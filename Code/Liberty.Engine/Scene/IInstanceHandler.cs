@@ -26,9 +26,5 @@ public interface IInstanceHandler
 
     void SetCenteredRadius(int instance, float radius, in Vector center);
 
-    void SetInstanceFlags(int instance, uint flags);
-
-    uint GetInstanceFlags(int instance);
-
     bool JointChanged(int instance);
 }

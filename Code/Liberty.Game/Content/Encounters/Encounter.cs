@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Liberty.Game.Content.Comms;
@@ -11,7 +12,7 @@ namespace Liberty.Game.Content.Encounters;
 
 public class Encounter
 {
-    public uint System;
+    public SystemId System;
     public uint Zone;
     public float Period;
     public float LastUpdateTime;
@@ -19,7 +20,7 @@ public class Encounter
     public WeightedVector<List<EncounterFormationReference>> Permutations = new();
     public int Permutation = -1;
     public List<EncounterFormation> Formations = new();
-    public WeightedVector<uint> Factions = new();
+    public WeightedVector<ReputationGroupId> Factions = new();
 
     protected virtual void Destruct()
     {
@@ -64,8 +65,8 @@ public class Encounter
     {
         formation.Factions.Clear();
 
-        VectorSet<uint> classFactions = new();
-        VectorSet<uint> capableFactions;
+        VectorSet<ReputationGroupId> classFactions = new();
+        VectorSet<ReputationGroupId> capableFactions;
         VectorSet<uint> archetypes = new();
         bool haveArchetype = false;
         bool haveClass = false;
@@ -79,7 +80,7 @@ public class Encounter
             }
             else
             {
-                VectorSet<uint> factions = new();
+                VectorSet<ReputationGroupId> factions = new();
                 Content.Factions.FindWithClasses(ship.Classes, factions);
                 if (!haveClass)
                 {
@@ -95,7 +96,7 @@ public class Encounter
 
         if (haveArchetype)
         {
-            VectorSet<uint> archetypeFactions = new();
+            VectorSet<ReputationGroupId> archetypeFactions = new();
             Content.Factions.FindWithShips(archetypes, archetypeFactions);
             capableFactions = haveClass ? VectorSet.Intersection(classFactions, archetypeFactions) : archetypeFactions;
         }
@@ -119,9 +120,9 @@ public class Encounter
             return false;
         }
 
-        if (formation.FeelingType == 1)
+        if (formation.HasFeelingToFormation)
         {
-            WeightedVector<uint> choices = new();
+            WeightedVector<ReputationGroupId> choices = new();
             SelectFactions(choices, formation.Factions, formation.Feeling, Formations[formation.TargetFormationIndex].Faction);
             if (choices.Count == 0)
             {
@@ -148,7 +149,7 @@ public class Encounter
         return false;
     }
 
-    public void MakeShips(EncounterFormation formation, List<NpcShipInfo> ships, SystemZone? zone, uint controller)
+    public void MakeShips(EncounterFormation formation, List<NpcShipInfo> ships, SystemZone zone, uint controller)
     {
         for (int index = 0; index < formation.Ships.Count; index++)
         {
@@ -158,10 +159,10 @@ public class Encounter
 
             MetaBehaviorParameters behavior = new();
             info.Behavior = behavior;
-            info.Level = ship.Archetype!.Level;
+            info.Level = (ship.Archetype ?? throw new InvalidOperationException("The formation's ship has no archetype.")).Level;
             if (index == 0)
             {
-                behavior.Zone = new uint[] { zone!.Zone };
+                behavior.Zone = new uint[] { zone.Zone };
                 behavior.Type = formation.Behavior;
             }
             else
@@ -196,8 +197,8 @@ public class Encounter
 
     public void CreateShips(SpawnLocation spawn, MetaBehaviorRoute placement, EncounterFormation formation, List<NpcShipInfo> ships)
     {
-        SystemInfo? system = SystemInfo.Get(System);
-        SystemZone? zone = system!.FindZone(this.Zone);
+        SystemInfo system = SystemInfo.Require(System);
+        SystemZone zone = system.RequireZone(this.Zone);
 
         MakeShips(formation, ships, zone, spawn.Controller);
         if (GameApi.SinglePlayer() && spawn.Nearby && ships.Count != 0)
@@ -218,10 +219,10 @@ public class Encounter
 
         NameShips(ships, formation);
         NpcArrivals.SetNpcRoute(system, placement, ships[0]);
-        if (ships[0].Behavior != null)
+        if (ships[0].Behavior is { } leaderBehavior)
         {
-            ((MetaBehaviorParameters)ships[0].Behavior).Route.CopyFrom(placement);
-            if (ships[0].Behavior.Type == 2)
+            ((MetaBehaviorParameters)leaderBehavior).Route.CopyFrom(placement);
+            if (leaderBehavior.Type == MetaBehaviorType.Trade)
             {
                 WeightedVector<GoodCount> cargo = new();
                 TraderCargo.PickCargo(ships[0], cargo);
@@ -253,7 +254,7 @@ public class Encounter
         IdString formationId = new();
         if (!formation.FormationByClass.IsEmpty())
         {
-            FactionProperties.Find(formation.Faction)!.GetFormation(formation.FormationByClass.Id, ref formationId.Id);
+            FactionProperties.Require(formation.Faction).GetFormation(formation.FormationByClass.Id, ref formationId.Id);
         }
         else if (!formation.Formation.IsEmpty())
         {
@@ -262,12 +263,12 @@ public class Encounter
 
         if (!formationId.IsEmpty() && ships.Count > 1)
         {
-            NpcGroups.FormUpShips(ships, Formation.Find(formationId.Id), start);
+            NpcGroups.FormUpShips(ships, Formation.Require(formationId.Id), start);
         }
 
         foreach (NpcShipInfo info in ships)
         {
-            SpacePop.AddEncounterShip((PlayerShip?)spawn.PlayerShip, info);
+            SpacePop.AddEncounterShip((PlayerShip)spawn.PlayerShip, info);
         }
     }
 
@@ -276,7 +277,7 @@ public class Encounter
         bool firstUpdate = LastUpdateTime == -1.0f;
         bool reroll = firstUpdate || time - LastUpdateTime >= Period;
 
-        SystemInfo? system = SystemInfo.Get(System);
+        SystemInfo system = SystemInfo.Require(System);
 
         if (firstUpdate)
         {
@@ -290,11 +291,11 @@ public class Encounter
         {
             switch (formation.Reroll)
             {
-                case 0:
+                case RerollFrequency.Once:
                     return firstUpdate;
-                case 1:
+                case RerollFrequency.Synch:
                     return reroll;
-                case 2:
+                case RerollFrequency.Every:
                     return true;
             }
             return false;
@@ -302,12 +303,12 @@ public class Encounter
 
         foreach (EncounterFormation formation in Formations)
         {
-            formation.Spawned.RemoveAll(ship => system!.FindShip(ship) == null);
+            formation.Spawned.RemoveAll(ship => system.FindShip(ship) == null);
             if (reroll)
             {
                 formation.CreatedSinceReroll = 0;
             }
-            if (formation.FeelingType != 1 && Repicks(formation) && !PickFaction(formation))
+            if (!formation.HasFeelingToFormation && Repicks(formation) && !PickFaction(formation))
             {
                 return false;
             }
@@ -315,7 +316,7 @@ public class Encounter
 
         foreach (EncounterFormation formation in Formations)
         {
-            if (formation.FeelingType == 1 && Repicks(formation) && !PickFaction(formation))
+            if (formation.HasFeelingToFormation && Repicks(formation) && !PickFaction(formation))
             {
                 return false;
             }
@@ -331,34 +332,24 @@ public class Encounter
 
     public int Spawn(SpawnLocation spawn, ref bool forced, List<EncounterDensity> density)
     {
-        PlayerShip? ship = (PlayerShip?)spawn.PlayerShip;
+        PlayerShip ship = (PlayerShip)spawn.PlayerShip;
         int count = 0;
 
         foreach (EncounterFormationReference reference in Permutations[Permutation].value)
         {
             EncounterFormation formation = Formations[reference.FormationIndex];
             float attitude = 0.0f;
-            Reputations.GetReputation(ship!.Reputation!.GetReputation(), formation.Faction, ref attitude);
+            Reputations.GetReputation(ship.RequiredReputation.GetReputation(), formation.Faction, ref attitude);
             if (GameApi.SinglePlayer() && attitude <= ReputationScale.Hostile && !SpacePop.GetHostileClamp())
-            {
-                continue;
-            }
-
-            PlayerFlags flags = ContentPlayer.FindByShip(ship.GetId())!.GetFlags();
-            if (flags.HasFlag(PlayerFlags.NoHostileFormations) && attitude <= ReputationScale.Hostile)
-            {
-                continue;
-            }
-            if (flags.HasFlag(PlayerFlags.NoOtherFormations) && attitude > ReputationScale.Hostile)
             {
                 continue;
             }
 
             if (ship.IsInCombat())
             {
-                SystemZone? zoneInfo = SystemInfo.Get(System)!.FindZone(Zone);
+                SystemZone zoneInfo = SystemInfo.Require(System).RequireZone(Zone);
                 if ((uint)ship.GetThreatCount() >=
-                    (uint)zoneInfo!.Population.MaxBattleSize)
+                    (uint)zoneInfo.Population.MaxBattleSize)
                 {
                     continue;
                 }
@@ -369,7 +360,7 @@ public class Encounter
                 float secondsInPeace = peaceTime == -1.0 ? -1.0f : (float)(GameSupport.GetGameTime() - peaceTime);
                 if (secondsInPeace > 0.0f)
                 {
-                    if (secondsInPeace < SystemInfo.Get(System)!.FindZone(Zone)!.Population.ReliefTime)
+                    if (secondsInPeace < SystemInfo.Require(System).RequireZone(Zone).Population.ReliefTime)
                     {
                         continue;
                     }
@@ -382,7 +373,7 @@ public class Encounter
 
             if (reference.Forced == forced && (formation.AllowSimultaneous || formation.Spawned.Count == 0) &&
                 (formation.TimesToCreate == -1 || formation.CreatedSinceReroll < formation.TimesToCreate) &&
-                formation.Faction != unchecked((uint)-1))
+                formation.Faction != ReputationGroupId.None)
             {
                 bool archetypesFound = false;
                 foreach (FormationShip formationShip in formation.Ships)
@@ -408,26 +399,26 @@ public class Encounter
                     if (forced || CheckDensity(spawn.Transform, density, formation))
                     {
                         List<NpcShipInfo> ships = new();
-                        List<NpcShip?> created = new();
+                        List<NpcShip> created = new();
                         MetaBehaviorRoute placement = new();
 
                         CreateShips(spawn, placement, formation, ships);
                         if (ships.Count != 0)
                         {
-                            SystemInfo? system = SystemInfo.Get(System);
-                            if (placement.Type == 2)
+                            SystemInfo system = SystemInfo.Require(System);
+                            if (placement.Type == ArrivalMethod.Object)
                             {
-                                system!.CreateShips(ships, placement.Home, created);
+                                system.CreateShips(ships, placement.Home, created);
                             }
                             else
                             {
-                                system!.CreateShips(ships, 0, created);
+                                system.CreateShips(ships, ObjectId.None, created);
                                 if (spawn.Nearby)
                                 {
-                                    GcsPhantomHandler handler = (GcsPhantomHandler)GcsHandlers.GetHandler(0)!;
+                                    GcsPhantomHandler handler = (GcsPhantomHandler)GcsHandlers.Require(GcsHandlerKind.Phantom);
                                     foreach (NpcShip? npc in created)
                                     {
-                                        handler.AddPendingHail(npc!.GetId(), SpaceSupport.AnyPhantom, 30);
+                                        handler.AddPendingHail(npc.GetId(), SpaceSupport.AnyPhantom, 30);
                                     }
                                 }
                             }
@@ -471,15 +462,15 @@ public class Encounter
                 }
                 else if (ship.NpcShipArchetype.Id != 0)
                 {
-                    NpcShipArchetype? archetype = NpcShipArchetype.Find(ship.NpcShipArchetype.Id, ContentModule.Current._npcShipArchetypes);
-                    if (archetype!.NpcClass.Contains(shipClass))
+                    NpcShipArchetype archetype = NpcShipArchetype.Require(ship.NpcShipArchetype.Id, ContentModule.Current._npcShipArchetypes);
+                    if (archetype.NpcClass.Contains(shipClass))
                     {
                         count++;
                     }
                 }
             }
 
-            int nearCount = NpcGroups.CountShipsInView(SystemInfo.Get(System), spawnTransform, NpcRanges.Density, NpcRanges.DensityView,
+            int nearCount = NpcGroups.CountShipsInView(SystemInfo.Require(System), spawnTransform, NpcRanges.Density, NpcRanges.DensityView,
                 new global::System.ReadOnlySpan<uint>(in shipClass));
             if (count >= 1 && nearCount + count > restriction.MostShips)
             {
@@ -490,9 +481,9 @@ public class Encounter
         return true;
     }
 
-    internal static void SelectWeights(WeightedVector<uint> result, WeightedVector<uint> weights, VectorSet<uint> keys)
+    internal static void SelectWeights(WeightedVector<ReputationGroupId> result, WeightedVector<ReputationGroupId> weights, VectorSet<ReputationGroupId> keys)
     {
-        foreach ((uint value, float weight) entry in weights)
+        foreach ((ReputationGroupId value, float weight) entry in weights)
         {
             if (keys.Contains(entry.value))
             {
@@ -501,12 +492,12 @@ public class Encounter
         }
     }
 
-    internal static void SelectFactions(WeightedVector<uint> result, WeightedVector<uint> factions, int feeling, uint other)
+    internal static void SelectFactions(WeightedVector<ReputationGroupId> result, WeightedVector<ReputationGroupId> factions, FormationFeeling feeling, ReputationGroupId other)
     {
         result.Clear();
-        foreach ((uint value, float weight) entry in factions)
+        foreach ((ReputationGroupId value, float weight) entry in factions)
         {
-            bool match = feeling == 8 ? entry.value == other : (Content.Factions.GetAttitude(entry.value, other) & (Attitude)feeling) != 0;
+            bool match = feeling == FormationFeeling.Same ? entry.value == other : (Content.Factions.GetAttitude(entry.value, other) & (Attitude)feeling) != 0;
             if (match)
             {
                 result.Add(entry);
@@ -516,7 +507,7 @@ public class Encounter
 
     internal static void NameShips(List<NpcShipInfo> ships, EncounterFormation formation)
     {
-        NpcNameInfo name = new(ships[0].Behavior != null ? (uint)ships[0].Behavior.Type : 0, ships.Count, 0, 0, 0);
+        NpcNameInfo name = new(ships[0].Behavior is { } behavior ? (uint)behavior.Type : 0, ships.Count, 0, StringId.None, 0);
 
         for (int index = 0; index < ships.Count; index++)
         {
@@ -534,9 +525,7 @@ public class Encounter
             }
             if (index == 0)
             {
-                int firstName = (int)name.FirstName;
-                NpcNames.GetFormationDesignation(reputation.Name, ref firstName);
-                name.FirstName = (uint)firstName;
+                NpcNames.GetFormationDesignation(reputation.Name, ref name.FirstName);
                 int lastName = (int)name.LastName;
                 NpcNames.GetFormationNumber(reputation.Name, ref lastName);
                 name.LastName = (uint)lastName;
@@ -547,14 +536,14 @@ public class Encounter
 
     public Encounter()
     {
-        System = 0;
+        System = SystemId.None;
         Zone = 0;
         Period = 0.0f;
         LastUpdateTime = -1.0f;
         Difficulty = -1;
     }
 
-    public Encounter(IniFileReader ini, uint system)
+    public Encounter(IniFileReader ini, SystemId system)
     {
         this.System = system;
         Zone = 0;
@@ -628,7 +617,7 @@ public class Encounter
                 continue;
             }
 
-            string text = ini.GetValueString(0)!;
+            string text = ini.GetValueString(0);
             int length = text.Length;
             int characterIndex = 0;
 

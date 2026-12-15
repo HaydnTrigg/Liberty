@@ -15,7 +15,7 @@ public class InvulnerableAction : TriggerAction
 
     public float MaxHitPointLoss;
 
-    public InvulnerableAction(MissionBase? mission) : base(mission)
+    public InvulnerableAction(MissionBase mission) : base(mission)
     {
         Invulnerable = false;
         AllowPlayerDamage = false;
@@ -45,13 +45,13 @@ public class InvulnerableAction : TriggerAction
         {
             if (ContentPlayer.Find(Mission.OwnerClient) != null)
             {
-                SpaceObjects.SetInvincible(Mission.OwnerPlayer.GetShipId(), Invulnerable, AllowPlayerDamage,
+                SpaceObjects.SetInvincible(Mission.RequiredOwnerPlayer.GetShipId(), Invulnerable, AllowPlayerDamage,
                     MaxHitPointLoss);
             }
             return;
         }
 
-        LinkedListNode<uint>? node = Mission.LabelObjects.First(id);
+        LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(id);
         if (node != null)
         {
             for (; node != null; node = node.Next)
@@ -76,11 +76,11 @@ public class InvulnerableAction : TriggerAction
         }
         else if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            SystemInfo? system = Mission.OwnerPlayer.GetSystem();
+            SystemInfo? system = Mission.RequiredOwnerPlayer.GetSystem();
             if (system != null)
             {
-                uint objectId = system.FindObjectId(Object, Mission.Id);
-                if (!NicknameId.IsNull(objectId))
+                ObjectId objectId = system.FindObjectId(Object, Mission.Id);
+                if (objectId.IsValid)
                 {
                     SpaceObjects.SetInvincible(objectId, Invulnerable, AllowPlayerDamage, MaxHitPointLoss);
                 }

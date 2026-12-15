@@ -19,19 +19,19 @@ public class RemoteServerStub : global::Liberty.Game.Network.ServerStub
     {
     }
 
-    public override void Connect(string? address, string? password)
+    public override void Connect(string address, string? password)
     {
     }
 
-    public override void Disconnect(uint client)
+    public override void Disconnect(ClientId client)
     {
     }
 
-    public override void OnConnect(uint client)
+    public override void OnConnect(ClientId client)
     {
     }
 
-    public override void PushToServer(Packet? packet)
+    public override void PushToServer(Packet packet)
     {
     }
 }

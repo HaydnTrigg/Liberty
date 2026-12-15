@@ -9,6 +9,8 @@ internal sealed unsafe class XAudio2(nint pointer) : ComObject(pointer), IComObj
 
     public static XAudio2 Wrap(nint pointer) => new(pointer);
 
+    private const int MaxSends = 2;
+
     private const int CreateSourceVoiceSlot = 5;
     private const int CreateSubmixVoiceSlot = 6;
     private const int CreateMasteringVoiceSlot = 7;
@@ -16,11 +18,11 @@ internal sealed unsafe class XAudio2(nint pointer) : ComObject(pointer), IComObj
     public int CreateSourceVoice(in WaveFormatEx format, uint flags, float maxFrequencyRatio, ReadOnlySpan<XAudio2Voice> sends,
         out SourceVoice? voice)
     {
-        if (sends.Length > 2)
+        if (sends.Length > MaxSends)
         {
             throw new ArgumentException("at most 2 sends", nameof(sends));
         }
-        SendDescriptor* descriptors = stackalloc SendDescriptor[2];
+        SendDescriptor* descriptors = stackalloc SendDescriptor[MaxSends];
         for (int index = 0; index < sends.Length; index++)
         {
             descriptors[index] = new SendDescriptor { OutputVoice = sends[index].Pointer };

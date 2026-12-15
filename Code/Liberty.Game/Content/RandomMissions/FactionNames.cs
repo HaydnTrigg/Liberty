@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
@@ -5,7 +6,7 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class FactionNames
 {
-    public uint Group;
+    public ReputationGroupId Group;
 
     public NameRange FemaleNames = new();
 
@@ -17,34 +18,34 @@ public class FactionNames
 
     public NameRange LargeShipNames = new();
 
-    public uint LargeShipDesignation;
+    public StringId LargeShipDesignation;
 
-    public uint ShortName;
+    public StringId ShortName;
 
-    public uint[] RankDesignations = new uint[3];
+    public StringId[] RankDesignations = new StringId[3];
 
-    public uint[] Texts = new uint[8];
+    public StringId[] Texts = new StringId[8];
 
     public int FirstMiddleRank;
 
     public int FirstHighRank;
 
-    public CountedSet<uint> LargeShipsUsed = new();
+    public CountedSet<StringId> LargeShipsUsed = new();
 
-    public CountedSet<(uint first, uint last)> NamesUsed = new();
+    public CountedSet<(StringId first, StringId last)> NamesUsed = new();
 
-    public CountedSet<(uint designation, uint number)> FormationsUsed = new();
+    public CountedSet<(StringId designation, uint number)> FormationsUsed = new();
 
-    public Queue<(int first, int last)> NamesReleased = new();
+    public Queue<(StringId first, StringId last)> NamesReleased = new();
 
-    public Queue<uint> LargeShipsReleased = new();
+    public Queue<StringId> LargeShipsReleased = new();
 
-    public Queue<(int designation, int number)> FormationsReleased = new();
+    public Queue<(StringId designation, int number)> FormationsReleased = new();
 
     public FactionNames()
     {
-        LargeShipDesignation = 0;
-        ShortName = 0;
+        LargeShipDesignation = StringId.None;
+        ShortName = StringId.None;
         FirstMiddleRank = 0;
         FirstHighRank = 0;
         global::System.Array.Clear(RankDesignations);
@@ -55,8 +56,8 @@ public class FactionNames
     {
         global::System.Action<NameRange> addRange = range =>
         {
-            uint first = (uint)ini.GetValueInt(0);
-            int last = ini.IsValueEmpty(1) ? (int)first : ini.GetValueInt(1);
+            StringId first = (StringId)ini.GetValueInt(0);
+            StringId last = ini.IsValueEmpty(1) ? first : (StringId)ini.GetValueInt(1);
             range.Add(first, last);
         };
 
@@ -95,13 +96,13 @@ public class FactionNames
         }
         else if (ini.IsValue("large_ship_desig"))
         {
-            LargeShipDesignation = (uint)ini.GetValueInt(0);
+            LargeShipDesignation = (StringId)ini.GetValueInt(0);
         }
         else if (ini.IsValue("rank_desig"))
         {
             for (int valueIndex = 0; valueIndex < 3; valueIndex++)
             {
-                RankDesignations[valueIndex] = (uint)ini.GetValueInt((uint)valueIndex);
+                RankDesignations[valueIndex] = (StringId)ini.GetValueInt((uint)valueIndex);
             }
             FirstMiddleRank = ini.GetValueInt(3);
             FirstHighRank = ini.GetValueInt(4);
@@ -110,22 +111,22 @@ public class FactionNames
         return false;
     }
 
-    public uint GetLargeShipDesignation()
+    public StringId GetLargeShipDesignation()
     {
         return LargeShipDesignation;
     }
 
-    public uint GetShortName()
+    public StringId GetShortName()
     {
         return ShortName;
     }
 
-    public uint GetText(int index)
+    public StringId GetText(int index)
     {
         return Texts[index];
     }
 
-    public uint GetRankDesignation(int rank)
+    public StringId GetRankDesignation(int rank)
     {
         if (rank < FirstMiddleRank)
         {
@@ -138,26 +139,26 @@ public class FactionNames
         return RankDesignations[2];
     }
 
-    public void PickName(out uint first, out uint last, int gender, bool use)
+    public void PickName(out StringId first, out StringId last, Gender gender, bool use)
     {
         (first, last) = PickNames(true, gender, use);
     }
 
-    public uint PickLastName(int gender, bool use)
+    public StringId PickLastName(Gender gender, bool use)
     {
         return PickNames(false, gender, use).last;
     }
 
-    private (uint first, uint last) PickNames(bool withFirst, int gender, bool use)
+    private (StringId first, StringId last) PickNames(bool withFirst, Gender gender, bool use)
     {
-        NameRange firsts = gender == 1 ? MaleNames : FemaleNames;
+        NameRange firsts = gender == Gender.Male ? MaleNames : FemaleNames;
         int firstCount = firsts.Count;
         int lastCount = LastNames.Count;
         uint pairs = (uint)(firstCount * lastCount);
-        uint firstName = 0;
-        uint lastName = 0;
+        StringId firstName = StringId.None;
+        StringId lastName = StringId.None;
 
-        global::System.Func<uint, uint, bool> isFree = (firstId, lastId) =>
+        global::System.Func<StringId, StringId, bool> isFree = (firstId, lastId) =>
         {
             return !NamesUsed.Contains((firstId, lastId));
         };
@@ -182,7 +183,7 @@ public class FactionNames
             }
             else
             {
-                firstName = 1;
+                firstName = FormattedStringIds.IdsSpace;
                 SearchFree(lastCount, index =>
                 {
                     lastName = LastNames.Get((uint)index);
@@ -192,7 +193,7 @@ public class FactionNames
         }
         else
         {
-            firstName = withFirst ? firsts.Get((uint)GameRandom.Index(firstCount)) : 1;
+            firstName = withFirst ? firsts.Get((uint)GameRandom.Index(firstCount)) : FormattedStringIds.IdsSpace;
             lastName = LastNames.Get((uint)GameRandom.Index(lastCount));
         }
 
@@ -204,14 +205,14 @@ public class FactionNames
         return (firstName, lastName);
     }
 
-    public void PickFormation(ref uint designation, ref int number, bool use)
+    public void PickFormation(ref StringId designation, ref int number, bool use)
     {
         int count = FormationDesignations.Count;
         uint pairs = (uint)(FormationNumbers * count);
 
         if ((uint)FormationsUsed.Count < pairs)
         {
-            uint candidateDesignation = designation;
+            StringId candidateDesignation = designation;
             int candidateNumber = number;
 
             int start = GameRandom.Index(count);
@@ -246,14 +247,14 @@ public class FactionNames
         }
     }
 
-    public void PickLargeShipName(ref uint name, bool use)
+    public void PickLargeShipName(ref StringId name, bool use)
     {
         int count = LargeShipNames.Count;
 
         if ((uint)LargeShipsUsed.Count < (uint)count)
         {
             int nameIndex = GameRandom.Index(count);
-            uint pick;
+            StringId pick;
             do
             {
                 pick = LargeShipNames.Get((uint)(nameIndex % count));
@@ -268,7 +269,7 @@ public class FactionNames
             return;
         }
 
-        uint randomName = LargeShipNames.Get((uint)GameRandom.Index(count));
+        StringId randomName = LargeShipNames.Get((uint)GameRandom.Index(count));
         if (use)
         {
             LargeShipsUsed.Use(randomName);
@@ -276,16 +277,16 @@ public class FactionNames
         name = randomName;
     }
 
-    public void UseFormation(uint designation, int number)
+    public void UseFormation(StringId designation, int number)
     {
         FormationsUsed.Use((designation, (uint)number));
     }
 
-    public void ReleaseName(int first, int last, bool now)
+    public void ReleaseName(StringId first, StringId last, bool now)
     {
         if (now)
         {
-            NamesUsed.Release(((uint)first, (uint)last));
+            NamesUsed.Release((first, last));
         }
         else
         {
@@ -294,7 +295,7 @@ public class FactionNames
         }
     }
 
-    public void ReleaseLargeShipName(uint name, bool now)
+    public void ReleaseLargeShipName(StringId name, bool now)
     {
         if (now)
         {
@@ -307,11 +308,11 @@ public class FactionNames
         }
     }
 
-    public void ReleaseFormation(int designation, int number, bool now)
+    public void ReleaseFormation(StringId designation, int number, bool now)
     {
         if (now)
         {
-            FormationsUsed.Release(((uint)designation, (uint)number));
+            FormationsUsed.Release((designation, (uint)number));
         }
         else
         {
@@ -320,28 +321,26 @@ public class FactionNames
         }
     }
 
-    public static void ReleaseNames(Controllers.TimerExpired timer)
+    public static void ReleaseNames(TimerExpiredMessage timer)
     {
-        uint group = timer.Data is uint data ? data : 0;
-
         if (timer.Id == NameTimer)
         {
-            FactionNames? names = Find(group);
-            (int first, int last) = names!.NamesReleased.Peek();
+            FactionNames names = Require(timer.Group);
+            (StringId first, StringId last) = names.NamesReleased.Peek();
             names.ReleaseName(first, last, true);
             names.NamesReleased.Dequeue();
         }
         else if (timer.Id == LargeShipTimer)
         {
-            FactionNames? names = Find(group);
-            uint name = names!.LargeShipsReleased.Peek();
+            FactionNames names = Require(timer.Group);
+            StringId name = names.LargeShipsReleased.Peek();
             names.ReleaseLargeShipName(name, true);
             names.LargeShipsReleased.Dequeue();
         }
         else if (timer.Id == FormationTimer)
         {
-            FactionNames? names = Find(group);
-            (int designation, int number) = names!.FormationsReleased.Peek();
+            FactionNames names = Require(timer.Group);
+            (StringId designation, int number) = names.FormationsReleased.Peek();
             names.ReleaseFormation(designation, number, true);
             names.FormationsReleased.Dequeue();
         }
@@ -370,15 +369,17 @@ public class FactionNames
         return false;
     }
 
-    internal static void StartReleaseTimer(uint timerId, uint group)
+    internal static void StartReleaseTimer(uint timerId, ReputationGroupId group)
     {
-        Controllers.TimerExpired timer = new(timerId);
-        timer.Data = group;
+        TimerExpiredMessage timer = new() { Id = timerId, Group = group };
         GameApi.SetTimer(ContentModule.Current._spaceSupportId, timer, ReleaseDelay);
     }
 
-    public static FactionNames? Find(uint group)
+    public static FactionNames? Find(ReputationGroupId group)
     {
         return ContentModule.Current._factionNames.GetValueOrDefault(group);
     }
+
+    public static FactionNames Require(ReputationGroupId group) =>
+        Find(group) ?? throw new InvalidOperationException($"The faction {group} has no names.");
 }

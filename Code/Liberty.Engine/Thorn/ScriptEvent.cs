@@ -53,12 +53,14 @@ internal abstract class ScriptEvent
             ThornEventType.Subtitle => new SubtitleEvent(),
             _ => null,
         };
-        if (created != null)
-        {
-            created.SetData(source);
-            created.Data.EventId = created.Id;
-        }
-        return created;
+        return created?.Initialize(source);
+    }
+
+    public ScriptEvent Initialize(ThornEvent source)
+    {
+        SetData(source);
+        Data.EventId = Id;
+        return this;
     }
 
     public abstract void SetData(ThornEvent source);
@@ -108,7 +110,7 @@ internal abstract class ScriptEvent
     protected void SetEndTime()
     {
         ThornEvent eventData = Data;
-        EndTime = (eventData.Flags & ThornEventFlags.UseScriptDuration) != 0 ? -1 : unchecked(eventData.Duration + (int)eventData.EventTime);
+        EndTime = eventData.UseScriptDuration ? -1 : unchecked(eventData.Duration + (int)eventData.EventTime);
     }
 
     protected bool IsRunning(uint now) => now < (uint)EndTime || EndTime < 0;
@@ -133,9 +135,9 @@ internal abstract class ScriptEvent
         return 1.0f;
     }
 
-    protected bool GetPartTransform(ScriptEntity entity, uint targetType, string? targetPart, ref Transform transform)
+    protected bool GetPartTransform(ScriptEntity entity, ThornTargetType targetType, string? targetPart, ref Transform transform)
     {
-        if (targetPart == null || targetType == ThornTarget.Root)
+        if (targetPart == null || targetType == ThornTargetType.Root)
         {
             return false;
         }

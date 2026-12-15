@@ -9,6 +9,4 @@ internal class RaySolverTemplate
 	public FloatPoint RayNormalizedDirection;
 
 	public float RayLength;
-
-	public RaySolverFlags RayFlags;
 }

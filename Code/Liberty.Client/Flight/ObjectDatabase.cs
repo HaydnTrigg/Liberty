@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
 
@@ -9,45 +11,45 @@ internal static class ObjectDatabase
 {
     internal const float LargeRadius = 200.0f;
     internal const float SolarUpdateRange = 10000.0f;
-    internal const ObjectType SpatialTypes = ObjectType.Solars;
     internal static ObjectList[] s_lists = Arrays.New<ObjectList>((int)ObjectKind.Object + 1);
-    internal static readonly int[] s_kindOrder = new int[]
+    internal static readonly ObjectKind[] s_kindOrder = new ObjectKind[]
     {
-        (int)ObjectKind.Ship, (int)ObjectKind.Beam, (int)ObjectKind.Guided, (int)ObjectKind.Mine, (int)ObjectKind.Countermeasure, (int)ObjectKind.Solar, (int)ObjectKind.Object, (int)ObjectKind.Loot,
-        (int)ObjectKind.Asteroid, (int)ObjectKind.DynamicAsteroid
+        ObjectKind.Ship, ObjectKind.Beam, ObjectKind.Guided, ObjectKind.Mine, ObjectKind.Countermeasure, ObjectKind.Solar, ObjectKind.Object, ObjectKind.Loot,
+        ObjectKind.Asteroid, ObjectKind.DynamicAsteroid
     };
 
     public class TraversedKind
     {
-        public ObjectType Types;
-        public int Kind;
+        public ObjectTypeSet Types;
+        public ObjectKind Kind;
     }
 
     internal static readonly TraversedKind[] s_traverseOrder = new TraversedKind[]
     {
-        new() { Types = ObjectType.Ships, Kind = (int)ObjectKind.Ship },
-        new() { Types = ObjectType.Solars, Kind = (int)ObjectKind.Solar },
-        new() { Types = ObjectType.Loot, Kind = (int)ObjectKind.Loot },
-        new() { Types = ObjectType.Asteroid, Kind = (int)ObjectKind.Asteroid },
-        new() { Types = ObjectType.DynamicAsteroid, Kind = (int)ObjectKind.DynamicAsteroid },
-        new() { Types = ObjectType.Guided, Kind = (int)ObjectKind.Guided },
-        new() { Types = ObjectType.Mine, Kind = (int)ObjectKind.Mine },
-        new() { Types = ObjectType.Countermeasure, Kind = (int)ObjectKind.Countermeasure },
-        new() { Types = ObjectType.Bullet, Kind = (int)ObjectKind.Beam },
+        new() { Types = ObjectTypeSet.Ships, Kind = ObjectKind.Ship },
+        new() { Types = ObjectTypeSet.Solars, Kind = ObjectKind.Solar },
+        new() { Types = [ObjectType.Loot], Kind = ObjectKind.Loot },
+        new() { Types = [ObjectType.Asteroid], Kind = ObjectKind.Asteroid },
+        new() { Types = [ObjectType.DynamicAsteroid], Kind = ObjectKind.DynamicAsteroid },
+        new() { Types = [ObjectType.Guided], Kind = ObjectKind.Guided },
+        new() { Types = [ObjectType.Mine], Kind = ObjectKind.Mine },
+        new() { Types = [ObjectType.Countermeasure], Kind = ObjectKind.Countermeasure },
+        new() { Types = [ObjectType.Bullet], Kind = ObjectKind.Beam },
     };
 
-    internal static ObjectList? GetList(int kind)
+    internal static ObjectList? GetList(ObjectKind kind)
     {
-        return kind >= (int)ObjectKind.Ship && kind <= (int)ObjectKind.Object ? s_lists[kind] : null;
+        return kind >= ObjectKind.Ship && kind <= ObjectKind.Object ? s_lists[(int)kind] : null;
     }
 
     internal static List<ClientGameObject> s_largeObjects = [];
-    internal static SpatialPartition? s_spatialIndex;
+    internal static SpatialPartition<SpaceObject>? s_spatialIndex;
 
     public class RemoteObject
     {
         public double Time;
         public Ship? Ship;
+
         public IRemotePhysicsSimulation Simulation = new RemotePhysicsSimulationState();
 
         protected virtual void Destruct()
@@ -60,7 +62,7 @@ internal static class ObjectDatabase
 
     internal static List<RemoteObject> s_remoteObjects = [];
 
-    internal static ClientGameObject? FindOfKind(uint id, int kind)
+    internal static ClientGameObject? FindOfKind(ObjectId id, ObjectKind kind)
     {
         for (ClientGameObject? @object = First(kind); @object != null; @object = @object.Next)
         {
@@ -72,11 +74,11 @@ internal static class ObjectDatabase
         return null;
     }
 
-    internal static ClientGameObject? FindOfReputation(uint reputation, int kind)
+    internal static ClientGameObject? FindOfReputation(uint reputation, ObjectKind kind)
     {
         for (ClientGameObject? @object = First(kind); @object != null; @object = @object.Next)
         {
-            if ((uint)EquippedObject.Cast(@object.Link.CommonObject)!.Vibe == reputation)
+            if ((uint)@object.RequireCommonObject<EquippedObject>().Vibe == reputation)
             {
                 return @object;
             }
@@ -84,7 +86,7 @@ internal static class ObjectDatabase
         return null;
     }
 
-    internal static ClientGameObject? FindOfCommonObject(GameObject? commonObject, int kind)
+    internal static ClientGameObject? FindOfCommonObject(GameObject? commonObject, ObjectKind kind)
     {
         for (ClientGameObject? @object = First(kind); @object != null; @object = @object.Next)
         {
@@ -98,15 +100,15 @@ internal static class ObjectDatabase
 
     internal static ObjectDatabaseView s_database = new();
 
-    public static bool IsLarge(ClientGameObject? @object)
+    public static bool IsLarge(ClientGameObject @object)
     {
-        if (!(@object.Link.CommonObject.GetRadius() > ObjectDatabase.LargeRadius))
+        if (!(@object.RequireCommonObject<GameObject>().GetRadius() > ObjectDatabase.LargeRadius))
         {
             return false;
         }
         ObjectType type = ObjectType.None;
         @object.QueryObjectType(ref type);
-        return (type & ObjectType.TradelaneRing) == 0;
+        return type != ObjectType.TradelaneRing;
     }
 
     public static bool IsLargeObject(ClientGameObject? @object)
@@ -124,25 +126,28 @@ internal static class ObjectDatabase
 
     public static void MoveBeams(float delta)
     {
-        for (ClientGameObject? @object = First((int)ObjectKind.Beam); @object != null; @object = @object.Next)
+        for (ClientGameObject? @object = First(ObjectKind.Beam); @object != null; @object = @object.Next)
         {
-            Beam.Cast(@object)!.Move(delta);
+            @object.RequireCommonObject<Beam>().Move(delta);
         }
     }
 
-    public static void Add(ClientGameObject? @object, bool remote)
+    public static void Add(ClientGameObject @object, bool remote)
     {
-        if (@object.Kind == (int)ObjectKind.Solar)
+        if (@object.Kind == ObjectKind.Solar)
         {
             if (IsLarge(@object))
             {
                 ObjectDatabase.s_largeObjects.Add(@object);
             }
             ObjectDatabase.s_lists[(int)ObjectKind.Solar].Add(@object);
-            SimpleObject? simple = SimpleObject.Cast(@object);
-            if (ObjectDatabase.s_spatialIndex != null && (simple.Type & ObjectDatabase.SpatialTypes) != 0)
+            if (ObjectDatabase.s_spatialIndex != null)
             {
-                ObjectDatabase.s_spatialIndex.Add(new SpatialPartition.Entry(@object, simple.GetPosition(), simple.GetRadius()));
+                SimpleObject simple = @object.RequireCommonObject<SimpleObject>();
+                if (simple.Type.IsSolar)
+                {
+                    ObjectDatabase.s_spatialIndex.Add(new SpatialPartition<SpaceObject>.Entry(@object, simple.GetPosition(), simple.GetRadius()));
+                }
             }
         }
         else if (ObjectDatabase.GetList(@object.Kind) is ObjectList list)
@@ -163,7 +168,7 @@ internal static class ObjectDatabase
     {
         if (ObjectDatabase.s_spatialIndex != null)
         {
-            SpatialPartition.Free(ObjectDatabase.s_spatialIndex);
+            SpatialPartition<SpaceObject>.Free(ObjectDatabase.s_spatialIndex);
             ObjectDatabase.s_spatialIndex = null;
         }
     }
@@ -183,33 +188,34 @@ internal static class ObjectDatabase
 
         if (ObjectDatabase.s_spatialIndex == null)
         {
-            ObjectDatabase.s_spatialIndex = SpatialPartition.Create("BSP");
+            ObjectDatabase.s_spatialIndex = SpatialPartition<SpaceObject>.Create("BSP");
             if (ObjectDatabase.s_spatialIndex == null)
             {
                 return;
             }
         }
 
-        List<SpatialPartition.Entry> entries = new(solars.Count);
-        ClientGameObject? @object = null;
-        while (solars.Next(ref @object) != null)
+        List<SpatialPartition<SpaceObject>.Entry> entries = new(solars.Count);
+        ClientGameObject? walker = null;
+        while (solars.Next(ref walker) is ClientGameObject @object)
         {
             ObjectType type = ObjectType.None;
-            if (@object.QueryObjectType(ref type) == 0 && (type & ObjectDatabase.SpatialTypes) != 0)
+            if (@object.QueryObjectType(ref type) == ObjectResult.Ok && type.IsSolar)
             {
-                entries.Add(new SpatialPartition.Entry(@object, @object.Link.CommonObject.GetPosition(), @object.Link.CommonObject.GetRadius()));
+                GameObject common = @object.RequireCommonObject<GameObject>();
+                entries.Add(new SpatialPartition<SpaceObject>.Entry(@object, common.GetPosition(), common.GetRadius()));
             }
         }
         ObjectDatabase.s_spatialIndex.Build(CollectionsMarshal.AsSpan(entries), (uint)entries.Count);
     }
 
-    public static ClientGameObject? First(int kind)
+    public static ClientGameObject? First(ObjectKind kind)
     {
         ObjectList? list = ObjectDatabase.GetList(kind);
         return list != null ? list.Head : null;
     }
 
-    public static void Remove(ClientGameObject? @object)
+    public static void Remove(ClientGameObject @object)
     {
         Ship? ship = Ship.Cast(@object);
         for (int remoteIndex = 0; remoteIndex < ObjectDatabase.s_remoteObjects.Count; remoteIndex++)
@@ -229,12 +235,12 @@ internal static class ObjectDatabase
         }
         list.Remove(@object);
 
-        if (@object.Kind == (int)ObjectKind.Solar)
+        if (@object.Kind == ObjectKind.Solar)
         {
             ObjectDatabase.s_largeObjects.Remove(@object);
 
             ObjectType type = ObjectType.None;
-            if (ObjectDatabase.s_spatialIndex != null && @object.QueryObjectType(ref type) == 0 && (type & ObjectDatabase.SpatialTypes) != 0)
+            if (ObjectDatabase.s_spatialIndex != null && @object.QueryObjectType(ref type) == ObjectResult.Ok && type.IsSolar)
             {
                 ObjectDatabase.s_spatialIndex.Remove(@object);
             }
@@ -270,24 +276,24 @@ internal static class ObjectDatabase
             }
         }
 
-        foreach (int kind in ObjectDatabase.s_kindOrder)
+        foreach (ObjectKind kind in ObjectDatabase.s_kindOrder)
         {
-            if (kind == (int)ObjectKind.Solar)
+            if (kind == ObjectKind.Solar)
             {
                 ObjectDatabase.s_largeObjects.Clear();
             }
-            ObjectDatabase.s_lists[kind].RemoveAll(keep, true);
+            ObjectDatabase.s_lists[(int)kind].RemoveAll(keep, true);
         }
         ReleaseSpatialIndex();
     }
 
     public static void Update(float delta)
     {
-        foreach (int kind in ObjectDatabase.s_kindOrder)
+        foreach (ObjectKind kind in ObjectDatabase.s_kindOrder)
         {
-            if (kind != (int)ObjectKind.Solar)
+            if (kind != ObjectKind.Solar)
             {
-                ObjectDatabase.s_lists[kind].Update(delta);
+                ObjectDatabase.s_lists[(int)kind].Update(delta);
                 continue;
             }
 
@@ -296,17 +302,17 @@ internal static class ObjectDatabase
                 continue;
             }
 
-            SpatialPartition.QueryResult result = new();
-            ObjectDatabase.s_spatialIndex.Query(new Geometry.Sphere(EngineCamera.GetCurrent()!.Position, ObjectDatabase.SolarUpdateRange), result);
+            SpatialPartition<SpaceObject>.QueryResult result = new();
+            ObjectDatabase.s_spatialIndex.Query(new Geometry.Sphere(Require(EngineCamera.GetCurrent()).Position, ObjectDatabase.SolarUpdateRange), result);
             for (uint solarIndex = 0; solarIndex < result.Count; solarIndex++)
             {
-                SpaceObject? @object = (SpaceObject?)result[solarIndex];
+                SpaceObject @object = result.Require(solarIndex);
                 ObjectType type = ObjectType.None;
-                bool selected = !(@object.GetCommonObject().GetRadius() > ObjectDatabase.LargeRadius);
+                bool selected = !(@object.RequireCommonObject<GameObject>().GetRadius() > ObjectDatabase.LargeRadius);
                 if (!selected)
                 {
                     @object.QueryObjectType(ref type);
-                    selected = (type & ObjectType.TradelaneRing) != 0;
+                    selected = type == ObjectType.TradelaneRing;
                 }
                 if (selected)
                 {
@@ -317,7 +323,7 @@ internal static class ObjectDatabase
                 }
             }
 
-            foreach (ClientGameObject? large in ObjectDatabase.s_largeObjects)
+            foreach (ClientGameObject large in ObjectDatabase.s_largeObjects)
             {
                 large.Update(delta);
             }
@@ -326,9 +332,9 @@ internal static class ObjectDatabase
 
     public static void RemoveGone()
     {
-        foreach (int kind in ObjectDatabase.s_kindOrder)
+        foreach (ObjectKind kind in ObjectDatabase.s_kindOrder)
         {
-            ObjectDatabase.s_lists[kind].RemoveGone();
+            ObjectDatabase.s_lists[(int)kind].RemoveGone();
         }
     }
 
@@ -339,15 +345,15 @@ internal static class ObjectDatabase
             return;
         }
 
-        foreach (ObjectDatabase.RemoteObject? remote in ObjectDatabase.s_remoteObjects)
+        foreach (ObjectDatabase.RemoteObject remote in ObjectDatabase.s_remoteObjects)
         {
-            Ship? ship = remote.Ship;
+            Ship ship = Require(remote.Ship);
             remote.Time += delta;
             remote.Simulation.Advance(delta);
             ref readonly Vector position = ref ship.GetPosition();
             Quaternion orientation = new Quaternion(ship.GetOrientation());
 
-            if (remote.Simulation.CheckForSync(EngineCamera.GetCurrent()!.Position, position, orientation))
+            if (remote.Simulation.CheckForSync(Require(EngineCamera.GetCurrent()).Position, position, orientation))
             {
                 ObjectUpdateInfo update = new();
                 update.ObjectId = ship.Id;
@@ -355,26 +361,26 @@ internal static class ObjectDatabase
                 update.Position = ship.GetPosition();
                 update.Timestamp = remote.Time;
                 update.Throttle = ship.GetThrottle();
-                update.State = (sbyte)ship.OwnBehavior.ToInt();
+                update.State = ship.OwnBehavior;
                 ClientMain.Server.UpdateObject(update, Player.ClientId);
                 remote.Simulation.RemoteUpdate(ship.GetPosition(), orientation, update.Timestamp);
             }
         }
     }
 
-    public static ClientGameObject? FindById(uint id, int kind)
+    public static ClientGameObject? FindById(ObjectId id, ObjectKind kind)
     {
-        if (NicknameId.IsNull(id))
+        if (!id.IsValid)
         {
             return null;
         }
-        if (kind != (int)ObjectKind.Any)
+        if (kind != ObjectKind.Any)
         {
             return ObjectDatabase.FindOfKind(id, kind);
         }
 
-        global::System.ReadOnlySpan<int> kinds = [(int)ObjectKind.Ship, (int)ObjectKind.Guided, (int)ObjectKind.Mine, (int)ObjectKind.Countermeasure, (int)ObjectKind.Loot, (int)ObjectKind.Solar];
-        foreach (int listKind in kinds)
+        global::System.ReadOnlySpan<ObjectKind> kinds = [ObjectKind.Ship, ObjectKind.Guided, ObjectKind.Mine, ObjectKind.Countermeasure, ObjectKind.Loot, ObjectKind.Solar];
+        foreach (ObjectKind listKind in kinds)
         {
             if (ObjectDatabase.FindOfKind(id, listKind) is ClientGameObject found)
             {
@@ -384,49 +390,50 @@ internal static class ObjectDatabase
         return null;
     }
 
-    public static ClientGameObject? FindByReputation(uint id, int kind)
+    public static ClientGameObject? FindByReputation(uint id, ObjectKind kind)
     {
         if (NicknameId.IsNull(id))
         {
             return null;
         }
-        if (kind != (int)ObjectKind.Any)
+        if (kind != ObjectKind.Any)
         {
-            return ObjectDatabase.FindOfKind(id, kind);
+            return ObjectDatabase.FindOfKind(new ObjectId(id), kind);
         }
 
-        ClientGameObject? found = ObjectDatabase.FindOfReputation(id, (int)ObjectKind.Ship);
-        return found != null ? found : ObjectDatabase.FindOfReputation(id, (int)ObjectKind.Solar);
+        ClientGameObject? found = ObjectDatabase.FindOfReputation(id, ObjectKind.Ship);
+        return found != null ? found : ObjectDatabase.FindOfReputation(id, ObjectKind.Solar);
     }
 
     public static ClientGameObject? Find(GameObject? @object)
     {
+        ArgumentNullException.ThrowIfNull(@object);
         switch (@object.ObjectClass)
         {
             case GameObject.Class.Guided:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Guided);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Guided);
             case GameObject.Class.Beam:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Beam);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Beam);
             case GameObject.Class.Mine:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Mine);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Mine);
             case GameObject.Class.Countermeasure:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Countermeasure);
-            case GameObject.Class.ObjectMask:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Object);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Countermeasure);
+            case GameObject.Class.Object:
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Object);
             case GameObject.Class.Solar:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Solar);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Solar);
             case GameObject.Class.Loot:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Loot);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Loot);
             case GameObject.Class.Ship:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Ship);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Ship);
             case GameObject.Class.Asteroid:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.Asteroid);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.Asteroid);
             case GameObject.Class.DynamicAsteroid:
-                return ObjectDatabase.FindOfCommonObject(@object, (int)ObjectKind.DynamicAsteroid);
+                return ObjectDatabase.FindOfCommonObject(@object, ObjectKind.DynamicAsteroid);
             default:
                 return null;
         }
     }
 
-    public static SpaceObjectDatabase? Instance = ObjectDatabase.s_database;
+    public static SpaceObjectDatabase Instance = ObjectDatabase.s_database;
 }

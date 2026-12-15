@@ -11,11 +11,11 @@ public class Mission01a : MissionBase
 
     public Mission01a(uint id, Controllers.CreateParameters? parameters) : base(id, parameters)
     {
-        StoryState = 2;
-        SaveTextId = 32000;
+        StoryState = StoryState.Mission01aAccepted;
+        SaveTextId = (StringId)32000;
         HeartbeatSeconds = 1.0f / 30.0f;
         Controllers.SetHeartbeatInterval(this.Id, HeartbeatSeconds);
-        NewStateNumber = 3;
+        NewState = MissionState.Mission01a;
         Docked = false;
 
         IniFileReader ini = new();
@@ -26,16 +26,15 @@ public class Mission01a : MissionBase
         GameApi.GetBaseId(ref ContentModule.Current._firstVisitBase, "Li01_01_Base");
     }
 
-    public override void OnMessage(int message, object? data)
+    public override void OnMessage(ControllerMessage message)
     {
         switch (message)
         {
-        case (int)ControllerMessage.BaseEnter:
+        case BaseEnterMessage arguments:
         {
-            base.OnMessage(message, data);
+            base.OnMessage(message);
 
-            ControllerArguments arguments = (ControllerArguments)data!;
-            if (arguments.Client == OwnerPlayer!.Client && arguments.Id == ContentModule.Current._firstVisitBase && !Docked)
+            if (arguments.Client == RequiredOwnerPlayer.Client && arguments.Base == ContentModule.Current._firstVisitBase && !Docked)
             {
                 Docked = true;
                 UpdateResult();
@@ -43,31 +42,29 @@ public class Mission01a : MissionBase
             break;
         }
 
-        case (int)ControllerMessage.WriteSave:
+        case WriteSaveMessage save:
         {
-            ContentSaveData save = (ContentSaveData)data!;
-            if (save.Client == OwnerPlayer!.Client && GameApi.SinglePlayer())
+            if (save.Client == RequiredOwnerPlayer.Client && GameApi.SinglePlayer())
             {
-                base.OnMessage(message, data);
+                base.OnMessage(message);
                 if (Docked)
                 {
-                    save.File!.WriteLine();
-                    save.File!.WriteLine("[Mission01aSave]");
-                    save.File!.WriteLine(Invariant($"MissionStateNum = {StateNumber}"));
-                    save.File!.WriteLine();
+                    save.File.WriteLine();
+                    save.File.WriteLine("[Mission01aSave]");
+                    save.File.WriteLine(Invariant($"MissionStateNum = {(int)State}"));
+                    save.File.WriteLine();
                 }
             }
             break;
         }
 
-        case (int)ControllerMessage.CharacterLoaded:
+        case CharacterLoadedMessage load:
         {
-            ContentLoadData load = (ContentLoadData)data!;
-            if (load.Client == OwnerPlayer!.Client)
+            if (load.Client == RequiredOwnerPlayer.Client)
             {
-                base.OnMessage(message, data);
+                base.OnMessage(message);
 
-                IniFileReader ini = load.Ini!;
+                IniFileReader ini = load.Ini;
                 IniFileReader.State state = new();
                 ini.GetState(state);
                 ini.Reset();
@@ -81,10 +78,10 @@ public class Mission01a : MissionBase
                     {
                         if (ini.IsValue("MissionStateNum"))
                         {
-                            int value = ini.GetValueInt(0);
-                            StateNumber = value;
-                            NewStateNumber = value;
-                            if (value != 3)
+                            MissionState value = (MissionState)ini.GetValueInt(0);
+                            State = value;
+                            NewState = value;
+                            if (value != MissionState.Mission01a)
                             {
                                 UpdateObjectives();
                             }
@@ -97,7 +94,7 @@ public class Mission01a : MissionBase
         }
 
         default:
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
     }

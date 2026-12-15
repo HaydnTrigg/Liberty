@@ -13,6 +13,7 @@
     <Configurations>Debug;Release</Configurations>
     <PlatformTarget>$(Platform)</PlatformTarget>
     <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
     <WarningLevel>3</WarningLevel>
     <OutputPath>$(LibertyExeDirectory)</OutputPath>

@@ -7,10 +7,10 @@ namespace Liberty.Game.Common;
 
 public static class TextConversions
 {
-    public static void ToHex(string? text, ref string hex)
+    public static void ToHex(string text, ref string hex)
     {
         StringBuilder result = new();
-        foreach (char character in text!)
+        foreach (char character in text)
         {
             if (character == '\0')
             {
@@ -21,9 +21,9 @@ public static class TextConversions
         hex = result.ToString();
     }
 
-    public static void FromHex(string? hex, ref string text)
+    public static void FromHex(string hex, ref string text)
     {
-        if (!hex!.All(char.IsAsciiHexDigit))
+        if (!hex.All(char.IsAsciiHexDigit))
         {
             text = hex;
             return;
@@ -54,18 +54,13 @@ public static class TextConversions
         return time.ToString(user.DateTimeFormat.ShortDatePattern, user) + " " + time.ToString(clock, user);
     }
 
-    public static uint SelectOption(string text, OptionSpec[] specs)
+    internal static T SelectOption<T>(string text, ReadOnlySpan<Archetype.NameValue<T>> options, T none)
     {
         int end = text.IndexOfAny([',', ';', '/', ' ']);
         string token = end < 0 ? text : text[..end];
-        foreach (OptionSpec spec in specs)
-        {
-            if (string.Equals(token, spec.Name, StringComparison.OrdinalIgnoreCase))
-            {
-                return spec.Value;
-            }
-        }
-        return unchecked((uint)(-1));
+        T value = none;
+        Archetype.FindName(options, token, ref value);
+        return value;
     }
 
     public static void CopyTruncated(ref string buffer, uint size, string? text)

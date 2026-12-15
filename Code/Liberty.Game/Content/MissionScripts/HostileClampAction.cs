@@ -4,7 +4,7 @@ public class HostileClampAction : TriggerAction
 {
     public bool Clamp;
 
-    public HostileClampAction(MissionBase? mission) : base(mission)
+    public HostileClampAction(MissionBase mission) : base(mission)
     {
         Clamp = true;
     }

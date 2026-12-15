@@ -1,6 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
@@ -13,8 +14,8 @@ public class HudReceiver : Window3D, IHudItem
 
     internal CommSpeaker _playerSpeaker = new();
     internal CommSpeaker _otherSpeaker = new();
-    internal CommChannel _playerChannel = new();
-    internal CommChannel _otherChannel = new();
+    internal CommChannel _playerChannel;
+    internal CommChannel _otherChannel;
     public LibraryTexture Backdrop = new();
     public Matrix3 HeadRotation;
     public Vector MaleOffset;
@@ -25,7 +26,7 @@ public class HudReceiver : Window3D, IHudItem
 
     public HudItemState ItemState { get; } = new();
 
-    public static bool IsSpeaker(uint id)
+    public static bool IsSpeaker(ObjectId id)
     {
         if (s_instance == null)
         {
@@ -54,7 +55,7 @@ public class HudReceiver : Window3D, IHudItem
     }
 
     public static LibraryTexture StaticTexture = new();
-    public static int StaticBlend = 2;
+    public static StaticBlendMode StaticBlend = StaticBlendMode.AlphaAdditive;
 
     internal const byte StaticIntensity = 255;
 
@@ -76,40 +77,40 @@ public class HudReceiver : Window3D, IHudItem
         }
         OpenGl.OrthoScreen();
         OpenGl.BindTexture(StaticTexture.GetPipelineHandle(0));
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Enable(OpenGl.Blend);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Enable(GlCapability.Blend);
         OpenGl.Color3ub(StaticIntensity, StaticIntensity, StaticIntensity);
         switch (StaticBlend)
         {
-            case 1:
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceAlpha, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+            case StaticBlendMode.Alpha:
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
                 break;
 
-            case 2:
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceAlpha, global::Liberty.Graphics.D3D8Values.BlendOne);
+            case StaticBlendMode.AlphaAdditive:
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
                 break;
 
-            case 3:
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceColor, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+            case StaticBlendMode.ColorSquared:
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
                 break;
 
-            case 4:
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceColor, global::Liberty.Graphics.D3D8Values.BlendOne);
+            case StaticBlendMode.ColorSquaredAdditive:
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.One);
                 break;
 
-            case 5:
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendOne, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+            case StaticBlendMode.Premultiplied:
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
                 break;
 
-            case 6:
+            case StaticBlendMode.HalfAdditive:
                 OpenGl.Color3ub(0x80, 0x80, 0x80);
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendOne, global::Liberty.Graphics.D3D8Values.BlendOne);
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
                 break;
 
-            case 7:
-                OpenGl.Disable(OpenGl.Blend);
-                OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceColor, global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor);
+            case StaticBlendMode.Opaque:
+                OpenGl.Disable(GlCapability.Blend);
+                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
                 break;
 
             default:
@@ -122,7 +123,7 @@ public class HudReceiver : Window3D, IHudItem
         float top = (float)rect.Top;
         float right = (float)rect.Right;
         float bottom = (float)rect.Bottom;
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.TexCoord2f(offsetU, offsetV);
         OpenGl.Vertex3f(left, top, 0.0f);
         OpenGl.TexCoord2f(offsetU + 1.0f, offsetV);
@@ -136,7 +137,7 @@ public class HudReceiver : Window3D, IHudItem
 
     public HudReceiver(IniFileReader ini)
     {
-        base.Setup(null, 0);
+        base.Setup(null, null);
         HeadLight = null;
         HeadCamera.SetClip(1.4f, 50.0f);
         while (ini.ReadValue())
@@ -182,8 +183,8 @@ public class HudReceiver : Window3D, IHudItem
             }
         }
 
-        HeadLight = new EngineLight(EngineLight.Invalid);
-        HeadLight.SetType(EngineLight.Point, false);
+        HeadLight = new EngineLight(LightType.Invalid);
+        HeadLight.SetType(LightType.Point, false);
         HeadLight.SetPosition(new Vector(0.23f, 0.31f, -0.92f));
         Rgb gray = new Rgb { R = 128, G = 128, B = 128 };
         HeadLight.SetColor(gray);
@@ -198,10 +199,8 @@ public class HudReceiver : Window3D, IHudItem
         _playerSpeaker.MaleOffset = MaleOffset;
         _playerSpeaker.FemaleOffset = FemaleOffset;
         _playerSpeaker._view.WindowPosition = new Vector(-1.068f, 0.65f, -2.392f);
-        _playerChannel.Inbox = RadioInbox.Player;
-        _playerChannel._speaker = _playerSpeaker;
-        _otherChannel.Inbox = RadioInbox.Others;
-        _otherChannel._speaker = _otherSpeaker;
+        _playerChannel = new CommChannel(RadioInbox.Player, _playerSpeaker);
+        _otherChannel = new CommChannel(RadioInbox.Others, _otherSpeaker);
         s_ducking.Reset();
         s_instance = this;
 
@@ -210,7 +209,7 @@ public class HudReceiver : Window3D, IHudItem
         {
             ((ButtonControl)LowEndButton).Initialize("interface\\HUD\\HUD_genericcomm.3db", null, null,
                 null, new Vector(-0.1617f, 0.0986f, -0.362f), null, new Vector(0.0f, 0.0f, 0.0f), false, false,
-                0, 0, 0);
+                StringId.None, StringId.None, UserCommand.None);
             LowEndButton.Hide();
         }
     }
@@ -291,7 +290,7 @@ public class HudReceiver : Window3D, IHudItem
                 OpenGl.SetViewportToCamera(WindowManager.Camera);
                 view.Draw();
                 OpenGl.OrthoScreen();
-                OpenGl.Disable(OpenGl.CullFace);
+                OpenGl.Disable(GlCapability.CullFace);
                 if (view.ShowStatic)
                 {
                     DrawStatic(view.StaticRect);
@@ -325,21 +324,21 @@ public class HudReceiver : Window3D, IHudItem
     {
         if (GameMode.IsSinglePlayer())
         {
-            uint lastLine = message.LineCount > 0 ? message.Lines[message.LineCount - 1] : message.Name;
-            ClientMain.Server!.CommComplete(message.Sender, message.Receiver, lastLine,
-                (CommResult)message.Result);
+            uint lastLine = message.LineCount > 0 ? message.Lines[message.LineCount - 1] : (uint)message.Name;
+            ClientMain.Server.CommComplete(message.Sender, message.Receiver, lastLine,
+                message.Result);
         }
     }
 
     public bool SetVolume(RadioMessage message)
     {
         message.Volume = 0.0f;
-        if (ItemState.Target.Get() == null || message.Sender == 0)
+        if (ItemState.Target.Get() == null || message.Sender == ObjectId.None)
         {
             return true;
         }
 
-        EquippedObject? @object = EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, (int)ObjectKind.Any));
+        EquippedObject? @object = EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, ObjectKind.Any));
         if (@object == null)
         {
             return false;
@@ -349,7 +348,7 @@ public class HudReceiver : Window3D, IHudItem
             return true;
         }
 
-        float distance = (@object.GetPosition() - ItemState.Target.Get()!.GetPosition()).Magnitude() - @object.GetRadius();
+        float distance = (@object.GetPosition() - ItemState.RequiredTarget.GetPosition()).Magnitude() - @object.GetRadius();
         if (message.ToPlayer())
         {
             if (CommConstants.PlayerFarDistance > distance)
@@ -404,7 +403,7 @@ public class HudReceiver : Window3D, IHudItem
 
         if (!SetVolume(message))
         {
-            message.Result = (uint)CommSpeaker.ResultCutOff;
+            message.Result = CommResult.CutOff;
             Complete(message);
             return;
         }
@@ -415,28 +414,28 @@ public class HudReceiver : Window3D, IHudItem
         bool fromPlayer = message.FromPlayer();
         if (!toPlayer && !fromPlayer)
         {
-            channel._speaker!.PlayVoice(message, true);
+            channel._speaker.PlayVoice(message, true);
             return;
         }
 
         bool letterbox = Letterbox.IsOn();
         if (toPlayer && !fromPlayer && !IsCostumeEmpty(message.Costume) && !letterbox)
         {
-            CommSpeaker speaker = channel._speaker!;
-            InterfaceSound.PlayOrRestart(InterfaceSound.CommWindow);
-            EquippedObject? from = EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, (int)ObjectKind.Any));
+            CommSpeaker speaker = channel._speaker;
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.CommWindow);
+            EquippedObject? from = EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, ObjectKind.Any));
             speaker.ShowFace(from, message.Costume, message.Name, profile, this);
             speaker.Speak(message, false, true, false);
         }
         else
         {
-            channel._speaker!.PlayVoice(message, !letterbox);
+            channel._speaker.PlayVoice(message, !letterbox);
         }
     }
 
     internal void UpdateChannel(CommChannel channel, float delta)
     {
-        bool done = channel._speaker!.UpdateMessage(delta);
+        bool done = channel._speaker.UpdateMessage(delta);
         if (done)
         {
             channel.Priority = 0;
@@ -444,7 +443,7 @@ public class HudReceiver : Window3D, IHudItem
         }
 
         RadioMessage message = new RadioMessage();
-        if (!channel.Inbox!.Peek(message))
+        if (!channel.Inbox.Peek(message))
         {
             return;
         }
@@ -456,7 +455,7 @@ public class HudReceiver : Window3D, IHudItem
             RadioMessage next = new RadioMessage();
             channel.Inbox.Pop(next);
             dropped = true;
-            next.Result = (uint)CommSpeaker.ResultCutOff;
+            next.Result = CommResult.CutOff;
             Complete(next);
         }
         if (channel.Playing && channel.Priority < 0 && priority > channel.Priority)
@@ -477,7 +476,7 @@ public class HudReceiver : Window3D, IHudItem
         {
             RadioMessage next = new RadioMessage();
             channel.Inbox.Pop(next);
-            next.Result = (uint)CommSpeaker.ResultCutOff;
+            next.Result = CommResult.CutOff;
             Complete(next);
         }
     }

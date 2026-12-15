@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-public interface IGeoTransformControl
+public interface IGeoTransformControl : IThornComponent
 {
     void SetPosition(Vector position);
 

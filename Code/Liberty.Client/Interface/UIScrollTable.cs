@@ -1,21 +1,20 @@
+using System;
+
 namespace Liberty.Client.Interface;
 
 public class UIScrollTable : UIFastTable
 {
-    public delegate void Callback(object? data, int position, int count);
-
-    public UIScrollTable.Callback? ScrollCallback;
+    public Action<int, int>? ScrollCallback;
 
     public int Fixed;
 
-    public object? CallbackData;
-
     public UIScroll? Scroll;
+
+    private UIScroll RequiredScroll => Scroll ?? throw new InvalidOperationException("The table has no scroll bar.");
 
     public UIScrollTable()
     {
         ScrollCallback = null;
-        CallbackData = null;
         Fixed = 0;
         Scroll = null;
     }
@@ -31,40 +30,39 @@ public class UIScrollTable : UIFastTable
         uint shown = (uint)(Rows.Length - @fixed);
         if ((uint)total <= shown)
         {
-            Scroll!.SetScrollValue(0.0f);
-            Scroll.Hide();
+            RequiredScroll.SetScrollValue(0.0f);
+            RequiredScroll.Hide();
         }
         else
         {
-            Scroll!.Show();
-            Scroll.SetRange(0.0f, (float)total);
-            Scroll.SetPage((float)shown);
-            Scroll.SetStep(1.0f);
+            RequiredScroll.Show();
+            RequiredScroll.SetRange(0.0f, (float)total);
+            RequiredScroll.SetPage((float)shown);
+            RequiredScroll.SetStep(1.0f);
         }
         Invalidate(true, true);
     }
 
     public int GetFirstRow()
     {
-        return FloatToInt(Scroll!.GetScrollValue());
+        return FloatToInt(RequiredScroll.GetScrollValue());
     }
 
-    public void SetCallback(UIScrollTable.Callback? callback, object? data)
+    public void SetCallback(Action<int, int>? callback)
     {
         this.ScrollCallback = callback;
-        CallbackData = data;
         if (callback != null)
-            callback(CallbackData, GetFirstRow(), Rows.Length - Fixed);
+            callback(GetFirstRow(), Rows.Length - Fixed);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        if (!base.Setup(parent, argument))
+        if (!base.Setup(parent, setup))
             return false;
 
         Scroll = CreateScrollBar();
         SetRange(Rows.Length, 0);
-        Scroll!.SetScrollValue(0.0f);
+        RequiredScroll.SetScrollValue(0.0f);
         return true;
     }
 
@@ -78,14 +76,14 @@ public class UIScrollTable : UIFastTable
         }
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.ScrollMoved)
+        if (command == WindowCommand.ScrollMoved)
         {
             if (sender == Scroll)
             {
                 if (ScrollCallback != null)
-                    ScrollCallback(CallbackData, GetFirstRow(), Rows.Length - Fixed);
+                    ScrollCallback(GetFirstRow(), Rows.Length - Fixed);
                 return true;
             }
             if (sender == null)

@@ -2,8 +2,6 @@ namespace Liberty.Client.RpcLocal;
 
 public class LocalClient : global::Liberty.Game.Network.ClientStub
 {
-    private const uint GameClientId = 1;
-
     public IClient? GameStartupClient;
     public IChatClient? GameStartupChatClient;
     public bool Connected = false;
@@ -58,10 +56,10 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
 
             if (Factory != null)
             {
-                if (PacketFactory.NewPacket<ServerConnectResponsePacket>(Factory, ServerPacketType.ConnectResponse) is ServerConnectResponsePacket packet)
+                if (PacketFactory.NewPacket<ServerConnectResponsePacket>(Factory, PacketType.ConnectResponse) is ServerConnectResponsePacket packet)
                 {
-                    packet.Value = GameClientId;
-                    SendPacket(GameClientId, packet);
+                    packet.Value = ClientId.SinglePlayer.Value;
+                    SendPacket(ClientId.SinglePlayer, packet);
                 }
             }
         }
@@ -75,12 +73,12 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
                 {
                     break;
                 }
-                HandlePacket(GameClientId, packet);
+                HandlePacket(ClientId.SinglePlayer, packet);
             }
         }
     }
 
-    public override void SendPacket(uint client, Packet? packet)
+    public override void SendPacket(ClientId client, Packet? packet)
     {
         if (packet == null)
         {
@@ -93,13 +91,13 @@ public class LocalClient : global::Liberty.Game.Network.ClientStub
         }
     }
 
-    public override void DropClient(uint client)
+    public override void DropClient(ClientId client)
     {
         _connectionAnswered = false;
         Connected = false;
     }
 
-    public override double GetLinkSaturation(uint client)
+    public override double GetLinkSaturation(ClientId client)
     {
         return 0.0;
     }

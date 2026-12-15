@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Content.MissionScripts;
 
 namespace Liberty.Client.Screens;
 
@@ -14,7 +16,7 @@ public class MissionObjectiveWindow : WindowControl
     private bool _fadingIn;
     private float _holdTime;
     private bool _objectiveKept;
-    private TextControl? _text;
+    private TextControl TextLine { get => field ?? throw new InvalidOperationException("The mission objective window has no text."); set; }
 
     public MissionObjectiveWindow()
     {
@@ -23,7 +25,6 @@ public class MissionObjectiveWindow : WindowControl
         _fadingIn = true;
         _holdTime = 2.5f;
         _objectiveKept = false;
-        _text = null;
         Instance = this;
     }
 
@@ -37,16 +38,16 @@ public class MissionObjectiveWindow : WindowControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        _text = CreateText("MissionObjectiveText", "MissionObjective", new Vector(-0.516f, 0.256f, 0.0f), null, 1.023f,
-            0.03f, 0, 1, 0, true);
-        _text!.Block!.SetWrap(true);
+        TextLine = CreateText("MissionObjectiveText", "MissionObjective", new Vector(-0.516f, 0.256f, 0.0f), null, 1.023f,
+            0.03f, StringId.None, TextAlignment.Center, StringId.None, true);
+        TextLine.Block.SetWrap(true);
 
         List<FormattedText> objectives = NeuroNetStoryStar.Objectives();
         if (objectives.Count == 0 || objectives[0].StringId != NeuroNetStoryStar.IdsLevelUp)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.NewStoryStar);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.NewStoryStar);
         }
 
         if (NeuroNetStoryStar.s_quietTime > 0.5f && WindowManager.Find("MissionLogMoveFromNNWindow") == null)
@@ -55,7 +56,7 @@ public class MissionObjectiveWindow : WindowControl
         }
 
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     private void Close()
@@ -142,7 +143,7 @@ public class MissionObjectiveWindow : WindowControl
             }
             color.A -= (byte)FloatToInt(color.A * _phaseTime);
         }
-        _text!.SetCustomColor(color, true);
+        TextLine.SetCustomColor(color, true);
     }
 
     public override void Draw()
@@ -163,7 +164,7 @@ public class MissionObjectiveWindow : WindowControl
         }
 
         FormattedText next = objectives[0];
-        if (next.StringId != NeuroNetStoryStar.IdsGameSaved)
+        if (next.StringId != SaveAction.IdsGameSaved)
         {
             NeuroNetStoryStar.LastObjective().CopyFrom(next);
             NeuroNetStoryStar.s_lastObjectiveKept = true;
@@ -172,6 +173,6 @@ public class MissionObjectiveWindow : WindowControl
         char[] buffer = new char[NeuroNet.BufferSize];
         NeuroNetStoryStar.FormatText(next, buffer, 0, NeuroNet.BufferSize, false);
         string upper = NeuroNetStoryStar.TextOf(buffer, 0).ToUpperInvariant();
-        _text!.ReplaceText(upper.Replace("\n", ""));
+        TextLine.ReplaceText(upper.Replace("\n", ""));
     }
 }

@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatTakingDamage : GcsLine
 {
-    public GcsCombatTakingDamage(SystemInfo? system, uint sender, uint receiver, float health) : base(system, sender, receiver)
+    public GcsCombatTakingDamage(SystemInfo system, ObjectId sender, ObjectId receiver, float health) : base(system, sender, receiver)
     {
         if (!GcsLine.UseCombatVoice(this))
         {

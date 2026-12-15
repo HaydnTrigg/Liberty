@@ -1,16 +1,18 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSystem.IPhantomCallback
 {
-    public virtual void Leave(GameObject? @object)
+    public virtual void Leave(GameObject @object)
     {
     }
 
-    public object? Phantom;
+    public PhysicsSystem.Phantom? Phantom;
 
     public bool Triggered;
 
-    public uint Killer;
+    public ObjectId Killer;
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
@@ -18,7 +20,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
     {
         Phantom = null;
         Triggered = false;
-        Killer = 0;
+        Killer = ObjectId.None;
     }
 
     protected override void Destruct()
@@ -35,26 +37,26 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         return ObjectType.Guided;
     }
 
-    public override void CreateCommonObject(Archetype.Root? archetype)
+    public override void CreateCommonObject(Archetype.Root archetype)
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Guided);
-        archetype.CreateInstance(Link.CommonObject);
-        EngineHost.Engine.UpdateInstance(Link.CommonObject.Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        Link.CommonObject.Open(archetype);
+        archetype.CreateInstance(CommonSimpleObject());
+        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Open(archetype);
     }
 
-    public override void LinkCommonObject(uint id)
+    public override void LinkCommonObject(ObjectId id)
     {
         Link.CommonObject = GameObject.Find(id, GameObject.Class.Guided);
     }
 
     public void GetTargetPosition(ref Vector position)
     {
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
+        Guided guided = (Guided)CommonSimpleObject();
         SpaceObject? target = guided.GetTarget();
         if (target != null)
         {
-            EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(target.GetCommonObject());
+            EquippedObject? equippedObject = target.GetCommonObject() as EquippedObject;
             if (equippedObject == null || guided.GetSubTarget() == SubObjectIds.None ||
                 !equippedObject.GetSubObjectCenterOfMass(guided.GetSubTarget(), ref position))
             {
@@ -65,11 +67,11 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
 
     public void GetTargetVelocity(ref Vector velocity)
     {
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
+        Guided guided = (Guided)CommonSimpleObject();
         SpaceObject? target = guided.GetTarget();
         if (target != null)
         {
-            EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(target.GetCommonObject());
+            EquippedObject? equippedObject = target.GetCommonObject() as EquippedObject;
             if (equippedObject == null || guided.GetSubTarget() == SubObjectIds.None ||
                 !equippedObject.GetSubObjectVelocity(guided.GetSubTarget(), ref velocity))
             {
@@ -85,11 +87,11 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
             return false;
         }
 
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
-        guided.Update(delta, UpdateFlags.Default);
+        Guided guided = (Guided)CommonSimpleObject();
+        guided.Update(delta, UpdateLevel.Full);
         if (!guided.IsAlive())
         {
-            ObjectDestroyed(DestroyType.Fuse, 0);
+            ObjectDestroyed(DestroyType.Fuse, ObjectId.None);
             return !IsDead();
         }
 
@@ -104,7 +106,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
 
         ((PhysicsSystem.IController)this).Wakeup();
 
-        if (MunitionArchetype(Link.CommonObject).Seeker == Archetype.Munition.SeekerType.Lock && guided.GetTarget() != null)
+        if (MunitionArchetype(CommonSimpleObject()).Seeker == Archetype.Munition.SeekerType.Lock && guided.GetTarget() != null)
         {
             Vector position = default;
             GetTargetPosition(ref position);
@@ -116,7 +118,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
             }
             else
             {
-                SetTarget(null, SubObjectIds.None, 0);
+                SetTarget(null, SubObjectIds.None, ClientId.None);
             }
         }
         return !IsDead();
@@ -141,54 +143,53 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
 
     public override void ProcessCollision(ObjectCollision collision)
     {
-        if (collision.Other.GetId() == 0 || collision.Other.CommonSimpleObject().GetOwnerPlayer() != 0)
+        if (collision.Other.GetId() == ObjectId.None || collision.Other.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
         {
             return;
         }
 
         MunitionCollisionInfo collisionInfo = new MunitionCollisionInfo();
-        collisionInfo.Munition = Link.CommonObject.GetArchetype().GetId();
-        collisionInfo.Attacker = ObjectCast.To<Guided>(Link.CommonObject).GetOwner();
+        collisionInfo.Munition = CommonSimpleObject().GetArchetype().GetId();
+        collisionInfo.Attacker = ((Guided)CommonSimpleObject()).GetOwner();
         collisionInfo.Target = collision.Other.GetId();
         collisionInfo.TargetSubObject = collision.OtherSubObject;
-        StarSystem.MunitionCollision(collisionInfo);
+        RequiredSystem.MunitionCollision(collisionInfo);
     }
 
     public void Start()
     {
-        PhysicsSystem.IController.Register(this, Link.CommonObject);
+        PhysicsSystem.IController.Register(this, CommonSimpleObject());
 
-        float detonationDistanceSquared = MunitionArchetype(Link.CommonObject).DetonationDistanceSquared;
+        float detonationDistanceSquared = MunitionArchetype(CommonSimpleObject()).DetonationDistanceSquared;
         if (detonationDistanceSquared > 0.0f)
         {
             PhysicsSystem.PhantomParameters parameters = new PhysicsSystem.PhantomParameters();
-            parameters.System = StarSystem.GetId();
-            parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(Link.CommonObject)!;
+            parameters.System = RequiredSystem.GetId();
+            parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(CommonSimpleObject());
             parameters.Position = GetPosition();
             parameters.Callback = this;
             parameters.FullCollision = true;
             PhysicsSystem.CreatePhantom(parameters, global::System.MathF.Sqrt(detonationDistanceSquared), ref Phantom);
-            PhysicsSystem.AttachPhantom(Link.CommonObject, Phantom);
+            PhysicsSystem.AttachPhantom(CommonSimpleObject(), Phantom);
         }
     }
 
-    public override bool ObjectDestroyed(DestroyType type, uint killerId)
+    public override bool ObjectDestroyed(DestroyType type, ObjectId killerId)
     {
         base.ObjectDestroyed(type, killerId);
 
-        Archetype.Root? archetype = Link.CommonObject.GetArchetype();
-        if (type == DestroyType.Fuse && StarSystem.Find(killerId, ObjectType.Countermeasure) == null && !archetype.ExplosionArchetype.IsEmpty())
+        Archetype.Root? archetype = CommonSimpleObject().GetArchetype();
+        if (type == DestroyType.Fuse && RequiredSystem.Find(killerId, [ObjectType.Countermeasure]) == null && !archetype.ExplosionArchetype.IsEmpty())
         {
             Archetype.Explosion? explosion = Archetype.GetExplosion(archetype.ExplosionArchetype);
             if (IsDamagingExplosion(explosion))
             {
-                ExplosionDamageEvent @event = new ExplosionDamageEvent();
+                ExplosionDamageEvent @event = new ExplosionDamageEvent { Explosion = explosion };
                 @event.SourceId = GetId();
-                @event.AttackerId = ObjectCast.To<Guided>(Link.CommonObject).GetOwner();
-                @event.Cause = MunitionArchetype(Link.CommonObject).CruiseDisruptor ? DamageCause.CruiseDisruptor : DamageCause.Missile;
+                @event.AttackerId = ((Guided)CommonSimpleObject()).GetOwner();
+                @event.Cause = MunitionArchetype(CommonSimpleObject()).CruiseDisruptor ? DamageCause.CruiseDisruptor : DamageCause.Missile;
                 @event.Position = GetPosition();
-                @event.Explosion = explosion;
-                StarSystem.Explosion(@event);
+                RequiredSystem.Explosion(@event);
             }
         }
         return true;
@@ -205,16 +206,16 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
             if (distanceSquared >= 0.0001f)
             {
                 Vector rate = axis * (float)(1.0 / distanceSquared) * GuidedTurnRate;
-                float maxRate = MunitionArchetype(Link.CommonObject).MaxAngularVelocity;
+                float maxRate = MunitionArchetype(CommonSimpleObject()).MaxAngularVelocity;
                 if (rate.Magnitude() > maxRate)
                 {
                     rate.Normalize();
                     rate = rate * maxRate;
                 }
 
-                Vector spin = -PhysicsSystem.GetLocalAngularVelocity(Link.CommonObject);
-                Matrix3 rotation = Link.CommonObject.GetOrientation().Transpose();
-                PhysicsSystem.AddToLocalAngularVelocity(Link.CommonObject, spin + rotation * rate);
+                Vector spin = -PhysicsSystem.GetLocalAngularVelocity(CommonSimpleObject());
+                Matrix3 rotation = CommonSimpleObject().GetOrientation().Transpose();
+                PhysicsSystem.AddToLocalAngularVelocity(CommonSimpleObject(), spin + rotation * rate);
             }
         }
 
@@ -224,16 +225,16 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         {
             float speed = global::System.MathF.Sqrt(current.MagnitudeSquared());
             Vector forwardAxis = GetOrientation().GetK();
-            PhysicsSystem.AddToVelocity(Link.CommonObject, -forwardAxis * speed + -current);
+            PhysicsSystem.AddToVelocity(CommonSimpleObject(), -forwardAxis * speed + -current);
         }
     }
 
-    public virtual void Enter(GameObject? @object)
+    public virtual void Enter(GameObject @object)
     {
-        SimpleObject? root = ObjectCast.To<SimpleObject>(Hierarchy.GetRoot(@object));
-        uint id = root != null ? root.GetId() : 0;
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
-        if (id == 0 || id != guided.GetOwner() || !guided.IsOwnerSafe())
+        SimpleObject? root = Hierarchy.GetRoot(@object) as SimpleObject;
+        ObjectId id = root != null ? root.GetId() : ObjectId.None;
+        Guided guided = (Guided)CommonSimpleObject();
+        if (id == ObjectId.None || id != guided.GetOwner() || !guided.IsOwnerSafe())
         {
             Triggered = true;
             Killer = id;
@@ -242,29 +243,28 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
 
     public virtual void Simulate(float delta)
     {
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
-        if (MotorOn(guided))
+        Guided guided = (Guided)CommonSimpleObject();
+        if (MotorOn(guided, out Archetype.MotorData? motor))
         {
-            Archetype.MotorData? motor = guided.GetMotor();
             ((PhysicsSystem.IController)this).Push(GetOrientation().GetK(), -(GetMass() * motor.Acceleration * delta));
         }
     }
 
-    public override void SetTarget(SpaceObject? target, ushort subObject, int client)
+    public override void SetTarget(SpaceObject? target, ushort subObject, ClientId client)
     {
-        if (client == -1)
+        if (client == ClientId.Local)
         {
-            client = 0;
+            client = ClientId.None;
         }
 
-        Guided? guided = ObjectCast.To<Guided>(Link.CommonObject);
+        Guided guided = (Guided)CommonSimpleObject();
         if (guided.MunitionArchetype().Seeker == Archetype.Munition.SeekerType.None)
         {
             return;
         }
 
         bool changed = false;
-        if (!GameMode.IsSinglePlayer() || client == 0)
+        if (!GameMode.IsSinglePlayer() || client == ClientId.None)
         {
             if (guided.GetTarget() != target || guided.GetSubTarget() != subObject)
             {
@@ -274,22 +274,22 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
             }
         }
 
-        if (client != 0 || changed)
+        if (client != ClientId.None || changed)
         {
-            StarSystem.SetGunTarget(GetId(), SubObjectIds.None, target, subObject, client);
+            RequiredSystem.SetGunTarget(GetId(), SubObjectIds.None, target, subObject, client);
         }
     }
 
     internal const float GuidedTurnRate = 3.0f;
 
-    internal static Archetype.Munition? MunitionArchetype(GameObject? @object)
+    internal static Archetype.Munition MunitionArchetype(GameObject @object)
     {
-        return (Archetype.Munition?)@object.GetArchetype();
+        return (Archetype.Munition)@object.GetArchetype();
     }
 
-    internal static bool MotorOn(Guided? guided)
+    internal static bool MotorOn(Guided guided, [NotNullWhen(true)] out Archetype.MotorData? motor)
     {
-        Archetype.MotorData? motor = guided.GetMotor();
+        motor = guided.GetMotor();
         return motor != null && guided.Age >= motor.Delay && motor.Lifetime + motor.Delay >= guided.Age;
     }
 }

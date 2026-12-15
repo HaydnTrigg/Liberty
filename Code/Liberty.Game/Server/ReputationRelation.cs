@@ -2,6 +2,6 @@ namespace Liberty.Game.Server;
 
 public struct ReputationRelation
 {
-    public uint Group;
+    public ReputationGroupId Group;
     public float Feeling;
 }

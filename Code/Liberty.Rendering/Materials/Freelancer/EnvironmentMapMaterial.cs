@@ -1,4 +1,5 @@
 using Liberty.Engine.Components;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 
@@ -19,8 +20,6 @@ public sealed class EnvironmentMapMaterial : MaterialBase
     private bool _glass;
 
     public override string TypeName => "EnvMapMaterial";
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -79,10 +78,10 @@ public sealed class EnvironmentMapMaterial : MaterialBase
     {
         if (_textureId != 0)
         {
-            Pipeline.SetRenderState(RenderState.NormalizeNormals, 0);
-            Pipeline.SetRenderState(RenderState.LocalViewer, 0);
-            Pipeline.SetStageState(0, StageState.TextureCoordinateIndex, 0);
-            Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 1);
+            Pipeline.SetNormalizeNormals(false);
+            Pipeline.SetLocalViewer(false);
+            Pipeline.SetTextureCoordinateIndex(0, 0);
+            Pipeline.SetTextureCoordinateIndex(1, 1);
         }
         if (context?.Material != null)
         {
@@ -91,7 +90,7 @@ public sealed class EnvironmentMapMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
@@ -99,12 +98,12 @@ public sealed class EnvironmentMapMaterial : MaterialBase
         }
         if (!_glass)
         {
-            return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
 
-        Pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullCounterClockwise);
-        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
-        Pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullClockwise);
+        Pipeline.SetCullMode(CullMode.CounterClockwise);
+        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        Pipeline.SetCullMode(CullMode.Clockwise);
         if (result < GraphicsResult.Ok)
         {
             return true;
@@ -114,7 +113,7 @@ public sealed class EnvironmentMapMaterial : MaterialBase
             SetEnvironmentMap();
         }
         SetRenderStates(MaterialStates.RenderAlphaBlend);
-        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         return true;
     }
 
@@ -137,12 +136,12 @@ public sealed class EnvironmentMapMaterial : MaterialBase
     private void SetEnvironmentMap()
     {
         uint stage = 0;
-        Pipeline.GetStageState(0, StageState.ColorOperation, out uint colorOperation);
-        if (colorOperation != (uint)TextureOperation.Disable)
+        Pipeline.GetStageState(0, StageState.ColorOperation, out StateValue colorOperation);
+        if (colorOperation != TextureOperation.Disable)
         {
             stage = 1;
             Pipeline.GetStageState(1, StageState.ColorOperation, out colorOperation);
-            if (colorOperation != (uint)TextureOperation.Disable)
+            if (colorOperation != TextureOperation.Disable)
             {
                 return;
             }
@@ -150,8 +149,8 @@ public sealed class EnvironmentMapMaterial : MaterialBase
         SetStageStates(stage, MaterialStates.StageDetail);
         SetStageStates(stage + 1, MaterialStates.StageDisable);
         Pipeline.SetTexture(stage, _frameTexture);
-        Pipeline.SetStageState(stage, StageState.TextureCoordinateIndex, D3D8Values.TextureCoordinateCameraSpaceReflectionVector);
-        Pipeline.SetRenderState(RenderState.LocalViewer, 1);
-        Pipeline.SetRenderState(RenderState.NormalizeNormals, 1);
+        Pipeline.SetTextureCoordinateGeneration(stage, TextureCoordinateGeneration.CameraSpaceReflectionVector);
+        Pipeline.SetLocalViewer(true);
+        Pipeline.SetNormalizeNormals(true);
     }
 }

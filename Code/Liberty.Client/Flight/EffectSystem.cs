@@ -51,14 +51,14 @@ public static class EffectSystem
         {
             while (list.Tail != null)
             {
-                Effect effect = list.Tail.Effect;
+                Effect effect = Require(list.Tail.Effect);
                 effect.Stop();
                 Unlist(effect);
             }
         }
     }
 
-    public static void DrawList(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds, int kind)
+    public static void DrawList(global::Liberty.Engine.Cameras.IRenderCamera camera, float seconds, EffectType? kind)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Effects))
         {
@@ -66,8 +66,8 @@ public static class EffectSystem
         }
 
         OpenGl.PerspectiveCamera(camera);
-        using ScopedRenderState depthFunction = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        using ScopedRenderState dither = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0u);
+        using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
+        using global::Liberty.Graphics.ScopedRenderState dither = global::Liberty.Graphics.ScopedRenderState.SetDitherEnable(RenderHost.Pipeline, false);
         QuadCache.SetGroup(new QuadGroup("effects"));
 
         if (RenderHost.Alchemy != null)
@@ -81,15 +81,15 @@ public static class EffectSystem
             seconds = 0.1f;
         }
 
-        if (kind < EffectTypes.CustomEffects && ClientConfig.IsOptionOn(ConfigOption.Particles) && RenderHost.Alchemy != null && RenderHost.Alchemy.Begin())
+        if ((kind == null || kind < EffectType.CustomEffects) && ClientConfig.IsOptionOn(ConfigOption.Particles) && RenderHost.Alchemy != null && RenderHost.Alchemy.Begin())
         {
-            if (kind >= 0)
+            if (kind is EffectType only)
             {
-                UpdateKind(camera, seconds, kind);
+                UpdateKind(camera, seconds, only);
             }
             else
             {
-                for (int effectKind = 0; effectKind < EffectTypes.CustomEffects; effectKind++)
+                for (EffectType effectKind = EffectType.None; effectKind < EffectType.CustomEffects; effectKind++)
                 {
                     UpdateKind(camera, seconds, effectKind);
                 }
@@ -97,14 +97,14 @@ public static class EffectSystem
             RenderHost.Alchemy.End();
         }
 
-        if (kind < 0)
+        if (kind == null)
         {
             bool beams = BeamEffect.s_aliveCount != 0 && BeamEffect.s_texture != null;
             if (beams)
             {
                 BeamEffect.Builder.Reset();
             }
-            for (int effectKind = EffectTypes.CodeProjectileEffect; effectKind <= EffectTypes.Flashlight; effectKind++)
+            for (EffectType effectKind = EffectType.CodeProjectileEffect; effectKind <= EffectType.Flashlight; effectKind++)
             {
                 UpdateKind(camera, seconds, effectKind);
             }
@@ -115,19 +115,19 @@ public static class EffectSystem
         }
 
         {
-            using ScopedRenderState flushDepthFunction = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            using ScopedRenderState depthWrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            using global::Liberty.Graphics.ScopedRenderState flushDepthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
+            using global::Liberty.Graphics.ScopedRenderState depthWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
             QuadCache.Flush(RenderHost.Pipeline, QuadCache.CurrentGroupKey);
         }
-        RenderHost.Batcher.SetBinSortOrder(1, 2);
+        RenderHost.Batcher.SetBinSortOrder(1, global::Liberty.Rendering.Materials.BinSortOrder.DepthAscending);
     }
 
-    public static void UpdateKind(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds, int kind)
+    public static void UpdateKind(global::Liberty.Engine.Cameras.IRenderCamera camera, float seconds, EffectType kind)
     {
-        EffectLink? next = s_lists[kind].Tail;
+        EffectLink? next = s_lists[(int)kind].Tail;
         while (next != null)
         {
-            Effect effect = next.Effect;
+            Effect effect = Require(next.Effect);
             next = next.Previous;
             if (!effect.Stopped)
             {
@@ -136,7 +136,7 @@ public static class EffectSystem
                     effect.Transform.Translation += effect.Velocity * seconds;
                 }
                 bool seen = effect.UpdateVisibility(seconds, camera);
-                if (!EffectTypes.Get(effect.Kind).ExistOffscreen && !seen)
+                if (!EffectTypes.Require(effect.Kind).ExistOffscreen && !seen)
                 {
                     effect.StopOwn();
                 }
@@ -169,14 +169,14 @@ public static class EffectSystem
     }
 
     internal static List<UniqueCacheString> s_shapeFiles = [];
-    internal static EffectKindList[] s_lists = Arrays.New<EffectKindList>(EffectTypes.Count + 1);
+    internal static EffectKindList[] s_lists = Arrays.New<EffectKindList>((int)EffectType.Unknown + 1);
 
-    internal static void Unlist(Effect? effect)
+    internal static void Unlist(Effect effect)
     {
         if (effect.Link.Effect != null)
         {
             effect.Link.Effect = null;
-            s_lists[effect.Kind].Remove(effect.Link);
+            s_lists[(int)effect.Kind].Remove(effect.Link);
             effect.Release();
         }
     }

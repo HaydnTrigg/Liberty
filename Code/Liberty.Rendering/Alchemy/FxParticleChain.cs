@@ -1,6 +1,6 @@
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class FxParticleChain<TParticle> where TParticle : FxParticle<TParticle>
+internal sealed class FxParticleChain<TParticle> where TParticle : FxParticle<TParticle>, new()
 {
     public TParticle? Head;
 

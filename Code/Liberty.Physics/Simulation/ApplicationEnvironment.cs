@@ -6,7 +6,7 @@ internal class ApplicationEnvironment
 {
 	public int CacheObjectCount;
 
-	public ICollisionFilter CollisionFilter;
+	public ICollisionFilter? CollisionFilter;
 
 	public ApplicationEnvironment()
 	{

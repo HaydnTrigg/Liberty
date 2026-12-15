@@ -2,27 +2,27 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class LaunchCompleteCondition : TriggerCondition
 {
-    public LaunchCompleteCondition(MissionBase? mission) : base(mission)
+    public LaunchCompleteCondition(MissionBase mission) : base(mission)
     {
-        BaseId = 0;
-        ShipId = 0;
+        FromId = ObjectId.None;
+        ShipId = ObjectId.None;
     }
 
-    public string Base { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
+    public string From { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public string Ship { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint BaseId;
+    public ObjectId FromId;
 
-    public uint ShipId;
+    public ObjectId ShipId;
 
     public override void Read(IniFileReader ini)
     {
         Ship = ini.GetValueString(0);
         if (!ini.IsValueEmpty(1))
         {
-            Base = ini.GetValueString(1);
-            BaseId = GameApi.GetNicknameId(Base);
+            From = ini.GetValueString(1);
+            FromId = ObjectId.FromNickname(From);
         }
     }
 
@@ -31,20 +31,18 @@ public class LaunchCompleteCondition : TriggerCondition
         ShipId = Mission.FindShipId(Ship);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not LaunchCompleteMessage launch)
         {
             return false;
         }
 
-        ShipEventMessage launch = (ShipEventMessage)data;
-
-        if (NicknameId.IsNull(ShipId))
+        if (!ShipId.IsValid)
         {
             ShipId = Mission.FindShipId(Ship);
         }
 
-        return !NicknameId.IsNull(ShipId) && launch.Ship == ShipId && TriggerCondition.Matches(launch.Parameter, BaseId);
+        return ShipId.IsValid && launch.Ship == ShipId && TriggerCondition.Matches(launch.From, FromId);
     }
 }

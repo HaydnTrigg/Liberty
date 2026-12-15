@@ -31,7 +31,7 @@ public class StartEffectAction : ClientFuseAction
         LoadedEffect = null;
     }
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         StartEffectAction action = new StartEffectAction();
         action.CopyArchetypeProperties(this);
@@ -104,7 +104,7 @@ public class StartEffectAction : ClientFuseAction
         Attachments = source.Attachments.ConvertAll(attachment => attachment.Clone());
     }
 
-    public override void Trigger(uint id, ushort subObject)
+    public override void Trigger(ObjectId id, ushort subObject)
     {
         if (!IsTriggered())
         {
@@ -114,7 +114,7 @@ public class StartEffectAction : ClientFuseAction
 
             if (Attachments.Count == 0)
             {
-                instanceIndex = Owner!.GetIndex();
+                instanceIndex = Owner.GetIndex();
                 found = true;
             }
             else
@@ -127,14 +127,14 @@ public class StartEffectAction : ClientFuseAction
                     Attachment attachment = Attachments[attachmentIndex];
                     if (string.Equals(attachment.Hardpoint, s_rootHardpoint, StringComparison.OrdinalIgnoreCase))
                     {
-                        instanceIndex = Owner!.GetIndex();
+                        instanceIndex = Owner.GetIndex();
                         transform = attachment.Offset;
                         found = true;
                     }
                     else
                     {
                         global::Liberty.Engine.Scene.HardpointInfo placement = default;
-                        if (Hierarchy.FindHardpointInObjectSpace(Owner!.GetIndex(), attachment.Hardpoint, ref instanceIndex, ref placement))
+                        if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), attachment.Hardpoint, ref instanceIndex, ref placement))
                         {
                             transform.Translation = placement.Orientation * attachment.Offset.Translation + placement.Point;
                             transform.Orientation = placement.Orientation * attachment.Offset.Orientation;
@@ -157,7 +157,7 @@ public class StartEffectAction : ClientFuseAction
             else if (found)
             {
                 Transform worldTransform = EngineHost.Engine.GetTransform(instanceIndex) * transform;
-                CreateEffectFactory.Basic.Create(Effect, worldTransform, Owner!.GetVelocity(), null);
+                CreateEffectFactory.Basic.Create(Effect, worldTransform, Owner.GetVelocity(), null);
             }
         }
         base.Trigger(id, subObject);
@@ -168,7 +168,7 @@ public class StartEffectAction : ClientFuseAction
         base.Untrigger(subObject);
         if (TriggeredSubObjects.Count == 0)
         {
-            if (!Owner!.Effects.Remove(Instance))
+            if (!Owner.Effects.Remove(Instance))
             {
                 Instance.Release();
             }

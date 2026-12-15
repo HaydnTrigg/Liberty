@@ -60,10 +60,7 @@ public sealed class PhysicsCollisionState : IPhantomListener
 
 	public void Destroy(PhysicsBody? body)
 	{
-		if (body != null && body._realObject.GetControllerPhantom() != null)
-		{
-			body._realObject.GetControllerPhantom().RemovePhantomListener(this);
-		}
+		body?._realObject.GetControllerPhantom()?.RemovePhantomListener(this);
 	}
 
 	public void Enable(PhysicsBody body, bool enable, bool force)
@@ -98,8 +95,7 @@ public sealed class PhysicsCollisionState : IPhantomListener
 			{
 				PhantomTemplate phantomTemplate = new();
 				phantomTemplate.FullCollision = true;
-				realObject.ConvertToPhantom(phantomTemplate);
-				realObject.GetControllerPhantom().AddPhantomListener(this);
+				realObject.ConvertToPhantom(phantomTemplate).AddPhantomListener(this);
 			}
 			realObject.EnableCollisionDetection(true);
 
@@ -137,18 +133,18 @@ public sealed class PhysicsCollisionState : IPhantomListener
 		}
 	}
 
-	public int GetIntruderUsers(PhysicsBody body, Span<object?> users)
+	public int GetIntruderUsers(PhysicsBody body, Span<IPhysicsObjectUser?> users)
 	{
 		RealObject realObject = body._realObject;
 		int count = 0;
-		if (realObject.GetControllerPhantom() != null)
+		if (realObject.GetControllerPhantom() is { } phantom)
 		{
-			ActiveSet<MinDistanceBase> intrudingMinDistances = realObject.GetControllerPhantom().GetIntrudingMinDistances();
+			ActiveSet<MinDistanceBase> intrudingMinDistances = phantom.GetIntrudingMinDistances();
 			for (int minDistanceIndex = 0; minDistanceIndex < intrudingMinDistances.SlotCount(); minDistanceIndex++)
 			{
 				if (intrudingMinDistances.ElementAt(minDistanceIndex) is MinDistanceBase minDistance)
 				{
-					object? user = GetOtherObject(realObject, minDistance).ClientData;
+					IPhysicsObjectUser? user = GetOtherObject(realObject, minDistance).ClientData;
 					if (user != null)
 					{
 						if (count < users.Length)

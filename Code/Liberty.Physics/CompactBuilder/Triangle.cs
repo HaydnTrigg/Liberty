@@ -4,10 +4,10 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class Triangle : IIntrusiveListElement<Triangle>
 {
-	public Triangle Next;
-	public Triangle Previous;
-	public Triangle OtherSide;
-	public Triangle PiercedTriangle;
+	public Triangle? Next;
+	public Triangle? Previous;
+	public Triangle? OtherSide;
+	public Triangle? PiercedTriangle;
 
 	public struct TriangleFlags
 	{
@@ -15,13 +15,13 @@ internal class Triangle : IIntrusiveListElement<Triangle>
 	}
 	public TriangleFlags Flags;
 
-	public TriangleEdge[] Edges = new TriangleEdge[3];
+	public readonly TriangleEdge[] Edges;
 
 	public FloatPoint Hesse;
 	public int Index;
 
-	Triangle IIntrusiveListElement<Triangle>.Next { get => Next; set => Next = value; }
-	Triangle IIntrusiveListElement<Triangle>.Previous { get => Previous; set => Previous = value; }
+	Triangle? IIntrusiveListElement<Triangle>.Next { get => Next; set => Next = value; }
+	Triangle? IIntrusiveListElement<Triangle>.Previous { get => Previous; set => Previous = value; }
 
 	public void CalculateHesse()
 	{
@@ -35,13 +35,11 @@ internal class Triangle : IIntrusiveListElement<Triangle>
 		this.Hesse.NormalizeHesse();
 	}
 
-	public Triangle()
+	public Triangle(PolygonPoint firstPoint, PolygonPoint secondPoint, PolygonPoint thirdPoint)
 	{
 		Next = Previous = OtherSide = null;
 		PiercedTriangle = null;
 		Flags.IsBackside = false;
-		Edges[0] = new TriangleEdge();
-		Edges[1] = new TriangleEdge();
-		Edges[2] = new TriangleEdge();
+		Edges = [new TriangleEdge(this, firstPoint), new TriangleEdge(this, secondPoint), new TriangleEdge(this, thirdPoint)];
 	}
 }

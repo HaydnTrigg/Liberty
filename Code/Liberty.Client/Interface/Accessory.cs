@@ -4,9 +4,9 @@ namespace Liberty.Client.Interface;
 
 public class Accessory
 {
-    public void Set(AccessoryDescription? source)
+    public void Set(AccessoryDescription source)
     {
-        Mesh = source!.GetMesh() ?? "";
+        Mesh = source.GetMesh() ?? "";
         CharacterHardpoint = source.GetCharacterHardpoint() ?? "";
         AccessoryHardpoint = source.GetAccessoryHardpoint() ?? "";
     }
@@ -15,13 +15,10 @@ public class Accessory
     {
         int instance = ModelLoader.LoadInstance(Mesh, null, null, null);
         int part = -1;
-        int result = -1;
-        if (Hierarchy.FindHardpoint(root, CharacterHardpoint, ref part))
-        {
-            result = EngineHost.Hardpoint.Connect(part, global::Liberty.Engine.Scene.PartName.FromName(CharacterHardpoint), instance,
-                global::Liberty.Engine.Scene.PartName.FromName(AccessoryHardpoint));
-        }
-        if (result != 0)
+        bool connected = Hierarchy.FindHardpoint(root, CharacterHardpoint, ref part) &&
+            EngineHost.Hardpoint.Connect(part, global::Liberty.Engine.Scene.PartName.FromName(CharacterHardpoint), instance,
+                global::Liberty.Engine.Scene.PartName.FromName(AccessoryHardpoint)) == global::Liberty.Engine.Scene.HardpointConnectResult.Ok;
+        if (!connected)
         {
             GameLog.Warning(
                 $"Accessory - connection failed! ({Mesh})  acc_hp='{AccessoryHardpoint}'  obj_hp='{CharacterHardpoint}'");

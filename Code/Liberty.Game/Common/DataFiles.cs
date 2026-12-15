@@ -20,7 +20,7 @@ public static class DataFiles
         }
         uint size = data.GetSize(file, out _);
         uint read = 0;
-        bool result = size != 0xFFFFFFFF;
+        bool result = size != global::Liberty.Files.FileSystems.FileSystem.InvalidValue;
         if (result && size > 0)
         {
             byte[] bytes = new byte[size];
@@ -75,7 +75,7 @@ public static class DataFiles
         if (!string.IsNullOrEmpty(path))
         {
             var description = new global::Liberty.Files.FileSystems.OpenDescription(path, implementation);
-            global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out fileSystem);
+            global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem);
             if (fileSystem == null)
             {
                 GameLog.Error($"Could not load file {path}");

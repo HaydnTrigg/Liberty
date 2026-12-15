@@ -7,6 +7,8 @@ public struct Quaternion
     private const float LogEpsilon = 1e-03f;
     private const float SlerpEpsilon = 0.00001f;
 
+    public const int FloatCount = 4;
+
     public float W;
 
     public float X;
@@ -207,10 +209,8 @@ public struct Quaternion
             result.Y = start.X;
             result.Z = -start.W;
 
-            const float HalfPi = MathConstants.Pi / 2.0f;
-
-            startWeight = (float)Math.Sin((1.0f - fraction) * HalfPi);
-            endWeight = (float)Math.Sin(fraction * HalfPi);
+            startWeight = (float)Math.Sin((1.0f - fraction) * MathConstants.HalfPi);
+            endWeight = (float)Math.Sin(fraction * MathConstants.HalfPi);
 
             result.X = startWeight * start.X + endWeight * result.X;
             result.Y = startWeight * start.Y + endWeight * result.Y;

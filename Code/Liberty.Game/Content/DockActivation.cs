@@ -2,7 +2,7 @@ namespace Liberty.Game.Content;
 
 public class DockActivation
 {
-    public uint Object;
+    public ObjectId Object;
     public int DockPointIndex;
     public bool Active;
 

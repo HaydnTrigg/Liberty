@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Client.Flight;
 
@@ -20,9 +23,9 @@ public static class PlanetaryRings
         public int SegmentCount;
         public float TransitionDistance;
         public int VertexCount;
-        public Vector[]? Vertices;
+        public Vector[] Vertices = [];
         public int PieceCount;
-        public PlanetaryRings.Piece[]? Pieces;
+        public PlanetaryRings.Piece[] Pieces = [];
         public Vector Color;
         public float Opacity;
         public Shape? Shape;
@@ -34,7 +37,7 @@ public static class PlanetaryRings
         public bool Loaded;
 
         internal static MultiTexturePrimitiveBuilder s_builder = new();
-        internal const int TextureDetailOption = 1624;
+        internal const StringId TextureDetailOption = (StringId)1624;
 
         internal static int WrapVertex(int index, int count)
         {
@@ -47,9 +50,9 @@ public static class PlanetaryRings
             Zone = null;
             CameraImmersion = 0.0f;
             VertexCount = 0;
-            Vertices = null;
+            Vertices = [];
             PieceCount = 0;
-            Pieces = null;
+            Pieces = [];
             SegmentCount = 32;
             TransitionDistance = 150.0f;
             DetailTileV = 10.0f;
@@ -278,9 +281,9 @@ public static class PlanetaryRings
                 Clouds.Clear();
 
                 VertexCount = 0;
-                Vertices = null;
+                Vertices = [];
                 PieceCount = 0;
-                Pieces = null;
+                Pieces = [];
                 Shapes.Unload();
                 Zone = null;
                 Loaded = false;
@@ -289,22 +292,24 @@ public static class PlanetaryRings
 
         public void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
         {
-            Vector position = camera!.Position;
+            ArgumentNullException.ThrowIfNull(camera);
+            Vector position = camera.Position;
             CameraImmersion = GetImmersion(position);
             foreach (RingClouds? clouds in Clouds)
             {
-                clouds!.Update(camera, seconds, CameraImmersion, null);
+                clouds.Update(camera, seconds, CameraImmersion, null);
             }
         }
 
+        [MemberNotNullWhen(true, nameof(Shape))]
         public bool SetTextures()
         {
             if (DetailShape != null && Shape != null)
             {
                 RenderHost.Pipeline.SetTexture(0, Shape.GetPipelineHandle(0));
-                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                RenderHost.Pipeline.SetTextureCoordinateIndex(0, 0);
                 RenderHost.Pipeline.SetTexture(1, DetailShape.GetPipelineHandle(0));
-                RenderHost.Pipeline.SetStageState(1, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 1);
+                RenderHost.Pipeline.SetTextureCoordinateIndex(1, 1);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.Modulate2xStage);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 2, RenderStateLists.DisabledStage);
@@ -316,7 +321,7 @@ public static class PlanetaryRings
             if (Shape != null)
             {
                 RenderHost.Pipeline.SetTexture(0, Shape.GetPipelineHandle(0));
-                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                RenderHost.Pipeline.SetTextureCoordinateIndex(0, 0);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
                 RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.UnlitTranslucent);
@@ -326,16 +331,16 @@ public static class PlanetaryRings
             return false;
         }
 
-        public void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera? camera, int piece)
+        public void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera camera, int piece)
         {
             if (!Loaded || piece < 0 || piece >= PieceCount)
             {
                 return;
             }
 
-            using ScopedRenderState cull = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-            using ScopedRenderState depthWrite = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-            using ScopedRenderState depthFunction = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            using global::Liberty.Graphics.ScopedRenderState cull = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
+            using global::Liberty.Graphics.ScopedRenderState depthWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+            using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
 
             new ScopedTextureClamp().Destruct();
 
@@ -347,15 +352,15 @@ public static class PlanetaryRings
                 return;
             }
 
-            PlanetaryRings.Piece bandPiece = Pieces![piece];
+            PlanetaryRings.Piece bandPiece = Pieces[piece];
             s_builder.SetPipeline(RenderHost.Pipeline);
             s_builder.Begin(PrimitiveMode.TriangleStrip);
             s_builder.Color4f(Color.X, Color.Y, Color.Z, Opacity);
             for (int segmentIndex = bandPiece.FirstSegment; segmentIndex <= bandPiece.LastSegment; segmentIndex++)
             {
-                ref readonly Vector outerVertex = ref Vertices![WrapVertex(2 * segmentIndex, VertexCount)];
+                ref readonly Vector outerVertex = ref Vertices[WrapVertex(2 * segmentIndex, VertexCount)];
                 ref readonly Vector innerVertex = ref Vertices[WrapVertex(2 * segmentIndex + 1, VertexCount)];
-                float textureU = (segmentIndex & 1) != 0 ? Shape!.U1 : Shape!.U0;
+                float textureU = (segmentIndex & 1) != 0 ? Shape.U1 : Shape.U0;
                 float detailU = (segmentIndex & 1) != 0 ? (float)DetailTileU : 0.0f;
 
                 s_builder.TexCoord2f(textureU, Shape.V0);
@@ -372,19 +377,21 @@ public static class PlanetaryRings
             {
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
             }
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
+            RenderHost.Pipeline.SetAlphaBlendEnable(false);
         }
 
-        public void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
             if (Loaded && CameraImmersion > 0.0f)
             {
-                foreach (RingClouds? clouds in Clouds)
+                foreach (RingClouds clouds in Clouds)
                 {
-                    clouds!.Draw(camera, null);
+                    clouds.Draw(camera, null);
                 }
             }
         }
+
+        public Universe.Zone RequiredZone => Zone ?? throw new InvalidOperationException("The ring has no zone.");
 
         public int GetPieceCount()
         {
@@ -395,7 +402,7 @@ public static class PlanetaryRings
         {
             if (piece < PieceCount)
             {
-                return Pieces![piece].Center;
+                return Pieces[piece].Center;
             }
 
             GameLog.Error("piece num specified in plantary ring is out of range");
@@ -406,7 +413,7 @@ public static class PlanetaryRings
         {
             if (piece < PieceCount)
             {
-                return Pieces![piece].Radius;
+                return Pieces[piece].Radius;
             }
 
             GameLog.Error("piece num specified in plantary ring is out of range");
@@ -474,9 +481,9 @@ public static class PlanetaryRings
 
         public void SetIntensity(float intensity)
         {
-            foreach (RingClouds? clouds in Clouds)
+            foreach (RingClouds clouds in Clouds)
             {
-                clouds!.SetIntensity(intensity);
+                clouds.SetIntensity(intensity);
             }
         }
     }
@@ -486,23 +493,23 @@ public static class PlanetaryRings
         return s_rings;
     }
 
-    public static void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        foreach (IPlanetRing? ring in s_rings)
+        foreach (IPlanetRing ring in s_rings)
         {
-            ring!.DrawClouds(camera);
+            ring.DrawClouds(camera);
         }
     }
 
     public static void SetIntensity(float intensity)
     {
-        foreach (IPlanetRing? ring in s_rings)
+        foreach (IPlanetRing ring in s_rings)
         {
-            ring!.SetIntensity(intensity);
+            ring.SetIntensity(intensity);
         }
     }
 
-    public static IPlanetRing? Create()
+    public static IPlanetRing Create()
     {
         IPlanetRing ring = new PlanetaryRings.PlanetRing();
         s_rings.Add(ring);
@@ -511,7 +518,7 @@ public static class PlanetaryRings
 
     public static void DestroyAll()
     {
-        foreach (IPlanetRing? ring in s_rings)
+        foreach (IPlanetRing ring in s_rings)
         {
             ring?.Delete();
         }

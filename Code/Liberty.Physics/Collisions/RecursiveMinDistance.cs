@@ -239,10 +239,8 @@ internal class RecursiveMinDistance : MinDistance, ICollisionDelegator
 		if (this.GetSpawnedMinDistanceCount() > MinDistanceSettings.Instance.MaxSpawnedMinDistanceCount)
 			return;
 
-		FixedArray2<CompactLedge> singleLedges = default;
-		singleLedges[0] = null; singleLedges[1] = null;
-		FixedArray2<CompactLedge> rootLedges = default;
-		rootLedges[0] = null; rootLedges[1] = null;
+		FixedArray2<CompactLedge?> singleLedges = default;
+		FixedArray2<CompactLedge?> rootLedges = default;
 		singleLedges[1 - (int)RecursiveStatus] = GetSynapse(1 - (int)RecursiveStatus).GetEdge().GetTriangle().GetCompactLedge();
 		rootLedges[(int)RecursiveStatus] = GetSynapse((int)RecursiveStatus).GetEdge().GetTriangle().GetCompactLedge();
 

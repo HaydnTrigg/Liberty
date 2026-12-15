@@ -8,6 +8,13 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
 {
     internal const int RecordSize = 44;
 
+    internal const int NameOffsetField = 4;
+
+    private const int NextOffsetField = 0;
+    private const int AttributesField = 8;
+    private const int DataOffsetField = 16;
+    private const int SizeField = 28;
+
     internal UtfEntry(UtfArchive archive, int offset)
     {
         Archive = archive;
@@ -20,17 +27,17 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
 
     public string Name => Encoding.Latin1.GetString(Archive.Name(NameOffset));
 
-    public uint Attributes => Archive.ReadUInt32(Offset, 8);
+    public uint Attributes => Archive.ReadUInt32(Offset, AttributesField);
 
     public bool IsDirectory => (Attributes & FileAttribute.Directory) != 0;
 
-    public uint Size => Archive.ReadUInt32(Offset, 28);
+    public uint Size => Archive.ReadUInt32(Offset, SizeField);
 
-    internal int NameOffset => (int)Archive.ReadUInt32(Offset, 4);
+    internal int NameOffset => (int)Archive.ReadUInt32(Offset, NameOffsetField);
 
-    internal int NextOffset => (int)Archive.ReadUInt32(Offset, 0);
+    internal int NextOffset => (int)Archive.ReadUInt32(Offset, NextOffsetField);
 
-    internal uint DataOffset => Archive.ReadUInt32(Offset, 16);
+    internal uint DataOffset => Archive.ReadUInt32(Offset, DataOffsetField);
 
     internal int FirstChildOffset => (int)DataOffset;
 

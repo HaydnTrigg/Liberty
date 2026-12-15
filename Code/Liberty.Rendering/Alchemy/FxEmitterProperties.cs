@@ -18,25 +18,25 @@ internal class FxEmitterProperties : FxNodeProperties
 
     public int InitialParticles;
 
-    public override void SetInt(uint key, int value)
+    public override void SetInt(FxPropertyKey key, int value)
     {
-        if (key != FxPropertyKeys.EmitterInitialParticles)
+        if (key != FxPropertyKey.EmitterInitialParticles)
         {
             return;
         }
         InitialParticles = value;
     }
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key == FxPropertyKeys.EmitterLodCurve ? LodCurve : null;
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key == FxPropertyKey.EmitterLodCurve ? LodCurve : null;
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.EmitterFrequency => Frequency,
-        FxPropertyKeys.EmitterMaxParticles => MaxParticles,
-        FxPropertyKeys.EmitterEmitCount => EmitCount,
-        FxPropertyKeys.EmitterPressure => Pressure,
-        FxPropertyKeys.EmitterInitialLifeSpan => InitialLifeSpan,
-        FxPropertyKeys.EmitterVelocityApproach => VelocityApproach,
+        FxPropertyKey.EmitterFrequency => Frequency,
+        FxPropertyKey.EmitterMaxParticles => MaxParticles,
+        FxPropertyKey.EmitterEmitCount => EmitCount,
+        FxPropertyKey.EmitterPressure => Pressure,
+        FxPropertyKey.EmitterInitialLifeSpan => InitialLifeSpan,
+        FxPropertyKey.EmitterVelocityApproach => VelocityApproach,
         _ => null,
     };
 }

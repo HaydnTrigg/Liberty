@@ -6,7 +6,5 @@ public class ServerMissionObjectives : SetMissionObjectivesPacket
     {
         MissionId = 0;
         ObjectiveCount = 0;
-        MissionType = 0;
-        Objectives = null;
     }
 }

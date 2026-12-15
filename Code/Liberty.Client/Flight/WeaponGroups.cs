@@ -38,7 +38,7 @@ public class WeaponGroups
         int count = Groups.Count;
         for (int groupIndex = 0; groupIndex < count; groupIndex++)
         {
-            if (Groups[groupIndex]!.Id == id)
+            if (Groups[groupIndex].Id == id)
             {
                 return groupIndex;
             }
@@ -53,7 +53,7 @@ public class WeaponGroups
         if (index != -1)
         {
             group = Groups[index];
-            group!.Hardpoints.Clear();
+            group.Hardpoints.Clear();
         }
         else
         {
@@ -132,11 +132,12 @@ public class WeaponGroups
             {
                 ToggleEquipment(equipment);
 
-                if (equipment.IsActive() && GunEquip.Cast(equipment) != null && Ship.Get() != null)
+                SpaceObject? grouped = Ship.Get();
+                if (equipment.IsActive() && GunEquip.Cast(equipment) != null && grouped != null)
                 {
-                    Ship? playerShip = Liberty.Game.Common.Ship.Cast(equipped);
+                    Ship playerShip = (Liberty.Game.Common.Ship)equipped;
                     ushort gun = equipment.GetId();
-                    Ship.Get()!.SetGunTarget(gun, playerShip!.GetTarget(), playerShip.GetSubTarget(), (int)Player.ClientId);
+                    grouped.SetGunTarget(gun, playerShip.GetTarget(), playerShip.GetSubTarget(), Player.ClientId);
                 }
             }
         }
@@ -145,9 +146,9 @@ public class WeaponGroups
     public void Send()
     {
         ServerText = "";
-        foreach (WeaponGroup? group in Groups)
+        foreach (WeaponGroup group in Groups)
         {
-            foreach (string hardpoint in group!.Hardpoints)
+            foreach (string hardpoint in group.Hardpoints)
             {
                 ServerText += $"wg = {group.Id}, {hardpoint}\n";
             }
@@ -220,7 +221,7 @@ public class WeaponGroups
                 group.Id = id;
                 Groups.Add(group);
             }
-            group!.Hardpoints.Add(hardpoint);
+            group.Hardpoints.Add(hardpoint);
         }
     }
 
@@ -240,7 +241,7 @@ public class WeaponGroups
         Send();
     }
 
-    public void AddWeapon(int id, string? hardpoint)
+    public void AddWeapon(int id, string hardpoint)
     {
         int index = Find(id);
         if (index == -1)
@@ -248,27 +249,27 @@ public class WeaponGroups
             return;
         }
 
-        WeaponGroup? group = Groups[index];
+        WeaponGroup group = Groups[index];
         if (HasHardpoint(group, hardpoint))
         {
             return;
         }
-        group!.Hardpoints.Add(hardpoint!);
+        group.Hardpoints.Add(hardpoint);
         Send();
     }
 
     public void RemoveWeapon(string? hardpoint)
     {
-        foreach (WeaponGroup? group in Groups)
+        foreach (WeaponGroup group in Groups)
         {
-            group!.Hardpoints.RemoveAll(name => string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase));
+            group.Hardpoints.RemoveAll(name => string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase));
         }
         Send();
     }
 
-    internal static bool HasHardpoint(WeaponGroup? group, string? hardpoint)
+    internal static bool HasHardpoint(WeaponGroup group, string hardpoint)
     {
-        foreach (string name in group!.Hardpoints)
+        foreach (string name in group.Hardpoints)
         {
             if (string.Equals(name, hardpoint, StringComparison.OrdinalIgnoreCase))
             {
@@ -278,12 +279,12 @@ public class WeaponGroups
         return false;
     }
 
-    internal static void ToggleEquipment(Equip? equipment)
+    internal static void ToggleEquipment(Equip equipment)
     {
         ShipKeyCommand command = new();
         command.Event = UserCommand.ActivateItem;
-        command.Target = equipment!.GetId();
-        command.SubTarget = ShipKeyCommand.ActivateToggle;
+        command.Equipment = equipment.GetId();
+        command.Mode = ActivateMode.Toggle;
         Space.HandleKeyCommand(command);
     }
 

@@ -2,14 +2,18 @@ namespace Liberty.Game.Common;
 
 public class FlashLightSetInfo
 {
+    public const int MaxLineLights = 64;
+
+    public const int MaxPoints = 64;
+
     public Vector Color;
     public float Scale;
     public float Gap;
     public float Blink;
     public float EndPause;
     public int Kind;
-    public string?[] Hardpoints = new string?[64];
-    public string?[] Setpoints = new string?[64];
+    public string?[] Hardpoints = new string?[MaxPoints];
+    public string?[] Setpoints = new string?[MaxPoints];
     public Csys[] Points = Arrays.New<Csys>(64);
     public int PointCount;
     public int LineLights;
@@ -36,7 +40,7 @@ public class FlashLightSetInfo
         Blink = 0.2f;
         EndPause = 1.0f;
         Kind = 0;
-        for (int pointIndex = 0; pointIndex < 64; pointIndex++)
+        for (int pointIndex = 0; pointIndex < MaxPoints; pointIndex++)
         {
             Hardpoints[pointIndex] = null;
             Setpoints[pointIndex] = null;
@@ -53,7 +57,7 @@ public class FlashLightSetInfo
 
     public void Destroy()
     {
-        for (int pointIndex = 0; pointIndex < 64; pointIndex++)
+        for (int pointIndex = 0; pointIndex < MaxPoints; pointIndex++)
         {
             HeapStrings.Free(ref Hardpoints[pointIndex]);
             HeapStrings.Free(ref Setpoints[pointIndex]);
@@ -67,7 +71,7 @@ public class FlashLightSetInfo
         LightCount++;
     }
 
-    public void Fixup(HardpointSummary? summary, RoomData? room)
+    public void Fixup(HardpointSummary summary, RoomData room)
     {
         Unfixup();
         for (int pointIndex = 0; pointIndex < PointCount; pointIndex++)

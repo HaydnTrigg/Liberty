@@ -8,7 +8,7 @@ public class RoomShips
     {
         for (int slot = 0; slot < Count; slot++)
         {
-            if (Ships[slot].Ship == null && Ships[slot].DealerShip == null && Ships[slot].Place!.Player)
+            if (Ships[slot].Ship == null && Ships[slot].DealerShip == null && Ships[slot].Place.Player)
             {
                 return slot;
             }
@@ -20,7 +20,7 @@ public class RoomShips
     {
         for (int slot = 0; slot < Count; slot++)
         {
-            if (Ships[slot].Ship == null && Ships[slot].DealerShip == null && Ships[slot].Place!.ForSale)
+            if (Ships[slot].Ship == null && Ships[slot].DealerShip == null && Ships[slot].Place.ForSale)
             {
                 return slot;
             }
@@ -46,15 +46,15 @@ public class RoomShips
         EngineHost.Engine.ReleaseArchetype(engineArchetype);
 
         Transform mount = new(hardpoint.Orientation, hardpoint.Point);
-        EngineHost.Engine.SetTransform(instance, csys!.GetTransform() * mount.Inverse());
-        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.SetTransform(instance, csys.GetTransform() * mount.Inverse());
+        EngineHost.Engine.UpdateInstance(instance, 0.0f);
     }
 
     internal static bool s_landing = false;
 
-    public void CreateSlots(RoomObject? room)
+    public void CreateSlots(RoomObject room)
     {
-        OwnerVector<ShipPlacementInfo> placements = room!.RoomData!.ShipPlacements;
+        OwnerVector<ShipPlacementInfo> placements = room.RoomData.ShipPlacements;
         Count = placements.Count();
         if (Ships.Count > Count)
         {
@@ -62,7 +62,7 @@ public class RoomShips
         }
         while (Ships.Count < Count)
         {
-            Ships.Add(new RoomShip());
+            Ships.Add(new RoomShip { Room = room, Place = placements[Ships.Count] });
         }
         for (int slot = 0; slot < Count; slot++)
         {
@@ -77,7 +77,7 @@ public class RoomShips
 
     public bool HasLandingScript()
     {
-        return Player != -1 && Ships[Player].Place!.LandingScript != null;
+        return Player != -1 && Ships[Player].Place.LandingScript != null;
     }
 
     public bool PlayLandingScript()
@@ -89,18 +89,18 @@ public class RoomShips
         return Ships[Player].PlayScript();
     }
 
-    public void Init(RoomObject? room, LocationMarket? market)
+    public void Init(RoomObject room, LocationMarket market)
     {
         CreateSlots(room);
 
         Player = FindPlayerSlot();
-        if (Player != -1 && Liberty.Client.Screens.Player.GetShipArchetype() != 0 && RtcSlider.IsEnabled("player_ship"))
+        if (Player != -1 && Liberty.Client.Screens.Player.GetShipArchetype() != ArchetypeId.None && RtcSlider.IsEnabled("player_ship"))
         {
             Ships[Player].CreatePlayerShip();
         }
 
         List<LocationMarketGood> goods = [];
-        market!.FindGoods(goods, GoodInfo.Ship);
+        market.FindGoods(goods, GoodType.Ship);
         foreach (LocationMarketGood good in goods)
         {
             int slot = FindSaleSlot();

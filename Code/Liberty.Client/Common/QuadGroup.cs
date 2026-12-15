@@ -7,9 +7,9 @@ public struct QuadGroup
         _crc = crc;
     }
 
-    public QuadGroup(string? name)
+    public QuadGroup(string name)
     {
-        _crc = global::Liberty.Engine.Components.DacomCrc.Compute(name!);
+        _crc = global::Liberty.Engine.Components.DacomCrc.Compute(name);
     }
 
     public static bool operator ==(QuadGroup left, QuadGroup right)

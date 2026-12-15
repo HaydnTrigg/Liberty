@@ -83,13 +83,12 @@ public class CharacterScripts
         ReleaseScripts(NicknameId.Create(name));
     }
 
-    public void AddScript(string? name, string path)
+    public void AddScript(string name, string path)
     {
-        CharacterScript script = new();
-        script.Name = name!;
+        CharacterScript script = new() { Path = path };
+        script.Name = name;
         script.Id = NicknameId.Create(name);
         script.ReferenceCount = 0;
-        script.Path = path;
         Scripts.TryAdd(script.Id, script);
     }
 
@@ -105,10 +104,10 @@ public class CharacterScripts
         return null;
     }
 
-    public void Init(CostumeDescriptions? costumes)
+    public void Init(CostumeDescriptions costumes)
     {
         ScriptSet = EngineHost.Animation.CreateEmptyScriptSetArchetype();
-        foreach (var directory in costumes!.Animations)
+        foreach (var directory in costumes.Animations)
         {
             string path = directory;
             if (FindPath(path) != null)
@@ -121,8 +120,7 @@ public class CharacterScripts
             DataFiles.CreateFileSystem(path, ref fileSystem, null);
             if (fileSystem != null)
             {
-                EnumerationContext context = new() { Manager = this, Path = path };
-                EngineHost.Animation.EnumerateScriptsInFile(name => AddEnumeratedScript(name, context), fileSystem);
+                EngineHost.Animation.EnumerateScriptsInFile(name => AddScript(name, path), fileSystem);
                 DataFiles.ReleaseFileSystem(ref fileSystem);
             }
             else
@@ -143,25 +141,21 @@ public class CharacterScripts
 
     public void LoadRequestedScripts()
     {
-        string?[] names = new string?[256];
+        string?[] names = new string?[MaxRequests];
 
         while (Requests.Count != 0)
         {
-            string? path = null;
+            string path = Requests[0].Path;
             int count = 0;
             for (int requestIndex = 0; requestIndex < Requests.Count;)
             {
                 CharacterScript script = Requests[requestIndex];
-                if (path == null)
-                {
-                    path = script.Path;
-                }
                 if (!ReferenceEquals(path, script.Path))
                 {
                     requestIndex++;
                     continue;
                 }
-                if (count >= 256)
+                if (count >= MaxRequests)
                 {
                     break;
                 }
@@ -176,7 +170,7 @@ public class CharacterScripts
             if (count > 0)
             {
                 global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-                string directory = path!;
+                string directory = path;
                 DataFiles.CreateFileSystem(directory, ref fileSystem, null);
                 if (fileSystem != null)
                 {
@@ -191,14 +185,14 @@ public class CharacterScripts
         }
     }
 
-    public static CharacterScripts? Get()
+    public static CharacterScripts Get()
     {
         return Instance();
     }
 
     public static void LoadScriptPaths()
     {
-        Instance().Init(CostumeDescriptions.Get());
+        Instance().Init(CostumeDescriptions.Required);
     }
 
     public static void ShutdownInstance()
@@ -208,7 +202,7 @@ public class CharacterScripts
 
     public static void LoadDefaultScripts()
     {
-        foreach (var name in CostumeDescriptions.Get()!.Preloads)
+        foreach (var name in CostumeDescriptions.Required.Preloads)
         {
             Instance().LoadScripts(name);
         }
@@ -221,7 +215,7 @@ public class CharacterScripts
         {
             script.ReferenceCount = 0;
         }
-        if (EngineHost.Animation != null)
+        if (EngineHost.HasAnimation)
         {
             manager.ScriptSet = EngineHost.Animation.CreateEmptyScriptSetArchetype();
         }
@@ -235,15 +229,5 @@ public class CharacterScripts
         return s_instance;
     }
 
-    public class EnumerationContext
-    {
-        public CharacterScripts? Manager;
-        public string Path;
-    }
-
-    internal static void AddEnumeratedScript(string? name, object? userData)
-    {
-        EnumerationContext context = (EnumerationContext)userData!;
-        context.Manager!.AddScript(name, context.Path);
-    }
+    private const int MaxRequests = 256;
 }

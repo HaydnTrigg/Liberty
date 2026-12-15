@@ -17,7 +17,7 @@ public class ThornParticleSystem : ThornComponent
 
     public float Parameter;
 
-    public ThornParticleSystem(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornParticleSystem(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Archetype = null;
         Frame.SetIdentity();
@@ -33,7 +33,7 @@ public class ThornParticleSystem : ThornComponent
         }
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         Effect.Draw(camera);
     }

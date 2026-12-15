@@ -9,7 +9,9 @@ public abstract class GcsEvent
         this.System = system;
     }
 
-    public abstract int GetEventType();
+    public abstract GcsEventKind GetEventType();
 
     public SystemInfo? System;
+
+    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The comm event has no system.");
 }

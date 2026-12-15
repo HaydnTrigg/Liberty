@@ -8,10 +8,12 @@ public class EncounterSolarMachine : EncounterObjectMachine
     {
     }
 
-    public EncounterObject? Find(uint objectId)
+    public EncounterObject? Find(ObjectId objectId)
     {
         return Solars.Find(objectId);
     }
+
+    public EncounterObject Get(ObjectId objectId) => Solars.Require(objectId);
 
     public void Add(EncounterSolar record)
     {
@@ -26,7 +28,7 @@ public class EncounterSolarMachine : EncounterObjectMachine
         base.Destruct();
     }
 
-    public override bool HandleEvent(StateMachineEvent? @event, int state)
+    public override bool HandleEvent(StateMachineEvent @event, int state)
     {
         if (state != 0)
         {
@@ -34,7 +36,7 @@ public class EncounterSolarMachine : EncounterObjectMachine
         }
 
         ObjectDestroyedMessage? destroyedMessage =
-            (ObjectDestroyedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.ObjectDestroyed);
+            StateMachineEvents.GetControllerMessage<ObjectDestroyedMessage>(@event);
         if (destroyedMessage != null)
         {
             EncounterObject? solar = Find(destroyedMessage.Object);
@@ -42,7 +44,7 @@ public class EncounterSolarMachine : EncounterObjectMachine
             {
                 solar.State = EncounterObjectState.Destroyed;
 
-                SolarStateMessage destroyed = new(EncounterMessageId.SolarDestroyed, solar.Object);
+                EncounterSolarDestroyedMessage destroyed = new() { Object = solar.Object };
                 SendImmediateMessage(destroyed, Owner);
             }
             return true;
@@ -50,13 +52,13 @@ public class EncounterSolarMachine : EncounterObjectMachine
         return false;
     }
 
-    public EncounterObjectList Find(int kind, int state, EncounterObjectFlags flags)
+    public EncounterObjectList Find(SolarKind kind, EncounterObjectState state, bool targetsOnly = false)
     {
         EncounterObjectList result = new();
         foreach (EncounterObject? solar in Solars)
         {
-            if ((kind == -1 || ((EncounterSolar)solar!).Kind == kind) && (state == 0 || solar!.State == state) &&
-                (flags == EncounterObjectFlags.None || (solar!.Flags & flags) != 0))
+            if ((kind == SolarKind.None || ((EncounterSolar)solar).Kind == kind) && solar.State == state &&
+                (!targetsOnly || solar.IsTarget))
             {
                 result.Add(solar);
             }

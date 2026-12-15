@@ -2,6 +2,6 @@ namespace Liberty.Game.Content.Bases;
 
 public sealed class SceneLine
 {
-    public int Id { get; init; }
-    public int Type { get; init; }
+    public SceneStringId Id { get; init; }
+    public SequenceScriptType Type { get; init; }
 }

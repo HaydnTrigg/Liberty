@@ -4,10 +4,10 @@ public class TargetablePlace
 {
     public TargetablePlace()
     {
-        Type = 0;
+        Type = ObjectType.None;
         Position = new Vector(0.0f, 0.0f, 0.0f);
         WorldPosition = new Vector(0.0f, 0.0f, 0.0f);
-        Id = 0;
+        Id = ObjectId.None;
         Radius = 0.0f;
         UnderMouse = false;
         Distance = 0.0f;
@@ -22,7 +22,7 @@ public class TargetablePlace
     public ObjectType Type;
     public Vector Position;
     public Vector WorldPosition;
-    public uint Id;
+    public ObjectId Id;
     public float Radius;
     public bool UnderMouse;
     public float Distance;

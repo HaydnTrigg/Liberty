@@ -8,11 +8,11 @@ public abstract class Effect
 
     public abstract bool IsActive();
 
-    public abstract bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    public abstract bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    public abstract bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    public abstract bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    public abstract void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    public abstract void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
     public void Show()
     {
@@ -39,10 +39,10 @@ public abstract class Effect
     public Watcher<SpaceObject> Owner = new();
     public Vector Velocity;
     public int ReferenceCount;
-    public int Kind;
+    public EffectType Kind;
     public EffectLink Link = new();
 
-    public Effect(int kind)
+    public Effect(EffectType kind)
     {
         Look = null;
         ShownThisFrame = false;
@@ -79,7 +79,7 @@ public abstract class Effect
     {
         if (archetype != null)
         {
-            if (Kind <= 0)
+            if (Kind == EffectType.None)
             {
                 Kind = archetype.EffectType;
             }
@@ -97,12 +97,12 @@ public abstract class Effect
         if (Link.Effect == null && !Stopped)
         {
             Link.Effect = this;
-            EffectSystem.s_lists[Kind].Append(Link);
+            EffectSystem.s_lists[(int)Kind].Append(Link);
             AddReference();
         }
     }
 
-    public bool Visible(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public bool Visible(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         Vector center = default;
         float radius = GetSphere(ref center);

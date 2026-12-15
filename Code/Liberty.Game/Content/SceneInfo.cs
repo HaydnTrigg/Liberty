@@ -7,29 +7,29 @@ namespace Liberty.Game.Content;
 
 public class SceneInfo
 {
-    public uint Location;
-    public uint Base;
+    public RoomId Location;
+    public BaseId Base;
     public bool Autoplay;
     public List<SceneActor> Actors = new();
     public List<int> ReservedPlacements = new();
-    public uint Text;
-    public uint MissionText;
-    public uint RelocateLocation;
-    public uint StartRoom;
+    public StringId Text;
+    public StringId MissionText;
+    public RoomId RelocateLocation;
+    public RoomId StartRoom;
     public uint Rtc;
     public List<SceneString> Strings = new();
 
     public SceneInfo()
     {
         Autoplay = false;
-        Text = 0;
-        MissionText = 0;
-        RelocateLocation = 0;
-        StartRoom = 0;
+        Text = StringId.None;
+        MissionText = StringId.None;
+        RelocateLocation = RoomId.None;
+        StartRoom = RoomId.None;
         Rtc = 0;
     }
 
-    public string? GetString(int id)
+    public string? GetString(SceneStringId id)
     {
         foreach (SceneString line in Strings)
         {
@@ -41,7 +41,7 @@ public class SceneInfo
         return null;
     }
 
-    public bool Load(string? file)
+    public bool Load(string file)
     {
         IniFileReader ini = new();
         bool opened = ContentData.OpenIni(file, ini);
@@ -69,31 +69,31 @@ public class SceneInfo
 
                     if (ini.IsValue("action"))
                     {
-                        line.Id = 2;
+                        line.Id = SceneStringId.Action;
                     }
                     else if (ini.IsValue("walkup"))
                     {
-                        line.Id = 1;
+                        line.Id = SceneStringId.Walkup;
                     }
                     else if (ini.IsValue("greet"))
                     {
-                        line.Id = 0;
+                        line.Id = SceneStringId.Greet;
                     }
                     else if (ini.IsValue("offer"))
                     {
-                        line.Id = 3;
+                        line.Id = SceneStringId.Offer;
                     }
                     else if (ini.IsValue("decision"))
                     {
-                        line.Id = 4;
+                        line.Id = SceneStringId.Decision;
                     }
                     else if (ini.IsValue("accept"))
                     {
-                        line.Id = 5;
+                        line.Id = SceneStringId.Accept;
                     }
                     else if (ini.IsValue("decline") || ini.IsValue("reject"))
                     {
-                        line.Id = 6;
+                        line.Id = SceneStringId.Decline;
                     }
                     else
                     {
@@ -103,8 +103,8 @@ public class SceneInfo
                         }
                         else if (ini.IsValue("mission_text_id"))
                         {
-                            MissionText = (uint)ini.GetValueInt(0);
-                            Text = (uint)ini.GetValueInt(0);
+                            MissionText = (StringId)ini.GetValueInt(0);
+                            Text = (StringId)ini.GetValueInt(0);
                         }
                         else if (ini.IsValue("relocate_player"))
                         {
@@ -181,12 +181,12 @@ public class SceneInfo
         return opened;
     }
 
-    private static NpcCharacter? FindNpcCharacter(string? nickname)
+    private static NpcCharacter? FindNpcCharacter(string nickname)
     {
         return ContentModule.Current._npcCharacters.GetValueOrDefault(NicknameId.Create(nickname));
     }
 
-    private static uint ReadRoom(IniFileReader ini, uint @base)
+    private static RoomId ReadRoom(IniFileReader ini, BaseId @base)
     {
         string room = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
         if (!ini.IsValueEmpty(1))

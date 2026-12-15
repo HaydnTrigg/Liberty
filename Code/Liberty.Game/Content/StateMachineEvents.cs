@@ -2,40 +2,28 @@ namespace Liberty.Game.Content;
 
 public static class StateMachineEvents
 {
-    public static bool IsEnterEvent(StateMachineEvent? @event)
+    public static bool IsEnterEvent(StateMachineEvent @event)
     {
-        return @event!.IsMachineEvent() && @event.GetEventType() == StateMachineEventType.Enter;
+        return @event.IsMachineEvent() && @event.GetEventType() == StateMachineEventType.Enter;
     }
 
-    public static bool IsExitEvent(StateMachineEvent? @event)
+    public static bool IsExitEvent(StateMachineEvent @event)
     {
-        return @event!.IsMachineEvent() && @event.GetEventType() == StateMachineEventType.Exit;
+        return @event.IsMachineEvent() && @event.GetEventType() == StateMachineEventType.Exit;
     }
 
-    public static StateMachineMessage? GetStateMessage(StateMachineEvent? @event, int state)
+    public static T? GetStateMessage<T>(StateMachineEvent @event, int state) where T : StateMachineMessage
     {
-        if (@event!.GetEventType() != StateMachineEventType.Message)
+        if (@event is not MessageEvent { Message: T message })
         {
             return null;
         }
-        StateMachineMessage? message = ((MessageEvent)@event).Message;
-        int deliveryState = message!.GetDeliveryState();
+        int deliveryState = message.GetDeliveryState();
         return deliveryState == IStateMachine.AnyState || deliveryState == state ? message : null;
     }
 
-    public static StateMachineMessage? GetStateMessage(StateMachineEvent? @event, int state, uint type)
+    public static T? GetControllerMessage<T>(StateMachineEvent @event) where T : ControllerMessage
     {
-        StateMachineMessage? message = GetStateMessage(@event, state);
-        return message != null && message.GetMessageType() == type ? message : null;
-    }
-
-    public static object? GetControllerData(StateMachineEvent? @event, int message)
-    {
-        if (@event!.GetEventType() != StateMachineEventType.User)
-        {
-            return null;
-        }
-        ControllerEvent controller = (ControllerEvent)@event;
-        return controller.Event == message ? controller.Data : null;
+        return @event.GetEventType() == StateMachineEventType.User ? ((ControllerEvent)@event).Message as T : null;
     }
 }

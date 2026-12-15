@@ -8,15 +8,15 @@ public class MissionLogMoveToNeuroNetWindow : WindowControl, IButtonMover
 
     public ButtonMoverState ButtonMoverState { get; } = new();
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         Star = CreateButtonControl("DummyMissionLog", "interface\\NeuroNet\\icons\\NN_storystar.3db", null, null,
-            null, NeuroNetStoryStar.s_starInCorner, null, zero, false, false, 0, 0, 0);
+            null, NeuroNetStoryStar.s_starInCorner, null, zero, false, false, StringId.None, StringId.None, UserCommand.None);
         ((IButtonMover)this).Begin(0.3f);
         ((IButtonMover)this).Add(Star, NeuroNetStoryStar.s_starInCorner, NeuroNetStoryStar.s_starOnBar);
         SetOffset(zero);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Update()

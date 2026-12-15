@@ -15,7 +15,7 @@ public class BattleEncounterDescription : EncounterDescription
     public BattleShipSpawner MainBattle = new();
     public NpcReputationInfo Npc = new();
 
-    public BattleEncounterDescription(int kind) : base(kind)
+    public BattleEncounterDescription(EncounterKind kind) : base(kind)
     {
     }
 
@@ -32,7 +32,7 @@ public class BattleEncounterDescription : EncounterDescription
 
     public void ReleaseNames()
     {
-        if (Npc.Name.StringId == 0 && Npc.CallSign.StringId == 0)
+        if (Npc.Name.StringId == StringId.None && Npc.CallSign.StringId == StringId.None)
         {
             return;
         }
@@ -60,30 +60,30 @@ public class BattleEncounterDescription : EncounterDescription
             return;
         }
 
-        FactionNames? names = FactionNames.Find(Npc.Affiliation);
+        FactionNames names = FactionNames.Require(Npc.Affiliation);
 
-        int letter = 0;
-        int number = 0;
+        StringId letter = StringId.None;
+        StringId number = StringId.None;
         NpcNames.GetCallSign(Npc.CallSign, ref letter, ref number);
-        if (letter != 0 && number != 0)
+        if (letter != StringId.None && number != StringId.None)
         {
-            names!.ReleaseName(letter, number, true);
+            names.ReleaseName(letter, number, true);
         }
         else
         {
-            int shipName = 0;
+            StringId shipName = StringId.None;
             NpcNames.GetLargeShipName(Npc.CallSign, ref shipName);
-            if (shipName != 0)
+            if (shipName != StringId.None)
             {
-                names!.ReleaseLargeShipName((uint)shipName, true);
+                names.ReleaseLargeShipName(shipName, true);
             }
         }
 
-        int firstName = 0;
+        StringId firstName = StringId.None;
         NpcNames.GetFormationDesignation(Npc.Name, ref firstName);
         int lastName = -1;
         NpcNames.GetFormationNumber(Npc.Name, ref lastName);
-        names!.ReleaseFormation(firstName, lastName, true);
+        names.ReleaseFormation(firstName, lastName, true);
     }
 
     public static void CountLoot(EncounterShipGroups groups, ref VignetteCriticalLoot? loot, ref int count)
@@ -96,7 +96,7 @@ public class BattleEncounterDescription : EncounterDescription
                 {
                     if (part.Kind == EncounterPartKind.CriticalLoot)
                     {
-                        loot = part.CriticalLoot;
+                        loot = part.RequiredCriticalLoot;
                         count += (int)part.Loot.Count;
                         if (count > 1)
                         {
@@ -108,7 +108,7 @@ public class BattleEncounterDescription : EncounterDescription
         }
     }
 
-    public override bool AppendParameter(int parameter, FormattedText? text)
+    public override bool AppendParameter(EncounterTextParameter parameter, FormattedText text)
     {
         if (base.AppendParameter(parameter, text))
         {
@@ -120,9 +120,9 @@ public class BattleEncounterDescription : EncounterDescription
             case EncounterTextParameter.BigSolar:
                 foreach (EncounterSolarGroup group in MainSolars.Groups)
                 {
-                    if (group.Kind == 0)
+                    if (group.Kind == SolarKind.Big)
                     {
-                        text!.AppendInstallation(group.Solar!.StringId);
+                        text.AppendInstallation(group.Solar.DescriptionIndex);
                         return true;
                     }
                 }
@@ -134,19 +134,19 @@ public class BattleEncounterDescription : EncounterDescription
                 KillableSolar? solar = null;
                 foreach (EncounterSolarGroup group in MainSolars.Groups)
                 {
-                    if (group.Kind == 1 || group.Kind == 2)
+                    if (group.Kind == SolarKind.Defensive || group.Kind == SolarKind.KillableNeutral)
                     {
                         solar = group.Solar;
                         if (++count > 1)
                         {
-                            text!.AppendInstallation(solar!.StringId + 1);
+                            text.AppendInstallation(solar.DescriptionIndex + 1);
                             return true;
                         }
                     }
                 }
-                if (count != 0)
+                if (solar != null)
                 {
-                    text!.AppendInstallation(solar!.StringId);
+                    text.AppendInstallation(solar.DescriptionIndex);
                     return true;
                 }
                 break;
@@ -168,7 +168,7 @@ public class BattleEncounterDescription : EncounterDescription
                             {
                                 if (part.Kind == EncounterPartKind.CriticalLoot)
                                 {
-                                    loot = part.CriticalLoot;
+                                    loot = part.RequiredCriticalLoot;
                                     count += (int)part.Loot.Count;
                                     if (count > 1)
                                     {
@@ -179,34 +179,34 @@ public class BattleEncounterDescription : EncounterDescription
                         }
                     }
                 }
-                if (count == 0)
+                if (loot == null)
                 {
                     return false;
                 }
-                text!.AppendLoot(loot!.NameStringId);
+                text.AppendLoot(loot.DescriptionIndex);
                 return true;
             }
 
             case EncounterTextParameter.TargetFullName:
             {
-                int letter = 0;
-                int number = 0;
+                StringId letter = StringId.None;
+                StringId number = StringId.None;
                 NpcNames.GetCallSign(Npc.CallSign, ref letter, ref number);
-                if (letter != 0 && number != 0)
+                if (letter != StringId.None && number != StringId.None)
                 {
-                    text!.AppendString((uint)letter);
-                    text.AppendString((uint)number);
+                    text.AppendString(letter);
+                    text.AppendString(number);
                     return true;
                 }
 
-                int shipName = 0;
+                StringId shipName = StringId.None;
                 NpcNames.GetLargeShipName(Npc.CallSign, ref shipName);
-                if (shipName == 0)
+                if (shipName == StringId.None)
                 {
                     break;
                 }
-                text!.AppendString(FactionNames.Find(Npc.Affiliation)!.GetLargeShipDesignation());
-                text.AppendString((uint)shipName);
+                text.AppendString(FactionNames.Require(Npc.Affiliation).GetLargeShipDesignation());
+                text.AppendString(shipName);
                 return true;
             }
 
@@ -214,7 +214,7 @@ public class BattleEncounterDescription : EncounterDescription
             {
                 Vector position = PreBattle.Active ? PreBattle.Position
                     : MainBattle.Active ? MainBattle.Position : MainSolars.Position;
-                text!.AppendZoneId(VignetteTables.GetVignetteZone(System, position));
+                text.AppendZoneId(VignetteTables.GetVignetteZone(RequiredSystem, position));
                 return true;
             }
         }

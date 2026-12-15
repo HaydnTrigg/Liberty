@@ -1,5 +1,7 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Client.Interface;
+using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
 
@@ -14,7 +16,7 @@ public class GameCamera : EngineCamera
     {
     }
 
-    public virtual bool HandleKeyEvent(global::System.ReadOnlySpan<int> @event)
+    public virtual bool HandleKeyEvent(global::System.ReadOnlySpan<UserCommand> @event)
     {
         return false;
     }
@@ -73,9 +75,11 @@ public class GameCamera : EngineCamera
         return true;
     }
 
-    public virtual bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    protected SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The camera looks at no object.");
+
+    public virtual bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
-        bool result = SetViewport(pane!.Value);
+        bool result = SetViewport(pane);
         if (result)
         {
             SetViewPane(pane);
@@ -87,9 +91,9 @@ public class GameCamera : EngineCamera
     {
     }
 
-    public virtual void SetViewPane(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public virtual void SetViewPane(global::Liberty.Engine.Cameras.ViewPane pane)
     {
-        SetPane(pane!.Value);
+        SetPane(pane);
         Letterbox.Refresh();
     }
 
@@ -106,7 +110,6 @@ public class GameCamera : EngineCamera
 
     public void Clear()
     {
-        global::Liberty.Graphics.ClearFlags mask = 0;
         bool letterbox = false;
         float red = 0.0f;
         float green = 0.0f;
@@ -128,21 +131,16 @@ public class GameCamera : EngineCamera
             {
                 OpenGl.ClearColor(red, green, blue, 1.0f);
             }
-            mask = global::Liberty.Graphics.ClearFlags.Color;
         }
-        if (ClearDepth)
-        {
-            mask |= global::Liberty.Graphics.ClearFlags.Depth;
-        }
-        if (mask != 0)
+        if (ClearColor || ClearDepth)
         {
             OpenGl.SetViewportToCamera(null);
-            OpenGl.Clear(mask);
+            OpenGl.Clear(ClearColor, ClearDepth);
             if (ClearColor && letterbox)
             {
                 OpenGl.SetViewportToCamera(this);
                 OpenGl.ClearColor(red, green, blue, 1.0f);
-                OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color);
+                OpenGl.Clear(color: true, depth: false);
             }
         }
     }
@@ -166,23 +164,23 @@ public class GameCamera : EngineCamera
     {
         float fadeDistanceSquared = CameraDistances.FadeDistance * CameraDistances.FadeDistance;
         CameraNebula.Current = null;
-        CameraNebula.State = CameraNebula.None;
+        CameraNebula.State = NebulaView.None;
         CameraNebula.FadeDistanceSquared = 0.0f;
         if (!ClientConfig.IsOptionOn(ConfigOption.Effects) || !ClientConfig.IsOptionOn(ConfigOption.Nebula))
         {
             return;
         }
 
-        foreach (INebula? nebula in CurrentSystem.GetNebulae())
+        foreach (INebula nebula in CurrentSystem.GetNebulae())
         {
-            float distance = EdgeDistanceSquared(nebula!.GetZone(), Position, 0.0f);
+            float distance = EdgeDistanceSquared(nebula.RequiredZone, Position, 0.0f);
 
-            if (CameraNebula.State == CameraNebula.None)
+            if (CameraNebula.State == NebulaView.None)
             {
                 float immersion = nebula.GetImmersion(Position);
                 if (immersion >= 1.0f)
                 {
-                    CameraNebula.State = CameraNebula.Inside;
+                    CameraNebula.State = NebulaView.Inside;
                     CameraNebula.Current = nebula;
                     float fade = nebula.GetFadeDistance();
                     CameraNebula.FadeDistanceSquared = fade * fade;
@@ -195,14 +193,14 @@ public class GameCamera : EngineCamera
                     {
                         DepthSort.Lists.AddFar(new NebulaItem(CameraNebula.Current, fadeDistanceSquared));
                     }
-                    CameraNebula.State = CameraNebula.Near;
+                    CameraNebula.State = NebulaView.Near;
                     CameraNebula.Current = nebula;
                     float fade = nebula.GetFadeDistance();
                     CameraNebula.FadeDistanceSquared = fade * fade;
                     continue;
                 }
             }
-            if (CameraNebula.State == CameraNebula.None && distance < fadeDistanceSquared)
+            if (CameraNebula.State == NebulaView.None && distance < fadeDistanceSquared)
             {
                 if (CameraNebula.Current != null)
                 {
@@ -225,12 +223,12 @@ public class GameCamera : EngineCamera
             return;
         }
 
-        foreach (AsteroidField? asteroidField in AsteroidFields.GetAll())
+        foreach (AsteroidField asteroidField in AsteroidFields.GetAll())
         {
-            int cubeCount = asteroidField!.GetPieceCount();
+            int cubeCount = asteroidField.GetPieceCount();
             if (cubeCount == 1)
             {
-                float distance = EdgeDistanceSquared(asteroidField.Zone, Position, nearDistanceSquared);
+                float distance = EdgeDistanceSquared(asteroidField.RequiredZone, Position, nearDistanceSquared);
                 if (distance < nearDistanceSquared)
                 {
                     distance = nearDistanceSquared;
@@ -280,12 +278,12 @@ public class GameCamera : EngineCamera
             return;
         }
 
-        foreach (IPlanetRing? ring in PlanetaryRings.GetRings())
+        foreach (IPlanetRing ring in PlanetaryRings.GetRings())
         {
-            int pieceCount = ring!.GetPieceCount();
+            int pieceCount = ring.GetPieceCount();
             if (pieceCount == 1)
             {
-                float distance = EdgeDistanceSquared(ring.GetZone(), Position, 1.0f);
+                float distance = EdgeDistanceSquared(ring.RequiredZone, Position, 1.0f);
                 if (distance < 1.0f)
                 {
                     distance = 1.0f;
@@ -337,15 +335,15 @@ public class GameCamera : EngineCamera
         }
     }
 
-    public virtual void Render(SceneParts parts)
+    public virtual void Render()
     {
-        RenderOwn(parts);
+        RenderOwn();
     }
 
-    public void RenderOwn(SceneParts parts)
+    public void RenderOwn()
     {
         ClientShip? player = (ClientShip?)Space.GetPlayer();
-        if (player != null && (player.JumpState == 2 || player.JumpState == 3))
+        if (player != null && (player.JumpState == JumpState.OutTunnel || player.JumpState == JumpState.InTunnel))
         {
             CameraNebula.Current = null;
             SetClip(ZNear, CameraDistances.FarDistance);
@@ -353,14 +351,15 @@ public class GameCamera : EngineCamera
             {
                 SetFovX(Fov);
             }
-            player.JumpEffect!.Draw(this);
-            player.Draw(this, new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1), null);
+            JumpEffect jump = player.RequiredJumpEffect;
+            jump.Draw(this);
+            player.Draw(this, new ObjectLod(global::Liberty.Engine.Cameras.Visibility.Undetermined, LodLevel.NotDrawn), null);
             if (ClientConfig.IsOptionOn(ConfigOption.Effects))
             {
-                EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), EffectTypes.JumpEffects);
-                EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), EffectTypes.EngineFire);
+                EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), EffectType.JumpEffects);
+                EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), EffectType.EngineFire);
             }
-            Rgb? color = player.JumpEffect.GetBackgroundColor();
+            Rgb? color = jump.GetBackgroundColor();
             if (color != null)
             {
                 SetClearColor(color.Value.R, color.Value.G, color.Value.B);
@@ -371,7 +370,7 @@ public class GameCamera : EngineCamera
 
         DepthSort.Lists.Clear();
         FindNebulae();
-        if (CameraNebula.State != CameraNebula.Inside)
+        if (CameraNebula.State != NebulaView.Inside)
         {
             SetClip(ZNear, CameraDistances.MaxZFar);
             FindAsteroidFields();
@@ -380,13 +379,13 @@ public class GameCamera : EngineCamera
         }
 
         float farClip;
-        if (CameraNebula.State != CameraNebula.Inside)
+        if (CameraNebula.State != NebulaView.Inside)
         {
             farClip = CameraDistances.FarDistance;
         }
         else
         {
-            farClip = CameraNebula.Current!.GetFarClip();
+            farClip = CameraNebula.RequiredCurrent.GetFarClip();
             if (farClip > CameraDistances.FarDistance)
             {
                 farClip = CameraDistances.FarDistance;
@@ -397,10 +396,10 @@ public class GameCamera : EngineCamera
 
         if (ClientConfig.IsOptionOn(ConfigOption.Objects) && ClientConfig.IsOptionOn(ConfigOption.Solar))
         {
-            SpatialPartition? spatial = ObjectDatabase.Instance!.GetSpatial(ObjectType.Solars);
+            SpatialPartition<SpaceObject>? spatial = ObjectDatabase.Instance.GetSpatial(ObjectTypeSet.Solars);
             if (spatial != null)
             {
-                SpatialPartition.QueryResult result = new SpatialPartition.QueryResult();
+                SpatialPartition<SpaceObject>.QueryResult result = new SpatialPartition<SpaceObject>.QueryResult();
                 if (spatial.Query(new Geometry.Sphere(Position, ObjectRange), result) > 0)
                 {
                     for (uint solarIndex = 0; solarIndex < result.Count; solarIndex++)
@@ -419,12 +418,12 @@ public class GameCamera : EngineCamera
                 DepthSort.Lists.AddObject(Hud.GetObject(hudObjectIndex), this);
             }
         }
-        if ((parts & SceneParts.LargeObjects) != 0 && ClientConfig.IsOptionOn(ConfigOption.Solar) && ClientConfig.IsOptionOn(ConfigOption.Objects))
+        if (ClientConfig.IsOptionOn(ConfigOption.Solar) && ClientConfig.IsOptionOn(ConfigOption.Objects))
         {
             LargeObjects objects = new LargeObjects();
             for (ClientGameObject? @object = objects.First(); @object != null; @object = objects.Next())
             {
-                if (ClientConfig.IsOptionOn(ConfigOption.Planets) || !Solar.Cast(@object)!.IsPlanetary())
+                if (ClientConfig.IsOptionOn(ConfigOption.Planets) || !@object.RequireCommonObject<Solar>().IsPlanetary())
                 {
                     DepthSort.Lists.AddObject(@object, this);
                 }
@@ -432,59 +431,56 @@ public class GameCamera : EngineCamera
         }
         if (ClientConfig.IsOptionOn(ConfigOption.Objects))
         {
-            if ((parts & SceneParts.Ships) != 0 && ClientConfig.IsOptionOn(ConfigOption.Ships))
+            if (ClientConfig.IsOptionOn(ConfigOption.Ships))
             {
-                DepthSort.Lists.AddObjects((int)ObjectKind.Ship, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Ship, this);
             }
-            if ((parts & SceneParts.Projectiles) != 0 && ClientConfig.IsOptionOn(ConfigOption.Projectiles))
+            if (ClientConfig.IsOptionOn(ConfigOption.Projectiles))
             {
-                DepthSort.Lists.AddObjects((int)ObjectKind.Guided, this);
-                DepthSort.Lists.AddObjects((int)ObjectKind.Mine, this);
-                DepthSort.Lists.AddObjects((int)ObjectKind.Countermeasure, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Guided, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Mine, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Countermeasure, this);
             }
-            if ((parts & SceneParts.Loot) != 0 && ClientConfig.IsOptionOn(ConfigOption.Debris))
+            if (ClientConfig.IsOptionOn(ConfigOption.Debris))
             {
-                DepthSort.Lists.AddObjects((int)ObjectKind.Loot, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Loot, this);
             }
-            if ((parts & SceneParts.Objects) != 0 && ClientConfig.IsOptionOn(ConfigOption.Debris))
+            if (ClientConfig.IsOptionOn(ConfigOption.Debris))
             {
-                DepthSort.Lists.AddObjects((int)ObjectKind.Object, this);
+                DepthSort.Lists.AddObjects(ObjectKind.Object, this);
             }
         }
         DepthSort.Lists.Sort();
 
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
-        if (CameraNebula.State != CameraNebula.Inside && ClientConfig.IsOptionOn(ConfigOption.Background) && (parts & SceneParts.Background) != 0)
+        RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
+        if (CameraNebula.State != NebulaView.Inside && ClientConfig.IsOptionOn(ConfigOption.Background))
         {
             CurrentSystem.DrawBackground(this);
         }
         DepthSort.Lists.DrawFar(this);
         DepthSort.Lists.Draw(this);
 
-        if ((parts & SceneParts.Effects) != 0)
+        EngineLight.DisableAll();
+        RenderHost.Pipeline.SetLighting(false);
+        if (ClientConfig.IsOptionOn(ConfigOption.Effects))
         {
-            EngineLight.DisableAll();
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
-            if (ClientConfig.IsOptionOn(ConfigOption.Effects))
+            if (CameraNebula.State != NebulaView.None)
             {
-                if (CameraNebula.State != CameraNebula.None)
-                {
-                    global::System.ReadOnlySpan<float> black = [0.0f, 0.0f, 0.0f];
-                    float fogEnd = CameraNebula.Current!.GetFogEnd(Position);
-                    float fogStart = CameraNebula.Current.GetFogStart();
-                    OpenGl.SetFog(black, fogStart, fogEnd);
-                }
-                else
-                {
-                    OpenGl.Disable(OpenGl.Fog);
-                }
-                SetClip(ZNear, farClip);
-                EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), -1);
-                OpenGl.Disable(OpenGl.Fog);
+                global::System.ReadOnlySpan<float> black = [0.0f, 0.0f, 0.0f];
+                float fogEnd = CameraNebula.RequiredCurrent.GetFogEnd(Position);
+                float fogStart = CameraNebula.RequiredCurrent.GetFogStart();
+                OpenGl.SetFog(black, fogStart, fogEnd);
             }
-            DrawStars();
+            else
+            {
+                OpenGl.Disable(GlCapability.Fog);
+            }
+            SetClip(ZNear, farClip);
+            EffectSystem.DrawList(this, (float)FrameTiming.GetDelta(), null);
+            OpenGl.Disable(GlCapability.Fog);
         }
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
+        DrawStars();
+        RenderHost.Pipeline.SetAmbient(0xFFFFFFFFu);
 
         Rgb backgroundColor = CurrentSystem.GetBackgroundColor();
         if (CameraNebula.Current != null && CameraNebula.Current.GetFogAmount() >= 1.0f)
@@ -510,15 +506,15 @@ public class GameCamera : EngineCamera
         {
             return;
         }
-        foreach (StarEffects.Star? star in StarEffects.GetStars()!)
+        foreach (StarEffects.Star star in StarEffects.GetStars())
         {
-            if (CameraNebula.State != CameraNebula.Inside)
+            if (CameraNebula.State != NebulaView.Inside)
             {
-                star!.DrawFirst(this);
+                star.DrawFirst(this);
             }
             else
             {
-                star!.OcclusionFade = 1.0f;
+                star.OcclusionFade = 1.0f;
             }
         }
     }
@@ -529,67 +525,67 @@ public class GameCamera : EngineCamera
         {
             return;
         }
-        foreach (StarEffects.Star? star in StarEffects.GetStars()!)
+        foreach (StarEffects.Star star in StarEffects.GetStars())
         {
-            star!.DrawSecond(this, 1.0f);
+            star.DrawSecond(this, 1.0f);
         }
     }
 
-    public virtual int GetSoundViewMode()
+    public virtual SoundViewMode GetSoundViewMode()
     {
-        return 1;
+        return SoundViewMode.Outside;
     }
 
     public class NebulaItem : DepthSort.Item
     {
-        public NebulaItem(INebula? nebula, float distance)
+        public NebulaItem(INebula nebula, float distance)
         {
             this.Nebula = nebula;
             this.DistanceSquared = distance;
         }
 
-        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
-            Nebula!.DrawExterior(camera);
+            Nebula.DrawExterior(camera);
             Nebula.DrawInterior(camera);
         }
 
-        public INebula? Nebula;
+        public INebula Nebula;
     }
 
     public class AsteroidCubeItem : DepthSort.Item
     {
-        public AsteroidCubeItem(AsteroidField? asteroidField, float distance, int cubeIndex)
+        public AsteroidCubeItem(AsteroidField asteroidField, float distance, int cubeIndex)
         {
             this.AsteroidField = asteroidField;
             this.CubeIndex = cubeIndex;
             this.DistanceSquared = distance;
         }
 
-        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
-            AsteroidField!.DrawPiece(camera, CubeIndex);
+            AsteroidField.DrawPiece(camera, CubeIndex);
         }
 
-        public AsteroidField? AsteroidField;
+        public AsteroidField AsteroidField;
         public int CubeIndex;
     }
 
     public class RingPieceItem : DepthSort.Item
     {
-        public RingPieceItem(IPlanetRing? ring, float distance, int pieceIndex)
+        public RingPieceItem(IPlanetRing ring, float distance, int pieceIndex)
         {
             this.Ring = ring;
             this.PieceIndex = pieceIndex;
             this.DistanceSquared = distance;
         }
 
-        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
-            Ring!.DrawPiece(camera, PieceIndex);
+            Ring.DrawPiece(camera, PieceIndex);
         }
 
-        public IPlanetRing? Ring;
+        public IPlanetRing Ring;
         public int PieceIndex;
     }
 
@@ -598,9 +594,9 @@ public class GameCamera : EngineCamera
         return ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Sun) && ClientConfig.IsOptionOn(ConfigOption.SunEffects);
     }
 
-    internal static float EdgeDistanceSquared(Universe.Zone? zone, in Vector from, float valueInside)
+    internal static float EdgeDistanceSquared(Universe.Zone zone, in Vector from, float valueInside)
     {
-        Vector direction = zone!.GetPosition() - from;
+        Vector direction = zone.GetPosition() - from;
         float length = FastMath.Length(direction);
         direction /= length;
         float edge = zone.GetEdgeDistance(direction);

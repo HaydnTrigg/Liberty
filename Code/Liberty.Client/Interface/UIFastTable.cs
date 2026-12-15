@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
@@ -128,12 +130,6 @@ public class UIFastTable : BaseRichTextWindow
     {
     }
 
-    public const int TipTable = 0;
-
-    public const int TipRow = 2;
-
-    public const int TipCell = 3;
-
     protected override void Destruct()
     {
         foreach (ToolTipInfo tip in Tips)
@@ -246,7 +242,7 @@ public class UIFastTable : BaseRichTextWindow
 
     public uint HeaderRows;
 
-    public int TipMode;
+    public TableToolTipMode TipMode;
 
     public List<ToolTipInfo> Tips = [];
 
@@ -280,7 +276,7 @@ public class UIFastTable : BaseRichTextWindow
         BorderRight = true;
         SelectionBar = true;
         HeaderRows = 0;
-        TipMode = TipTable;
+        TipMode = TableToolTipMode.Table;
         MarginX = MarginY = 2;
     }
 
@@ -317,7 +313,7 @@ public class UIFastTable : BaseRichTextWindow
         Invalidate(true, true);
     }
 
-    public bool GetCell(uint row, uint column, ref RenderDisplayList? list)
+    public bool GetCell(uint row, uint column, [NotNullWhen(true)] ref RenderDisplayList? list)
     {
         UIFastTable.Cell? cell = FindCell(row, column);
         if (cell == null)
@@ -356,6 +352,11 @@ public class UIFastTable : BaseRichTextWindow
             Columns[(int)column] = left;
             UpdateCell(0, column - 1);
         }
+    }
+
+    public UIFastTable.Row RequireRow(uint row)
+    {
+        return GetRow(row) ?? throw new InvalidOperationException("The table has no such row.");
     }
 
     public UIFastTable.Row? GetRow(uint row)
@@ -401,7 +402,7 @@ public class UIFastTable : BaseRichTextWindow
         SelectedRow = row;
         Selected = true;
         if (Parent != null && changed)
-            Parent.HandleCommand(ControlNotification.TableSelected, this, (int)row);
+            Parent.HandleCommand(WindowCommand.TableSelected, this, (int)row);
         return true;
     }
 
@@ -437,7 +438,7 @@ public class UIFastTable : BaseRichTextWindow
         SingleLine = value;
     }
 
-    public void SetTipMode(int mode)
+    public void SetTipMode(TableToolTipMode mode)
     {
         if (mode == TipMode)
             return;
@@ -448,8 +449,8 @@ public class UIFastTable : BaseRichTextWindow
         Tips.Clear();
         int tipCount = TipMode switch
         {
-            TipRow => (int)GetRowCount(),
-            TipCell => (int)GetCellCount(),
+            TableToolTipMode.Row => (int)GetRowCount(),
+            TableToolTipMode.Cell => (int)GetCellCount(),
             _ => 0,
         };
         for (int tipIndex = 0; tipIndex < tipCount; tipIndex++)
@@ -460,27 +461,27 @@ public class UIFastTable : BaseRichTextWindow
         {
             tip.Clear();
             tip.Id = ToolTipObjectId(this, id++);
-            tip.TextId = 0;
+            tip.TextId = StringId.None;
         }
     }
 
     public override ToolTipInfo? GetToolTip()
     {
-        if (TipMode == TipTable)
+        if (TipMode == TableToolTipMode.Table)
             return Tip;
         return null;
     }
 
     public ToolTipInfo? GetRowTip(uint row)
     {
-        if (TipMode == TipRow && row < (uint)Tips.Count)
+        if (TipMode == TableToolTipMode.Row && row < (uint)Tips.Count)
             return Tips[(int)row];
         return null;
     }
 
     public ToolTipInfo? GetCellTip(uint row, uint column)
     {
-        if (TipMode == TipCell)
+        if (TipMode == TableToolTipMode.Cell)
             return FindTip(CellIndex(row, column));
         return null;
     }
@@ -555,11 +556,11 @@ public class UIFastTable : BaseRichTextWindow
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
 
-        UIPage.TableParameters? create = (UIPage.TableParameters?)argument;
+        UIPage.TableParameters? create = (UIPage.TableParameters?)setup;
         if (create != null)
         {
             TableWidth = create.Width;
@@ -662,17 +663,17 @@ public class UIFastTable : BaseRichTextWindow
             ToolTipInfo? tip;
             switch (TipMode)
             {
-                case TipRow:
+                case TableToolTipMode.Row:
                     tip = FindTip(MouseRow);
                     break;
-                case TipCell:
+                case TableToolTipMode.Cell:
                     tip = FindTip(CellIndex(MouseRow, MouseColumn));
                     break;
                 default:
                     tip = GetToolTip();
                     break;
             }
-            if (tip != null && tip.TextId != 0)
+            if (tip != null && tip.TextId != StringId.None)
                 Liberty.Client.Screens.ToolTip.RequestTip(tip);
         }
 
@@ -717,14 +718,14 @@ public class UIFastTable : BaseRichTextWindow
             if (Selected)
             {
                 OpenGl.Color4ubv(SelectColor);
-                OpenGl.Begin(OpenGl.Quads);
+                OpenGl.Begin(PrimitiveMode.Quads);
                 RowsVertices(this, SelectedRow, SelectedRow);
                 OpenGl.End();
             }
             if (Highlighted)
             {
                 OpenGl.Color4ubv(HighlightColor);
-                OpenGl.Begin(OpenGl.Quads);
+                OpenGl.Begin(PrimitiveMode.Quads);
                 RowsVertices(this, HighlightRow, HighlightRow);
                 OpenGl.End();
             }
@@ -735,7 +736,7 @@ public class UIFastTable : BaseRichTextWindow
         OpenGl.BeginFlatDraw(Transform);
 
         OpenGl.Color4ubv(LineColor);
-        OpenGl.Begin(OpenGl.Lines);
+        OpenGl.Begin(PrimitiveMode.Lines);
         if (BorderTop)
         {
             OpenGl.Vertex3f(0.0f, 0.0f, 0.0f);
@@ -758,7 +759,7 @@ public class UIFastTable : BaseRichTextWindow
         }
         OpenGl.End();
 
-        OpenGl.Begin(OpenGl.Lines);
+        OpenGl.Begin(PrimitiveMode.Lines);
         for (uint rowIndex = 1; rowIndex < (uint)Rows.Length; rowIndex++)
         {
             if (RowInfo[(int)rowIndex].Line)
@@ -794,7 +795,7 @@ public class UIFastTable : BaseRichTextWindow
             Rgba color = InterfaceColors.Blink(InterfaceColors.Yellow);
             global::System.Span<byte> colorBytes = stackalloc byte[] { color.R, color.G, color.B, color.A };
             OpenGl.Color4ubv(colorBytes);
-            OpenGl.Begin(OpenGl.LineLoop);
+            OpenGl.Begin(PrimitiveMode.LineLoop);
             RowsVertices(this, first, last);
             OpenGl.End();
         }
@@ -805,21 +806,21 @@ public class UIFastTable : BaseRichTextWindow
         Mouse.SetCursor("Arrow", false);
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Key == KeyMap.KeyButton0)
+        if (mouseEvent.Key == KeyMap.KeyButton0)
         {
-            if (mouseEvent.Type == WindowEvent.DoubleClicked)
+            if (mouseEvent.Type == WindowEventType.DoubleClicked)
             {
                 if (Highlighted)
                 {
                     uint row = HighlightRow;
                     if (Select(row) && Parent != null)
-                        Parent.HandleCommand(ControlNotification.TableDoubleClicked, this, (int)row);
+                        Parent.HandleCommand(WindowCommand.ItemDoubleClicked, this, (int)row);
                 }
                 return true;
             }
-            if (mouseEvent.Type == WindowEvent.Pressed)
+            if (mouseEvent.Type == WindowEventType.Pressed)
             {
                 if (Highlighted)
                 {
@@ -833,7 +834,7 @@ public class UIFastTable : BaseRichTextWindow
                     return true;
                 }
                 if (Parent != null)
-                    Parent.HandleCommand(ControlNotification.TableClicked, this, (int)((MouseRow << 16) | MouseColumn));
+                    Parent.HandleCommand(WindowCommand.ItemClicked, this, (int)((MouseRow << 16) | MouseColumn));
                 return true;
             }
             if (WindowManager.GetCapture() == this && Dragging)
@@ -865,8 +866,7 @@ public class UIFastTable : BaseRichTextWindow
     internal static int GetBinarySize(RegistryKeyStack key, string? name)
     {
         global::Microsoft.Win32.RegistryKey? top = key.Top();
-        object? value = top?.GetValue(name);
-        if (value == null || top!.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
+        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
             return -1;
         return ((byte[])value).Length;
     }
@@ -874,8 +874,7 @@ public class UIFastTable : BaseRichTextWindow
     internal static int GetBinary(RegistryKeyStack key, string? name, global::System.Span<byte> buffer, uint size)
     {
         global::Microsoft.Win32.RegistryKey? top = key.Top();
-        object? value = top?.GetValue(name);
-        if (value == null || top!.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
+        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
             return -1;
         byte[] bytes = (byte[])value;
         if ((uint)bytes.Length > size)
@@ -884,9 +883,9 @@ public class UIFastTable : BaseRichTextWindow
         return bytes.Length;
     }
 
-    internal static void RowsVertices(UIFastTable? table, uint first, uint last)
+    internal static void RowsVertices(UIFastTable table, uint first, uint last)
     {
-        OpenGl.Vertex3f(table!.Columns[0], table.Rows[(int)first], 0.0f);
+        OpenGl.Vertex3f(table.Columns[0], table.Rows[(int)first], 0.0f);
         OpenGl.Vertex3f(table.TableWidth, table.Rows[(int)first], 0.0f);
         float bottom = last + 1 < (uint)table.Rows.Length ? table.Rows[(int)(last + 1)] : -table.TableHeight;
         OpenGl.Vertex3f(table.TableWidth, bottom, 0.0f);

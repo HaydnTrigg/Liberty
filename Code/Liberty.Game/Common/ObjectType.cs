@@ -1,6 +1,5 @@
 namespace Liberty.Game.Common;
 
-[global::System.Flags]
 public enum ObjectType : uint
 {
     None = 0x00000000,
@@ -35,9 +34,4 @@ public enum ObjectType : uint
     Asteroid = 0x20000000,
     DynamicAsteroid = 0x40000000,
     Debris = 0x80000000,
-    Gates = JumpGate | AirlockGate | JumpHole,
-    Solars = 0x0000FDFF,
-    Ships = 0x007F0000,
-    Asteroids = 0x60000000,
-    All = 0xFFFFFFFF,
 }

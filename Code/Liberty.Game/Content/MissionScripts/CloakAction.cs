@@ -9,7 +9,7 @@ public class CloakAction : TriggerAction
 
     public bool Cloak;
 
-    public CloakAction(MissionBase? mission) : base(mission)
+    public CloakAction(MissionBase mission) : base(mission)
     {
         Cloak = false;
     }
@@ -22,10 +22,9 @@ public class CloakAction : TriggerAction
 
     public override void Execute()
     {
-        const int CloakEquipmentType = 2;
         uint id = NicknameId.Create(Label);
 
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(id); node != null; node = node.Next)
         {
             string name = NameLimits.Cut(Mission.GetObjectName(node.Value), NameLimits.Nickname);
 
@@ -45,7 +44,7 @@ public class CloakAction : TriggerAction
             }
 
             SpaceObjects.EquipmentInfo info = new();
-            info.Type = CloakEquipmentType;
+            info.Type = EquipmentRequest.EquipmentCloak;
             info.Activate = Cloak;
             SpaceObjects.ActivateEquipment(node.Value, info);
         }

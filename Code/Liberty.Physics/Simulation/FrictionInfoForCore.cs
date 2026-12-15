@@ -5,7 +5,7 @@ namespace Liberty.Physics.Simulation;
 internal class FrictionInfoForCore
 {
 	public VectorList<ContactPoint> FrictionSprings = new VectorList<ContactPoint>();
-	public FrictionSystem OwnerSystem;
+	public required FrictionSystem OwnerSystem;
 
 	public void AddContactPoint(ContactPoint contactPoint)
 	{

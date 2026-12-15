@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 
@@ -26,15 +27,15 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, ColorMax),
+        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, ColorMax),
         TextureNameOption("Dt_name", "Fade 1D Texture Name"),
         WrapModeOption("Dt_flags", "Fade 1D Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Fade 1D Texture U Address Mode", AddressClamp),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Fade 1D Texture V Address Mode", AddressClamp),
-        FloatOption(MaterialOptionType.Float, 0, "Fade", "Fade Off", 1.0f, float.MinValue, float.MaxValue),
-        FloatOption(MaterialOptionType.Float, 0, "Alpha", "Alpha", 0.75f, float.MinValue, float.MaxValue),
-        FloatOption(MaterialOptionType.Float, 0, "Scale", "Scale", 1.025f, float.MinValue, float.MaxValue),
+        AddressUOption("Dt_flags", "Fade 1D Texture U Address Mode", TextureAddress.Clamp),
+        AddressVOption("Dt_flags", "Fade 1D Texture V Address Mode", TextureAddress.Clamp),
+        FloatOption(MaterialOptionType.Float, "Fade", "Fade Off", 1.0f, float.MinValue, float.MaxValue),
+        FloatOption(MaterialOptionType.Float, "Alpha", "Alpha", 0.75f, float.MinValue, float.MaxValue),
+        FloatOption(MaterialOptionType.Float, "Scale", "Scale", 1.025f, float.MinValue, float.MaxValue),
     ];
 
     private float _fade;
@@ -47,7 +48,11 @@ public sealed class AtmosphereMaterial : MaterialBase
 
     public override string TypeName => "AtmosphereMaterial";
 
-    public override MaterialFlags Flags => MaterialFlags.ApplyPerPrimitive | MaterialFlags.Translucent;
+    public override bool IsTranslucent => true;
+
+    public override bool DrawsOpacityPass => false;
+
+    public override bool AppliesPerPrimitive => true;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -84,7 +89,7 @@ public sealed class AtmosphereMaterial : MaterialBase
     public override bool Update(float seconds)
     {
         base.Update(seconds);
-        _enabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.AtmosphereOption);
+        _enabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.Atmosphere);
         return true;
     }
 
@@ -101,7 +106,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (!_enabled)
         {
@@ -134,7 +139,7 @@ public sealed class AtmosphereMaterial : MaterialBase
         float radius = 1.0f;
         if (context.ComponentContext is IEngineServices engine)
         {
-            engine.GetBoundingSphere(context.Instance, 0, out radius, out _);
+            engine.GetBoundingSphere(context.Instance, out radius, out _);
         }
         float innerRadius = radius / _scale;
 
@@ -164,7 +169,7 @@ public sealed class AtmosphereMaterial : MaterialBase
             v *= 2.0f * distanceFade;
         }
 
-        if ((vertices.Flags & VertexDescriptionFlags.Indexed) == 0)
+        if (!vertices.IsIndexed)
         {
             ReadOnlySpan<byte> normals = vertices.Normals.Data.Span;
             for (int vertex = 0; vertex < vertexCount && (vertex * vertexSize + textureCoordinateOffset + 8) <= copied.Length; vertex++)
@@ -187,8 +192,8 @@ public sealed class AtmosphereMaterial : MaterialBase
         Pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
 
         {
-            using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-            using ScopedRenderState zWrite = new(Pipeline, RenderState.ZWriteEnable, 0);
+            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+            using ScopedRenderState zWrite = ScopedRenderState.SetZWriteEnable(Pipeline, false);
             Pipeline.DrawIndexedVertices(primitiveType, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
         }
         SetRenderStates(MaterialStates.RenderNoColorVertex);

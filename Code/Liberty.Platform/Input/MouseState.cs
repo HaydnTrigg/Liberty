@@ -1,6 +1,6 @@
 namespace Liberty.Platform.Input;
 
-public readonly struct MouseState(int x, int y, int wheel, int buttons)
+public readonly struct MouseState(int x, int y, int wheel, bool leftDown, bool rightDown, bool middleDown)
 {
     public readonly int X = x;
 
@@ -8,5 +8,9 @@ public readonly struct MouseState(int x, int y, int wheel, int buttons)
 
     public readonly int Wheel = wheel;
 
-    public readonly int Buttons = buttons;
+    public readonly bool LeftDown = leftDown;
+
+    public readonly bool RightDown = rightDown;
+
+    public readonly bool MiddleDown = middleDown;
 }

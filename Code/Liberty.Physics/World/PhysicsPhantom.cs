@@ -10,20 +10,31 @@ namespace Liberty.Physics.World;
 
 public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 {
-	private RealObject? _realObject;
-	private PhysicsSurface? _surface;
-	private object? _user;
+	private readonly RealObject _realObject;
+	private readonly PhantomController _controller;
+	private readonly PhysicsSurface? _surface;
+	private IPhysicsPhantomUser? _user;
 
-	private PhysicsPhantom(object? user)
+	private PhysicsPhantom(IPhysicsPhantomUser? user, RealObject realObject, PhysicsSurface? surface, in PhysicsPhantomParameters parameters)
 	{
 		_user = user;
+		_realObject = realObject;
+		_surface = surface;
+		PhantomTemplate phantomTemplate = new();
+		phantomTemplate.ManageIntrudingObjects = true;
+		phantomTemplate.FullCollision = parameters.FullCollision;
+		_controller = realObject.ConvertToPhantom(phantomTemplate);
+		if (_user != null)
+		{
+			_controller.GetIntrudingObjects().AddListener(this);
+		}
 	}
 
 	void IActiveSetListener<RealObject>.ElementAdded(RealObject realObject)
 	{
 		if (_user != null && realObject.ClientData != null)
 		{
-			PhysicsCallbacks.PhantomEvent(_user, realObject.ClientData, true);
+			_user.ObjectEntered(realObject.ClientData);
 		}
 	}
 
@@ -31,7 +42,7 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 	{
 		if (_user != null && realObject.ClientData != null)
 		{
-			PhysicsCallbacks.PhantomEvent(_user, realObject.ClientData, false);
+			_user.ObjectLeft(realObject.ClientData);
 		}
 	}
 
@@ -46,24 +57,11 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 		objectTemplate.PhysicallyUnmovable = parameters.Unmovable;
 	}
 
-	private void ConvertToPhantom(in PhysicsPhantomParameters parameters)
-	{
-		PhantomTemplate phantomTemplate = new();
-		phantomTemplate.ManageIntrudingObjects = true;
-		phantomTemplate.FullCollision = parameters.FullCollision;
-		_realObject!.ConvertToPhantom(phantomTemplate);
-		if (_user != null)
-		{
-			_realObject.GetControllerPhantom().GetIntrudingObjects().AddListener(this);
-		}
-	}
-
-	public static PhysicsPhantom CreateBox(PhysicsWorld world, in PhysicsPhantomParameters parameters, in Vector extents, object? user)
+	public static PhysicsPhantom CreateBox(PhysicsWorld world, in PhysicsPhantomParameters parameters, in Vector extents, IPhysicsPhantomUser? user)
 	{
 		RealObjectTemplate objectTemplate = new();
 		SetupTemplate(objectTemplate, parameters);
 
-		PhysicsPhantom phantom = new(user);
 		Vector[] corners = new Vector[8];
 		corners[0] = new Vector(extents.X, extents.Y, extents.Z);
 		corners[2] = new Vector(-extents.X, extents.Y, extents.Z);
@@ -73,44 +71,35 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 		{
 			corners[cornerIndex + 1] = new Vector(-corners[cornerIndex].X, -corners[cornerIndex].Y, -corners[cornerIndex].Z);
 		}
-		phantom._surface = PhysicsSurface.FromConvexPoints(corners);
-		PolygonSurfaceManager surfaceManager = new(phantom._surface._compactSurface);
-		phantom._realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
-		phantom.ConvertToPhantom(parameters);
-		return phantom;
+		PhysicsSurface surface = PhysicsSurface.FromConvexPoints(corners);
+		PolygonSurfaceManager surfaceManager = new(surface.CompactSurface);
+		RealObject realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
+		return new PhysicsPhantom(user, realObject, surface, parameters);
 	}
 
-	public static PhysicsPhantom CreateBall(PhysicsWorld world, in PhysicsPhantomParameters parameters, float radius, object? user)
+	public static PhysicsPhantom CreateBall(PhysicsWorld world, in PhysicsPhantomParameters parameters, float radius, IPhysicsPhantomUser? user)
 	{
 		RealObjectTemplate objectTemplate = new();
 		SetupTemplate(objectTemplate, parameters);
 
-		PhysicsPhantom phantom = new(user);
-		phantom._realObject = world.CreateBall(radius, objectTemplate, parameters.Position, parameters.Orientation);
-		phantom.ConvertToPhantom(parameters);
-		return phantom;
+		RealObject realObject = world.CreateBall(radius, objectTemplate, parameters.Position, parameters.Orientation);
+		return new PhysicsPhantom(user, realObject, null, parameters);
 	}
 
-	public static PhysicsPhantom CreateShape(PhysicsWorld world, in PhysicsPhantomParameters parameters, PhysicsSurface surface, object? user)
+	public static PhysicsPhantom CreateShape(PhysicsWorld world, in PhysicsPhantomParameters parameters, PhysicsSurface surface, IPhysicsPhantomUser? user)
 	{
-		PhysicsPhantom phantom = new(user);
 		RealObjectTemplate objectTemplate = new();
 		SetupTemplate(objectTemplate, parameters);
 		surface.AddReference();
-		phantom._surface = surface;
-		PolygonSurfaceManager surfaceManager = new(surface._compactSurface);
-		phantom._realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
-		phantom.ConvertToPhantom(parameters);
-		return phantom;
+		PolygonSurfaceManager surfaceManager = new(surface.CompactSurface);
+		RealObject realObject = world.CreatePolygon(surfaceManager, objectTemplate, parameters.Position, parameters.Orientation);
+		return new PhysicsPhantom(user, realObject, surface, parameters);
 	}
 
 	public void Destroy()
 	{
-		_realObject!.GetControllerPhantom().GetIntrudingObjects().RemoveListener(this);
-		if (_realObject != null)
-		{
-			_realObject.DeleteSilently();
-		}
+		_controller.GetIntrudingObjects().RemoveListener(this);
+		_realObject.DeleteSilently();
 		if (_surface != null)
 		{
 			_surface.Release();
@@ -119,23 +108,23 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 
 	public void Attach(PhysicsBody body, float distance)
 	{
-		ObjectAttacher.AttachObject(body._realObject, _realObject!, distance);
+		ObjectAttacher.AttachObject(body._realObject, _realObject, distance);
 	}
 
-	public void Detach(string group)
+	public void Detach(string? group)
 	{
 		RealObjectTemplate objectTemplate = new();
 		objectTemplate.SetNoCollisionGroupIdentifier(group);
 		objectTemplate.PhysicallyUnmovable = true;
 		objectTemplate.DefaultMaterial = PhysicsWorld.s_material;
-		ObjectAttacher.DetachObject(_realObject!, objectTemplate);
+		ObjectAttacher.DetachObject(_realObject, objectTemplate);
 	}
 
 	public Vector GetPosition()
 	{
 		FloatQuaternion orientation = default;
 		FloatPoint point = default;
-		_realObject!.GetWorldFromObjectRotationAt(ref orientation, ref point);
+		_realObject.GetWorldFromObjectRotationAt(ref orientation, ref point);
 		return PhysicsMath.ToVector(point);
 	}
 
@@ -145,23 +134,23 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 		PhysicsMath.ToPhysics(ref point, position);
 		FloatQuaternion orientation = default;
 		FloatPoint oldPosition = default;
-		_realObject!.GetWorldFromObjectRotationAt(ref orientation, ref oldPosition);
+		_realObject.GetWorldFromObjectRotationAt(ref orientation, ref oldPosition);
 		_realObject.BeamObjectToNewPosition(in orientation, in point, false);
 	}
 
 	public bool GetCollision()
 	{
-		return _realObject!.IsCollisionDetectionEnabled();
+		return _realObject.IsCollisionDetectionEnabled();
 	}
 
 	public void SetCollision(bool enable)
 	{
-		_realObject!.EnableCollisionDetection(enable);
+		_realObject.EnableCollisionDetection(enable);
 	}
 
 	public int GetIntruders(Span<PhysicsIntruder> intruders)
 	{
-		RealObject phantomObject = _realObject!;
+		RealObject phantomObject = _realObject;
 		if (phantomObject.GetObjectType() != ObjectType.Ball)
 		{
 			return 0;
@@ -169,7 +158,7 @@ public sealed class PhysicsPhantom : IActiveSetListener<RealObject>
 
 		FloatPoint center = default;
 		phantomObject.GetGeometricCenterWorldSpace(ref center);
-		ActiveSet<MinDistanceBase> intrudingMinDistances = phantomObject.GetControllerPhantom().GetIntrudingMinDistances();
+		ActiveSet<MinDistanceBase> intrudingMinDistances = _controller.GetIntrudingMinDistances();
 		int count = 0;
 		SerialSetEnumerator<MinDistanceBase> enumerator = new(intrudingMinDistances);
 		MinDistanceBase? minDistance;

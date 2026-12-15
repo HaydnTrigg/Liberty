@@ -6,7 +6,7 @@ using Liberty.Platform;
 
 namespace Liberty.Engine.Scene.Animation;
 
-public sealed class AnimationComponent : ISceneComponent
+public sealed class AnimationComponent(SceneEngine engine) : ISceneComponent
 {
     private const int MaximumMotionsPerTarget = 64;
 
@@ -21,13 +21,9 @@ public sealed class AnimationComponent : ISceneComponent
 
     private int _nextInstance = 0xED;
 
-    private SceneEngine? _engine;
+    private SceneEngine Engine { get; } = engine;
 
-    public bool Initialize(SceneEngine engine)
-    {
-        _engine = engine;
-        return true;
-    }
+    public bool Initialize(SceneEngine sceneEngine) => true;
 
     public ScriptSet? CreateScriptSetArchetype(FileSystem files)
     {
@@ -78,16 +74,12 @@ public sealed class AnimationComponent : ISceneComponent
     public bool GetScriptStartHeight(ScriptSet? set, string? name, out float startHeight)
     {
         startHeight = 0;
-        if (set == null)
+        if (set != null && set.Scripts.TryGetValue(PartName.FromName(name).Crc, out ScriptArchetype? script) && script.StartHeightValid)
         {
-            return false;
+            startHeight = script.StartHeight;
+            return true;
         }
-        bool result = set.Scripts.TryGetValue(PartName.FromName(name).Crc, out ScriptArchetype? script) && script.StartHeightValid;
-        if (result)
-        {
-            startHeight = script!.StartHeight;
-        }
-        return result;
+        return false;
     }
 
     private Script? FindInstance(int instance) => _instances.TryGetValue(instance, out (Script Script, ScriptSet Set) found) ? found.Script : null;
@@ -99,12 +91,12 @@ public sealed class AnimationComponent : ISceneComponent
             return -1;
         }
 
-        Script script = new(_engine, archetype);
-        script.Connect(_engine!, root, handler, userData, _excludedInstances);
+        Script script = new(archetype);
+        script.Connect(Engine, root, handler, userData, _excludedInstances);
 
-        foreach (ChannelObject? channel in script.Channels)
+        foreach (ChannelObject channel in script.Channels)
         {
-            AddChannel(channel!);
+            AddChannel(channel);
         }
 
         int instance = _nextInstance++;
@@ -119,17 +111,17 @@ public sealed class AnimationComponent : ISceneComponent
             return;
         }
 
-        foreach (ChannelObject? channel in script.Channels)
+        foreach (ChannelObject channel in script.Channels)
         {
-            UnregisterTargetAffector(channel!);
-            _channels.Remove(channel!.Id);
+            UnregisterTargetAffector(channel);
+            _channels.Remove(channel.Id);
         }
 
         script.Free();
         _instances.Remove(instance);
     }
 
-    public int ScriptStart(int instance, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current, float scale = 1.0f,
+    public int ScriptStart(int instance, AnimationOptions options = default, float time = AnimationTime.Current, float scale = 1.0f,
         float transitionDuration = 0.0f, float weight = 1.0f, float translationScale = 1.0f, Transform? start = null)
     {
         if (FindInstance(instance) is not Script script)
@@ -137,12 +129,12 @@ public sealed class AnimationComponent : ISceneComponent
             return -1;
         }
 
-        int result = script.Start(flags, time, scale, transitionDuration, weight, translationScale, start);
+        int result = script.Start(options, time, scale, transitionDuration, weight, translationScale, start);
         if (result != -1)
         {
-            foreach (ChannelObject? channel in script.Channels)
+            foreach (ChannelObject channel in script.Channels)
             {
-                RegisterTargetAffector(channel!, transitionDuration, flags);
+                RegisterTargetAffector(channel, transitionDuration, options);
             }
         }
         return result;
@@ -157,9 +149,9 @@ public sealed class AnimationComponent : ISceneComponent
 
         script.Stop();
 
-        foreach (ChannelObject? channel in script.Channels)
+        foreach (ChannelObject channel in script.Channels)
         {
-            UnregisterTargetAffector(channel!);
+            UnregisterTargetAffector(channel);
         }
     }
 
@@ -238,9 +230,9 @@ public sealed class AnimationComponent : ISceneComponent
         {
             return;
         }
-        foreach (ChannelObject? channel in script.Channels)
+        foreach (ChannelObject channel in script.Channels)
         {
-            if (!callback(channel!))
+            if (!callback(channel))
             {
                 break;
             }
@@ -266,14 +258,14 @@ public sealed class AnimationComponent : ISceneComponent
         _excludedInstances.Remove(instance);
     }
 
-    public bool GetRootOffset(int instance, out Vector offset, AnimationFlags flags = AnimationFlags.Forward, float time = AnimationTime.Current,
+    public bool GetRootOffset(int instance, out Vector offset, AnimationOptions options = default, float time = AnimationTime.Current,
         float scale = 1.0f, float transitionDuration = 0.0f, float weight = 1.0f, float translationScale = 1.0f)
     {
         offset = default;
         bool result = false;
 
         if (FindInstance(instance) is Script script &&
-            script.Start(flags, time, scale, transitionDuration, weight, translationScale, null) != -1)
+            script.Start(options, time, scale, transitionDuration, weight, translationScale, null) != -1)
         {
             if (script.GetRootData(out _, out offset))
             {
@@ -286,7 +278,7 @@ public sealed class AnimationComponent : ISceneComponent
 
     private void UpdateTarget(in Target target, TargetAffectors affectors, float seconds)
     {
-        SceneEngine scene = _engine!;
+        SceneEngine scene = Engine;
         MotionList motions = affectors.Motions;
 
         MotionNode[] list = new MotionNode[MaximumMotionsPerTarget];
@@ -312,7 +304,7 @@ public sealed class AnimationComponent : ISceneComponent
             {
                 if (transition.SpecialBlend)
                 {
-                    ChannelNode destination = (ChannelNode)node.Previous!;
+                    ChannelNode destination = (ChannelNode)node.RequiredPrevious;
                     destination.Channel.ChangePosition(scene.GetPosition(target.Instance));
                 }
 
@@ -371,7 +363,7 @@ public sealed class AnimationComponent : ISceneComponent
 
         if (!stack.IsEmpty)
         {
-            Span<float> state = new float[7];
+            Span<float> state = new float[Pose.FloatCount];
             stack.Evaluate(state);
 
             switch (target.Type)
@@ -381,7 +373,7 @@ public sealed class AnimationComponent : ISceneComponent
                     break;
                 case TargetType.Object:
                     scene.SetPosition(target.Instance, Vector.From(state));
-                    scene.SetOrientation(target.Instance, new Matrix3(Quaternion.From(state[3..])));
+                    scene.SetOrientation(target.Instance, new Matrix3(Quaternion.From(state[Pose.OrientationOffset..])));
                     break;
                 case TargetType.Event:
                     break;
@@ -463,20 +455,20 @@ public sealed class AnimationComponent : ISceneComponent
         {
             if (node.IsTransitionSource)
             {
-                PoseNode pose = new(_engine!, target);
+                PoseNode pose = new(Engine, target);
                 motions.Link(pose, node.Next);
 
                 if (pose.Next != null)
                 {
-                    ((TransitionNode)pose.Next.Next!).RemoveSource = true;
+                    ((TransitionNode)pose.Next.RequiredNext).RemoveSource = true;
                 }
             }
             else if (node.IsTransitionDestination)
             {
-                TransitionNode transition = (TransitionNode)node.Next!;
+                TransitionNode transition = (TransitionNode)node.Next;
                 if (transition.IsTransitionSource)
                 {
-                    PoseNode pose = new(_engine!, target);
+                    PoseNode pose = new(Engine, target);
                     motions.Link(pose, transition.Next);
                 }
 
@@ -492,9 +484,9 @@ public sealed class AnimationComponent : ISceneComponent
         }
     }
 
-    private void RegisterTargetAffector(ChannelObject channel, float transitionDuration, AnimationFlags flags)
+    private void RegisterTargetAffector(ChannelObject channel, float transitionDuration, AnimationOptions options)
     {
-        SceneEngine scene = _engine!;
+        SceneEngine scene = Engine;
         if (!_targets.TryGetValue(channel.Root, out TargetMap? map))
         {
             map = new TargetMap();
@@ -515,12 +507,11 @@ public sealed class AnimationComponent : ISceneComponent
 
         MotionNode? transitionSource = null;
 
-        bool transition = transitionDuration > 0;
-        if (transition)
+        if (transitionDuration > 0)
         {
             if (motions.Count == 0)
             {
-                flags &= ~AnimationFlags.Overlay;
+                options = options with { Overlay = false };
 
                 PoseNode pose = new(scene, target);
                 motions.Link(pose);
@@ -544,11 +535,11 @@ public sealed class AnimationComponent : ISceneComponent
         ChannelNode added = new(channel);
         motions.Link(added);
 
-        if (transition)
+        if (transitionSource != null)
         {
             TransitionNode transitionNode = new(transitionDuration);
 
-            if ((flags & AnimationFlags.Overlay) != 0)
+            if (options.Overlay)
             {
                 transitionNode.RemoveSource = false;
             }
@@ -557,12 +548,12 @@ public sealed class AnimationComponent : ISceneComponent
             affectors.TransitionDuration = transitionDuration;
 
             if (channel.Target.Type == TargetType.Object &&
-                (flags & (AnimationFlags.TranslationBlendX | AnimationFlags.TranslationBlendY | AnimationFlags.TranslationBlendZ)) != 0)
+                (options.TranslationBlendX || options.TranslationBlendY || options.TranslationBlendZ))
             {
                 Vector destinationMove = added.GetTranslation(transitionDuration);
                 transitionNode.SpecialBlend = true;
                 transitionNode.StartPosition = scene.GetPosition(channel.Target.Instance);
-                transitionNode.SourceVelocity = transitionSource!.GetTranslation(transitionDuration) * transitionNode.InverseDuration;
+                transitionNode.SourceVelocity = transitionSource.GetTranslation(transitionDuration) * transitionNode.InverseDuration;
 
                 Vector destinationVelocity = destinationMove * transitionNode.InverseDuration;
 
@@ -579,20 +570,20 @@ public sealed class AnimationComponent : ISceneComponent
         _channels.Add(channel.Id, channel);
     }
 
-    private ChannelObject? MakeChannel(uint dataType, Func<ChannelObject> floatStream, Func<ChannelObject> vectorStream,
+    private ChannelObject? MakeChannel(ChannelDataType dataType, Func<ChannelObject> floatStream, Func<ChannelObject> vectorStream,
         Func<ChannelObject> quaternionStream, Func<ChannelObject> fullStream, Func<ChannelObject> eventChannel)
     {
         switch (dataType)
         {
-            case ChannelArchetype.Float:
+            case ChannelDataType.Float:
                 return floatStream();
-            case ChannelArchetype.VectorType:
+            case ChannelDataType.Vector:
                 return vectorStream();
-            case ChannelArchetype.QuaternionType:
+            case ChannelDataType.Quaternion:
                 return quaternionStream();
-            case ChannelArchetype.VectorType | ChannelArchetype.QuaternionType:
+            case ChannelDataType.VectorAndQuaternion:
                 return fullStream();
-            case ChannelArchetype.Event:
+            case ChannelDataType.Event:
                 return eventChannel();
             default:
                 Log.Fatal("Unknown data type!\n");
@@ -610,14 +601,14 @@ public sealed class AnimationComponent : ISceneComponent
         return null;
     }
 
-    public ChannelObject? CreateChannelInstance(IVirtualChannel? control, uint dataType, in Target target, int root)
+    public ChannelObject? CreateChannelInstance(IVirtualChannel? control, ChannelDataType dataType, in Target target, int root)
     {
         if (control == null)
         {
             return null;
         }
-        return Connect(MakeChannel(dataType, () => new FloatStream(_engine, control), () => new VectorStream(_engine, control),
-            () => new QuaternionStream(_engine, control), () => new FullStream(_engine, control), () => new ChannelObject(_engine, control)),
+        return Connect(MakeChannel(dataType, () => new FloatStream(Engine, control), () => new VectorStream(Engine, control),
+            () => new QuaternionStream(Engine, control), () => new FullStream(Engine, control), () => new ChannelObject(Engine, control)),
             target, root);
     }
 
@@ -648,7 +639,7 @@ public sealed class AnimationComponent : ISceneComponent
         bool result = found.Start(parameters);
         if (result)
         {
-            RegisterTargetAffector(found, parameters.TransitionDuration, parameters.Flags);
+            RegisterTargetAffector(found, parameters.TransitionDuration, parameters.Options);
         }
         return result;
     }

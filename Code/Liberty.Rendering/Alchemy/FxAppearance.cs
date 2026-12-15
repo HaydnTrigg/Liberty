@@ -94,11 +94,11 @@ internal abstract class FxAppearance : FxNode
         _age += seconds;
         if (_emitters == 0 && !hasParticles)
         {
-            _flags |= FxNodeFlags.Expired;
+            _expired = true;
         }
     }
 
-    internal void ApplyFields<TParticle>(TParticle? first, Func<TParticle, bool>? admit = null) where TParticle : FxParticle<TParticle>
+    internal void ApplyFields<TParticle>(TParticle? first, Func<TParticle, bool>? admit = null) where TParticle : FxParticle<TParticle>, new()
     {
         int index = 0;
         while (index < _fields.Count)
@@ -132,13 +132,13 @@ internal abstract class FxAppearance : FxNode
         _fields.Clear();
     }
 
-    internal static void FlipFrame(ref TextureFrame frame, FxAppearanceFlags flags)
+    internal static void FlipFrame(ref TextureFrame frame, FxTexturedProperties properties)
     {
-        if ((flags & FxAppearanceFlags.FlipTextureU) != 0)
+        if (properties.FlipTextureU)
         {
             (frame.U0, frame.U1) = (frame.U1, frame.U0);
         }
-        if ((flags & FxAppearanceFlags.FlipTextureV) != 0)
+        if (properties.FlipTextureV)
         {
             (frame.V0, frame.V1) = (frame.V1, frame.V0);
         }
@@ -146,18 +146,18 @@ internal abstract class FxAppearance : FxNode
 
     internal void SetBatchState(FxBlendPair blend, in TextureFrame frame, in Transform modelView)
     {
-        RenderPipeline pipeline = _renderer.Pipeline;
-        pipeline.SetRenderState(RenderState.SourceBlend, blend.Source);
-        pipeline.SetRenderState(RenderState.DestinationBlend, blend.Destination);
+        RenderPipeline pipeline = Renderer.Pipeline;
+        pipeline.SetSourceBlend(blend.Source);
+        pipeline.SetDestinationBlend(blend.Destination);
         pipeline.SetTexture(0, frame.Texture);
         pipeline.SetModelView(modelView);
     }
 
-    internal void DrawBatched(int queue)
+    internal void DrawBatched(FxBatchQueue queue)
     {
-        if (_renderer.Batching)
+        if (Renderer.Batching)
         {
-            _renderer.AddToBatch(queue, this);
+            Renderer.AddToBatch(queue, this);
             return;
         }
         if (BeginBatch(VertexCount, IndexCount))

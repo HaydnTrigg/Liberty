@@ -5,21 +5,25 @@ namespace Liberty.Game.Server.Space;
 
 public static class SpaceObjects
 {
+    private const int MaximumSolarNicknameLength = 63;
+
+    private const int MaximumFoundObjects = 1024;
+
     public class CargoDescription
     {
-        public uint Good;
+        public GoodId Good;
         public uint Count;
     }
 
     public class EquipmentInfo
     {
-        public int Type;
+        public EquipmentRequest Type;
         public bool Activate;
     }
 
     public class EquipmentScanInfo : SpaceObjects.EquipmentInfo
     {
-        public uint Target;
+        public ObjectId Target;
         public EquipmentItemVector Cargo = new();
 
         protected virtual void Destruct()
@@ -34,10 +38,10 @@ public static class SpaceObjects
     {
         public LootInfo()
         {
-            System = 0;
-            ArchetypeId = 0;
-            Infocard = 0;
-            Owner = 0;
+            System = SystemId.None;
+            ArchetypeId = ArchetypeId.None;
+            Infocard = StringId.None;
+            Owner = ObjectId.None;
             Velocity = new Vector(0.0f, 0.0f, 0.0f);
             Position = new Vector(0.0f, 0.0f, 0.0f);
             AngularVelocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -45,14 +49,14 @@ public static class SpaceObjects
             HitPointsFraction = 0.0f;
             CanAiTractor = true;
             IsMissionLoot = false;
-            FlaggedClient = 0;
+            FlaggedClient = ClientId.None;
             Orientation = Matrix3.Identity;
         }
 
-        public uint System;
-        public uint ArchetypeId;
-        public uint Infocard;
-        public uint Owner;
+        public SystemId System;
+        public ArchetypeId ArchetypeId;
+        public StringId Infocard;
+        public ObjectId Owner;
         public Vector Velocity;
         public Vector Position;
         public Matrix3 Orientation;
@@ -61,7 +65,7 @@ public static class SpaceObjects
         public float HitPointsFraction;
         public bool CanAiTractor;
         public bool IsMissionLoot;
-        public uint FlaggedClient;
+        public ClientId FlaggedClient;
 
         public void CopyFrom(LootInfo other)
         {
@@ -84,15 +88,15 @@ public static class SpaceObjects
     public class TerminalInfo
     {
         public string Hardpoint = "";
-        public int Type;
+        public TerminalType Type;
     }
 
     public enum PositionSelectionType
     {
-        CircleXY = 0,
-        CircleYZ = 1,
-        CircleXZ = 2,
-        Box = 3,
+        CircleXY,
+        CircleYZ,
+        CircleXZ,
+        Box,
     }
 
     public class ShipInfo
@@ -100,24 +104,24 @@ public static class SpaceObjects
         public ShipInfo()
         {
             Controller = 0;
-            System = 0;
-            ArchetypeId = 0;
+            System = SystemId.None;
+            ArchetypeId = ArchetypeId.None;
             Position = new Vector(0.0f, 0.0f, 0.0f);
             AngularVelocity = new Vector(0.0f, 0.0f, 0.0f);
             Velocity = new Vector(0.0f, 0.0f, 0.0f);
             Loadout = 0;
             Vibe = -1;
             VoiceId = 0;
-            Base = 0;
+            Base = BaseId.None;
             HitPoints = -1;
-            FlaggedClient = 0;
+            FlaggedClient = ClientId.None;
             Rank = 0;
             Orientation = Matrix3.Identity;
         }
 
         public uint Controller;
-        public uint System;
-        public uint ArchetypeId;
+        public SystemId System;
+        public ArchetypeId ArchetypeId;
         public Vector Position;
         public Vector AngularVelocity;
         public Vector Velocity;
@@ -127,9 +131,9 @@ public static class SpaceObjects
         public Costume Costume = new();
         public int Vibe;
         public uint VoiceId;
-        public uint Base;
+        public BaseId Base;
         public int HitPoints;
-        public uint FlaggedClient;
+        public ClientId FlaggedClient;
         public uint Rank;
     }
 
@@ -137,36 +141,36 @@ public static class SpaceObjects
     {
         public SolarInfo()
         {
-            ArchetypeId = 0;
-            System = 0;
+            ArchetypeId = ArchetypeId.None;
+            System = SystemId.None;
             Position = new Vector(0.0f, 0.0f, 0.0f);
             Loadout = 0;
             Vibe = -1;
             VoiceId = 0;
-            Base = 0;
-            Visit = VisitFlags.Seen;
+            Base = BaseId.None;
+            Visit = VisitState.Seen;
             HitPoints = -1;
-            FlaggedClient = 0;
+            FlaggedClient = ClientId.None;
             Nickname = "";
             Orientation = Matrix3.Identity;
         }
 
-        public uint ArchetypeId;
-        public uint System;
+        public ArchetypeId ArchetypeId;
+        public SystemId System;
         public Vector Position;
         public Matrix3 Orientation;
         public uint Loadout;
         public Costume Costume = new();
         public int Vibe;
         public uint VoiceId;
-        public uint Base;
-        public VisitFlags Visit;
+        public BaseId Base;
+        public VisitState Visit;
         public int HitPoints;
         public string Nickname = "";
-        public uint FlaggedClient;
+        public ClientId FlaggedClient;
     }
 
-    public static void Create(ref uint ship, SpaceObjects.ShipInfo shipInfo)
+    public static void Create(ref ObjectId ship, SpaceObjects.ShipInfo shipInfo)
     {
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker == null)
@@ -201,7 +205,7 @@ public static class SpaceObjects
         create.Info.AngularVelocity = shipInfo.AngularVelocity;
         create.Info.Loadout = shipInfo.Loadout;
         create.Info.Base = shipInfo.Base;
-        create.Info.OwnerPlayer = 0;
+        create.Info.OwnerPlayer = ClientId.None;
         create.Info.HitPoints = shipInfo.HitPoints;
         archetype.GetUndamagedCollisionGroupList(create.Info.CollisionGroups);
 
@@ -220,14 +224,14 @@ public static class SpaceObjects
 
         create.Info.Id = idMaker.AllocateObjectId();
         system.CreateShip(create);
-        if ((create.Info.Id & ServerSpace.IdMask) == 0)
+        if (!create.Info.Id.IsValid)
         {
             return;
         }
         ship = create.Info.Id;
     }
 
-    public static bool CreateSolar(ref uint solar, SpaceObjects.SolarInfo solarInfo)
+    public static bool CreateSolar(ref ObjectId solar, SpaceObjects.SolarInfo solarInfo)
     {
         StarSystem? system = ServerSpace.FindStarSystem(solarInfo.System);
         if (system == null || solarInfo.Nickname.Length == 0)
@@ -241,10 +245,10 @@ public static class SpaceObjects
             return false;
         }
 
-        solar = NicknameId.Create(solarInfo.Nickname.Length > 63 ? solarInfo.Nickname[..63] : solarInfo.Nickname);
+        solar = ObjectId.FromNickname(solarInfo.Nickname.Length > MaximumSolarNicknameLength ? solarInfo.Nickname[..MaximumSolarNicknameLength] : solarInfo.Nickname);
 
         NewSolarInfo create = new();
-        create.Nickname.Id = solar;
+        create.Nickname.Id = solar.Value;
         create.Info.Id = solar;
         create.Info.ArchetypeId = solarInfo.ArchetypeId;
         create.Info.HitPoints = solarInfo.HitPoints;
@@ -262,7 +266,7 @@ public static class SpaceObjects
         return system.CreateSolar(create) != null;
     }
 
-    public static bool CreateLoot(ref uint loot, SpaceObjects.LootInfo lootInfo)
+    public static bool CreateLoot(ref ObjectId loot, SpaceObjects.LootInfo lootInfo)
     {
         StarSystem? system = ServerSpace.FindStarSystem(lootInfo.System);
         if (system == null)
@@ -271,11 +275,12 @@ public static class SpaceObjects
         }
 
         LootLaunch launch = new();
-        launch.Contents = Archetype.GetEquipment(lootInfo.ArchetypeId);
-        if (launch.Contents == null || launch.Contents.GetLootAppearance() == null)
+        Archetype.Equipment? contents = Archetype.GetEquipment(lootInfo.ArchetypeId);
+        if (contents == null || contents.GetLootAppearance() == null)
         {
             return false;
         }
+        launch.Contents = contents;
 
         loot = IdMaker.GetInstance().AllocateObjectId();
         launch.Id = loot;
@@ -296,9 +301,9 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void Destroy(uint @object, DestroyType type)
+    public static void Destroy(ObjectId @object, DestroyType type)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -316,10 +321,10 @@ public static class SpaceObjects
             return;
         }
 
-        found.ObjectDestroyed(type, 0);
+        found.ObjectDestroyed(type, ObjectId.None);
     }
 
-    public static void SetInvincible(uint @object, bool invincible, bool vulnerableToPlayers, float maxHitPointsLoss)
+    public static void SetInvincible(ObjectId @object, bool invincible, bool vulnerableToPlayers, float maxHitPointsLoss)
     {
         if (invincible)
         {
@@ -329,9 +334,9 @@ public static class SpaceObjects
         SetInvulnerability(@object, false, false, 1.0f);
     }
 
-    public static void SetInvulnerability(uint @object, bool invincible, bool playerProof, float maxHitPointsLoss)
+    public static void SetInvulnerability(ObjectId @object, bool invincible, bool playerProof, float maxHitPointsLoss)
     {
-        if (@object == 0)
+        if (@object == ObjectId.None)
         {
             return;
         }
@@ -344,21 +349,21 @@ public static class SpaceObjects
         }
 
         Invulnerability invulnerability = default;
-        invulnerability.Id = 3;
+        invulnerability.Id = InvincibilityReason.GameContent;
         invulnerability.PlayerProof = playerProof;
         invulnerability.Invulnerable = invincible;
         invulnerability.MaxHitPointsLoss = maxHitPointsLoss;
         found.SetInvulnerability(invulnerability);
     }
 
-    public static bool ExistsAndAlive(uint @object)
+    public static bool ExistsAndAlive(ObjectId @object)
     {
-        return (@object & ServerSpace.IdMask) != 0 && ServerSpace.GetLiveObject(@object) != null;
+        return @object.IsValid && ServerSpace.GetLiveObject(@object) != null;
     }
 
-    public static void DrainShields(uint @object)
+    public static void DrainShields(ObjectId @object)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -368,7 +373,7 @@ public static class SpaceObjects
         {
             return;
         }
-        if (ObjectCast.To<EquippedObject>(found) == null)
+        if (found.GetCommonObject() is not EquippedObject)
         {
             return;
         }
@@ -380,10 +385,10 @@ public static class SpaceObjects
         equippedObject.ApplyDamageList(damage);
     }
 
-    public static bool GetLocation(uint @object, ref Vector position, ref Matrix3 orientation)
+    public static bool GetLocation(ObjectId @object, ref Vector position, ref Matrix3 orientation)
     {
         position = new Vector(0.0f, 0.0f, 0.0f);
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -398,15 +403,15 @@ public static class SpaceObjects
         return true;
     }
 
-    public static bool GetLocation(uint @object, ref Vector position)
+    public static bool GetLocation(ObjectId @object, ref Vector position)
     {
         Matrix3 orientation = default;
         return GetLocation(@object, ref position, ref orientation);
     }
 
-    public static bool GetMotion(uint @object, ref Vector velocity, ref Vector angularVelocity)
+    public static bool GetMotion(ObjectId @object, ref Vector velocity, ref Vector angularVelocity)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -421,9 +426,9 @@ public static class SpaceObjects
         return true;
     }
 
-    public static bool GetReputation(uint @object, ref int vibe)
+    public static bool GetReputation(ObjectId @object, ref int vibe)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -434,7 +439,7 @@ public static class SpaceObjects
             return false;
         }
 
-        EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(found);
+        EquippedObject? equippedObject = found.GetCommonObject() as EquippedObject;
         if (equippedObject == null)
         {
             return false;
@@ -443,20 +448,21 @@ public static class SpaceObjects
         return true;
     }
 
-    public static bool GetSolarReputation(uint solar, ref int vibe)
+    public static bool GetSolarReputation(ObjectId solar, ref int vibe)
     {
-        if (!global::Liberty.Game.Common.Reputation.Vibe.Verify((int)solar))
+        int reputation = (int)solar.Value;
+        if (!global::Liberty.Game.Common.Reputation.Vibe.Verify(reputation))
         {
             return false;
         }
-        vibe = (int)solar;
+        vibe = reputation;
         return true;
     }
 
-    public static bool GetSolarParent(uint solar, ref uint parent)
+    public static bool GetSolarParent(ObjectId solar, ref ObjectId parent)
     {
-        parent = 0;
-        if (solar == 0)
+        parent = ObjectId.None;
+        if (solar == ObjectId.None)
         {
             return false;
         }
@@ -467,7 +473,7 @@ public static class SpaceObjects
             return false;
         }
 
-        Solar? commonSolar = ObjectCast.To<Solar>(found.GetCommonObject());
+        Solar? commonSolar = found.GetCommonObject() as Solar;
         if (commonSolar == null)
         {
             return false;
@@ -479,7 +485,7 @@ public static class SpaceObjects
             return false;
         }
 
-        SpaceObject? parentObject = ServerSpace.GetLiveObject(nickname.Id);
+        SpaceObject? parentObject = ServerSpace.GetLiveObject(new ObjectId(nickname.Id));
         if (parentObject == null)
         {
             return false;
@@ -488,10 +494,10 @@ public static class SpaceObjects
         return true;
     }
 
-    public static bool GetType(uint @object, ref ObjectType type)
+    public static bool GetType(ObjectId @object, ref ObjectType type)
     {
-        type = 0;
-        if ((@object & ServerSpace.IdMask) == 0)
+        type = ObjectType.None;
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -502,7 +508,7 @@ public static class SpaceObjects
             return false;
         }
 
-        SimpleObject? simple = ObjectCast.To<SimpleObject>(found);
+        SimpleObject? simple = found.GetCommonObject() as SimpleObject;
         if (simple != null)
         {
             type = simple.GetObjectType();
@@ -510,10 +516,10 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void GetSystem(uint @object, ref uint system)
+    public static void GetSystem(ObjectId @object, ref SystemId system)
     {
-        system = 0;
-        if ((@object & ServerSpace.IdMask) == 0)
+        system = SystemId.None;
+        if (!@object.IsValid)
         {
             return;
         }
@@ -524,26 +530,26 @@ public static class SpaceObjects
         {
             return;
         }
-        system = starSystem != null ? starSystem.GetId() : 0;
+        system = starSystem != null ? starSystem.GetId() : SystemId.None;
     }
 
-    public static bool GetHardpoint(uint @object, string? name, ref Vector position, ref Matrix3 orientation)
+    public static bool GetHardpoint(ObjectId @object, string? name, ref Vector position, ref Matrix3 orientation)
     {
-        SpaceObject? found = (@object & ServerSpace.IdMask) != 0 ? ServerSpace.GetLiveObject(@object) : null;
+        SpaceObject? found = @object.IsValid ? ServerSpace.GetLiveObject(@object) : null;
         return found != null && Hierarchy.HardpointPosition(found.GetIndex(), name, ref position, ref orientation);
     }
 
-    public static bool GetHardpoint(uint @object, string? name, ref Vector position)
+    public static bool GetHardpoint(ObjectId @object, string? name, ref Vector position)
     {
-        SpaceObject? found = (@object & ServerSpace.IdMask) != 0 ? ServerSpace.GetLiveObject(@object) : null;
+        SpaceObject? found = @object.IsValid ? ServerSpace.GetLiveObject(@object) : null;
         return found != null && Hierarchy.HardpointPosition(found.GetIndex(), name, ref position);
     }
 
-    public static bool GetRadius(uint @object, ref float radius, ref Vector center)
+    public static bool GetRadius(ObjectId @object, ref float radius, ref Vector center)
     {
         radius = 0.0f;
         center = new Vector(0.0f, 0.0f, 0.0f);
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -557,11 +563,11 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void GetBurnRadius(uint @object, ref float radius, ref Vector center)
+    public static void GetBurnRadius(ObjectId @object, ref float radius, ref Vector center)
     {
         radius = 0.0f;
         center = new Vector(0.0f, 0.0f, 0.0f);
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -575,10 +581,10 @@ public static class SpaceObjects
         found.GetAtmosphereRange(ref radius);
     }
 
-    public static void GetTarget(uint @object, ref uint target)
+    public static void GetTarget(ObjectId @object, ref ObjectId target)
     {
-        target = 0;
-        if ((@object & ServerSpace.IdMask) == 0)
+        target = ObjectId.None;
+        if (!@object.IsValid)
         {
             return;
         }
@@ -589,19 +595,19 @@ public static class SpaceObjects
             return;
         }
 
-        Ship? ship = ObjectCast.To<Ship>(found);
+        Ship? ship = found.GetCommonObject() as Ship;
         if (ship == null)
         {
             return;
         }
 
         SpaceObject? shipTarget = ship.GetTarget();
-        target = shipTarget != null ? shipTarget.GetId() : 0;
+        target = shipTarget != null ? shipTarget.GetId() : ObjectId.None;
     }
 
-    public static void GetVoiceId(uint @object, ref uint voice)
+    public static void GetVoiceId(ObjectId @object, ref uint voice)
     {
-        if (@object == 0)
+        if (@object == ObjectId.None)
         {
             return;
         }
@@ -619,7 +625,7 @@ public static class SpaceObjects
             return;
         }
 
-        EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(live);
+        EquippedObject? equippedObject = live.GetCommonObject() as EquippedObject;
         if (equippedObject == null)
         {
             return;
@@ -627,7 +633,7 @@ public static class SpaceObjects
         voice = equippedObject.VoiceId;
     }
 
-    public static bool SendComm(uint sender, uint receiver, uint voice, Costume? costume, uint name, global::System.ReadOnlySpan<uint> lines, uint type, float delay, bool global)
+    public static bool SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume? costume, StringId name, global::System.ReadOnlySpan<uint> lines, StringId type, float delay, bool global)
     {
         if (lines.IsEmpty)
         {
@@ -635,11 +641,11 @@ public static class SpaceObjects
         }
 
         StarSystem? system = null;
-        if ((receiver & ServerSpace.IdMask) != 0)
+        if (receiver.IsValid)
         {
             system = ServerSpace.FindObjectSystem(receiver);
         }
-        if (system == null && (sender & ServerSpace.IdMask) != 0)
+        if (system == null && sender.IsValid)
         {
             system = ServerSpace.FindObjectSystem(sender);
         }
@@ -650,11 +656,11 @@ public static class SpaceObjects
 
         uint voiceId = voice;
         Costume? comm = costume;
-        uint costumeName = name;
-        if ((sender & ServerSpace.IdMask) != 0)
+        StringId costumeName = name;
+        if (sender.IsValid)
         {
             ServerObject? from = LiveObject(sender);
-            EquippedObject? equippedObject = from != null ? ObjectCast.To<EquippedObject>(from) : null;
+            EquippedObject? equippedObject = from?.GetCommonObject() as EquippedObject;
             if (equippedObject != null)
             {
                 if (voiceId == 0)
@@ -665,7 +671,7 @@ public static class SpaceObjects
                 {
                     comm = equippedObject.CommCostume;
                 }
-                costumeName = 0;
+                costumeName = StringId.None;
             }
         }
 
@@ -678,19 +684,19 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void JettisonEquipment(uint @object, ushort id, int count)
+    public static void JettisonEquipment(ObjectId @object, ushort id, int count)
     {
         ServerObject? found = ServerSpace.FindGameObject(@object);
         if (found == null)
         {
             return;
         }
-        found.JettisonCargo(id, (uint)count, 0);
+        found.JettisonCargo(id, (uint)count, ClientId.None);
     }
 
-    public static void ActivateEquipment(uint @object, SpaceObjects.EquipmentInfo? equipmentInfo)
+    public static void ActivateEquipment(ObjectId @object, SpaceObjects.EquipmentInfo equipmentInfo)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -703,10 +709,10 @@ public static class SpaceObjects
 
         switch (equipmentInfo.Type)
         {
-            case (int)EquipmentRequest.EquipmentScan:
+            case EquipmentRequest.EquipmentScan:
                 {
                     SpaceObjects.EquipmentScanInfo scan = (SpaceObjects.EquipmentScanInfo)equipmentInfo;
-                    if (scan.Target != 0)
+                    if (scan.Target != ObjectId.None)
                     {
                         SpaceObject? target = ServerSpace.GetLiveObject(scan.Target);
                         if (target == null)
@@ -719,9 +725,9 @@ public static class SpaceObjects
                 }
                 break;
 
-            case (int)EquipmentRequest.EquipmentCloak:
+            case EquipmentRequest.EquipmentCloak:
                 {
-                    EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(found);
+                    EquippedObject? equippedObject = found.GetCommonObject() as EquippedObject;
                     if (equippedObject == null)
                     {
                         return;
@@ -732,13 +738,13 @@ public static class SpaceObjects
                     {
                         return;
                     }
-                    found.ToggleItem(equipment.GetId(), equipmentInfo.Activate, 0);
+                    found.ToggleItem(equipment.GetId(), equipmentInfo.Activate, ClientId.None);
                     return;
                 }
 
-            case (int)EquipmentRequest.EquipmentLights:
+            case EquipmentRequest.EquipmentLights:
                 {
-                    EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(found);
+                    EquippedObject? equippedObject = found.GetCommonObject() as EquippedObject;
                     if (equippedObject == null)
                     {
                         return;
@@ -749,7 +755,7 @@ public static class SpaceObjects
                     {
                         if (((LightEquip)equipment).LightArchetype().DockingLight)
                         {
-                            found.ToggleItem(equipment.GetId(), equipmentInfo.Activate, 0);
+                            found.ToggleItem(equipment.GetId(), equipmentInfo.Activate, ClientId.None);
                         }
                     }
                     return;
@@ -757,10 +763,10 @@ public static class SpaceObjects
         }
     }
 
-    public static void GetCargoSpaceOccupied(uint @object, ref uint volume)
+    public static void GetCargoSpaceOccupied(ObjectId @object, ref uint volume)
     {
         volume = 0;
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -771,7 +777,7 @@ public static class SpaceObjects
             return;
         }
 
-        Ship? ship = ObjectCast.To<Ship>(found);
+        Ship? ship = found.GetCommonObject() as Ship;
         if (ship == null)
         {
             return;
@@ -779,9 +785,9 @@ public static class SpaceObjects
         volume = (uint)FloatToInt(ship.ShipArchetype().HoldSize - ship.GetCargoHoldRemaining());
     }
 
-    public static bool GetScannerRange(uint @object, ref int cargoScan)
+    public static bool GetScannerRange(ObjectId @object, ref int cargoScan)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -792,7 +798,7 @@ public static class SpaceObjects
             return false;
         }
 
-        Ship? ship = ObjectCast.To<Ship>(found);
+        Ship? ship = found.GetCommonObject() as Ship;
         if (ship == null)
         {
             return false;
@@ -812,10 +818,10 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void GetDockingTarget(uint @object, ref uint target)
+    public static void GetDockingTarget(ObjectId @object, ref BaseId target)
     {
-        target = 0;
-        if ((@object & ServerSpace.IdMask) == 0)
+        target = BaseId.None;
+        if (!@object.IsValid)
         {
             return;
         }
@@ -826,26 +832,26 @@ public static class SpaceObjects
             return;
         }
 
-        EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(found);
+        EquippedObject? equippedObject = found.GetCommonObject() as EquippedObject;
         if (equippedObject != null)
         {
             target = equippedObject.DockTarget;
-            if ((target & ServerSpace.IdMask) == 0)
+            if (!target.IsValid)
             {
                 target = equippedObject.Base;
             }
         }
     }
 
-    public static bool GetTerminalInfo(uint @object, int index, SpaceObjects.TerminalInfo terminal)
+    public static bool GetTerminalInfo(ObjectId @object, int index, SpaceObjects.TerminalInfo terminal)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
 
         ServerObject? found = LiveObject(@object);
-        EquippedObject? equippedObject = found != null ? ObjectCast.To<EquippedObject>(found) : null;
+        EquippedObject? equippedObject = found?.GetCommonObject() as EquippedObject;
         if (equippedObject == null)
         {
             return false;
@@ -863,14 +869,14 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void GetArchetypeId(uint good, ref uint archetypeId)
+    public static void GetArchetypeId(GoodId good, ref ArchetypeId archetypeId)
     {
         archetypeId = GoodList.GetArchetypeId(good);
     }
 
-    public static bool GetJumpTarget(uint @object, ref uint system, ref uint objectId)
+    public static bool GetJumpTarget(ObjectId @object, ref SystemId system, ref ObjectId objectId)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -881,8 +887,8 @@ public static class SpaceObjects
             return false;
         }
 
-        Solar? solar = ObjectCast.To<Solar>(found);
-        if (solar == null || solar.Type != (solar.Type & ObjectType.Gates))
+        Solar? solar = found.GetCommonObject() as Solar;
+        if (solar == null || !solar.IsSystemGate())
         {
             return false;
         }
@@ -891,9 +897,15 @@ public static class SpaceObjects
         return true;
     }
 
-    public static bool Activate(uint @object, bool active, int index)
+    public static bool ActivateDockPoint(ObjectId @object, bool active, int dockPoint) =>
+        Activate(@object, active, (uint)dockPoint);
+
+    public static void ActivateLaneRing(ObjectId ring, bool active, ObjectId ship) =>
+        Activate(ring, active, ship.Value);
+
+    private static bool Activate(ObjectId @object, bool active, uint dockPointOrShip)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return false;
         }
@@ -907,16 +919,16 @@ public static class SpaceObjects
 
         ObjectType type = ObjectType.None;
         found.QueryObjectType(ref type);
-        if (!active && (type & ObjectType.AirlockGate) != 0)
+        if (!active && type == ObjectType.AirlockGate)
         {
             return true;
         }
-        return system.Activate(found, active, (uint)index);
+        return found.RequiredSystem.Activate(found, active, dockPointOrShip);
     }
 
-    public static void RequestSpaceScript(uint @object, in Vector position, int kind, uint client, string? script)
+    public static void RequestSpaceScript(ObjectId @object, in Vector position, SpaceScriptKind kind, ClientId client, string script)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -925,11 +937,11 @@ public static class SpaceObjects
         packet.Object = @object;
         packet.Position = position;
         packet.Kind = kind;
-        packet.Script = script!;
-        ServerModule.Current._client.SendRequestSpaceScript(client, packet);
+        packet.Script = script;
+        ServerModule.Current.Client.SendRequestSpaceScript(client, packet);
     }
 
-    public static bool GetEmptyPosition(uint system, in Transform transform, float radius, float range, SpaceObjects.PositionSelectionType type, ref Vector position)
+    public static bool GetEmptyPosition(SystemId system, in Transform transform, float radius, float range, SpaceObjects.PositionSelectionType type, ref Vector position)
     {
         if (radius < 0.0f || range < 0.0f)
         {
@@ -940,19 +952,19 @@ public static class SpaceObjects
         bool found;
         do
         {
-            uint[] ids = new uint[1024];
+            ObjectId[] ids = new ObjectId[MaximumFoundObjects];
             uint count = 0;
             StarSystem? starSystem = ServerSpace.FindStarSystem(system);
             if (starSystem != null)
             {
-                count = starSystem.FindObjects(ids, 1024, transform.Translation, distance, ObjectType.All);
+                count = starSystem.FindObjects(ids, MaximumFoundObjects, transform.Translation, distance, ObjectTypeSet.All);
             }
             if (count == 0)
             {
                 starSystem = ServerSpace.FindStarSystem(system);
                 if (starSystem != null)
                 {
-                    count = starSystem.FindObjects(ids, 1024, transform.Translation, Everywhere, ObjectType.Planet);
+                    count = starSystem.FindObjects(ids, MaximumFoundObjects, transform.Translation, Everywhere, [ObjectType.Planet]);
                 }
             }
 
@@ -1005,7 +1017,7 @@ public static class SpaceObjects
                     float objectRadius = 0.0f;
                     Vector center = default;
                     GetType(ids[objectIndex], ref objectType);
-                    if ((objectType & ObjectType.Planet) != 0)
+                    if (objectType == ObjectType.Planet)
                     {
                         GetBurnRadius(ids[objectIndex], ref objectRadius, ref center);
                     }
@@ -1029,7 +1041,7 @@ public static class SpaceObjects
         return found;
     }
 
-    public static void IsPositionEmpty(uint system, in Vector position, float radius, ref bool empty)
+    public static void IsPositionEmpty(SystemId system, in Vector position, float radius, ref bool empty)
     {
         empty = true;
         StarSystem? starSystem = ServerSpace.FindStarSystem(system);
@@ -1038,14 +1050,14 @@ public static class SpaceObjects
             return;
         }
 
-        uint[] ids = new uint[1024];
-        if (starSystem.FindObjects(ids, 1024, position, radius, ObjectType.All) != 0)
+        ObjectId[] ids = new ObjectId[MaximumFoundObjects];
+        if (starSystem.FindObjects(ids, MaximumFoundObjects, position, radius, ObjectTypeSet.All) != 0)
         {
             empty = false;
             return;
         }
 
-        uint count = starSystem.FindObjects(ids, 1024, position, Everywhere, ObjectType.Planet);
+        uint count = starSystem.FindObjects(ids, MaximumFoundObjects, position, Everywhere, [ObjectType.Planet]);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             float objectRadius = 0.0f;
@@ -1059,9 +1071,9 @@ public static class SpaceObjects
         }
     }
 
-    public static void JumpIn(uint ship, uint gate)
+    public static void JumpIn(ObjectId ship, ObjectId gate)
     {
-        if ((ship & ServerSpace.IdMask) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1075,7 +1087,7 @@ public static class SpaceObjects
 
         ServerObject? gateObject = null;
         StarSystem? gateSystem = null;
-        if (!ServerSpace.FindLiveObject(gate, ref gateObject, ref gateSystem) || ObjectCast.To<Solar>(gateObject) == null)
+        if (!ServerSpace.FindLiveObject(gate, ref gateObject, ref gateSystem) || gateObject?.GetCommonObject() is not Solar)
         {
             return;
         }
@@ -1096,14 +1108,14 @@ public static class SpaceObjects
 
         if (gateSystem != system)
         {
-            gateSystem.AddShip(@object, parameters, position, orientation);
+            gateObject.RequiredSystem.AddShip(@object, parameters, position, orientation);
         }
-        gateSystem.JumpIn(@object, gateObject, position, orientation);
+        gateObject.RequiredSystem.JumpIn(@object, gateObject, position, orientation);
     }
 
-    public static void Relocate(uint @object, uint system, in Vector position, in Matrix3 orientation)
+    public static void Relocate(ObjectId @object, SystemId system, in Vector position, in Matrix3 orientation)
     {
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -1115,7 +1127,7 @@ public static class SpaceObjects
             return;
         }
 
-        StarSystem? destination = (system & ServerSpace.IdMask) != 0 ? ServerSpace.FindStarSystem(system) : null;
+        StarSystem? destination = system.IsValid ? ServerSpace.FindStarSystem(system) : null;
 
         PhysicsSystem.CreateParameters parameters = new();
         if (from == null)
@@ -1134,7 +1146,7 @@ public static class SpaceObjects
         else if (destination != from)
         {
             destination.AddShip(found, parameters, position, orientation);
-            Ship? ship = ObjectCast.To<Ship>(found);
+            Ship? ship = found.GetCommonObject() as Ship;
             if (ship != null)
             {
                 ship.SetControlExclusion(ControlExclusion.None);
@@ -1142,13 +1154,13 @@ public static class SpaceObjects
         }
         else
         {
-            found.Link.CommonObject.BeamObject(position, orientation, false);
+            found.CommonSimpleObject().BeamObject(position, orientation, false);
         }
     }
 
-    public static void Launch(uint ship, uint from, int dock)
+    public static void Launch(ObjectId ship, ObjectId from, int dock)
     {
-        if ((ship & ServerSpace.IdMask) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1181,25 +1193,25 @@ public static class SpaceObjects
 
             Matrix3 orientation = default;
             orientation = Matrix3.Identity;
-            baseSystem.AddShip(@object, parameters, new Vector(0.0f, 0.0f, 0.0f), orientation);
+            @base.RequiredSystem.AddShip(@object, parameters, new Vector(0.0f, 0.0f, 0.0f), orientation);
         }
 
-        baseSystem.Launch(@object as ServerShip, @base as ServerEquippedObject, dock);
+        @base.RequiredSystem.Launch((ServerShip)@object, (ServerEquippedObject)@base, dock);
     }
 
-    public static void DockRequest(uint ship, uint target)
+    public static void DockRequest(ObjectId ship, ObjectId target)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
         {
             return;
         }
-        @object.RequestEvent(ShipRequest.Dock, target, DockRequestParameter, true, null);
+        @object.RequestEvent(ShipRequest.Dock, target, ObjectId.None, true, null);
     }
 
-    public static void Dock(uint ship, uint target, int dock, DockHostResponse response)
+    public static void Dock(ObjectId ship, ObjectId target, int dock, DockHostResponse response)
     {
-        if ((ship & ServerSpace.IdMask) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1210,28 +1222,27 @@ public static class SpaceObjects
             ServerShip? shipObject = @object as ServerShip;
             if (shipObject != null && shipObject.RequestPending)
             {
-                shipObject.RequestResponse(ShipRequest.Dock, (uint)response, (uint)dock);
+                shipObject.DockResponse(ShipRequest.Dock, response, dock);
             }
 
             SpaceObjects.EquipmentInfo lights = new();
-            lights.Type = (int)EquipmentRequest.EquipmentLights;
-            lights.Activate = (int)response == 4 || (int)response == 3;
+            lights.Type = EquipmentRequest.EquipmentLights;
+            lights.Activate = response == DockHostResponse.ProceedDock || response == DockHostResponse.DockInUse;
             ActivateEquipment(ship, lights);
 
-            if ((int)response == 3)
+            if (response == DockHostResponse.DockInUse)
             {
                 return;
             }
 
-            Ship? commonShip = ObjectCast.To<Ship>(@object);
+            Ship? commonShip = @object?.GetCommonObject() as Ship;
             if (commonShip != null)
             {
                 foreach (var watcher in commonShip.Followers)
                 {
                     SpaceObject? follower = watcher.Get();
                     BehaviorManager? behavior = follower != null ? BehaviorManager.GetOrCreate(follower) : null;
-                    SpaceObject? host = behavior != null ? ServerSpace.GetLiveObject(target) : null;
-                    if (host != null)
+                    if (behavior != null && ServerSpace.GetLiveObject(target) is { } host)
                     {
                         DockMessage message = new();
                         message.Ship = ship;
@@ -1243,16 +1254,13 @@ public static class SpaceObjects
                         formation.Leader = message.Ship;
                         formation.Docking = message.Docking;
 
-                        BehaviorEvent notify = new();
-                        notify.Type = BehaviorMessage.Dock;
-                        notify.Data = formation;
-                        behavior.Receive(notify);
+                        behavior.Receive(formation);
                     }
                 }
             }
         }
 
-        if ((int)response == 3)
+        if (response == DockHostResponse.DockInUse)
         {
             return;
         }
@@ -1273,9 +1281,9 @@ public static class SpaceObjects
         }
     }
 
-    public static void FormationResponse(uint ship, FormationRequestResult response)
+    public static void FormationResponse(ObjectId ship, FormationRequestResult response)
     {
-        if ((ship & ServerSpace.IdMask) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1285,12 +1293,12 @@ public static class SpaceObjects
         {
             return;
         }
-        @object.RequestResponse(ShipRequest.Formation, (uint)response, 0);
+        @object.FormationResponse(response);
     }
 
-    public static void LaneResponse(uint ship, int response)
+    public static void LaneResponse(ObjectId ship, DockHostResponse response)
     {
-        if ((ship & ServerSpace.IdMask) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1300,13 +1308,13 @@ public static class SpaceObjects
         {
             return;
         }
-        @object.RequestResponse(ShipRequest.Lane, (uint)response, 0);
+        @object.DockResponse(ShipRequest.Lane, response, 0);
     }
 
-    public static void GetRelativeHealth(uint @object, ref float health)
+    public static void GetRelativeHealth(ObjectId @object, ref float health)
     {
         health = 0.0f;
-        if (@object == 0)
+        if (@object == ObjectId.None)
         {
             return;
         }
@@ -1319,9 +1327,9 @@ public static class SpaceObjects
         found.GetStatus(ref health);
     }
 
-    public static void SetRelativeHealth(uint @object, float health)
+    public static void SetRelativeHealth(ObjectId @object, float health)
     {
-        if (health < 0.0f || health > 1.0f || @object == 0)
+        if (health < 0.0f || health > 1.0f || @object == ObjectId.None)
         {
             return;
         }
@@ -1334,11 +1342,11 @@ public static class SpaceObjects
         found.SetRelativeHealth(health);
     }
 
-    public static void GetHealth(uint @object, ref float hitPoints, ref float maxHitPoints)
+    public static void GetHealth(ObjectId @object, ref float hitPoints, ref float maxHitPoints)
     {
         maxHitPoints = 0.0f;
         hitPoints = 0.0f;
-        if ((@object & ServerSpace.IdMask) == 0)
+        if (!@object.IsValid)
         {
             return;
         }
@@ -1351,9 +1359,9 @@ public static class SpaceObjects
         found.GetStatus(ref hitPoints, ref maxHitPoints);
     }
 
-    public static bool GetTradelaneNextAndPrevious(uint ring, ref uint next, ref uint previous)
+    public static bool GetTradelaneNextAndPrevious(ObjectId ring, ref ObjectId next, ref ObjectId previous)
     {
-        if ((ring & ServerSpace.IdMask) == 0)
+        if (!ring.IsValid)
         {
             return false;
         }
@@ -1364,7 +1372,7 @@ public static class SpaceObjects
             return false;
         }
 
-        Solar? solar = ObjectCast.To<Solar>(found);
+        Solar? solar = found.GetCommonObject() as Solar;
         if (solar == null)
         {
             return false;
@@ -1374,39 +1382,37 @@ public static class SpaceObjects
         return true;
     }
 
-    public static void LightFuse(uint @object, string? fuse, float delay)
+    public static void LightFuse(ObjectId @object, string? fuse, float delay)
     {
-        if (@object == 0)
+        if (@object == ObjectId.None)
         {
             return;
         }
 
         ServerObject? live = LiveObject(@object);
-        if (ObjectCast.To<EquippedObject>(live) == null)
+        if (live?.GetCommonObject() is not EquippedObject)
         {
             return;
         }
         ServerEquippedObject found = (ServerEquippedObject)live;
-        found.LightFuse(0, new IdString(fuse), SubObjectIds.None, delay, -1.0f);
+        found.LightFuse(ObjectId.None, new IdString(fuse), SubObjectIds.None, delay, -1.0f);
     }
-
-    internal const uint DockRequestParameter = 0;
 
     internal const float Everywhere = -1.0f;
 
-    internal static ServerObject? LiveObject(uint id)
+    internal static ServerObject? LiveObject(ObjectId id)
     {
         return (ServerObject?)ServerSpace.GetLiveObject(id);
     }
 
-    internal static int FindPhantom(object? handle)
+    internal static int FindPhantom(Phantom.Listener? handle)
     {
         return ServerModule.Current._phantoms.FindIndex(listener => object.ReferenceEquals(listener, handle));
     }
 
-    public static void AddCargoToLoadout(Archetype.Ship? ship, SubObjectIds.EquipmentIdMaker maker, OwnerList<SpaceObjects.CargoDescription> cargo, EquipmentItemVector equipment)
+    public static void AddCargoToLoadout(Archetype.Ship ship, SubObjectIds.EquipmentIdMaker maker, OwnerList<SpaceObjects.CargoDescription> cargo, EquipmentItemVector equipment)
     {
-        List<CacheString>? legal = ship!.GetLegalHardpoints((HardpointType)14);
+        List<CacheString>? legal = ship.GetLegalHardpoints(HardpointType.CargoPod);
         if (legal != null && legal.Count != 0)
         {
             List<CacheString> hardpoints = legal;
@@ -1416,13 +1422,13 @@ public static class SpaceObjects
             MetaNode<SpaceObjects.CargoDescription>? node = null;
             while (cargo.Traverse(ref node))
             {
-                GoodInfo? good = GoodList.FindById(node!.Data!.Good);
+                GoodInfo? good = GoodList.FindById(node.RequiredData.Good);
                 Archetype.Equipment? item = good != null ? Archetype.GetEquipment(good.ArchetypeId) : null;
-                if (item == null)
+                if (good == null || item == null)
                 {
                     return;
                 }
-                uint archetypeId = good!.ArchetypeId;
+                ArchetypeId archetypeId = good.ArchetypeId;
 
                 Archetype.CargoPod? pod = item.GetPodAppearance();
                 if (pod == null)
@@ -1431,7 +1437,7 @@ public static class SpaceObjects
                     return;
                 }
 
-                uint count = node.Data.Count;
+                uint count = node.RequiredData.Count;
                 int perPod = FloatToInt((float)count / hardpointCount);
                 uint remaining = count;
 
@@ -1474,8 +1480,8 @@ public static class SpaceObjects
                 equipment.Equip.Add(new EquipmentItem());
                 EquipmentItem item = equipment.Equip[^1];
                 item.SetId(maker.CreateEquipmentId());
-                item.SetArchetypeId(GoodList.GetArchetypeId(node!.Data!.Good));
-                item.SetCount((int)node.Data.Count);
+                item.SetArchetypeId(GoodList.GetArchetypeId(node.RequiredData.Good));
+                item.SetCount((int)node.RequiredData.Count);
                 item.SetStatus(1.0f);
                 item.MakeInternal();
                 item.SetEquipped(false);

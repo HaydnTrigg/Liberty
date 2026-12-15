@@ -5,18 +5,18 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class CharacterSelectCondition : TriggerCondition
 {
-    public CharacterSelectCondition(MissionBase? mission) : base(mission)
+    public CharacterSelectCondition(MissionBase mission) : base(mission)
     {
-        Location = 0;
+        Location = RoomId.None;
         Fixture = "";
-        Base = 0;
+        Base = BaseId.None;
     }
 
-    public uint Location;
+    public RoomId Location;
 
     public string Fixture { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
-    public uint Base;
+    public BaseId Base;
 
     public override void Read(IniFileReader ini)
     {
@@ -26,11 +26,11 @@ public class CharacterSelectCondition : TriggerCondition
         Fixture = fixture;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data != null && ContentPlayer.Find(Mission.OwnerClient) != null)
+        if (message is GameflowObjectSelectedMessage selected && ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            BaseInfo? info = Mission.OwnerPlayer.GetBase();
+            BaseInfo? info = Mission.RequiredOwnerPlayer.GetBase();
 
             if (info != null && info.Base == Base && Location == Mission.RoomId)
             {
@@ -38,7 +38,7 @@ public class CharacterSelectCondition : TriggerCondition
                 Character? character = null;
 
                 return room != null && room.FindCharacter(Fixture, Mission.OwnerClient, ref character) &&
-                    character.Handle == ((ControllerArguments)data).Id;
+                    character.Handle == selected.Object;
             }
         }
         return false;

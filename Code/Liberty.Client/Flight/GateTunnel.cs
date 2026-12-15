@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
@@ -62,20 +63,20 @@ public class GateTunnel
     public float Progress;
     public Vector ShipPosition;
     public Matrix3 ShipOrientation;
-    public int State;
+    public GateTunnelState State;
     public GameLight? Light;
     public Vector LightDirection;
 
     public static void UnloadAll()
     {
-        foreach (GateTunnel? tunnel in GateTunnel.s_tunnels)
+        foreach (GateTunnel tunnel in GateTunnel.s_tunnels)
         {
             tunnel?.Delete();
         }
         GateTunnel.s_tunnels.Clear();
     }
 
-    public static void LoadAll(string? file)
+    public static void LoadAll(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -108,7 +109,7 @@ public class GateTunnel
 
     public static GateTunnel? Find(in IdString nickname)
     {
-        foreach (GateTunnel? tunnel in GateTunnel.s_tunnels)
+        foreach (GateTunnel tunnel in GateTunnel.s_tunnels)
         {
             if (tunnel.Nickname.Id == nickname.Id)
             {
@@ -133,7 +134,7 @@ public class GateTunnel
         census.Section("client.gate_tunnel");
         for (int tunnelIndex = 0; tunnelIndex < GateTunnel.s_tunnels.Count; tunnelIndex++)
         {
-            GateTunnel tunnel = GateTunnel.s_tunnels[tunnelIndex]!;
+            GateTunnel tunnel = GateTunnel.s_tunnels[tunnelIndex];
             using CensusScope scope = new(census, $"gate_tunnel[{(uint)tunnelIndex}]");
             census.Hex("nickname", tunnel.Nickname.Id);
             census.Flag("write_depth_buffer", tunnel.WriteDepthBuffer);
@@ -203,7 +204,7 @@ public class GateTunnel
         return new Vector(x, y, z);
     }
 
-    internal static void ReadLayer(IniFileReader ini, GateTunnelLayer? layer)
+    internal static void ReadLayer(IniFileReader ini, GateTunnelLayer layer)
     {
         layer.Color = new Vector(0.5f, 0.5f, 0.5f);
         layer.NearAlpha = 1.0f;
@@ -268,7 +269,7 @@ public class GateTunnel
         }
     }
 
-    internal static void Read(IniFileReader ini, GateTunnel? tunnel)
+    internal static void Read(IniFileReader ini, GateTunnel tunnel)
     {
         while (ini.ReadValue())
         {
@@ -375,7 +376,7 @@ public class GateTunnel
         MaxRotation = MathConstants.Pi;
         LayerCount = 0;
         Light = null;
-        SetState(0);
+        SetState(GateTunnelState.JumpDone);
     }
 
     protected virtual void Destruct()
@@ -393,21 +394,21 @@ public class GateTunnel
 
     public void Delete() => Destruct();
 
-    public void SetState(int newState)
+    public void SetState(GateTunnelState newState)
     {
         State = newState;
         switch (newState)
         {
-            case 0:
+            case GateTunnelState.JumpDone:
                 OnJumpDone();
                 break;
-            case 1:
+            case GateTunnelState.JumpOut:
                 OnJumpOut();
                 break;
-            case 2:
+            case GateTunnelState.TunnelOut:
                 OnTunnelOut();
                 break;
-            case 3:
+            case GateTunnelState.TunnelIn:
                 OnTunnelIn();
                 break;
         }
@@ -420,7 +421,7 @@ public class GateTunnel
 
     public virtual void OnJumpDone()
     {
-        State = 0;
+        State = GateTunnelState.JumpDone;
         CurrentSpan = 0;
         Progress = 0.0f;
         TimeInTunnel = 0.0f;
@@ -438,7 +439,7 @@ public class GateTunnel
 
         ReleaseLight();
         Light = new GameLight();
-        Light.SetType(EngineLight.Directional, false);
+        Light.SetType(LightType.Directional, false);
         Light.SetPosition(new Vector(0.0f, 0.0f, 0.0f));
         Rgb white = new Rgb { R = 255, G = 255, B = 255 };
         Light.SetColor(white);
@@ -508,12 +509,12 @@ public class GateTunnel
 
     public void Update(float seconds)
     {
-        if (State == 0)
+        if (State == GateTunnelState.JumpDone)
         {
             return;
         }
 
-        if (State == 2 || State == 3)
+        if (State == GateTunnelState.TunnelOut || State == GateTunnelState.TunnelIn)
         {
             TimeInTunnel += seconds;
             float ratio = TimeInTunnel / TimeToMaxSpeed;
@@ -554,7 +555,7 @@ public class GateTunnel
                 ShipOrientation.SetK(axisK);
                 if (Ship != null)
                 {
-                    Liberty.Game.Common.Ship.Cast(Ship)!.BeamObject(ShipPosition, ShipOrientation, false);
+                    Ship.CommonShip().BeamObject(ShipPosition, ShipOrientation, false);
                 }
             }
         }
@@ -584,7 +585,7 @@ public class GateTunnel
 
     public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (State == 0)
+        if (State == GateTunnelState.JumpDone)
         {
             return;
         }
@@ -595,20 +596,20 @@ public class GateTunnel
         }
 
         OpenGl.SetCamera(camera);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.DepthMask(WriteDepthBuffer ? 1u : 0u);
-        OpenGl.Enable(OpenGl.Blend);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.DepthMask(WriteDepthBuffer);
+        OpenGl.Enable(GlCapability.Blend);
+        RenderHost.Pipeline.SetTextureAddressU(0, global::Liberty.Graphics.TextureAddress.Wrap);
+        RenderHost.Pipeline.SetTextureAddressV(0, global::Liberty.Graphics.TextureAddress.Wrap);
         for (int layerIndex = 0; layerIndex < LayerCount; layerIndex++)
         {
             LengthSteps = -LengthSteps;
             DrawLayer(0.1f, -0.01f, Layers[layerIndex], layerIndex);
             LengthSteps = -LengthSteps;
         }
-        OpenGl.Enable(OpenGl.CullFace);
-        OpenGl.DepthMask(1);
-        OpenGl.Disable(OpenGl.Blend);
+        OpenGl.Enable(GlCapability.CullFace);
+        OpenGl.DepthMask(true);
+        OpenGl.Disable(GlCapability.Blend);
     }
 
     public Transform FrameAt(float progress)
@@ -634,17 +635,17 @@ public class GateTunnel
         return frame;
     }
 
-    public void DrawLayer(float behind, float ahead, GateTunnelLayer? layer, int layerIndex)
+    public void DrawLayer(float behind, float ahead, GateTunnelLayer layer, int layerIndex)
     {
         float step = 1.0f / LengthSteps;
         float ringStep = 1.0f / RingSteps;
         if (layerIndex == 0)
         {
-            OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         }
         else if (layerIndex == 1)
         {
-            OpenGl.BlendFunction(OpenGl.One, OpenGl.OneMinusSourceAlpha);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         }
         else
         {
@@ -712,7 +713,7 @@ public class GateTunnel
             colorEnd *= Intensity.Evaluate(stripEnd);
 
             OpenGl.BindTexture(texture);
-            OpenGl.Begin(OpenGl.TriangleStrip);
+            OpenGl.Begin(PrimitiveMode.TriangleStrip);
             for (float around = 0.0f; around <= 1.0f; around += ringStep)
             {
                 float angle = around * 6.2831855f;

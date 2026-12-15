@@ -200,7 +200,7 @@ internal ref struct ImpactSolver
 		}
 	}
 
-	public void DoImpact(Span<Core> pushedCores, bool allowDelaying, int systemPushCount, float rescueSpeedAddon)
+	public void DoImpact(Span<Core?> pushedCores, bool allowDelaying, int systemPushCount, float rescueSpeedAddon)
 	{
 		float virtualSpeed, giveBackSpeed = 0.0f;
 		float usedConservation;
@@ -327,7 +327,7 @@ internal ref struct ImpactSolver
 		return;
 	}
 
-	private void DelayDecision(Span<Core> pushedCores)
+	private void DelayDecision(Span<Core?> pushedCores)
 	{
 		Cores[0].ImpactsSinceLastPsi = (short)(Cores[0].ImpactsSinceLastPsi + (Cores[0].PhysicallyUnmovable ? 0 : 1));
 		Cores[1].ImpactsSinceLastPsi = (short)(Cores[1].ImpactsSinceLastPsi + (Cores[1].PhysicallyUnmovable ? 0 : 1));
@@ -348,7 +348,7 @@ internal ref struct ImpactSolver
 				otherCoreIndex = 0;
 			}
 
-			if (!pushedCores[delayedCoreIndex].PhysicallyUnmovable)
+			if (!Cores[delayedCoreIndex].PhysicallyUnmovable)
 			{
 				FloatPoint delayerTranslationSpeed = default, delayerRotationSpeed = default;
 				FloatPoint otherTranslationSpeed = default, otherRotationSpeed = default;

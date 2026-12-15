@@ -4,15 +4,15 @@ namespace Liberty.Client.Flight;
 
 public static class ObjectNames
 {
-    public static uint GetNameResourceId(SimpleObject? simple)
+    public static StringId GetNameResourceId(SimpleObject? simple)
     {
         if (simple == null)
         {
-            return 0;
+            return StringId.None;
         }
         if (Ship.Cast(simple) != null)
         {
-            return simple.archetype!.IdsName;
+            return simple.GetArchetype().IdsName;
         }
         return simple.GetName();
     }

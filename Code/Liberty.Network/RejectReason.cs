@@ -2,9 +2,11 @@ namespace Liberty.Network;
 
 internal enum RejectReason : byte
 {
-    SessionFull = 1,
+    None,
 
-    InvalidPassword = 2,
+    SessionFull,
 
-    WrongProtocol = 3,
+    InvalidPassword,
+
+    WrongProtocol,
 }

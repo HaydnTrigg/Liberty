@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class GuideBehavior : Behavior
@@ -11,8 +13,7 @@ public class GuideBehavior : Behavior
     public float ArriveRange;
     public float ClosingDistance;
     public float HeadingAngle;
-    public GotoBehavior? Goto;
-    public FollowBehavior? Follow;
+    public FollowBehavior Follow => (FollowBehavior)Manager[BehaviorType.Follow];
     public ShipAi.GotoDirective GotoDirective = new();
     public ShipAi.FollowDirective FollowDirective = new();
     public Watcher<SpaceObject> GoalObject = new();
@@ -31,7 +32,7 @@ public class GuideBehavior : Behavior
         base.Destruct();
     }
 
-    public GuideBehavior() : base()
+    public GuideBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         MaxAngle = MathConstants.Pi / 8.0f;
         MinClosing = -10.0f;
@@ -44,30 +45,23 @@ public class GuideBehavior : Behavior
         Lead = true;
     }
 
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (GuidedShip.Get() != null && GuidedShip.Get().GetId() == id)
+        if (GuidedShip.Get() is SpaceObject guided && guided.GetId() == id)
         {
             GuidedShip.Set(null);
         }
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        return base.Initialize(ship, manager, pilotState);
-    }
-
     public override void Activate()
     {
         base.Activate();
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Follow = (FollowBehavior?)Manager.Behaviors[17];
-        Goto.SetDirective(GotoDirective);
-        Goto.Activate();
+        Manager.Goto.SetDirective(GotoDirective);
+        Manager.Goto.Activate();
         Follow.SetDirective(FollowDirective);
         Follow.KeepThrottle = true;
         Follow.Match.SetKeepThrottle(true);
-        Follow.Move.SetArrivalStyle(2);
+        Follow.Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
         Follow.Activate();
         Goal = GotoDirective.Position;
         ArriveRange = GotoDirective.Range;
@@ -81,76 +75,65 @@ public class GuideBehavior : Behavior
 
     public override void Deactivate()
     {
-        if (Goto != null)
-        {
-            Goto.Deactivate();
-            Goto.Finish();
-        }
-        if (Follow != null)
-        {
-            Follow.Deactivate();
-            Follow.Finish();
-        }
+        Manager.Goto.Deactivate();
+        Manager.Goto.Finish();
+        Follow.Deactivate();
+        Follow.Finish();
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
         if (!Directed)
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
-        if (GuidedShip.Get() == null)
+        if (GuidedShip.Get() is not { } guided)
         {
-            Manager.SetBehaviorResult(14);
-            return 2;
+            Manager.SetBehaviorResult(BehaviorType.Guide);
+            return EvaluateResult.Refused;
         }
-        return TurnHelper.IsReachable(Pilot.OwnShip, GuidedShip.Get(), ReachRange) ? 1 : 0;
+        return TurnHelper.IsReachable(Pilot.OwnShip, guided, ReachRange) ? EvaluateResult.Allowed : EvaluateResult.Required;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (GuidedShip.Get() == null)
+        if (GuidedShip.Get() is not { } guided)
         {
             Directed = false;
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
-
-        if (GotoDirective.GotoType == 0 && GoalObject.Get() == null)
+        if (GotoDirective.GotoType == GotoType.Object && GoalObject.Get() == null)
         {
             Directed = false;
-            Manager.SetBehaviorResult(14);
-            return Result = 2;
+            Manager.SetBehaviorResult(BehaviorType.Guide);
+            return Result = BehaviorStatus.Finished;
         }
-        if (GotoDirective.GotoType == 0)
+        if (GotoDirective.GotoType == GotoType.Object)
         {
             Goal = TurnHelper.GetCenter(GoalObject.Get());
         }
-        else if (GotoDirective.GotoType == 1)
+        else if (GotoDirective.GotoType == GotoType.Position)
         {
             Goal = GotoDirective.Position;
         }
         ArriveRange = GotoDirective.Range;
 
-        uint ownShipId = Pilot.OwnShip.GetId();
-        uint guidedShipId = GuidedShip.Get().GetId();
-        Vector guidedCenter = TurnHelper.GetCenter(GuidedShip.Get());
-        float distance = TurnHelper.GetDistance(Pilot.OwnShip, GuidedShip.Get());
+        ObjectId ownShipId = Pilot.OwnShip.GetId();
+        ObjectId guidedShipId = guided.GetId();
+        Vector guidedCenter = TurnHelper.GetCenter(guided);
+        float distance = TurnHelper.GetDistance(Pilot.OwnShip, guided);
         float clearance = TurnHelper.GetClearance(Pilot.OwnShip, Goal);
         float goalDistance = TurnHelper.GetDistance(guidedCenter, Goal);
-        int gotoStatus = 0;
+        BehaviorStatus gotoStatus = BehaviorStatus.Committed;
         bool progressChecked = false;
         bool guidedShipFollowsMe = false;
         bool guidedShipNearerGoal = goalDistance < clearance;
 
-        if (GuidedShip.Get().GetBehaviorId() == BehaviorTypes.Formation)
+        if (guided.GetBehaviorId() == BehaviorType.Formation)
         {
             SpaceObject? leader = null;
-            GuidedShip.Get().GetFormationLeader(ref leader);
+            guided.GetFormationLeader(ref leader);
             if (leader != null && leader.GetId() == ownShipId)
             {
                 FollowingGuidedShip = false;
@@ -167,7 +150,7 @@ public class GuideBehavior : Behavior
             CheckTimer = 0.0f;
             ClosingDistance = LastGoalDistance - goalDistance;
             HeadingAngle = (float)(
-                global::System.Math.Acos(TurnHelper.ClampedDot(-GuidedShip.Get().GetOrientation().GetK(), TurnHelper.Normalized(Goal - guidedCenter))));
+                global::System.Math.Acos(TurnHelper.ClampedDot(-guided.GetOrientation().GetK(), TurnHelper.Normalized(Goal - guidedCenter))));
             LastGoalDistance = goalDistance;
             progressChecked = true;
         }
@@ -184,7 +167,7 @@ public class GuideBehavior : Behavior
                 {
                     if (!guidedShipNearerGoal)
                     {
-                        Manager.LeadObjectEvent(guidedShipId, 8, distance, Goal);
+                        Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowEndStopped, distance, Goal);
                     }
                     FollowingGuidedShip = false;
                 }
@@ -194,20 +177,20 @@ public class GuideBehavior : Behavior
                     {
                         if (!guidedShipNearerGoal)
                         {
-                            Manager.LeadObjectEvent(guidedShipId, 6, distance, Goal);
+                            Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowEndOffCourse, distance, Goal);
                         }
                         FollowingGuidedShip = false;
                     }
                     else
                     {
-                        Manager.LeadObjectEvent(guidedShipId, 5, distance, Goal);
+                        Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowOnCourse, distance, Goal);
                     }
                 }
                 else if (distance < FollowRange)
                 {
                     if (!guidedShipNearerGoal)
                     {
-                        Manager.LeadObjectEvent(guidedShipId, 7, distance, Goal);
+                        Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowEndClose, distance, Goal);
                     }
                     FollowingGuidedShip = false;
                 }
@@ -220,8 +203,8 @@ public class GuideBehavior : Behavior
             else
             {
                 Follow.Deactivate();
-                Goto.SetDirective(GotoDirective);
-                Goto.Activate();
+                Manager.Goto.SetDirective(GotoDirective);
+                Manager.Goto.Activate();
             }
         }
         else
@@ -230,11 +213,11 @@ public class GuideBehavior : Behavior
             {
                 if (guidedShipFollowsMe)
                 {
-                    Manager.LeadObjectEvent(guidedShipId, 4, distance, Goal);
+                    Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.KeepingUp, distance, Goal);
                 }
                 else if (ClosingDistance < MinClosing && !guidedShipNearerGoal)
                 {
-                    Manager.LeadObjectEvent(guidedShipId, 3, distance, Goal);
+                    Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.NotClosing, distance, Goal);
                 }
                 else if (ClosingDistance > MaxClosing)
                 {
@@ -242,52 +225,50 @@ public class GuideBehavior : Behavior
                     {
                         if (HeadingAngle <= MaxAngle)
                         {
-                            Manager.LeadObjectEvent(guidedShipId, 1, distance, Goal);
+                            Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowStartNear, distance, Goal);
                             FollowingGuidedShip = true;
                         }
                     }
                     else if (guidedShipNearerGoal)
                     {
-                        Manager.LeadObjectEvent(guidedShipId, 4, distance, Goal);
+                        Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.KeepingUp, distance, Goal);
                     }
                 }
                 else if (distance >= MinRange && !guidedShipNearerGoal)
                 {
-                    Manager.LeadObjectEvent(guidedShipId, 2, distance, Goal);
+                    Manager.LeadObjectEvent(guidedShipId, ShipAi.IContentCallback.LeadProgressType.FollowStartFar, distance, Goal);
                     FollowingGuidedShip = true;
                 }
             }
             if (!FollowingGuidedShip)
             {
-                Goto.SetDeltaTime(DeltaTime);
-                gotoStatus = Goto.Update();
+                Manager.Goto.SetDeltaTime(DeltaTime);
+                gotoStatus = Manager.Goto.Update();
             }
             else
             {
-                Goto.Deactivate();
+                Manager.Goto.Deactivate();
                 Follow.SetDirective(FollowDirective);
                 Follow.Activate();
             }
         }
 
-        if (gotoStatus == 2 || TurnHelper.GetClearance(Pilot.OwnShip, Goal) <= ArriveRange)
+        if (gotoStatus == BehaviorStatus.Finished || TurnHelper.GetClearance(Pilot.OwnShip, Goal) <= ArriveRange)
         {
-            if (TurnHelper.GetDistance(Pilot.OwnShip, GuidedShip.Get()) <= GotoDirective.PaceNearDistance)
+            if (TurnHelper.GetDistance(Pilot.OwnShip, guided) <= GotoDirective.PaceNearDistance)
             {
                 Directed = false;
-                Manager.SetBehaviorResult(14);
-                return Result = 2;
+                Manager.SetBehaviorResult(BehaviorType.Guide);
+                return Result = BehaviorStatus.Finished;
             }
         }
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         bool accepted = true;
         ShipAi.GuideDirective guide = (ShipAi.GuideDirective)directive;
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Follow = (FollowBehavior?)Manager.Behaviors[17];
         CopyDirective(GotoDirective, guide.Goto);
         CopyDirective(FollowDirective, guide.Follow);
         GoalObject.Set(Pilot.Surroundings.Find(GotoDirective.Target));
@@ -295,7 +276,7 @@ public class GuideBehavior : Behavior
         MaxAngle = guide.MaxAngle;
         MaxClosing = guide.MaxClosing;
         MinClosing = guide.MinClosing;
-        if (guide.Goto.PaceObject != 0)
+        if (guide.Goto.PaceObject != ObjectId.None)
         {
             GuidedShip.Set(Pilot.Surroundings.Find(guide.Goto.PaceObject));
             if (GuidedShip.Get() != null)
@@ -303,7 +284,7 @@ public class GuideBehavior : Behavior
                 MinRange = guide.Goto.PaceNearDistance;
                 float offset = guide.Follow.Offset.Magnitude();
                 FollowRange = offset > 0.0f ? offset + 100.0f : guide.Follow.Distance;
-                if (!Goto.SetDirective(GotoDirective))
+                if (!Manager.Goto.SetDirective(GotoDirective))
                 {
                     accepted = false;
                 }

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Common.Ai;
 
@@ -6,8 +8,8 @@ public class BehaviorManager
 {
     public enum CameraView
     {
-        FirstPerson = 0,
-        ThirdPerson = 1,
+        FirstPerson,
+        ThirdPerson,
     }
 
     public class FollowerEvent
@@ -19,10 +21,10 @@ public class BehaviorManager
             Delay = 0.0f;
         }
 
-        public int Type;
+        public FollowerEventType Type;
         public Watcher<SpaceObject> Leader = new();
         public Watcher<SpaceObject> Follower = new();
-        public int Event;
+        public FollowerOrder Event;
         public float Delay;
 
         protected virtual void Destruct()
@@ -40,50 +42,50 @@ public class BehaviorManager
         {
             Steerable = true;
             Valid = false;
-            Kind = 0;
+            Kind = DockingPortKind.None;
         }
 
         public void Reset()
         {
             Steerable = true;
             Valid = false;
-            Kind = 0;
+            Kind = DockingPortKind.None;
         }
 
         public bool Steerable;
         public bool Valid;
-        public int Kind;
+        public DockingPortKind Kind;
     }
 
     public struct Candidate
     {
         public float Weight;
-        public int Behavior;
+        public BehaviorType Behavior;
     }
 
     public BehaviorStateGraph? StateGraph;
-    public SystemManager? Pilot;
-    public PathfindManager? PathfindManager;
-    public BehaviorManager.Candidate[] Candidates = new BehaviorManager.Candidate[21];
-    public uint DisabledManeuvers;
+    public readonly PilotState Pilot;
+    public readonly PathfindManager PathfindManager;
+    public BehaviorManager.Candidate[] Candidates = new BehaviorManager.Candidate[BehaviorTypes.Count];
+    public HashSet<BehaviorType> DisabledManeuvers = [];
     public bool ManeuversLocked;
-    public int CurrentBehavior;
+    public BehaviorType CurrentBehavior;
     public DirectiveInfo Directive = new();
     public float TimeSinceEvaluation;
     public float TimeSinceUpdate;
     public bool UpdateNow;
     public float TimeSinceTargetChoice;
     public float TargetPeriod;
-    public uint TargetInSights;
+    public ObjectId TargetInSights;
     public SpaceObjectDatabase? Database;
     public Watcher<SpaceObject> Owner = new();
     public bool Scanning;
     public bool LevelCamera;
     public ShipAi.IDirectiveCallback?[] DirectiveCallbacks = new ShipAi.IDirectiveCallback?[5];
     public ShipAi.IContentCallback? ContentCallback;
-    public int CreationType;
-    public int ResultBehavior;
-    public int DefaultBehavior;
+    public NpcCreationType CreationType;
+    public BehaviorType ResultBehavior;
+    public BehaviorType DefaultBehavior;
     public Vector Direction;
     public Vector ShipUp;
     public Vector CameraUp;
@@ -93,11 +95,20 @@ public class BehaviorManager
     public float TurnSensitivity;
     public BehaviorManager.DockingPort Port = new();
     public bool Stopped;
-    public Behavior?[] Behaviors = new Behavior?[21];
-    private byte _flags;
-    public bool Targeting { get => ((_flags >> 0) & 0x1) != 0; set => _flags = (byte)((_flags & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
+    private readonly Behavior[] _behaviors = new Behavior[BehaviorTypes.Count];
+    public bool Targeting { get; set; }
 
-    public BehaviorManager(SpaceObject? ship)
+    public SpaceObject RequiredOwner => Owner.Get() ?? throw new InvalidOperationException("The behavior manager's ship is gone.");
+
+    public SpaceObjectDatabase RequiredDatabase => Database ?? throw new InvalidOperationException("The behavior manager has no object database.");
+
+    public Behavior this[BehaviorType type] => _behaviors[(int)type];
+
+    public DockBehavior Dock => (DockBehavior)this[BehaviorType.Dock];
+
+    public GotoBehavior Goto => (GotoBehavior)this[BehaviorType.Goto];
+
+    public BehaviorManager(SpaceObject ship)
     {
         TimeSinceTargetChoice = 0.0f;
         TargetPeriod = 1.0f;
@@ -105,7 +116,6 @@ public class BehaviorManager
         StateGraph = null;
         Owner.CopyFrom(ship);
         Database = null;
-        PathfindManager = null;
         UpdateNow = false;
         Scanning = true;
         Targeting = true;
@@ -114,46 +124,41 @@ public class BehaviorManager
             DirectiveCallbacks[callbackIndex] = null;
         }
         ContentCallback = null;
-        ResultBehavior = -1;
+        ResultBehavior = BehaviorType.None;
         PathfindManager = new PathfindManager(this);
-        PilotState state = new PilotState();
+        PilotState state = new PilotState(ship, this);
         Pilot = state;
-        state.Initialize(ship, this);
+        state.Initialize();
         for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count; behaviorIndex++)
         {
-            Behaviors[behaviorIndex] = BehaviorTypes.CreateBehavior(behaviorIndex);
-            Behaviors[behaviorIndex].Initialize(ship, this, state);
+            _behaviors[behaviorIndex] = BehaviorTypes.CreateBehavior((BehaviorType)behaviorIndex, ship, this, state);
         }
-        CurrentBehavior = 0;
+        CurrentBehavior = BehaviorType.Null;
         TimeSinceEvaluation = RandomPhase(EvaluateInterval);
         TimeSinceUpdate = RandomPhase(UpdateInterval);
         TimeSinceTargetChoice = RandomPhase(TargetPeriod);
         TargetPeriod = TargetInterval;
-        DefaultBehavior = ship != null && ship.IsPlayer() ? BehaviorTypes.FreeFlight : BehaviorTypes.Idle;
+        DefaultBehavior = ship.IsPlayer() ? BehaviorType.FreeFlight : BehaviorType.Idle;
         LevelCamera = true;
         Direction = new Vector(0.0f, 0.0f, 0.0f);
         ShipUp = new Vector(0.0f, 1.0f, 0.0f);
         CameraUp = new Vector(0.0f, 1.0f, 0.0f);
         UserTurningInput = false;
-        CameraMode = (BehaviorManager.CameraView)0;
-        DisabledManeuvers = 0;
+        CameraMode = BehaviorManager.CameraView.FirstPerson;
         ManeuversLocked = false;
-        TargetInSights = 0;
+        TargetInSights = ObjectId.None;
         TurnSensitivity = 0.75f;
-        CreationType = 3;
+        CreationType = NpcCreationType.Other;
     }
 
     protected virtual void Destruct()
     {
-        CurrentBehavior = -1;
-        PathfindManager?.Delete();
-        PathfindManager = null;
-        GetPilotState(this)?.Delete();
-        Pilot = null;
-        for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count; behaviorIndex++)
+        CurrentBehavior = BehaviorType.None;
+        PathfindManager.Delete();
+        Pilot.Delete();
+        foreach (Behavior behavior in _behaviors)
         {
-            Behaviors[behaviorIndex]?.Delete();
-            Behaviors[behaviorIndex] = null;
+            behavior.Delete();
         }
 
         foreach (BehaviorManager.FollowerEvent followerEvent in Events)
@@ -168,11 +173,10 @@ public class BehaviorManager
     public void Connect(SpaceObjectDatabase? objects)
     {
         Database = objects;
-        for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count && Behaviors[behaviorIndex] != null; behaviorIndex++)
+        if (objects != null && Pilot.Ship.Get() != null)
         {
-            Behaviors[behaviorIndex].SetDatabase(Database);
+            Pilot.Surroundings.Invalidate();
         }
-        GetPilotState(this).SetDatabase(objects);
         PathfindManager.Connect(objects);
     }
 
@@ -182,14 +186,14 @@ public class BehaviorManager
         {
             return;
         }
-        if (Owner.Get().IsPlayer())
+        if (RequiredOwner.IsPlayer())
         {
             id = 0;
             Targeting = false;
         }
         ObjectType type = ObjectType.None;
-        Owner.Get().QueryObjectType(ref type);
-        if ((type & ObjectType.Solars) != 0)
+        RequiredOwner.QueryObjectType(ref type);
+        if (type.IsSolar)
         {
             Targeting = false;
         }
@@ -205,39 +209,38 @@ public class BehaviorManager
             return;
         }
         DirectiveInfo noDirective = new DirectiveInfo();
-        noDirective.Kind = 0;
+        noDirective.Kind = DirectiveInfoKind.None;
         SetCurrentDirective(noDirective, null);
     }
 
-    public void SetBehaviorResult(int behavior)
+    public void SetBehaviorResult(BehaviorType behavior)
     {
         ResultBehavior = behavior;
     }
 
-    public void PaceEvent(uint shipId, uint objectId, int tetherStatus, in Vector position)
+    public void PaceEvent(ObjectId shipId, ObjectId objectId, ShipAi.IContentCallback.TetherStatusType tetherStatus, in Vector position)
     {
-        if (GetPilotState(this).Targets.Mode != 0 && (CurrentBehavior == BehaviorTypes.Goto || CurrentBehavior == BehaviorTypes.Dock) && ContentCallback != null)
+        if (Pilot.Targets.Mode != CombatState.Attacking && (CurrentBehavior == BehaviorType.Goto || CurrentBehavior == BehaviorType.Dock) && ContentCallback != null)
         {
-            ContentCallback.TetherObjectEvent(shipId, objectId, (ShipAi.IContentCallback.TetherStatusType)tetherStatus, position);
+            ContentCallback.TetherObjectEvent(shipId, objectId, tetherStatus, position);
             return;
         }
     }
 
-    public void LeadObjectEvent(uint objectId, int progress, float distance, in Vector position)
+    public void LeadObjectEvent(ObjectId objectId, ShipAi.IContentCallback.LeadProgressType progress, float distance, in Vector position)
     {
-        if (GetPilotState(this).Targets.Mode != 0 && CurrentBehavior == BehaviorTypes.Guide && ContentCallback != null)
+        if (Pilot.Targets.Mode != CombatState.Attacking && CurrentBehavior == BehaviorType.Guide && ContentCallback != null)
         {
-            ContentCallback.LeadObjectEvent(objectId, (ShipAi.IContentCallback.LeadProgressType)progress,
-                distance, position);
+            ContentCallback.LeadObjectEvent(objectId, progress, distance, position);
             return;
         }
     }
 
-    public bool RequestFleeDestination(int reason, ref int type, ref Vector position, ref uint objectId, ref float range)
+    public bool RequestFleeDestination(ShipAi.IContentCallback.FleeReason reason, ref FleeDestinationType type, ref Vector position, ref ObjectId objectId, ref float range)
     {
         if (ContentCallback != null)
         {
-            return ContentCallback.RequestFleeDestination((ShipAi.IContentCallback.FleeReason)reason,
+            return ContentCallback.RequestFleeDestination(reason,
                 ref type, ref position, ref objectId, ref range);
         }
         return false;
@@ -245,24 +248,24 @@ public class BehaviorManager
 
     public ShipAi.ScanResponse GetScanResponse()
     {
-        return GetPilotState(this).Targets.GetScanResponse();
+        return Pilot.Targets.GetScanResponse();
     }
 
     public void CheckDirectiveResult()
     {
-        if (ResultBehavior != -1 && (ResultBehavior == CurrentBehavior || ResultBehavior == BehaviorTypes.Launch))
+        if (ResultBehavior != BehaviorType.None && (ResultBehavior == CurrentBehavior || ResultBehavior == BehaviorType.Launch))
         {
-            Directive.Kind = 0;
+            Directive.Kind = DirectiveInfoKind.None;
             SetBehavior(DefaultBehavior, true, null);
             for (int callbackIndex = 0; callbackIndex < DirectiveCallbackCount; callbackIndex++)
             {
-                if (DirectiveCallbacks[callbackIndex] != null)
+                if (DirectiveCallbacks[callbackIndex] is ShipAi.IDirectiveCallback callback)
                 {
-                    DirectiveCallbacks[callbackIndex].DirectiveEvent();
+                    callback.DirectiveEvent();
                 }
             }
         }
-        ResultBehavior = -1;
+        ResultBehavior = BehaviorType.None;
     }
 
     public void Update(float deltaTime)
@@ -272,17 +275,16 @@ public class BehaviorManager
             return;
         }
 
-        PilotState state = GetPilotState(this);
-        using ScanListLock scanListLock = new ScanListLock(state.Surroundings);
+        using ScanListLock scanListLock = new ScanListLock(Pilot.Surroundings);
         UpdateEvents(deltaTime);
         if (StateGraph == null)
         {
             return;
         }
 
-        state.Update(deltaTime);
-        state.Formation.UpdateLeader();
-        bool player = state.OwnShip.IsPlayer();
+        Pilot.Update(deltaTime);
+        Pilot.Formation.UpdateLeader();
+        bool player = Pilot.OwnShip.IsPlayer();
 
         if (Targeting)
         {
@@ -290,14 +292,14 @@ public class BehaviorManager
             if (TimeSinceTargetChoice > TargetPeriod)
             {
                 TimeSinceTargetChoice = TimeSinceTargetChoice % TargetPeriod;
-                state.Targets.ChooseTarget();
+                Pilot.Targets.ChooseTarget();
             }
-            SpaceObject? target = state.Targets.GetTarget();
+            SpaceObject? target = Pilot.Targets.GetTarget();
             if (target != null)
             {
-                state.Weapons.UpdateWeapons(target);
-                if (ContentCallback != null && !state.OwnShip.IsPlayer() && TurnHelper.IsFacing(state.OwnShip, target, -0.7f) &&
-                    TurnHelper.IsReachable(state.OwnShip, target, SightsRange))
+                Pilot.Weapons.UpdateWeapons(target);
+                if (ContentCallback != null && !Pilot.OwnShip.IsPlayer() && TurnHelper.IsFacing(Pilot.OwnShip, target, -0.7f) &&
+                    TurnHelper.IsReachable(Pilot.OwnShip, target, SightsRange))
                 {
                     if (TargetInSights != target.GetId())
                     {
@@ -307,25 +309,25 @@ public class BehaviorManager
                 }
                 else
                 {
-                    TargetInSights = 0;
+                    TargetInSights = ObjectId.None;
                 }
             }
         }
         if (!player)
         {
-            state.Weapons.UpdateTurrets(deltaTime);
-            state.Weapons.FireTurrets();
+            Pilot.Weapons.UpdateTurrets(deltaTime);
+            Pilot.Weapons.FireTurrets();
         }
         PathfindManager.Update(deltaTime);
-        if (Owner.Get().IsPlayer() && Direction.MagnitudeSquared() != 0.0f)
+        if (RequiredOwner.IsPlayer() && Direction.MagnitudeSquared() != 0.0f)
         {
             UpdateCurrentBehaviorDirection(Direction);
         }
 
         if (ContentCallback != null)
         {
-            bool scanning = state.Targets.Mode == 2 && CurrentBehavior == BehaviorTypes.Goto &&
-                !(Directive.Kind != 0 && Directive.FireWeapons != 1);
+            bool scanning = Pilot.Targets.Mode == CombatState.NoTarget && CurrentBehavior == BehaviorType.Goto &&
+                !(Directive.Kind != DirectiveInfoKind.None && Directive.FireWeapons != ShipAi.DirectivePriority.MayFight);
             if (scanning != Scanning)
             {
                 Scanning = scanning;
@@ -342,27 +344,27 @@ public class BehaviorManager
             TimeSinceEvaluation = TimeSinceEvaluation % EvaluateInterval;
             choose = evaluate = true;
         }
-        bool directed = Directive.Kind != 0 && Directive.FireWeapons == 0;
-        bool idle = CurrentBehavior == BehaviorTypes.Idle;
+        bool directed = Directive.Kind != DirectiveInfoKind.None && Directive.FireWeapons == ShipAi.DirectivePriority.HoldFire;
+        bool idle = CurrentBehavior == BehaviorType.Idle;
         if (idle)
         {
             TimeSinceEvaluation = 0.0f;
             choose = evaluate = true;
         }
-        if (CurrentBehavior == -1 || Behaviors[CurrentBehavior] == null)
+        if (CurrentBehavior == BehaviorType.None)
         {
             return;
         }
 
-        Behavior? behavior = Behaviors[CurrentBehavior];
+        Behavior behavior = this[CurrentBehavior];
         if (evaluate)
         {
-            int status = behavior.Evaluate();
+            EvaluateResult status = behavior.Evaluate();
             if (!idle && directed)
             {
                 choose = false;
             }
-            if (status == 4)
+            if (status == EvaluateResult.Done)
             {
                 SetBehaviorResult(CurrentBehavior);
                 CheckDirectiveResult();
@@ -370,54 +372,54 @@ public class BehaviorManager
             }
         }
 
-        int result = behavior.GetUpdateResult();
-        if (result == 2 || result == 3)
+        BehaviorStatus result = behavior.GetUpdateResult();
+        if (result == BehaviorStatus.Finished || result == BehaviorStatus.Failed)
         {
             choose = true;
         }
-        if (result == 0)
+        if (result == BehaviorStatus.Committed)
         {
             choose = false;
         }
         if (!directed)
         {
-            if (state.Surroundings.EngineKillFaceActive() && CurrentBehavior != BehaviorTypes.Face)
+            if (Pilot.Surroundings.EngineKillFaceActive() && CurrentBehavior != BehaviorType.Face)
             {
                 choose = true;
             }
-            if (state.Surroundings.IsMissileNear() && CurrentBehavior != BehaviorTypes.Evade)
+            if (Pilot.Surroundings.IsMissileNear() && CurrentBehavior != BehaviorType.Evade)
             {
                 choose = true;
             }
         }
 
-        if (Owner.Get().IsPlayer())
+        if (RequiredOwner.IsPlayer())
         {
-            if (result == 2 || result == 3)
+            if (result == BehaviorStatus.Finished || result == BehaviorStatus.Failed)
             {
                 SetBehavior(DefaultBehavior, true, null);
             }
             Port.Reset();
             choose = false;
-            if (CurrentBehavior != -1 && CurrentBehavior != BehaviorTypes.FreeFlight)
+            if (CurrentBehavior != BehaviorType.None && CurrentBehavior != BehaviorType.FreeFlight)
             {
-                Behavior? current = Behaviors[CurrentBehavior];
+                Behavior current = this[CurrentBehavior];
                 Port.Steerable = current.AllowSteering();
-                if (result == 0 || ManeuversLocked)
+                if (result == BehaviorStatus.Committed || ManeuversLocked)
                 {
                     Port.Valid = true;
                 }
-                Port.Kind = 0;
+                Port.Kind = DockingPortKind.None;
                 SpaceObject? dockTarget = null;
                 bool follower = false;
-                if (CurrentBehavior == BehaviorTypes.Dock)
+                if (CurrentBehavior == BehaviorType.Dock)
                 {
                     dockTarget = current.GetDockTarget();
                 }
-                else if (CurrentBehavior == BehaviorTypes.Formation)
+                else if (CurrentBehavior == BehaviorType.Formation)
                 {
                     follower = true;
-                    SpaceObject? leader = state.Formation.GetFormationLeader();
+                    SpaceObject? leader = Pilot.Formation.GetFormationLeader();
                     if (leader != null)
                     {
                         if (GameMode.IsSinglePlayer())
@@ -426,13 +428,13 @@ public class BehaviorManager
                             if (ship != null)
                             {
                                 BehaviorManager? leaderManager = ship.GetBehaviorInterface();
-                                if (leaderManager != null && leaderManager.CurrentBehavior == BehaviorTypes.Dock)
+                                if (leaderManager != null && leaderManager.CurrentBehavior == BehaviorType.Dock)
                                 {
-                                    dockTarget = leaderManager.Behaviors[BehaviorTypes.Dock].GetDockTarget();
+                                    dockTarget = leaderManager.Dock.GetDockTarget();
                                 }
                             }
                         }
-                        else if (leader.GetBehaviorId() == BehaviorTypes.Dock)
+                        else if (leader.GetBehaviorId() == BehaviorType.Dock)
                         {
                             leader.GetTarget(ref dockTarget);
                         }
@@ -442,9 +444,9 @@ public class BehaviorManager
                 {
                     ObjectType type = ObjectType.None;
                     dockTarget.QueryObjectType(ref type);
-                    if (!follower || (dockTarget.GetPosition() - Owner.Get().GetPosition()).MagnitudeSquared() < 1000000.0f)
+                    if (!follower || (dockTarget.GetPosition() - RequiredOwner.GetPosition()).MagnitudeSquared() < 1000000.0f)
                     {
-                        Port.Kind = (type & ObjectType.TradelaneRing) != 0 ? 2 : 1;
+                        Port.Kind = type == ObjectType.TradelaneRing ? DockingPortKind.TradeLaneRing : DockingPortKind.Dock;
                     }
                 }
             }
@@ -460,8 +462,8 @@ public class BehaviorManager
             bool forced = false;
             for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count; behaviorIndex++)
             {
-                float weight = StateGraph.Weights[CurrentBehavior][behaviorIndex];
-                if (Directive.Kind == 1 && Directive.Behavior == behaviorIndex)
+                float weight = StateGraph.Weights[(int)CurrentBehavior][behaviorIndex];
+                if (Directive.Kind == DirectiveInfoKind.Behavior && Directive.Behavior == (BehaviorType)behaviorIndex)
                 {
                     weight = 0.001f;
                 }
@@ -469,22 +471,22 @@ public class BehaviorManager
                 {
                     continue;
                 }
-                switch (Behaviors[behaviorIndex].Evaluate())
+                switch (_behaviors[behaviorIndex].Evaluate())
                 {
-                    case 0:
+                    case EvaluateResult.Required:
                         weight = 1.0f;
                         break;
 
-                    case 2:
-                    case 3:
-                    case 4:
+                    case EvaluateResult.Refused:
+                    case EvaluateResult.Unavailable:
+                    case EvaluateResult.Done:
                         weight = 0.0f;
                         break;
                 }
                 if (weight > 0.0f)
                 {
                     Candidates[count].Weight = weight;
-                    Candidates[count].Behavior = behaviorIndex;
+                    Candidates[count].Behavior = (BehaviorType)behaviorIndex;
                     if (weight == 1.0f)
                     {
                         forced = true;
@@ -495,10 +497,10 @@ public class BehaviorManager
 
             if (count == 0)
             {
-                if (Directive.Kind == 1)
+                if (Directive.Kind == DirectiveInfoKind.Behavior)
                 {
                     SetBehaviorResult(Directive.Behavior);
-                    Directive.Kind = 0;
+                    Directive.Kind = DirectiveInfoKind.None;
                 }
                 if (CurrentBehavior != DefaultBehavior)
                 {
@@ -507,7 +509,7 @@ public class BehaviorManager
             }
             else
             {
-                int choice = -1;
+                BehaviorType choice = BehaviorType.None;
                 if (!forced)
                 {
                     float total = 0.0f;
@@ -539,7 +541,7 @@ public class BehaviorManager
             }
         }
 
-        behavior = Behaviors[CurrentBehavior];
+        behavior = this[CurrentBehavior];
         if (TimeSinceUpdate >= UpdateInterval || UpdateNow || choose)
         {
             behavior.SetDeltaTime(TimeSinceUpdate);
@@ -551,26 +553,25 @@ public class BehaviorManager
         CheckDirectiveResult();
     }
 
-    public bool SetBehavior(int behavior, bool force, ShipAi.Operation? operation)
+    public bool SetBehavior(BehaviorType behavior, bool force, ShipAi.Operation? operation)
     {
-        int nextBehavior = behavior;
-        PilotState state = GetPilotState(this);
-        if (state.OwnShip.IsPlayer())
+        BehaviorType nextBehavior = behavior;
+        if (Pilot.OwnShip.IsPlayer())
         {
-            if ((DisabledManeuvers & (uint)(2 << behavior)) != 0 || ManeuversLocked)
+            if (DisabledManeuvers.Contains(behavior) || ManeuversLocked)
             {
                 return false;
             }
 
-            if (behavior == BehaviorTypes.Idle)
+            if (behavior == BehaviorType.Idle)
             {
                 nextBehavior = DefaultBehavior;
-                state.Thrust.SetThrottle(0.0f, ThrustManager.CruiseThrottle);
-                state.Thrust.SetThrottle(0.0f, ThrustManager.EngineThrottle);
-                state.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
-                state.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
-                state.Thrust.SetStrafeDirection((StrafeDirection)0);
-                state.Thrust.EngageAfterburner(false);
+                Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
+                Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
+                Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
+                Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
+                Pilot.Thrust.SetStrafeDirection(StrafeDirection.None);
+                Pilot.Thrust.EngageAfterburner(false);
             }
         }
         if (CurrentBehavior == nextBehavior && !force)
@@ -578,8 +579,8 @@ public class BehaviorManager
             return true;
         }
 
-        Behavior? old = CurrentBehavior != -1 ? Behaviors[CurrentBehavior] : null;
-        Behavior? next = nextBehavior != -1 ? Behaviors[nextBehavior] : null;
+        Behavior? old = CurrentBehavior != BehaviorType.None ? this[CurrentBehavior] : null;
+        Behavior? next = nextBehavior != BehaviorType.None ? this[nextBehavior] : null;
         bool result = true;
         if (old != null)
         {
@@ -594,10 +595,10 @@ public class BehaviorManager
             next.Activate();
         }
         CurrentBehavior = nextBehavior;
-        EquippedObject? equippedObject = EquippedObject.Cast(Owner.Get().GetCommonObject());
+        EquippedObject? equippedObject = EquippedObject.Cast(RequiredOwner.GetCommonObject());
         if (equippedObject != null)
         {
-            equippedObject.OwnBehavior = new EquippedObject.BehaviorId(nextBehavior);
+            equippedObject.OwnBehavior = nextBehavior;
         }
         return result;
     }
@@ -608,11 +609,11 @@ public class BehaviorManager
         {
             return;
         }
-        Matrix3 orientation = Owner.Get().GetOrientation();
-        if (force && global::System.MathF.Abs(Vector.Dot(orientation.GetK(), new Vector(0.0f, 1.0f, 0.0f))) < LevelCosine)
+        Matrix3 orientation = RequiredOwner.GetOrientation();
+        if (force && global::System.MathF.Abs(Vector.Dot(orientation.GetK(), new Vector(0.0f, 1.0f, 0.0f))) < TurnHelper.LevelCosine)
         {
             LevelCamera = false;
-            if (GetPilotState(this).Thrust.GetLevelStatus())
+            if (Pilot.Thrust.GetLevelStatus())
             {
                 ShipUp = new Vector(0.0f, 1.0f, 0.0f);
             }
@@ -628,13 +629,13 @@ public class BehaviorManager
         bool noInput = turnInput.MagnitudeSquared() == 0.0f;
         UserTurningInput = !noInput;
 
-        Behavior? behavior;
-        if (CurrentBehavior != -1 && (behavior = Behaviors[CurrentBehavior]) != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
+            Behavior behavior = this[CurrentBehavior];
             UpdateNow = true;
-            if ((int)CameraMode == 1 && LevelCamera)
+            if (CameraMode == CameraView.ThirdPerson && LevelCamera)
             {
-                Matrix3 orientation = Owner.Get().GetOrientation();
+                Matrix3 orientation = RequiredOwner.GetOrientation();
                 Matrix3 level = Matrix3.Identity;
                 LevelShipUp(noInput);
                 if (!noInput)
@@ -642,7 +643,7 @@ public class BehaviorManager
                     ShipUp = CameraUp;
                 }
                 Vector upDirection = ShipUp;
-                if (TurnHelper.TryBuildLevelOrientation(-orientation.GetK(), ref level, LevelCosine + LevelMargin, upDirection))
+                if (TurnHelper.TryBuildLevelOrientation(-orientation.GetK(), ref level, TurnHelper.LevelCosine + LevelMargin, upDirection))
                 {
                     Vector right = Matrix3.TransposeMultiply(orientation, level.GetI());
                     Vector top = Matrix3.TransposeMultiply(orientation, level.GetJ());
@@ -670,82 +671,82 @@ public class BehaviorManager
     public void ResetCurrentBehaviorDirection()
     {
         UpdateNow = true;
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
-            Behaviors[CurrentBehavior].UpdateDirection(new Vector(0.0f, 0.0f, 0.0f));
+            this[CurrentBehavior].UpdateDirection(new Vector(0.0f, 0.0f, 0.0f));
         }
         Direction = default;
     }
 
     public void UpdateCurrentBehaviorThrottle(float throttle)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
             UpdateNow = true;
-            Behaviors[CurrentBehavior].UpdateThrottle(throttle);
+            this[CurrentBehavior].UpdateThrottle(throttle);
         }
     }
 
     public void UpdateCurrentBehaviorEngageEngine(bool engage)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
-            Behaviors[CurrentBehavior].UpdateEngageEngine(engage);
+            this[CurrentBehavior].UpdateEngageEngine(engage);
         }
     }
 
     public void UpdateCurrentBehaviorCruise(bool cruise)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
-            if (PathfindManager != null && PathfindManager.IsClear())
+            if (PathfindManager.IsClear())
             {
                 UpdateNow = true;
-                Behaviors[CurrentBehavior].UpdateCruise(cruise);
+                this[CurrentBehavior].UpdateCruise(cruise);
             }
             else
             {
-                Owner.Get().RequestDockCancel(4);
+                RequiredOwner.RequestDockCancel(DockCancelReason.CruiseBlocked);
             }
         }
     }
 
     public void UpdateCurrentBehaviorAfterburner(bool engage)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
             UpdateNow = true;
-            Behaviors[CurrentBehavior].UpdateAfterburner(engage);
+            this[CurrentBehavior].UpdateAfterburner(engage);
         }
     }
 
     public void UpdateCurrentBehaviorSlideStrafeBurst(StrafeDirection direction)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
             UpdateNow = true;
-            Behaviors[CurrentBehavior].UpdateSlideStrafeBurst(direction);
+            this[CurrentBehavior].UpdateSlideStrafeBurst(direction);
         }
     }
 
     public void UpdateCurrentBehaviorBrakeReverse(bool brake)
     {
-        if (CurrentBehavior != -1 && Behaviors[CurrentBehavior] != null)
+        if (CurrentBehavior != BehaviorType.None)
         {
             UpdateNow = true;
-            Behaviors[CurrentBehavior].UpdateBrakeReverse(brake);
+            this[CurrentBehavior].UpdateBrakeReverse(brake);
         }
     }
 
     public void UpdateCurrentBehaviorAutoLevel(bool autoLevel)
     {
-        GetPilotState(this).Thrust.SetAutoLevel(autoLevel);
+        Pilot.Thrust.SetAutoLevel(autoLevel);
         UpdateCurrentBehaviorDirection(new Vector(0.0f, 0.0f, 0.0f));
     }
 
     public void UpdateCurrentBehaviorAutoAvoidance(bool autoAvoidance)
     {
-        GetPilotState(this).Thrust.SetAutoAvoidance(autoAvoidance);
+        Pilot.Thrust.SetAutoAvoidance(autoAvoidance);
     }
 
     public void UpdateLevelCamera(bool level)
@@ -757,27 +758,27 @@ public class BehaviorManager
     {
         bool result = true;
         Directive.CopyFrom(newDirective);
-        if (newDirective.Kind == 0)
+        if (newDirective.Kind == DirectiveInfoKind.None)
         {
-            Directive.Behavior = 0;
-            if (CurrentBehavior != -1)
+            Directive.Behavior = BehaviorType.Null;
+            if (CurrentBehavior != BehaviorType.None)
             {
-                Behaviors[CurrentBehavior].ClearDirected();
+                this[CurrentBehavior].ClearDirected();
             }
             SetBehavior(DefaultBehavior, false, null);
-            GetPilotState(this).Formation.SetFollowLeader(null);
+            Pilot.Formation.SetFollowLeader(null);
             return result;
         }
-        if (Directive.FireWeapons == 1 && newDirective.Kind == 1)
+        if (Directive.FireWeapons == ShipAi.DirectivePriority.MayFight && newDirective.Kind == DirectiveInfoKind.Behavior)
         {
             SetBehavior(newDirective.Behavior, false, operation);
             return result;
         }
-        for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count; behaviorIndex++)
+        foreach (Behavior behavior in _behaviors)
         {
-            Behaviors[behaviorIndex].ClearDirected();
+            behavior.ClearDirected();
         }
-        if (newDirective.Kind == 1)
+        if (newDirective.Kind == DirectiveInfoKind.Behavior)
         {
             result = SetBehavior(Directive.Behavior, true, operation);
         }
@@ -788,19 +789,19 @@ public class BehaviorManager
         return result;
     }
 
-    public DirectiveInfo? GetCurrentDirective()
+    public DirectiveInfo GetCurrentDirective()
     {
         return Directive;
     }
 
     public ShipAi.OperationResult SetDirectivePriority(ShipAi.DirectivePriority priority)
     {
-        if (Directive.Kind != 0)
+        if (Directive.Kind != DirectiveInfoKind.None)
         {
-            Directive.FireWeapons = (int)priority;
-            return (ShipAi.OperationResult)1;
+            Directive.FireWeapons = priority;
+            return ShipAi.OperationResult.Accepted;
         }
-        return (ShipAi.OperationResult)3;
+        return ShipAi.OperationResult.NoDirective;
     }
 
     public void SetDirectiveCallback(ShipAi.IDirectiveCallback? callback)
@@ -820,7 +821,7 @@ public class BehaviorManager
         ContentCallback = callback;
         if (callback != null)
         {
-            CreationType = (int)callback.GetCreationType();
+            CreationType = callback.GetCreationType();
         }
     }
 
@@ -835,121 +836,111 @@ public class BehaviorManager
         }
     }
 
-    public EvaluateResult ExternalPlayerEvaluate(int behavior)
+    public EvaluateResult ExternalPlayerEvaluate(BehaviorType behavior)
     {
-        if ((!ManeuversLocked || behavior == CurrentBehavior) && (DisabledManeuvers & (uint)(2 << behavior)) == 0)
+        if ((!ManeuversLocked || behavior == CurrentBehavior) && !DisabledManeuvers.Contains(behavior))
         {
-            return (EvaluateResult)Behaviors[behavior].EvaluateForPlayer();
+            return this[behavior].EvaluateForPlayer();
         }
         return EvaluateResult.Refused;
     }
 
     public virtual void Receive(BehaviorEvent message)
     {
-        if (CurrentBehavior == -1)
+        if (CurrentBehavior == BehaviorType.None)
         {
             return;
         }
 
-        PilotState state = GetPilotState(this);
-        switch (message.Type)
+        switch (message)
         {
-            case 3:
+            case ObjectGoneEvent gone:
             {
-                ObjectGoneEvent gone = (ObjectGoneEvent)message.Data;
-                state.Weapons.ClearGunTargets();
-                Ship? ship = Ship.Cast(Owner.Get().GetCommonObject());
+                Pilot.Weapons.ClearGunTargets();
+                Ship? ship = Ship.Cast(RequiredOwner.GetCommonObject());
                 if (ship != null)
                 {
-                    uint id = gone.Ship;
+                    ObjectId id = gone.Ship;
                     ship.LeavingSystemUpdate(ref id);
                 }
-                if (gone.Ship == state.OwnShip.GetId())
+                if (gone.Ship == Pilot.OwnShip.GetId())
                 {
-                    state.Formation.LeaderGone = false;
+                    Pilot.Formation.LeaderGone = false;
                 }
-                state.ObjectDestroyed(gone.Ship);
-                for (int behaviorIndex = 0; behaviorIndex < BehaviorTypes.Count; behaviorIndex++)
+                Pilot.ObjectDestroyed(gone.Ship);
+                foreach (Behavior behavior in _behaviors)
                 {
-                    if (Behaviors[behaviorIndex] != null)
-                    {
-                        Behaviors[behaviorIndex].ObjectDestroyed(gone.Ship);
-                    }
+                    behavior.ObjectDestroyed(gone.Ship);
                 }
-                if ((gone.GateType & (ObjectType.JumpGate | ObjectType.AirlockGate | ObjectType.JumpHole)) != 0)
+                if (gone.GateType.IsGate)
                 {
                     SpaceObject? leader = null;
-                    Owner.Get().GetFormationLeader(ref leader);
-                    if (leader != null && leader.GetId() == gone.Ship && leader.GetId() != Owner.Get().GetId())
+                    RequiredOwner.GetFormationLeader(ref leader);
+                    if (leader != null && leader.GetId() == gone.Ship && leader.GetId() != RequiredOwner.GetId())
                     {
-                        state.Formation.LeaderGone = gone.Gate != 0;
+                        Pilot.Formation.LeaderGone = gone.Gate != ObjectId.None;
                     }
-                    Behaviors[CurrentBehavior].Notify(message);
+                    this[CurrentBehavior].Notify(message);
                 }
-                if ((gone.GateType & (ObjectType.JumpGate | ObjectType.JumpHole)) != 0 && state.OwnShip.IsPlayer() && CurrentBehavior == BehaviorTypes.Formation &&
-                    gone.Ship == state.OwnShip.GetId())
+                if (gone.GateType is ObjectType.JumpGate or ObjectType.JumpHole && Pilot.OwnShip.IsPlayer() && CurrentBehavior == BehaviorType.Formation &&
+                    gone.Ship == Pilot.OwnShip.GetId())
                 {
                     SetBehavior(DefaultBehavior, true, null);
                 }
                 break;
             }
 
-            case 2:
+            case ManeuverEvent maneuver:
             {
-                if (Directive.Kind == 2 && ((ManeuverEvent)message.Data).Maneuver == (uint)Directive.Behavior)
+                if (Directive.Kind == DirectiveInfoKind.Maneuver && maneuver.Maneuver == Directive.Behavior)
                 {
-                    int behavior = Directive.Behavior;
-                    Directive.Kind = 0;
-                    Directive.Behavior = -1;
+                    BehaviorType behavior = Directive.Behavior;
+                    Directive.Kind = DirectiveInfoKind.None;
+                    Directive.Behavior = BehaviorType.None;
                     SetBehaviorResult(behavior);
                 }
                 break;
             }
 
-            case 4:
+            case TradelaneEvent laneEvent:
             {
-                TradelaneEvent laneEvent = (TradelaneEvent)message.Data;
-                SpaceObject? leader = state.Formation.GetFormationLeader();
+                SpaceObject? leader = Pilot.Formation.GetFormationLeader();
                 if (leader != null && leader.GetId() == laneEvent.Ship)
                 {
-                    state.Formation.SetFormationInfo(laneEvent.Enter, (int)laneEvent.EntryRing, laneEvent.NextRing,
+                    Pilot.Formation.SetFormationInfo(laneEvent.Enter, laneEvent.EntryRing, laneEvent.NextRing,
                         laneEvent.Instant);
                 }
-                Behaviors[CurrentBehavior].Notify(message);
+                this[CurrentBehavior].Notify(message);
                 break;
             }
 
-            case 5:
+            case FormationEvent formationEvent:
             {
-                FormationEvent formationEvent = (FormationEvent)message.Data;
-                SpaceObject? leader = state.Formation.GetFormationLeader();
-                if (leader != null && leader.GetId() == formationEvent.Leader && (formationEvent.DockHostType & (ObjectType.DockingRing | ObjectType.Station)) != 0)
+                SpaceObject? leader = Pilot.Formation.GetFormationLeader();
+                if (leader != null && leader.GetId() == formationEvent.Leader && formationEvent.DockHostType is ObjectType.DockingRing or ObjectType.Station)
                 {
-                    state.Formation.LeaderDocking = formationEvent.Docking;
+                    Pilot.Formation.LeaderDocking = formationEvent.Docking;
                 }
                 break;
             }
 
-            case 1:
+            case DamageEvent damage:
+                Pilot.Surroundings.OnDamage(damage);
                 break;
 
-            case 0:
-                state.Surroundings.OnDamage((DamageEvent)message.Data);
+            case MissileEvent missile:
+                Pilot.Surroundings.AddMissile(missile);
                 break;
 
-            case 6:
-                state.Surroundings.AddMissile((MissileEvent)message.Data);
-                break;
-
-            case 7:
-                if ((uint)message.Data == state.OwnShip.GetId())
+            case DyingEvent dying:
+                if (dying.Ship == Pilot.OwnShip.GetId())
                 {
                     SetBehavior(DefaultBehavior, false, null);
                     Stopped = true;
                 }
                 else
                 {
-                    state.Formation.SetLeaderDying();
+                    Pilot.Formation.SetLeaderDying();
                 }
                 break;
         }
@@ -957,7 +948,7 @@ public class BehaviorManager
 
     public bool GetCameraLevelStatus()
     {
-        return (int)CameraMode == 1 && LevelCamera;
+        return CameraMode == CameraView.ThirdPerson && LevelCamera;
     }
 
     public void SubmitCameraUp(in Vector cameraUp)
@@ -982,14 +973,13 @@ public class BehaviorManager
 
     public void SetPersonality(ShipAi.Personality personality)
     {
-        PilotState state = GetPilotState(this);
-        state.Personality.CopyFrom(personality);
-        state.UpdatePersonality();
+        Pilot.Personality.CopyFrom(personality);
+        Pilot.UpdatePersonality();
     }
 
     public void GetPersonality(ShipAi.Personality personality)
     {
-        personality.CopyFrom(GetPilotState(this).Personality);
+        personality.CopyFrom(Pilot.Personality);
     }
 
     public void UpdateEvents(float deltaTime)
@@ -1002,11 +992,11 @@ public class BehaviorManager
             {
                 switch (followerEvent.Type)
                 {
-                    case 0:
+                    case FollowerEventType.AllFollowers:
                         NotifyFollowers(followerEvent.Leader.Get(), followerEvent.Event, 0.0f);
                         break;
 
-                    case 1:
+                    case FollowerEventType.OneFollower:
                         NotifyFollower(followerEvent.Follower.Get(), followerEvent.Event, 0.0f);
                         break;
                 }
@@ -1020,12 +1010,12 @@ public class BehaviorManager
         }
     }
 
-    public void NotifyFollowers(SpaceObject? leader, int @event, float delay)
+    public void NotifyFollowers(SpaceObject? leader, FollowerOrder @event, float delay)
     {
         if (delay > 0.0f)
         {
             BehaviorManager.FollowerEvent delayedEvent = new BehaviorManager.FollowerEvent();
-            delayedEvent.Type = 0;
+            delayedEvent.Type = FollowerEventType.AllFollowers;
             delayedEvent.Leader.CopyFrom(leader);
             delayedEvent.Follower.CopyFrom((SpaceObject?)null);
             delayedEvent.Event = @event;
@@ -1034,8 +1024,8 @@ public class BehaviorManager
         }
         else if (leader != null)
         {
-            SpaceObject?[] followers = new SpaceObject?[16];
-            int count = leader.GetFormationFollowers(followers, 16);
+            SpaceObject?[] followers = new SpaceObject?[Formation.ListedFollowers];
+            int count = leader.GetFormationFollowers(followers, Formation.ListedFollowers);
             for (int followerIndex = 0; followerIndex < count; followerIndex++)
             {
                 if (followers[followerIndex] != null)
@@ -1046,12 +1036,12 @@ public class BehaviorManager
         }
     }
 
-    public void NotifyFollower(SpaceObject? follower, int @event, float delay)
+    public void NotifyFollower(SpaceObject? follower, FollowerOrder @event, float delay)
     {
         if (delay > 0.0f)
         {
             BehaviorManager.FollowerEvent delayedEvent = new BehaviorManager.FollowerEvent();
-            delayedEvent.Type = 1;
+            delayedEvent.Type = FollowerEventType.OneFollower;
             delayedEvent.Leader.CopyFrom(Owner.Get());
             delayedEvent.Follower.CopyFrom(follower);
             delayedEvent.Event = @event;
@@ -1077,44 +1067,43 @@ public class BehaviorManager
 
         switch (@event)
         {
-            case 0:
-            case 1:
-                if (@event == 0 && followerManager.CurrentBehavior == BehaviorTypes.Formation && followerManager.Behaviors[BehaviorTypes.Formation] != null)
+            case FollowerOrder.Regroup:
+            case FollowerOrder.EndForceAttack:
+                if (@event == FollowerOrder.Regroup && followerManager.CurrentBehavior == BehaviorType.Formation)
                 {
-                    followerManager.Behaviors[BehaviorTypes.Formation].Update();
+                    followerManager[BehaviorType.Formation].Update();
                 }
-                GetPilotState(followerManager).Formation.SetForceAttack(false);
+                followerManager.Pilot.Formation.SetForceAttack(false);
                 break;
 
-            case 2:
-                GetPilotState(followerManager).Formation.SetForceAttack(true);
+            case FollowerOrder.ForceAttack:
+                followerManager.Pilot.Formation.SetForceAttack(true);
                 break;
 
-            case 3:
-                followerManager.NotifyFollowers(followerManager.Owner.Get(), 1, 0.0f);
+            case FollowerOrder.RelayEndForceAttack:
+                followerManager.NotifyFollowers(followerManager.Owner.Get(), FollowerOrder.EndForceAttack, 0.0f);
                 break;
         }
     }
 
     public float GetClosestTrailingShip()
     {
-        return GetPilotState(this).Surroundings.GetClosestTrailingShip();
+        return Pilot.Surroundings.GetClosestTrailingShip();
     }
 
-    public void EnableManeuver(int maneuver, bool enable)
+    public void EnableManeuver(BehaviorType maneuver, bool enable)
     {
-        if (maneuver == -1)
+        if (maneuver == BehaviorType.None)
         {
             return;
         }
-        uint bit = (uint)(2 << maneuver);
         if (enable)
         {
-            DisabledManeuvers &= ~bit;
+            DisabledManeuvers.Remove(maneuver);
         }
         else
         {
-            DisabledManeuvers |= bit;
+            DisabledManeuvers.Add(maneuver);
         }
     }
 
@@ -1130,15 +1119,12 @@ public class BehaviorManager
 
     public bool GetDockingPort(ref SpaceObject? portObject, ref int portIndex)
     {
-        if (CurrentBehavior == BehaviorTypes.Dock && Port.Valid && Port.Kind == 1)
+        if (CurrentBehavior == BehaviorType.Dock && Port.Valid && Port.Kind == DockingPortKind.Dock)
         {
-            DockBehavior? dock = (DockBehavior?)Behaviors[BehaviorTypes.Dock];
-            if (dock != null)
-            {
-                portObject = dock.Target.Get();
-                portIndex = dock.DockIndex;
-                return true;
-            }
+            DockBehavior dock = Dock;
+            portObject = dock.Target.Get();
+            portIndex = dock.DockIndex;
+            return true;
         }
         return false;
     }
@@ -1152,13 +1138,6 @@ public class BehaviorManager
     {
         CameraMode = mode;
     }
-
-    public static PilotState? GetPilotState(BehaviorManager? manager)
-    {
-        return (PilotState?)manager.Pilot;
-    }
-
-    internal const float LevelCosine = 0.707f;
 
     internal const float LevelMargin = 0.1f;
 
@@ -1179,7 +1158,7 @@ public class BehaviorManager
 
     internal class ScanListLock : global::System.IDisposable
     {
-        public ScanListLock(Surroundings? surroundings)
+        public ScanListLock(Surroundings surroundings)
         {
             _surroundings = surroundings;
             _surroundings.ScanListHeld = true;
@@ -1194,8 +1173,11 @@ public class BehaviorManager
 
         public void Dispose() => Delete();
 
-        private Surroundings? _surroundings;
+        private readonly Surroundings _surroundings;
     }
+
+    public static BehaviorManager Require(SpaceObject gameObject) =>
+        GetOrCreate(gameObject) ?? throw new InvalidOperationException("The object takes no behavior manager.");
 
     public static BehaviorManager? GetOrCreate(SpaceObject? gameObject)
     {

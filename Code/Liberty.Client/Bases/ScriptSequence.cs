@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
@@ -8,14 +9,14 @@ namespace Liberty.Client.Bases;
 
 public class ScriptSequence
 {
-    public void AddScript(string? name, int type = 0)
+    public void AddScript(string? name, SequenceScriptType type = SequenceScriptType.Next)
     {
         Csys csys = new Csys();
         csys.SetIdentity();
         AddScript(name, type, csys, null);
     }
 
-    public void SetBindingMethod(int value)
+    public void SetBindingMethod(ScriptBinding value)
     {
         BindingMethod = value;
     }
@@ -90,7 +91,7 @@ public class ScriptSequence
         Callback = function;
     }
 
-    public int BindingMethod;
+    public ScriptBinding BindingMethod;
     public bool Looping;
     public bool KeepScript;
 
@@ -115,7 +116,7 @@ public class ScriptSequence
 
     public uint Rtc;
 
-    public uint Location;
+    public RoomId Location;
 
     public bool Ended;
     public bool Started;
@@ -127,7 +128,8 @@ public class ScriptSequence
     public float PlayerFloorHeight;
 
     public global::Liberty.Rendering.Characters.DeformableObject? Deformable;
-    public SupportObject? PlayerCharacter;
+    [AllowNull]
+    public SupportObject PlayerCharacter { get => field ?? throw new InvalidOperationException("No script has bound the player."); set; }
 
     public Csys CameraCsys = new();
     public float CameraFov;
@@ -137,18 +139,18 @@ public class ScriptSequence
     public bool PlaysAmbient;
 
     public bool PlaysMusic;
-    public RoomObject? Room;
+    public readonly RoomObject Room;
 
-    public SequenceScript[]? Scripts;
+    public SequenceScript[] Scripts;
     public int Capacity;
     public int Count;
 
     public int Current;
     public bool Running;
-    public int OfferType;
+    public BehaviorOfferKind OfferKind;
     public uint Mission;
 
-    public uint ResponseType;
+    public OfferResponseType ResponseType;
     public FormattedText OfferText = new();
     public FormattedText OfferInformation = new();
     public bool OfferOpen;
@@ -162,6 +164,12 @@ public class ScriptSequence
     public string? Name;
     public List<SequenceObject> Characters = [];
     public List<SequenceObject> Objects = [];
+
+    private static NeuroNetOfferDialog CreateOfferDialog(string name)
+    {
+        return (NeuroNetOfferDialog?)WindowManager.CreateWindow(name, "NN_OfferDialog", null, null)
+            ?? throw new InvalidOperationException("The offer dialog cannot be created.");
+    }
 
     public static void SetTransitionScripts(float value)
     {
@@ -179,8 +187,6 @@ public class ScriptSequence
 
     internal const float ViewDucking = 1e10f;
 
-    internal const int OfferGroupMission = 3;
-
     internal static bool s_skipTransitionScripts = false;
 
     internal static void ShowLetterbox(bool shown)
@@ -189,57 +195,55 @@ public class ScriptSequence
         Mouse.SetEnabled(!shown);
     }
 
-    internal static void OnOfferAnswered(object? user, int result)
+    private void OnOfferAnswered(OfferAnswer result)
     {
-        ScriptSequence sequence = (ScriptSequence)user;
-        bool groupMission = !GameMode.IsSinglePlayer() && sequence.OfferType == OfferGroupMission;
+        bool groupMission = !GameMode.IsSinglePlayer() && OfferKind == BehaviorOfferKind.Mission;
 
-        if (result == 0)
+        if (result == OfferAnswer.Accepted)
         {
-            if (!sequence.OfferDialogAnswered)
+            if (!OfferDialogAnswered)
             {
-                sequence.OfferDialogAnswered = true;
-                sequence.OfferAccepted = true;
+                OfferDialogAnswered = true;
+                OfferAccepted = true;
                 if (!groupMission || Player.GroupMissionOffer == 0)
                 {
                     if (groupMission)
                     {
-                        Player.GroupMissionSequence = sequence;
+                        Player.GroupMissionSequence = this;
                     }
-                    ClientMain.Server.MissionResponse(sequence.Mission, sequence.ResponseType, sequence.OfferAccepted, Player.ClientId);
+                    ClientMain.Server.MissionResponse(Mission, ResponseType, OfferAccepted, Player.ClientId);
                 }
             }
             if (!groupMission || Player.GroupMissionOffer != 0)
             {
-                sequence.CloseOfferDialog();
+                CloseOfferDialog();
             }
         }
-        else if (result == 1)
+        else if (result == OfferAnswer.Declined)
         {
-            if (!sequence.OfferDialogAnswered)
+            if (!OfferDialogAnswered)
             {
-                sequence.OfferDialogAnswered = true;
-                sequence.OfferAccepted = false;
-                ClientMain.Server.MissionResponse(sequence.Mission, sequence.ResponseType, false, Player.ClientId);
+                OfferDialogAnswered = true;
+                OfferAccepted = false;
+                ClientMain.Server.MissionResponse(Mission, ResponseType, false, Player.ClientId);
             }
-            sequence.CloseOfferDialog();
+            CloseOfferDialog();
         }
     }
 
-    internal static void OnInformationClosed(object? user, int result)
+    private void OnInformationClosed(OfferAnswer result)
     {
-        ScriptSequence sequence = (ScriptSequence)user;
-        sequence.InformationDialogClosed = true;
-        if (sequence.InformationOpen)
+        InformationDialogClosed = true;
+        if (InformationOpen)
         {
-            sequence.InformationDialog?.Delete();
-            sequence.InformationDialog = null;
-            if (sequence.UsesLetterbox)
+            InformationDialog?.Delete();
+            InformationDialog = null;
+            if (UsesLetterbox)
             {
                 ShowLetterbox(true);
             }
-            sequence.Scripts[sequence.Current].Script.Finish();
-            sequence.InformationOpen = false;
+            Scripts[Current].RequiredScript.Finish();
+            InformationOpen = false;
         }
     }
 
@@ -255,9 +259,9 @@ public class ScriptSequence
         return false;
     }
 
-    public ScriptSequence()
+    public ScriptSequence(RoomObject room, bool referable)
     {
-        BindingMethod = 0;
+        BindingMethod = ScriptBinding.None;
         Looping = false;
         KeepScript = false;
         UsesLetterbox = true;
@@ -274,10 +278,9 @@ public class ScriptSequence
         RoomProps = false;
         Skippable = true;
         Transition = false;
-        Location = 0;
+        Location = RoomId.None;
         Rtc = 0;
         Callback = null;
-        Referable = false;
         Started = false;
         Skipping = false;
         Ended = true;
@@ -288,15 +291,16 @@ public class ScriptSequence
         Deformable = null;
         PlaysAmbient = false;
         PlaysMusic = false;
-        Room = null;
-        Scripts = null;
-        Capacity = 0;
+        Room = room;
+        Referable = referable;
+        Scripts = Arrays.New<SequenceScript>(ScriptSequenceController.MaxSequenceScripts);
+        Capacity = ScriptSequenceController.MaxSequenceScripts;
         Count = 0;
         Current = -1;
         Running = false;
-        OfferType = 0;
+        OfferKind = BehaviorOfferKind.Blowoff;
         Mission = 0;
-        ResponseType = 0;
+        ResponseType = OfferResponseType.None;
         OfferOpen = false;
         OfferDialogAnswered = false;
         OfferAccepted = false;
@@ -314,14 +318,11 @@ public class ScriptSequence
             End(true);
         }
 
-        if (Scripts != null)
+        for (int scriptIndex = Scripts.Length - 1; scriptIndex >= 0; scriptIndex--)
         {
-            for (int scriptIndex = Scripts.Length - 1; scriptIndex >= 0; scriptIndex--)
-            {
-                Scripts[scriptIndex].Delete();
-            }
+            Scripts[scriptIndex].Delete();
         }
-        Scripts = null;
+        Scripts = [];
 
         OfferDialog?.Delete();
         OfferDialog = null;
@@ -330,8 +331,7 @@ public class ScriptSequence
         ReleaseObjects();
         foreach (SequenceObject character in Characters)
         {
-            character.Object?.Delete();
-            character.Object = null;
+            character.Object.Delete();
         }
         Characters.Clear();
     }
@@ -344,7 +344,7 @@ public class ScriptSequence
         HeapStrings.Copy(ref this.Name, name);
     }
 
-    public void AddScript(string? name, int type, Csys csys, global::Liberty.Engine.Thorn.ThornPlayer? engine)
+    public void AddScript(string? name, SequenceScriptType type, Csys csys, global::Liberty.Engine.Thorn.ThornPlayer? engine)
     {
         if (Count == Capacity)
         {
@@ -356,13 +356,13 @@ public class ScriptSequence
         script.Type = type;
         script.SceneFrame.CopyFrom(csys);
         script.Engine = engine != null ? engine : ThornScripts.Load(script.Name);
-        BaseSupport.ScriptDuration = script.Engine.Duration;
+        BaseSupport.ScriptDuration = script.RequiredEngine.Duration;
         Count++;
     }
 
-    public void SetOffer(int type, uint mission, uint response, FormattedText text, FormattedText informationText)
+    public void SetOffer(BehaviorOfferKind kind, uint mission, OfferResponseType response, FormattedText text, FormattedText informationText)
     {
-        OfferType = type;
+        OfferKind = kind;
         this.Mission = mission;
         ResponseType = response;
         OfferText.CopyFrom(text);
@@ -384,15 +384,15 @@ public class ScriptSequence
         Current = index;
         SequenceScript entry = Scripts[index];
         entry.Load(Room, this);
-        entry.Script.Bindings = Bindings;
+        entry.RequiredScript.Bindings = Bindings;
 
         bool last = FadeOut;
-        if (Location != 0 && NextIndex() >= Count)
+        if (Location != RoomId.None && NextIndex() >= Count)
         {
             last = true;
         }
 
-        entry.Script.Start(entry.Engine, entry.Name, BindingMethod, Looping, KeepScript, PlaceEntities, CameraPriority,
+        entry.RequiredScript.Start(entry.Engine, entry.Name, BindingMethod, Looping, KeepScript, PlaceEntities, CameraPriority,
             last, Name, RoomProps, SequenceVolume);
 
         if (Transition && s_skipTransitionScripts && Started && Skippable)
@@ -405,13 +405,13 @@ public class ScriptSequence
             BaseSupport.FreezeTime();
         }
 
-        if (!PlayerBound && entry.Script.PlayerBound)
+        if (!PlayerBound && entry.RequiredScript.PlayerBound)
         {
             PlayerBound = true;
-            PlayerCsys.CopyFrom(entry.Script.PlayerCsys);
-            PlayerFloorHeight = entry.Script.GetPlayerFloorHeight();
-            Deformable = entry.Script.Deformable;
-            PlayerCharacter = entry.Script.Player;
+            PlayerCsys.CopyFrom(entry.RequiredScript.PlayerCsys);
+            PlayerFloorHeight = entry.RequiredScript.GetPlayerFloorHeight();
+            Deformable = entry.RequiredScript.Deformable;
+            PlayerCharacter = entry.RequiredScript.Player;
         }
 
         if (entry.Type == SequenceScriptType.Offer)
@@ -420,7 +420,7 @@ public class ScriptSequence
             bool decline = false;
             for (int scriptIndex = Current + 1; scriptIndex < Count; scriptIndex++)
             {
-                int type = Scripts[scriptIndex].Type;
+                SequenceScriptType type = Scripts[scriptIndex].Type;
                 if (type != SequenceScriptType.Accepted && type != SequenceScriptType.Declined && type != SequenceScriptType.Information && type != SequenceScriptType.Group)
                 {
                     break;
@@ -455,14 +455,14 @@ public class ScriptSequence
 
         if (entry.Type == SequenceScriptType.Information && !InformationOpen)
         {
-            VisitFlags visitState = VisitFlags.None;
-            int id = 0;
+            VisitState visitState = default;
+            uint id = 0;
             if (KnowledgeMap.FindObject(OfferInformation, ref id, ref visitState))
             {
-                NeuroNetNavMap.SetPendingSystem(id, (visitState & VisitFlags.Zone) != 0);
+                NeuroNetNavMap.SetPendingSystem(id, visitState.HasFlag(VisitState.Zone));
             }
-            InformationDialog = (NeuroNetOfferDialog?)WindowManager.CreateWindow("ScriptSequence_InfoDialog", "NN_OfferDialog", null, null);
-            InformationDialog.Open(4, OfferInformation, true, OnInformationClosed, this);
+            InformationDialog = CreateOfferDialog("ScriptSequence_InfoDialog");
+            InformationDialog.Open(OfferDialogMode.Information, OfferInformation, true, OnInformationClosed);
             if (UsesLetterbox)
             {
                 ShowLetterbox(false);
@@ -476,7 +476,7 @@ public class ScriptSequence
     {
         LoadingProgress.Refresh();
 
-        BaseCamera camera = Room.Camera;
+        BaseCamera camera = Room.RequiredCamera;
         CameraCsys.SetTransform(camera.GetTransform());
         CameraFov = camera.GetFovx();
         CameraNearPlane = camera.GetZnear();
@@ -548,9 +548,9 @@ public class ScriptSequence
         LoadingProgress.Refresh();
 
         bool leaving = false;
-        if (Location != 0)
+        if (Location != RoomId.None)
         {
-            if (Location != GameConstants.SpaceflightLocationId.Id)
+            if (Location != GameConstants.SpaceflightLocationId)
             {
                 if (LocationController.Instance.IsRoomLoaded(Location))
                 {
@@ -606,10 +606,10 @@ public class ScriptSequence
 
         if (RestoreCamera && !leaving)
         {
-            RoomCamera.SetTransform(Room.Camera, CameraCsys.GetTransform());
-            RoomCamera.SetFov(Room.Camera, CameraFov);
-            RoomCamera.SetZNear(Room.Camera, CameraNearPlane);
-            RoomCamera.SetZFar(Room.Camera, CameraFarPlane);
+            RoomCamera.SetTransform(Room.RequiredCamera, CameraCsys.GetTransform());
+            RoomCamera.SetFov(Room.RequiredCamera, CameraFov);
+            RoomCamera.SetZNear(Room.RequiredCamera, CameraNearPlane);
+            RoomCamera.SetZFar(Room.RequiredCamera, CameraFarPlane);
         }
 
         for (int scriptIndex = 0; scriptIndex < Count; scriptIndex++)
@@ -642,7 +642,7 @@ public class ScriptSequence
         {
             ShowLetterbox(true);
         }
-        Scripts[Current].Script.Finish();
+        Scripts[Current].RequiredScript.Finish();
         OfferOpen = false;
     }
 
@@ -654,38 +654,38 @@ public class ScriptSequence
 
     public void OpenOffer(bool decline)
     {
-        OfferDialog = (NeuroNetOfferDialog?)WindowManager.CreateWindow("ScriptSequence_OfferDialog", "NN_OfferDialog", null, null);
+        OfferDialog = CreateOfferDialog("ScriptSequence_OfferDialog");
 
         FormattedText text = new FormattedText();
-        int mode = 0;
-        switch (OfferType)
+        OfferDialogMode mode = OfferDialogMode.Mission;
+        switch (OfferKind)
         {
-            case 1:
-                mode = 1;
+            case BehaviorOfferKind.Bribe:
+                mode = OfferDialogMode.Bribe;
                 text.CopyFrom(OfferText);
                 break;
-            case 2:
-                mode = 2;
+            case BehaviorOfferKind.Rumor:
+                mode = OfferDialogMode.Rumor;
                 text.CopyFrom(OfferInformation);
                 break;
-            case OfferGroupMission:
-                mode = 0;
+            case BehaviorOfferKind.Mission:
+                mode = OfferDialogMode.Mission;
                 text.CopyFrom(OfferText);
                 break;
-            case 4:
-                mode = 3;
+            case BehaviorOfferKind.Information:
+                mode = OfferDialogMode.InformationOffer;
                 text.CopyFrom(OfferText);
                 break;
             default:
                 text.CopyFrom(OfferText);
-                GameLog.Warning($"Invalid offer type {OfferType}");
+                GameLog.Warning($"Invalid offer type {(int)OfferKind}");
                 break;
         }
 
-        OfferDialog.Open(mode, text, !decline, OnOfferAnswered, this);
+        OfferDialog.Open(mode, text, !decline, OnOfferAnswered);
     }
 
-    public void AddObject(SupportObject? prop, string? name)
+    public void AddObject(SupportObject prop, string? name)
     {
         Objects.Add(new SequenceObject { Object = prop, Name = name != null ? name : "" });
     }
@@ -694,8 +694,7 @@ public class ScriptSequence
     {
         foreach (SequenceObject entry in Objects)
         {
-            entry.Object?.Delete();
-            entry.Object = null;
+            entry.Object.Delete();
         }
         Objects.Clear();
     }
@@ -712,7 +711,7 @@ public class ScriptSequence
         }
     }
 
-    public void AddCharacter(SupportObject? character, string? name)
+    public void AddCharacter(SupportObject character, string? name)
     {
         Characters.Add(new SequenceObject { Object = character, Name = name != null ? name : "" });
     }
@@ -734,12 +733,12 @@ public class ScriptSequence
         return null;
     }
 
-    public int FindNext(global::System.ReadOnlySpan<int> types, int count)
+    public int FindNext(global::System.ReadOnlySpan<SequenceScriptType> types, int count)
     {
         int remaining = this.Count - Current - 1;
         for (int offset = 1; offset <= remaining; offset++)
         {
-            int type = Scripts[Current + offset].Type;
+            SequenceScriptType type = Scripts[Current + offset].Type;
             for (int typeIndex = 0; typeIndex < count; typeIndex++)
             {
                 if (type == types[typeIndex])
@@ -751,11 +750,11 @@ public class ScriptSequence
         return remaining + 1;
     }
 
-    private static int[] s_nextIndexAccepted = new int[] { SequenceScriptType.Next, SequenceScriptType.Accepted, SequenceScriptType.Information };
+    private static SequenceScriptType[] s_nextIndexAccepted = new SequenceScriptType[] { SequenceScriptType.Next, SequenceScriptType.Accepted, SequenceScriptType.Information };
 
-    private static int[] s_nextIndexDeclined = new int[] { SequenceScriptType.Next, SequenceScriptType.Declined };
+    private static SequenceScriptType[] s_nextIndexDeclined = new SequenceScriptType[] { SequenceScriptType.Next, SequenceScriptType.Declined };
 
-    private static int[] s_nextIndexGroup = new int[] { SequenceScriptType.Next, SequenceScriptType.Group };
+    private static SequenceScriptType[] s_nextIndexGroup = new SequenceScriptType[] { SequenceScriptType.Next, SequenceScriptType.Group };
 
     public int NextIndex()
     {
@@ -773,7 +772,7 @@ public class ScriptSequence
                     {
                         step = FindNext(s_nextIndexDeclined, 2);
                     }
-                    else if (GameMode.IsSinglePlayer() || OfferType != OfferGroupMission)
+                    else if (GameMode.IsSinglePlayer() || OfferKind != BehaviorOfferKind.Mission)
                     {
                         step = FindNext(s_nextIndexAccepted, 3);
                     }
@@ -823,12 +822,12 @@ public class ScriptSequence
         bool done = false;
         while (Skipping && !done)
         {
-            Scripts[Current].Script.Finish();
-            Scripts[Current].Script.Update(0);
+            Scripts[Current].RequiredScript.Finish();
+            Scripts[Current].RequiredScript.Update(0);
             done = NextScript(this);
             if (!done)
             {
-                int type = Scripts[Current].Type;
+                SequenceScriptType type = Scripts[Current].Type;
                 if (type == SequenceScriptType.Offer || type == SequenceScriptType.Information)
                 {
                     Skipping = false;
@@ -837,7 +836,7 @@ public class ScriptSequence
             }
         }
 
-        if (!done && Scripts[Current].Script.Update(milliseconds))
+        if (!done && Scripts[Current].RequiredScript.Update(milliseconds))
         {
             done = NextScript(this);
             if (!done)
@@ -857,7 +856,7 @@ public class ScriptSequence
 
     public void Restart()
     {
-        Scripts[Current].Script.Restart();
+        Scripts[Current].RequiredScript.Restart();
         Started = true;
     }
 
@@ -865,7 +864,7 @@ public class ScriptSequence
     {
         if (Started)
         {
-            Scripts[Current].Script.Advance(fraction);
+            Scripts[Current].RequiredScript.Advance(fraction);
         }
     }
 }

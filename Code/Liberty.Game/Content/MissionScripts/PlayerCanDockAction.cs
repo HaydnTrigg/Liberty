@@ -7,9 +7,9 @@ public class PlayerCanDockAction : TriggerAction
 {
     public bool CanDock;
 
-    public List<uint> Exceptions = new();
+    public List<ObjectId> Exceptions = new();
 
-    public PlayerCanDockAction(MissionBase? mission) : base(mission)
+    public PlayerCanDockAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -19,7 +19,7 @@ public class PlayerCanDockAction : TriggerAction
 
         for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
         {
-            Exceptions.Add(GameApi.GetNicknameId(ini.GetValueString(valueIndex)));
+            Exceptions.Add(ObjectId.FromNickname(ini.GetValueString(valueIndex)));
         }
     }
 
@@ -27,7 +27,7 @@ public class PlayerCanDockAction : TriggerAction
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            Mission.OwnerPlayer.SetDock(CanDock, Exceptions);
+            Mission.RequiredOwnerPlayer.SetDock(CanDock, Exceptions);
         }
     }
 }

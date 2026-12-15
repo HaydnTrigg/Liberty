@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class AmbientScriptInfo
 {
-    public uint Type;
+    public AmbientScriptType Type;
     public string? Name;
     public uint Priority;
 
@@ -20,7 +20,7 @@ public class AmbientScriptInfo
 
     public void Clear()
     {
-        Type = 0;
+        Type = AmbientScriptType.None;
         Name = null;
         Priority = 0;
     }
@@ -29,10 +29,4 @@ public class AmbientScriptInfo
     {
         HeapStrings.Free(ref Name);
     }
-
-    internal const uint Ambient = 1;
-
-    internal const uint Traffic = 2;
-
-    internal const uint Once = 3;
 }

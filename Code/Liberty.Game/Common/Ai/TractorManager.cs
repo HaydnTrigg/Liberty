@@ -2,12 +2,13 @@ namespace Liberty.Game.Common.Ai;
 
 public class TractorManager
 {
-    public TractorManager()
+    public TractorManager(PilotState pilot)
     {
+        Pilot = pilot;
         TractorId = SubObjectIds.None;
     }
 
-    public PilotState? Pilot;
+    public readonly PilotState Pilot;
     public Watcher<SpaceObject> Loot = new();
     public ushort TractorId;
 
@@ -18,14 +19,9 @@ public class TractorManager
 
     public void Delete() => Destruct();
 
-    public void Initialize(PilotState? pilot)
+    public void Initialize()
     {
-        if (pilot.Ship.Get() == null)
-        {
-            return;
-        }
-        Pilot = pilot;
-        Pilot.Ship.Get().FindEquipment(new global::System.Span<ushort>(ref TractorId), 1, EquipType.Tractor);
+        Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref TractorId), 1, EquipType.Tractor);
     }
 
     public bool TractorIn(SpaceObject? loot)
@@ -34,12 +30,12 @@ public class TractorManager
         {
             return false;
         }
-        if (Loot.Get() != null && loot.GetId() == Loot.Get().GetId())
+        if (Loot.Get() is SpaceObject current && loot.GetId() == current.GetId())
         {
             return false;
         }
         Loot.Set(loot);
-        return Pilot.Ship.Get().TractorSingle(TractorId, Loot.Get(), -1) == 0;
+        return Pilot.RequiredShip.TractorSingle(TractorId, Loot.Get(), ClientId.Local) == ObjectResult.Ok;
     }
 
     public void Stop()
@@ -49,6 +45,6 @@ public class TractorManager
             return;
         }
         Loot.Set(null);
-        Pilot.Ship.Get().ToggleItem(TractorId, false, -1);
+        Pilot.RequiredShip.ToggleItem(TractorId, false, ClientId.Local);
     }
 }

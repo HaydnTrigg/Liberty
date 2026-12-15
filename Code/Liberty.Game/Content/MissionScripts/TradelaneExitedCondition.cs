@@ -10,19 +10,19 @@ public class TradelaneExitedCondition : TriggerCondition
 
     public string OtherRing { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ShipId;
+    public ObjectId ShipId;
 
-    public uint OtherRingId;
+    public ObjectId OtherRingId;
 
-    public uint RingId;
+    public ObjectId RingId;
 
-    public TradelaneExitedCondition(MissionBase? mission) : base(mission)
+    public TradelaneExitedCondition(MissionBase mission) : base(mission)
     {
         Ship = "";
         Ring = "";
-        ShipId = 0;
-        OtherRingId = 0;
-        RingId = 0;
+        ShipId = ObjectId.None;
+        OtherRingId = ObjectId.None;
+        RingId = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)
@@ -31,13 +31,13 @@ public class TradelaneExitedCondition : TriggerCondition
         Ring = ini.GetValueString(1);
         if (!string.Equals(Ring, "ANY", StringComparison.OrdinalIgnoreCase))
         {
-            RingId = GameApi.GetNicknameId(Ring);
+            RingId = ObjectId.FromNickname(Ring);
         }
 
         if (!ini.IsValueEmpty(2))
         {
             OtherRing = ini.GetValueString(2);
-            OtherRingId = GameApi.GetNicknameId(OtherRing);
+            OtherRingId = ObjectId.FromNickname(OtherRing);
         }
     }
 
@@ -46,17 +46,15 @@ public class TradelaneExitedCondition : TriggerCondition
         ShipId = Mission.FindShipId(Ship);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not TradelaneLeaveMessage lane)
         {
             return false;
         }
 
-        TradelaneMessage lane = (TradelaneMessage)data;
-
         ShipId = Mission.FindShipId(Ship);
-        return !NicknameId.IsNull(ShipId) && lane.Ship == ShipId && TriggerCondition.Matches(lane.SecondRing, RingId) &&
+        return ShipId.IsValid && lane.Ship == ShipId && TriggerCondition.Matches(lane.SecondRing, RingId) &&
             TriggerCondition.Matches(lane.FirstRing, OtherRingId);
     }
 }

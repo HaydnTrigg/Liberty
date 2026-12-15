@@ -8,8 +8,8 @@ public class GcsStationHailEvent : GcsCommEvent
     {
     }
 
-    public override int GetEventType()
+    public override GcsEventKind GetEventType()
     {
-        return 1;
+        return GcsEventKind.StationHail;
     }
 }

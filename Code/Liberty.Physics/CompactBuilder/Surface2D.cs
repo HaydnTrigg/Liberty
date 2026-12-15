@@ -18,9 +18,9 @@ internal class Surface2D
 		OriginalSurface = surface;
 	}
 
-	public string CalculateLineRepresentation()
+	public string? CalculateLineRepresentation()
 	{
-		SurfaceTemplate surface = this.OriginalSurface;
+		SurfaceTemplate? surface = this.OriginalSurface;
 		if (surface == null)
 		{
 			return "calc_line_representation: no orig_surface specified!\n";
@@ -63,7 +63,7 @@ internal class Surface2D
 
 		if (droppedAxis == 1) projectionIsMirrored = !projectionIsMirrored;
 
-		Surface2DPoint[] pointsByNumber = new Surface2DPoint[tetras.PointCount];
+		Surface2DPoint?[] pointsByNumber = new Surface2DPoint?[tetras.PointCount];
 		int surfaceLineIndex;
 		for (surfaceLineIndex = surface.LineCount - 1; surfaceLineIndex >= 0; --surfaceLineIndex)
 		{
@@ -75,7 +75,7 @@ internal class Surface2D
 			int startPointNumber = line.PointIndices[revert];
 			int endPointNumber = line.PointIndices[1 - revert];
 
-			Surface2DPoint startPoint = pointsByNumber[startPointNumber];
+			Surface2DPoint? startPoint = pointsByNumber[startPointNumber];
 			if (startPoint == null)
 			{
 				startPoint = new Surface2DPoint(startPointNumber);
@@ -84,7 +84,7 @@ internal class Surface2D
 			startPoint.BasePoint.Set(tetras.Points[startPointNumber].BasePoint.Coordinates[planeXAxis],
 				tetras.Points[startPointNumber].BasePoint.Coordinates[planeYAxis], 0.0f);
 
-			Surface2DPoint endPoint = pointsByNumber[endPointNumber];
+			Surface2DPoint? endPoint = pointsByNumber[endPointNumber];
 			if (endPoint == null)
 			{
 				endPoint = new Surface2DPoint(endPointNumber);
@@ -97,25 +97,24 @@ internal class Surface2D
 			this.Lines.Insert(planeLine);
 		}
 
-		pointsByNumber = null;
 
 		return PhysicsLog.NoError;
 	}
 
-	public string CalculateTriangleRepresentation()
+	public string? CalculateTriangleRepresentation()
 	{
 		MinHash apexCandidates = new MinHash(16);
-		Surface2DLine baseLine;
+		Surface2DLine? baseLine;
 
-		Surface2DLine apexToStartLine = null;
-		Surface2DLine endToApexLine = null;
+		Surface2DLine? apexToStartLine = null;
+		Surface2DLine? endToApexLine = null;
 
 		int loopCounter = 0;
 		while ((baseLine = this.Lines.First) != null)
 		{
 			if (loopCounter++ > 100)
 			{
-				Surface2DLine outlineLine;
+				Surface2DLine? outlineLine;
 				for (outlineLine = this.Lines.First; outlineLine != null; outlineLine = outlineLine.Next)
 				{
 					Surface2DPoint outlinePoint = outlineLine.StartPoint;
@@ -130,16 +129,16 @@ internal class Surface2D
 			}
 			Surface2DPoint baseStart = baseLine.StartPoint;
 			Surface2DPoint baseEnd = baseLine.EndPoint;
-			Surface2DLine apexLine;
+			Surface2DLine? apexLine;
 			for (apexLine = this.Lines.First; apexLine != null; apexLine = apexLine.Next)
 			{
 				Surface2DPoint apex = apexLine.StartPoint;
 				apexCandidates.Add(apexLine, ObjectPolygonTetra.SumSquaredSideLengths(baseStart, baseEnd, apex));
 			}
 
-			for (apexLine = (Surface2DLine)apexCandidates.FindMinElement();
+			for (apexLine = (Surface2DLine?)apexCandidates.FindMinElement();
 				apexLine != null;
-				apexCandidates.RemoveMin(), apexLine = (Surface2DLine)apexCandidates.FindMinElement())
+				apexCandidates.RemoveMin(), apexLine = (Surface2DLine?)apexCandidates.FindMinElement())
 			{
 				if (apexLine == baseLine) continue;
 				if (apexLine.StartPoint == baseLine.EndPoint) continue;
@@ -156,7 +155,7 @@ internal class Surface2D
 				apexToStartLine = new Surface2DLine(apex, baseStart);
 				endToApexLine = new Surface2DLine(baseEnd, apex);
 
-				Surface2DLine crossingLine;
+				Surface2DLine? crossingLine;
 				for (crossingLine = this.Lines.First; crossingLine != null; crossingLine = crossingLine.Next)
 				{
 					if (!crossingLine.HasPoints(apex, baseStart))
@@ -182,7 +181,7 @@ internal class Surface2D
 					continue;
 				}
 
-				Surface2DLine insideLine;
+				Surface2DLine? insideLine;
 				for (insideLine = this.Lines.First; insideLine != null; insideLine = insideLine.Next)
 				{
 					Surface2DPoint insidePoint = insideLine.StartPoint;
@@ -211,8 +210,8 @@ internal class Surface2D
 
 				this.Lines.Remove(baseLine);
 
-				Surface2DLine identicalLine;
-				Surface2DLine nextIdenticalLine;
+				Surface2DLine? identicalLine;
+				Surface2DLine? nextIdenticalLine;
 				bool apexToStartRemoved = false;
 				bool endToApexRemoved = false;
 				baseLine = null;

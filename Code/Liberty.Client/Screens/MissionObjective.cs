@@ -5,7 +5,7 @@ namespace Liberty.Client.Screens;
 public class MissionObjective
 {
     public FormattedText Text = new();
-    public uint State;
+    public ObjectiveState State;
 
     protected virtual void Destruct()
     {
@@ -18,19 +18,19 @@ public class MissionObjective
     {
         for (FormattedText.Argument? formatValue = Text.Arguments; formatValue != null; formatValue = formatValue.Next)
         {
-            uint value = formatValue.Value is uint bits ? bits : 0;
+            uint value = formatValue.Number;
             switch (formatValue.Type)
             {
-                case 'B':
-                    return (ClientGameObject?)Player.GetBaseSolar(value);
-                case 'R':
-                    return ObjectDatabase.FindByReputation(value, (int)ObjectKind.Any);
+                case FormattedArgumentType.Base:
+                    return (ClientGameObject?)Player.GetBaseSolar(new BaseId(value));
+                case FormattedArgumentType.ReputationInstance:
+                    return ObjectDatabase.FindByReputation(value, ObjectKind.Any);
             }
         }
         return null;
     }
 
-    public bool GetLocation(ref Vector position, ref uint system)
+    public bool GetLocation(ref Vector position, ref SystemId system)
     {
         ClientGameObject? @object = GetObject();
         if (@object != null)
@@ -42,9 +42,9 @@ public class MissionObjective
 
         for (FormattedText.Argument? formatValue = Text.Arguments; formatValue != null; formatValue = formatValue.Next)
         {
-            if (formatValue.Type == 'N')
+            if (formatValue.Type == FormattedArgumentType.NavigationMarker)
             {
-                FormattedText.NavigationMarker marker = (FormattedText.NavigationMarker)formatValue.Value!;
+                FormattedText.NavigationMarker marker = formatValue.RequiredMarker;
                 system = marker.System;
                 position = marker.Position;
                 return true;

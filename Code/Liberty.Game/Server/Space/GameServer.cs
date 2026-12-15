@@ -36,7 +36,7 @@ public class GameServer : IServer, IChatServer
 
         LoadingProgress.Refresh();
 
-        bool result = DataConfig.Startup(startup.IniPath, null, null) == 0;
+        bool result = DataConfig.Startup(startup.IniPath, null, null);
         if (result)
         {
             ReadInitialWorld(startup.IniPath);
@@ -57,7 +57,7 @@ public class GameServer : IServer, IChatServer
             LoadingProgress.Refresh();
         }
 
-        bool started = ServerModule.Current._client.Startup((uint)startup.MaxPlayers, (uint)startup.Port);
+        bool started = ServerModule.Current.Client.Startup((uint)startup.MaxPlayers, (uint)startup.Port);
 
         LoadingProgress.Refresh();
         return result && started;
@@ -84,12 +84,14 @@ public class GameServer : IServer, IChatServer
 
     public void Update()
     {
-        ServerModule.Current._client!.DispatchMessages();
+        ServerModule.Current.Client.DispatchMessages();
     }
 
     public void ElapseTime(float seconds)
     {
-        double delta = ServerModule.Current._gameClock.ReadDeltaTime();
+        double delta = global::Liberty.Platform.FrameClock.FixedFrameSeconds > 0
+            ? seconds
+            : ServerModule.Current._gameClock.ReadDeltaTime();
         if (delta < 0.0)
         {
             delta = 0.0;
@@ -102,23 +104,23 @@ public class GameServer : IServer, IChatServer
         GameApi.UpdateTimers(seconds);
     }
 
-    public void Connect(string? address, string? password)
+    public void Connect(string address, string? password)
     {
     }
 
-    public void Disconnect(uint client)
+    public void Disconnect(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
             return;
         }
 
-        if ((ServerModule.Current.Players[client].Location & 0x3FFFFFFF) != 0)
+        if (ServerModule.Current.Players[client].Location.IsValid)
         {
             ServerModule.Current.Server.LocationInfoRequest(ServerModule.Current.Players[client].Location, client, false);
             ServerModule.Current.Server.LocationExit(ServerModule.Current.Players[client].Location, client);
         }
-        if ((ServerModule.Current.Players[client].Base & 0x3FFFFFFF) != 0)
+        if (ServerModule.Current.Players[client].Base.IsValid)
         {
             ServerModule.Current.Server.BaseInfoRequest(ServerModule.Current.Players[client].Base, client, false);
             ServerModule.Current.Server.BaseExit(ServerModule.Current.Players[client].Base, client);
@@ -127,29 +129,29 @@ public class GameServer : IServer, IChatServer
         ServerModule.Current.Players.Logout(client);
     }
 
-    public void OnConnect(uint client)
+    public void OnConnect(ClientId client)
     {
-        ServerModule.Current._client!.SendMessageOfTheDay(client, ServerModule.Current.Players.GetMessageOfTheDay());
+        ServerModule.Current.Client.SendMessageOfTheDay(client, ServerModule.Current.Players.GetMessageOfTheDay());
     }
 
-    public void Login(LoginRequest request, uint client)
+    public void Login(LoginRequest request, ClientId client)
     {
-        if (!GameMode.IsSinglePlayer() && ServerModule.Current.Players[client].Client != 0)
+        if (!GameMode.IsSinglePlayer() && ServerModule.Current.Players[client].Client != ClientId.None)
         {
             return;
         }
 
         LoginResponsePacket response = new();
         response.Result = ServerModule.Current.Players.Login(request, client);
-        if (response.Result == 3)
+        if (response.Result == LoginResponseCode.Accepted)
         {
-            Controllers.SendToAll((int)ControllerMessage.Login, client);
+            Controllers.SendToAll(new LoginMessage { Client = client });
         }
 
-        ServerModule.Current._client!.SendLoginResponse(client, response);
+        ServerModule.Current.Client.SendLoginResponse(client, response);
     }
 
-    public void RequestCharacterInfo(uint client, bool noCharacters)
+    public void RequestCharacterInfo(ClientId client, bool noCharacters)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -161,10 +163,10 @@ public class GameServer : IServer, IChatServer
         {
             ServerModule.Current.Players[client].GetCharacterList(packet);
         }
-        ServerModule.Current._client!.SendCharacterInfo(client, packet);
+        ServerModule.Current.Client.SendCharacterInfo(client, packet);
     }
 
-    public void CharacterSkipAutosave(uint client)
+    public void CharacterSkipAutosave(ClientId client)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -182,7 +184,7 @@ public class GameServer : IServer, IChatServer
         return ServerModule.Current.Players.GetServerSignature();
     }
 
-    public void CharacterSelect(in CharacterId id, uint client)
+    public void CharacterSelect(in CharacterId id, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -191,7 +193,7 @@ public class GameServer : IServer, IChatServer
         if (!ServerModule.Current.Players[client].SelectCharacter(id, client))
         {
             CharacterSelectVerifiedPacket refused = new();
-            ServerModule.Current._client!.SendCharacterSelectVerified(client, refused);
+            ServerModule.Current.Client.SendCharacterSelectVerified(client, refused);
             return;
         }
 
@@ -212,32 +214,32 @@ public class GameServer : IServer, IChatServer
 
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
         {
-            ServerModule.Current._client!.SendSetReputation(player.GetClientId(), packet);
+            ServerModule.Current.Client.SendSetReputation(player.GetClientId(), packet);
         }
 
         SystemEnterMessage selected = new();
         selected.System = ServerModule.Current.Players[client].System;
         selected.Client = client;
-        Controllers.SendToAll((int)ControllerMessage.CharacterSelected, selected);
+        Controllers.SendToAll(selected);
 
         CharacterSelectVerifiedPacket verified = new();
         verified.Vibe = (uint)packet.Vibe;
         verified.Accepted = true;
-        ServerModule.Current._client!.SendCharacterSelectVerified(client, verified);
+        ServerModule.Current.Client.SendCharacterSelectVerified(client, verified);
 
-        uint affiliation = unchecked((uint)(-1));
+        ReputationGroupId affiliation = ReputationGroupId.None;
         int vibe = ServerModule.Current.Players[client].GetReputation();
         Reputation.Vibe.GetAffiliation(vibe, ref affiliation, false);
-        ServerModule.Current._client.SendShipAffiliation(client, ServerModule.Current.Players[client].Ship, affiliation);
+        ServerModule.Current.Client.SendShipAffiliation(client, ServerModule.Current.Players[client].Ship, affiliation);
     }
 
-    public void CreateNewCharacter(NewCharacterRequest request, uint client)
+    public void CreateNewCharacter(NewCharacterRequest request, ClientId client)
     {
         bool created = ServerModule.Current.Players.CreateNewCharacter(request, client);
         RequestCharacterInfo(client, !created);
     }
 
-    public void DestroyCharacter(in CharacterId id, uint client)
+    public void DestroyCharacter(in CharacterId id, ClientId client)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -246,48 +248,48 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void SelectGameflowObject(uint @object, uint client)
+    public void SelectGameflowObject(uint @object, ClientId client)
     {
-        if ((ServerModule.Current.Players[client].Base & 0x3FFFFFFF) == 0 || Universe.GetBase(ServerModule.Current.Players[client].Base) == null)
+        if (!ServerModule.Current.Players[client].Base.IsValid || Universe.GetBase(ServerModule.Current.Players[client].Base) == null)
         {
             return;
         }
 
-        ControllerArguments arguments = new();
-        arguments.Id = @object;
+        GameflowObjectSelectedMessage arguments = new();
+        arguments.Object = @object;
         arguments.Client = client;
-        Controllers.SendToAll((int)ControllerMessage.GameflowObjectSelected, arguments);
+        Controllers.SendToAll(arguments);
     }
 
-    public void MissionResponse(uint id, uint type, bool accept, uint client)
+    public void MissionResponse(uint id, OfferResponseType type, bool accept, ClientId client)
     {
         MissionResponseMessage response = new();
         response.Id = id;
         response.Type = type;
         response.Accepted = accept;
         response.Client = client;
-        Controllers.SendToAll((int)ControllerMessage.MissionResponse, response);
+        Controllers.SendToAll(response);
     }
 
     public void RtcDone(uint scene)
     {
-        Controllers.SendToAll((int)ControllerMessage.RtcDone, scene);
+        Controllers.SendToAll(new RtcDoneMessage { Scene = scene });
     }
 
-    public void AbortMission(uint client)
+    public void AbortMission(ClientId client)
     {
-        Controllers.SendToAll((int)ControllerMessage.AbortMission, client);
+        Controllers.SendToAll(new AbortMissionMessage { Client = client });
     }
 
-    public void SaveGame(in CharacterId id, string? description, uint client)
+    public void SaveGame(in CharacterId id, string? description, ClientId client)
     {
-        if (GameMode.IsSinglePlayer() && ServerModule.Current.Players.IsLoggedIn(client) && (ServerModule.Current.Players[client].Ship & 0x3FFFFFFF) == 0)
+        if (GameMode.IsSinglePlayer() && ServerModule.Current.Players.IsLoggedIn(client) && !ServerModule.Current.Players[client].Ship.IsValid)
         {
-            ServerModule.Current.Players[client].SaveGame(id, description, 0);
+            ServerModule.Current.Players[client].SaveGame(id, description, StringId.None);
         }
     }
 
-    public void MissionSaveB(uint client, uint saveStringId)
+    public void MissionSaveB(ClientId client, StringId saveStringId)
     {
         if (GameMode.IsSinglePlayer() && ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -295,7 +297,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestDifficultyScale(float scale, uint client)
+    public void RequestDifficultyScale(float scale, ClientId client)
     {
         if (GameMode.IsSinglePlayer() && ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -318,12 +320,12 @@ public class GameServer : IServer, IChatServer
         return ServerModule.Current._startTime + ServerModule.Current._elapsedTime;
     }
 
-    public static void SaveGameTime(ISave? save)
+    public static void SaveGameTime(ISave save)
     {
-        save!.WriteHeader("Time");
+        save.WriteHeader("Time");
         save.WriteFloat("seconds", (float)GetGameTime());
         Reputation.Save(save);
-        Controllers.SendToAll((int)ControllerMessage.SaveGame, save.GetHandle());
+        Controllers.SendToAll(new SaveGameMessage { File = save.File });
     }
 
     public static void LoadGameTime(IniFileReader ini)
@@ -348,12 +350,12 @@ public class GameServer : IServer, IChatServer
         Reputation.FreeFeelings();
         Reputation.LoadFeelings(ini);
 
-        Controllers.SendToAll((int)ControllerMessage.LoadGame, ini);
+        Controllers.SendToAll(new LoadGameMessage { Ini = ini });
     }
 
     internal const string GameName = "Liberty";
 
-    internal static void ReadInitialWorld(string? iniFile)
+    internal static void ReadInitialWorld(string iniFile)
     {
         IniFileReader ini = new();
         if (!ini.Open(iniFile))
@@ -372,7 +374,7 @@ public class GameServer : IServer, IChatServer
             {
                 if (ini.IsValue("initial_world"))
                 {
-                    ServerModule.Current._initialWorld = ini.GetValueString()!;
+                    ServerModule.Current._initialWorld = ini.GetValueString();
                     found = true;
                 }
             }
@@ -381,14 +383,14 @@ public class GameServer : IServer, IChatServer
 
     internal static void LoadInitialWorld()
     {
-        string path = PlayerFiles.MakePath(global::Liberty.Files.FileSystems.DataFolder.Files!.GetFileName(), ServerModule.Current._initialWorld, null);
+        string path = PlayerFiles.MakePath(global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.GetFileName(), ServerModule.Current._initialWorld, null);
 
         IniFileReader ini = new();
         ini.Open(path);
         LoadGameTime(ini);
     }
 
-    public virtual void SubmitChat(ChatId from, uint size, byte[]? rdl, ChatId recipient, int system)
+    public virtual void SubmitChat(ChatId from, uint size, byte[]? rdl, ChatId recipient, SystemId? system)
     {
         if (recipient == ChatId.GroupControl)
         {
@@ -414,18 +416,18 @@ public class GameServer : IServer, IChatServer
             }
         }
 
-        uint client = from.Id;
+        ClientId client = from.Client;
         PlayerData? player = null;
         RenderDisplayList list = new RenderDisplayList();
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
             player = ServerModule.Current.Players[client];
-            list.Nodes.Add(new RdlEntry(new StyleNode(StylePlayerName)));
-            list.Nodes.Add(new RdlEntry(new TextNode(player.HasCharacter() ? player.GetCharacterName()! : "<unnamed>", -1)));
+            list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.PlayerName)));
+            list.Nodes.Add(new RdlEntry(new TextNode(player.HasCharacter() ? player.GetCharacterName() : "<unnamed>", -1)));
         }
         else
         {
-            list.Nodes.Add(new RdlEntry(new StyleNode(StyleConsoleName)));
+            list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.ConsoleSender)));
             list.Nodes.Add(new RdlEntry(new TextNode("CONSOLE", -1)));
         }
         list.Nodes.Add(new RdlEntry(new TextNode(": ", -1)));
@@ -484,7 +486,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void SystemSwitchOutComplete(uint ship, uint client)
+    public void SystemSwitchOutComplete(ObjectId ship, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -494,23 +496,23 @@ public class GameServer : IServer, IChatServer
         PlayerData player = ServerModule.Current.Players[client];
         ServerObject? @object = null;
         StarSystem? system = null;
-        if ((player.Base & ServerSpace.IdMask) != 0 || (player.Ship & ServerSpace.IdMask) == 0 || !ServerSpace.FindObject(ship, ref @object, ref system) ||
+        if (player.Base.IsValid || !player.Ship.IsValid || !ServerSpace.FindObject(ship, ref @object, ref system) ||
             system == null || @object.CommonSimpleObject().GetOwnerPlayer() != client)
         {
             return;
         }
 
         ServerShip jumping = (ServerShip)@object;
-        ServerObject? gate = system.Find(jumping.JumpGate, ObjectType.Gates);
-        Solar? solar = gate != null ? ObjectCast.To<Solar>(gate) : null;
+        ServerObject? gate = system.Find(jumping.JumpGate, ObjectTypeSet.Gates);
+        Solar? solar = gate?.GetCommonObject() as Solar;
         if (solar == null)
         {
             return;
         }
 
-        uint toSystem = solar.JumpSystem;
+        SystemId toSystem = solar.JumpSystem;
         IdString arrival = new();
-        arrival.Id = solar.JumpDestinationObject;
+        arrival.Id = solar.JumpDestinationObject.Value;
 
         StarSystem? destination = ServerSpace.FindStarSystem(toSystem);
         if (destination == null)
@@ -523,7 +525,7 @@ public class GameServer : IServer, IChatServer
         jumped.System = system.GetId();
         jumped.Ship = ship;
         jumped.Gate = jumping.JumpGate;
-        Controllers.SendToAll((int)ControllerMessage.ShipJumped, jumped);
+        Controllers.SendToAll(jumped);
 
         PhysicsSystem.CreateParameters parameters = new();
         system.RemoveShip(@object, parameters);
@@ -552,14 +554,14 @@ public class GameServer : IServer, IChatServer
         enter.System = destination.GetId();
         enter.Client = client;
         enter.FromSystem = system.GetId();
-        enter.Gate = arrivalObject != null ? arrivalObject.GetId() : 0;
+        enter.Gate = arrivalObject != null ? arrivalObject.GetId() : ObjectId.None;
         enter.Position = position;
-        Controllers.SendToAll((int)ControllerMessage.SystemEnter, enter);
+        Controllers.SendToAll(enter);
 
         player.Save();
     }
 
-    public void RequestCreateShip(uint client)
+    public void RequestCreateShip(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -567,35 +569,35 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.CreatedShip & ServerSpace.IdMask) != 0)
+        if (player.CreatedShip.IsValid)
         {
-            ServerModule.Current._client!.SendRequestCreateShipResponse(client, true, player.CreatedShip);
+            ServerModule.Current.Client.SendRequestCreateShipResponse(client, true, player.CreatedShip);
             return;
         }
 
-        uint id = 0;
+        ObjectId id = ObjectId.None;
         bool valid = false;
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker != null)
         {
             id = idMaker.AllocateObjectId();
-            valid = (id & ServerSpace.IdMask) != 0;
+            valid = id.IsValid;
         }
 
         player.CreatedShip = id;
-        ServerModule.Current._client!.SendRequestCreateShipResponse(client, valid, id);
+        ServerModule.Current.Client.SendRequestCreateShipResponse(client, valid, id);
     }
 
-    public void LaunchComplete(uint baseId, uint ship)
+    public void LaunchComplete(ObjectId from, ObjectId ship)
     {
         ServerObject? @object = ServerSpace.FindGameObject(ship);
         if (@object != null)
         {
-            @object.ReportLaunchComplete(baseId);
+            @object.ReportLaunchComplete(from);
         }
     }
 
-    public void JumpInComplete(uint systemId, uint ship)
+    public void JumpInComplete(SystemId systemId, ObjectId ship)
     {
         ServerObject? @object = ServerSpace.FindGameObject(ship);
         if (@object != null)
@@ -604,7 +606,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void PlayerLaunch(uint ship, uint client)
+    public void PlayerLaunch(ObjectId ship, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -612,7 +614,7 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.Ship & ServerSpace.IdMask) != 0 || (player.CreatedShip & ServerSpace.IdMask) == 0 || ship != player.CreatedShip)
+        if (player.Ship.IsValid || !player.CreatedShip.IsValid || ship != player.CreatedShip)
         {
             return;
         }
@@ -626,21 +628,21 @@ public class GameServer : IServer, IChatServer
         player.PrepareLaunch();
         system.Enter(client);
 
-        PlayerLaunchMessage launchMessage = default;
+        PlayerLaunchMessage launchMessage = new();
         launchMessage.Client = client;
-        Controllers.SendToAll((int)ControllerMessage.PlayerLaunch, launchMessage);
+        Controllers.SendToAll(launchMessage);
 
         NewShipInfo create = new();
         create.Info.ArchetypeId = player.GetShipArchetype();
         create.Info.GroupId = ServerModule.Current.Players.GetGroupId(client);
 
-        Archetype.Ship? archetype = Archetype.GetShip(create.Info.ArchetypeId);
+        Archetype.Ship archetype = Archetype.RequireShip(create.Info.ArchetypeId);
         archetype.Load();
 
         Vector mount = new Vector(0.0f, 0.0f, 0.0f);
         Hierarchy.ArchetypeHardpointPosition(archetype.EngineIndex, "HpMount", ref mount);
 
-        uint dockObject = 0;
+        ObjectId dockObject = ObjectId.None;
         int dockIndex = -1;
         ServerSpace.GetLaunchPosition(client, ref dockObject, ref dockIndex, ref create.Info.Position, ref create.Info.Orientation);
         mount = new Matrix3(create.Info.Orientation) * mount;
@@ -652,16 +654,16 @@ public class GameServer : IServer, IChatServer
         launch.DockIndex = (uint)dockIndex;
         launch.Orientation = create.Info.Orientation;
         launch.Position = create.Info.Position;
-        ServerModule.Current._client!.SendLaunch(client, launch);
+        ServerModule.Current.Client.SendLaunch(client, launch);
 
         if (!GameMode.IsSinglePlayer())
         {
-            ServerModule.Current._client!.SendShipGroup(client, ship, create.Info.GroupId);
+            ServerModule.Current.Client.SendShipGroup(client, ship, create.Info.GroupId);
 
-            uint affiliation = unchecked((uint)(-1));
+            ReputationGroupId affiliation = ReputationGroupId.None;
             int reputation = player.ReputationId;
             Reputation.Vibe.GetAffiliation(reputation, ref affiliation, false);
-            ServerModule.Current._client!.SendShipAffiliation(client, ship, affiliation);
+            ServerModule.Current.Client.SendShipAffiliation(client, ship, affiliation);
         }
 
         create.Info.Velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -680,17 +682,17 @@ public class GameServer : IServer, IChatServer
         Reputation.Vibe.GetRank(create.Info.Vibe, ref rank);
         create.Info.Rank = rank;
 
-        ServerShip? newShip = system.CreateShip(create);
+        ServerShip newShip = system.CreateShip(create);
         archetype.Release();
 
-        if (dockObject != 0)
+        if (dockObject != ObjectId.None)
         {
             newShip.SetLaunchInvulnerable();
         }
 
         if (GameMode.IsSinglePlayer())
         {
-            newShip.Link.CommonObject.BeamObject(create.Info.Position, new Matrix3(create.Info.Orientation), false);
+            newShip.CommonShip().BeamObject(create.Info.Position, new Matrix3(create.Info.Orientation), false);
         }
 
         player.Ship = create.Info.Id;
@@ -700,10 +702,10 @@ public class GameServer : IServer, IChatServer
         launched.System = system.GetId();
         launched.DockObject = dockObject;
         launched.DockIndex = dockIndex;
-        Controllers.SendToAll((int)ControllerMessage.PlayerLaunched, launched);
+        Controllers.SendToAll(launched);
     }
 
-    public void Dock(uint @base, uint client)
+    public void Dock(BaseId @base, ClientId client)
     {
         ServerObject? @object = null;
         StarSystem? system = null;
@@ -718,32 +720,33 @@ public class GameServer : IServer, IChatServer
             return;
         }
 
-        system.QueueDock(@object, null, @base, true);
+        StarSystem from = @object.RequiredSystem;
+        from.QueueDock(@object, null, @base, true);
         if (universeBase.GetSystem() == ServerModule.Current.Players[client].System)
         {
             return;
         }
 
-        system.Update(0.2f);
+        from.Update(0.2f);
         ServerModule.Current.Players[client].FlushVisits();
 
         SystemExitMessage exit = new();
-        exit.System = system.GetId();
+        exit.System = from.GetId();
         exit.Client = client;
         exit.ToSystem = universeBase.GetSystem();
-        Controllers.SendToAll((int)ControllerMessage.SystemExit, exit);
+        Controllers.SendToAll(exit);
 
         ServerModule.Current.Players[client].System = exit.ToSystem;
 
         SystemEnterMessage enter = new();
         enter.System = exit.ToSystem;
         enter.Client = client;
-        enter.FromSystem = system.GetId();
-        enter.Gate = 0;
-        Controllers.SendToAll((int)ControllerMessage.SystemEnter, enter);
+        enter.FromSystem = from.GetId();
+        enter.Gate = ObjectId.None;
+        Controllers.SendToAll(enter);
     }
 
-    public void UpdateObject(ObjectUpdateInfo update, uint client)
+    public void UpdateObject(ObjectUpdateInfo update, ClientId client)
     {
         if (GameMode.IsSinglePlayer())
         {
@@ -757,7 +760,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void MunitionCollision(MunitionCollisionInfo collision, uint client)
+    public void MunitionCollision(MunitionCollisionInfo collision, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -765,7 +768,7 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.Ship & ServerSpace.IdMask) == 0 || player.GetRelativeHealth() <= 0.0001)
+        if (!player.Ship.IsValid || player.GetRelativeHealth() <= 0.0001)
         {
             return;
         }
@@ -796,7 +799,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void MineAsteroid(uint systemId, in Vector position, uint crateId, uint lootId, uint count)
+    public void MineAsteroid(SystemId systemId, in Vector position, ArchetypeId crateId, ArchetypeId lootId, uint count)
     {
         StarSystem? system = ServerSpace.FindStarSystem(systemId);
         if (system != null)
@@ -805,7 +808,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void Hail(uint ship, uint target, uint system)
+    public void Hail(ObjectId ship, ObjectId target, SystemId system)
     {
         ServerObject? @object = null;
         StarSystem? shipSystem = null;
@@ -815,11 +818,11 @@ public class GameServer : IServer, IChatServer
             message.Ship = ship;
             message.Target = target;
             message.System = system;
-            Controllers.SendToAll((int)ControllerMessage.Hail, message);
+            Controllers.SendToAll(message);
         }
     }
 
-    public void CommComplete(uint sender, uint receiver, uint line, CommResult result)
+    public void CommComplete(ObjectId sender, ObjectId receiver, uint line, CommResult result)
     {
         CommCompleteMessage message = new();
         StarSystem? system = ServerSpace.FindObjectSystem(receiver);
@@ -835,56 +838,56 @@ public class GameServer : IServer, IChatServer
         message.Receiver = receiver;
         message.Sender = sender;
         message.Line = line;
-        message.Result = (int)result;
-        Controllers.SendToAll((int)ControllerMessage.CommComplete, message);
+        message.Result = result;
+        Controllers.SendToAll(message);
     }
 
-    public void RequestEvent(int type, uint ship, uint target, uint parameter, bool noTimeout)
+    public void RequestEvent(ShipRequest type, ObjectId ship, ObjectId target, ObjectId nextRing, bool noTimeout)
     {
         ServerObject? @object = ServerSpace.FindGameObject(ship);
         if (@object != null)
         {
-            @object.RequestEvent((uint)type, target, parameter, noTimeout, null);
+            @object.RequestEvent(type, target, nextRing, noTimeout, null);
         }
     }
 
-    public void RequestCancel(int type, uint ship, uint target, uint parameter)
+    public void RequestCancel(ShipRequest type, ObjectId ship, ObjectId target)
     {
         ServerObject? @object = ServerSpace.FindGameObject(ship);
         if (@object != null)
         {
-            @object.RequestCancel((uint)type, target, parameter);
+            @object.RequestCancel(type, target);
         }
     }
 
-    public void ActivateEquipment(uint client, ActivateEquipmentRequest request)
+    public void ActivateEquipment(ClientId client, ActivateEquipmentRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship != null)
         {
-            ship.ToggleItem(request.Id, request.Activate, (int)client);
+            ship.ToggleItem(request.Id, request.Activate, client);
         }
     }
 
-    public void ActivateCruise(uint client, ActivateCruiseRequest request)
+    public void ActivateCruise(ClientId client, ActivateCruiseRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship != null)
         {
-            ship.ToggleCruise(request.Activate, request.Disrupted, (int)client);
+            ship.ToggleCruise(request.Activate, request.Disrupted, client);
         }
     }
 
-    public void ActivateThrusters(uint client, ActivateThrustersRequest request)
+    public void ActivateThrusters(ClientId client, ActivateThrustersRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship != null)
         {
-            ship.ToggleThrusters(request.Activate, (int)client);
+            ship.ToggleThrusters(request.Activate, client);
         }
     }
 
-    public void GoTradelane(uint client, GoTradelaneRequest request)
+    public void GoTradelane(ClientId client, GoTradelaneRequest request)
     {
         if (request.Ship != ServerModule.Current.Players[client].Ship)
         {
@@ -898,7 +901,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void StopTradelane(uint client, uint ship, uint firstRing, uint secondRing)
+    public void StopTradelane(ClientId client, ObjectId ship, ObjectId firstRing, ObjectId secondRing)
     {
         if (ship != ServerModule.Current.Players[client].Ship)
         {
@@ -912,7 +915,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void TractorObjects(uint client, TractorRequest request)
+    public void TractorObjects(ClientId client, TractorRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship == null)
@@ -921,7 +924,7 @@ public class GameServer : IServer, IChatServer
         }
 
         List<SpaceObject> objects = [];
-        foreach (uint id in request.Objects)
+        foreach (ObjectId id in request.Objects)
         {
             ServerObject? target = ServerSpace.FindGameObject(id);
             if (target != null)
@@ -929,10 +932,10 @@ public class GameServer : IServer, IChatServer
                 objects.Add(target);
             }
         }
-        ship.TractorObjects(request.Tractor, objects, (int)client);
+        ship.TractorObjects(request.Tractor, objects, client);
     }
 
-    public void SetTarget(uint client, SetTargetRequest request)
+    public void SetTarget(ClientId client, SetTargetRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship == null)
@@ -942,15 +945,15 @@ public class GameServer : IServer, IChatServer
 
         if (request.Slot == SubObjectIds.None)
         {
-            ship.SetTarget(ServerSpace.FindGameObject(request.Target), request.SubObjectId, (int)client);
+            ship.SetTarget(ServerSpace.FindGameObject(request.Target), request.SubObjectId, client);
         }
         else
         {
-            ship.SetGunTarget(request.Slot, ServerSpace.FindGameObject(request.Target), request.SubObjectId, (int)client);
+            ship.SetGunTarget(request.Slot, ServerSpace.FindGameObject(request.Target), request.SubObjectId, client);
         }
     }
 
-    public void JettisonCargo(uint client, JettisonCargoRequest request)
+    public void JettisonCargo(ClientId client, JettisonCargoRequest request)
     {
         ServerObject? ship = LiveShip(request.Ship);
         if (ship != null)
@@ -960,26 +963,26 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void FireWeapon(uint client, FireWeaponRequest request)
+    public void FireWeapon(ClientId client, FireWeaponRequest request)
     {
         ServerObject? ship = LiveShip(request.Object);
         if (ship != null)
         {
             ServerModule.Current.Players[client].TerminateTrade();
-            ship.FireWeapons(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(request.HardpointIds), (uint)request.HardpointIds.Count, request.Target, (int)client);
+            ship.FireWeapons(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(request.HardpointIds), (uint)request.HardpointIds.Count, request.Target, client);
         }
     }
 
-    public void RequestUseItem(in UseItemRequest request, uint client)
+    public void RequestUseItem(in UseItemRequest request, ClientId client)
     {
         ServerObject? ship = LiveShip(request.Ship);
-        if (ship != null && ship.UseItem(request.Id, request.Count, (int)client) == 0)
+        if (ship != null && ship.UseItem(request.Id, request.Count, client) == ObjectResult.Ok)
         {
             ServerModule.Current.Players[client].TerminateTrade();
         }
     }
 
-    public void RequestInvincibility(uint ship, bool enable, InvincibilityReason reason, uint client)
+    public void RequestInvincibility(ObjectId ship, bool enable, InvincibilityReason reason, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || ServerModule.Current.Players[client].Ship != ship)
         {
@@ -987,14 +990,14 @@ public class GameServer : IServer, IChatServer
         }
 
         Invulnerability invulnerability = default;
-        invulnerability.Id = (uint)reason;
+        invulnerability.Id = reason;
         invulnerability.Invulnerable = enable;
         invulnerability.PlayerProof = enable;
         invulnerability.MaxHitPointsLoss = enable ? 0.0f : 1.0f;
 
         if (enable)
         {
-            if ((uint)reason == Invulnerability.Docking)
+            if (reason == InvincibilityReason.Docking)
             {
                 StarSystem? system = ServerSpace.FindStarSystem(ServerModule.Current.Players[client].System);
                 if (system == null)
@@ -1002,8 +1005,8 @@ public class GameServer : IServer, IChatServer
                     return;
                 }
 
-                global::System.Collections.Generic.List<SpaceObject?> docks = new();
-                system.FindDocking(docks, 0);
+                global::System.Collections.Generic.List<SpaceObject> docks = new();
+                system.FindDocking(docks, BaseId.None);
                 bool docking = false;
                 foreach (SpaceObject? dock in docks)
                 {
@@ -1018,7 +1021,7 @@ public class GameServer : IServer, IChatServer
                     return;
                 }
             }
-            else if ((uint)reason != Invulnerability.CutScene)
+            else if (reason != InvincibilityReason.CutScene)
             {
                 return;
             }
@@ -1031,10 +1034,10 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void SetManeuver(uint client, in SetManeuverRequest request)
+    public void SetManeuver(ClientId client, in SetManeuverRequest request)
     {
         ServerObject? @object = ServerSpace.FindGameObject(request.Ship);
-        EquippedObject? equippedObject = @object != null ? ObjectCast.To<EquippedObject>(@object) : null;
+        EquippedObject? equippedObject = @object?.GetCommonObject() as EquippedObject;
         if (equippedObject == null)
         {
             return;
@@ -1043,10 +1046,7 @@ public class GameServer : IServer, IChatServer
         BehaviorManager? behavior = equippedObject.GetBehaviorInterface();
         if (behavior != null)
         {
-            BehaviorEvent message = new();
-            message.Type = BehaviorMessage.Maneuver;
-            message.Data = new ManeuverEvent { Maneuver = request.Maneuver };
-            behavior.Receive(message);
+            behavior.Receive(new ManeuverEvent { Maneuver = request.Maneuver });
         }
 
         if (GameMode.IsSinglePlayer())
@@ -1055,11 +1055,11 @@ public class GameServer : IServer, IChatServer
             maneuver.Ship = request.Ship;
             maneuver.Maneuver = request.Maneuver;
             maneuver.Client = client;
-            Controllers.SendToAll((int)ControllerMessage.Maneuver, maneuver);
+            Controllers.SendToAll(maneuver);
         }
     }
 
-    public void SetWeaponGroup(uint client, string groups)
+    public void SetWeaponGroup(ClientId client, string groups)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1067,7 +1067,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void SetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits)
+    public void SetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1076,11 +1076,11 @@ public class GameServer : IServer, IChatServer
 
         foreach (VisitEntry visit in visits)
         {
-            ServerModule.Current.Players[client].SetVisit(visit.Id, visit.Flags);
+            ServerModule.Current.Players[client].SetVisit(visit.Id, visit.Visit);
         }
     }
 
-    public void RequestBestPath(uint client, BestPath request)
+    public void RequestBestPath(ClientId client, BestPath request)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || request.Waypoints.Count < 2)
         {
@@ -1094,27 +1094,26 @@ public class GameServer : IServer, IChatServer
         message.ToSystem = request.Waypoints[1].System;
         message.From = request.Waypoints[0].Position;
         message.To = request.Waypoints[1].Position;
-        Controllers.SendToAll((int)ControllerMessage.BestPath, message);
+        Controllers.SendToAll(message);
     }
 
-    public void RequestPlayerStats(uint client)
+    public void RequestPlayerStats(ClientId client)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
-            uint player = client;
-            Controllers.SendToAll((int)ControllerMessage.PlayerStats, player);
+            Controllers.SendToAll(new PlayerStatsMessage { Client = client });
         }
     }
 
-    public void PopUpDialog(uint client, uint button)
+    public void PopUpDialog(ClientId client, DialogButton button)
     {
-        PopUpDialogMessage message = default;
+        PopUpDialogMessage message = new();
         message.Client = client;
         message.Button = button;
-        Controllers.SendToAll((int)ControllerMessage.PopupDialog, message);
+        Controllers.SendToAll(message);
     }
 
-    public void RequestGroupPositions(uint client)
+    public void RequestGroupPositions(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1128,7 +1127,7 @@ public class GameServer : IServer, IChatServer
             int count = (int)group.GetMemberCount();
             for (int memberIndex = 0; memberIndex < count; memberIndex++)
             {
-                uint member = group.GetMember(memberIndex);
+                ClientId member = group.GetMember(memberIndex);
                 if (member == client)
                 {
                     continue;
@@ -1138,10 +1137,10 @@ public class GameServer : IServer, IChatServer
                 GroupPosition position = new();
                 position.System = player.System;
                 position.Reputation = player.ReputationId;
-                if (player.Ship != 0)
+                if (player.Ship != ObjectId.None)
                 {
                     StarSystem? system = ServerSpace.FindStarSystem(player.System);
-                    ServerObject? @object = system != null ? system.Find(player.Ship, ObjectType.Ships) : null;
+                    ServerObject? @object = system != null ? system.Find(player.Ship, ObjectTypeSet.Ships) : null;
                     if (@object != null)
                     {
                         position.Position = @object.GetPosition();
@@ -1155,10 +1154,10 @@ public class GameServer : IServer, IChatServer
             }
         }
 
-        ServerModule.Current._client!.SendRequestGroupPositions(client, positions);
+        ServerModule.Current.Client.SendRequestGroupPositions(client, positions);
     }
 
-    public void SetMissionLog(uint client, MissionLogData log)
+    public void SetMissionLog(ClientId client, MissionLogData log)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1166,7 +1165,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void SetInterfaceState(uint client, int state)
+    public void SetInterfaceState(ClientId client, InterfaceState state)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1174,23 +1173,23 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestRankLevel(uint client)
+    public void RequestRankLevel(ClientId client)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
-            ServerModule.Current._client!.SendRequestRankLevel(client, GameMode.IsSinglePlayer() ? ServerModule.Current.Players[client].GetRank() : -1);
+            ServerModule.Current.Client.SendRequestRankLevel(client, GameMode.IsSinglePlayer() ? ServerModule.Current.Players[client].GetRank() : -1);
         }
     }
 
-    public void ScanCargo(uint scanner, uint target)
+    public void ScanCargo(ObjectId scanner, ObjectId target)
     {
-        ScanCargoMessage message = default;
+        ScanCargoMessage message = new();
         message.Scanner = scanner;
         message.Target = target;
-        Controllers.SendToAll((int)ControllerMessage.ScanCargo, message);
+        Controllers.SendToAll(message);
     }
 
-    public void InitiateTrade(uint client, uint target)
+    public void InitiateTrade(ClientId client, ClientId target)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(target) || ServerModule.Current.Players[target].TradePartner != client || client == target)
         {
@@ -1205,7 +1204,7 @@ public class GameServer : IServer, IChatServer
 
         if (ServerModule.Current.Players[target].TradeOffer != null)
         {
-            ServerModule.Current._client!.PlayerTerminateTrade(client, TradeResult.Busy);
+            ServerModule.Current.Client.PlayerTerminateTrade(client, TradeResult.Busy);
             return;
         }
 
@@ -1219,11 +1218,11 @@ public class GameServer : IServer, IChatServer
         ServerModule.Current.Players[target].TradeOffer = other;
 
         StopTradeRequest(target);
-        ServerModule.Current._client!.PlayerInitiateTrade(client, ServerModule.Current.Players[target].Ship);
-        ServerModule.Current._client!.PlayerInitiateTrade(target, ServerModule.Current.Players[client].Ship);
+        ServerModule.Current.Client.PlayerInitiateTrade(client, ServerModule.Current.Players[target].Ship);
+        ServerModule.Current.Client.PlayerInitiateTrade(target, ServerModule.Current.Players[client].Ship);
     }
 
-    public void TerminateTrade(uint client, TradeResult result)
+    public void TerminateTrade(ClientId client, TradeResult result)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1235,20 +1234,20 @@ public class GameServer : IServer, IChatServer
         {
             ServerModule.Current.Players[client].TradeOffer = null;
 
-            uint partner = offer.GetTargetPlayerId();
-            PlayerTradeOffer? other = partner != 0 ? offer.GetTargetOffer() : null;
+            ClientId partner = offer.GetTargetPlayerId();
+            PlayerTradeOffer? other = partner != ClientId.None ? offer.GetTargetOffer() : null;
             if (other != null)
             {
                 ServerModule.Current.Players[partner].TradeOffer = null;
                 other.Delete();
-                ServerModule.Current._client!.PlayerTerminateTrade(partner, result);
+                ServerModule.Current.Client.PlayerTerminateTrade(partner, result);
             }
             offer.Delete();
         }
-        ServerModule.Current._client!.PlayerTerminateTrade(client, result);
+        ServerModule.Current.Client.PlayerTerminateTrade(client, result);
     }
 
-    public void AcceptTrade(uint client, bool accept)
+    public void AcceptTrade(ClientId client, bool accept)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1265,9 +1264,9 @@ public class GameServer : IServer, IChatServer
 
         PlayerData player = ServerModule.Current.Players[client];
         PlayerData partner = ServerModule.Current.Players[offer.GetTargetPlayerId()];
-        ServerModule.Current._client!.PlayerAcceptTrade(offer.GetTargetPlayerId(), player.Ship, accept);
+        ServerModule.Current.Client.PlayerAcceptTrade(offer.GetTargetPlayerId(), player.Ship, accept);
 
-        PlayerTradeOffer? other = partner.TradeOffer;
+        PlayerTradeOffer other = partner.TradeOffer ?? throw new global::System.InvalidOperationException("The player is not trading.");
         if (!other.GetAccepted() || !offer.GetAccepted())
         {
             return;
@@ -1282,8 +1281,6 @@ public class GameServer : IServer, IChatServer
 
         ServerObject? ship = ServerSpace.FindGameObject(player.Ship);
         ServerObject? partnerShip = ServerSpace.FindGameObject(partner.Ship);
-        Ship? commonShip = ObjectCast.To<Ship>(ship);
-        Ship? partnerCommonShip = ObjectCast.To<Ship>(partnerShip);
 
         if (!HasOffered(player, offer) || !HasOffered(partner, other))
         {
@@ -1293,9 +1290,9 @@ public class GameServer : IServer, IChatServer
 
         int offered = FloatToInt(offer.GetEquipment().GetCargoSpaceOccupied());
         int received = FloatToInt(other.GetEquipment().GetCargoSpaceOccupied());
-        int capacity = FloatToInt(Archetype.GetShip(player.GetShipArchetype()).HoldSize);
+        int capacity = FloatToInt(Archetype.RequireShip(player.GetShipArchetype()).HoldSize);
         int playerSpace = FloatToInt(capacity - player.GetEquipmentDescriptionList().GetCargoSpaceOccupied()) - received + offered;
-        int partnerCapacity = FloatToInt(Archetype.GetShip(partner.GetShipArchetype()).HoldSize);
+        int partnerCapacity = FloatToInt(Archetype.RequireShip(partner.GetShipArchetype()).HoldSize);
         int partnerSpace = FloatToInt(partnerCapacity - partner.GetEquipmentDescriptionList().GetCargoSpaceOccupied()) - offered +
             received;
         if (playerSpace < 0 || partnerSpace < 0)
@@ -1309,16 +1306,18 @@ public class GameServer : IServer, IChatServer
         HandOver(player, partner, offer);
         HandOver(partner, player, other);
 
-        commonShip.SyncCargo(player.GetEquipmentDescriptionList());
-        partnerCommonShip.SyncCargo(partner.GetEquipmentDescriptionList());
+        ServerShip playerShip = RequireShip(ship);
+        ServerShip otherShip = RequireShip(partnerShip);
+        playerShip.CommonShip().SyncCargo(player.GetEquipmentDescriptionList());
+        otherShip.CommonShip().SyncCargo(partner.GetEquipmentDescriptionList());
 
-        StarSystem? system = ServerSpace.FindObjectSystem(commonShip.GetId());
-        system.SendCargo(ship);
-        system.SendCargo(partnerShip);
+        StarSystem system = playerShip.RequiredSystem;
+        system.SendCargo(playerShip);
+        system.SendCargo(otherShip);
         TerminateTrade(client, TradeResult.Done);
     }
 
-    public void SetTradeMoney(uint client, uint money)
+    public void SetTradeMoney(ClientId client, uint money)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1332,17 +1331,17 @@ public class GameServer : IServer, IChatServer
             return;
         }
 
-        if (offer.GetTargetOffer() != null)
+        if (offer.GetTargetOffer() is { } targetOffer)
         {
-            offer.GetTargetOffer().SetAccepted(false);
+            targetOffer.SetAccepted(false);
         }
         offer.SetMoneyOffered(money);
         offer.SetAccepted(false);
-        ServerModule.Current._client!.PlayerSetTradeMoney(client, ServerModule.Current.Players[client].Ship, money);
-        ServerModule.Current._client!.PlayerSetTradeMoney(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, money);
+        ServerModule.Current.Client.PlayerSetTradeMoney(client, ServerModule.Current.Players[client].Ship, money);
+        ServerModule.Current.Client.PlayerSetTradeMoney(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, money);
     }
 
-    public void AddTradeEquipment(uint client, EquipmentItem item)
+    public void AddTradeEquipment(ClientId client, EquipmentItem item)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1356,17 +1355,17 @@ public class GameServer : IServer, IChatServer
             return;
         }
 
-        if (offer.GetTargetOffer() != null)
+        if (offer.GetTargetOffer() is { } targetOffer)
         {
-            offer.GetTargetOffer().SetAccepted(false);
+            targetOffer.SetAccepted(false);
         }
         offer.Equipment.AddEquipmentItem(item, GoodList.IsCombinable(item.GetArchetypeId()));
         offer.SetAccepted(false);
-        ServerModule.Current._client!.PlayerAddTradeEquipment(client, ServerModule.Current.Players[client].Ship, item);
-        ServerModule.Current._client!.PlayerAddTradeEquipment(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, item);
+        ServerModule.Current.Client.PlayerAddTradeEquipment(client, ServerModule.Current.Players[client].Ship, item);
+        ServerModule.Current.Client.PlayerAddTradeEquipment(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, item);
     }
 
-    public void RemoveTradeEquipment(uint client, EquipmentItem item)
+    public void RemoveTradeEquipment(ClientId client, EquipmentItem item)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1380,9 +1379,9 @@ public class GameServer : IServer, IChatServer
             return;
         }
 
-        if (offer.GetTargetOffer() != null)
+        if (offer.GetTargetOffer() is { } targetOffer)
         {
-            offer.GetTargetOffer().SetAccepted(false);
+            targetOffer.SetAccepted(false);
         }
 
         EquipmentItem? cargo = offer.Equipment.FindMatchingCargo(item.GetArchetypeId(), item.GetCount(), item.GetStatus());
@@ -1391,11 +1390,11 @@ public class GameServer : IServer, IChatServer
             offer.Equipment.RemoveEquipmentItem(cargo.GetId(), item.GetCount());
         }
         offer.SetAccepted(false);
-        ServerModule.Current._client!.PlayerRemoveTradeEquipment(client, ServerModule.Current.Players[client].Ship, item);
-        ServerModule.Current._client!.PlayerRemoveTradeEquipment(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, item);
+        ServerModule.Current.Client.PlayerRemoveTradeEquipment(client, ServerModule.Current.Players[client].Ship, item);
+        ServerModule.Current.Client.PlayerRemoveTradeEquipment(offer.GetTargetPlayerId(), ServerModule.Current.Players[client].Ship, item);
     }
 
-    public void RequestTrade(uint client, uint target)
+    public void RequestTrade(ClientId client, ClientId target)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || !ServerModule.Current.Players.IsLoggedIn(target) || ServerModule.Current.Players[client].TradeOffer != null)
         {
@@ -1412,22 +1411,27 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void StopTradeRequest(uint client)
+    public void StopTradeRequest(ClientId client)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
-            ServerModule.Current._client!.PlayerTerminateTrade(client, TradeResult.Stopped);
+            ServerModule.Current.Client.PlayerTerminateTrade(client, TradeResult.Stopped);
             ServerModule.Current.Players[client].StopTradeRequest(true);
         }
     }
 
-    internal static ServerObject? LiveShip(uint id)
+    private static ServerShip RequireShip(ServerObject? @object)
+    {
+        return (ServerShip)(@object ?? throw new global::System.InvalidOperationException("A trading player has no ship."));
+    }
+
+    internal static ServerObject? LiveShip(ObjectId id)
     {
         ServerObject? @object = ServerSpace.FindGameObject(id);
         return @object != null && !@object.IsDead() ? @object : null;
     }
 
-    internal static bool HasOffered(PlayerData player, PlayerTradeOffer? offer)
+    internal static bool HasOffered(PlayerData player, PlayerTradeOffer offer)
     {
         EquipmentItemList items = player.GetEquipmentDescriptionList().Clone();
         foreach (EquipmentItem item in offer.GetEquipment().Equip)
@@ -1442,7 +1446,7 @@ public class GameServer : IServer, IChatServer
         return true;
     }
 
-    internal static void HandOver(PlayerData from, PlayerData receiver, PlayerTradeOffer? offer)
+    internal static void HandOver(PlayerData from, PlayerData receiver, PlayerTradeOffer offer)
     {
         foreach (EquipmentItem item in offer.GetEquipment().Equip)
         {
@@ -1451,7 +1455,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestShipArchetype(uint archetypeId, uint client)
+    public void RequestShipArchetype(ArchetypeId archetypeId, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1459,7 +1463,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestHullStatus(float status, uint client)
+    public void RequestHullStatus(float status, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || !MayOutfit(client))
         {
@@ -1467,13 +1471,13 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.Base & 0x3FFFFFFF) != 0)
+        if (player.Base.IsValid)
         {
             player.SetHullStatus(status < 0.0f ? 0.0f : status, true);
         }
     }
 
-    public void RequestCollisionGroups(List<CollisionGroupState> groups, uint client)
+    public void RequestCollisionGroups(List<CollisionGroupState> groups, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1481,7 +1485,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestEquipment(EquipmentItemList equipment, uint client)
+    public void RequestEquipment(EquipmentItemList equipment, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1489,15 +1493,15 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestAddItem(uint goodId, string? hardpoint, int count, float status, bool mounted, uint client)
+    public void RequestAddItem(ArchetypeId archetypeId, string? hardpoint, int count, float status, bool mounted, ClientId client)
     {
         if (MayOutfit(client))
         {
-            ServerModule.Current.Players[client].AddItem(goodId, new CacheString(hardpoint), count, status, mounted, false, true);
+            ServerModule.Current.Players[client].AddItem(archetypeId, new CacheString(hardpoint), count, status, mounted, false, true);
         }
     }
 
-    public void RequestRemoveItem(ushort slotId, int count, uint client)
+    public void RequestRemoveItem(ushort slotId, int count, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1505,7 +1509,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestModifyItem(ushort slotId, string? hardpoint, int count, float status, bool mounted, uint client)
+    public void RequestModifyItem(ushort slotId, string? hardpoint, int count, float status, bool mounted, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1513,7 +1517,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestSetCash(int cash, uint client)
+    public void RequestSetCash(int cash, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1521,7 +1525,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void RequestChangeCash(int delta, uint client)
+    public void RequestChangeCash(int delta, ClientId client)
     {
         if (MayOutfit(client))
         {
@@ -1529,7 +1533,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void BaseEnter(uint baseId, uint client)
+    public void BaseEnter(BaseId baseId, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1537,7 +1541,7 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.EnteredBase & 0x3FFFFFFF) != 0)
+        if (player.EnteredBase.IsValid)
         {
             return;
         }
@@ -1548,14 +1552,14 @@ public class GameServer : IServer, IChatServer
             return;
         }
 
-        uint lastBase = player.LaunchBase;
-        if (lastBase != 0 && baseId != 0 && lastBase != baseId)
+        BaseId lastBase = player.LaunchBase;
+        if (lastBase != BaseId.None && baseId != BaseId.None && lastBase != baseId)
         {
-            uint lastSystem = player.System;
-            uint system = @base.GetSystem();
+            SystemId lastSystem = player.System;
+            SystemId system = @base.GetSystem();
 
             SystemExitMessage exit = new() { System = lastSystem, ToSystem = system, Client = client };
-            Controllers.SendToAll((int)ControllerMessage.SystemExit, exit);
+            Controllers.SendToAll(exit);
 
             player.System = system;
 
@@ -1563,14 +1567,14 @@ public class GameServer : IServer, IChatServer
             enter.System = system;
             enter.FromSystem = lastSystem;
             enter.Client = client;
-            Controllers.SendToAll((int)ControllerMessage.SystemEnter, enter);
+            Controllers.SendToAll(enter);
         }
 
         player.Base = baseId;
         player.LastBase = baseId;
         player.EnteredBase = baseId;
         BaseDatabase.Get().EnterBase(baseId);
-        SendPlaceMessage(ControllerMessage.BaseEnter, baseId, client);
+        Controllers.SendToAll(new BaseEnterMessage { Base = baseId, Client = client });
 
         if (!GameMode.IsSinglePlayer())
         {
@@ -1579,7 +1583,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void BaseExit(uint baseId, uint client)
+    public void BaseExit(BaseId baseId, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1587,28 +1591,28 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        uint @base = player.EnteredBase;
-        if ((@base & 0x3FFFFFFF) == 0 || baseId != @base)
+        BaseId @base = player.EnteredBase;
+        if (!@base.IsValid || baseId != @base)
         {
             player.SendNullPacket();
             return;
         }
 
-        if ((player.Location & 0x3FFFFFFF) != 0)
+        if (player.Location.IsValid)
         {
             ServerModule.Current.Server.LocationInfoRequest(player.Location, client, false);
             ServerModule.Current.Server.LocationExit(player.Location, client);
         }
 
-        SendPlaceMessage(ControllerMessage.BaseExit, baseId, client);
+        Controllers.SendToAll(new BaseExitMessage { Base = baseId, Client = client });
         BaseDatabase.Get().ExitBase(baseId);
         player.Save();
         player.LaunchBase = player.Base;
-        player.Base = 0;
-        player.EnteredBase = 0;
+        player.Base = BaseId.None;
+        player.EnteredBase = BaseId.None;
     }
 
-    public void LocationEnter(uint locationId, uint client)
+    public void LocationEnter(RoomId locationId, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1616,7 +1620,7 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.Location & 0x3FFFFFFF) != 0 || (player.Base & 0x3FFFFFFF) == 0)
+        if (player.Location.IsValid || !player.Base.IsValid)
         {
             return;
         }
@@ -1625,11 +1629,11 @@ public class GameServer : IServer, IChatServer
         {
             player.Location = locationId;
             BaseDatabase.Get().EnterLocation(client, locationId);
-            SendPlaceMessage(ControllerMessage.LocationEnter, locationId, client);
+            Controllers.SendToAll(new LocationEnterMessage { Location = locationId, Client = client });
         }
     }
 
-    public void LocationExit(uint locationId, uint client)
+    public void LocationExit(RoomId locationId, ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -1637,18 +1641,18 @@ public class GameServer : IServer, IChatServer
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((player.Base & 0x3FFFFFFF) == 0 || (player.Location & 0x3FFFFFFF) == 0 || player.Location != locationId)
+        if (!player.Base.IsValid || !player.Location.IsValid || player.Location != locationId)
         {
             player.SendNullPacket();
             return;
         }
 
-        SendPlaceMessage(ControllerMessage.LocationExit, locationId, client);
+        Controllers.SendToAll(new LocationExitMessage { Location = locationId, Client = client });
         BaseDatabase.Get().ExitLocation(client, locationId);
-        player.Location = 0;
+        player.Location = RoomId.None;
     }
 
-    public void BaseInfoRequest(uint baseId, uint client, bool enter)
+    public void BaseInfoRequest(BaseId baseId, ClientId client, bool enter)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client) && (!enter || baseId == ServerModule.Current.Players[client].Base))
         {
@@ -1656,7 +1660,7 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    public void LocationInfoRequest(uint locationId, uint client, bool enter)
+    public void LocationInfoRequest(RoomId locationId, ClientId client, bool enter)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client) && (!enter || locationId == ServerModule.Current.Players[client].Location))
         {
@@ -1664,14 +1668,8 @@ public class GameServer : IServer, IChatServer
         }
     }
 
-    internal static void SendPlaceMessage(ControllerMessage message, uint place, uint client)
+    internal static bool MayOutfit(ClientId client)
     {
-        ControllerArguments data = new() { Id = place, Client = client };
-        Controllers.SendToAll((int)message, data);
-    }
-
-    internal static bool MayOutfit(uint client)
-    {
-        return GameMode.IsSinglePlayer() || ServerModule.Current.Players[client].EnteredBase != 0;
+        return GameMode.IsSinglePlayer() || ServerModule.Current.Players[client].EnteredBase != BaseId.None;
     }
 }

@@ -36,6 +36,8 @@ internal sealed class MovieReader : IDisposable
         _thread.SetApartmentState(ApartmentState.MTA);
     }
 
+    private PcmStream Sound => _sound ?? throw new InvalidOperationException("The movie's sound is not decoded.");
+
     public int Width { get; private set; }
 
     public int Height { get; private set; }
@@ -182,22 +184,22 @@ internal sealed class MovieReader : IDisposable
     {
         int result = MediaFoundation.CreateAttributes(1, out Attributes? created);
         using Attributes? attributes = created;
-        if (result < 0)
+        if (result < 0 || attributes == null)
         {
             _failure = $"no attributes (0x{result:X8})";
             return null;
         }
-        attributes!.SetUInt32(MediaFoundation.EnableVideoProcessing, 1);
+        attributes.SetUInt32(MediaFoundation.EnableVideoProcessing, 1);
 
         result = MediaFoundation.CreateSourceReaderFromUrl(_path, attributes, out SourceReader? reader);
-        if (result < 0)
+        if (result < 0 || reader == null)
         {
             reader?.Dispose();
             _failure = $"it cannot be opened (0x{result:X8})";
             return null;
         }
 
-        reader!.SetStreamSelection(MediaFoundation.AllStreams, false);
+        reader.SetStreamSelection(MediaFoundation.AllStreams, false);
         result = reader.SetStreamSelection(MediaFoundation.FirstVideoStream, true);
         if (result >= 0)
         {
@@ -226,15 +228,15 @@ internal sealed class MovieReader : IDisposable
     {
         int result = MediaFoundation.CreateMediaType(out Attributes? created);
         using Attributes? type = created;
-        if (result < 0)
+        if (result < 0 || type == null)
         {
             return result;
         }
-        type!.SetGuid(MediaFoundation.MajorType, majorType);
+        type.SetGuid(MediaFoundation.MajorType, majorType);
         type.SetGuid(MediaFoundation.Subtype, subtype);
         if (majorType == MediaFoundation.AudioMediaType)
         {
-            type.SetUInt32(MediaFoundation.AudioBitsPerSample, 16);
+            type.SetUInt32(MediaFoundation.AudioBitsPerSample, SourcePcm.SampleBits);
         }
         return reader.SetCurrentMediaType(stream, type);
     }
@@ -243,11 +245,11 @@ internal sealed class MovieReader : IDisposable
     {
         int result = reader.GetCurrentMediaType(MediaFoundation.FirstVideoStream, out Attributes? current);
         using Attributes? type = current;
-        if (result < 0)
+        if (result < 0 || type == null)
         {
             return false;
         }
-        if (type!.GetUInt64(MediaFoundation.FrameSize, out ulong size) < 0)
+        if (type.GetUInt64(MediaFoundation.FrameSize, out ulong size) < 0)
         {
             return false;
         }
@@ -255,9 +257,9 @@ internal sealed class MovieReader : IDisposable
         int height = (int)(uint)size;
         if (type.GetUInt32(MediaFoundation.DefaultStride, out uint stride) < 0)
         {
-            stride = (uint)width * 4;
+            stride = (uint)width * MovieFrame.BytesPerPixel;
         }
-        if (width <= 0 || height <= 0 || Math.Abs((int)stride) < width * 4)
+        if (width <= 0 || height <= 0 || Math.Abs((int)stride) < width * MovieFrame.BytesPerPixel)
         {
             return false;
         }
@@ -279,14 +281,14 @@ internal sealed class MovieReader : IDisposable
     {
         int result = reader.GetCurrentMediaType(MediaFoundation.FirstAudioStream, out Attributes? current);
         using Attributes? type = current;
-        if (result < 0)
+        if (result < 0 || type == null)
         {
             return;
         }
-        if (type!.GetUInt32(MediaFoundation.AudioChannels, out uint channels) >= 0 &&
+        if (type.GetUInt32(MediaFoundation.AudioChannels, out uint channels) >= 0 &&
             type.GetUInt32(MediaFoundation.AudioSamplesPerSecond, out uint rate) >= 0 &&
             type.GetUInt32(MediaFoundation.AudioBitsPerSample, out uint bits) >= 0 &&
-            channels is 1 or 2 && bits == 16 && rate > 0)
+            channels is 1 or SourcePcm.MaxChannels && bits == SourcePcm.SampleBits && rate > 0)
         {
             AudioChannels = (int)channels;
             AudioRate = (int)rate;
@@ -322,7 +324,7 @@ internal sealed class MovieReader : IDisposable
                 return;
             }
 
-            double seconds = time / 1e7;
+            double seconds = time / (double)TimeSpan.TicksPerSecond;
             if (video)
             {
                 videoTime = seconds;
@@ -356,7 +358,7 @@ internal sealed class MovieReader : IDisposable
         {
             while (!_stopping)
             {
-                if (video ? _free.Count > 0 || _framesMade < FramePoolSize : _sound!.Queued < s_soundDecodedAhead)
+                if (video ? _free.Count > 0 || _framesMade < FramePoolSize : Sound.Queued < s_soundDecodedAhead)
                 {
                     return true;
                 }
@@ -369,12 +371,12 @@ internal sealed class MovieReader : IDisposable
 
     private void AddFrame(Sample sample, double time)
     {
-        if (sample.ConvertToContiguousBuffer(out MediaBuffer? converted) < 0)
+        if (sample.ConvertToContiguousBuffer(out MediaBuffer? converted) < 0 || converted == null)
         {
             converted?.Dispose();
             return;
         }
-        using MediaBuffer buffer = converted!;
+        using MediaBuffer buffer = converted;
         buffer.Read(pixels => CopyFrame(pixels, time));
     }
 
@@ -417,13 +419,13 @@ internal sealed class MovieReader : IDisposable
 
     private void AddSound(Sample sample)
     {
-        if (sample.ConvertToContiguousBuffer(out MediaBuffer? converted) < 0)
+        if (sample.ConvertToContiguousBuffer(out MediaBuffer? converted) < 0 || converted == null)
         {
             converted?.Dispose();
             return;
         }
-        using MediaBuffer buffer = converted!;
+        using MediaBuffer buffer = converted;
         int frameBytes = AudioChannels * sizeof(short);
-        buffer.Read(bytes => _sound!.Write(MemoryMarshal.Cast<byte, short>(bytes[..(bytes.Length - bytes.Length % frameBytes)])));
+        buffer.Read(bytes => Sound.Write(MemoryMarshal.Cast<byte, short>(bytes[..(bytes.Length - bytes.Length % frameBytes)])));
     }
 }

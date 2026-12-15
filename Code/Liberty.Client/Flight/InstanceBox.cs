@@ -14,7 +14,7 @@ public class InstanceBox
     public float GetInstanceSphere(int instance, ref Vector center)
     {
         float radius = 0.0f;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, out radius, out center);
         center = EngineHost.Engine.GetTransform(instance).RotateTranslate(center);
         return radius;
     }
@@ -45,7 +45,7 @@ public class InstanceBox
     public void AddChildren(int parent, in Transform frame, bool shields)
     {
         int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        while ((child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child)) != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        while ((child = EngineHost.Engine.GetInstanceChildNext(parent, child, recurse: false)) != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             if (!shields && IsShieldPart(child))
             {
@@ -90,7 +90,7 @@ public class InstanceBox
 
     public bool IsShieldPart(int instance)
     {
-        GameObject? @object = (GameObject?)EngineHost.Engine.GetUserObject(instance);
-        return @object!.IsShieldPart(@object.InstanceToPart(instance));
+        GameObject @object = Hierarchy.RequireObject(instance);
+        return @object.IsShieldPart(@object.InstanceToPart(instance));
     }
 }

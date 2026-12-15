@@ -8,8 +8,8 @@ public class AmbientScriptProperties
     }
 
     public uint Id = 0xFFFFFFFF;
-    public uint Room = 0;
-    public uint Type = 0;
+    public RoomId Room;
+    public AmbientScriptType Type = AmbientScriptType.None;
     public bool Loop = true;
     public string Name = "";
 

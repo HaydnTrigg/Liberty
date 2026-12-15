@@ -20,8 +20,8 @@ public static class MissionDifficulty
             {
                 if (ini.IsValue("rank_diff"))
                 {
-                    int state = 0;
-                    NamedValue.Find(StoryStates.Names, 43, ini.GetValueString(0), ref state);
+                    StoryState state = StoryState.Base0Rank;
+                    StoryStates.Find(ini.GetValueString(0), ref state);
                     ContentModule.Current._rankDifficulties.Add(new RankDifficulty(state, Difficulty.Clamp(ini.GetValueFloat(1))));
                 }
             }
@@ -35,7 +35,7 @@ public static class MissionDifficulty
         ContentModule.Current._rankDifficulties.Clear();
     }
 
-    public static float ForPlayer(ContentPlayer? player, float low, float high)
+    public static float ForPlayer(ContentPlayer player, float low, float high)
     {
         if (!GameApi.SinglePlayer())
         {
@@ -49,7 +49,7 @@ public static class MissionDifficulty
         }
 
         double spread = global::System.Math.Pow(DifficultyStep, (double)DifficultyRange);
-        float rankDifficulty = FindRankDifficulty(player!.StoryState);
+        float rankDifficulty = FindRankDifficulty(player.StoryState);
         float lowest = Difficulty.Clamp((float)(rankDifficulty / spread));
         float highest = Difficulty.Clamp((float)(rankDifficulty * spread));
 
@@ -75,9 +75,9 @@ public static class MissionDifficulty
         return (float)(highest - RandomCurve() * (highest - lowest));
     }
 
-    public static int CompareToPlayer(ContentPlayer? player, float difficulty)
+    public static int CompareToPlayer(ContentPlayer player, float difficulty)
     {
-        float own = FindRankDifficulty(player!.StoryState);
+        float own = FindRankDifficulty(player.StoryState);
 
         if (own / DifficultyFactor > difficulty)
         {
@@ -102,7 +102,7 @@ public static class MissionDifficulty
         return global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0));
     }
 
-    internal static float FindRankDifficulty(int state)
+    internal static float FindRankDifficulty(StoryState state)
     {
         List<RankDifficulty> rankDifficulties = ContentModule.Current._rankDifficulties;
         if (rankDifficulties.Count == 0)

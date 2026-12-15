@@ -1,7 +1,11 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class GdiTextContext : TextRenderContext
 {
+    private const int FontStyleCount = 8;
+
     public class BitmapImage : TextRenderContext.Image
     {
         public nint DeviceContext;
@@ -88,7 +92,7 @@ public class GdiTextContext : TextRenderContext
             Logfont.lfClipPrecision = DefaultClipPrecision;
             Logfont.lfQuality = AntialiasedQuality;
             Logfont.lfPitchAndFamily = DefaultPitch | AnyFontFamily;
-            Logfont.LfFaceName = description.Name!;
+            Logfont.LfFaceName = description.Name ?? throw new InvalidOperationException("The font has no face name.");
             Logfont.lfItalic = (byte)(description.Italic ? 1 : 0);
             Logfont.lfUnderline = (byte)(description.Underline ? 1 : 0);
             Logfont.lfStrikeOut = 0;
@@ -167,9 +171,9 @@ public class GdiTextContext : TextRenderContext
 
     public static void SetFont(int index, TextRenderContext.FontDescription description, float scale)
     {
-        for (int styleIndex = 0; styleIndex < 8; styleIndex++)
+        for (int styleIndex = 0; styleIndex < FontStyleCount; styleIndex++)
         {
-            GdiFont font = s_fonts[index * 8 + styleIndex];
+            GdiFont font = s_fonts[index * FontStyleCount + styleIndex];
             FontDescription style = s_fontStyles[styleIndex].Clone();
             style.Name = description.Name;
             style.Height = description.Height;
@@ -198,9 +202,9 @@ public class GdiTextContext : TextRenderContext
 
     public static void ReleaseFont(int index)
     {
-        for (int styleIndex = 0; styleIndex < 8; styleIndex++)
+        for (int styleIndex = 0; styleIndex < FontStyleCount; styleIndex++)
         {
-            GdiFont font = s_fonts[index * 8 + styleIndex];
+            GdiFont font = s_fonts[index * FontStyleCount + styleIndex];
             if (font.Font != 0)
             {
                 global::Liberty.Platform.Interop.Gdi.DeleteObject(font.Font);
@@ -209,9 +213,9 @@ public class GdiTextContext : TextRenderContext
         }
     }
 
-    public static void SetImageRoot(string? path)
+    public static void SetImageRoot(string path)
     {
-        BitmapImage.ImageRoot = path!;
+        BitmapImage.ImageRoot = path;
         if (BitmapImage.ImageRoot.Length == 0 || BitmapImage.ImageRoot[BitmapImage.ImageRoot.Length - 1] != '\\')
         {
             BitmapImage.ImageRoot += '\\';
@@ -333,15 +337,15 @@ public class GdiTextContext : TextRenderContext
         }
     }
 
-    public override void ExecuteImage(TextRenderContext.Image? image, bool render)
+    public override void ExecuteImage(TextRenderContext.Image image, bool render)
     {
         if (render)
         {
-            global::Liberty.Platform.Interop.Gdi.StretchBlt(_deviceContext, OriginX + PositionX, OriginY + PositionY, FloatToInt(RichTextLayout.s_imageScale * image!.Width),
+            global::Liberty.Platform.Interop.Gdi.StretchBlt(_deviceContext, OriginX + PositionX, OriginY + PositionY, FloatToInt(RichTextLayout.s_imageScale * image.Width),
                 FloatToInt(RichTextLayout.s_imageScale * image.Height), ((BitmapImage)image).DeviceContext, 0, 0,
                 FloatToInt(image.Width), FloatToInt(image.Height), SourceCopy);
         }
-        PositionX = FloatToInt(PositionX + RichTextLayout.s_imageScale * image!.Width);
+        PositionX = FloatToInt(PositionX + RichTextLayout.s_imageScale * image.Width);
     }
 
     public override void SetClipRectangle(in global::Liberty.Platform.Interop.Rect rectangle)

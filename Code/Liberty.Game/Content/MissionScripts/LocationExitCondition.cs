@@ -2,23 +2,23 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class LocationExitCondition : TriggerCondition
 {
-    public LocationExitCondition(MissionBase? mission) : base(mission)
+    public LocationExitCondition(MissionBase mission) : base(mission)
     {
-        Location = 0;
-        Base = 0;
+        Location = RoomId.None;
+        Base = BaseId.None;
     }
 
-    public uint Location;
+    public RoomId Location;
 
-    public uint Base;
+    public BaseId Base;
 
     public override void Read(IniFileReader ini)
     {
         TriggerCondition.ReadRoom(ini, ref Base, ref Location);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return TriggerCondition.IsInRoom(Mission, data, Base, Location);
+        return TriggerCondition.IsInRoom(Mission, message, Base, Location);
     }
 }

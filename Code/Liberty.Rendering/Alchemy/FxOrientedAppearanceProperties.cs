@@ -1,7 +1,9 @@
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class FxOrientedAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(0xCCCCCC), AlphaBlend, 0)
+internal sealed class FxOrientedAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(DefaultColor), AlphaBlend)
 {
+    public bool ViewingAngleFade;
+
     public readonly FxRampSingleRamp Scale = FxRampSingleRamp.Constant(1.0f);
 
     public readonly FxRampSingleRamp Height = FxRampSingleRamp.Constant(1.0f);
@@ -10,22 +12,26 @@ internal sealed class FxOrientedAppearanceProperties() : FxTexturedProperties(Fx
 
     public readonly FxAnimatedTransform ParticleTransform = new();
 
-    protected override FxAppearanceFlags FlagOf(uint key) => key switch
+    public override void SetBool(FxPropertyKey key, bool value)
     {
-        FxPropertyKeys.RectAppearanceViewingAngleFade => FxAppearanceFlags.ViewingAngleFade,
-        FxPropertyKeys.BasicAppearanceUseCommonTextureFrame => FxAppearanceFlags.UseCommonTextureFrame,
-        FxPropertyKeys.BasicAppearanceFlipTextureU => FxAppearanceFlags.FlipTextureU,
-        FxPropertyKeys.BasicAppearanceFlipTextureV => FxAppearanceFlags.FlipTextureV,
-        _ => 0,
-    };
+        switch (key)
+        {
+            case FxPropertyKey.RectAppearanceViewingAngleFade:
+                ViewingAngleFade = value;
+                break;
+            default:
+                base.SetBool(key, value);
+                break;
+        }
+    }
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key switch
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.RectAppearanceScale => Scale,
-        FxPropertyKeys.OrientedAppearanceHeight => Height,
-        FxPropertyKeys.OrientedAppearanceWidth => Width,
+        FxPropertyKey.RectAppearanceScale => Scale,
+        FxPropertyKey.OrientedAppearanceHeight => Height,
+        FxPropertyKey.OrientedAppearanceWidth => Width,
         _ => base.GetRampSingleRamp(key),
     };
 
-    public override FxAnimatedTransform? GetTransform(uint key) => key == FxPropertyKeys.MeshAppearanceParticleTransform ? ParticleTransform : base.GetTransform(key);
+    public override FxAnimatedTransform? GetTransform(FxPropertyKey key) => key == FxPropertyKey.MeshAppearanceParticleTransform ? ParticleTransform : base.GetTransform(key);
 }

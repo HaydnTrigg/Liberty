@@ -1,3 +1,5 @@
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Game.Network;
 
 public struct UpdateObjectData
@@ -6,8 +8,8 @@ public struct UpdateObjectData
     {
     }
 
-    public sbyte State = 0;
-    public uint ObjectId = 0;
+    public BehaviorType State = BehaviorType.Null;
+    public ObjectId ObjectId = ObjectId.None;
     public PacketVector Position;
     public PacketQuaternion Orientation = new();
     public float Timestamp = 0.0f;

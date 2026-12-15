@@ -9,12 +9,12 @@ public class NavMarkerObjective : MissionObjective
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 2;
+        return MissionObjectiveType.NavMarker;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }
@@ -39,7 +39,7 @@ public class NavMarkerObjective : MissionObjective
         MissionObjective.ReadNavMarker(ini, Marker, ref TextId);
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
         MissionObjective.WriteNavMarker(file, Marker, TextId);
     }

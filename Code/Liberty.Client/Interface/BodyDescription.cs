@@ -10,26 +10,25 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
     {
         PartCount = 0;
         Parts = PartDescriptions;
-        AddPart(0, costume.Body);
-        AddPart(1, costume.Head);
-        AddPart(2, costume.LeftHand);
-        AddPart(3, costume.RightHand);
+        AddPart(CostumePart.Body, costume.Body);
+        AddPart(CostumePart.Head, costume.Head);
+        AddPart(CostumePart.LeftHand, costume.LeftHand);
+        AddPart(CostumePart.RightHand, costume.RightHand);
     }
 
-    public void AddPart(int type, uint id)
+    public void AddPart(CostumePart type, uint id)
     {
-        CostumeDescriptions? costumes = CostumeDescriptions.Get();
         if (id != 0)
-            Add(type, costumes!.GetPartMesh(type, id));
+            Add(type, CostumeDescriptions.Required.GetPartMesh(type, id));
     }
 
-    public void Add(int type, string? mesh)
+    public void Add(CostumePart type, string? mesh)
     {
         if (PartCount < MaxParts)
         {
             int index = PartCount;
             PartCount++;
-            if (type == 0 && index != 0)
+            if (type == CostumePart.Body && index != 0)
             {
                 Shift();
                 index = 0;
@@ -46,7 +45,8 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
         PartDescriptions[index].Meshes = [Meshes[index].Description];
         PartDescriptions[index].MeshCount = 1;
         PartDescriptions[index].FileName = null;
-        PartDescriptions[index].Flags = global::Liberty.Rendering.Characters.DeformPartFlags.SkipHighLods;
+        PartDescriptions[index].SkipFirstLod = false;
+        PartDescriptions[index].SkipHighLods = true;
     }
 
     public void Shift()

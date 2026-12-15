@@ -2,28 +2,29 @@ namespace Liberty.Game.Common.Ai;
 
 public class Countermeasures
 {
-    public PilotState? Pilot;
+    public const int MaxDroppers = 8;
+
+    public readonly PilotState Pilot;
     public float CycleTime;
     public bool Active;
     public int DropperCount;
-    public ushort[] DropperIds = new ushort[8];
+    public ushort[] DropperIds = new ushort[MaxDroppers];
 
-    public void Initialize(PilotState? pilot)
+    public Countermeasures(PilotState pilot)
     {
-        if (pilot == null || pilot.Ship.Get() == null)
-        {
-            return;
-        }
-
         Pilot = pilot;
+    }
+
+    public void Initialize()
+    {
         if (!Pilot.OwnShip.IsPlayer())
         {
             Active = false;
             CycleTime = 0.0f;
             DropperCount = 0;
-            if (Pilot.Ship.Get().FindEquipment(DropperIds, 8, EquipType.CountermeasureDropper) == 0)
+            if (Pilot.RequiredShip.FindEquipment(DropperIds, MaxDroppers, EquipType.CountermeasureDropper) == ObjectResult.Ok)
             {
-                for (int dropperIndex = 0; dropperIndex < 8 && DropperIds[dropperIndex] != 0; dropperIndex++)
+                for (int dropperIndex = 0; dropperIndex < MaxDroppers && DropperIds[dropperIndex] != 0; dropperIndex++)
                 {
                     DropperCount++;
                 }
@@ -48,7 +49,7 @@ public class Countermeasures
         {
             Activate(true);
         }
-        else if (CycleTime < Pilot.Personality.Countermeasure.CountermeasureUnactiveTime && !Pilot.Ship.Get().IsPlayer())
+        else if (CycleTime < Pilot.Personality.Countermeasure.CountermeasureUnactiveTime && !Pilot.RequiredShip.IsPlayer())
         {
             Activate(false);
         }
@@ -63,9 +64,9 @@ public class Countermeasures
         for (int dropperIndex = 0; dropperIndex < DropperCount; dropperIndex++)
         {
             EquipStatus status = new EquipStatus();
-            if (Pilot.Ship.Get().GetEquipmentStatus(status, DropperIds[dropperIndex]) == 0 && status.Active != enable)
+            if (Pilot.RequiredShip.GetEquipmentStatus(status, DropperIds[dropperIndex]) == ObjectResult.Ok && status.Active != enable)
             {
-                Pilot.Ship.Get().ToggleItem(DropperIds[dropperIndex], enable, -1);
+                Pilot.RequiredShip.ToggleItem(DropperIds[dropperIndex], enable, ClientId.Local);
             }
         }
         Active = enable;

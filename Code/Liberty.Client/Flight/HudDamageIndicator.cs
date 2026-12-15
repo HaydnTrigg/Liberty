@@ -19,7 +19,7 @@ public class HudDamageIndicator : WindowControl, IHudItem
         Left = new DamageArrow(s_arrowModel, -90.0f);
         Right = new DamageArrow(s_arrowModel, 90.0f);
         Instance = this;
-        Setup(null, 0);
+        Setup(null, null);
         Name = "HUD_DamageIndicator";
         Type = "HUD_DamageIndicator";
     }
@@ -35,11 +35,11 @@ public class HudDamageIndicator : WindowControl, IHudItem
         ItemState.Delete();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         MoveTo(Transform.Translation);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Draw()

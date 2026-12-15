@@ -50,7 +50,7 @@ internal ref struct DiffHash<TComparer, TBase, TSearch>
 		}
 	}
 
-	public TBase FindAndMoveToFront(TSearch search, TSearch reference)
+	public TBase? FindAndMoveToFront(TSearch search, TSearch reference)
 	{
 		for (int slot = TComparer.CalculateHashIndex(search); ; slot++)
 		{

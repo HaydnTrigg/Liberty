@@ -7,33 +7,33 @@ namespace Liberty.Game.Server.Players;
 
 public class PlayerDatabase
 {
-    public PlayerData this[uint client]
+    public PlayerData this[ClientId client]
     {
         get
         {
-            return Slots[ToIndex(client)];
+            return Slots[client.Slot];
         }
     }
 
-    public bool IsLoggedIn(uint client)
+    public bool IsLoggedIn(ClientId client)
     {
-        if (client == 0)
+        if (client == ClientId.None)
         {
             return false;
         }
-        uint index = ToIndex(client);
+        uint index = client.Slot;
         if (index >= MaxPlayers)
         {
             return false;
         }
-        if (Slots[index].Client == 0)
+        if (Slots[index].Client == ClientId.None)
         {
             return false;
         }
         return true;
     }
 
-    public bool IsLoggedInShipOwner(uint client, uint ship)
+    public bool IsLoggedInShipOwner(ClientId client, ObjectId ship)
     {
         if (IsLoggedIn(client))
         {
@@ -61,22 +61,28 @@ public class PlayerDatabase
         return MessageOfTheDay;
     }
 
-    private uint ToIndex(uint client)
+    public global::System.Collections.Generic.IEnumerable<ClientId> ClientIds
     {
-        return client - 1;
+        get
+        {
+            for (uint slot = 0; slot < MaxPlayers; slot++)
+            {
+                yield return ClientId.FromSlot(slot);
+            }
+        }
     }
 
-    public PlayerData[]? Slots;
+    public PlayerData[] Slots = [];
     public uint MaxPlayers;
     public uint ServerId;
     public bool CreateAccounts;
     public bool MultipleCharacters;
     public PlayerAccount ServerAccount = new();
     public string MessageOfTheDay = "";
-    public global::System.Collections.Generic.Dictionary<string, Account?> AccountsByCharacterFile = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
-    public global::System.Collections.Generic.Dictionary<string, Account?> Accounts = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
+    public global::System.Collections.Generic.Dictionary<string, Account> AccountsByCharacterFile = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
+    public global::System.Collections.Generic.Dictionary<string, Account> Accounts = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
 
-    public string ReadCharacterName(string? file)
+    public string ReadCharacterName(string file)
     {
         byte[]? text = PlayerFiles.ReadSaveGame(file);
         if (text != null)
@@ -114,8 +120,8 @@ public class PlayerDatabase
     {
         string path = PlayerFiles.MakePath(directory, PlayerFiles.RestartName, PlayerFiles.FileExtension);
 
-        using SaveGameWriter writer = new SaveGameWriter();
-        if (!writer.Open(path))
+        using SaveGameWriter? writer = SaveGameWriter.Open(path);
+        if (writer == null)
         {
             GameLog.Warning($"Failed to open '{path}' for writing.");
             return false;
@@ -133,7 +139,7 @@ public class PlayerDatabase
         int playerEnd = global::System.Array.IndexOf(player, (byte)0);
         writer.WriteData(player, playerEnd >= 0 ? playerEnd : player.Length);
 
-        file = PlayerFiles.MakePath(global::Liberty.Files.FileSystems.DataFolder.Files.GetFileName(), ServerModule.Current._initialWorld, null);
+        file = PlayerFiles.MakePath(global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.GetFileName(), ServerModule.Current._initialWorld, null);
         byte[] world;
         try
         {
@@ -153,7 +159,6 @@ public class PlayerDatabase
 
     public PlayerDatabase()
     {
-        Slots = null;
         MaxPlayers = 0;
         ServerId = 0;
         CreateAccounts = false;
@@ -162,14 +167,11 @@ public class PlayerDatabase
 
     public void Free()
     {
-        if (Slots != null)
+        for (int characterIndex = Slots.Length - 1; characterIndex >= 0; characterIndex--)
         {
-            for (int characterIndex = Slots.Length - 1; characterIndex >= 0; characterIndex--)
-            {
-                Slots[characterIndex].Delete();
-            }
+            Slots[characterIndex].Delete();
         }
-        Slots = null;
+        Slots = [];
         MaxPlayers = 0;
     }
 
@@ -368,13 +370,13 @@ public class PlayerDatabase
         AccountsByCharacterFile.Remove(fileName);
     }
 
-    public byte Login(LoginRequest request, uint client)
+    public LoginResponseCode Login(LoginRequest request, ClientId client)
     {
         for (PlayerData? player = NextActivePlayer(null); player != null; player = NextActivePlayer(player))
         {
             if (!MultipleCharacters && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(player.AccountName, request.Account))
             {
-                return LoginInUse;
+                return LoginResponseCode.InUse;
             }
         }
         return LoadUserData(request, client);
@@ -382,10 +384,10 @@ public class PlayerDatabase
 
     public PlayerData? NextActivePlayer(PlayerData? player)
     {
-        int next = player == null ? 0 : global::System.Array.IndexOf(Slots!, player) + 1;
-        while (Slots != null && next < Slots.Length)
+        int next = player == null ? 0 : global::System.Array.IndexOf(Slots, player) + 1;
+        while (next < Slots.Length)
         {
-            if (Slots[next].Client != 0)
+            if (Slots[next].Client != ClientId.None)
             {
                 return Slots[next];
             }
@@ -394,7 +396,7 @@ public class PlayerDatabase
         return null;
     }
 
-    private byte LoadUserData(LoginRequest request, uint client)
+    private LoginResponseCode LoadUserData(LoginRequest request, ClientId client)
     {
         string directory = PlayerFiles.GetAccountPath(request.Account);
 
@@ -402,7 +404,7 @@ public class PlayerDatabase
         {
             if (!request.NewAccount || !CreateRequestedAccount(request))
             {
-                return LoginRejected;
+                return LoginResponseCode.NoPlayer;
             }
         }
 
@@ -411,11 +413,11 @@ public class PlayerDatabase
             string? name = PlayerFiles.ReadAccountNameFile(PlayerFiles.MakePath(directory, "name", null));
             if (name != request.Account)
             {
-                return LoginRejected;
+                return LoginResponseCode.NoPlayer;
             }
         }
 
-        return Slots[ToIndex(client)].Load(directory, request, client);
+        return Slots[client.Slot].Load(directory, request, client);
     }
 
     private bool CreateRequestedAccount(LoginRequest request)
@@ -439,7 +441,7 @@ public class PlayerDatabase
         return false;
     }
 
-    public bool CreateNewCharacter(NewCharacterRequest request, uint client)
+    public bool CreateNewCharacter(NewCharacterRequest request, ClientId client)
     {
         string name = request.Name;
         string id = PlayerFiles.GetCharacterFile("", name);
@@ -448,7 +450,7 @@ public class PlayerDatabase
             return false;
         }
 
-        PlayerData player = Slots[ToIndex(client)];
+        PlayerData player = Slots[client.Slot];
         Account? account = player.Account;
 
         if (account != null && (uint)account.Characters.Count >= MaxCharacters)
@@ -468,17 +470,17 @@ public class PlayerDatabase
         return true;
     }
 
-    public void Cleanup(uint client)
+    public void Cleanup(ClientId client)
     {
         PlayerData player = this[client];
 
         ServerSpace.RemoveClient(client);
         BaseDatabase.RemoveClientFromBase(client);
 
-        if ((player.System & ServerSpace.IdMask) != 0)
+        if (player.System.IsValid)
         {
-            SystemExitMessage message = new() { System = player.System, ToSystem = 0, Client = client };
-            Controllers.SendToAll((int)ControllerMessage.SystemExit, message);
+            SystemExitMessage message = new() { System = player.System, ToSystem = SystemId.None, Client = client };
+            Controllers.SendToAll(message);
         }
 
         if (player.TradeOffer != null)
@@ -487,9 +489,9 @@ public class PlayerDatabase
         }
     }
 
-    public void Logout(uint client)
+    public void Logout(ClientId client)
     {
-        PlayerData player = Slots[ToIndex(client)];
+        PlayerData player = Slots[client.Slot];
 
         if (!GameMode.IsSinglePlayer())
         {
@@ -497,8 +499,7 @@ public class PlayerDatabase
         }
         Cleanup(client);
 
-        uint id = client;
-        Controllers.SendToAll((int)ControllerMessage.Logout, id);
+        Controllers.SendToAll(new LogoutMessage { Client = client });
 
         if (player.Group != null)
         {
@@ -507,11 +508,11 @@ public class PlayerDatabase
 
         if (player.HasCharacter())
         {
-            for (uint other = 1; other <= MaxPlayers; other++)
+            foreach (ClientId other in ClientIds)
             {
                 if (other != client && IsLoggedIn(other))
                 {
-                    ServerModule.Current._client.PlayerIsLeavingServer(other, client);
+                    ServerModule.Current.Client.PlayerIsLeavingServer(other, client);
                 }
             }
         }
@@ -535,7 +536,7 @@ public class PlayerDatabase
         }
     }
 
-    public string? GetActiveCharacterName(uint client)
+    public string? GetActiveCharacterName(ClientId client)
     {
         if (IsLoggedIn(client))
         {
@@ -551,16 +552,16 @@ public class PlayerDatabase
     public void SetMessageOfTheDay(ref string text)
     {
         MessageOfTheDay = text;
-        for (uint client = 1; client <= MaxPlayers; client++)
+        foreach (ClientId client in ClientIds)
         {
             if (IsLoggedIn(client))
             {
-                ServerModule.Current._client.SendMessageOfTheDay(client, text);
+                ServerModule.Current.Client.SendMessageOfTheDay(client, text);
             }
         }
     }
 
-    public uint GetGroupId(uint client)
+    public uint GetGroupId(ClientId client)
     {
         if (IsLoggedIn(client))
         {
@@ -573,24 +574,24 @@ public class PlayerDatabase
         return 0;
     }
 
-    public void SendGroupId(uint client, uint group)
+    public void SendGroupId(ClientId client, uint group)
     {
-        for (uint recipient = 1; recipient <= MaxPlayers; recipient++)
+        foreach (ClientId recipient in ClientIds)
         {
             if (IsLoggedIn(recipient))
             {
-                ServerModule.Current._client.SendPlayerGroup(recipient, client, group);
+                ServerModule.Current.Client.SendPlayerGroup(recipient, client, group);
             }
         }
     }
 
-    public void SendSystemId(uint client, uint system)
+    public void SendSystemId(ClientId client, SystemId system)
     {
-        for (uint recipient = 1; recipient <= MaxPlayers; recipient++)
+        foreach (ClientId recipient in ClientIds)
         {
             if (IsLoggedIn(recipient))
             {
-                ServerModule.Current._client.SendPlayerSystem(recipient, client, system);
+                ServerModule.Current.Client.SendPlayerSystem(recipient, client, system);
             }
         }
     }
@@ -623,18 +624,6 @@ public class PlayerDatabase
     internal const int CheatMessageMaxLength = 79;
 
     public const uint MaxCharacters = 5;
-
-    public const int LoginBanned = 0;
-
-    public const int LoginInUse = 1;
-
-    public const int LoginRejected = 2;
-
-    public const int LoginOk = 3;
-
-    public const int LoginNoFolder = 6;
-
-    public const int LoginLocked = 7;
 
     internal const string AccountsConfig = "accounts";
 

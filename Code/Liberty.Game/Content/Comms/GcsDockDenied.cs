@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockDenied : GcsLine
 {
-    public GcsDockDenied(SystemInfo? system, uint sender, uint receiver, int dockType) : base(system, sender, receiver)
+    public GcsDockDenied(SystemInfo system, ObjectId sender, ObjectId receiver, TerminalType dockType) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {

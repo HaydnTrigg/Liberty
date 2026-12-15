@@ -6,7 +6,7 @@ public class SetFleeAction : TriggerAction
 {
     public string Ship { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public int Mode;
+    public ScriptFleeKind Mode;
 
     public Vector Position;
 
@@ -16,32 +16,32 @@ public class SetFleeAction : TriggerAction
 
     public bool Dock;
 
-    public SetFleeAction(MissionBase? mission) : base(mission)
+    public SetFleeAction(MissionBase mission) : base(mission)
     {
-        Mode = 2;
+        Mode = ScriptFleeKind.Clear;
     }
 
     public override void Read(IniFileReader ini)
     {
-        string? kind = ini.GetValueString(0);
+        string kind = ini.GetValueString(0);
         if (string.Equals(kind, "CLEAR", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 2;
+            Mode = ScriptFleeKind.Clear;
         }
         else if (string.Equals(kind, "SET_POS", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 0;
+            Mode = ScriptFleeKind.Position;
         }
         else if (string.Equals(kind, "SET_OBJ", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 1;
+            Mode = ScriptFleeKind.Object;
         }
 
         Ship = ini.GetValueString(1);
 
         switch (Mode)
         {
-            case 0:
+            case ScriptFleeKind.Position:
             {
                 float z = ini.GetValueFloat(4);
                 float y = ini.GetValueFloat(3);
@@ -52,7 +52,7 @@ public class SetFleeAction : TriggerAction
                 break;
             }
 
-            case 1:
+            case ScriptFleeKind.Object:
                 Object = ini.GetValueString(2);
                 Distance = ini.GetValueFloat(3);
                 Dock = ini.GetValueBool(4);
@@ -70,21 +70,21 @@ public class SetFleeAction : TriggerAction
 
         switch (Mode)
         {
-            case 0:
+            case ScriptFleeKind.Position:
                 npc.SetFleePosition(Position, Distance);
                 break;
 
-            case 1:
+            case ScriptFleeKind.Object:
             {
-                uint id = Mission.FindObjectId(Object);
-                if (!NicknameId.IsNull(id))
+                ObjectId id = Mission.FindObjectId(Object);
+                if (id.IsValid)
                 {
                     npc.SetFleeObject(id, Distance, Dock);
                 }
                 break;
             }
 
-            case 2:
+            case ScriptFleeKind.Clear:
                 npc.ClearFlee();
                 break;
         }

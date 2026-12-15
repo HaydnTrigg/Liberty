@@ -4,6 +4,6 @@ public class ServerSetHullStatusPacket : FloatPacket
 {
     public ServerSetHullStatusPacket()
     {
-        SetType(ServerPacketType.SetHullStatus);
+        SetType(PacketType.SetHullStatus);
     }
 }

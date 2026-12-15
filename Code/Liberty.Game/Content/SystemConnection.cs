@@ -1,10 +1,12 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Content;
 
 public class SystemConnection
 {
-    public uint Object;
-    public uint Type;
+    public ObjectId Object;
+    public ConnectionType Type;
     public Vector Position;
-    public uint System;
-    public uint Destination;
+    public SystemId System;
+    public ObjectId Destination;
 }

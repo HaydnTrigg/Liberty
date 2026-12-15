@@ -4,10 +4,10 @@ public class BaseFaction
 {
     public BaseFaction()
     {
-        Faction = unchecked((uint)-1);
+        Faction = ReputationGroupId.None;
     }
 
-    public uint Faction;
+    public ReputationGroupId Faction;
     public VectorSet<uint> Npcs = new();
     public WeightedVector<NpcMission> Missions = new();
 

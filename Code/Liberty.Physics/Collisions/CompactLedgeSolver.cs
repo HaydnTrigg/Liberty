@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.SurfaceManagers;
 using Liberty.Physics.Utility;
@@ -65,19 +66,19 @@ internal static class CompactLedgeSolver
 
 	public static void CalculateBoundingBox(CompactLedge ledge, ref FloatPoint minExtentsOut, ref FloatPoint maxExtentsOut)
 	{
-		CompactTriangle triangle = ledge.GetFirstTriangle();
+		CompactTriangle firstTriangle = ledge.GetFirstTriangle();
 		FloatPoint minExtents = default, maxExtents = default;
 
 		{
-			CompactEdge firstEdge = triangle.GetFirstEdge();
+			CompactEdge firstEdge = firstTriangle.GetFirstEdge();
 			ref readonly FloatPoint anyLedgePoint = ref GetObjectCoordinates(firstEdge, ledge);
 			minExtents.Set(in anyLedgePoint);
 			maxExtents.Set(in anyLedgePoint);
 		}
 
-		int triangleIndex = ledge.GetTriangleCount() - 1;
-		for (; triangleIndex >= 0; triangleIndex--, triangle = triangle.GetNextTriangle())
+		for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
 		{
+			CompactTriangle triangle = ledge.GetTriangle(triangleIndex);
 			int edgeIndex;
 			CompactEdge edge;
 			for (edgeIndex = 2, edge = triangle.GetFirstEdge();
@@ -139,12 +140,9 @@ internal static class CompactLedgeSolver
 		float maxRadius = 0.0f;
 		float maxDeviation = 0.0f;
 
-		CompactTriangle triangle;
-		int triangleIndex;
-		for (triangleIndex = ledge.GetTriangleCount() - 1, triangle = ledge.GetFirstTriangle();
-			 triangleIndex >= 0;
-			 triangleIndex--, triangle = triangle.GetNextTriangle())
+		for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
 		{
+			CompactTriangle triangle = ledge.GetTriangle(triangleIndex);
 			CompactEdge edge = triangle.GetFirstEdge();
 			FloatPoint hesseNormal = default;
 			CalculateObjectHesseNotNormalized(edge, ledge, ref hesseNormal);

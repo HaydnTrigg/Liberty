@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class MoveIdea : BaseIdea
@@ -5,17 +7,17 @@ public class MoveIdea : BaseIdea
     public Watcher<SpaceObject> Target = new();
     public Vector Position;
     public Vector Direction;
-    public int EngineMode;
+    public MoveEngine EngineMode;
     public float ThrustAngle;
     public float ArriveDistance;
     public float Throttle;
-    public int ArrivalStyle;
-    public int TargetType;
+    public ArrivalStyle ArrivalStyle;
+    public MoveTargetType TargetType;
     public Vector Approach;
     public bool EngineKillOnTurn;
     public float MaxSpeed;
     public float MaxTurnSpeed;
-    public StopIdea Stopper = new();
+    public readonly StopIdea Stopper;
 
     protected virtual void Destruct()
     {
@@ -24,68 +26,54 @@ public class MoveIdea : BaseIdea
 
     public void Delete() => Destruct();
 
-    public MoveIdea()
+    public MoveIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         Target.Set(null);
         Position = new Vector(0.0f, 0.0f, 0.0f);
         Direction = new Vector(0.0f, 0.0f, 0.0f);
-        EngineMode = 0;
-        ArrivalStyle = 0;
-        TargetType = 0;
+        EngineMode = MoveEngine.Main;
+        ArrivalStyle = ArrivalStyle.Brake;
+        TargetType = MoveTargetType.None;
         ThrustAngle = MathConstants.Pi;
         ArriveDistance = 200.0f;
         Throttle = 1.0f;
         EngineKillOnTurn = true;
         Approach = new Vector(0.0f, 0.0f, 0.0f);
-        MaxSpeed = 0.0f;
-        MaxTurnSpeed = 0.0f;
+        MaxTurnSpeed = owner.GetAngularSpeedXY(0.0f, 1.0f);
+        MaxSpeed = owner.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
+        Stopper = new(owner, pilot, manager);
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
-    {
-        bool succeeded = base.Initialize(ship, pilotState, manager);
-        if (succeeded)
-        {
-            MaxTurnSpeed = ship.GetAngularSpeedXY(0.0f, 1.0f);
-            MaxSpeed = ship.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
-            Stopper.Initialize(Owner, Pilot, Manager);
-        }
-        return succeeded;
-    }
+    private SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The move has no target.");
 
-    public override int Update(float deltaTime)
+    public override IdeaStatus Update(float deltaTime)
     {
-        int result = 0;
-        if (Owner == null)
-        {
-            return 3;
-        }
-
+        IdeaStatus result = IdeaStatus.Running;
         float distanceSquared = 1.7014117e38f;
         ref readonly Vector center = ref Pilot.OwnShip.GetCenter();
         Vector approachPosition = Pilot.OwnShip.GetOrientation() * Approach + center;
         switch (TargetType)
         {
-            case 1:
+            case MoveTargetType.Object:
             {
-                float distance = TurnHelper.GetDistance(Pilot.OwnShip, Target.Get());
+                float distance = TurnHelper.GetDistance(Pilot.OwnShip, RequiredTarget);
                 distanceSquared = distance * distance;
                 break;
             }
 
-            case 2:
+            case MoveTargetType.Point:
                 distanceSquared = (approachPosition - Position).MagnitudeSquared();
                 break;
         }
         if (distanceSquared < ArriveDistance * ArriveDistance)
         {
             Stop();
-            return 1;
+            return IdeaStatus.Done;
         }
 
         PathfindManager.Goal avoid = Manager.PathfindManager.SteeringGoal;
         Vector destination = new Vector(0.0f, 0.0f, 0.0f);
-        bool avoiding = (avoid.Flags & 2) != 0;
+        bool avoiding = avoid.Mode == SteeringMode.Point;
         if (avoiding)
         {
             destination = avoid.Point;
@@ -94,61 +82,61 @@ public class MoveIdea : BaseIdea
         {
             switch (TargetType)
             {
-                case 1:
+                case MoveTargetType.Object:
                     destination = TurnHelper.GetCenter(Target.Get());
                     break;
 
-                case 2:
+                case MoveTargetType.Point:
                     destination = Position;
                     break;
 
-                case 3:
+                case MoveTargetType.Direction:
                     destination = Direction * 10000.0f + approachPosition;
                     break;
             }
         }
 
         float cruiseStopDistanceSquared = (float)((CruiseStopTime * 300.0) * (CruiseStopTime * 300.0));
-        if (EngineMode == 2 && ArrivalStyle != 2 && distanceSquared < cruiseStopDistanceSquared)
+        if (EngineMode == MoveEngine.Cruise && ArrivalStyle != ArrivalStyle.KeepMoving && distanceSquared < cruiseStopDistanceSquared)
         {
-            EngineMode = 0;
+            EngineMode = MoveEngine.Main;
         }
 
         float stopDistance = 0.0f;
         switch (ArrivalStyle)
         {
-            case 0:
+            case ArrivalStyle.Brake:
                 stopDistance = TurnHelper.GetStopDistance(Owner, Pilot.OwnShip.GetSpeed());
                 break;
 
-            case 1:
+            case ArrivalStyle.Coast:
                 stopDistance = TurnHelper.GetDistanceTraveled(Owner, -1.0f, Pilot.OwnShip.GetSpeed(), 0.0f,
-                    EngineMode == 1 ? 3 : 1);
+                    EngineMode == MoveEngine.Nudge ? MotionEstimate.ThrustEquipType.Nudge : MotionEstimate.ThrustEquipType.Normal);
                 break;
         }
         stopDistance *= 0.8f;
 
-        int engineModeThisFrame = EngineMode;
-        if (avoiding && (avoid.Kind == 1 || avoid.Throttle < 1.0f))
+        MoveEngine engineModeThisFrame = EngineMode;
+        if (avoiding && (avoid.Kind == SteeringKind.ProbeRays || avoid.Throttle < 1.0f))
         {
-            engineModeThisFrame = 0;
+            engineModeThisFrame = MoveEngine.Main;
         }
         float range = stopDistance + ArriveDistance;
         bool close = distanceSquared < range * range;
 
         switch (engineModeThisFrame)
         {
-            case 0:
+            case MoveEngine.Main:
                 if (close && Pilot.OwnShip.GetSpeed() > 0.1f)
                 {
                     switch (ArrivalStyle)
                     {
-                        case 0:
-                            Pilot.Thrust.SetThrottle(0.0f, ThrustManager.EngineThrottle);
+                        case ArrivalStyle.Brake:
+                            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
                             Pilot.Thrust.SetEngine(true);
                             break;
 
-                        case 1:
+                        case ArrivalStyle.Coast:
                             Stopper.Update(deltaTime);
                             break;
                     }
@@ -156,7 +144,7 @@ public class MoveIdea : BaseIdea
                 else if (TurnHelper.GetAngle(Owner, destination) < ThrustAngle)
                 {
                     float throttle = Throttle;
-                    if (avoid.Flags != 0)
+                    if (avoid.Mode != SteeringMode.None)
                     {
                         if (avoid.Throttle < throttle)
                         {
@@ -171,19 +159,19 @@ public class MoveIdea : BaseIdea
                             throttle = approachThrottle;
                         }
                     }
-                    if (!Pilot.Thrust.SetThrottle(throttle, ThrustManager.EngineThrottle))
+                    if (!Pilot.Thrust.SetThrottle(throttle, ThrottleType.Engine))
                     {
-                        result = 2;
+                        result = IdeaStatus.Blocked;
                     }
                 }
                 else
                 {
-                    Pilot.Thrust.SetThrottle(0.0f, ThrustManager.EngineThrottle);
+                    Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
                     Pilot.Thrust.SetEngine(!EngineKillOnTurn);
                 }
                 break;
 
-            case 1:
+            case MoveEngine.Nudge:
                 if (close && Pilot.OwnShip.GetSpeed() > 0.1)
                 {
                     Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
@@ -194,24 +182,24 @@ public class MoveIdea : BaseIdea
                 }
                 break;
 
-            case 2:
+            case MoveEngine.Cruise:
                 if (close && Pilot.OwnShip.GetSpeed() > 0.1)
                 {
                     Pilot.Thrust.EngageCruise(false);
                     switch (ArrivalStyle)
                     {
-                        case 0:
-                            Pilot.Thrust.SetThrottle(0.0f, ThrustManager.CruiseThrottle);
+                        case ArrivalStyle.Brake:
+                            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
                             break;
 
-                        case 1:
+                        case ArrivalStyle.Coast:
                             Stopper.Update(deltaTime);
                             break;
                     }
                 }
                 else if (TurnHelper.GetAngle(Owner, destination) < ThrustAngle)
                 {
-                    Pilot.Thrust.SetThrottle(Throttle, ThrustManager.CruiseThrottle);
+                    Pilot.Thrust.SetThrottle(Throttle, ThrottleType.Cruise);
                 }
                 else
                 {
@@ -225,44 +213,44 @@ public class MoveIdea : BaseIdea
     public override void Stop()
     {
         Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
-        if (EngineMode != 1 && ArrivalStyle >= 0 && ArrivalStyle <= 1)
+        if (EngineMode != MoveEngine.Nudge && ArrivalStyle >= ArrivalStyle.Brake && ArrivalStyle <= ArrivalStyle.Coast)
         {
-            Pilot.Thrust.SetThrottle(0.0f, ThrustManager.EngineThrottle);
-            Pilot.Thrust.SetThrottle(0.0f, ThrustManager.CruiseThrottle);
+            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
+            Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
         }
-        SetTargetObject(0);
+        SetTargetObject(ObjectId.None);
         Manager.PathfindManager.GoalPosition = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public void SetTarget(SpaceObject? target)
     {
-        PathfindManager? pathfind = Manager.PathfindManager;
+        PathfindManager pathfind = Manager.PathfindManager;
         if (target != null)
         {
-            TargetType = 1;
+            TargetType = MoveTargetType.Object;
             Target.Set(target);
-            SetTargetObject(Target.Get().GetId());
-            pathfind.GoalPosition = Target.Get().GetPosition();
+            SetTargetObject(target.GetId());
+            pathfind.GoalPosition = target.GetPosition();
         }
         else
         {
-            TargetType = 0;
+            TargetType = MoveTargetType.None;
             Target.Set(null);
-            SetTargetObject(0);
+            SetTargetObject(ObjectId.None);
             pathfind.GoalPosition = new Vector(0.0f, 0.0f, 0.0f);
         }
     }
 
     public void SetTargetPosition(in Vector position)
     {
-        TargetType = 2;
+        TargetType = MoveTargetType.Point;
         Position = position;
         Manager.PathfindManager.GoalPosition = Position;
     }
 
     public void SetDirection(in Vector direction)
     {
-        TargetType = 3;
+        TargetType = MoveTargetType.Direction;
         Direction = direction;
         Direction.Normalize();
     }
@@ -272,19 +260,19 @@ public class MoveIdea : BaseIdea
         SetDirection(-orientation.GetK());
     }
 
-    public void SetEngineMode(int engineMode)
+    public void SetEngineMode(MoveEngine engineMode)
     {
         if (EngineMode != engineMode)
         {
-            if (EngineMode == 2)
+            if (EngineMode == MoveEngine.Cruise)
             {
-                Pilot.Thrust.SetThrottle(0.0f, ThrustManager.CruiseThrottle);
+                Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Cruise);
             }
-            else if (EngineMode == 0 && engineMode != 2)
+            else if (EngineMode == MoveEngine.Main && engineMode != MoveEngine.Cruise)
             {
-                Pilot.Thrust.SetThrottle(0.0f, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(0.0f, ThrottleType.Engine);
             }
-            else if (EngineMode == 1)
+            else if (EngineMode == MoveEngine.Nudge)
             {
                 Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
             }
@@ -294,14 +282,14 @@ public class MoveIdea : BaseIdea
 
     public void SetSpeedLimit(float speed)
     {
-        int thrustType = 1;
-        if (EngineMode == 1)
+        MotionEstimate.ThrustEquipType thrustType = MotionEstimate.ThrustEquipType.Normal;
+        if (EngineMode == MoveEngine.Nudge)
         {
-            thrustType = 3;
+            thrustType = MotionEstimate.ThrustEquipType.Nudge;
         }
-        else if (EngineMode == 2)
+        else if (EngineMode == MoveEngine.Cruise)
         {
-            thrustType = 4;
+            thrustType = MotionEstimate.ThrustEquipType.Cruise;
         }
         Throttle = TurnHelper.GetProjectedThrottle(Owner, speed, thrustType);
     }
@@ -331,7 +319,7 @@ public class MoveIdea : BaseIdea
         Throttle = throttle;
     }
 
-    public void SetArrivalStyle(int arrivalStyle)
+    public void SetArrivalStyle(ArrivalStyle arrivalStyle)
     {
         ArrivalStyle = arrivalStyle;
     }

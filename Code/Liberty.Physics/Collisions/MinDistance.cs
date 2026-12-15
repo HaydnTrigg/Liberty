@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
@@ -8,18 +9,19 @@ internal class MinDistance : MinDistanceBase
 {
 	protected internal int RecalculationTimeCode;
 
-	public MinDistance Next;
-	public MinDistance Previous;
+	public MinDistance? Next;
+	public MinDistance? Previous;
 
 	public RealSynapse GetSynapse(int synapseIndex) { return (RealSynapse)Synapses[synapseIndex]; }
-	public RealSynapse GetSortedSynapse(int sortedIndex) { return (RealSynapse)Synapses[SynapseSortFlag ^ sortedIndex]; }
+	public RealSynapse GetSortedSynapse(int sortedIndex) { return (RealSynapse)Synapses[SynapsesSwapped ? 1 - sortedIndex : sortedIndex]; }
 	public float GetCollisionDistance() { return MinDistanceSettings.Instance.CollisionDistances[CollisionDistanceSelector]; }
 
 	public virtual bool IsRecursive() { return false; }
 
 	public PhysicsEnvironment GetEnvironment() { return GetSynapse(0).GetObject().GetEnvironment(); }
 
-	private static bool IsCollisionEvent(CollisionType eventType) { return ((int)eventType & 0x0f) == 0; }
+	private static bool IsCollisionEvent(CollisionType eventType) => eventType is CollisionType.None or CollisionType.PointPointCollision or
+		CollisionType.PointFaceCollision or CollisionType.PointEdgeCollision or CollisionType.EdgeEdgeCollision;
 
 	protected internal virtual void MinDistanceRescuePush()
 	{
@@ -112,12 +114,12 @@ internal class MinDistance : MinDistanceBase
 		}
 	}
 
-	internal static Collision s_currentImpactMinDistance = null;
-	internal static Collision s_deleteAfterImpact = null;
+	internal static Collision? s_currentImpactMinDistance = null;
+	internal static Collision? s_deleteAfterImpact = null;
 	internal static int s_updateExactMinDistanceEventsCount = 0;
 	internal static bool HoldsImpactMinDistance(Collision collision)
 	{
-		for (Collision holder = s_currentImpactMinDistance; holder != null; holder = holder.Delegator as Collision)
+		for (Collision? holder = s_currentImpactMinDistance; holder != null; holder = holder.Delegator as Collision)
 		{
 			if (holder == collision)
 			{
@@ -177,7 +179,7 @@ internal class MinDistance : MinDistanceBase
 		switch (secondObject.GetObjectType())
 		{
 			case ObjectType.Polygon:
-				secondSynapse.InitializeSynapse(this, secondObject, secondEdge, SynapsePolygonStatus.Point);
+				secondSynapse.InitializeSynapse(secondObject, secondEdge, SynapsePolygonStatus.Point);
 				secondObject.GetSurfaceManager().AddReferenceToLedge();
 				break;
 			case ObjectType.Ball:
@@ -192,7 +194,7 @@ internal class MinDistance : MinDistanceBase
 				{
 					RealSynapse swapSynapse; swapSynapse = firstSynapse; firstSynapse = secondSynapse; secondSynapse = swapSynapse;
 				}
-				secondSynapse.InitializeSynapse(this, secondObject, secondEdge, SynapsePolygonStatus.Ball);
+				secondSynapse.InitializeSynapse(secondObject, secondEdge, SynapsePolygonStatus.Ball);
 				break;
 			default:
 				throw PhysicsLog.FatalError();
@@ -200,18 +202,15 @@ internal class MinDistance : MinDistanceBase
 		switch (firstObject.GetObjectType())
 		{
 			case ObjectType.Polygon:
-				firstSynapse.InitializeSynapse(this, firstObject, firstEdge, SynapsePolygonStatus.Point);
+				firstSynapse.InitializeSynapse(firstObject, firstEdge, SynapsePolygonStatus.Point);
 				firstObject.GetSurfaceManager().AddReferenceToLedge();
 				break;
 			case ObjectType.Ball:
-				firstSynapse.InitializeSynapse(this, firstObject, firstEdge, SynapsePolygonStatus.Ball);
+				firstSynapse.InitializeSynapse(firstObject, firstEdge, SynapsePolygonStatus.Ball);
 				break;
 			default:
 				throw PhysicsLog.FatalError();
 		}
-
-		firstSynapse.SetOwnerMinDistance(this);
-		secondSynapse.SetOwnerMinDistance(this);
 
 		this.SumExtraRadius = firstObject.GetExtraRadius() + secondObject.GetExtraRadius();
 
@@ -242,7 +241,7 @@ internal class MinDistance : MinDistanceBase
 		Core secondCore = secondSynapse.GetCore();
 		PhysicsEnvironment environment = GetEnvironment();
 
-		MinDistanceEventSolver eventSolver = new MinDistanceEventSolver();
+		MinDistanceEventSolver eventSolver = new MinDistanceEventSolver { TargetMinDistance = this };
 		{
 			eventSolver.SumMaxSurfaceRotationSpeed = firstCore.MaxSurfaceRotationSpeed + secondCore.MaxSurfaceRotationSpeed;
 			eventSolver.WorstCaseSpeed = eventSolver.SumMaxSurfaceRotationSpeed + firstCore.CurrentSpeed + secondCore.CurrentSpeed + 2.0f * NumericLimits.FloatEpsilon;
@@ -309,8 +308,6 @@ internal class MinDistance : MinDistanceBase
 		{
 			return;
 		}
-
-		eventSolver.TargetMinDistance = this;
 
 		if (CollisionDistanceSelector > 0)
 		{
@@ -493,14 +490,14 @@ internal class MinDistance : MinDistanceBase
 		}
 	}
 
-	public ContactPoint TryToGenerateManagedFriction(ref FrictionSystem associatedFrictionSystem, ref bool hasNewContact, SimulationUnit survivingSimulationUnit, bool recalculateFrictionValues)
+	public ContactPoint? TryToGenerateManagedFriction(ref FrictionSystem? associatedFrictionSystem, ref bool hasNewContact, SimulationUnit survivingSimulationUnit, bool recalculateFrictionValues)
 	{
 		MinDistance minDistance = this;
 		RealObject firstObject = GetSortedSynapse(0).LinkedObject;
 		RealObject secondObject = GetSortedSynapse(1).LinkedObject;
 
 		FrictionSystem firstFrictionSystem, secondFrictionSystem;
-		FrictionInfoForCore firstFrictionInfo, secondFrictionInfo;
+		FrictionInfoForCore? firstFrictionInfo, secondFrictionInfo;
 
 		Core firstCore = firstObject.FrictionCore;
 		Core secondCore = secondObject.FrictionCore;
@@ -516,7 +513,7 @@ internal class MinDistance : MinDistanceBase
 		firstFrictionInfo = firstCore.GetMovableCoreFrictionInfo();
 
 		PhysicsEnvironment environment = firstCore.Environment;
-		ContactPoint contactPoint;
+		ContactPoint? contactPoint;
 		bool wasGenerated = false;
 
 		contactPoint = FrictionManager.GenerateContactPoint(minDistance, ref wasGenerated);
@@ -528,12 +525,13 @@ internal class MinDistance : MinDistanceBase
 		{
 			if (!wasGenerated)
 			{
+				Debug.Assert(firstFrictionInfo != null);
 				associatedFrictionSystem = firstFrictionInfo.OwnerSystem;
 				hasNewContact = false;
 				if (recalculateFrictionValues)
 				{
 					contactPoint.RecalculateFrictionValues();
-					contactPoint.ReadMaterialsForContactSituation(contactPoint._contactInfo);
+					contactPoint.ReadMaterialsForContactSituation(contactPoint.GetContactInfo());
 				}
 				return contactPoint;
 			}
@@ -541,7 +539,7 @@ internal class MinDistance : MinDistanceBase
 		if (recalculateFrictionValues)
 		{
 			contactPoint.RecalculateFrictionValues();
-			contactPoint.ReadMaterialsForContactSituation(contactPoint._contactInfo);
+			contactPoint.ReadMaterialsForContactSituation(contactPoint.GetContactInfo());
 		}
 
 		hasNewContact = true;
@@ -560,20 +558,14 @@ internal class MinDistance : MinDistanceBase
 			}
 			else
 			{
-				bool systemsFused = false;
-				if (!secondCore.PhysicallyUnmovable)
+				secondFrictionInfo = secondCore.PhysicallyUnmovable ? null : secondCore.GetMovableCoreFrictionInfo();
+				if (secondFrictionInfo != null)
 				{
-					secondFrictionInfo = secondCore.GetMovableCoreFrictionInfo();
-					if (secondFrictionInfo != null)
-					{
-						firstFrictionSystem.MergeFrictionSystem(secondFrictionInfo.OwnerSystem);
-						systemsFused = true;
-					}
+					firstFrictionSystem.MergeFrictionSystem(secondFrictionInfo.OwnerSystem);
 				}
-				if (!systemsFused)
+				else
 				{
-					secondFrictionInfo = new FrictionInfoForCore();
-					secondFrictionInfo.OwnerSystem = firstFrictionSystem;
+					secondFrictionInfo = new FrictionInfoForCore { OwnerSystem = firstFrictionSystem };
 					secondCore.AddFrictionInfo(secondFrictionInfo);
 					firstFrictionSystem.AddCoreToSystem(secondCore);
 				}
@@ -585,13 +577,11 @@ internal class MinDistance : MinDistanceBase
 		}
 		else
 		{
-			firstFrictionInfo = new FrictionInfoForCore();
-
 			secondFrictionInfo = !secondCore.PhysicallyUnmovable ? secondCore.GetMovableCoreFrictionInfo() : null;
 			if (secondFrictionInfo != null)
 			{
 				secondFrictionSystem = secondFrictionInfo.OwnerSystem;
-				firstFrictionInfo.OwnerSystem = secondFrictionSystem;
+				firstFrictionInfo = new FrictionInfoForCore { OwnerSystem = secondFrictionSystem };
 				firstCore.AddFrictionInfo(firstFrictionInfo);
 				secondFrictionSystem.AddCoreToSystem(firstCore);
 				secondFrictionSystem.AddContactToSystem(contactPoint);
@@ -602,9 +592,8 @@ internal class MinDistance : MinDistanceBase
 			{
 				FrictionSystem newSystem;
 				newSystem = new FrictionSystem(environment);
-				secondFrictionInfo = new FrictionInfoForCore();
-				firstFrictionInfo.OwnerSystem = newSystem;
-				secondFrictionInfo.OwnerSystem = newSystem;
+				secondFrictionInfo = new FrictionInfoForCore { OwnerSystem = newSystem };
+				firstFrictionInfo = new FrictionInfoForCore { OwnerSystem = newSystem };
 				secondCore.AddFrictionInfo(secondFrictionInfo);
 				firstCore.AddFrictionInfo(firstFrictionInfo);
 

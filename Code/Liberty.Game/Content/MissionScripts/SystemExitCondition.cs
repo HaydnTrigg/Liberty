@@ -4,15 +4,15 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class SystemExitCondition : TriggerCondition
 {
-    public SystemExitCondition(MissionBase? mission) : base(mission)
+    public SystemExitCondition(MissionBase mission) : base(mission)
     {
-        System = 0;
-        ToSystem = 0;
+        System = SystemId.None;
+        ToSystem = SystemId.None;
     }
 
-    public uint System;
+    public SystemId System;
 
-    public uint ToSystem;
+    public SystemId ToSystem;
 
     public override void Read(IniFileReader ini)
     {
@@ -24,14 +24,12 @@ public class SystemExitCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not SystemExitMessage exit)
         {
             return false;
         }
-
-        SystemExitMessage exit = (SystemExitMessage)data;
 
         return TriggerCondition.Matches(exit.System, System) && TriggerCondition.Matches(exit.ToSystem, ToSystem);
     }

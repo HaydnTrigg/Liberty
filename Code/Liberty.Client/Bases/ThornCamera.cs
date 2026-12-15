@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Bases;
 
 public class ThornCamera : ThornComponent
@@ -9,7 +12,7 @@ public class ThornCamera : ThornComponent
 
     public int TableIndex;
 
-    public ThornCamera(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornCamera(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         TableIndex = -1;
     }
@@ -133,7 +136,8 @@ public class ThornCamera : ThornComponent
             FarPlane = 1000000.0f;
         }
 
-        public BaseCamera? Camera;
+        [AllowNull]
+        public BaseCamera Camera { get => field ?? throw new InvalidOperationException("The script camera has no room camera."); set; }
 
         public Vector Position;
 
@@ -268,13 +272,13 @@ public class ThornCamera : ThornComponent
             }
         }
 
-        internal CameraTableEntry[] _entries = Arrays.New<CameraTableEntry>(256);
+        internal CameraTableEntry[] _entries = Arrays.New<CameraTableEntry>(MaxCameras);
 
-        public int[] Priority = new int[256];
+        public int[] Priority = new int[MaxCameras];
 
-        public bool[] MayBeActive = new bool[256];
+        public bool[] MayBeActive = new bool[MaxCameras];
 
-        public bool[] Used = new bool[256];
+        public bool[] Used = new bool[MaxCameras];
 
         public int ActiveIndex;
     }

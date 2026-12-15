@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 
@@ -5,7 +6,7 @@ namespace Liberty.Client.Flight;
 
 public class HudCruiseProgress : WindowControl, IHudItem
 {
-    public TextControl? Text;
+    public TextControl Text;
     public string ChargingText = "";
     public string DisruptedText = "";
     public bool ChargeShown;
@@ -18,30 +19,30 @@ public class HudCruiseProgress : WindowControl, IHudItem
         ItemState.Delete();
     }
 
-    internal const uint IdsCruiseCharging = 1413;
-    internal const uint IdsCruiseDisrupted = 1615;
+    internal const StringId IdsCruiseCharging = (StringId)1413;
+    internal const StringId IdsCruiseDisrupted = (StringId)1615;
 
     public HudCruiseProgress()
     {
-        Text = null;
         ChargingText = "";
         DisruptedText = "";
-        Setup(null, 0);
+        Setup(null, null);
         Name = "HUD_CruiseProgress";
         Active = false;
         Type = "HUD_CruiseProgress";
         ChargeShown = false;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    [MemberNotNull(nameof(Text))]
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Text = CreateText("CruiseProgressText", "SubHeader", new Vector(-0.243f, -0.263f, 0.0f), null, 0.485f, 0.04f,
-            0, 1, 0, true);
-        Text!.Block!.SetWrap(true);
+            StringId.None, TextAlignment.Center, StringId.None, true);
+        Text.Block.SetWrap(true);
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         ResourceStrings.Load(IdsCruiseCharging, ref ChargingText, 48);
         ResourceStrings.Load(IdsCruiseDisrupted, ref DisruptedText, 48);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Draw()
@@ -66,7 +67,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
             return;
         }
 
-        float chargeTime = engine.EngineArchetype()!.CruiseChargeTime;
+        float chargeTime = engine.EngineArchetype().CruiseChargeTime;
         if (chargeTime == 0.0f)
             return;
         float elapsed = engine.CruiseChargeTimeElapsed;
@@ -74,7 +75,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
         if (charge < 0.0f)
         {
             ChargeShown = false;
-            Text!.KeepPlace(false, false);
+            Text.KeepPlace(false, false);
             Text.SetCustomColor(InterfaceColors.Red, true);
             buffer = $"{DisruptedText} - {FloatToInt(global::System.MathF.Ceiling(-elapsed))}";
             Text.ReplaceText(buffer);
@@ -82,7 +83,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
         }
         else if (charge < 1.0f)
         {
-            Text!.KeepPlace(true, !ChargeShown);
+            Text.KeepPlace(true, !ChargeShown);
             ChargeShown = true;
             Text.SetCustomColor(InterfaceColors.LightBlue, true);
             buffer = $"{ChargingText} - {DoubleToInt(charge * 100.0f + 0.5)}%";

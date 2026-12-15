@@ -1,22 +1,24 @@
+using Liberty.Game.Common;
+
 namespace Liberty.Client.Flight;
 
 public interface INebula
 {
-    void Load(string? file, string? zone);
+    void Load(string file, string zone);
 
     void Unload();
 
     void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds);
 
-    void DrawFog(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawFog(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    void DrawExterior(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawExterior(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    void DrawInterior(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawInterior(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    void DrawZoneShell(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawZoneShell(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
-    void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
     float GetImmersion(in Vector position);
 
@@ -46,4 +48,6 @@ public interface INebula
 
 
     void Delete();
+
+    Universe.Zone RequiredZone { get; }
 }

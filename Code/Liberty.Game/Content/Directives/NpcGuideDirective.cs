@@ -2,32 +2,32 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcGuideDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.Guide;
     }
 
     public ShipAi.GuideDirective Operation = new();
-    public int Report = 0;
+    public StringId Report = StringId.None;
     public string ObjectName { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         if (NpcDirective.IsNamedObjectMissing(npc, ObjectName, ref Operation.Goto.PaceObject))
         {
-            npc!.NextDirective();
+            npc.NextDirective();
             return true;
         }
 
         Operation.Follow.Target = Operation.Goto.PaceObject;
         NpcDirective.SetDefaultPriority(Operation, npc);
         NpcDirective.DelayShipEvents(npc);
-        return npc!.SubmitDirective(Operation);
+        return npc.SubmitDirective(Operation);
     }
 
-    public void Setup(uint guidedObject, in Vector offset, in Vector position, float range, bool lead, bool keepMoving)
+    public void Setup(ObjectId guidedObject, in Vector offset, in Vector position, float range, bool lead, bool keepMoving)
     {
-        Operation.Goto.GotoType = 1;
+        Operation.Goto.GotoType = GotoType.Position;
         Operation.Goto.Position = position;
         Operation.Goto.Range = range;
         Operation.Goto.KeepMoving = keepMoving;
@@ -41,12 +41,12 @@ public class NpcGuideDirective : NpcDirective
 
     public override void Read(IniFileReader ini)
     {
-        Report = 1;
+        Report = FormattedStringIds.IdsSpace;
         ObjectName = ini.GetValueString(0);
         Operation.Follow.Offset.X = (float)ini.GetValueInt(1);
         Operation.Follow.Offset.Y = (float)ini.GetValueInt(2);
         Operation.Follow.Offset.Z = (float)ini.GetValueInt(3);
-        Operation.Goto.GotoType = 1;
+        Operation.Goto.GotoType = GotoType.Position;
         NpcDirective.ReadGotoKind(ini.GetValueString(4), Operation.Goto);
 
         Operation.Goto.Position.X = (float)ini.GetValueInt(5);

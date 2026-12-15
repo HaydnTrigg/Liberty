@@ -7,9 +7,9 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsPhantomHandler : GcsHandler
 {
-    public bool IsPending(uint ship, object? phantom)
+    public bool IsPending(ObjectId ship, Phantom.Listener? phantom)
     {
-        foreach ((object? pendingPhantom, uint pendingShip) in Pending)
+        foreach ((Phantom.Listener? pendingPhantom, ObjectId pendingShip) in Pending)
         {
             if ((pendingPhantom == phantom || pendingPhantom == null) && pendingShip == ship)
             {
@@ -19,48 +19,45 @@ public class GcsPhantomHandler : GcsHandler
         return false;
     }
 
-    public Dictionary<uint, Dictionary<object, uint>> Phantoms = new();
+    public Dictionary<SystemId, Dictionary<Phantom.Listener, ObjectId>> Phantoms = new();
 
-    public Queue<(object? phantom, uint ship)> Pending = new();
+    public Queue<(Phantom.Listener? phantom, ObjectId ship)> Pending = new();
 
-    public void AddPendingHail(uint ship, object? phantom, int seconds)
+    public void AddPendingHail(ObjectId ship, Phantom.Listener? phantom, int seconds)
     {
         Pending.Enqueue((phantom, ship));
 
-        Controllers.TimerExpired expired = new(GcsHandlers.HailTimer);
-        expired.Data = (phantom, ship);
-        GameApi.SetTimer(ContentModule.Current._spaceSupportId, expired, (float)seconds);
+        GameApi.SetTimer(ContentModule.Current._spaceSupportId, new TimerExpiredMessage { Id = GcsHandlers.HailTimer }, (float)seconds);
     }
 
-    public override void Handle(int message, object? data)
+    public override void Handle(ControllerMessage message)
     {
         switch (message)
         {
-            case (int)ControllerMessage.TimerExpired:
-                if (((Controllers.TimerExpired)data).Id == GcsHandlers.HailTimer)
+            case TimerExpiredMessage expired:
+                if (expired.Id == GcsHandlers.HailTimer)
                 {
                     Pending.Dequeue();
                 }
                 break;
 
-            case (int)ControllerMessage.PhantomEnter:
+            case PhantomEnterMessage enter:
             {
-                PhantomMessage enter = (PhantomMessage)data;
-                if (!Phantoms.TryGetValue(enter.System, out Dictionary<object, uint>? stations) ||
+                if (!Phantoms.TryGetValue(enter.System, out Dictionary<Phantom.Listener, ObjectId>? stations) ||
                     IsPending(enter.Object, enter.Phantom))
                 {
                     break;
                 }
 
-                if (!stations.TryGetValue(enter.Phantom, out uint station))
+                if (!stations.TryGetValue(enter.Phantom, out ObjectId station))
                 {
                     break;
                 }
 
                 AddPendingHail(enter.Object, enter.Phantom, GcsHandlers.HailSeconds);
 
-                GcsStationHailEvent @event = new(SystemInfo.Get(enter.System));
-                NpcShip? npc = @event.System.FindNpcShip(enter.Object);
+                GcsStationHailEvent @event = new(SystemInfo.Require(enter.System));
+                NpcShip? npc = @event.RequiredSystem.FindNpcShip(enter.Object);
                 if (npc != null && GcsSpeakers.IsFormationLeader(npc) && npc.IsSpacePop())
                 {
                     @event.Sender = station;
@@ -70,33 +67,34 @@ public class GcsPhantomHandler : GcsHandler
             }
             break;
 
-            case (int)ControllerMessage.SystemLoaded:
-                CreatePhantoms((uint)data);
+            case SystemLoadedMessage loaded:
+                CreatePhantoms(loaded.System);
                 break;
 
-            case (int)ControllerMessage.SystemUnloaded:
-                RemovePhantoms((uint)data);
+            case SystemUnloadedMessage unloaded:
+                RemovePhantoms(unloaded.System);
                 break;
         }
     }
 
-    public void CreatePhantoms(uint system)
+    public void CreatePhantoms(SystemId system)
     {
-        const ObjectType Types = ObjectType.Station | ObjectType.Capital;
-        global::System.Span<uint> objects = stackalloc uint[64];
+        ObjectTypeSet baseTypes = [ObjectType.Station, ObjectType.Capital];
+        const int MaxObjects = 64;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
-        StarSystems.ScanObjects(system, objects, 64, new Vector(0.0f, 0.0f, 0.0f), -1.0f, Types, ref count);
+        StarSystems.ScanObjects(system, objects, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f, baseTypes, ref count);
 
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             ObjectType type = ObjectType.None;
             SpaceObjects.GetType(objects[(int)objectIndex], ref type);
-            if ((type & Types) == 0 || (type & ObjectType.Planet) != 0)
+            if (!baseTypes.Contains(type))
             {
                 continue;
             }
 
-            uint @base = 0;
+            BaseId @base = BaseId.None;
             SpaceObjects.GetDockingTarget(objects[(int)objectIndex], ref @base);
             BaseInfo? info = BaseInfo.Find(@base);
             if (info == null || !((ICommReferrable)info).HasVoiceInfo())
@@ -106,15 +104,15 @@ public class GcsPhantomHandler : GcsHandler
 
             Vector position = default;
             Matrix3 orientation = default;
-            object? phantom = null;
+            Phantom.Listener? phantom = null;
             SpaceObjects.GetLocation(objects[(int)objectIndex], ref position, ref orientation);
-            Phantom.Create(system, GcsHandlers.PhantomRadius, position, ObjectType.Ships, ref phantom);
+            Phantom.Create(system, GcsHandlers.PhantomRadius, position, ObjectTypeSet.Ships, ref phantom);
             Phantom.SetActive(phantom, true);
             if (phantom != null)
             {
-                if (!Phantoms.TryGetValue(system, out Dictionary<object, uint>? stations))
+                if (!Phantoms.TryGetValue(system, out Dictionary<Phantom.Listener, ObjectId>? stations))
                 {
-                    stations = new Dictionary<object, uint>();
+                    stations = new Dictionary<Phantom.Listener, ObjectId>();
                     Phantoms.Add(system, stations);
                 }
                 stations[phantom] = objects[(int)objectIndex];
@@ -122,13 +120,13 @@ public class GcsPhantomHandler : GcsHandler
         }
     }
 
-    public void RemovePhantoms(uint system)
+    public void RemovePhantoms(SystemId system)
     {
-        if (system != ObjectIds.All)
+        if (system != SystemId.None)
         {
-            if (Phantoms.TryGetValue(system, out Dictionary<object, uint>? stations))
+            if (Phantoms.TryGetValue(system, out Dictionary<Phantom.Listener, ObjectId>? stations))
             {
-                foreach (object phantom in stations.Keys)
+                foreach (Phantom.Listener phantom in stations.Keys)
                 {
                     Phantom.Destroy(phantom);
                 }
@@ -137,9 +135,9 @@ public class GcsPhantomHandler : GcsHandler
             return;
         }
 
-        foreach (Dictionary<object, uint> stations in Phantoms.Values)
+        foreach (Dictionary<Phantom.Listener, ObjectId> stations in Phantoms.Values)
         {
-            foreach (object phantom in stations.Keys)
+            foreach (Phantom.Listener phantom in stations.Keys)
             {
                 Phantom.Destroy(phantom);
             }

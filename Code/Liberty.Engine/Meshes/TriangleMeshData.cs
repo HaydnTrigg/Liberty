@@ -238,9 +238,9 @@ public sealed class TriangleMeshData
         }
         ushort[]? faces = ReadArray<ushort>(folder, "Tristrip_indices");
         bool strip = faces != null;
-        if (strip && !tristrips)
+        if (faces != null && !tristrips)
         {
-            faces = StripToList(faces!);
+            faces = StripToList(faces);
             strip = false;
         }
         else if (!strip)

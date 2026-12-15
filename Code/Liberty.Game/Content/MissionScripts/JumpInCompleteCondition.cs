@@ -4,23 +4,21 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class JumpInCompleteCondition : TriggerCondition
 {
-    public JumpInCompleteCondition(MissionBase? mission) : base(mission)
+    public JumpInCompleteCondition(MissionBase mission) : base(mission)
     {
-        System = 0;
+        System = SystemId.None;
     }
 
-    public uint System;
+    public SystemId System;
 
     public override void Read(IniFileReader ini)
     {
         TriggerCondition.ReadSystem(ini.GetValueString(0), ref System);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        ShipEventMessage? jump = (ShipEventMessage?)data;
-
-        return jump != null && TriggerCondition.Matches(jump.Parameter, System) && ContentPlayer.Find(Mission.OwnerClient) != null &&
-            jump.Ship == Mission.OwnerPlayer.GetShipId();
+        return message is JumpInCompleteMessage jump && TriggerCondition.Matches(jump.System, System) &&
+            ContentPlayer.Find(Mission.OwnerClient) != null && jump.Ship == Mission.RequiredOwnerPlayer.GetShipId();
     }
 }

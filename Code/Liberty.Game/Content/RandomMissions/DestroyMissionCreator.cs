@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Encounters;
@@ -27,36 +28,37 @@ public class DestroyMissionCreator : MissionCreator
         _info.Object = new DestroyMissionInfo();
     }
 
-    private int Finish()
+    private MissionCreationResult Finish()
     {
         VignetteParameters parameters = new();
-        parameters.OfferGroup = _info.Object!.OfferGroup;
-        parameters.EnemyGroup = _info.Object.EnemyGroup;
-        parameters.Reward = _info.Object.Reward;
-        parameters.ReputationReward = _info.Object.ReputationReward;
-        parameters.ReputationHit = _info.Object.ReputationHit;
-        parameters.OfferBase = _info.Object.OfferBase;
-        parameters.Difficulty = _info.Object.Difficulty;
-        parameters.Zone = _info.Object.ObjectiveZone;
-        parameters.Position = _info.Object.ObjectivePosition;
-        parameters.Player = _info.Object.Player;
-        parameters.System = _info.Object.System;
+        parameters.OfferGroup = _info.Required.OfferGroup;
+        parameters.EnemyGroup = _info.Required.EnemyGroup;
+        parameters.Reward = _info.Required.Reward;
+        parameters.ReputationReward = _info.Required.ReputationReward;
+        parameters.ReputationHit = _info.Required.ReputationHit;
+        parameters.OfferBase = _info.Required.OfferBase;
+        parameters.Difficulty = _info.Required.Difficulty;
+        parameters.Zone = _info.Required.ObjectiveZone;
+        parameters.Position = _info.Required.ObjectivePosition;
+        parameters.Player = _info.Required.Player;
+        parameters.System = _info.Required.System;
 
         CountedReference<EncounterDescription> encounter = new();
 
-        GameRandom.Seed(_info.Object.RandomSeed);
-        if (ContentModule.Current._vignetteGenerator!.Create(parameters, encounter, _info.Object.TreePath))
+        GameRandom.Seed(_info.Required.RandomSeed);
+        VignetteGenerator generator = ContentModule.Current._vignetteGenerator ?? throw new InvalidOperationException("The content module has no vignette generator.");
+        if (generator.Create(parameters, encounter, _info.Required.TreePath))
         {
-            _info.Object.Encounters.Add(new CountedReference<EncounterDescription>(encounter.Object));
-            _info.Object.Text.CopyFrom(encounter.Object!.Title);
+            _info.Required.Encounters.Add(new CountedReference<EncounterDescription>(encounter.Required));
+            _info.Required.Text.CopyFrom(encounter.Required.Title);
         }
 
-        int result = _info.Object.Encounters.Count == 0 ? 2 : 0;
+        MissionCreationResult result = _info.Required.Encounters.Count == 0 ? MissionCreationResult.NoEncounter : MissionCreationResult.Created;
         encounter.Release();
         return result;
     }
 
-    public override bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, uint player)
+    public override bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, ClientId player)
     {
         bool loaded = false;
         IniFileReader.State position = new();
@@ -65,7 +67,7 @@ public class DestroyMissionCreator : MissionCreator
         ini.Reset();
 
         NewInfo();
-        _info.Object!.Player = player;
+        _info.Required.Player = player;
 
         while (ini.ReadHeader())
         {
@@ -73,9 +75,9 @@ public class DestroyMissionCreator : MissionCreator
             {
                 while (ini.ReadValue())
                 {
-                    _info.Object.ReadValue(ini);
+                    _info.Required.ReadValue(ini);
                 }
-                loaded = Finish() == 0;
+                loaded = Finish() == MissionCreationResult.Created;
             }
         }
 
@@ -86,15 +88,15 @@ public class DestroyMissionCreator : MissionCreator
 
     public override void Describe(Controllers.CreateParameters? parameters, MissionVendorOfferDescription description)
     {
-        DestroyMissionInfo? offer = (DestroyMissionInfo?)parameters;
+        DestroyMissionInfo offer = (DestroyMissionInfo?)parameters ?? throw new InvalidOperationException("There is no mission to describe.");
 
-        description.Base = offer!.OfferBase;
-        description.MissionType = offer.Encounters[0].Object!.MissionType + 1;
+        description.Base = offer.OfferBase;
+        description.MissionType = offer.Encounters[0].Required.MissionType;
 
         description.Destination.BeginMadLib(IdsOfferSystem);
-        description.Destination.AppendSystem(_info.Object!.System);
+        description.Destination.AppendSystem(_info.Required.System);
 
-        uint name = 0;
+        StringId name = StringId.None;
         description.Title.BeginMadLib(IdsOfferFaction);
         Reputations.GetGroupName(offer.OfferGroup, ref name);
         description.Title.AppendString(name);
@@ -104,25 +106,25 @@ public class DestroyMissionCreator : MissionCreator
         description.Client = offer.Player;
     }
 
-    private bool IsBlocked(uint origin, uint destination, uint player)
+    private bool IsBlocked(SystemId origin, SystemId destination, ClientId player)
     {
         if (origin == destination)
         {
             return false;
         }
-        if (origin == 0 || destination == 0 || player == 0)
+        if (origin == SystemId.None || destination == SystemId.None || player == ClientId.None)
         {
             return true;
         }
 
-        VectorSet<uint> locked = new();
+        VectorSet<ObjectId> locked = new();
         GateLocks.GetLockedGates(player, locked);
 
-        uint system = origin;
+        SystemId system = origin;
         while (system != destination)
         {
-            uint gate = SystemPaths.GetNextJump(system, destination, _info.Object!.JumpPreference);
-            if (gate == 0 || locked.Contains(gate))
+            ObjectId gate = SystemPaths.GetNextJump(system, destination, _info.Required.JumpPreference);
+            if (gate == ObjectId.None || locked.Contains(gate))
             {
                 return true;
             }
@@ -132,22 +134,21 @@ public class DestroyMissionCreator : MissionCreator
         return false;
     }
 
-    public override bool Accept(FormattedText text, ref int reason)
+    public override bool Accept(FormattedText text)
     {
-        uint system = 0;
-        GameApi.GetSystem(ref system, _info.Object!.OfferBase);
+        SystemId system = SystemId.None;
+        GameApi.GetSystem(ref system, _info.Required.OfferBase);
 
-        if (system != _info.Object.System && IsBlocked(system, _info.Object.System, _info.Object.Player))
+        if (system != _info.Required.System && IsBlocked(system, _info.Required.System, _info.Required.Player))
         {
             text.BeginMadLib(IdsUnreachable);
-            reason = ReasonUnreachable;
             return false;
         }
 
         return true;
     }
 
-    private void FindZones(SystemInfo? system, in Vector position, float range, VectorSet<uint> zones)
+    private void FindZones(SystemInfo system, in Vector position, float range, VectorSet<uint> zones)
     {
         if (range <= 0.0f)
         {
@@ -156,7 +157,7 @@ public class DestroyMissionCreator : MissionCreator
 
         global::System.Span<uint> found = stackalloc uint[(int)MaxZones];
         uint count = 0;
-        StarSystems.InZones(system!.GetId(), position, TravelSpeed * range, found, MaxZones, ref count);
+        StarSystems.InZones(system.GetId(), position, TravelSpeed * range, found, MaxZones, ref count);
 
         for (uint zoneIndex = 0; zoneIndex < count; zoneIndex++)
         {
@@ -168,19 +169,19 @@ public class DestroyMissionCreator : MissionCreator
         }
     }
 
-    private void FindLaneZones(uint player, SystemInfo? system, in Vector position, float range, VectorSet<uint> zones)
+    private void FindLaneZones(ClientId player, SystemInfo system, in Vector position, float range, VectorSet<uint> zones)
     {
         if (range <= LaneTime)
         {
             return;
         }
 
-        VectorSet<TradeLane?> lanes = new();
-        system!.FindLanes(position, TravelSpeed * range, lanes);
+        VectorSet<TradeLane> lanes = new();
+        system.FindLanes(position, TravelSpeed * range, lanes);
 
-        foreach (TradeLane? lane in lanes)
+        foreach (TradeLane lane in lanes)
         {
-            float startDistance = (lane!.Start - position).MagnitudeSquared();
+            float startDistance = (lane.Start - position).MagnitudeSquared();
             float endDistance = (lane.End - position).MagnitudeSquared();
 
             float distance;
@@ -207,19 +208,19 @@ public class DestroyMissionCreator : MissionCreator
         }
     }
 
-    private void FindGateZones(uint player, SystemInfo? system, in Vector position, float range, VectorSet<uint> zones)
+    private void FindGateZones(ClientId player, SystemInfo system, in Vector position, float range, VectorSet<uint> zones)
     {
         if (range <= JumpTime)
         {
             return;
         }
 
-        uint preference = (uint)FactionProperties.Find(_info.Object!.OfferGroup)!.JumpPreference;
+        ConnectionType preference = FactionProperties.Require(_info.Required.OfferGroup).JumpPreference;
 
-        foreach (SystemConnection connection in system!.Connections)
+        foreach (SystemConnection connection in system.Connections)
         {
             float distance = (position - connection.Position).Magnitude();
-            if (distance <= 0.0f || (preference != 0 && preference != connection.Type))
+            if (distance <= 0.0f || (preference != ConnectionType.Any && preference != connection.Type))
             {
                 continue;
             }
@@ -230,8 +231,8 @@ public class DestroyMissionCreator : MissionCreator
                 continue;
             }
 
-            SystemInfo? destination = SystemInfo.Get(connection.System);
-            MissionBoard.LoadPendingSystem(destination!.GetId());
+            SystemInfo destination = SystemInfo.Require(connection.System);
+            MissionBoard.LoadPendingSystem(destination.GetId());
 
             foreach (SystemConnection gate in destination.Connections)
             {
@@ -248,7 +249,7 @@ public class DestroyMissionCreator : MissionCreator
         }
     }
 
-    private void FindReachableZones(uint player, SystemInfo? system, in Vector position, float range, VectorSet<uint> zones)
+    private void FindReachableZones(ClientId player, SystemInfo system, in Vector position, float range, VectorSet<uint> zones)
     {
         range -= ZoneTime;
         FindZones(system, position, range, zones);
@@ -256,20 +257,20 @@ public class DestroyMissionCreator : MissionCreator
         FindGateZones(player, system, position, range, zones);
     }
 
-    private uint FindObjectiveZone(uint player, SystemInfo? system, in Vector position, float range)
+    private uint FindObjectiveZone(ClientId player, SystemInfo system, in Vector position, float range)
     {
-        MissionBoard.LoadPendingSystem(system!.GetId());
+        MissionBoard.LoadPendingSystem(system.GetId());
 
         VectorSet<uint> zones = new();
         FindReachableZones(player, system, position, range, zones);
 
         zones.RemoveAll(id =>
         {
-            SystemZone? zone = SystemInfo.Get(Zones.GetSystem(id))!.FindZone(id);
-            int legality = FactionProperties.Find(_info.Object!.OfferGroup)!.Legality;
+            SystemZone zone = SystemInfo.Require(Zones.GetSystem(id)).RequireZone(id);
+            FactionLegality legality = FactionProperties.Require(_info.Required.OfferGroup).Legality;
 
             return !(!ContentModule.Current._objectiveZones.Contains(id) &&
-                ((legality == LegalityLawful && zone!.LawfulMissions) || (legality == LegalityUnlawful && zone!.UnlawfulMissions)));
+                ((legality == FactionLegality.Lawful && zone.LawfulMissions) || (legality == FactionLegality.Unlawful && zone.UnlawfulMissions)));
         });
 
         if (zones.Count == 0)
@@ -285,20 +286,17 @@ public class DestroyMissionCreator : MissionCreator
         return objectiveZone;
     }
 
-    private uint FindEnemyGroup(SystemInfo? system, in Vector position, uint group)
+    private ReputationGroupId FindEnemyGroup(SystemInfo system, in Vector position, ReputationGroupId group)
     {
-        MissionBoard.LoadPendingSystem(system!.GetId());
+        MissionBoard.LoadPendingSystem(system.GetId());
 
-        VectorSet<uint> groups = new();
-        WeightedVector<uint>? population = null;
-
+        VectorSet<ReputationGroupId> groups = new();
         global::System.Span<uint> found = stackalloc uint[(int)MaxZones];
         uint count = 0;
         StarSystems.InZones(system.GetId(), position, EnemyRadius, found, MaxZones, ref count);
         for (uint zoneIndex = 0; zoneIndex < count; zoneIndex++)
         {
-            Zones.GetPopulation(found[(int)zoneIndex], ref population);
-            AddEnemyGroups(population, group, groups);
+            AddEnemyGroups(RequirePopulation(found[(int)zoneIndex]), group, groups);
         }
 
         if (groups.Count == 0)
@@ -307,40 +305,39 @@ public class DestroyMissionCreator : MissionCreator
             StarSystems.EnumerateZones(system.GetId(), zones);
             foreach (uint zone in zones.Zones)
             {
-                Zones.GetPopulation(zone, ref population);
-                AddEnemyGroups(population, group, groups);
+                AddEnemyGroups(RequirePopulation(zone), group, groups);
             }
         }
 
-        return groups.Count == 0 ? NoFaction : groups[GameRandom.ElementIndex(groups)];
+        return groups.Count == 0 ? ReputationGroupId.None : groups[GameRandom.ElementIndex(groups)];
     }
 
-    public override int Create(in MissionParameters parameters, ref Controllers.CreateParameters? createParameters)
+    public override MissionCreationResult Create(in MissionParameters parameters, ref Controllers.CreateParameters? createParameters)
     {
-        int result = 3;
+        MissionCreationResult result = MissionCreationResult.NoZone;
 
         NewInfo();
-        _info.Object!.RandomSeed = GameRandom.Next(int.MaxValue);
-        GameRandom.Seed(_info.Object.RandomSeed);
+        _info.Required.RandomSeed = GameRandom.Next(int.MaxValue);
+        GameRandom.Seed(_info.Required.RandomSeed);
 
-        _info.Object.Player = parameters.Client;
-        _info.Object.OfferBase = parameters.Base;
-        _info.Object.OfferGroup = parameters.Faction;
-        _info.Object.Difficulty = parameters.Difficulty;
-        _info.Object.Reward = VignetteTables.GetMissionReward(_info.Object.Difficulty);
-        _info.Object.ReputationReward = RewardReputation;
-        _info.Object.ReputationHit = HitReputation;
+        _info.Required.Player = parameters.Client;
+        _info.Required.OfferBase = parameters.Base;
+        _info.Required.OfferGroup = parameters.Faction;
+        _info.Required.Difficulty = parameters.Difficulty;
+        _info.Required.Reward = VignetteTables.GetMissionReward(_info.Required.Difficulty);
+        _info.Required.ReputationReward = RewardReputation;
+        _info.Required.ReputationHit = HitReputation;
 
         Vector position = default;
-        BaseInfo.Find(_info.Object.OfferBase)!.FindDockObject(ref position);
+        BaseInfo.Require(_info.Required.OfferBase).FindDockObject(ref position);
 
-        SystemInfo? system = ContentPlayer.Find(_info.Object.Player)!.GetSystem();
-        MissionBoard.LoadPendingSystem(system!.GetId());
+        SystemInfo system = ContentPlayer.Require(_info.Required.Player).RequiredSystem;
+        MissionBoard.LoadPendingSystem(system.GetId());
 
         float range = BaseRange;
         if (!GameApi.SinglePlayer())
         {
-            int others = ContentPlayer.Find(_info.Object.Player)!.GetSystem()!.GetPlayers().Count - 1;
+            int others = ContentPlayer.Require(_info.Required.Player).RequiredSystem.GetPlayers().Count - 1;
             range = others * RangePerPlayer + BaseRange;
             if (range > MaxRange)
             {
@@ -348,29 +345,29 @@ public class DestroyMissionCreator : MissionCreator
             }
         }
 
-        uint zone = FindObjectiveZone(_info.Object.Player, system, position, range);
+        uint zone = FindObjectiveZone(_info.Required.Player, system, position, range);
         if (zone != 0)
         {
             ContentModule.Current._objectiveZones.AddUnique(zone);
 
-            _info.Object.System = Zones.GetSystem(zone);
-            SystemInfo? destination = SystemInfo.Get(_info.Object.System);
-            _info.Object.ObjectiveZone = zone;
-            _info.Object.ObjectivePosition = Zones.GetPosition(zone);
+            _info.Required.System = Zones.GetSystem(zone);
+            SystemInfo destination = SystemInfo.Require(_info.Required.System);
+            _info.Required.ObjectiveZone = zone;
+            _info.Required.ObjectivePosition = Zones.GetPosition(zone);
 
-            _info.Object.EnemyGroup = FindEnemyGroup(destination, _info.Object.ObjectivePosition, _info.Object.OfferGroup);
-            if (_info.Object.EnemyGroup == NoFaction)
+            _info.Required.EnemyGroup = FindEnemyGroup(destination, _info.Required.ObjectivePosition, _info.Required.OfferGroup);
+            if (_info.Required.EnemyGroup == ReputationGroupId.None)
             {
-                uint baseSystem = 0;
-                GameApi.GetSystem(ref baseSystem, _info.Object.OfferBase);
+                SystemId baseSystem = SystemId.None;
+                GameApi.GetSystem(ref baseSystem, _info.Required.OfferBase);
                 SystemInfo? home = SystemInfo.Get(baseSystem);
                 if (home != null)
                 {
-                    _info.Object.EnemyGroup = FindEnemyGroup(home, new Vector(0.0f, 0.0f, 0.0f), _info.Object.OfferGroup);
+                    _info.Required.EnemyGroup = FindEnemyGroup(home, new Vector(0.0f, 0.0f, 0.0f), _info.Required.OfferGroup);
                 }
             }
 
-            result = _info.Object.EnemyGroup != NoFaction ? Finish() : 1;
+            result = _info.Required.EnemyGroup != ReputationGroupId.None ? Finish() : MissionCreationResult.NoEnemyFaction;
         }
 
         createParameters = _info.Object;
@@ -395,35 +392,32 @@ public class DestroyMissionCreator : MissionCreator
 
     internal const float EnemyReputation = -0.2f;
 
-    internal const uint NomadsGroup = 25320;
-
     internal const float RewardReputation = 0.15f;
 
     internal const float HitReputation = -0.15f;
 
-    internal const uint NoFaction = 4294967295;
-
     internal const float NoPosition = 1e10f;
 
-    internal const uint IdsOfferSystem = 1844;
+    internal const StringId IdsOfferSystem = (StringId)1844;
 
-    internal const uint IdsOfferFaction = 1834;
+    internal const StringId IdsOfferFaction = (StringId)1834;
 
-    internal const uint IdsUnreachable = 1856;
-
-    internal const int ReasonUnreachable = 2;
+    internal const StringId IdsUnreachable = (StringId)1856;
 
     internal const uint MaxZones = 256;
 
-    internal const int LegalityLawful = 1;
-
-    internal const int LegalityUnlawful = 2;
-
-    internal static void AddEnemyGroups(WeightedVector<uint>? population, uint group, VectorSet<uint> groups)
+    private static WeightedVector<ReputationGroupId> RequirePopulation(uint zone)
     {
-        foreach ((uint faction, float _) in population!)
+        WeightedVector<ReputationGroupId>? population = null;
+        Zones.GetPopulation(zone, ref population);
+        return population ?? throw new InvalidOperationException($"The zone {zone} is not known.");
+    }
+
+    internal static void AddEnemyGroups(WeightedVector<ReputationGroupId> population, ReputationGroupId group, VectorSet<ReputationGroupId> groups)
+    {
+        foreach ((ReputationGroupId faction, float _) in population)
         {
-            if (faction == NomadsGroup)
+            if (faction == ReputationGroupId.Nomads)
             {
                 continue;
             }

@@ -7,6 +7,12 @@ namespace Liberty.Game.Server.Players;
 
 public class PlayerData
 {
+    private const int UncountedStackSize = 1000000;
+
+    private const int MaximumAccountNameLength = 39;
+
+    private const float MaximumDamageScale = 2.0f;
+
     protected virtual void Destruct()
     {
         Clear();
@@ -16,7 +22,7 @@ public class PlayerData
 
     public void Delete() => Destruct();
 
-    public uint GetClientId()
+    public ClientId GetClientId()
     {
         return Client;
     }
@@ -39,7 +45,7 @@ public class PlayerData
     public string AccountName = "";
     public SortedDictionary<CharacterId, CharacterData> Characters = new();
     public CharacterId CharacterFile = new();
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
     public float RelativeHealth;
     public List<CollisionGroupState> CollisionGroups = new();
     public EquipmentItemList EquipmentDescriptionList = new();
@@ -51,39 +57,39 @@ public class PlayerData
     public int ReputationId;
     public int Money;
     public int Worth;
-    public uint ShipArchetypeWhenLanding;
+    public ArchetypeId ShipArchetypeWhenLanding;
     public EquipmentItemList EquipmentWhenLanding = new();
     public bool SkipAutosave;
     public uint FailedSaveCount;
-    public uint Client;
+    public ClientId Client;
     public bool CheatReported;
     public Vector Position;
     public Matrix3 Orientation;
     public string WeaponGroups = "";
     public List<FormattedText> MissionLog = new();
-    public int InterfaceState;
-    public SortedDictionary<uint, VisitFlags> Visits = new();
+    public InterfaceState InterfaceState;
+    public SortedDictionary<uint, VisitState> Visits = new();
     public List<VisitEntry> NewVisits = new();
     public float DamageScale;
     public SubObjectIds.EquipmentIdMaker EquipmentIdMaker = new();
     public PlayerTradeOffer? TradeOffer;
-    public uint TradePartner;
-    public List<uint> TradeRequests = new();
-    public uint System;
-    public uint Ship;
-    public uint CreatedShip;
-    public uint Base;
-    public uint LastBase;
-    public uint EnteredBase;
-    public uint Location;
+    public ClientId TradePartner;
+    public List<ClientId> TradeRequests = new();
+    public SystemId System;
+    public ObjectId Ship;
+    public ObjectId CreatedShip;
+    public BaseId Base;
+    public BaseId LastBase;
+    public BaseId EnteredBase;
+    public RoomId Location;
     public Account? Account;
     public PlayerGroup? Group;
     public uint MissionId;
-    public uint MissionSetBy;
-    public uint LaunchBase;
+    public ClientId MissionSetBy;
+    public BaseId LaunchBase;
     public IdString StartingRing = new();
 
-    public bool ReadCharacter(string? path, CharacterData data)
+    public bool ReadCharacter(string path, CharacterData data)
     {
         byte[]? text = PlayerFiles.ReadSaveGame(path);
         if (text == null)
@@ -105,13 +111,13 @@ public class PlayerData
             found = true;
             data.Position = default;
             data.Orientation = Matrix3.Identity;
-            data.System = 0;
-            data.Base = 0;
-            data.Room = 0;
+            data.System = SystemId.None;
+            data.Base = BaseId.None;
+            data.Room = RoomId.None;
             data.Description = "";
-            data.DescriptionStringId = 0;
+            data.DescriptionStringId = StringId.None;
             data.Money = 1968;
-            data.InterfaceState = 3;
+            data.InterfaceState = InterfaceState.Default;
             data.WeaponGroups = "";
             data.Visits.Clear();
             CostumeReader commCostume = new CostumeReader(ref data.CommCostume);
@@ -143,7 +149,7 @@ public class PlayerData
                 }
                 else if (ini.IsValue("descrip_strid"))
                 {
-                    data.DescriptionStringId = (uint)ini.GetValueInt(0);
+                    data.DescriptionStringId = (StringId)ini.GetValueInt(0);
                 }
                 else if (ini.IsValue("tstamp"))
                 {
@@ -152,8 +158,8 @@ public class PlayerData
                 }
                 else if (ini.IsValue("ship_archetype"))
                 {
-                    data.ShipArchetype = LeadingNumber.Unsigned(ini.GetValueString());
-                    if (data.ShipArchetype == 0)
+                    data.ShipArchetype = new ArchetypeId(LeadingNumber.Unsigned(ini.GetValueString()));
+                    if (data.ShipArchetype == ArchetypeId.None)
                     {
                         data.ShipArchetype = Archetype.GetShipId(new IdString(ini.GetValueString()));
                     }
@@ -167,7 +173,7 @@ public class PlayerData
                 else if (ini.IsValue("system"))
                 {
                     data.System = Universe.GetSystemId(ini.GetValueString());
-                    if (data.System == 0)
+                    if (data.System == SystemId.None)
                     {
                         GameLog.Error($"game ({ini.GetFileName()}) has invalid system name ({ini.GetValueString()}) in player file ({path})");
                     }
@@ -175,7 +181,7 @@ public class PlayerData
                 else if (ini.IsValue("base"))
                 {
                     data.Base = Universe.GetBaseId(ini.GetValueString());
-                    if (data.Base == 0)
+                    if (data.Base == BaseId.None)
                     {
                         GameLog.Error($"game ({ini.GetFileName()}) has invalid base name ({ini.GetValueString()}) in player file ({path})");
                     }
@@ -183,14 +189,14 @@ public class PlayerData
                 else if (ini.IsValue("last_base"))
                 {
                     data.LastBase = Universe.GetBaseId(ini.GetValueString());
-                    if (data.LastBase == 0)
+                    if (data.LastBase == BaseId.None)
                     {
                         GameLog.Error($"game ({ini.GetFileName()}) has invalid last_base name ({ini.GetValueString()}) in player file ({path})");
                     }
                 }
                 else if (ini.IsValue("location"))
                 {
-                    data.Room = (uint)ini.GetValueInt(0);
+                    data.Room = new RoomId((uint)ini.GetValueInt(0));
                 }
                 else if (ini.IsValue("rank"))
                 {
@@ -283,11 +289,11 @@ public class PlayerData
                 else if (ini.IsValue("visit"))
                 {
                     uint id = (uint)ini.GetValueInt(0);
-                    data.Visits[id] = (VisitFlags)(byte)ini.GetValueInt(1);
+                    data.Visits[id] = (VisitState)ini.GetValueInt(1);
                 }
                 else if (ini.IsValue("interface"))
                 {
-                    data.InterfaceState = ini.GetValueInt(0);
+                    data.InterfaceState = (InterfaceState)ini.GetValueInt(0);
                 }
                 else if (ini.IsValue("log"))
                 {
@@ -307,72 +313,73 @@ public class PlayerData
     public FormattedText ReadFormattedText(IniFileReader ini, ref int index, int depth = 0)
     {
         int valueCount = (int)ini.GetParameterCount();
-        uint stringId = (uint)ini.GetValueInt((uint)index++);
+        StringId stringId = (StringId)ini.GetValueInt((uint)index++);
         int count = ini.GetValueInt((uint)index++);
 
         FormattedText text = new FormattedText();
         text.BeginMadLib(stringId);
         for (int remaining = count; remaining > 0 && index + 3 <= valueCount; remaining--)
         {
-            object? value = (uint)ini.GetValueInt((uint)index++);
-            ushort type = (ushort)ini.GetValueInt((uint)index++);
+            uint number = (uint)ini.GetValueInt((uint)index++);
+            FormattedArgumentType type = (FormattedArgumentType)ini.GetValueInt((uint)index++);
             byte flags = (byte)ini.GetValueInt((uint)index++);
 
-            if (type == ValueKindFormattedText)
+            FormattedText.Argument argument;
+            if (type == FormattedArgumentType.Text)
             {
                 if (depth == FormattedText.MaxNesting)
                 {
                     index = valueCount;
                     break;
                 }
-                value = ReadFormattedText(ini, ref index, depth + 1);
+                argument = new(ReadFormattedText(ini, ref index, depth + 1), flags);
             }
-            else if (type == ValueKindNavMarker)
+            else if (type == FormattedArgumentType.NavigationMarker)
             {
-                value = new FormattedText.NavigationMarker();
+                argument = new(new FormattedText.NavigationMarker(), flags);
             }
-            text.Append(new FormattedText.Argument(type, value, flags));
+            else
+            {
+                argument = new(type, number, flags);
+            }
+            text.Append(argument);
         }
         return text;
     }
-
-    internal const ushort ValueKindFormattedText = 0x21;
-
-    internal const ushort ValueKindNavMarker = 0x4E;
 
     internal const float DegreesPerRadian = 57.2957763671875f;
 
     internal static readonly ImmutableArray<BodyPartKey> s_bodyParts =
     [
-        new() { Key = "body", Part = (ref Costume costume) => ref costume.Body },
-        new() { Key = "head", Part = (ref Costume costume) => ref costume.Head },
-        new() { Key = "lefthand", Part = (ref Costume costume) => ref costume.LeftHand },
-        new() { Key = "righthand", Part = (ref Costume costume) => ref costume.RightHand },
+        new() { Key = "body", Part = CostumePart.Body },
+        new() { Key = "head", Part = CostumePart.Head },
+        new() { Key = "lefthand", Part = CostumePart.LeftHand },
+        new() { Key = "righthand", Part = CostumePart.RightHand },
     ];
 
-    internal static void WriteCostume(ISave? save, string? prefix, in Costume costume)
+    internal static void WriteCostume(ISave save, string? prefix, in Costume costume)
     {
         Costume parts = costume;
-        for (int kind = 0; kind < s_bodyParts.Length; kind++)
+        foreach (BodyPartKey bodyPart in s_bodyParts)
         {
-            uint id = s_bodyParts[kind].Part(ref parts);
+            uint id = parts.Part(bodyPart.Part);
             if (id == 0)
             {
                 continue;
             }
-            Bodypart? part = CostumeDescriptions.Get().FindBodypart(kind, id);
+            Bodypart? part = CostumeDescriptions.Required.FindBodypart(bodyPart.Part, id);
             string? name = part != null ? part.GetName() : null;
             if (name != null)
             {
-                save.WriteString(prefix + s_bodyParts[kind].Key, name);
+                save.WriteString(prefix + bodyPart.Key, name);
             }
         }
     }
 
-    internal static void ReadCollisionGroup(IniFileReader ini, uint shipArchetype, List<CollisionGroupState> groups)
+    internal static void ReadCollisionGroup(IniFileReader ini, ArchetypeId shipArchetype, List<CollisionGroupState> groups)
     {
         CacheString name = new CacheString(ini.GetValueString(0));
-        if (shipArchetype == 0)
+        if (shipArchetype == ArchetypeId.None)
         {
             GameLog.Warning($"collision_group {((string)name)} specified BEFORE ship. Skipping.");
             return;
@@ -457,20 +464,19 @@ public class PlayerData
             count++;
         }
 
-        line += $"{text.StringId}, {(uint)count}";
+        line += $"{(uint)text.StringId}, {(uint)count}";
         for (FormattedText.Argument? value = text.Arguments; value != null; value = value.Next)
         {
-            bool pointer = value.Type == ValueKindFormattedText || value.Type == ValueKindNavMarker;
-            line += $", {(pointer ? 0u : (uint)(value.Value ?? 0u))}, {(uint)value.Type}, {(uint)value.Index}";
-            if (value.Type == ValueKindFormattedText)
+            line += $", {value.Number}, {(uint)value.Type}, {(uint)value.Index}";
+            if (value.Type == FormattedArgumentType.Text)
             {
                 line += ",";
-                WriteFormattedText(ref line, (FormattedText)value.Value!);
+                WriteFormattedText(ref line, value.RequiredText);
             }
         }
     }
 
-    public bool WriteSave(string? file, string? description, uint stringId)
+    public bool WriteSave(string? file, string? description, StringId stringId)
     {
         if (!GameMode.IsSinglePlayer())
         {
@@ -481,7 +487,7 @@ public class PlayerData
             CheatReason reason = FindCheat(this);
             if (reason != CheatReason.None)
             {
-                ReportCheat((int)reason);
+                ReportCheat(reason);
                 CheatReported = true;
                 SendNullPacket();
                 return false;
@@ -498,8 +504,8 @@ public class PlayerData
         string path = PlayerFiles.MakePath(PlayerFiles.GetAccountPath(AccountName), file, GameMode.IsMultiplayerServer() ? null : PlayerFiles.FileExtension);
         string target = GameMode.IsSinglePlayer() ? path : temporaryPath;
 
-        using SaveGameWriter writer = new SaveGameWriter();
-        if (!writer.Open(target))
+        using SaveGameWriter? writer = SaveGameWriter.Open(target);
+        if (writer == null)
         {
             GameLog.Warning($"Failed to open {target} for writing");
             return false;
@@ -511,9 +517,9 @@ public class PlayerData
         {
             writer.WriteString("description", PlayerFiles.TextToHex(description));
         }
-        if (stringId != 0)
+        if (stringId != StringId.None)
         {
-            writer.WriteUint("descrip_strid", stringId);
+            writer.WriteUint("descrip_strid", (uint)stringId);
         }
         writer.WriteLine(null);
 
@@ -526,7 +532,7 @@ public class PlayerData
         FormattedText firstName = new FormattedText();
         FormattedText lastName = new FormattedText();
         string? name = null;
-        uint affiliation = unchecked((uint)-1);
+        ReputationGroupId affiliation = ReputationGroupId.None;
         uint vibeRank = 0;
         byte relationCount = 0;
         Reputation.Vibe.Get(ReputationId, ref affiliation, ref vibeRank, ref relationCount, relations, firstName, lastName, ref name);
@@ -542,7 +548,7 @@ public class PlayerData
             Reputation.GetNickname(ref nickname, relations[(int)relationIndex].Group);
             writer.WriteString("house", $"{PlayerFiles.SaveNumber(relations[(int)relationIndex].Feelings)}, {nickname}");
         }
-        if (affiliation != unchecked((uint)-1))
+        if (affiliation != ReputationGroupId.None)
         {
             string nickname = "";
             Reputation.GetNickname(ref nickname, affiliation);
@@ -563,7 +569,7 @@ public class PlayerData
             writer.WriteString("system", systemInfo.GetNickname());
         }
 
-        if (Ship == 0 && (Base & ServerSpace.IdMask) == 0)
+        if (Ship == ObjectId.None && !Base.IsValid)
         {
             Base = LastBase;
         }
@@ -591,7 +597,7 @@ public class PlayerData
         {
             if (!GameMode.IsSinglePlayer())
             {
-                Ship? shipObject = ObjectCast.To<Ship>(@object.GetCommonObject());
+                Ship? shipObject = @object.GetCommonObject() as Ship;
                 RemotePhysicsController? controller =
                     shipObject != null ? shipObject.Controller as RemotePhysicsController : null;
                 if (controller != null)
@@ -615,12 +621,12 @@ public class PlayerData
             writer.WriteLine(null);
         }
 
-        if (Location != 0)
+        if (Location != RoomId.None)
         {
-            writer.WriteUint("location", Location);
+            writer.WriteUint("location", Location.Value);
         }
 
-        Archetype.Ship? shipArchetype = ShipArchetype != 0 ? Archetype.GetShip(ShipArchetype) : null;
+        Archetype.Ship? shipArchetype = ShipArchetype != ArchetypeId.None ? Archetype.GetShip(ShipArchetype) : null;
         if (shipArchetype != null)
         {
             writer.WriteString("ship_archetype", $"{shipArchetype.GetId()}");
@@ -650,9 +656,9 @@ public class PlayerData
 
         writer.WriteLine(WeaponGroups);
         writer.WriteLine(null);
-        foreach ((uint id, VisitFlags flags) in Visits)
+        foreach ((uint id, VisitState visit) in Visits)
         {
-            writer.WriteString("visit", $"{id}, {(byte)flags}");
+            writer.WriteString("visit", $"{id}, {(byte)visit}");
         }
         writer.WriteLine(null);
         foreach (FormattedText text in MissionLog)
@@ -665,10 +671,7 @@ public class PlayerData
         writer.WriteUint("interface", (uint)InterfaceState);
         writer.WriteLine(null);
 
-        ContentSaveData message = new ContentSaveData();
-        message.Client = Client;
-        message.File = writer.File();
-        Controllers.SendToAll((int)ControllerMessage.WriteSave, message);
+        Controllers.SendToAll(new WriteSaveMessage { Client = Client, File = writer.File });
         if (GameMode.IsSinglePlayer())
         {
             GameServer.SaveGameTime(writer);
@@ -726,7 +729,7 @@ public class PlayerData
 
             if (Account != null)
             {
-                foreach (uint other in Account.Clients)
+                foreach (ClientId other in Account.Clients)
                 {
                     if (other != Client && ServerModule.Current.Players[other].Characters.TryGetValue(CharacterFile, out CharacterData? copy))
                     {
@@ -742,7 +745,7 @@ public class PlayerData
     {
         if (GameMode.IsMultiplayerServer())
         {
-            if (!HasCharacter() || System == 0)
+            if (!HasCharacter() || System == SystemId.None)
             {
                 return;
             }
@@ -752,12 +755,12 @@ public class PlayerData
             }
 
             string text = global::System.DateTime.Now.ToString("MM'/'dd'/'yy HH':'mm':'ss", global::System.Globalization.CultureInfo.InvariantCulture);
-            WriteSave(current.FileName, text, 0);
+            WriteSave(current.FileName, text, StringId.None);
             return;
         }
 
         bool allowed = true;
-        if ((Base & ServerSpace.IdMask) != 0)
+        if (Base.IsValid)
         {
             Universe.Base? baseInfo = Universe.GetBase(Base);
             if (baseInfo != null && baseInfo.IsAutosaveForbidden())
@@ -774,7 +777,7 @@ public class PlayerData
         SkipAutosave = false;
     }
 
-    public void Save(uint stringId)
+    public void Save(StringId stringId)
     {
         CharacterId name = new CharacterId();
         if (SaveGame(name, null, stringId))
@@ -789,7 +792,7 @@ public class PlayerData
         }
     }
 
-    public bool SaveGame(in CharacterId name, string? description, uint stringId)
+    public bool SaveGame(in CharacterId name, string? description, StringId stringId)
     {
         string file = "";
         if (name.IsValid())
@@ -836,7 +839,7 @@ public class PlayerData
     {
         if (!GameMode.IsSinglePlayer())
         {
-            ServerModule.Current._client.SendPacket(Client, null);
+            ServerModule.Current.Client.SendPacket(Client, null);
         }
     }
 
@@ -880,9 +883,9 @@ public class PlayerData
         int total = Money;
         foreach (EquipmentItem item in EquipmentDescriptionList.Equip)
         {
-            uint archetypeId = item.GetArchetypeId();
-            uint good = GoodList.GetGoodId(archetypeId);
-            if (good == 0)
+            ArchetypeId archetypeId = item.GetArchetypeId();
+            GoodId good = GoodList.GetGoodId(archetypeId);
+            if (good == GoodId.None)
             {
                 continue;
             }
@@ -909,7 +912,7 @@ public class PlayerData
         }
 
         int shipPrice = 0;
-        if ((ShipArchetype & ServerSpace.IdMask) != 0)
+        if (ShipArchetype.IsValid)
         {
             GoodInfo? shipGood = GoodList.Get().FindByShipArchetype(ShipArchetype);
             if (shipGood != null)
@@ -960,7 +963,7 @@ public class PlayerData
                     continue;
                 }
                 GoodInfo? good = GoodList.FindById(entry.GoodId);
-                if (good == null || good.Type != ShipGoodType)
+                if (good == null || good.Type != GoodType.Ship)
                 {
                     continue;
                 }
@@ -992,14 +995,14 @@ public class PlayerData
 
         foreach (EquipmentItem item in equipment.Equip)
         {
-            uint archetypeId = item.GetArchetypeId();
+            ArchetypeId archetypeId = item.GetArchetypeId();
             if (Archetype.GetEquipment(archetypeId) == null)
             {
                 return true;
             }
 
-            uint good = GoodList.GetGoodId(archetypeId);
-            MarketGoodInfo? market = good != 0 ? baseInfo.GetMarketGood(good) : null;
+            GoodId good = GoodList.GetGoodId(archetypeId);
+            MarketGoodInfo? market = good != GoodId.None ? baseInfo.GetMarketGood(good) : null;
             if (market != null && MarketGoodInfo.IsSoldByBase(market))
             {
                 continue;
@@ -1042,7 +1045,7 @@ public class PlayerData
             Archetype.ClassType type = equipment.GetClassType();
             if (type == Archetype.ClassType.ShieldGenerator)
             {
-                if (GetHardpointTypeIndex(ShieldClasses, (int)equipment.GetHardpointType()) < shieldIndex)
+                if (GetHardpointTypeIndex(ShieldClasses, equipment.GetHardpointType()) < shieldIndex)
                 {
                     return true;
                 }
@@ -1050,13 +1053,13 @@ public class PlayerData
             if (type == Archetype.ClassType.Gun)
             {
                 Archetype.Gun gun = (Archetype.Gun)equipment;
-                int best = 0;
+                HardpointType best = HardpointType.None;
                 int count = gun.GetHardpointTypeCount();
                 for (int typeIndex = 0; typeIndex < count; typeIndex++)
                 {
-                    if ((int)gun.GetHardpointTypeByIndex(typeIndex) > best)
+                    if (gun.GetHardpointTypeByIndex(typeIndex) > best)
                     {
-                        best = (int)gun.GetHardpointTypeByIndex(typeIndex);
+                        best = gun.GetHardpointTypeByIndex(typeIndex);
                     }
                 }
                 if (GetHardpointTypeIndex(GunClasses, best) < gunIndex)
@@ -1068,16 +1071,16 @@ public class PlayerData
         return false;
     }
 
-    public void ReportCheat(int reason)
+    public void ReportCheat(CheatReason reason)
     {
         string name = Narrow(GetCharacterName());
         string accountText = Narrow(AccountName);
-        string? reasonText = s_cheatReasons[reason];
+        string? reasonText = s_cheatReasons[(int)reason];
 
         GameLog.Write(Liberty.Platform.LogSeverity.Error, $"LOG: Possible cheating detected ({reasonText}) by {name} ({accountText})!");
 
         RenderDisplayList displayList = new RenderDisplayList();
-        displayList.Nodes.Add(new RdlEntry(new StyleNode(ServerChat.StyleUniverse)));
+        displayList.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Universe)));
         displayList.Nodes.Add(new RdlEntry(new TextNode(ServerModule.Current._cheatMessage, -1)));
         displayList.Nodes.Add(new RdlEntry(new TextNode(GetCharacterName(), -1)));
         BinaryRdlWriter writer = new BinaryRdlWriter();
@@ -1085,7 +1088,7 @@ public class PlayerData
         byte[] cheatChat = ServerModule.Current._cheatChat;
         if (writer.WriteBuffer(displayList, cheatChat, (uint)cheatChat.Length, ref size))
         {
-            ServerModule.Current.Server.SubmitChat(new ChatId(), size, cheatChat, ChatId.Universe, -1);
+            ServerModule.Current.Server.SubmitChat(new ChatId(), size, cheatChat, ChatId.Universe, null);
         }
 
         global::System.DateTime time = global::System.DateTime.Now;
@@ -1102,7 +1105,7 @@ public class PlayerData
 
     public static CheatReason FindCheat(PlayerData player)
     {
-        if (player.Base == 0)
+        if (player.Base == BaseId.None)
         {
             return CheatReason.None;
         }
@@ -1127,8 +1130,6 @@ public class PlayerData
 
     internal const double MaxDistanceFromSystemCenter = 750000.0;
 
-    internal const int ShipGoodType = 3;
-
     internal static readonly ImmutableArray<string?> s_cheatReasons =
     [
         "None",
@@ -1138,39 +1139,64 @@ public class PlayerData
         "Ship capacity exceeded",
     ];
 
-    internal static global::System.ReadOnlySpan<int> ShieldClasses => [ 46, 56, 66, 45, 55, 65, 44, 54, 64, 43, 53, 63, 42, 52, 62, 41, 51, 61, 40, 50, 60,
-        39, 49, 59, 38, 48, 58, 37, 47, 57, 0 ];
+    internal static global::System.ReadOnlySpan<HardpointType> ShieldClasses =>
+    [
+        HardpointType.FighterShieldSpecial10, HardpointType.EliteShieldSpecial10, HardpointType.FreighterShieldSpecial10,
+        HardpointType.FighterShieldSpecial9, HardpointType.EliteShieldSpecial9, HardpointType.FreighterShieldSpecial9,
+        HardpointType.FighterShieldSpecial8, HardpointType.EliteShieldSpecial8, HardpointType.FreighterShieldSpecial8,
+        HardpointType.FighterShieldSpecial7, HardpointType.EliteShieldSpecial7, HardpointType.FreighterShieldSpecial7,
+        HardpointType.FighterShieldSpecial6, HardpointType.EliteShieldSpecial6, HardpointType.FreighterShieldSpecial6,
+        HardpointType.FighterShieldSpecial5, HardpointType.EliteShieldSpecial5, HardpointType.FreighterShieldSpecial5,
+        HardpointType.FighterShieldSpecial4, HardpointType.EliteShieldSpecial4, HardpointType.FreighterShieldSpecial4,
+        HardpointType.FighterShieldSpecial3, HardpointType.EliteShieldSpecial3, HardpointType.FreighterShieldSpecial3,
+        HardpointType.FighterShieldSpecial2, HardpointType.EliteShieldSpecial2, HardpointType.FreighterShieldSpecial2,
+        HardpointType.FighterShieldSpecial1, HardpointType.EliteShieldSpecial1, HardpointType.FreighterShieldSpecial1,
+        HardpointType.None
+    ];
 
-    internal static global::System.ReadOnlySpan<int> GunClasses => [ 24, 34, 23, 33, 22, 32, 21, 31, 20, 30, 19, 29, 18, 28, 17, 27, 16, 26, 15, 25, 0 ];
+    internal static global::System.ReadOnlySpan<HardpointType> GunClasses =>
+    [
+        HardpointType.GunSpecial10, HardpointType.TurretSpecial10,
+        HardpointType.GunSpecial9, HardpointType.TurretSpecial9,
+        HardpointType.GunSpecial8, HardpointType.TurretSpecial8,
+        HardpointType.GunSpecial7, HardpointType.TurretSpecial7,
+        HardpointType.GunSpecial6, HardpointType.TurretSpecial6,
+        HardpointType.GunSpecial5, HardpointType.TurretSpecial5,
+        HardpointType.GunSpecial4, HardpointType.TurretSpecial4,
+        HardpointType.GunSpecial3, HardpointType.TurretSpecial3,
+        HardpointType.GunSpecial2, HardpointType.TurretSpecial2,
+        HardpointType.GunSpecial1, HardpointType.TurretSpecial1,
+        HardpointType.None
+    ];
 
-    internal static int GetBestHardpointType(Archetype.Ship? ship, global::System.ReadOnlySpan<int> types)
+    internal static HardpointType GetBestHardpointType(Archetype.Ship ship, global::System.ReadOnlySpan<HardpointType> types)
     {
-        for (int typeIndex = 0; types[typeIndex] != 0; typeIndex++)
+        for (int typeIndex = 0; types[typeIndex] != HardpointType.None; typeIndex++)
         {
-            if (ship.GetLegalHardpoints((HardpointType)types[typeIndex]) != null)
+            if (ship.GetLegalHardpoints(types[typeIndex]) != null)
             {
                 return types[typeIndex];
             }
         }
-        return 0;
+        return HardpointType.None;
     }
 
-    internal static int GetHardpointTypeIndex(global::System.ReadOnlySpan<int> types, int type)
+    internal static int GetHardpointTypeIndex(global::System.ReadOnlySpan<HardpointType> types, HardpointType type)
     {
         int typeIndex = 0;
-        while (types[typeIndex] != type && types[typeIndex] != 0)
+        while (types[typeIndex] != type && types[typeIndex] != HardpointType.None)
         {
             typeIndex++;
         }
         return typeIndex;
     }
 
-    internal static int CountItems(EquipmentItemList list, uint archetypeId)
+    internal static int CountItems(EquipmentItemList list, ArchetypeId archetypeId)
     {
         int count = 0;
         foreach (EquipmentItem item in list.Equip)
         {
-            if (item.GetArchetypeId() == archetypeId && item.GetCount() > 0 && item.GetCount() < 1000000)
+            if (item.GetArchetypeId() == archetypeId && item.GetCount() > 0 && item.GetCount() < UncountedStackSize)
             {
                 count += item.GetCount();
             }
@@ -1192,9 +1218,9 @@ public class PlayerData
         return narrow;
     }
 
-    internal static ServerBaseInfo? GetPlayerBase(uint @base)
+    internal static ServerBaseInfo? GetPlayerBase(BaseId @base)
     {
-        if (@base == 0)
+        if (@base == BaseId.None)
         {
             return null;
         }
@@ -1204,34 +1230,34 @@ public class PlayerData
 
     public PlayerData()
     {
-        ShipArchetype = 0;
+        ShipArchetype = ArchetypeId.None;
         RelativeHealth = 0.0f;
         Rank = 0;
         MoneyNeededToNextRank = 0;
         ReputationId = -1;
         Money = 0;
         Worth = 0;
-        ShipArchetypeWhenLanding = 0;
+        ShipArchetypeWhenLanding = ArchetypeId.None;
         SkipAutosave = false;
         FailedSaveCount = 0;
-        Client = 0;
+        Client = ClientId.None;
         CheatReported = false;
-        InterfaceState = 0;
+        InterfaceState = default;
         DamageScale = 1.0f;
         TradeOffer = null;
-        TradePartner = 0;
-        System = 0;
-        Ship = 0;
-        CreatedShip = 0;
-        Base = 0;
-        LastBase = 0;
-        EnteredBase = 0;
-        Location = 0;
+        TradePartner = ClientId.None;
+        System = SystemId.None;
+        Ship = ObjectId.None;
+        CreatedShip = ObjectId.None;
+        Base = BaseId.None;
+        LastBase = BaseId.None;
+        EnteredBase = BaseId.None;
+        Location = RoomId.None;
         Account = null;
         Group = null;
         MissionId = 0;
-        MissionSetBy = 0;
-        LaunchBase = 0;
+        MissionSetBy = ClientId.None;
+        LaunchBase = BaseId.None;
         AccountName = "";
         Position = default;
         Orientation = Matrix3.Identity;
@@ -1249,13 +1275,13 @@ public class PlayerData
     public void Clear()
     {
         StopTradeRequest(true);
-        foreach (uint requester in TradeRequests)
+        foreach (ClientId requester in TradeRequests)
         {
             PlayerData other = ServerModule.Current.Players[requester];
-            if (other.TradePartner != 0)
+            if (other.TradePartner != ClientId.None)
             {
-                ServerModule.Current._client.PlayerStopTradeRequest(other.TradePartner, ServerModule.Current.Players[other.Client].Ship);
-                other.TradePartner = 0;
+                ServerModule.Current.Client.PlayerStopTradeRequest(other.TradePartner, ServerModule.Current.Players[other.Client].Ship);
+                other.TradePartner = ClientId.None;
             }
         }
         TradeRequests.Clear();
@@ -1268,7 +1294,7 @@ public class PlayerData
 
         AccountName = "";
         Characters.Clear();
-        ShipArchetype = 0;
+        ShipArchetype = ArchetypeId.None;
         RelativeHealth = 0.0f;
         EquipmentDescriptionList.Equip.Clear();
         CollisionGroups.Clear();
@@ -1284,26 +1310,26 @@ public class PlayerData
         {
             Account.Clients.RemoveAll(other => other == Client);
         }
-        Client = 0;
+        Client = ClientId.None;
         CheatReported = false;
 
         EquipmentIdMaker.Reset();
-        System = 0;
-        Ship = 0;
-        CreatedShip = 0;
-        Base = 0;
-        EnteredBase = 0;
-        LastBase = 0;
-        Location = 0;
-        LaunchBase = 0;
+        System = SystemId.None;
+        Ship = ObjectId.None;
+        CreatedShip = ObjectId.None;
+        Base = BaseId.None;
+        EnteredBase = BaseId.None;
+        LastBase = BaseId.None;
+        Location = RoomId.None;
+        LaunchBase = BaseId.None;
         StartingRing = new IdString("NO WHERE");
         CharacterFile.Invalidate();
         Group = null;
-        MissionSetBy = 0;
+        MissionSetBy = ClientId.None;
         Visits.Clear();
     }
 
-    public byte Load(string? accountPath, LoginRequest request, uint clientId)
+    public LoginResponseCode Load(string? accountPath, LoginRequest request, ClientId clientId)
     {
         string accountId = request.Account;
 
@@ -1312,11 +1338,11 @@ public class PlayerData
         {
             if (Account.Locked)
             {
-                return PlayerDatabase.LoginLocked;
+                return LoginResponseCode.Locked;
             }
             if (!Account.Enabled)
             {
-                return PlayerDatabase.LoginBanned;
+                return LoginResponseCode.Banned;
             }
         }
 
@@ -1326,9 +1352,9 @@ public class PlayerData
             Account.Clients.Add(clientId);
         }
 
-        AccountName = accountId.Length > 39 ? accountId[..39] : accountId;
+        AccountName = accountId.Length > MaximumAccountNameLength ? accountId[..MaximumAccountNameLength] : accountId;
 
-        byte result = PlayerDatabase.LoginNoFolder;
+        LoginResponseCode result = LoginResponseCode.NoFolder;
         if (global::System.IO.Path.Exists(accountPath))
         {
             string restartFile = SaveFileName(PlayerFiles.RestartName);
@@ -1337,7 +1363,7 @@ public class PlayerData
             {
                 if (LoadCharacter(accountPath, file))
                 {
-                    result = PlayerDatabase.LoginOk;
+                    result = LoginResponseCode.Accepted;
                     if (!restart && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(file, restartFile))
                     {
                         restart = true;
@@ -1349,12 +1375,12 @@ public class PlayerData
             {
                 if (!restart && ServerModule.Current.Players.CreateRestartFile(accountPath) && LoadCharacter(accountPath, restartFile))
                 {
-                    result = PlayerDatabase.LoginOk;
+                    result = LoginResponseCode.Accepted;
                 }
             }
             else
             {
-                result = PlayerDatabase.LoginOk;
+                result = LoginResponseCode.Accepted;
                 ServerReport.Log($"Login on account {accountId} (\"{accountPath}\")\n");
 
                 if (Account != null)
@@ -1364,19 +1390,19 @@ public class PlayerData
             }
         }
 
-        System = 0;
-        Ship = 0;
-        CreatedShip = 0;
-        Base = 0;
-        EnteredBase = 0;
-        LastBase = 0;
-        Location = 0;
+        System = SystemId.None;
+        Ship = ObjectId.None;
+        CreatedShip = ObjectId.None;
+        Base = BaseId.None;
+        EnteredBase = BaseId.None;
+        LastBase = BaseId.None;
+        Location = RoomId.None;
         Account = ServerModule.Current.Players.FindAccountFromName(ref accountId);
-        LaunchBase = 0;
+        LaunchBase = BaseId.None;
         return result;
     }
 
-    public bool LoadCharacter(string? directory, string? file)
+    public bool LoadCharacter(string? directory, string file)
     {
         CharacterId id = new(file);
         CharacterData data = GetOrAddCharacter(id);
@@ -1384,7 +1410,7 @@ public class PlayerData
         string path = PlayerFiles.MakePath(directory, file, null);
         if (ReadCharacter(path, data))
         {
-            data.FileName = file!;
+            data.FileName = file;
             return true;
         }
 
@@ -1452,7 +1478,7 @@ public class PlayerData
             MetaNode<CharacterSet.CharacterInfo>? node = null;
             while (packet.Characters.Traverse(ref node))
             {
-                if (IsListedBefore(character, node.Data))
+                if (IsListedBefore(character, node.RequiredData))
                 {
                     break;
                 }
@@ -1478,7 +1504,7 @@ public class PlayerData
         {
             return false;
         }
-        foreach (uint other in Account.Clients)
+        foreach (ClientId other in Account.Clients)
         {
             if (other != Client && ServerModule.Current.Players[other].CharacterFile == id)
             {
@@ -1488,7 +1514,7 @@ public class PlayerData
         return false;
     }
 
-    public void DestroyCharacter(in CharacterId id, uint clientId)
+    public void DestroyCharacter(in CharacterId id, ClientId clientId)
     {
         if (PlayedByOtherClient(id))
         {
@@ -1526,7 +1552,7 @@ public class PlayerData
         }
     }
 
-    public void DeselectCharacter(uint clientId)
+    public void DeselectCharacter(ClientId clientId)
     {
         if (GameMode.IsSinglePlayer() || !CharacterFile.IsValid())
         {
@@ -1535,23 +1561,23 @@ public class PlayerData
 
         PlayerData player = ServerModule.Current.Players[clientId];
         ServerModule.Current.Players.Cleanup(clientId);
-        Controllers.SendToAll((int)ControllerMessage.Logout, clientId);
+        Controllers.SendToAll(new LogoutMessage { Client = clientId });
         if (player.Group != null)
         {
             player.Group.HandleClientLogout(clientId);
         }
-        for (uint client = 1; client <= ServerModule.Current.Players.MaxPlayers; client++)
+        foreach (ClientId client in ServerModule.Current.Players.ClientIds)
         {
             if (ServerModule.Current.Players.IsLoggedIn(client) && client != clientId)
             {
-                ServerModule.Current._client.PlayerIsLeavingServer(client, clientId);
+                ServerModule.Current.Client.PlayerIsLeavingServer(client, clientId);
             }
         }
-        Controllers.SendToAll((int)ControllerMessage.Login, clientId);
+        Controllers.SendToAll(new LoginMessage { Client = clientId });
         CharacterFile.Invalidate();
     }
 
-    public bool SelectCharacter(in CharacterId id, uint clientId)
+    public bool SelectCharacter(in CharacterId id, ClientId clientId)
     {
         PlayerData player = ServerModule.Current.Players[clientId];
         if (!Characters.TryGetValue(id, out CharacterData? data) || PlayedByOtherClient(id))
@@ -1568,28 +1594,27 @@ public class PlayerData
                 ServerModule.Current.Players.Cleanup(clientId);
                 if (id != CharacterFile)
                 {
-                    Controllers.SendToAll((int)ControllerMessage.Logout, clientId);
+                    Controllers.SendToAll(new LogoutMessage { Client = clientId });
                     if (player.Group != null)
                     {
                         player.Group.HandleClientLogout(clientId);
                         groupId = 0;
                     }
-                    for (uint client = 1; client <= ServerModule.Current.Players.MaxPlayers; client++)
+                    foreach (ClientId client in ServerModule.Current.Players.ClientIds)
                     {
                         if (ServerModule.Current.Players.IsLoggedIn(client) && client != clientId)
                         {
-                            ServerModule.Current._client.PlayerIsLeavingServer(client, clientId);
+                            ServerModule.Current.Client.PlayerIsLeavingServer(client, clientId);
                         }
                     }
-                    Controllers.SendToAll((int)ControllerMessage.Login, clientId);
+                    Controllers.SendToAll(new LoginMessage { Client = clientId });
                 }
             }
 
             CharacterFile = id;
 
             string name = data.Name;
-            uint maxPlayers = ServerModule.Current.Players.MaxPlayers;
-            for (uint client = 1; client <= maxPlayers; client++)
+            foreach (ClientId client in ServerModule.Current.Players.ClientIds)
             {
                 if (!ServerModule.Current.Players.IsLoggedIn(client))
                 {
@@ -1606,15 +1631,15 @@ public class PlayerData
                 uint otherGroupId = ServerModule.Current.Players.GetGroupId(client);
                 if (client != clientId)
                 {
-                    ServerModule.Current._client.SendPlayerList(clientId, other.GetCharacterName(), client, true);
-                    ServerModule.Current._client.SendPlayerGroup(clientId, client, otherGroupId);
-                    ServerModule.Current._client.SendPlayerRank(clientId, client, otherRank);
-                    ServerModule.Current._client.SendPlayerSystem(clientId, client, other.System);
+                    ServerModule.Current.Client.SendPlayerList(clientId, other.GetCharacterName(), client, true);
+                    ServerModule.Current.Client.SendPlayerGroup(clientId, client, otherGroupId);
+                    ServerModule.Current.Client.SendPlayerRank(clientId, client, otherRank);
+                    ServerModule.Current.Client.SendPlayerSystem(clientId, client, other.System);
                 }
-                ServerModule.Current._client.SendPlayerList(client, name, clientId, false);
-                ServerModule.Current._client.SendPlayerGroup(client, clientId, groupId);
-                ServerModule.Current._client.SendPlayerRank(client, clientId, (uint)data.Rank);
-                ServerModule.Current._client.SendPlayerSystem(client, clientId, data.System);
+                ServerModule.Current.Client.SendPlayerList(client, name, clientId, false);
+                ServerModule.Current.Client.SendPlayerGroup(client, clientId, groupId);
+                ServerModule.Current.Client.SendPlayerRank(client, clientId, (uint)data.Rank);
+                ServerModule.Current.Client.SendPlayerSystem(client, clientId, data.System);
             }
         }
 
@@ -1629,7 +1654,7 @@ public class PlayerData
         Base = data.Base;
         LastBase = data.LastBase;
         Location = data.Room;
-        if ((Base & ServerSpace.IdMask) != 0)
+        if (Base.IsValid)
         {
             LastBase = Base;
             Universe.Base? baseInfo = Universe.GetBase(Base);
@@ -1665,10 +1690,10 @@ public class PlayerData
         Money = data.Money;
         EquipmentIdMaker.CopyFrom(data.EquipmentIdMaker);
         FailedSaveCount = 0;
-        Location = 0;
-        Ship = 0;
-        CreatedShip = 0;
-        LaunchBase = 0;
+        Location = RoomId.None;
+        Ship = ObjectId.None;
+        CreatedShip = ObjectId.None;
+        LaunchBase = BaseId.None;
         SkipAutosave = false;
         StartingRing = data.StartingRing;
         Rank = data.Rank;
@@ -1678,14 +1703,12 @@ public class PlayerData
         InterfaceState = data.InterfaceState;
 
         SendVisits(clientId);
-        ServerModule.Current._client.SendSetWeaponGroup(clientId, WeaponGroups);
+        ServerModule.Current.Client.SendSetWeaponGroup(clientId, WeaponGroups);
         SendMissionLog(clientId);
-        ServerModule.Current._client.SendSetInterfaceState(clientId, InterfaceState);
+        ServerModule.Current.Client.SendSetInterfaceState(clientId, InterfaceState);
 
-        ContentLoadData message = new ContentLoadData();
-        message.Client = clientId;
-        message.Ini = ini;
-        Controllers.SendToAll((int)ControllerMessage.CharacterLoaded, message);
+        CharacterLoadedMessage message = new CharacterLoadedMessage { Client = clientId, Ini = ini };
+        Controllers.SendToAll(message);
         return true;
     }
 
@@ -1706,8 +1729,8 @@ public class PlayerData
         }
 
         bool created = false;
-        SaveGameWriter writer = new SaveGameWriter();
-        if (writer.Open(path))
+        using SaveGameWriter? writer = SaveGameWriter.Open(path);
+        if (writer != null)
         {
             string templatePath = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath),
                 GameMode.IsSinglePlayer() ? "NewCharacter.fl" : "MPNewCharacter.fl");
@@ -1829,7 +1852,6 @@ public class PlayerData
                 ServerReport.Log($"Create character on account {AccountName} (\"{path}\")\n");
             }
         }
-        writer.Delete();
         return created;
     }
 
@@ -1881,17 +1903,17 @@ public class PlayerData
     public void SetDifficultyScale(float scale)
     {
         DamageScale = scale > 0.0f ? scale : 0.0f;
-        DamageScale = DamageScale < 2.0f ? DamageScale : 2.0f;
+        DamageScale = DamageScale < MaximumDamageScale ? DamageScale : MaximumDamageScale;
     }
 
-    public uint GetShipArchetype()
+    public ArchetypeId GetShipArchetype()
     {
         return ShipArchetype;
     }
 
-    public void SetShipArchetype(uint archetypeId)
+    public void SetShipArchetype(ArchetypeId archetypeId)
     {
-        if (archetypeId != 0 && Archetype.GetShip(archetypeId) == null)
+        if (archetypeId != ArchetypeId.None && Archetype.GetShip(archetypeId) == null)
         {
             return;
         }
@@ -1899,7 +1921,7 @@ public class PlayerData
         if (ShipArchetype != archetypeId)
         {
             CollisionGroups.Clear();
-            if ((archetypeId & ServerSpace.IdMask) != 0)
+            if (archetypeId.IsValid)
             {
                 Archetype.Ship? archetype = Archetype.GetShip(archetypeId);
                 if (archetype != null)
@@ -1914,8 +1936,8 @@ public class PlayerData
         }
 
         ShipArchetype = archetypeId;
-        ServerModule.Current._client.SendSetShipArchetype(Client, archetypeId);
-        Controllers.SendToAll((int)ControllerMessage.ShipChanged, Client);
+        ServerModule.Current.Client.SendSetShipArchetype(Client, archetypeId);
+        Controllers.SendToAll(new ShipChangedMessage { Client = Client });
     }
 
     public float GetRelativeHealth()
@@ -1928,7 +1950,7 @@ public class PlayerData
         RelativeHealth = status;
         if (notify)
         {
-            ServerModule.Current._client.SendSetHullStatus(Client, status);
+            ServerModule.Current.Client.SendSetHullStatus(Client, status);
         }
     }
 
@@ -1964,8 +1986,8 @@ public class PlayerData
         }
 
         EquipmentItemVector equipment = new EquipmentItemVector(EquipmentDescriptionList);
-        ServerModule.Current._client.SendSetEquipment(Client, equipment);
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        ServerModule.Current.Client.SendSetEquipment(Client, equipment);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
     public List<CollisionGroupState> GetCollisionGroups()
@@ -1977,7 +1999,7 @@ public class PlayerData
     {
         CollisionGroups.Clear();
         CollisionGroups.AddRange(groups);
-        ServerModule.Current._client.SendSetCollisionGroups(Client, CollisionGroups);
+        ServerModule.Current.Client.SendSetCollisionGroups(Client, CollisionGroups);
     }
 
     public void SetGroupHealth(ushort id, float health)
@@ -1992,7 +2014,7 @@ public class PlayerData
         }
     }
 
-    public ushort AddItem(uint archetypeId, in CacheString hardpoint, int count, float status, bool equipped, bool mission, bool notify)
+    public ushort AddItem(ArchetypeId archetypeId, in CacheString hardpoint, int count, float status, bool equipped, bool mission, bool notify)
     {
         if (!HasCharacter())
         {
@@ -2011,13 +2033,13 @@ public class PlayerData
         item.SetStatus(status);
         item.SetEquipped(equipped);
         item.SetTemporary(mission);
-        int result = EquipmentDescriptionList.AddEquipmentItem(item, combine);
+        bool combined = EquipmentDescriptionList.AddEquipmentItem(item, combine);
 
         if (notify)
         {
-            ServerModule.Current._client.SendAddItem(Client, (uint)result, item);
+            ServerModule.Current.Client.SendAddItem(Client, combined, item);
         }
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
         return id;
     }
 
@@ -2040,7 +2062,7 @@ public class PlayerData
         item.SetCount(count);
         item.SetStatus(status);
         item.SetEquipped(equipped);
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
     public void RemoveItem(ushort id, int count, bool notify)
@@ -2050,20 +2072,20 @@ public class PlayerData
             return;
         }
 
-        int result = EquipmentDescriptionList.RemoveEquipmentItem(id, count);
+        ItemRemoval result = EquipmentDescriptionList.RemoveEquipmentItem(id, count);
         if (notify)
         {
-            ServerModule.Current._client.SendRemoveItem(Client, (uint)result, id, (uint)count);
+            ServerModule.Current.Client.SendRemoveItem(Client, result, id, (uint)count);
         }
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
-    public ushort AddCargo(uint archetypeId, int count, float status, bool mission, bool notify)
+    public ushort AddCargo(ArchetypeId archetypeId, int count, float status, bool mission, bool notify)
     {
         return AddItem(archetypeId, EquipmentItem.CargoBayHardpointName, count, status, false, mission, notify);
     }
 
-    public void RemoveCargo(uint good, int count, float health, bool notify)
+    public void RemoveCargo(ArchetypeId good, int count, float health, bool notify)
     {
         EquipmentItem? cargo = EquipmentDescriptionList.FindMatchingCargo(good, count, health);
         if (cargo != null)
@@ -2105,8 +2127,8 @@ public class PlayerData
             amount = MaxMoney;
         }
         Money = amount;
-        ServerModule.Current._client.SendSetCash(Client, (uint)amount);
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        ServerModule.Current.Client.SendSetCash(Client, (uint)amount);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
     public void AdjustCash(int amount, bool earned)
@@ -2131,8 +2153,8 @@ public class PlayerData
             cash = MaxMoney;
         }
         Money = cash;
-        ServerModule.Current._client.SendSetCash(Client, (uint)cash);
-        Controllers.SendToAll((int)ControllerMessage.PlayerChanged, Client);
+        ServerModule.Current.Client.SendSetCash(Client, (uint)cash);
+        Controllers.SendToAll(new PlayerChangedMessage { Client = Client });
     }
 
     public int GetRank()
@@ -2142,21 +2164,21 @@ public class PlayerData
 
     private const string GetCharacterNameBadName = ">>>BAD   NAME<<<";
 
-    public string? GetCharacterName()
+    public string GetCharacterName()
     {
         FormattedText first = new FormattedText();
         FormattedText second = new FormattedText();
         string? name = GetCharacterNameBadName;
-        if (Reputation.Vibe.GetName(ReputationId, first, second, ref name) == -2)
+        if (!Reputation.Vibe.GetName(ReputationId, first, second, ref name))
         {
             name = GetCharacterNameBadName;
         }
         return name;
     }
 
-    public void AddVisit(uint id, VisitFlags flags)
+    public void AddVisit(uint id, VisitState visit)
     {
-        NewVisits.Add(new VisitEntry() { Id = id, Flags = flags });
+        NewVisits.Add(new VisitEntry() { Id = id, Visit = visit });
     }
 
     public CharacterData GetOrAddCharacter(in CharacterId id)
@@ -2169,55 +2191,48 @@ public class PlayerData
         return data;
     }
 
-    public void SetVisit(uint id, VisitFlags flags)
+    public void SetVisit(uint id, VisitState visit)
     {
-        if (Visits.TryGetValue(id, out VisitFlags old))
-        {
-            flags |= old;
-        }
-        Visits[id] = flags;
+        Visits[id] = visit | Visits.GetValueOrDefault(id);
     }
 
-    public bool VisitAllowed(uint id, VisitFlags flags)
+    public bool VisitAllowed(uint id, VisitState visit)
     {
-        if (Visits.TryGetValue(id, out VisitFlags old))
-        {
-            flags |= old;
-        }
-        return !((flags & VisitFlags.Wreck) != 0 && (flags & VisitFlags.WreckLooted) != 0);
+        VisitState state = visit | Visits.GetValueOrDefault(id);
+        return !state.HasFlag(VisitState.Wreck | VisitState.WreckLooted);
     }
 
     public void FlushVisits()
     {
         foreach (VisitEntry visit in NewVisits)
         {
-            SetVisit(visit.Id, visit.Flags | VisitFlags.WreckLooted);
+            SetVisit(visit.Id, visit.Visit | VisitState.WreckLooted);
         }
         NewVisits.Clear();
     }
 
-    public void SendVisits(uint recipient)
+    public void SendVisits(ClientId recipient)
     {
         List<VisitEntry> visits = new(Visits.Count);
-        foreach ((uint id, VisitFlags flags) in Visits)
+        foreach ((uint id, VisitState visit) in Visits)
         {
-            visits.Add(new VisitEntry() { Id = id, Flags = flags });
+            visits.Add(new VisitEntry() { Id = id, Visit = visit });
         }
-        ServerModule.Current._client.SendSetVisitedState(recipient, visits);
+        ServerModule.Current.Client.SendSetVisitedState(recipient, visits);
     }
 
-    public void SetWeaponGroups(string? groups)
+    public void SetWeaponGroups(string groups)
     {
         WeaponGroups = groups;
     }
 
     public void SetMissionLog(MissionLogData log)
     {
-        if (log.Type == 0)
+        if (log.Change == MissionLogChange.Clear)
         {
             MissionLog.Clear();
         }
-        else if (log.Type == 1)
+        else if (log.Change == MissionLogChange.Prepend)
         {
             foreach (FormattedText text in log.Entries)
             {
@@ -2226,40 +2241,40 @@ public class PlayerData
         }
     }
 
-    public void SendMissionLog(uint recipient)
+    public void SendMissionLog(ClientId recipient)
     {
         MissionLogData log = new MissionLogData();
-        log.Type = 1;
+        log.Change = MissionLogChange.Prepend;
         CharacterData.CopyFormattedTextList(log.Entries, MissionLog);
-        ServerModule.Current._client.SendSetMissionLog(recipient, log);
+        ServerModule.Current.Client.SendSetMissionLog(recipient, log);
     }
 
-    public void RequestTrade(uint other)
+    public void RequestTrade(ClientId other)
     {
         StopTradeRequest(true);
 
         PlayerData partner = ServerModule.Current.Players[other];
-        if (partner.Client != 0)
+        if (partner.Client != ClientId.None)
         {
             partner.TradeRequests.Add(Client);
             TradePartner = other;
-            ServerModule.Current._client.PlayerRequestTrade(other, Ship);
+            ServerModule.Current.Client.PlayerRequestTrade(other, Ship);
         }
     }
 
     public void StopTradeRequest(bool remove)
     {
-        if (TradePartner == 0)
+        if (TradePartner == ClientId.None)
         {
             return;
         }
 
-        ServerModule.Current._client.PlayerStopTradeRequest(TradePartner, ServerModule.Current.Players[Client].Ship);
+        ServerModule.Current.Client.PlayerStopTradeRequest(TradePartner, ServerModule.Current.Players[Client].Ship);
         if (remove)
         {
             ServerModule.Current.Players[TradePartner].TradeRequests.RemoveAll(requester => requester == Client);
         }
-        TradePartner = 0;
+        TradePartner = ClientId.None;
     }
 
     public void TerminateTrade()
@@ -2276,7 +2291,7 @@ public class PlayerData
 
     public const float CargoValue = 0.3f;
 
-    internal static bool IsListedBefore(CharacterSet.CharacterInfo? first, CharacterSet.CharacterInfo? second)
+    internal static bool IsListedBefore(CharacterSet.CharacterInfo first, CharacterSet.CharacterInfo second)
     {
         if (first.IsRestart != second.IsRestart)
         {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using static System.FormattableString;
 
@@ -9,9 +10,9 @@ public abstract class SimpleObject : GameObject, IWatchable
     {
         public CreateParameters()
         {
-            Id = 0;
+            Id = ObjectId.None;
             ObjectDatabase = null;
-            OwnerPlayer = 0;
+            OwnerPlayer = ClientId.None;
             HitPoints = -1.0f;
             Position = new Vector(0.0f, 0.0f, 0.0f);
             Velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -19,9 +20,9 @@ public abstract class SimpleObject : GameObject, IWatchable
             Orientation = Matrix3.Identity;
         }
 
-        public uint Id;
+        public ObjectId Id;
         public SpaceObjectDatabase? ObjectDatabase;
-        public uint OwnerPlayer;
+        public ClientId OwnerPlayer;
         public float HitPoints;
         public Vector Position;
         public Matrix3 Orientation;
@@ -29,7 +30,7 @@ public abstract class SimpleObject : GameObject, IWatchable
         public Vector AngularVelocity;
     }
 
-    public ref readonly uint GetId()
+    public ref readonly ObjectId GetId()
     {
         return ref Id;
     }
@@ -39,7 +40,7 @@ public abstract class SimpleObject : GameObject, IWatchable
         return Type;
     }
 
-    public uint GetOwnerPlayer()
+    public ClientId GetOwnerPlayer()
     {
         return OwnerPlayer;
     }
@@ -54,46 +55,47 @@ public abstract class SimpleObject : GameObject, IWatchable
         return ObjectDatabase;
     }
 
+    public SpaceObjectDatabase RequiredObjectDatabase => ObjectDatabase ?? throw new InvalidOperationException("The object is in no object database.");
+
     public abstract void InitializePhysics(in Vector velocity, in Vector angularVelocity);
 
-    public new static SimpleObject? Cast(GameObject? @object)
+    public static SimpleObject? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.SimpleMask) == GameObject.Class.SimpleMask ? (SimpleObject)@object : null;
+        return @object as SimpleObject;
     }
 
-    public new static SimpleObject? Cast(ICommonObjectLink? @base)
+    public static SimpleObject? Cast(ICommonObjectLink? @base)
     {
         return @base != null ? Cast(@base.CommonObject) : null;
     }
 
-    private byte _flags;
-    public bool Targetable { get => ((_flags >> 0) & 0x1) != 0; set => _flags = (byte)((_flags & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
+    public bool Targetable { get; set; }
     public Universe.Zone? CurrentFlightZone;
     public float ZoneImmersionFactor;
     public SpaceObjectDatabase? ObjectDatabase;
-    public uint Id;
-    public uint OwnerPlayer;
+    public ObjectId Id;
+    public ClientId OwnerPlayer;
     public float HitPoints;
-    public HashSet<string?> DamagedHardpoints = [];
+    public HashSet<string> DamagedHardpoints = [];
     public Vector PhysicalCenter;
     public float PhysicalRadius;
     public ObjectType Type;
 
     public WatchableState WatchableState { get; } = new();
 
-    public SimpleObject(GameObject.Class objectClass = GameObject.Class.SimpleMask) : base(objectClass)
+    public SimpleObject(GameObject.Class objectClass) : base(objectClass)
     {
         IWatchable.Construct(this);
         Targetable = true;
         CurrentFlightZone = null;
         ZoneImmersionFactor = 0.0f;
         ObjectDatabase = null;
-        Id = 0;
-        OwnerPlayer = 0;
+        Id = ObjectId.None;
+        OwnerPlayer = ClientId.None;
         HitPoints = 0.0f;
         PhysicalCenter = new Vector(0.0f, 0.0f, 0.0f);
         PhysicalRadius = -1.0f;
-        Type = 0;
+        Type = ObjectType.None;
     }
 
     protected override void Destruct()
@@ -114,13 +116,13 @@ public abstract class SimpleObject : GameObject, IWatchable
         }
         else if (parameters.HitPoints < 0.0f)
         {
-            GameLog.Error(Invariant($"ARCH({GetArchetype()!.Nickname.GetString()}) ID(0x{Id:X}) SimpleObject.Initialize: Negative init_hit_pts ({parameters.HitPoints:F6})"));
+            GameLog.Error(Invariant($"ARCH({GetArchetype().Nickname.GetString()}) ID(0x{Id:X}) SimpleObject.Initialize: Negative init_hit_pts ({parameters.HitPoints:F6})"));
             HitPoints = 0.5f;
         }
         else if (parameters.HitPoints > GetMaxHitPoints())
         {
-            float maxHitPoints = archetype!.HitPoints;
-            GameLog.Error(Invariant($"ARCH({GetArchetype()!.Nickname.GetString()}) ID(0x{Id:X}) SimpleObject.Initialize: init_hit_pts ({parameters.HitPoints:F6}) greater than max ({maxHitPoints:F6})"));
+            float maxHitPoints = GetArchetype().HitPoints;
+            GameLog.Error(Invariant($"ARCH({GetArchetype().Nickname.GetString()}) ID(0x{Id:X}) SimpleObject.Initialize: init_hit_pts ({parameters.HitPoints:F6}) greater than max ({maxHitPoints:F6})"));
             HitPoints = maxHitPoints;
         }
         else
@@ -129,16 +131,16 @@ public abstract class SimpleObject : GameObject, IWatchable
         }
         SetPosition(parameters.Position);
         SetOrientation(parameters.Orientation);
-        EngineHost.Engine.UpdateInstance(Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(Index, 0.0f);
         InitializePhysics(parameters.Velocity, parameters.AngularVelocity);
     }
 
-    public override void Open(Archetype.Root? root)
+    public override void Open(Archetype.Root root)
     {
         base.Open(root);
-        if (Type == 0)
+        if (Type == ObjectType.None)
         {
-            Type = archetype!.Type;
+            Type = GetArchetype().Type;
         }
     }
 
@@ -152,7 +154,7 @@ public abstract class SimpleObject : GameObject, IWatchable
         }
 
         Vector position = GetPosition();
-        if (GameMode.IsMultiplayerServer() && OwnerPlayer != 0)
+        if (GameMode.IsMultiplayerServer() && OwnerPlayer != ClientId.None)
         {
             RemotePhysicsController? remote = Controller as RemotePhysicsController;
             if (remote != null)
@@ -166,7 +168,7 @@ public abstract class SimpleObject : GameObject, IWatchable
             }
         }
 
-        CurrentFlightZone = ObjectDatabase.GetSystem()!.FindFlightZone(position);
+        CurrentFlightZone = ObjectDatabase.RequiredSystem.FindFlightZone(position);
         if (CurrentFlightZone != null)
         {
             ZoneImmersionFactor = CurrentFlightZone.GetImmersion(position);
@@ -215,7 +217,7 @@ public abstract class SimpleObject : GameObject, IWatchable
         }
         else
         {
-            EngineHost.Engine.GetInstanceBoundingSphere(Index, global::Liberty.Engine.Scene.EngineFlags.None, out PhysicalRadius, out PhysicalCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(Index, out PhysicalRadius, out PhysicalCenter);
             PhysicalCenter = Transform.RotateTranslate(PhysicalCenter);
         }
     }
@@ -225,9 +227,9 @@ public abstract class SimpleObject : GameObject, IWatchable
         base.UnmakePhysical();
     }
 
-    public virtual uint GetName()
+    public virtual StringId GetName()
     {
-        return archetype!.IdsName;
+        return GetArchetype().IdsName;
     }
 
     public virtual void Connect(SpaceObjectDatabase? database)
@@ -245,7 +247,7 @@ public abstract class SimpleObject : GameObject, IWatchable
 
     public float GetMaxHitPoints()
     {
-        return archetype!.HitPoints;
+        return GetArchetype().HitPoints;
     }
 
     public float GetHitPoints()
@@ -263,7 +265,7 @@ public abstract class SimpleObject : GameObject, IWatchable
         return GetHitPoints() / GetMaxHitPoints();
     }
 
-    public void SetOwnerPlayer(uint player)
+    public void SetOwnerPlayer(ClientId player)
     {
         OwnerPlayer = player;
     }

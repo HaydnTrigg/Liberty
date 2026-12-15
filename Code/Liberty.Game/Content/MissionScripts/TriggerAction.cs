@@ -7,7 +7,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public abstract class TriggerAction
 {
-    public TriggerAction(MissionBase? mission)
+    public TriggerAction(MissionBase mission)
     {
         this.Mission = mission;
     }
@@ -27,7 +27,7 @@ public abstract class TriggerAction
         Trigger = id;
     }
 
-    public MissionBase? Mission;
+    public readonly MissionBase Mission;
 
     public IdString Trigger = new();
 
@@ -39,13 +39,13 @@ public abstract class TriggerAction
     {
         if (!string.Equals(ini.GetValueString(index), "NO_HEAD", StringComparison.OrdinalIgnoreCase))
         {
-            costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(index), 1);
+            costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(index), CostumePart.Head);
         }
         else
         {
             costume.Head = 0;
         }
-        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(index + 1), 0);
+        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(index + 1), CostumePart.Body);
 
         for (uint valueIndex = index + 2; !ini.IsValueEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
         {
@@ -53,7 +53,7 @@ public abstract class TriggerAction
         }
     }
 
-    public static void PlaceRelative(int mode, uint objectId, in Transform offset, float angle, ref Transform result)
+    public static void PlaceRelative(RelativePlacement mode, ObjectId objectId, in Transform offset, float angle, ref Transform result)
     {
         const float PlaceDistance = 2500.0f;
 
@@ -70,7 +70,7 @@ public abstract class TriggerAction
 
         switch (mode)
         {
-            case 0:
+            case RelativePlacement.Point:
             {
                 Vector direction = position - offset.Translation;
                 float inverseLength = (float)(1.0 / global::System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y +
@@ -83,11 +83,11 @@ public abstract class TriggerAction
                 break;
             }
 
-            case 1:
+            case RelativePlacement.Directional:
                 result.Translation = position + offset.Translation;
                 break;
 
-            case 2:
+            case RelativePlacement.Relative:
                 result.Translation = orientation * offset.Translation + position;
                 break;
         }
@@ -131,7 +131,7 @@ public abstract class TriggerAction
         return true;
     }
 
-    internal static string GetMissionObjectName(Mission? mission, uint objectId)
+    internal static string GetMissionObjectName(Mission mission, ObjectId objectId)
     {
         NpcShip? ship = mission.FindShip(objectId);
         if (ship != null)
@@ -153,25 +153,25 @@ public abstract class TriggerAction
         return "";
     }
 
-    public static float ReadReputationValue(IniFileReader ini, uint index, MissionBase? mission)
+    public static float ReadReputationValue(IniFileReader ini, uint index, MissionBase mission)
     {
         if (MissionObjective.StartsLikeNumber(ini.GetValueString(index)))
         {
             return ini.GetValueFloat(index);
         }
-        return mission!.GetReputationValue(NameLimits.Cut(ini.GetValueString(index), NameLimits.LongName));
+        return mission.GetReputationValue(NameLimits.Cut(ini.GetValueString(index), NameLimits.LongName));
     }
 
-    internal static void AddSolarReputation(Mission mission, uint objectId)
+    internal static void AddSolarReputation(Mission mission, ObjectId objectId)
     {
-        if (NicknameId.IsNull(objectId))
+        if (!objectId.IsValid)
         {
             return;
         }
 
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(objectId, ref type);
-        if ((type & ObjectType.Solars) != 0 && mission.FindSolar(objectId) == null)
+        if (type.IsSolar && mission.FindSolar(objectId) == null)
         {
             int reputation = -1;
             SpaceObjects.GetSolarReputation(objectId, ref reputation);

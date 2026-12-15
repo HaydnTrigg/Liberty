@@ -1,33 +1,35 @@
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Directives;
 
 namespace Liberty.Game.Content.MetaBehaviors;
 
 public class PathTask : BehaviorTask
 {
-    public PathTask(MetaBehaviorParameters? parameters) : base(parameters.Owner)
+    public PathTask(MetaBehaviorParameters parameters) : base(parameters.Owner)
     {
         Path = parameters.Route.Patrol.Path;
         Direction = parameters.Route.Patrol.PathDirection;
         TargetPointIndex = parameters.Route.Patrol.PathStart;
         EndPointIndex = parameters.Route.Patrol.PathEnd;
-        State = 1;
+        State = PathTaskState.Start;
     }
 
     public void Turn(int endPointIndex)
     {
         this.EndPointIndex = endPointIndex;
-        State = 1;
-        if (!Path.Loop)
+        State = PathTaskState.Start;
+        if (!RequiredPath.Loop)
         {
-            Direction = -Direction;
+            Direction = (PathDirection)(-(int)Direction);
         }
     }
 
     public SystemPatrolPath? Path;
-    public int Direction;
+    public SystemPatrolPath RequiredPath => Path ?? throw new System.InvalidOperationException("The way has no patrol path.");
+    public PathDirection Direction;
     public int TargetPointIndex;
     public int EndPointIndex;
-    public int State;
+    public PathTaskState State;
 
     protected PathTask(PathTask other) : base(other.Owner)
     {
@@ -43,58 +45,58 @@ public class PathTask : BehaviorTask
         return new PathTask(this);
     }
 
-    public override BehaviorTask? CloneTask()
+    public override BehaviorTask CloneTask()
     {
         return Clone();
     }
 
-    public int GetStatus()
+    public BehaviorTaskStatus GetStatus()
     {
         switch (State)
         {
-            case 1:
-            case 2:
-                return 1;
+            case PathTaskState.Start:
+            case PathTaskState.Flying:
+                return BehaviorTaskStatus.Running;
 
-            case 4:
-                return 3;
+            case PathTaskState.Done:
+                return BehaviorTaskStatus.Done;
         }
-        return 2;
+        return BehaviorTaskStatus.Unavailable;
     }
 
-    public bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
         radius = PathPointRadius;
-        if (State != 1 && State != 2 && State != 3)
+        if (State != PathTaskState.Start && State != PathTaskState.Flying && State != PathTaskState.Diverted)
         {
             return false;
         }
 
-        State = 3;
-        kind = 3;
+        State = PathTaskState.Diverted;
+        kind = FleeDestinationType.Position;
 
-        Vector delta = Path.Points[TargetPointIndex] - Owner.GetPosition();
+        Vector delta = RequiredPath.Points[TargetPointIndex] - RequiredOwner.GetPosition();
         if (delta.MagnitudeSquared() > RouteBehavior.MaxTradeDistanceSquared)
         {
             delta.Normalize();
-            position = delta * RouteBehavior.MaxTradeDistance + Owner.GetPosition();
+            position = delta * RouteBehavior.MaxTradeDistance + RequiredOwner.GetPosition();
         }
         else
         {
-            position = Path.Points[TargetPointIndex];
+            position = RequiredPath.Points[TargetPointIndex];
         }
         return true;
     }
 
     public int GetPointsLeft()
     {
-        if (State != 2 && State != 1)
+        if (State != PathTaskState.Flying && State != PathTaskState.Start)
         {
             return 0;
         }
 
-        int count = Path.Points.Count;
-        if (Direction > 0)
+        int count = RequiredPath.Points.Count;
+        if (Direction == PathDirection.Forward)
         {
             return TargetPointIndex <= EndPointIndex ? EndPointIndex - TargetPointIndex : EndPointIndex - TargetPointIndex + count + 1;
         }
@@ -108,82 +110,82 @@ public class PathTask : BehaviorTask
             return;
         }
 
-        int last = Path.Points.Count - 1;
-        if (Direction == -1 && TargetPointIndex == 0)
+        int last = RequiredPath.Points.Count - 1;
+        if (Direction == PathDirection.Backward && TargetPointIndex == 0)
         {
-            if (Path.Loop)
+            if (RequiredPath.Loop)
             {
                 TargetPointIndex = last - 1;
             }
             else
             {
-                Direction = 1;
+                Direction = PathDirection.Forward;
                 TargetPointIndex = 1;
             }
         }
-        else if (Direction == 1 && TargetPointIndex == last)
+        else if (Direction == PathDirection.Forward && TargetPointIndex == last)
         {
-            if (Path.Loop)
+            if (RequiredPath.Loop)
             {
                 TargetPointIndex = 1;
             }
             else
             {
                 TargetPointIndex--;
-                Direction = -1;
+                Direction = PathDirection.Backward;
             }
         }
         else
         {
-            TargetPointIndex += Direction;
+            TargetPointIndex += (int)Direction;
         }
     }
 
-    public override int Update(DirectiveList directives)
+    public override BehaviorTaskStatus Update(DirectiveList directives)
     {
         switch (State)
         {
-            case 1:
+            case PathTaskState.Start:
             {
-                NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective gotoDirective, 1);
-                gotoDirective.SetTarget(Path.Points[TargetPointIndex], PathPointRadius, -1.0f, 0, false, false);
+                NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective gotoDirective, ShipAi.DirectivePriority.MayFight);
+                gotoDirective.SetTarget(RequiredPath.Points[TargetPointIndex], PathPointRadius, -1.0f, ObjectId.None, false, false);
                 gotoDirective.Operation.KeepMoving = true;
                 directives.Add(gotoDirective);
-                State = 2;
+                State = PathTaskState.Flying;
                 break;
             }
 
-            case 2:
+            case PathTaskState.Flying:
             {
-                NpcDirective? current = Owner.GetCurrent();
+                NpcDirective current = RequiredOwner.RequiredCurrent;
                 if (current.GetDirectiveType() == NpcDirectiveType.GotoPosition)
                 {
                     Vector target = ((NpcGotoDirective)current).Operation.Position;
                     if (TargetPointIndex != EndPointIndex)
                     {
-                        if (target.Equal(Path.Points[TargetPointIndex], 1.0f))
+                        if (target.Equal(RequiredPath.Points[TargetPointIndex], 1.0f))
                         {
                             NextPoint();
                         }
                     }
-                    else if (target.Equal(Path.Points[TargetPointIndex], 1.0f))
+                    else if (target.Equal(RequiredPath.Points[TargetPointIndex], 1.0f))
                     {
-                        State = 4;
+                        State = PathTaskState.Done;
                     }
                 }
 
-                if (State != 4)
+                if (State != PathTaskState.Done)
                 {
-                    NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective gotoDirective, 1);
-                    gotoDirective.SetTarget(Path.Points[TargetPointIndex], PathPointRadius, -1.0f, 0, false, false);
+                    NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective gotoDirective, ShipAi.DirectivePriority.MayFight);
+                    gotoDirective.SetTarget(RequiredPath.Points[TargetPointIndex], PathPointRadius, -1.0f, ObjectId.None, false, false);
                     gotoDirective.Operation.KeepMoving = true;
                     directives.Add(gotoDirective);
                 }
                 break;
             }
 
-            case 3:
-                State = 2;
+            case PathTaskState.Diverted:
+                State = PathTaskState.Flying;
                 Update(directives);
                 break;
         }

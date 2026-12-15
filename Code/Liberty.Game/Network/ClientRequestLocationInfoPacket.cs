@@ -4,6 +4,6 @@ public class ClientRequestLocationInfoPacket : InfoRequestPacket
 {
     public ClientRequestLocationInfoPacket()
     {
-        SetType(ClientPacketType.RequestLocationInfo);
+        SetType(PacketType.RequestLocationInfo);
     }
 }

@@ -1,7 +1,15 @@
+using System;
+
 namespace Liberty.Rendering.Alchemy;
 
-internal abstract class FxParticle<TSelf> where TSelf : FxParticle<TSelf>
+internal abstract class FxParticle<TSelf> where TSelf : FxParticle<TSelf>, new()
 {
+    public FxPooledAppearance<TSelf> Owner
+    {
+        get => field ?? throw new InvalidOperationException("The particle belongs to no appearance.");
+        set;
+    }
+
     public TSelf? Next;
 
     public TSelf? Previous;

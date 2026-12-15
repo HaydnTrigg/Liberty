@@ -2,12 +2,12 @@ namespace Liberty.Game.Server;
 
 public class CreateGuidedPacket
 {
-    public uint Id;
+    public ObjectId Id;
     public Vector Position;
     public Quaternion Orientation;
-    public uint TargetId;
+    public ObjectId TargetId;
     public ushort TargetSubObject;
-    public uint ArchetypeId;
-    public uint OwnerId;
+    public ArchetypeId ArchetypeId;
+    public ObjectId OwnerId;
     public ushort LauncherId;
 }

@@ -2,7 +2,7 @@ namespace Liberty.Game.Content;
 
 public class SolarFormationEntry
 {
-    public SolarFormationEntry(bool required, in Transform transform, uint kind)
+    public SolarFormationEntry(bool required, in Transform transform, SolarKind kind)
     {
         this.Required = required;
         this.Transform = transform;
@@ -11,5 +11,5 @@ public class SolarFormationEntry
 
     public bool Required;
     public Transform Transform = Transform.Identity;
-    public uint Kind;
+    public SolarKind Kind;
 }

@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Game.Common;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
@@ -22,16 +25,16 @@ public class HudTarget : HudTargetBase, IButtonScaler
         return SubObjectIds.None;
     }
 
-    public TextControl? NameText;
-    public TextControl? SubTargetText;
-    public ButtonControl? ScanButton;
-    public ButtonControl? TractorButton;
-    public WindowControl? TradeButton;
-    public WindowControl? PreviousButton;
-    public WindowControl? NextButton;
-    public ButtonControl? CommButton;
-    public ButtonControl? RequestGroupButton;
-    public WindowControl? CloseButton;
+    public TextControl NameText;
+    public TextControl SubTargetText;
+    public ButtonControl ScanButton;
+    public ButtonControl TractorButton;
+    public WindowControl TradeButton;
+    public WindowControl PreviousButton;
+    public WindowControl NextButton;
+    public ButtonControl CommButton;
+    public ButtonControl RequestGroupButton;
+    public WindowControl CloseButton;
     public RenderDisplayList TradeRequestTitle = new();
     public SubObjectFlash Flash = new();
     public float DetailsTimer;
@@ -47,17 +50,17 @@ public class HudTarget : HudTargetBase, IButtonScaler
     public Vector ScanTo;
     public float ScanTime;
     public bool ScanRestart;
-    public Vector[] ScanTrail = new Vector[10];
+    public Vector[] ScanTrail = new Vector[ScanTrailLength];
     public int ScanTrailCount;
-    public StaticControl? MinimizedFrame;
-    public ButtonControl? ContactListButton;
-    public ButtonControl? TargetButton;
-    public ButtonControl? NextEnemyButton;
-    public ButtonControl? FormationList;
-    public int Mode;
-    public int ShownMode;
+    public StaticControl MinimizedFrame;
+    public ButtonControl ContactListButton;
+    public ButtonControl TargetButton;
+    public ButtonControl NextEnemyButton;
+    public ButtonControl FormationList;
+    public TargetWindowMode Mode;
+    public TargetWindowMode ShownMode;
     public bool FormationShown;
-    public WindowControl? RankText;
+    public WindowControl RankText;
     public float RankShown;
     public float Rank;
     public bool Hostile;
@@ -68,9 +71,24 @@ public class HudTarget : HudTargetBase, IButtonScaler
     public ButtonScalerState ButtonScalerState { get; } = new();
 
     internal static readonly uint s_scanningCargoLineId = NicknameId.Create("scanning_cargo");
+    internal const StringId IdsTargetStatus = (StringId)0x3FE;
+    internal const StringId IdsPreviousSubTarget = (StringId)0x420;
+    internal const StringId IdsNextSubTarget = (StringId)0x41F;
+    internal const StringId IdsStartScanner = (StringId)0x440;
+    internal const StringId IdsToggleTractorBeam = (StringId)0xBC2;
+    internal const StringId IdsHail = (StringId)0x3FD;
+    internal const StringId IdsInviteToGroup = (StringId)0x621;
+    internal const StringId IdsRequestTrade = (StringId)0xBC3;
+    internal const StringId IdsSwitchToContactList = (StringId)0x448;
+    internal const StringId IdsSwitchToTarget = (StringId)0x5FF;
+    internal const StringId IdsClosestEnemy = (StringId)0x3E2;
+    internal const StringId IdsFormationMembers = (StringId)0x60C;
+    internal const StringId IdsToughnessRating = (StringId)0x574;
+    internal const StringId IdsLevel = (StringId)0x619;
+    internal const int ScanTrailLength = 10;
     internal const float RefreshTime = 1.0f;
     internal const uint TypeSpeed = 20;
-    internal const uint TradeRequestTitleInfocard = 0x60070;
+    internal const StringId TradeRequestTitleInfocard = (StringId)0x60070;
     internal const float TradeRange = 1500.0f;
     internal const float TargetRangeSquared = 100000000.0f;
     internal const float ScanStepTime = 0.3f;
@@ -82,20 +100,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
         TradeRequestSent = false;
     }
 
-    internal static void AddHardpoint(string? name, object? context)
-    {
-        ((HudTarget)context!).Hardpoints.Add(name!);
-    }
-
-    public const int ModeContactList = 0;
-    public const int ModeTarget = 1;
-    public const int ModeFormation = 2;
-    public const int ModeBusy = 3;
-
     public static HudTarget? Current;
+    public static HudTarget Required => Current ?? throw new InvalidOperationException("There is no target window.");
     public static bool TradeRequestSent = false;
 
-    private static readonly int[] s_handledEvents = new int[]
+    private static readonly UserCommand[] s_handledEvents = new UserCommand[]
     {
         UserCommand.Target, UserCommand.NextSubtarget, UserCommand.PreviousSubtarget, UserCommand.TargetChanged, UserCommand.ContactList,
         UserCommand.SwitchToTarget, UserCommand.FormationList, UserCommand.TractorBeam, UserCommand.NextEnemy, UserCommand.PreviousEnemy,
@@ -107,18 +116,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
     {
         Current = this;
         OpenPosition = new Vector(-0.296f, -0.367f, 0.0f);
-        NameText = null;
-        SubTargetText = null;
-        ScanButton = null;
-        TractorButton = null;
-        TradeButton = null;
-        PreviousButton = null;
-        NextButton = null;
-        CommButton = null;
-        RequestGroupButton = null;
-        Mode = ModeContactList;
-        ShownMode = ModeContactList;
-        Setup(null, 0);
+        Mode = TargetWindowMode.ContactList;
+        ShownMode = TargetWindowMode.ContactList;
+        Setup(null, null);
         Name = "HUD_Target";
         ViewCenter = new Vector(-0.387f, -0.29f, -1.0f);
         Type = "HUD_Target";
@@ -140,7 +140,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         SmallFont = Font.FindFont("HudSmall");
         PlayerNameFont = Font.FindFont("PlayerName");
 
-        foreach (int @event in s_handledEvents)
+        foreach (UserCommand @event in s_handledEvents)
         {
             ((Event.IHandler)this).Add(@event);
         }
@@ -155,7 +155,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    [MemberNotNull(nameof(NameText), nameof(SubTargetText), nameof(ScanButton), nameof(TractorButton),
+        nameof(TradeButton), nameof(PreviousButton), nameof(NextButton), nameof(CommButton),
+        nameof(RequestGroupButton), nameof(CloseButton), nameof(MinimizedFrame), nameof(ContactListButton),
+        nameof(TargetButton), nameof(NextEnemyButton), nameof(FormationList), nameof(RankText))]
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         FrameWindow = CreateStatic("TargetBackground", "Interface\\hud\\HUD_target.cmp", new Vector(-0.3405f, -0.243f, -0.91f),
             null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
@@ -165,55 +169,55 @@ public class HudTarget : HudTargetBase, IButtonScaler
         Size = new WindowSize(0.109f, 0.02f, 0.0f);
         MouseAreaOffset = new Vector(-0.402f, -0.371f, 0.0f);
         OpenButton = CreateButtonControl("HudTargetOpen", "interface\\hud\\hud_ShipTarget.3db", null, "ui_window_open",
-            null, OpenPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FE, 0, 0);
-        OpenButton!.SetRotate(true);
+            null, OpenPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, IdsTargetStatus, StringId.None, UserCommand.None);
+        OpenButton.SetRotate(true);
 
-        NameText = CreateText("TargetShipName", "HudSmall", new Vector(-0.488f, -0.2f, 0.0f), null, 0.205f, 0.03f, 0,
-            1, 0, true);
-        NameText!.TypeOut(TypeSpeed);
+        NameText = CreateText("TargetShipName", "HudSmall", new Vector(-0.488f, -0.2f, 0.0f), null, 0.205f, 0.03f, StringId.None,
+            TextAlignment.Center, StringId.None, true);
+        NameText.TypeOut(TypeSpeed);
         NameText.HomePosition = new Vector(-0.488f, -0.2f, 0.0f);
         SubTargetText = CreateText("SubtargetName", "HudSmall", new Vector(-0.488f, -0.218f, 0.0f), null, 0.205f, 0.03f,
-            0, 1, 0, true);
-        SubTargetText!.TypeOut(TypeSpeed);
+            StringId.None, TextAlignment.Center, StringId.None, true);
+        SubTargetText.TypeOut(TypeSpeed);
         SubTargetText.HomePosition = new Vector(-0.488f, -0.218f, 0.0f);
 
         PreviousButton = CreateButtonControl("TargetPreviousButton", "interface\\hud\\HUD_previoussub.3db", null,
-            "ui_item_select", null, new Vector(-0.262f, -0.237f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x420, 0, 0);
+            "ui_item_select", null, new Vector(-0.262f, -0.237f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsPreviousSubTarget, StringId.None, UserCommand.None);
         NextButton = CreateButtonControl("TargetNextButton", "interface\\hud\\HUD_nextsub.3db", null, "ui_item_select",
-            null, new Vector(-0.262f, -0.268f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x41F, 0, 0);
+            null, new Vector(-0.262f, -0.268f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsNextSubTarget, StringId.None, UserCommand.None);
         ScanButton = CreateButtonControl("TargetScanButton", "interface\\hud\\HUD_scanshipinactive.3db", null,
-            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x440, 0, UserCommand.ScanCargo);
+            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsStartScanner, StringId.None, UserCommand.ScanCargo);
         TractorButton = CreateButtonControl("TargetTractorButton", "interface\\hud\\HUD_tractorbeam2.3db", null,
-            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0xBC2, 0, UserCommand.TractorBeam);
+            "ui_item_select", null, new Vector(-0.411f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsToggleTractorBeam, StringId.None, UserCommand.TractorBeam);
         CommButton = CreateButtonControl("TargetCommButton", "interface\\hud\\HUD_communication.3db", null,
-            "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3FD, 0, 0);
+            "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsHail, StringId.None, UserCommand.None);
         RequestGroupButton = CreateButtonControl("TargetRequestGroupButton", "interface\\hud\\HUD_grouprequest.3db",
             null, "ui_item_select", null, new Vector(-0.445f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false,
-            false, 0x621, 0, 0);
+            false, IdsInviteToGroup, StringId.None, UserCommand.None);
         TradeButton = CreateButtonControl("TargetTradeButton", "interface\\hud\\HUD_trade.3db", null, "ui_item_select",
-            null, new Vector(-0.202f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0xBC3,
-            0, 0);
+            null, new Vector(-0.202f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsRequestTrade,
+            StringId.None, UserCommand.None);
         CloseButton = CreateButtonControl("TargetCloseButton", "interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(-0.386f, -0.308f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
+            "ui_select_item", null, new Vector(-0.386f, -0.308f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
         ContactListButton = CreateButtonControl("SwitchToContactList", "interface\\hud\\HUD_contactlist.3db", null,
-            "ui_select_item", null, new Vector(-0.343f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x448, 0, UserCommand.ContactList);
+            "ui_select_item", null, new Vector(-0.343f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsSwitchToContactList, StringId.None, UserCommand.ContactList);
         TargetButton = CreateButtonControl("SwitchToTarget", "interface\\HUD\\HUD_targetedobject.3db", null,
-            "ui_select_item", null, new Vector(-0.377f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x5FF, 0, UserCommand.SwitchToTarget);
+            "ui_select_item", null, new Vector(-0.377f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsSwitchToTarget, StringId.None, UserCommand.SwitchToTarget);
         NextEnemyButton = CreateButtonControl("NextEnemyButton", "interface\\HUD\\HUD_nextenemy.3db", null,
-            "ui_select_item", null, new Vector(-0.479f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3E2, 0, UserCommand.ClosestEnemy);
+            "ui_select_item", null, new Vector(-0.479f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsClosestEnemy, StringId.None, UserCommand.ClosestEnemy);
         FormationList = CreateButtonControl("FormationList", "interface\\HUD\\HUD_formation.3db", null,
-            "ui_select_item", null, new Vector(-0.278f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x60C, 0, UserCommand.FormationList);
-        FormationList!.Hide();
-        RankText = CreateText("TargetRankText", "HudSmall", new Vector(-0.49f, -0.361f, 0.0f), null, 0.228f, 0.03f, 0, 1, 0x574, true);
+            "ui_select_item", null, new Vector(-0.278f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsFormationMembers, StringId.None, UserCommand.FormationList);
+        FormationList.Hide();
+        RankText = CreateText("TargetRankText", "HudSmall", new Vector(-0.49f, -0.361f, 0.0f), null, 0.228f, 0.03f, StringId.None, TextAlignment.Center, IdsToughnessRating, true);
 
         SetButtons(true);
-        PreviousButton!.Hide();
-        NextButton!.Hide();
-        TradeButton!.Hide();
-        ContactListButton!.SetSelected(Mode == ModeContactList);
-        TargetButton!.SetSelected(Mode == ModeTarget);
+        PreviousButton.Hide();
+        NextButton.Hide();
+        TradeButton.Hide();
+        ContactListButton.SetSelected(Mode == TargetWindowMode.ContactList);
+        TargetButton.SetSelected(Mode == TargetWindowMode.Target);
 
-        TradeRequestTitle.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Notice)));
+        TradeRequestTitle.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Notice)));
         if (RichText.ReadInfocard(TradeRequestTitleInfocard, TradeRequestTitle))
         {
             RichText.RemoveLastParagraph(TradeRequestTitle);
@@ -225,17 +229,17 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
     public override void SetButtons(bool collapsed)
     {
-        FrameWindow!.SetShown(!collapsed);
-        NameText!.SetShown(!collapsed);
-        SubTargetText!.SetShown(!collapsed);
-        CloseButton!.SetShown(!collapsed);
-        RankText!.SetShown(!collapsed);
-        PreviousButton!.SetShown(!collapsed);
-        NextButton!.SetShown(!collapsed);
-        TradeButton!.SetShown(!collapsed);
+        FrameWindow.SetShown(!collapsed);
+        NameText.SetShown(!collapsed);
+        SubTargetText.SetShown(!collapsed);
+        CloseButton.SetShown(!collapsed);
+        RankText.SetShown(!collapsed);
+        PreviousButton.SetShown(!collapsed);
+        NextButton.SetShown(!collapsed);
+        TradeButton.SetShown(!collapsed);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message == ControlNotification.Clicked)
         {
@@ -250,14 +254,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 {
                     TargetNextPart();
                     ShowNames();
-                    SubTargetText!.TypeOut(TypeSpeed);
+                    SubTargetText.TypeOut(TypeSpeed);
                     return true;
                 }
                 if (sender == PreviousButton)
                 {
                     TargetPreviousPart();
                     ShowNames();
-                    SubTargetText!.TypeOut(TypeSpeed);
+                    SubTargetText.TypeOut(TypeSpeed);
                     return true;
                 }
                 if (sender == RequestGroupButton)
@@ -265,7 +269,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     if (Space.GetPlayer() != null && ShownObject.Get() != null)
                     {
                         Ship? ship = Ship.Cast(ViewObject());
-                        if (ship != null && ship.OwnerPlayer != 0)
+                        if (ship != null && ship.OwnerPlayer != ClientId.None)
                         {
                             return KeyMap.SendEvent(UserCommand.GroupInvite, false);
                         }
@@ -277,7 +281,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     ClientGameObject? player = Space.GetPlayer();
                     if (player != null && ShownObject.Get() != null)
                     {
-                        ClientMain.Server.Hail(player.GetId(), ShownObject.Get()!.GetId(), Player.GetSystem());
+                        ClientMain.Server.Hail(player.GetId(), RequiredShownObject.GetId(), Player.GetSystem());
                     }
                     return true;
                 }
@@ -297,13 +301,13 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return;
         }
 
-        if ((((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive()) && TradeButton != null && TradeButton.Visible)
+        if ((((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive()) && TradeButton.Visible)
         {
             TradeButton.Draw();
         }
         if (((IButtonScaler)this).IsActive())
         {
-            FrameWindow!.Draw();
+            FrameWindow.Draw();
         }
         else
         {
@@ -316,29 +320,29 @@ public class HudTarget : HudTargetBase, IButtonScaler
         if (FirstUpdate)
         {
             FirstUpdate = false;
-            if (Hud.HasInterfaceState(InterfaceState.TargetOpen) != IsOpen)
+            if (Hud.InterfaceState.HasFlag(InterfaceState.TargetOpen) != IsOpen)
             {
                 Toggle();
             }
         }
 
         SpaceObject? targetTarget = VerifyTarget();
-        if (targetTarget != null && ItemState.Target.Get() != null)
+        if (targetTarget != null && ItemState.Target.Get() is { } watched)
         {
-            ClientSimple? @object = (ClientSimple?)ObjectDatabase.FindById(targetTarget.GetId(), (int)ObjectKind.Ship);
+            ClientSimple? @object = (ClientSimple?)ObjectDatabase.FindById(targetTarget.GetId(), ObjectKind.Ship);
             if (@object != null)
             {
                 Ship? other = Ship.Cast(@object.Link.CommonObject);
                 if (other != null && other.CloakPercentage >= 1.0f)
                 {
-                    ItemState.Target.Get()!.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                    watched.SetTarget(null, SubObjectIds.None, Player.ClientId);
                 }
                 else if (!@object.Listed)
                 {
-                    Vector offset = ItemState.Target.Get()!.GetPosition() - @object.GetPosition();
+                    Vector offset = watched.GetPosition() - @object.GetPosition();
                     if (offset.MagnitudeSquared() > TargetRangeSquared)
                     {
-                        ItemState.Target.Get()!.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                        watched.SetTarget(null, SubObjectIds.None, Player.ClientId);
                     }
                 }
             }
@@ -346,7 +350,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         if (((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive())
         {
-            OpenButton!.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
+            OpenButton.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
             ((IButtonScaler)this).UpdateScales();
             UpdateTradeButton();
             base.Update();
@@ -357,13 +361,12 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             bool formation = false;
             ClientGameObject? player = Space.GetPlayer();
-            Ship? own = Ship.Cast(player);
-            if (own != null)
+            if (player != null && Ship.Cast(player) is { } own)
             {
                 BehaviorManager? behavior = own.GetBehaviorInterface();
                 if (behavior != null)
                 {
-                    formation = behavior.CurrentBehavior == BehaviorTypes.Formation;
+                    formation = behavior.CurrentBehavior == BehaviorType.Formation;
                 }
                 if (GameMode.IsSinglePlayer())
                 {
@@ -382,10 +385,10 @@ public class HudTarget : HudTargetBase, IButtonScaler
                         bool self = false;
                         for (int shipIndex = 0; shipIndex < count; shipIndex++)
                         {
-                            uint id = Player.GetFormationShip(shipIndex);
-                            if (id != 0 && ObjectDatabase.FindById(id, (int)ObjectKind.Ship) != null)
+                            ObjectId id = Player.GetFormationShip(shipIndex);
+                            if (id != ObjectId.None && ObjectDatabase.FindById(id, ObjectKind.Ship) != null)
                             {
-                                if (id == player!.GetId())
+                                if (id == player.GetId())
                                 {
                                     self = true;
                                 }
@@ -399,10 +402,10 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     }
                 }
             }
-            FormationList!.SetShown(formation);
-            if (!formation && Mode == ModeFormation)
+            FormationList.SetShown(formation);
+            if (!formation && Mode == TargetWindowMode.Formation)
             {
-                Mode = ModeContactList;
+                Mode = TargetWindowMode.ContactList;
             }
             FormationShown = formation;
         }
@@ -413,7 +416,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             SpaceObject? ownTarget = VerifyTarget();
             if (ownTarget == null && HadObject && IsOpen)
             {
-                Mode = ModeContactList;
+                Mode = TargetWindowMode.ContactList;
             }
             SetObject(ownTarget);
             HadObject = ShownObject.Get() != null;
@@ -421,9 +424,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         if (Mode != ShownMode)
         {
-            ContactListButton!.SetSelected(Mode == ModeContactList);
-            TargetButton!.SetSelected(Mode == ModeTarget);
-            FormationList!.SetSelected(Mode == ModeFormation);
+            ContactListButton.SetSelected(Mode == TargetWindowMode.ContactList);
+            TargetButton.SetSelected(Mode == TargetWindowMode.Target);
+            FormationList.SetSelected(Mode == TargetWindowMode.Formation);
         }
 
         if (ShownObject.Get() == null && Hostile)
@@ -432,22 +435,22 @@ public class HudTarget : HudTargetBase, IButtonScaler
             KeyMap.SendEvent(UserCommand.ClosestEnemy, false);
             if (VerifyTarget() != null)
             {
-                InterfaceSound.PlayOrRestart(InterfaceSound.TargetChange);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.TargetChange);
             }
         }
 
-        if (IsOpen && Mode != ModeTarget)
+        if (IsOpen && Mode != TargetWindowMode.Target)
         {
-            if (ShownMode == ModeTarget)
+            if (ShownMode == TargetWindowMode.Target)
             {
                 SetHidden(true);
                 Show();
-                FrameWindow!.Show();
-                CloseButton!.Show();
-                ContactListButton!.Show();
-                NextEnemyButton!.Show();
-                TargetButton!.Show();
-                FormationList!.SetShown(FormationShown);
+                FrameWindow.Show();
+                CloseButton.Show();
+                ContactListButton.Show();
+                NextEnemyButton.Show();
+                TargetButton.Show();
+                FormationList.SetShown(FormationShown);
                 DetailsTimer = RefreshTime;
             }
             ShownMode = Mode;
@@ -458,16 +461,16 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return;
         }
 
-        if (IsOpen && ShownMode != ModeTarget)
+        if (IsOpen && ShownMode != TargetWindowMode.Target)
         {
             ShownMode = Mode;
-            NameText!.Show();
-            SubTargetText!.Show();
-            RankText!.Show();
-            PreviousButton!.Show();
-            NextButton!.Show();
-            TradeButton!.Show();
-            OpenButton!.Hide();
+            NameText.Show();
+            SubTargetText.Show();
+            RankText.Show();
+            PreviousButton.Show();
+            NextButton.Show();
+            TradeButton.Show();
+            OpenButton.Hide();
         }
         base.Update();
         if (ship != null && ShownObject.Get() != null)
@@ -478,17 +481,17 @@ public class HudTarget : HudTargetBase, IButtonScaler
             if (IsOpen && changed)
             {
                 ShowNames();
-                SubTargetText!.TypeOut(TypeSpeed);
+                SubTargetText.TypeOut(TypeSpeed);
             }
         }
         else
         {
-            NameText!.Hide();
-            SubTargetText!.Hide();
-            RankText!.Hide();
-            PreviousButton!.Hide();
-            NextButton!.Hide();
-            TradeButton!.Hide();
+            NameText.Hide();
+            SubTargetText.Hide();
+            RankText.Hide();
+            PreviousButton.Hide();
+            NextButton.Hide();
+            TradeButton.Hide();
         }
         UpdateDetails(true);
     }
@@ -504,8 +507,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         if (IsOpen && ShownObject.Get() != null && full)
         {
-            if (ItemState.Target.Get() != null && ShownObject.Get() != null && NameText != null &&
-                SubTargetText != null)
+            if (ItemState.Target.Get() != null)
             {
                 Rgba color = NeuroNet.GetObjectColor(WatchedObject(), ViewObject());
                 NameText.SetCustomColor(color, true);
@@ -516,15 +518,15 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         Ship? ship = Ship.Cast(ViewObject());
         bool hasParts = ShownObject.Get() != null && PartCount > 0;
-        if (ship != null && (ship.Type & ObjectType.Capital) == 0)
+        if (ship != null && ship.Type != ObjectType.Capital)
         {
             hasParts = false;
         }
-        if (PreviousButton != null && full)
+        if (full)
         {
             PreviousButton.SetShown(hasParts && IsOpen);
         }
-        if (NextButton != null && full)
+        if (full)
         {
             NextButton.SetShown(hasParts && IsOpen);
         }
@@ -535,8 +537,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
             {
                 if (IsOpen && !((IButtonMover)this).IsActive())
                 {
-                    RankText!.Show();
-                    Rank = (float)ShownObject.Get()!.GetToughness();
+                    RankText.Show();
+                    Rank = (float)RequiredShownObject.GetToughness();
                     if (Rank < 0.0f || Rank > 10000.0f)
                     {
                         Rank = RankShown;
@@ -545,7 +547,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     {
                         RankShown = Rank;
                         string text = "";
-                        ResourceStrings.Load(0x619, ref text, NeuroNet.BufferSize);
+                        ResourceStrings.Load(IdsLevel, ref text, NeuroNet.BufferSize);
                         text += $" {FloatToInt(Rank)}";
                         RankText.ReplaceText(text);
                     }
@@ -553,7 +555,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             else
             {
-                RankText!.Hide();
+                RankText.Hide();
             }
         }
 
@@ -562,43 +564,34 @@ public class HudTarget : HudTargetBase, IButtonScaler
         ClientGameObject? player = Space.GetPlayer();
         if (loot == null && ship != null && player != null)
         {
-            distance = (ShownObject.Get()!.GetPosition() - player.GetPosition()).Magnitude();
+            distance = (RequiredShownObject.GetPosition() - player.GetPosition()).Magnitude();
         }
-        if (ScanButton != null)
+        bool hideScan = true;
+        if (loot == null && ship != null && player != null)
         {
-            bool hide = true;
-            if (loot == null && ship != null && player != null)
+            Ship? own = Ship.Cast(player);
+            if (own != null)
             {
-                Ship? own = Ship.Cast(player);
-                if (own != null)
+                ScannerEquip? scanner = ScannerEquip.Cast(own.EquipManager.FindFirst(EquipType.Scanner));
+                if (scanner != null && distance <= scanner.ScannerArchetype().CargoScanRange)
                 {
-                    ScannerEquip? scanner = ScannerEquip.Cast(own.EquipManager.FindFirst(EquipType.Scanner));
-                    if (scanner != null && distance <= scanner.ScannerArchetype()!.CargoScanRange)
-                    {
-                        hide = false;
-                    }
+                    hideScan = false;
                 }
             }
-            ScanButton.SetShown(!hide);
-            Window3D? window = WindowManager.Find("NN_Scanner");
-            ScannerOpen = window != null;
-            ScanButton.SetSelected(ScannerOpen);
-            if (window != null && hide)
-            {
-                window.HandleCommand(WindowCommand.Hide, null, 0);
-            }
+        }
+        ScanButton.SetShown(!hideScan);
+        Window3D? window = WindowManager.Find("NN_Scanner");
+        ScannerOpen = window != null;
+        ScanButton.SetSelected(ScannerOpen);
+        if (window != null && hideScan)
+        {
+            window.HandleCommand(WindowCommand.Hide, null, 0);
         }
 
-        if (TractorButton != null)
-        {
-            TractorButton.SetShown(loot != null);
-        }
-        if (CommButton != null)
-        {
-            bool playerShip = ship != null && ship.Player;
-            CommButton.SetShown(!(ship == null || playerShip));
-            RequestGroupButton!.SetShown(playerShip);
-        }
+        TractorButton.SetShown(loot != null);
+        bool isPlayerShip = ship != null && ship.Player;
+        CommButton.SetShown(!(ship == null || isPlayerShip));
+        RequestGroupButton.SetShown(isPlayerShip);
         UpdateTradeButton();
     }
 
@@ -609,22 +602,19 @@ public class HudTarget : HudTargetBase, IButtonScaler
         ClientGameObject? player = Space.GetPlayer();
         if (ship != null && player != null)
         {
-            distance = (ShownObject.Get()!.GetPosition() - player.GetPosition()).Magnitude();
+            distance = (RequiredShownObject.GetPosition() - player.GetPosition()).Magnitude();
         }
         if (distance > TradeRange && (TradeRequestSent || NeuroNetTrade.OpenWindow != null))
         {
             StopTrade();
         }
 
-        if (TradeButton != null)
-        {
-            bool show = NeuroNetTrade.OpenWindow == null && distance <= TradeRange && ship != null && ship.OwnerPlayer != 0 &&
-                ship.OwnerPlayer != Player.ClientId;
-            TradeButton.SetShown(show);
-        }
+        bool show = NeuroNetTrade.OpenWindow == null && distance <= TradeRange && ship != null && ship.OwnerPlayer != ClientId.None &&
+            ship.OwnerPlayer != Player.ClientId;
+        TradeButton.SetShown(show);
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable())
         {
@@ -645,7 +635,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         switch (@event)
         {
             case UserCommand.FireForward:
-                player!.FireWeapons(default, 0, null, (int)Player.ClientId);
+                playerShip.FireWeapons(default, 0, null, Player.ClientId);
                 return true;
 
             case UserCommand.PreviousEnemy:
@@ -712,7 +702,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 {
                     return false;
                 }
-                if (Mode == ModeTarget)
+                if (Mode == TargetWindowMode.Target)
                 {
                     ShowNames();
                 }
@@ -721,30 +711,30 @@ public class HudTarget : HudTargetBase, IButtonScaler
             case UserCommand.NextSubtarget:
                 TargetNextPart();
                 ShowNames();
-                SubTargetText!.TypeOut(TypeSpeed);
+                SubTargetText.TypeOut(TypeSpeed);
                 return true;
             case UserCommand.PreviousSubtarget:
                 TargetPreviousPart();
                 ShowNames();
-                SubTargetText!.TypeOut(TypeSpeed);
+                SubTargetText.TypeOut(TypeSpeed);
                 return true;
 
             case UserCommand.ContactList:
-                Mode = ModeContactList;
+                Mode = TargetWindowMode.ContactList;
                 if (!IsOpen)
                 {
                     Toggle();
                 }
                 return true;
             case UserCommand.FormationList:
-                Mode = ModeFormation;
+                Mode = TargetWindowMode.Formation;
                 if (!IsOpen)
                 {
                     Toggle();
                 }
                 return true;
             case UserCommand.SwitchToTarget:
-                Mode = ModeTarget;
+                Mode = TargetWindowMode.Target;
                 if (!IsOpen)
                 {
                     Toggle();
@@ -761,10 +751,10 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     Ship? other = Ship.Cast(@object.GetCommonObject());
                     if (other != null)
                     {
-                        uint owner = other.OwnerPlayer;
-                        if (owner != 0)
+                        ClientId owner = other.OwnerPlayer;
+                        if (owner != ClientId.None)
                         {
-                            Chat.SendGroupMessage(GroupMessageType.Invite, new ChatId(owner));
+                            Chat.SendGroupMessage(GroupMessageType.Invite, owner);
                         }
                     }
                 }
@@ -775,21 +765,21 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 if (!TradeRequestSent)
                 {
                     SimpleObject? simple = SimpleObject.Cast(ViewObject());
-                    if (simple != null && simple.OwnerPlayer != 0)
+                    if (simple != null && simple.OwnerPlayer != ClientId.None)
                     {
                         ClientMain.Server.RequestTrade(Player.ClientId, simple.OwnerPlayer);
                         TradeRequestSent = true;
-                        RenderDisplayList? name = Chat.GetMemberName(new ChatId(simple.GetOwnerPlayer()));
+                        RenderDisplayList? name = Chat.GetMemberName(simple.GetOwnerPlayer());
                         if (name != null)
                         {
-                            RenderDisplayList? line = Chat.NewLogLine();
+                            RenderDisplayList line = Chat.NewLogLine();
                             foreach (RdlEntry node in TradeRequestTitle.Nodes)
                             {
-                                line!.Nodes.Add(node.Clone());
+                                line.Nodes.Add(node.Clone());
                             }
                             foreach (RdlEntry node in name.Nodes)
                             {
-                                line!.Nodes.Add(node.Clone());
+                                line.Nodes.Add(node.Clone());
                             }
                             Chat.RebuildLog();
                         }
@@ -798,9 +788,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 return true;
 
             case UserCommand.ClearTarget:
-                if (ItemState.Target.Get() != null)
+                if (ItemState.Target.Get() is { } cleared)
                 {
-                    ItemState.Target.Get()!.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                    cleared.SetTarget(null, SubObjectIds.None, Player.ClientId);
                 }
                 Hostile = false;
                 return false;
@@ -827,15 +817,15 @@ public class HudTarget : HudTargetBase, IButtonScaler
             ((IButtonMover)this).Add(TargetButton, new Vector(-0.377f, -0.37f, 0.0f), new Vector(-0.377f, -0.4f, 0.0f));
             ((IButtonMover)this).Add(MinimizedFrame, new Vector(-0.4105f, -0.37f, -1.0f), new Vector(-0.4105f, -0.4f, -1.0f));
             DetailsTimer = RefreshTime;
-            NameText!.TypeOut(TypeSpeed);
-            SubTargetText!.TypeOut(TypeSpeed);
+            NameText.TypeOut(TypeSpeed);
+            SubTargetText.TypeOut(TypeSpeed);
         }
         else
         {
             SetButtons(true);
             ((IButtonScaler)this).Begin(WindowMoveTime);
             ((IButtonScaler)this).Add(FrameWindow, 1.0f, 0.1f);
-            FormationList!.Hide();
+            FormationList.Hide();
         }
     }
 
@@ -844,8 +834,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
         if (!IsOpen)
         {
             SetButtons(false);
-            OpenButton!.Hide();
-            MinimizedFrame!.Hide();
+            OpenButton.Hide();
+            MinimizedFrame.Hide();
             ((IButtonScaler)this).Begin(WindowMoveTime);
             ((IButtonScaler)this).Add(FrameWindow, 0.1f, 1.0f);
             ((IButtonScaler)this).UpdateScales();
@@ -853,10 +843,10 @@ public class HudTarget : HudTargetBase, IButtonScaler
         else
         {
             IsOpen = false;
-            Hud.SetInterfaceStateBits(InterfaceState.TargetOpen, false);
-            ContactListButton!.SetSelected(Mode == ModeContactList);
-            TargetButton!.SetSelected(Mode == ModeTarget);
-            FormationList!.SetSelected(Mode == ModeFormation);
+            Hud.UpdateInterfaceState(Hud.InterfaceState & ~InterfaceState.TargetOpen);
+            ContactListButton.SetSelected(Mode == TargetWindowMode.ContactList);
+            TargetButton.SetSelected(Mode == TargetWindowMode.Target);
+            FormationList.SetSelected(Mode == TargetWindowMode.Formation);
             Size = new Vector(0.109f, 0.02f, 0.0f);
             MouseAreaOffset = new Vector(-0.402f, -0.371f, 0.0f);
             DetailsTimer = RefreshTime;
@@ -868,7 +858,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         if (!IsOpen)
         {
             IsOpen = true;
-            Hud.SetInterfaceStateBits(InterfaceState.TargetOpen, true);
+            Hud.UpdateInterfaceState(Hud.InterfaceState | InterfaceState.TargetOpen);
 
             SetControlOffset(NextEnemyButton, new Vector(-0.465f, -0.171f, 0.0f));
             SetControlOffset(ScanButton, new Vector(-0.397f, -0.171f, 0.0f));
@@ -878,37 +868,37 @@ public class HudTarget : HudTargetBase, IButtonScaler
             SetControlOffset(ContactListButton, new Vector(-0.295f, -0.171f, 0.0f));
             SetControlOffset(TargetButton, new Vector(-0.329f, -0.171f, 0.0f));
             SetControlOffset(FormationList, new Vector(-0.363f, -0.171f, 0.0f));
-            if (Mode != ModeTarget)
+            if (Mode != TargetWindowMode.Target)
             {
                 SetHidden(true);
                 Show();
-                FrameWindow!.Show();
-                CloseButton!.Show();
-                NameText!.Hide();
-                SubTargetText!.Hide();
-                RankText!.Hide();
-                PreviousButton!.Hide();
-                NextButton!.Hide();
-                TradeButton!.Hide();
+                FrameWindow.Show();
+                CloseButton.Show();
+                NameText.Hide();
+                SubTargetText.Hide();
+                RankText.Hide();
+                PreviousButton.Hide();
+                NextButton.Hide();
+                TradeButton.Hide();
             }
             else
             {
-                OpenButton!.Hide();
-                MinimizedFrame!.Hide();
+                OpenButton.Hide();
+                MinimizedFrame.Hide();
                 ShowNames();
-                RankText!.Show();
-                PreviousButton!.Show();
-                NextButton!.Show();
-                TradeButton!.Show();
+                RankText.Show();
+                PreviousButton.Show();
+                NextButton.Show();
+                TradeButton.Show();
             }
             DetailsTimer = RefreshTime;
-            ContactListButton!.Show();
-            TargetButton!.Show();
-            NextEnemyButton!.Show();
-            FormationList!.SetShown(FormationShown);
-            ContactListButton.SetSelected(Mode == ModeContactList);
-            TargetButton.SetSelected(Mode == ModeTarget);
-            FormationList.SetSelected(Mode == ModeFormation);
+            ContactListButton.Show();
+            TargetButton.Show();
+            NextEnemyButton.Show();
+            FormationList.SetShown(FormationShown);
+            ContactListButton.SetSelected(Mode == TargetWindowMode.ContactList);
+            TargetButton.SetSelected(Mode == TargetWindowMode.Target);
+            FormationList.SetSelected(Mode == TargetWindowMode.Formation);
             Size = new Vector(0.131f, 0.117f, 0.0f);
             MouseAreaOffset = new Vector(-0.379f, -0.266f, 0.0f);
         }
@@ -923,7 +913,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             SetControlOffset(RequestGroupButton, new Vector(-0.445f, -0.4f, 0.0f));
             SetControlOffset(ContactListButton, new Vector(-0.343f, -0.4f, 0.0f));
             SetControlOffset(TargetButton, new Vector(-0.377f, -0.4f, 0.0f));
-            MinimizedFrame!.Show();
+            MinimizedFrame.Show();
             SetControlOffset(MinimizedFrame, new Vector(-0.4105f, -0.4f, -1.0f));
             ((IButtonMover)this).Add(NextEnemyButton, new Vector(-0.479f, -0.4f, 0.0f), new Vector(-0.479f, -0.37f, 0.0f));
             ((IButtonMover)this).Add(ScanButton, new Vector(-0.411f, -0.4f, 0.0f), new Vector(-0.411f, -0.37f, 0.0f));
@@ -946,22 +936,22 @@ public class HudTarget : HudTargetBase, IButtonScaler
         ship.VerifyTarget();
         if (ShownObject.Get() != null)
         {
-            ClientGameObject? @object = ObjectDatabase.FindById(ShownObject.Get()!.GetId(), (int)ObjectKind.Any);
+            ClientGameObject? @object = ObjectDatabase.FindById(RequiredShownObject.GetId(), ObjectKind.Any);
             if (@object == null || @object.IsVanished())
             {
-                ItemState.Target.Get()!.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                ItemState.RequiredTarget.SetTarget(null, SubObjectIds.None, Player.ClientId);
             }
         }
         return ship.GetTarget();
     }
 
-    public void DrawSphere(SimpleObject? simple)
+    public void DrawSphere(SimpleObject simple)
     {
         Rgba color = Rgba.Scale(InterfaceColors.LightBlueAlpha, 0.8f);
         OpenGl.Color4ubv(stackalloc byte[] { color.R, color.G, color.B, color.A });
         Vector center = default;
-        float radius = simple!.GetPhysicalRadius(ref center);
-        WireSphere.Draw(Camera, ShownObject.Get()!.GetTransform(), radius, 16, 16);
+        float radius = simple.GetPhysicalRadius(ref center);
+        WireSphere.Draw(Camera, RequiredShownObject.GetTransform(), radius, 16, 16);
     }
 
     public void DrawFlash(SimpleObject? simple)
@@ -978,7 +968,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         Vector position = default;
         if (!@object.GetSubObjectCenterOfMass(Flash.SubObject, ref position))
         {
-            position = ShownObject.Get()!.GetPosition();
+            position = RequiredShownObject.GetPosition();
         }
         Vector screen = default;
         if (Camera.VectorToScreen(ref screen, position))
@@ -990,20 +980,20 @@ public class HudTarget : HudTargetBase, IButtonScaler
     public override void DrawView()
     {
         if (ShownObject.Get() == null || ItemState.Target.Get() == null || !ClientConfig.IsOptionOn(ConfigOption.ShipWires) ||
-            Mode != ModeTarget)
+            Mode != TargetWindowMode.Target)
         {
             return;
         }
 
         global::System.Span<int> viewport = stackalloc int[4];
-        OpenGl.GetIntegerv(OpenGl.Viewport, viewport);
+        OpenGl.GetViewport(viewport);
         SetView(ClientConfig.IsOptionOn(ConfigOption.TargetWindowLock), -0.0125f);
         SimpleObject? simple = SimpleObject.Cast(ViewObject());
         if (simple != null)
         {
-            if ((simple.Type & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0)
+            if (simple.Type.IsPlanetary)
             {
-                OpenGl.Disable(OpenGl.DepthTest);
+                OpenGl.Disable(GlCapability.DepthTest);
                 Camera.SetFovY(45.0f);
                 OpenGl.PerspectiveCamera(Camera);
                 DrawSphere(simple);
@@ -1011,7 +1001,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             else
             {
                 ShowWireParts();
-                Wire.Draw(Camera, ShownObject.Get()!.GetTransform());
+                Wire.Draw(Camera, RequiredShownObject.GetTransform());
             }
             DrawScanLine();
         }
@@ -1022,14 +1012,10 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
     public override void ShowNames()
     {
-        if (NameText == null || SubTargetText == null)
-        {
-            return;
-        }
         NameText.Hide();
         SubTargetText.Hide();
-        NameText.ReplaceTextIds(1);
-        SubTargetText.ReplaceTextIds(1);
+        NameText.ReplaceTextIds(FormattedStringIds.IdsSpace);
+        SubTargetText.ReplaceTextIds(FormattedStringIds.IdsSpace);
         if (ShownObject.Get() == null)
         {
             return;
@@ -1060,9 +1046,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             playerShip = true;
         }
-        foreach (TextControl? text in new TextControl?[] { NameText, SubTargetText })
+        foreach (TextControl text in new[] { NameText, SubTargetText })
         {
-            text!.SetFont(playerShip ? PlayerNameFont : SmallFont);
+            text.SetFont(playerShip ? PlayerNameFont : SmallFont);
             text.Offset = text.HomePosition;
             if (playerShip)
             {
@@ -1073,7 +1059,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         string picked = "";
         WString label = new();
-        if (HudObjectText.Get(simple, label, 0, true))
+        if (HudObjectText.Get(simple, label, ObjectTextLines.Name, true))
         {
             NameText.ReplaceText(label.Value);
             NameText.SetShown(visible);
@@ -1087,7 +1073,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     return;
                 }
             }
-            if (HudObjectText.Get(simple, label, 1, true))
+            if (HudObjectText.Get(simple, label, ObjectTextLines.Details, true))
             {
                 SubTargetText.ReplaceText(label.Value);
             }
@@ -1125,8 +1111,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             else if (ship != null)
             {
-                uint ids = ship.GetGroupName();
-                if (ids != 0)
+                StringId ids = ship.GetGroupName();
+                if (ids != StringId.None)
                 {
                     if (ResourceStrings.Load(ids, ref typeName, 128) == 0)
                     {
@@ -1168,36 +1154,35 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 help.ShowObject(ViewObject());
             }
 
-            if (ItemState.Target.Get() != null && ShownObject.Get() != null && NameText != null &&
-                SubTargetText != null)
+            if (ItemState.Target.Get() != null)
             {
                 Rgba color = NeuroNet.GetObjectColor(WatchedObject(), ViewObject());
                 NameText.SetCustomColor(color, true);
                 SubTargetText.SetCustomColor(color, true);
             }
-            NameText!.TypeOut(TypeSpeed);
-            SubTargetText!.TypeOut(TypeSpeed);
+            NameText.TypeOut(TypeSpeed);
+            SubTargetText.TypeOut(TypeSpeed);
             PartCount = ListParts(Parts);
 
             Hardpoints.Clear();
-            int instance = ShownObject.Get()!.GetIndex();
+            int instance = RequiredShownObject.GetIndex();
             int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
             EngineHost.Engine.ReleaseArchetype(archetype);
-            EngineHost.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), archetype);
+            EngineHost.Hardpoint.EnumerateHardpoints(Hardpoints.Add, archetype);
             int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            while ((child = EngineHost.Engine.GetInstanceChildNext(ShownObject.Get()!.GetIndex(), global::Liberty.Engine.Scene.EngineFlags.None, child)) !=
+            while ((child = EngineHost.Engine.GetInstanceChildNext(RequiredShownObject.GetIndex(), child)) !=
                 global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
                 archetype = EngineHost.Engine.GetInstanceArchetype(child);
                 EngineHost.Engine.ReleaseArchetype(archetype);
-                EngineHost.Hardpoint.EnumerateHardpoints(name => AddHardpoint(name, this), archetype);
+                EngineHost.Hardpoint.EnumerateHardpoints(Hardpoints.Add, archetype);
             }
             ScanPointCount = Hardpoints.Count;
             ScanNextHardpoint = 0;
 
             Hostile = false;
             ClientGameObject? player = Space.GetPlayer();
-            if (ShownObject.Get() != null && player != null && NeuroNet.GetAttitude(player, ViewObject()) == -1)
+            if (ShownObject.Get() != null && player != null && NeuroNet.GetStanding(player, ViewObject()) == Standing.Hostile)
             {
                 Hostile = true;
             }
@@ -1226,11 +1211,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return;
         }
 
-        uint ids;
+        StringId ids;
         CollisionGroupInstance? group = @object.CollisionGroupManager.FindById(Flash.SubObject);
         if (group != null)
         {
-            ids = NeuroNet.GetTypeName((ObjectType)group.GetCollisionGroupType());
+            ids = NeuroNet.GetPartName(group.GetCollisionGroupType());
         }
         else
         {
@@ -1239,7 +1224,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             {
                 return;
             }
-            ids = equipment.GetArchetype()!.IdsName;
+            ids = equipment.GetArchetype().IdsName;
         }
         string buffer = "";
         if (ResourceStrings.Load(ids, ref buffer, 128) == 0)
@@ -1249,16 +1234,16 @@ public class HudTarget : HudTargetBase, IButtonScaler
         name = buffer;
     }
 
-    public override bool OnMouseButton(WindowEvent? @event)
+    public override bool OnMouseButton(WindowEvent @event)
     {
-        if (@event!.Key == KeyMap.KeyButton0)
+        if (@event.Key == KeyMap.KeyButton0)
         {
             Liberty.Client.Screens.ToolTip.HideWindow();
 
-            if (PickedSubObject != SubObjectIds.None && @event.Type == WindowEvent.Pressed && ShownObject.Get() != null)
+            if (PickedSubObject != SubObjectIds.None && @event.Type == WindowEventType.Pressed && ShownObject.Get() != null)
             {
-                InterfaceSound.PlayOrRestart(InterfaceSound.Subtarget);
-                Hud.TargetObject(ViewObject()!.GetId(), PickedSubObject);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.Subtarget);
+                Hud.TargetObject(RequiredShownObject.GetId(), PickedSubObject);
             }
         }
         return true;
@@ -1282,7 +1267,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         ushort id = PartId(Parts, PartIndex);
         if (id != SubObjectIds.None)
         {
-            Hud.TargetObject(ShownObject.Get()!.GetId(), id);
+            Hud.TargetObject(RequiredShownObject.GetId(), id);
         }
     }
 
@@ -1304,7 +1289,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         ushort id = PartId(Parts, PartIndex);
         if (id != SubObjectIds.None)
         {
-            Hud.TargetObject(ShownObject.Get()!.GetId(), id);
+            Hud.TargetObject(RequiredShownObject.GetId(), id);
         }
     }
 
@@ -1326,7 +1311,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                  equipment = @object.EquipManager.Traverse(equips))
             {
                 AttachedEquip attached = (AttachedEquip)equipment;
-                if (attached.IsConnected() && attached.GetArchetype()!.IdsName != 0)
+                if (attached.IsConnected() && attached.GetArchetype().IdsName != StringId.None)
                 {
                     parts[attached.GetId()] = attached.GetRootIndex();
                 }
@@ -1349,7 +1334,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
         int instance = 0;
         global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-        if (!Hierarchy.FindHardpointInObjectSpace(ShownObject.Get()!.GetIndex(), Hardpoints[index], ref instance, ref hardpoint) || instance == -1)
+        if (!Hierarchy.FindHardpointInObjectSpace(RequiredShownObject.GetIndex(), Hardpoints[index], ref instance, ref hardpoint) || instance == -1)
         {
             return;
         }
@@ -1398,14 +1383,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
         point.Y = global::System.MathF.Floor(delta.Y * progress + ScanFrom.Y + 0.49999f);
         point.Z = 0.0f;
 
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.OrthoCamera(Camera);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         Rgba red = new(255, 0, 0, 128);
         OpenGl.Color4ubv(stackalloc byte[] { red.R, red.G, red.B, red.A });
-        OpenGl.Begin(OpenGl.Lines);
+        OpenGl.Begin(PrimitiveMode.Lines);
         float height = (float)(Camera.ScreenPane.Bottom - Camera.ScreenPane.Top + 1);
         float width = (float)(Camera.ScreenPane.Right - Camera.ScreenPane.Left + 1);
         OpenGl.Vertex3f(point.X, 0.0f, 0.0f);
@@ -1426,23 +1411,23 @@ public class HudTarget : HudTargetBase, IButtonScaler
         }
         OpenGl.End();
 
-        if (ScanTrailCount < 10)
+        if (ScanTrailCount < ScanTrailLength)
         {
             ScanTrail[ScanTrailCount++] = point;
         }
         else
         {
-            global::System.Array.Copy(ScanTrail, 1, ScanTrail, 0, 9);
+            global::System.Array.Copy(ScanTrail, 1, ScanTrail, 0, ScanTrailLength - 1);
             ScanTrail[9] = point;
         }
     }
 
-    public void SetMode(int value)
+    public void SetMode(TargetWindowMode value)
     {
         Mode = value;
     }
 
-    public int GetMode(bool now)
+    public TargetWindowMode GetMode(bool now)
     {
         if (now)
         {
@@ -1452,7 +1437,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             return Mode;
         }
-        return ModeBusy;
+        return TargetWindowMode.Busy;
     }
 
     public void ScanCargo()
@@ -1469,20 +1454,20 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return;
         }
         ObjectType type = ObjectType.None;
-        if (@object.QueryObjectType(ref type) != 0 || (type & ObjectType.Ships) == 0)
+        if (@object.QueryObjectType(ref type) != ObjectResult.Ok || !type.IsShip)
         {
             return;
         }
 
         Messaging.Say(s_scanningCargoLineId);
         EquipmentItemVector cargo = new();
-        if (player.ScanCargo(@object, cargo) == 0)
+        if (player.ScanCargo(@object, cargo) == ObjectResult.Ok)
         {
-            uint archetypeId = 0;
+            ArchetypeId archetypeId = ArchetypeId.None;
             GameObject? commonObject = @object.GetCommonObject();
             if (commonObject != null)
             {
-                archetypeId = commonObject.GetArchetype()!.Nickname.Id;
+                archetypeId = commonObject.GetArchetype().GetId();
             }
             EquipmentItemList list = new(cargo);
             NeuroNetScanner.Open(list, archetypeId);

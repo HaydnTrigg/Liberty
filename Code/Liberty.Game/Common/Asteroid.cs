@@ -33,7 +33,7 @@ public class Asteroid : SimpleObject
         return InstantKill;
     }
 
-    public void SetSystem(uint system)
+    public void SetSystem(SystemId system)
     {
         AsteroidSystem = system;
     }
@@ -41,12 +41,12 @@ public class Asteroid : SimpleObject
     public uint AsteroidId;
     public bool Mine;
     public bool InstantKill;
-    public uint AsteroidSystem;
+    public SystemId AsteroidSystem;
 
     public Asteroid() : base(GameObject.Class.Asteroid)
     {
         AsteroidId = 0;
-        AsteroidSystem = 0;
+        AsteroidSystem = SystemId.None;
     }
 
     protected override void Destruct()
@@ -60,9 +60,9 @@ public class Asteroid : SimpleObject
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public void Initialize(Asteroid.CreateParameters parameters)

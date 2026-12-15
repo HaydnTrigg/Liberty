@@ -2,14 +2,14 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class ChangeStateAction : TriggerAction
 {
-    public int State;
+    public MissionState State;
 
-    public int Text;
+    public StringId Text;
 
-    public ChangeStateAction(MissionBase? mission) : base(mission)
+    public ChangeStateAction(MissionBase mission) : base(mission)
     {
-        State = -1;
-        Text = 1;
+        State = MissionState.Unknown;
+        Text = MissionBase.DefaultResultText;
     }
 
     public override void Read(IniFileReader ini)
@@ -17,7 +17,7 @@ public class ChangeStateAction : TriggerAction
         State = Mission.ParseState(ini.GetValueString(0));
         if (!ini.IsValueEmpty(1))
         {
-            Text = ini.GetValueInt(1);
+            Text = (StringId)ini.GetValueInt(1);
         }
     }
 

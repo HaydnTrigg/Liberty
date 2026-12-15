@@ -7,10 +7,6 @@ namespace Liberty.ThnGenerator;
 internal sealed class LuaChunk
 {
     private const int Version = 0x32;
-    private const byte NumberConstant = 1;
-    private const byte StringConstant = 2;
-    private const byte FunctionConstant = 4;
-    private const byte NilConstant = 6;
 
     private readonly byte[] _bytes;
     private int _position;
@@ -67,18 +63,18 @@ internal sealed class LuaChunk
         uint constantCount = ReadLong();
         for (uint index = 0; index < constantCount; index++)
         {
-            switch (ReadByte())
+            switch ((LuaConstantType)ReadByte())
             {
-                case NumberConstant:
+                case LuaConstantType.Number:
                     Constants.Add(LuaNumber.ParseConstant(Encoding.Latin1.GetString(ReadBlock(ReadByte()))));
                     break;
-                case StringConstant:
+                case LuaConstantType.String:
                     Constants.Add(ReadString());
                     break;
-                case NilConstant:
+                case LuaConstantType.Nil:
                     Constants.Add(null);
                     break;
-                case FunctionConstant:
+                case LuaConstantType.Function:
                     throw new FormatException("a function");
                 default:
                     throw new FormatException("an unknown constant");

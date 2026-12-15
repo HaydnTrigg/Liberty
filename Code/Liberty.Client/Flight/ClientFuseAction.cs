@@ -1,13 +1,13 @@
+using System;
 namespace Liberty.Client.Flight;
 
 public abstract class ClientFuseAction : FuseAction
 {
-    public ClientFuseAction()
+    public ClientEquippedObject Owner
     {
-        Owner = null;
+        get => field ?? throw new InvalidOperationException("The fuse action has no owner.");
+        set;
     }
-
-    public ClientEquippedObject? Owner;
 
     internal static Vector ReadVector(IniFileReader ini)
     {

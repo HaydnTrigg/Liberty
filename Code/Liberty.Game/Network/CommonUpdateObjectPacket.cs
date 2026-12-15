@@ -1,3 +1,5 @@
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Game.Network;
 
 public class CommonUpdateObjectPacket : Packet
@@ -6,14 +8,14 @@ public class CommonUpdateObjectPacket : Packet
 
     public CommonUpdateObjectPacket()
     {
-        SetType(CommonPacketType.UpdateObject);
+        SetType(PacketType.UpdateObject);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteSByte(Data.State) ||
-            !WriteUInt32(Data.ObjectId) ||
+            !WriteSByte((sbyte)Data.State) ||
+            !WriteId(Data.ObjectId) ||
             !WriteVector(Data.Position) ||
             !WriteSByte(PackUnit(Data.Orientation.X)) ||
             !WriteSByte(PackUnit(Data.Orientation.Y)) ||
@@ -27,12 +29,13 @@ public class CommonUpdateObjectPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
+        sbyte state = 0;
         sbyte x = 0, y = 0, z = 0, w = 0, throttle = 0;
-        if (!ReadSByte(ref Data.State) ||
-            !ReadUInt32(ref Data.ObjectId) ||
+        if (!ReadSByte(ref state) ||
+            !ReadId(ref Data.ObjectId) ||
             !ReadVector(ref Data.Position) ||
             !ReadSByte(ref x) ||
             !ReadSByte(ref y) ||
@@ -56,6 +59,7 @@ public class CommonUpdateObjectPacket : Packet
         {
             return Cursor.Error;
         }
+        Data.State = (BehaviorType)state;
         return EndRead(ref read);
     }
 }

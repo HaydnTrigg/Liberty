@@ -2,7 +2,7 @@ namespace Liberty.Rendering.Alchemy;
 
 public enum FxTransformSelector
 {
-    World = 0,
+    World,
 
-    Local = 1,
+    Local,
 }

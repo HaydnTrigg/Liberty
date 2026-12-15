@@ -8,9 +8,9 @@ namespace Liberty.Physics.World;
 public sealed class PhysicsController : IDependentController
 {
 	private readonly VectorList<Core> _cores = new();
-	private readonly object? _user;
+	private readonly IPhysicsControllerUser _user;
 
-	public PhysicsController(object? user)
+	public PhysicsController(IPhysicsControllerUser user)
 	{
 		_user = user;
 	}
@@ -32,7 +32,7 @@ public sealed class PhysicsController : IDependentController
 
 	void IController.DoSimulationController(SimulationEvent simulationEvent, VectorList<Core> coreList)
 	{
-		PhysicsCallbacks.ControllerStep(_user, simulationEvent.DeltaTime);
+		_user.Simulate(simulationEvent.DeltaTime);
 	}
 
 	public void Unregister()

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class FormattedText
@@ -13,8 +15,8 @@ public class FormattedText
             return System == marker.System && IdsName == marker.IdsName && Position.Equal(marker.Position, 0.1f);
         }
 
-        public uint System;
-        public uint IdsName;
+        public SystemId System;
+        public StringId IdsName;
         public Vector Position;
 
         public NavigationMarker Clone()
@@ -39,10 +41,10 @@ public class FormattedText
             uint size = 3;
             switch (Type)
             {
-                case '!':
-                    size += ((FormattedText)Value!).GetFlattenedSize();
+                case FormattedArgumentType.Text:
+                    size += RequiredText.GetFlattenedSize();
                     break;
-                case 'N':
+                case FormattedArgumentType.NavigationMarker:
                     size += NavigationMarker.Size;
                     break;
                 default:
@@ -53,41 +55,56 @@ public class FormattedText
         }
 
         public FormattedText.Argument? Next;
-        public object? Value;
-        public ushort Type;
+        public uint Number;
+        public StringId StringId
+        {
+            get => (StringId)Number;
+            set => Number = (uint)value;
+        }
+        public FormattedText? Text;
+        public FormattedText.NavigationMarker? Marker;
+        public FormattedText RequiredText => Text ?? throw new InvalidOperationException("The value holds no nested text.");
+        public FormattedText.NavigationMarker RequiredMarker => Marker ?? throw new InvalidOperationException("The value holds no navigation marker.");
+        public FormattedArgumentType Type;
         public byte Index;
 
         public Argument Clone()
         {
-            Argument copy = new Argument(0, null, 0);
+            Argument copy = new Argument(default, 0, 0);
             copy.CopyFrom(this);
             return copy;
         }
 
         public void CopyFrom(Argument other)
         {
-            Argument old = new Argument(Type, Value, Index);
+            FormattedText? oldText = Text;
             Next = other.Next;
-            Value = other.Value;
+            Number = other.Number;
+            Text = other.Text?.Clone();
+            Marker = other.Marker?.Clone();
             Type = other.Type;
             Index = other.Index;
-            switch (Type)
-            {
-                case '!':
-                    Value = ((FormattedText)other.Value!).Clone();
-                    break;
-                case 'N':
-                    Value = ((NavigationMarker)other.Value!).Clone();
-                    break;
-            }
-            old.Delete();
+            oldText?.Delete();
         }
 
-        public Argument(ushort type, object? value, byte index)
+        public Argument(FormattedArgumentType type, uint number, byte index)
         {
-            Next = null;
-            this.Value = value;
-            this.Type = type;
+            Type = type;
+            Number = number;
+            Index = index;
+        }
+
+        public Argument(FormattedText text, byte index)
+        {
+            Type = FormattedArgumentType.Text;
+            Text = text;
+            Index = index;
+        }
+
+        public Argument(FormattedText.NavigationMarker marker, byte index)
+        {
+            Type = FormattedArgumentType.NavigationMarker;
+            Marker = marker;
             Index = index;
         }
 
@@ -99,14 +116,7 @@ public class FormattedText
 
         protected virtual void Destruct()
         {
-            switch (Type)
-            {
-                case '!':
-                    ((FormattedText?)Value)?.Delete();
-                    break;
-                case 'N':
-                    break;
-            }
+            Text?.Delete();
         }
 
         public void Delete() => Destruct();
@@ -119,12 +129,12 @@ public class FormattedText
             }
             switch (Type)
             {
-                case 'N':
-                    return ((NavigationMarker)Value!).Equal((NavigationMarker)other.Value!);
-                case '!':
-                    return ((FormattedText)Value!).Equal((FormattedText)other.Value!);
+                case FormattedArgumentType.NavigationMarker:
+                    return RequiredMarker.Equal(other.RequiredMarker);
+                case FormattedArgumentType.Text:
+                    return RequiredText.Equal(other.RequiredText);
                 default:
-                    return (uint)(Value ?? 0u) == (uint)(other.Value ?? 0u);
+                    return Number == other.Number;
             }
         }
 
@@ -135,19 +145,19 @@ public class FormattedText
                 return 0;
             }
             global::System.Span<byte> output = buffer;
-            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output, Type);
+            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output, (ushort)Type);
             output[2] = Index;
             uint written = 3;
             switch (Type)
             {
-                case '!':
-                    written += (uint)((FormattedText)Value!).Flatten(output[3..], size - 3);
+                case FormattedArgumentType.Text:
+                    written += (uint)RequiredText.Flatten(output[3..], size - 3);
                     break;
-                case 'N':
+                case FormattedArgumentType.NavigationMarker:
                     {
-                        NavigationMarker marker = (NavigationMarker)Value!;
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], marker.System);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[7..], marker.IdsName);
+                        NavigationMarker marker = RequiredMarker;
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], marker.System.Value);
+                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[7..], (uint)marker.IdsName);
                         global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[11..], marker.Position.X);
                         global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[15..], marker.Position.Y);
                         global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[19..], marker.Position.Z);
@@ -155,11 +165,8 @@ public class FormattedText
                     }
                     break;
                 default:
-                    {
-                        uint bits = (uint)(Value ?? 0u);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], bits);
-                        written += sizeof(uint);
-                    }
+                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], Number);
+                    written += sizeof(uint);
                     break;
             }
             return written;
@@ -168,32 +175,27 @@ public class FormattedText
         private int ReadFlattened(global::System.ReadOnlySpan<byte> flattened)
         {
             global::System.ReadOnlySpan<byte> input = flattened;
-            Type = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(input);
+            Type = (FormattedArgumentType)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(input);
             Index = input[2];
             switch (Type)
             {
-                case '!':
+                case FormattedArgumentType.Text:
                     {
-                        FormattedText text = new FormattedText();
-                        Value = text;
-                        return text.Unflatten(input[3..], 0) + 3;
+                        Text = new FormattedText();
+                        return Text.Unflatten(input[3..], 0) + 3;
                     }
-                case 'N':
+                case FormattedArgumentType.NavigationMarker:
                     {
                         NavigationMarker marker = new NavigationMarker();
-                        marker.System = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]);
-                        marker.IdsName = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[7..]);
+                        marker.System = new SystemId(global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]));
+                        marker.IdsName = (StringId)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[7..]);
                         marker.Position = global::System.Runtime.InteropServices.MemoryMarshal.Read<Vector>(input[11..]);
-                        Value = marker;
+                        Marker = marker;
                         return 3 + NavigationMarker.Size;
                     }
                 default:
-                    {
-                        uint bits;
-                        bits = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]);
-                        Value = AsValue(bits);
-                        return 3 + sizeof(uint);
-                    }
+                    Number = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]);
+                    return 3 + sizeof(uint);
             }
         }
     }
@@ -201,7 +203,7 @@ public class FormattedText
     public FormattedText()
     {
         Arguments = null;
-        StringId = 0;
+        StringId = StringId.None;
         NavigationMarkers = 0;
         Systems = 0;
         Bases = 0;
@@ -232,7 +234,7 @@ public class FormattedText
         return size;
     }
 
-    public FormattedText.Argument? FindArgument(byte index, ushort type)
+    public FormattedText.Argument? FindArgument(byte index, FormattedArgumentType type)
     {
         for (Argument? argument = Arguments; argument != null; argument = argument.Next)
         {
@@ -245,7 +247,7 @@ public class FormattedText
     }
 
     public FormattedText.Argument? Arguments;
-    public uint StringId;
+    public StringId StringId;
 
     public byte NavigationMarkers;
     public byte Systems;
@@ -288,7 +290,7 @@ public class FormattedText
     public void Zero()
     {
         Arguments = null;
-        StringId = 0;
+        StringId = StringId.None;
         NavigationMarkers = 0;
         Systems = 0;
         Bases = 0;
@@ -301,11 +303,6 @@ public class FormattedText
         FormattedTexts = 0;
         Installations = 0;
         Loots = 0;
-    }
-
-    internal static object? AsValue(uint value)
-    {
-        return value;
     }
 
     internal static int FlattenedSize(global::System.ReadOnlySpan<byte> flattened, uint size, int depth = 0)
@@ -323,15 +320,14 @@ public class FormattedText
             {
                 return -1;
             }
-            ushort type;
-            type = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(flattened[(int)read..]);
+            FormattedArgumentType type = (FormattedArgumentType)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(flattened[(int)read..]);
             read += 3;
             int bytes = sizeof(uint);
-            if (type == '!')
+            if (type == FormattedArgumentType.Text)
             {
                 bytes = depth < FormattedText.MaxNesting ? FlattenedSize(flattened[(int)read..], size - read, depth + 1) : -1;
             }
-            else if (type == 'N')
+            else if (type == FormattedArgumentType.NavigationMarker)
             {
                 bytes = FormattedText.NavigationMarker.Size;
             }
@@ -392,65 +388,65 @@ public class FormattedText
 
     public void AppendNavigationMarker(FormattedText.NavigationMarker marker)
     {
-        Append(new Argument('N', marker.Clone(), NavigationMarkers++));
+        Append(new Argument(marker.Clone(), NavigationMarkers++));
     }
 
-    public void AppendSystem(uint system)
+    public void AppendSystem(SystemId system)
     {
-        Append(new Argument('S', AsValue(system), Systems++));
+        Append(new Argument(FormattedArgumentType.System, system.Value, Systems++));
     }
 
-    public void AppendBase(uint @base)
+    public void AppendBase(BaseId @base)
     {
-        Append(new Argument('B', AsValue(@base), Bases++));
+        Append(new Argument(FormattedArgumentType.Base, @base.Value, Bases++));
     }
 
-    public void AppendString(uint stringId)
+    public void AppendString(StringId stringId)
     {
-        Append(new Argument('s', AsValue(stringId), Strings++));
+        Append(new Argument(FormattedArgumentType.String, (uint)stringId, Strings++));
     }
 
-    public void AppendGood(uint good)
+    public void AppendGood(GoodId good)
     {
-        Append(new Argument('G', AsValue(good), Goods++));
+        Append(new Argument(FormattedArgumentType.Good, good.Value, Goods++));
     }
 
     public void AppendInt(uint number)
     {
-        Append(new Argument('d', AsValue(number), Ints++));
+        Append(new Argument(FormattedArgumentType.Int, number, Ints++));
     }
 
     public void AppendReputationInstance(int vibe)
     {
-        Append(new Argument('R', AsValue((uint)vibe), ReputationInstances++));
+        Append(new Argument(FormattedArgumentType.ReputationInstance, (uint)vibe, ReputationInstances++));
     }
 
-    public void AppendReputationGroup(uint group)
+    public void AppendReputationGroup(ReputationGroupId group)
     {
-        Append(new Argument('F', AsValue(group), ReputationGroups++));
+        Append(new Argument(FormattedArgumentType.ReputationGroup, group.Value, ReputationGroups++));
     }
 
     public void AppendZoneId(uint zone)
     {
-        Append(new Argument('Z', AsValue(zone), Zones++));
+        Append(new Argument(FormattedArgumentType.Zone, zone, Zones++));
     }
 
     public void AppendFormattedText(FormattedText text)
     {
-        Append(new Argument('!', text.Clone(), FormattedTexts++));
+        Append(new Argument(text.Clone(), FormattedTexts++));
     }
 
     public void AppendInstallation(int installation)
     {
-        Append(new Argument('I', AsValue((uint)installation), Installations++));
+        Append(new Argument(FormattedArgumentType.Installation, (uint)installation, Installations++));
     }
 
     public void AppendLoot(int loot)
     {
-        Append(new Argument('L', AsValue((uint)loot), Loots++));
+        Append(new Argument(FormattedArgumentType.Loot, (uint)loot, Loots++));
     }
 
-    public void BeginMadLib(uint stringId)
+    public void BeginMadLib(StringId stringId)
     {
         StringId = stringId;
     }
@@ -497,7 +493,7 @@ public class FormattedText
         global::System.Span<byte> output = buffer;
         uint left = size;
 
-        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output, StringId);
+        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output, (uint)StringId);
         output = output[4..];
         left -= 4;
 
@@ -532,7 +528,7 @@ public class FormattedText
         }
 
         global::System.ReadOnlySpan<byte> input = buffer;
-        StringId = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input);
+        StringId = (StringId)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input);
         input = input[4..];
         ushort count;
         count = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(input);

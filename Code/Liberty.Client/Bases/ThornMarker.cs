@@ -9,7 +9,7 @@ public class ThornMarker : ThornComponent
 
     public Csys Frame = new();
 
-    public ThornMarker(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornMarker(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Frame.SetIdentity();
     }

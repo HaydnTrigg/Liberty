@@ -1,31 +1,35 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ServerGameflowMissionVendorWhyEmptyPacket : Packet
 {
-    public byte Reason = 0;
+    public MissionVendorEmptyReason Reason = MissionVendorEmptyReason.HasOffers;
 
     public ServerGameflowMissionVendorWhyEmptyPacket()
     {
-        SetType(ServerPacketType.GameflowMissionVendorWhyEmpty);
+        SetType(PacketType.GameflowMissionVendorWhyEmpty);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteByte(Reason))
+            !WriteByte((byte)Reason))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadByte(ref Reason))
+        byte reason = 0;
+        if (!ReadByte(ref reason))
         {
             return Cursor.Error;
         }
+        Reason = (MissionVendorEmptyReason)reason;
         return EndRead(ref read);
     }
 }

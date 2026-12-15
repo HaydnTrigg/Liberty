@@ -6,7 +6,7 @@ internal class ContactPointFast : ContactPointFastStatic
 {
 	internal FixedArray2<float> _frictionSpanCoordinates;
 
-	internal LongTermImpactSolver _contactInfo;
+	internal LongTermImpactSolver? _contactInfo;
 
 	internal float _realFrictionFactor;
 

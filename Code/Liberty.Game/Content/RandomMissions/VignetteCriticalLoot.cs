@@ -1,20 +1,22 @@
+using Liberty.Game.Content.Encounters;
+
 namespace Liberty.Game.Content.RandomMissions;
 
 public class VignetteCriticalLoot
 {
     public VignetteCriticalLoot()
     {
-        NameStringId = 0;
+        DescriptionIndex = 0;
         AllFactions = false;
     }
 
-    public int NameStringId;
+    public int DescriptionIndex;
 
-    public uint Archetype;
+    public ArchetypeId Archetype;
 
-    public VectorSet<uint> Goals = new();
+    public VectorSet<LootGoal> Goals = new();
 
     public bool AllFactions;
 
-    public VectorSet<uint> Factions = new();
+    public VectorSet<ReputationGroupId> Factions = new();
 }

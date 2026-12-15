@@ -4,7 +4,7 @@ public class RandomPopulationTradelaneAttacksAction : TriggerAction
 {
     public bool Enabled;
 
-    public RandomPopulationTradelaneAttacksAction(MissionBase? mission) : base(mission)
+    public RandomPopulationTradelaneAttacksAction(MissionBase mission) : base(mission)
     {
     }
 

@@ -11,20 +11,27 @@ internal abstract class FxPooledAppearance<TParticle> : FxAppearance where TPart
 
     internal abstract FxPool<TParticle> Pool { get; }
 
-    internal TParticle? NewParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan, bool atFront = false)
+    internal bool MakeRoom()
     {
-        FxPool<TParticle> pool = Pool;
-        if (pool.FreeCount == 0)
+        if (Pool.FreeCount == 0)
         {
-            TParticle? oldest = pool.Oldest;
+            TParticle? oldest = Pool.Oldest;
             if (oldest == null)
             {
-                return null;
+                return false;
             }
-            OwnerOf(oldest).EraseParticle(oldest);
+            oldest.Owner.EraseParticle(oldest);
         }
-        TParticle particle = pool.Allocate();
-        SetOwner(particle);
+        return true;
+    }
+
+    internal TParticle? NewParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan, bool atFront = false) =>
+        MakeRoom() ? AddParticle(motion, particleAge, particleLifeSpan, atFront) : null;
+
+    internal TParticle AddParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan, bool atFront = false)
+    {
+        TParticle particle = Pool.Allocate();
+        particle.Owner = this;
         particle.Motion = motion;
         particle.Age = particleAge;
         particle.LifeSpan = particleLifeSpan;
@@ -40,10 +47,6 @@ internal abstract class FxPooledAppearance<TParticle> : FxAppearance where TPart
         }
         return particle;
     }
-
-    internal abstract FxPooledAppearance<TParticle> OwnerOf(TParticle particle);
-
-    internal abstract void SetOwner(TParticle particle);
 
     internal virtual TParticle? EraseParticle(TParticle particle)
     {
@@ -85,12 +88,12 @@ internal abstract class FxPooledAppearance<TParticle> : FxAppearance where TPart
     {
         sphere = default;
         TParticle? first = _particles.Head;
-        if (first == null)
+        TParticle? last = _particles.Tail;
+        if (first == null || last == null)
         {
             return false;
         }
         sphere = new FxSphere(first.Motion.Position, radius(first));
-        TParticle last = _particles.Tail!;
         if (!lastFirst)
         {
             for (TParticle? particle = first.Next; particle != null; particle = particle.Next)
@@ -101,9 +104,9 @@ internal abstract class FxPooledAppearance<TParticle> : FxAppearance where TPart
         else if (first != last)
         {
             FxMath.GrowSphere(ref sphere, new FxSphere(last.Motion.Position, radius(last)));
-            for (TParticle? particle = first.Next; particle != last; particle = particle!.Next)
+            for (TParticle? particle = first.Next; particle != null && particle != last; particle = particle.Next)
             {
-                FxMath.GrowSphere(ref sphere, new FxSphere(particle!.Motion.Position, radius(particle)));
+                FxMath.GrowSphere(ref sphere, new FxSphere(particle.Motion.Position, radius(particle)));
             }
         }
         sphere.Center = _world.RotateTranslate(sphere.Center);

@@ -8,7 +8,7 @@ public class StartDialogAction : TriggerAction
 
     public bool Waiting;
 
-    public StartDialogAction(MissionBase? mission) : base(mission)
+    public StartDialogAction(MissionBase mission) : base(mission)
     {
         RepeatDelay = -1;
         Waiting = false;

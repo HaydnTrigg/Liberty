@@ -2,33 +2,33 @@ namespace Liberty.Game.Network;
 
 public class CommonStopTradelanePacket : Packet
 {
-    public uint Ship = 0;
-    public uint FirstRing = 0;
-    public uint SecondRing = 0;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectId FirstRing = ObjectId.None;
+    public ObjectId SecondRing = ObjectId.None;
 
     public CommonStopTradelanePacket()
     {
-        SetType(CommonPacketType.StopTradelane);
+        SetType(PacketType.StopTradelane);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(FirstRing) ||
-            !WriteUInt32(SecondRing))
+            !WriteId(Ship) ||
+            !WriteId(FirstRing) ||
+            !WriteId(SecondRing))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref FirstRing) ||
-            !ReadUInt32(ref SecondRing))
+        if (!ReadId(ref Ship) ||
+            !ReadId(ref FirstRing) ||
+            !ReadId(ref SecondRing))
         {
             return Cursor.Error;
         }

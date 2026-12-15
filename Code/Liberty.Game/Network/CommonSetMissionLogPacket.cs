@@ -6,10 +6,10 @@ public class CommonSetMissionLogPacket : Packet
 
     public CommonSetMissionLogPacket()
     {
-        SetType(CommonPacketType.SetMissionLog);
+        SetType(PacketType.SetMissionLog);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint size = HeaderSize;
         foreach (FormattedText entry in Log.Entries)
@@ -18,7 +18,7 @@ public class CommonSetMissionLogPacket : Packet
         }
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt32(size) ||
-            !WriteInt32(Log.Type) ||
+            !WriteInt32((int)Log.Change) ||
             !WriteInt32(Log.Entries.Count))
         {
             return PacketResult.WriteFailed;
@@ -33,10 +33,11 @@ public class CommonSetMissionLogPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
+        int change = 0;
         int count = 0;
         if (!ReadUInt32(ref size))
         {
@@ -47,11 +48,12 @@ public class CommonSetMissionLogPacket : Packet
             return PacketResult.InvalidArgument;
         }
         if (!CanRead(size) ||
-            !ReadInt32(ref Log.Type) ||
+            !ReadInt32(ref change) ||
             !ReadInt32(ref count))
         {
             return Cursor.Error;
         }
+        Log.Change = (MissionLogChange)change;
         if (count < 0 || (uint)count > (size - HeaderSize) / MinimumEntrySize)
         {
             return PacketResult.InvalidArgument;

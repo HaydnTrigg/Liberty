@@ -4,18 +4,18 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcSetLifeTimeDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.SetLifeTime;
     }
 
     public int LifeTime;
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         float time = (float)LifeTime;
 
-        if (npc!.IsNpcShip())
+        if (npc.IsNpcShip())
         {
             NpcShip ship = (NpcShip)npc;
             ship.SetDespawnTime(time);
@@ -25,9 +25,9 @@ public class NpcSetLifeTimeDirective : NpcDirective
         SystemInfo? system = npc.GetSystem();
         if (system != null)
         {
-            foreach (NpcShip? ship in system.Ships)
+            foreach (NpcShip ship in system.Ships)
             {
-                if (ship!.GetId() != npc.GetId() && npc.Leader != -1 && ship.Leader == npc.Leader)
+                if (ship.GetId() != npc.GetId() && npc.Leader != -1 && ship.Leader == npc.Leader)
                 {
                     ship.SetDespawnTime(time);
                     ship.SetDespawnTimer(time);

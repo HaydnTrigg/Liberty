@@ -4,15 +4,15 @@ namespace Liberty.Client.Bases;
 
 public class RoomShip
 {
-    public void Init(RoomObject? owner, ShipPlacementInfo? placement)
+    public void Init(RoomObject owner, ShipPlacementInfo placement)
     {
         Room = owner;
         Place = placement;
     }
 
-    public RoomObject? Room;
+    public required RoomObject Room;
 
-    public ShipPlacementInfo? Place;
+    public required ShipPlacementInfo Place;
 
     public ShipObject? Ship;
 
@@ -28,35 +28,39 @@ public class RoomShip
 
     public void Delete() => Destruct();
 
-    public void CreateDealerShip(uint good)
+    public void CreateDealerShip(GoodId good)
     {
-        DealerShipDescription description = new();
-        description.Position = Place!.Csys.Position;
-        description.Orientation = Place.Csys.Orientation;
-        description.CastsShadow = true;
-        description.FloorHeight = Place.Csys.Position.Y;
-        GoodInfo? package = GoodList.FindById(good);
-        description.Ship = Archetype.GetShip(GoodList.FindById(package!.HullGoodId)!.ShipArchetypeId);
-        description.Equipment = package.Loadout;
+        GoodInfo package = GoodList.Require(good);
+        DealerShipDescription description = new()
+        {
+            Ship = Archetype.RequireShip(GoodList.Require(package.HullGoodId).ShipArchetypeId),
+            Equipment = package.Loadout,
+            Position = Place.Csys.Position,
+            Orientation = Place.Csys.Orientation,
+            CastsShadow = true,
+            FloorHeight = Place.Csys.Position.Y,
+        };
         DealerShip = new DealerShipObject(Room, description);
     }
 
     public void CreatePlayerShip()
     {
-        ShipDescription description = new();
-        description.Position = Place!.Csys.Position;
-        description.Orientation = Place.Csys.Orientation;
-        description.CastsShadow = true;
-        description.FloorHeight = Place.Csys.Position.Y;
+        ShipDescription description = new()
+        {
+            Ship = Archetype.RequireShip(Player.GetShipArchetype()),
+            Equipment = Player.GetEquipment(),
+            Position = Place.Csys.Position,
+            Orientation = Place.Csys.Orientation,
+            CastsShadow = true,
+            FloorHeight = Place.Csys.Position.Y,
+        };
         HeapStrings.Copy(ref description.LaunchScript, Place.LaunchingScript);
-        description.Ship = Archetype.GetShip(Player.GetShipArchetype());
-        description.Equipment = Player.GetEquipment();
         Ship = new ShipObject(Room, description);
     }
 
     public bool PlayScript()
     {
-        string? script = Place!.LandingScript;
+        string? script = Place.LandingScript;
         if (script == null || Ship == null)
         {
             return false;

@@ -4,6 +4,6 @@ public class ServerGameflowDestroyNewsBroadcastPacket : ValuePairPacket
 {
     public ServerGameflowDestroyNewsBroadcastPacket()
     {
-        SetType(ServerPacketType.GameflowDestroyNewsBroadcast);
+        SetType(PacketType.GameflowDestroyNewsBroadcast);
     }
 }

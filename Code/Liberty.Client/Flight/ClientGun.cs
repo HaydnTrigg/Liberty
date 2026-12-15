@@ -1,39 +1,27 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Audio;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientGun : ClientLauncher
 {
-    public GunEquip? Gun()
-    {
-        return (GunEquip?)Equipment;
-    }
-
-    public new ArchetypeClient.Gun? ClientArchetype()
-    {
-        return (ArchetypeClient.Gun?)Equipment!.GetArchetype()!.ClientObject;
-    }
-
-    public Archetype.Munition? Munition()
-    {
-        return Equipment != null ? Gun()!.MunitionArchetype() : null;
-    }
-
     public Sound.Source? TurretSound;
 
-    public ClientGun(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientGun(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
         TurretSound = null;
 
-        if (!ClientArchetype()!.TurretSound.IsEmpty() && ClientSoundManager.Current != null)
+        if (!RequiredClientArchetype.TurretSound.IsEmpty() && ClientSoundManager.IsAvailable)
         {
-            Sound.AddArchetypeReference(ClientArchetype()!.TurretSound);
+            Sound.AddArchetypeReference(RequiredClientArchetype.TurretSound);
             TurretSound = new Sound.Source3D();
             TurretSound.SetLoop(true);
-            TurretSound.Attach(Gun()!.GetRootIndex(), Transform.Identity);
+            TurretSound.Attach(RequiredGun.GetRootIndex(), Transform.Identity);
         }
     }
 
@@ -47,18 +35,18 @@ public class ClientGun : ClientLauncher
         base.Destruct();
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        if (@event == INotify.Event.EquipDisconnecting)
+        if (notification is EquipDisconnectingNotification)
         {
             if (OwnerIsLivingPlayer())
             {
-                GunEquip? gun = this.Gun();
-                if (gun!.GunArchetype()!.AutoTurret)
+                GunEquip gun = RequiredGun;
+                if (gun.GunArchetype().AutoTurret)
                 {
                     Messaging.Say(s_turretDestroyed);
                 }
-                else if (gun.MunitionArchetype()!.IsGuided())
+                else if (gun.MunitionArchetype().IsGuided())
                 {
                     Messaging.Say(s_launcherDestroyed);
                 }
@@ -71,23 +59,23 @@ public class ClientGun : ClientLauncher
             {
                 TurretSound.Stop();
                 TurretSound.Attach(-1, Transform.Identity);
-                if (!ClientArchetype()!.TurretSound.IsEmpty())
+                if (!RequiredClientArchetype.TurretSound.IsEmpty())
                 {
-                    Sound.ReleaseArchetype(ClientArchetype()!.TurretSound);
+                    Sound.ReleaseArchetype(RequiredClientArchetype.TurretSound);
                 }
             }
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     public override bool Update(float deltaTime)
     {
         if (Equipment != null && TurretSound != null)
         {
-            if (Gun()!.IsJointInMotion())
+            if (RequiredGun.IsJointInMotion())
             {
-                TurretSound.PlayFrom(ArchetypeClient.IniSound.Find(ClientArchetype()!.TurretSound), 0);
+                TurretSound.PlayFrom(ArchetypeClient.IniSound.Find(RequiredClientArchetype.TurretSound), 0);
             }
             else
             {
@@ -102,7 +90,7 @@ public class ClientGun : ClientLauncher
     public override bool Fire(in Vector target)
     {
         bool fired = base.Fire(target);
-        if (fired && !Munition()!.IsGuided())
+        if (fired && !RequiredMunition.IsGuided())
         {
             LaunchBeams(target);
         }
@@ -111,20 +99,19 @@ public class ClientGun : ClientLauncher
 
     public override void Fired(in Vector target)
     {
-        LauncherEquip? launcher = this.Launcher();
-        if (launcher != null)
+        if (Equipment != null)
         {
             FireEffects();
             if (!GameMode.IsSinglePlayer())
             {
-                launcher.ConsumeFireResources();
+                RequiredLauncher.ConsumeFireResources();
             }
-            CurrentSystem.OnPlayerFired(Owner!.GetId());
-            if (Owner.OwnerPlayer() != 0)
+            CurrentSystem.OnPlayerFired(Owner.GetId());
+            if (Owner.OwnerPlayer() != ClientId.None)
             {
-                Gun()!.SetTargetPoint(target);
+                RequiredGun.SetTargetPoint(target);
             }
-            if (!Munition()!.IsGuided())
+            if (!RequiredMunition.IsGuided())
             {
                 LaunchBeams(target);
             }
@@ -133,25 +120,25 @@ public class ClientGun : ClientLauncher
 
     public void LaunchBeams(in Vector target)
     {
-        List<ProjectileLaunchInfo> launches = Launcher()!.ComputeLaunchInfo(target);
+        List<ProjectileLaunchInfo> launches = RequiredLauncher.ComputeLaunchInfo(target);
         uint count = (uint)launches.Count;
         for (uint barrelIndex = 0; barrelIndex < count; barrelIndex++)
         {
             ClientBeam beam = new ClientBeam();
-            Archetype.Projectile? projectile = ProjectileArchetype();
-            projectile!.Load();
+            Archetype.Projectile projectile = RequiredProjectileArchetype;
+            projectile.Load();
             beam.MakeCommonObject(projectile);
             projectile.Release();
 
             Projectile.CreateParameters parameters = new Projectile.CreateParameters();
             parameters.ObjectDatabase = ObjectDatabase.Instance;
             parameters.OwnerPlayer = Player.ClientId;
-            parameters.Id = 0;
+            parameters.Id = ObjectId.None;
             parameters.Position = launches[(int)barrelIndex].Position;
             parameters.Orientation = launches[(int)barrelIndex].Orientation;
             parameters.Velocity = launches[(int)barrelIndex].Velocity;
-            parameters.Owner = Equipment!.GetOwner()!.GetId();
-            beam.CommonBeam()!.Initialize(parameters);
+            parameters.Owner = RequiredEquipment.GetOwner().GetId();
+            beam.CommonBeam().Initialize(parameters);
 
             bool isPlayerShot = false;
             Vector position = default;
@@ -159,14 +146,14 @@ public class ClientGun : ClientLauncher
             if (Owner == Space.GetPlayer())
             {
                 isPlayerShot = true;
-                Launcher()!.ComputeProjectilePositionAndVelocityOneBarrel(ref position, ref velocity, (int)barrelIndex, target);
+                RequiredLauncher.ComputeProjectilePositionAndVelocityOneBarrel(ref position, ref velocity, (int)barrelIndex, target);
             }
             else
             {
                 velocity = parameters.Velocity;
             }
             beam.Start(velocity, isPlayerShot);
-            ((ArchetypeClient.Root)projectile.ClientObject!).Load();
+            ((ArchetypeClient.Root)projectile.RequiredClientObject).Load();
             ObjectDatabase.Add(beam, false);
         }
     }
@@ -176,4 +163,10 @@ public class ClientGun : ClientLauncher
     internal static readonly uint s_launcherDestroyed = NicknameId.Create("launcher_destroyed");
 
     internal static readonly uint s_turretDestroyed = NicknameId.Create("turret_destroyed");
+
+    public GunEquip RequiredGun => (GunEquip)RequiredEquipment;
+
+    public new ArchetypeClient.Gun RequiredClientArchetype => RequiredEquipment.GetArchetype().RequireClientObject<ArchetypeClient.Gun>();
+
+    public Archetype.Munition RequiredMunition => (Archetype.Munition)RequiredProjectileArchetype;
 }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Client.Bases;
@@ -17,7 +18,7 @@ public class InventoryItems
     {
         ShipView = null;
         InformationButton = null;
-        ShipArchetypeId = 0;
+        ShipArchetypeId = ArchetypeId.None;
         Reset();
     }
 
@@ -37,11 +38,11 @@ public class InventoryItems
         }
     }
 
-    public void SetShip(EquipmentItemList? list, bool damaged)
+    public void SetShip(EquipmentItemList list, bool damaged)
     {
         if (ShipView != null)
             ShipView.Reset();
-        if (ShipArchetypeId == 0)
+        if (ShipArchetypeId == ArchetypeId.None)
             return;
         Archetype.Ship? ship = Archetype.GetShip(ShipArchetypeId);
         if (ship == null)
@@ -50,7 +51,7 @@ public class InventoryItems
         Reset();
         if (ShipView != null)
         {
-            ShipView.SetShip(ship.Nickname.GetId(), true, damaged);
+            ShipView.SetShip(ship.GetId(), true, damaged);
             ShipView.SetEquipment(list);
         }
         Sort(list);
@@ -66,22 +67,22 @@ public class InventoryItems
     {
         capacity = 0.0f;
         used = 0.0f;
-        if (ShipArchetypeId != 0)
+        if (ShipArchetypeId != ArchetypeId.None)
         {
-            capacity = Archetype.GetShip(ShipArchetypeId)!.HoldSize;
+            capacity = Archetype.RequireShip(ShipArchetypeId).HoldSize;
             used = Equipment.GetCargoSpaceOccupied();
         }
     }
 
-    public void Remove(EquipmentItem? item, int count)
+    public void Remove(EquipmentItem item, int count)
     {
         if (count == 0)
-            count = item!.Count;
+            count = item.Count;
 
-        if (!Equipment.Equip.Contains(item!))
+        if (!Equipment.Equip.Contains(item))
             return;
 
-        if ((uint)count >= (uint)item!.Count)
+        if ((uint)count >= (uint)item.Count)
             Equipment.Equip.Remove(item);
         else
             item.SetCount(item.Count - count);
@@ -101,7 +102,7 @@ public class InventoryItems
         item.SetEquipped(false);
         Equipment.AddEquipmentItem(item, GoodList.IsCombinable(item.GetArchetypeId()));
         if (sound)
-            InterfaceSound.PlayOrRestart(InterfaceSound.LoadCargo);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.LoadCargo);
         item.SetCount(ownCount);
         return true;
     }
@@ -114,7 +115,7 @@ public class InventoryItems
             count = item.Count;
 
         float volume = 0.0f;
-        if (item.GetArchetypeId() != 0)
+        if (item.GetArchetypeId() != ArchetypeId.None)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(item.GetArchetypeId());
             if (archetype != null)
@@ -141,7 +142,7 @@ public class InventoryItems
             item.SetEquipped(false);
             Equipment.AddEquipmentItem(item, GoodList.IsCombinable(item.GetArchetypeId()));
             if (sound)
-                InterfaceSound.PlayOrRestart(InterfaceSound.LoadCargo);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.LoadCargo);
         }
         else
         {
@@ -176,7 +177,7 @@ public class InventoryItems
             if (sound)
             {
                 if (item.IsInternal())
-                    InterfaceSound.PlayOrRestart(InterfaceSound.LoadCargo);
+                    InterfaceSound.PlayOrRestart(InterfaceSoundId.LoadCargo);
                 else
                     PlaySound(item.GetArchetypeId());
             }
@@ -188,7 +189,7 @@ public class InventoryItems
         return true;
     }
 
-    public void PlaySound(uint archetypeId)
+    public void PlaySound(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
         if (archetype == null)
@@ -200,13 +201,13 @@ public class InventoryItems
             case Archetype.ClassType.Projectile:
             case Archetype.ClassType.Munition:
             case Archetype.ClassType.Mine:
-                InterfaceSound.PlayOrRestart(InterfaceSound.EquipMount03);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipMount03);
                 break;
 
             case Archetype.ClassType.Gun:
             case Archetype.ClassType.CounterMeasureDropper:
             case Archetype.ClassType.CounterMeasure:
-                InterfaceSound.PlayOrRestart(InterfaceSound.EquipMount01);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipMount01);
                 break;
 
             case Archetype.ClassType.Equipment:
@@ -216,18 +217,18 @@ public class InventoryItems
             case Archetype.ClassType.Tractor:
             case Archetype.ClassType.RepairDroid:
             case Archetype.ClassType.CloakingDevice:
-                InterfaceSound.PlayOrRestart(InterfaceSound.EquipMount05);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipMount05);
                 break;
 
             case Archetype.ClassType.Engine:
             case Archetype.ClassType.Thruster:
-                InterfaceSound.PlayOrRestart(InterfaceSound.EquipMount02);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipMount02);
                 break;
 
             case Archetype.ClassType.Power:
             case Archetype.ClassType.Shield:
             case Archetype.ClassType.ShieldGenerator:
-                InterfaceSound.PlayOrRestart(InterfaceSound.EquipMount04);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipMount04);
                 break;
 
             default:
@@ -245,33 +246,32 @@ public class InventoryItems
             ShipView.Select(ShipView.FindInstance(item.Hardpoint));
     }
 
-    public void Sort(EquipmentItemList? list)
+    public void Sort(EquipmentItemList list)
     {
         Equipment.Equip.Clear();
 
         List<InventorySortEntry> entries = [];
-        foreach (EquipmentItem item in list!.Equip)
+        foreach (EquipmentItem item in list.Equip)
         {
-            InventorySortEntry entry = new();
+            InventorySortEntry entry = new() { Item = item };
             GoodInfo? good = GoodList.FindByArchetype(item.GetArchetypeId());
-            entry.Item = item;
             entry.Archetype = Archetype.GetEquipment(item.GetArchetypeId());
             entry.Mountable = true;
             entry.Named = false;
             entry.Name = "";
 
-            int category = NeuroNetInventory.GetCategory(item.GetArchetypeId());
+            InventoryCategory category = NeuroNetInventory.GetCategory(item.GetArchetypeId());
             if (good != null && ShipView != null)
             {
-                if (category == NeuroNetInventory.CategoryWeapons || category == NeuroNetInventory.CategoryEquipment)
+                if (category == InventoryCategory.Weapons || category == InventoryCategory.Equipment)
                 {
                     if (ShipView.FindFreeHardpoint(good.GoodId, true) == null)
                         entry.Mountable = false;
                 }
-                else if (category == NeuroNetInventory.CategoryAmmo)
+                else if (category == InventoryCategory.Ammo)
                     entry.Mountable = NeuroNetInventory.HasLauncherFor(list, item.GetArchetypeId());
 
-                if (category == NeuroNetInventory.CategoryCommodities && entry.Archetype != null && !item.GetTemporary())
+                if (category == InventoryCategory.Commodities && entry.Archetype != null && !item.GetTemporary())
                 {
                     entry.Named = true;
                     ResourceStrings.Load(entry.Archetype.IdsName, ref entry.Name, 64);
@@ -282,7 +282,7 @@ public class InventoryItems
 
         foreach (InventorySortEntry entry in entries.Order(Comparer<InventorySortEntry>.Create((left, right) =>
             SortsBefore(left, right) ? -1 : SortsBefore(right, left) ? 1 : 0)))
-            Equipment.Equip.Add(entry.Item!.Clone());
+            Equipment.Equip.Add(entry.Item.Clone());
     }
 
     public void UpdateView()
@@ -291,14 +291,14 @@ public class InventoryItems
             ShipView.SetEquipment(Equipment);
     }
 
-    public static int GetShipValue(uint shipArchetypeId)
+    public static int GetShipValue(ArchetypeId shipArchetypeId)
     {
-        if (shipArchetypeId == 0 || LocationController.Instance.CurrentBase == 0)
+        if (shipArchetypeId == ArchetypeId.None || LocationController.Instance.CurrentBase == BaseId.None)
             return 0;
         LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
         if (market == null)
             return 0;
-        GoodInfo? good = GoodList.Get()!.FindByShipArchetype(shipArchetypeId);
+        GoodInfo? good = GoodList.Get().FindByShipArchetype(shipArchetypeId);
         if (good == null)
             return 0;
 
@@ -307,7 +307,7 @@ public class InventoryItems
         float hullHealth = Player.GetHullStatus();
         float total = 0.0f;
         int count = 0;
-        foreach (CollisionGroupState group in Player.GetCollisionGroups()!)
+        foreach (CollisionGroupState group in Player.GetCollisionGroups())
         {
             total += group.Health;
             count++;
@@ -319,7 +319,7 @@ public class InventoryItems
 
     public static int GetItemsValue(EquipmentItemList items, int owner, EquipmentItemList? mounted)
     {
-        if (LocationController.Instance.CurrentBase == 0)
+        if (LocationController.Instance.CurrentBase == BaseId.None)
             return 0;
         LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
         if (market == null)
@@ -328,7 +328,7 @@ public class InventoryItems
         int total = 0;
         foreach (EquipmentItem item in items.Equip)
         {
-            uint archetypeId = item.GetArchetypeId();
+            ArchetypeId archetypeId = item.GetArchetypeId();
             GoodInfo? good = GoodList.FindByArchetype(archetypeId);
             if (good == null)
                 continue;
@@ -336,7 +336,7 @@ public class InventoryItems
                 continue;
 
             bool listed = mounted == null || mounted.FindEquipmentItem(item.GetId()) != null;
-            if (NeuroNetInventory.GetCategory(archetypeId) != NeuroNetInventory.CategoryCommodities && !good.MultiCount && listed)
+            if (NeuroNetInventory.GetCategory(archetypeId) != InventoryCategory.Commodities && !good.MultiCount && listed)
             {
                 int price = FloatToInt(market.GetPrice(good.GoodId) * UsedPriceFactor + 0.499999f);
                 total += FloatToInt(item.Count * item.Status * price);
@@ -364,7 +364,7 @@ public class InventoryItems
 
     public class InventorySortEntry
     {
-        public EquipmentItem? Item;
+        public required EquipmentItem Item;
         public Archetype.Equipment? Archetype;
         public bool Mountable;
         public bool Named;
@@ -379,20 +379,21 @@ public class InventoryItems
             return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) < 0;
         if (left.Mountable != right.Mountable)
             return left.Mountable;
-        bool leftTemporary = left.Item!.GetTemporary();
-        bool rightTemporary = right.Item!.GetTemporary();
+        bool leftTemporary = left.Item.GetTemporary();
+        bool rightTemporary = right.Item.GetTemporary();
         if (leftTemporary != rightTemporary)
             return leftTemporary;
 
-        int leftClass = left.Archetype != null ? (int)left.Archetype.GetClassType() : 0;
-        int rightClass = right.Archetype != null ? (int)right.Archetype.GetClassType() : 0;
+        Archetype.ClassType leftClass = left.Archetype != null ? left.Archetype.GetClassType() : Archetype.ClassType.Root;
+        Archetype.ClassType rightClass = right.Archetype != null ? right.Archetype.GetClassType() : Archetype.ClassType.Root;
         if (leftClass != rightClass)
             return leftClass < rightClass;
-        return left.Item.GetArchetypeId() < right.Item.GetArchetypeId();
+        return left.Item.GetArchetypeId().CompareTo(right.Item.GetArchetypeId()) < 0;
     }
 
     public ShipViewControl? ShipView;
+    public ShipViewControl RequiredShipView => ShipView ?? throw new InvalidOperationException("The window has no ship view.");
     public WindowControl? InformationButton;
-    public uint ShipArchetypeId;
+    public ArchetypeId ShipArchetypeId;
     public EquipmentItemList Equipment = new();
 }

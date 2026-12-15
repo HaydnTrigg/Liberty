@@ -6,7 +6,7 @@ public class SetNeuroNetHiddenAction : TriggerAction
 
     public IdString Objective = new();
 
-    public SetNeuroNetHiddenAction(MissionBase? mission) : base(mission)
+    public SetNeuroNetHiddenAction(MissionBase mission) : base(mission)
     {
         Show = false;
         Objective = new("");

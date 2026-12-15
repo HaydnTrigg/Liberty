@@ -4,6 +4,6 @@ public class ClientEnterLocationPacket : ValuePacket
 {
     public ClientEnterLocationPacket()
     {
-        SetType(ClientPacketType.EnterLocation);
+        SetType(PacketType.EnterLocation);
     }
 }

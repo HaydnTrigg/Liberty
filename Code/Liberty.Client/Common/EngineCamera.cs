@@ -162,8 +162,9 @@ public class EngineCamera : global::Liberty.Engine.Cameras.IRenderCamera
 
     public static bool IsSphereVisible(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector position, float radius)
     {
-        Vector view = camera!.InverseTransform.RotateTranslate(position);
-        return camera.ObjectVisibility(view, radius) >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+        global::Liberty.Engine.Cameras.IRenderCamera drawn = Require(camera);
+        Vector view = drawn.InverseTransform.RotateTranslate(position);
+        return drawn.ObjectVisibility(view, radius) >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
     }
 
     public EngineCamera()

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -7,7 +8,7 @@ namespace Liberty.Client.Screens;
 
 public class NeuroNetArrivalText : WindowControl
 {
-    public TextControl? Text;
+    public TextControl Text { get => field ?? throw new InvalidOperationException("The arrival text window has no text."); private set; }
     public float ShowTimeLeft;
     public float Delay;
     public bool ShowsSystemName;
@@ -26,17 +27,17 @@ public class NeuroNetArrivalText : WindowControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        Text = CreateText("ArrivalText", "PageHeader", new Vector(-0.45f, 0.24f, 0.0f), null, 0.95f, 0.06f, 0, 0, 0,
+        Text = CreateText("ArrivalText", "PageHeader", new Vector(-0.45f, 0.24f, 0.0f), null, 0.95f, 0.06f, StringId.None, TextAlignment.Near, StringId.None,
             true);
-        Text!.SetCustomColor(InterfaceColors.LightGreen, true);
+        Text.SetCustomColor(InterfaceColors.LightGreen, true);
         Text.Hide();
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         MoveTo(Transform.Translation);
         ShowTimeLeft = 2.0f;
         Delay = 4.0f;
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Update()
@@ -51,16 +52,16 @@ public class NeuroNetArrivalText : WindowControl
         {
             if (Letterbox.IsOn())
             {
-                Text!.Hide();
+                Text.Hide();
                 return;
             }
             if (Delay <= 0.0f)
             {
-                Text!.Show();
+                Text.Show();
             }
         }
 
-        bool shown = Text!.Visible;
+        bool shown = Text.Visible;
         if (Delay <= 0.0f && shown && (MissionObjectiveWindow.Instance != null || HudReceiver.IsSpeakerShown()))
         {
             WindowManager.Destroy(this);
@@ -104,9 +105,9 @@ public class NeuroNetArrivalText : WindowControl
         }
 
         ShowsSystemName = false;
-        uint baseName = LocationController.Instance.GetBaseName();
-        uint systemName = GetSystemName();
-        if (baseName == 0 || systemName == 0)
+        StringId baseName = LocationController.Instance.GetBaseName();
+        StringId systemName = GetSystemName();
+        if (baseName == StringId.None || systemName == StringId.None)
         {
             return;
         }
@@ -127,14 +128,14 @@ public class NeuroNetArrivalText : WindowControl
     public void ShowSystem(bool delayed)
     {
         ShowsSystemName = true;
-        uint systemName = GetSystemName();
-        uint regionName = GetRegionName(systemName);
-        if (systemName == 0)
+        StringId systemName = GetSystemName();
+        StringId regionName = GetRegionName(systemName);
+        if (systemName == StringId.None)
         {
             return;
         }
 
-        if (regionName != 0)
+        if (regionName != StringId.None)
         {
             SetTwoNames(Text, IdsArrivalSystemRegion, systemName, regionName);
         }
@@ -145,7 +146,7 @@ public class NeuroNetArrivalText : WindowControl
             ResourceStrings.Load(IdsArrivalSystem, ref formatText, 64);
             ResourceStrings.Load(systemName, ref systemNameText, NeuroNet.BufferSize / 2);
             string result = ResourceFormat.FormatWide(formatText, systemNameText).ToUpperInvariant();
-            Text!.ReplaceText(result);
+            Text.ReplaceText(result);
             Delay = 2.0f;
         }
 
@@ -155,11 +156,11 @@ public class NeuroNetArrivalText : WindowControl
         }
     }
 
-    public void ShowLocation(uint name)
+    public void ShowLocation(StringId name)
     {
         ShowsSystemName = false;
-        uint systemName = GetSystemName();
-        if (name == 0 || systemName == 0)
+        StringId systemName = GetSystemName();
+        if (name == StringId.None || systemName == StringId.None)
         {
             return;
         }
@@ -170,7 +171,7 @@ public class NeuroNetArrivalText : WindowControl
 
     public bool IsShown()
     {
-        return Text!.Visible;
+        return Text.Visible;
     }
 
     public static void ShowBaseArrival(float time)
@@ -200,7 +201,7 @@ public class NeuroNetArrivalText : WindowControl
         }
     }
 
-    public static void ShowArrivalLocation(uint name)
+    public static void ShowArrivalLocation(StringId name)
     {
         NeuroNetArrivalText? window = GetWindow();
         if (window != null)
@@ -209,14 +210,14 @@ public class NeuroNetArrivalText : WindowControl
         }
     }
 
-    public static void ShowString(float time, int ids)
+    public static void ShowString(float time, StringId ids)
     {
         NeuroNetArrivalText? window = GetWindow();
         if (window != null)
         {
             window.Delay = time;
             window.ShowsSystemName = false;
-            window.Text!.ReplaceTextIds((uint)ids);
+            window.Text.ReplaceTextIds(ids);
         }
     }
 
@@ -244,39 +245,39 @@ public class NeuroNetArrivalText : WindowControl
         WindowManager.Destroy(Window);
     }
 
-    internal const uint IdsArrivalPlace = 1372;
-    internal const uint IdsArrivalSystem = 1373;
-    internal const uint IdsArrivalSystemRegion = 1374;
+    internal const StringId IdsArrivalPlace = (StringId)1372;
+    internal const StringId IdsArrivalSystem = (StringId)1373;
+    internal const StringId IdsArrivalSystemRegion = (StringId)1374;
     internal const int TypeIntervalMilliseconds = 60;
 
-    internal static uint GetRegionName(uint systemName)
+    internal static StringId GetRegionName(StringId systemName)
     {
-        if (systemName >= 0x30001 && systemName <= 0x30005)
+        if (systemName >= IdsFirstLibertySystem && systemName <= IdsLastLibertySystem)
         {
-            return 1249;
+            return IdsLiberty;
         }
-        if (systemName >= 0x30006 && systemName <= 0x3000B)
+        if (systemName >= IdsFirstBretoniaSystem && systemName <= IdsLastBretoniaSystem)
         {
-            return 1250;
+            return IdsBretonia;
         }
-        if (systemName >= 0x3000C && systemName <= 0x30011)
+        if (systemName >= IdsFirstRheinlandSystem && systemName <= IdsLastRheinlandSystem)
         {
-            return 1252;
+            return IdsRheinland;
         }
-        if (systemName >= 0x30012 && systemName <= 0x30018)
+        if (systemName >= IdsFirstKusariSystem && systemName <= IdsLastKusariSystem)
         {
-            return 1251;
+            return IdsKusari;
         }
-        return 0;
+        return StringId.None;
     }
 
-    internal static uint GetSystemName()
+    internal static StringId GetSystemName()
     {
         Universe.StarSystem? starSystem = Universe.GetSystem(Player.GetSystem());
-        return starSystem != null ? starSystem.GetName() : 0;
+        return starSystem != null ? starSystem.GetName() : StringId.None;
     }
 
-    internal static string SetTwoNames(TextControl? text, uint idsFormat, uint idsFirstName, uint idsSecondName)
+    internal static string SetTwoNames(TextControl text, StringId idsFormat, StringId idsFirstName, StringId idsSecondName)
     {
         string formatText = "";
         string firstName = "";
@@ -286,7 +287,7 @@ public class NeuroNetArrivalText : WindowControl
         ResourceStrings.Load(idsFirstName, ref firstName, NeuroNet.BufferSize / 2);
         ResourceStrings.Load(idsSecondName, ref secondName, NeuroNet.BufferSize / 2);
         string result = ResourceFormat.FormatWide(formatText, firstName, secondName).ToUpperInvariant();
-        text!.ReplaceText(result);
+        text.ReplaceText(result);
         return result;
     }
 
@@ -298,4 +299,17 @@ public class NeuroNetArrivalText : WindowControl
         }
         return Window;
     }
+
+    internal const StringId IdsFirstLibertySystem = (StringId)0x30001;
+    internal const StringId IdsLastLibertySystem = (StringId)0x30005;
+    internal const StringId IdsFirstBretoniaSystem = (StringId)0x30006;
+    internal const StringId IdsLastBretoniaSystem = (StringId)0x3000B;
+    internal const StringId IdsFirstRheinlandSystem = (StringId)0x3000C;
+    internal const StringId IdsLastRheinlandSystem = (StringId)0x30011;
+    internal const StringId IdsFirstKusariSystem = (StringId)0x30012;
+    internal const StringId IdsLastKusariSystem = (StringId)0x30018;
+    internal const StringId IdsLiberty = (StringId)1249;
+    internal const StringId IdsBretonia = (StringId)1250;
+    internal const StringId IdsKusari = (StringId)1251;
+    internal const StringId IdsRheinland = (StringId)1252;
 }

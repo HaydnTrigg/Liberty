@@ -4,6 +4,6 @@ public class ServerPlaySoundEffectPacket : ValuePacket
 {
     public ServerPlaySoundEffectPacket()
     {
-        SetType(ServerPacketType.PlaySoundEffect);
+        SetType(PacketType.PlaySoundEffect);
     }
 }

@@ -15,5 +15,5 @@ internal static class StoryMissions
         ini.Close();
     }
 
-    internal const uint IdsStoryComplete = 24490;
+    internal const StringId IdsStoryComplete = (StringId)24490;
 }

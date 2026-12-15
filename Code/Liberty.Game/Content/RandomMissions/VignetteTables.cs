@@ -56,18 +56,18 @@ public static class VignetteTables
         }
     }
 
-    public static void PickShipChoice(VignetteShipChoice choice, float difficulty, uint faction)
+    public static void PickShipChoice(VignetteShipChoice choice, float difficulty, ReputationGroupId faction)
     {
         VectorSet<uint> classes = new();
         classes.AddUnique(ShipClasses.ClassFighter);
 
-        List<NpcShipArchetype?> archetypes = new();
+        List<NpcShipArchetype> archetypes = new();
         Factions.FindNpcShipArchetypes(faction, classes, archetypes);
 
         global::System.Span<bool> ranks = stackalloc bool[MaxRank + 1];
         foreach (NpcShipArchetype? archetype in archetypes)
         {
-            if (archetype!.Level > 0 && archetype.Level <= MaxRank)
+            if (archetype.Level > 0 && archetype.Level <= MaxRank)
             {
                 ranks[archetype.Level] = true;
             }
@@ -124,7 +124,7 @@ public static class VignetteTables
         }
     }
 
-    public static SolarFormation? PickSolarFormation(VectorSet<uint> kinds)
+    public static SolarFormation? PickSolarFormation(VectorSet<SolarKind> kinds)
     {
         const int MaxCandidates = 64;
         SolarFormation?[] formations = new SolarFormation?[MaxCandidates];
@@ -132,13 +132,13 @@ public static class VignetteTables
 
         foreach (SolarFormation formation in SolarFormation.GetAll().Values)
         {
-            VectorSet<uint> required = new();
-            VectorSet<uint> optional = new();
+            VectorSet<SolarKind> required = new();
+            VectorSet<SolarKind> optional = new();
             formation.GetRequiredKinds(required);
             formation.GetOptionalKinds(optional);
 
             bool fits = true;
-            foreach (uint kind in required)
+            foreach (SolarKind kind in required)
             {
                 if (!kinds.Contains(kind))
                 {
@@ -146,7 +146,7 @@ public static class VignetteTables
                     break;
                 }
             }
-            foreach (uint kind in kinds)
+            foreach (SolarKind kind in kinds)
             {
                 if (!fits)
                 {
@@ -175,18 +175,19 @@ public static class VignetteTables
         return null;
     }
 
-    public static uint GetVignetteZone(SystemInfo? system, in Vector position)
+    public static uint GetVignetteZone(SystemInfo system, in Vector position)
     {
-        global::System.Span<uint> zones = stackalloc uint[20];
+        const int MaxZones = 20;
+        global::System.Span<uint> zones = stackalloc uint[MaxZones];
         uint count = 0;
-        StarSystems.InZones(system!.GetId(), position, 1.0f, zones, 20, ref count);
+        StarSystems.InZones(system.GetId(), position, 1.0f, zones, MaxZones, ref count);
 
         uint zone = 0;
         float radius = -1.0f;
         for (uint zoneIndex = 0; zoneIndex < count; zoneIndex++)
         {
-            uint name = 0;
-            if (Zones.GetName(zones[(int)zoneIndex], ref name) && name != 0)
+            StringId name = StringId.None;
+            if (Zones.GetName(zones[(int)zoneIndex], ref name) && name != StringId.None)
             {
                 float zoneRadius = Zones.GetRadius(zones[(int)zoneIndex]);
                 if (zoneRadius < radius || radius == -1.0f)

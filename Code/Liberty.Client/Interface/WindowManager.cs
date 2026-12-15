@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
@@ -25,9 +26,9 @@ public static class WindowManager
         {
             for (int windowIndex = 0; windowIndex < list.Count; windowIndex++)
             {
-                if (list.Windows[windowIndex]!.Layer == layer)
+                if (list.Windows[windowIndex].Layer == layer)
                 {
-                    list.Windows[windowIndex]!.Draw();
+                    list.Windows[windowIndex].Draw();
                 }
             }
         }
@@ -41,17 +42,17 @@ public static class WindowManager
 
     public static void BeginDraw()
     {
-        OpenGl.Disable(OpenGl.Lighting);
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.Fog);
+        OpenGl.Disable(GlCapability.Lighting);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.Fog);
         OpenGl.SetViewportToCamera(Camera);
         OpenGl.SetCamera(Camera);
         RenderHost.Batcher.SetBinPriority(1, -1);
         EngineLight.DisableAll();
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, 0u);
+        RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+        RenderHost.Pipeline.SetDitherEnable(false);
     }
 
     public static void EndDraw()
@@ -76,9 +77,9 @@ public static class WindowManager
         return false;
     }
 
-    public static void DrawChildren(Window3D? window)
+    public static void DrawChildren(Window3D window)
     {
-        window!.DrawOwn();
+        window.DrawOwn();
     }
 
     public static bool GetBlink()
@@ -120,7 +121,7 @@ public static class WindowManager
         global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
         try
         {
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out fileSystem) >= global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) >= global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 s_interfaceMaterials = ModelLibraryRegister.LoadFrom(fileSystem, description.FileName, true, -1);
             }
@@ -169,10 +170,10 @@ public static class WindowManager
         s_focusWindow = window;
     }
 
-    public static void SetCapture(Window3D? window)
+    public static void SetCapture(Window3D window)
     {
         ReleaseCapture(window);
-        window!.NextCapture = s_captureWindow;
+        window.NextCapture = s_captureWindow;
         s_captureWindow = window;
     }
 
@@ -228,7 +229,7 @@ public static class WindowManager
         return null;
     }
 
-    public static global::Liberty.Engine.Cameras.IRenderCamera? GetCamera()
+    public static global::Liberty.Engine.Cameras.IRenderCamera GetCamera()
     {
         return Camera;
     }
@@ -243,7 +244,7 @@ public static class WindowManager
         return s_mouseOverWindow;
     }
 
-    public static Window3D? CreateWindow(string? name, string? type, Window3D? parent, object? setupData)
+    public static Window3D? CreateWindow(string? name, string? type, Window3D? parent, IWindowSetup? setup)
     {
         if (type == null || !s_windowFactories.TryGetValue(type, out global::System.Func<Window3D>? factory))
         {
@@ -252,13 +253,20 @@ public static class WindowManager
 
         Window3D window = factory();
         window.Type = type;
-        if (!window.Setup(parent, setupData))
+        if (!window.Setup(parent, setup))
         {
             window.Delete();
             return null;
         }
-        window.Name = name!;
+        window.Name = name;
         return window;
+    }
+
+    public static T RequireNewWindow<T>(string? name, string type, Window3D? parent, IWindowSetup? setup = null)
+        where T : Window3D
+    {
+        return (T?)CreateWindow(name, type, parent, setup) ??
+            throw new InvalidOperationException($"The {type} window could not be made.");
     }
 
     public static void Open(Window3D? window)
@@ -266,9 +274,9 @@ public static class WindowManager
         AppendNode(window);
     }
 
-    public static void Close(Window3D? window)
+    public static void Close(Window3D window)
     {
-        if (window!.IsClosed)
+        if (window.IsClosed)
         {
             return;
         }
@@ -321,17 +329,6 @@ public static class WindowManager
             if (parent != null)
             {
                 parent.Link(window);
-            }
-        }
-    }
-
-    public static void Broadcast(int command, WindowControl? sender, int value)
-    {
-        for (WindowNode? node = s_openHead; node != null; node = node._next)
-        {
-            if (node.Window != null && node.Window.HandleCommand(command, sender, value))
-            {
-                return;
             }
         }
     }
@@ -681,9 +678,9 @@ public static class WindowManager
         return true;
     }
 
-    internal static int GetOrder(Window3D? window)
+    internal static int GetOrder(Window3D window)
     {
-        int order = window!.GetPickOrder();
+        int order = window.GetPickOrder();
         if (order == 0)
         {
             for (Window3D? current = window; current != null; current = current.Parent)
@@ -729,10 +726,10 @@ public static class WindowManager
         }
     }
 
-    internal static bool KeyEvent(KeyMapState? state)
+    internal static bool KeyEvent(KeyMapState state)
     {
         WindowKey key = new();
-        key.Down = state!.Down;
+        key.Down = state.Down;
         key.Released = !state.Down;
 
         if (s_focusWindow != null)
@@ -754,9 +751,9 @@ public static class WindowManager
     {
         public const int MaxWindows = 1024;
 
-        public void Add(Window3D? window)
+        public void Add(Window3D window)
         {
-            uint order = window!.ZOrder;
+            uint order = window.ZOrder;
             if (order == 0)
             {
                 window.Draw();
@@ -767,13 +764,13 @@ public static class WindowManager
                 return;
             }
 
-            if (Count != 0 && order <= Windows[Count - 1]!.ZOrder)
+            if (Count != 0 && order <= Windows[Count - 1].ZOrder)
             {
                 int insertIndex = 0;
                 for (; insertIndex < Count; insertIndex++)
                 {
-                    Window3D? other = Windows[insertIndex];
-                    if (order < other!.ZOrder)
+                    Window3D other = Windows[insertIndex];
+                    if (order < other.ZOrder)
                     {
                         break;
                     }
@@ -797,12 +794,12 @@ public static class WindowManager
 
         public int Count = 0;
 
-        public Window3D?[] Windows = new Window3D?[1024];
+        public Window3D[] Windows = new Window3D[1024];
     }
 
     public class WindowEvents : Event.IHandler
     {
-        private static readonly int[] s_handledEvents =
+        private static readonly UserCommand[] s_handledEvents =
         {
             UserCommand.Move, UserCommand.Wheel, UserCommand.Button0, UserCommand.Button1, UserCommand.Button2, UserCommand.Button3, UserCommand.Button4,
             UserCommand.Button5, UserCommand.Button6, UserCommand.Button7, UserCommand.Key, UserCommand.Character
@@ -810,7 +807,7 @@ public static class WindowManager
 
         public WindowEvents()
         {
-            foreach (int @event in s_handledEvents)
+            foreach (UserCommand @event in s_handledEvents)
             {
                 ((Event.IHandler)this).Add(@event);
             }
@@ -824,7 +821,7 @@ public static class WindowManager
 
         public void Delete() => Destruct();
 
-        public virtual bool Handle(int @event)
+        public virtual bool Handle(UserCommand @event)
         {
             switch (@event)
             {
@@ -853,17 +850,17 @@ public static class WindowManager
             return false;
         }
 
-        public bool Button(int @event)
+        public bool Button(UserCommand @event)
         {
             WindowEvent buttonEvent = new();
             buttonEvent.Key = KeyMap.KeyButton0 - (@event - UserCommand.Button0);
-            if (KeyMap.GetState()!.Down)
+            if (KeyMap.GetState().Down)
             {
-                buttonEvent.Type = KeyMap.GetState()!.DoubleClick ? WindowEvent.DoubleClicked : WindowEvent.Pressed;
+                buttonEvent.Type = KeyMap.GetState().DoubleClick ? WindowEventType.DoubleClicked : WindowEventType.Pressed;
             }
             else
             {
-                buttonEvent.Type = WindowEvent.Released;
+                buttonEvent.Type = WindowEventType.Released;
             }
 
             bool handled = false;

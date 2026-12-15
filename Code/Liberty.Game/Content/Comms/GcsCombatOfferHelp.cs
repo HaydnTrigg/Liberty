@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatOfferHelp : GcsLine
 {
-    public GcsCombatOfferHelp(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsCombatOfferHelp(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         NpcDirectives? npc = system.FindShip(Sender);
         NpcDirectives? other = system.FindShip(Receiver);

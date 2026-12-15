@@ -5,7 +5,7 @@ namespace Liberty.Physics.Simulation;
 
 internal class FrictionSynapse
 {
-	public FrictionSynapse Next, Previous;
+	public FrictionSynapse? Next, Previous;
 	public RealObject OwnerObject;
 
 	protected ContactPoint ControllingContactPoint;
@@ -14,10 +14,8 @@ internal class FrictionSynapse
 	public CompactEdge Edge;
 
 	public RealObject GetObject() { return OwnerObject; }
-	public FrictionSynapse GetNext() { return Next; }
+	public FrictionSynapse? GetNext() { return Next; }
 	public ContactPoint GetContactPoint() { return ControllingContactPoint; }
-	public void SetContactPoint(ContactPoint contactPoint) { ControllingContactPoint = contactPoint; }
-
 	public SynapsePolygonStatus GetStatus() { return Status; }
 
 	public void RemoveFromObject()
@@ -33,13 +31,13 @@ internal class FrictionSynapse
 		}
 	}
 
-	public void InitializeFrictionSynapse(ContactPoint contactPoint,
+	public FrictionSynapse(ContactPoint contactPoint,
 		RealObject realObject,
 		CompactEdge edge,
 		SynapsePolygonStatus status)
 	{
 		OwnerObject = realObject;
-		SetContactPoint(contactPoint);
+		ControllingContactPoint = contactPoint;
 		Next = realObject._frictionSynapses;
 		Previous = null;
 		if (Next != null) Next.Previous = this;

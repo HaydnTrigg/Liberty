@@ -2,8 +2,10 @@ namespace Liberty.Client.Flight;
 
 public class JumpGateEffectDescriptor
 {
+    internal const int MaxGlows = 5;
+
     public IdString Nickname = new();
-    public JumpGateGlowDescriptor[] Glows = Arrays.New<JumpGateGlowDescriptor>(5);
+    public JumpGateGlowDescriptor[] Glows = Arrays.New<JumpGateGlowDescriptor>(MaxGlows);
     public int GlowCount = 0;
     public float JumpOutTime = 0.0f;
     public float JumpOutTunnelTime = 0.0f;

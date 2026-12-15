@@ -5,15 +5,15 @@ public class ServerCreateSolarPacket : CreateObjectPacket
     public bool Flagged = false;
     public FormattedText FirstName = new();
     public FormattedText SecondName = new();
-    public uint Affiliation = 0;
+    public ReputationGroupId Affiliation;
     public float Attitude = 0.0f;
 
     public ServerCreateSolarPacket()
     {
-        SetType(ServerPacketType.CreateSolar);
+        SetType(PacketType.CreateSolar);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !SerializeObject() ||
@@ -21,7 +21,7 @@ public class ServerCreateSolarPacket : CreateObjectPacket
         {
             return PacketResult.WriteFailed;
         }
-        if (!WriteUInt32(Affiliation) ||
+        if (!WriteId(Affiliation) ||
             !WriteSByte(PackUnit(Attitude)) ||
             !WriteFormattedText(FirstName) ||
             !WriteFormattedText(SecondName))
@@ -31,7 +31,7 @@ public class ServerCreateSolarPacket : CreateObjectPacket
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!DeserializeObject() ||
@@ -40,7 +40,7 @@ public class ServerCreateSolarPacket : CreateObjectPacket
             return Cursor.Error;
         }
         sbyte packedAttitude = 0;
-        if (!ReadUInt32(ref Affiliation) ||
+        if (!ReadId(ref Affiliation) ||
             !ReadSByte(ref packedAttitude))
         {
             return Cursor.Error;

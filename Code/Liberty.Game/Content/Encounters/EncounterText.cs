@@ -1,3 +1,4 @@
+using Liberty.Game.Common;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Content.Encounters;
@@ -6,7 +7,7 @@ public class EncounterText
 {
     public EncounterText()
     {
-        StringId = 0;
+        StringId = StringId.None;
     }
 
     protected virtual void Destruct()
@@ -17,8 +18,8 @@ public class EncounterText
     public void Delete() => Destruct();
 
     public FormattedText Text = new();
-    public uint StringId;
-    public List<int> Parameters = new();
+    public StringId StringId;
+    public List<EncounterTextParameter> Parameters = new();
 
     public void CopyFrom(EncounterText other)
     {
@@ -30,29 +31,29 @@ public class EncounterText
 
     public virtual void Read(IniFileReader ini, uint firstValue)
     {
-        StringId = (uint)ini.GetValueInt(firstValue++);
+        StringId = (StringId)ini.GetValueInt(firstValue++);
 
-        int parameter = 0;
+        EncounterTextParameter parameter = EncounterTextParameter.None;
         while (!ini.IsValueEmpty(firstValue))
         {
-            NamedValue.Find(EncounterTextParameter.Names, 15, ini.GetValueString(firstValue++), ref parameter);
+            Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetValueString(firstValue++), ref parameter);
             Parameters.Add(parameter);
         }
     }
 
-    public virtual FormattedText? GetText(IEncounterTextParameters? textParameters)
+    public virtual FormattedText GetText(IEncounterTextParameters textParameters)
     {
         return GetTextOwn(textParameters);
     }
 
-    protected FormattedText? GetTextOwn(IEncounterTextParameters? textParameters)
+    protected FormattedText GetTextOwn(IEncounterTextParameters textParameters)
     {
-        if (Text.StringId == 0)
+        if (Text.StringId == StringId.None)
         {
             Text.BeginMadLib(StringId);
-            foreach (int parameter in this.Parameters)
+            foreach (EncounterTextParameter parameter in this.Parameters)
             {
-                textParameters!.AppendParameter(parameter, Text);
+                textParameters.AppendParameter(parameter, Text);
             }
         }
         return Text;
@@ -60,6 +61,6 @@ public class EncounterText
 
     public virtual bool IsEmpty()
     {
-        return StringId == 0;
+        return StringId == StringId.None;
     }
 }

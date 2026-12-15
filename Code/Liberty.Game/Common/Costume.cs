@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public struct Costume
@@ -8,6 +10,22 @@ public struct Costume
         Body = 0;
         LeftHand = 0;
         RightHand = 0;
+    }
+
+    [UnscopedRef]
+    public ref uint Part(CostumePart part)
+    {
+        switch (part)
+        {
+            case CostumePart.Body:
+                return ref Body;
+            case CostumePart.Head:
+                return ref Head;
+            case CostumePart.LeftHand:
+                return ref LeftHand;
+            default:
+                return ref RightHand;
+        }
     }
 
     public const int MaxAccessories = 8;

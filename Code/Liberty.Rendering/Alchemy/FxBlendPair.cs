@@ -1,12 +1,14 @@
+using Liberty.Graphics;
+
 namespace Liberty.Rendering.Alchemy;
 
 public struct FxBlendPair
 {
-    public uint Source;
+    public BlendFactor Source;
 
-    public uint Destination;
+    public BlendFactor Destination;
 
-    public FxBlendPair(uint source, uint destination)
+    public FxBlendPair(BlendFactor source, BlendFactor destination)
     {
         Source = source;
         Destination = destination;

@@ -1,17 +1,23 @@
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class FxPerpAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(0xCCCCCC), AlphaBlend, 0)
+internal sealed class FxPerpAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(DefaultColor), AlphaBlend)
 {
+    public bool ViewingAngleFade;
+
     public readonly FxRampSingleRamp Size = FxRampSingleRamp.Constant(1.0f);
 
-    protected override FxAppearanceFlags FlagOf(uint key) => key switch
+    public override void SetBool(FxPropertyKey key, bool value)
     {
-        FxPropertyKeys.RectAppearanceViewingAngleFade => FxAppearanceFlags.ViewingAngleFade,
-        FxPropertyKeys.BasicAppearanceUseCommonTextureFrame => FxAppearanceFlags.UseCommonTextureFrame,
-        FxPropertyKeys.BasicAppearanceFlipTextureU => FxAppearanceFlags.FlipTextureU,
-        FxPropertyKeys.BasicAppearanceFlipTextureV => FxAppearanceFlags.FlipTextureV,
-        _ => 0,
-    };
+        switch (key)
+        {
+            case FxPropertyKey.RectAppearanceViewingAngleFade:
+                ViewingAngleFade = value;
+                break;
+            default:
+                base.SetBool(key, value);
+                break;
+        }
+    }
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key == FxPropertyKeys.BasicAppearanceSize ? Size : base.GetRampSingleRamp(key);
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key == FxPropertyKey.BasicAppearanceSize ? Size : base.GetRampSingleRamp(key);
 }

@@ -2,24 +2,15 @@ namespace Liberty.Game.Common.Ai;
 
 public class AfterburnerIdea : BaseIdea
 {
-    public AfterburnerIdea()
+    public AfterburnerIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public override IdeaStatus Update(float deltaTime)
     {
-        return base.Initialize(ship, pilotState, manager);
-    }
-
-    public override int Update(float deltaTime)
-    {
-        if (Owner == null)
-        {
-            return 3;
-        }
         Pilot.Thrust.EngageAfterburner(true);
-        Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
-        return 0;
+        Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
+        return IdeaStatus.Running;
     }
 
     public override void Stop()

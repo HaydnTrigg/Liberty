@@ -5,17 +5,17 @@ public class EncounterTimedObjective : EncounterObjective
     public EncounterTimedObjective()
     {
         Seconds = 0;
-        ObjectiveState = 218;
+        ObjectiveState = new() { Kind = Server.ObjectiveKind.Step, Queued = true, QueueAgain = true, QueueReset = true };
     }
 
-    public override int GetKind()
+    public override EncounterObjectiveClass GetKind()
     {
-        return 4;
+        return EncounterObjectiveClass.Timed;
     }
 
     public int Seconds;
 
-    public virtual void SetTarget(int seconds, uint system, int idsName, Vector position)
+    public virtual void SetTarget(int seconds, SystemId system, StringId idsName, Vector position)
     {
         Text.Clear();
         if (!IsNearOrigin(position))
@@ -35,14 +35,14 @@ public class EncounterTimedObjective : EncounterObjective
         return true;
     }
 
-    public override FormattedText? GetText(IEncounterTextParameters? textParameters)
+    public override FormattedText GetText(IEncounterTextParameters textParameters)
     {
-        if (Text.StringId == 0)
+        if (Text.StringId == StringId.None)
         {
             Text.BeginMadLib(StringId);
-            foreach (int parameter in this.Parameters)
+            foreach (EncounterTextParameter parameter in this.Parameters)
             {
-                textParameters!.AppendParameter(parameter, Text);
+                textParameters.AppendParameter(parameter, Text);
             }
             if (!IsNearOrigin(Marker.Position))
             {

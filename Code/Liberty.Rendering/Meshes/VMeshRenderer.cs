@@ -42,11 +42,11 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
     {
         VMeshPart part = (VMeshPart)archetype;
         part.InstanceCount++;
-        Engine.GetBoundingSphere(instance, EngineFlags.DontRecurse, out float radius, out _);
+        Engine.GetBoundingSphere(instance, out float radius, out _, recurse: false);
         if (radius <= 0.0f)
         {
             radius = part.MeshReference.Radius;
-            Engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, part.MeshReference.Center);
+            Engine.SetBoundingSphere(instance, radius, part.MeshReference.Center, recurse: false);
         }
         return true;
     }
@@ -79,22 +79,10 @@ public sealed class VMeshRenderer(IEngineServices engine, RenderPipeline pipelin
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderOptions options, Transform? modifier, IMaterial? material)
     {
-        MaterialRenderFlags renderFlags = MaterialRenderFlags.None;
-        if ((flags & RenderFlags.DontSort) == 0)
-        {
-            renderFlags = MaterialRenderFlags.Sorted;
-        }
-        if ((flags & RenderFlags.DontClip) != 0)
-        {
-            renderFlags |= MaterialRenderFlags.DontClip;
-        }
-        if ((flags & RenderFlags.NoVertexBuffer) != 0)
-        {
-            renderFlags |= MaterialRenderFlags.NoVertexBuffer;
-        }
-        _current?.Render(camera, instance, renderFlags, modifier, material);
+        DrawOptions drawOptions = new() { Sorted = true, NoVertexBuffer = options.NoVertexBuffer };
+        _current?.Render(camera, instance, drawOptions, modifier, material);
     }
 
     public bool SetInstanceArchetype(nint instance, object archetype)

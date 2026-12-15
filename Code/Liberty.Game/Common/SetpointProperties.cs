@@ -10,7 +10,7 @@ public class SetpointProperties
 
     public bool Special;
 
-    public int Occupancy;
+    public Occupancy Occupancy;
 
     public string Role = "";
 
@@ -18,7 +18,7 @@ public class SetpointProperties
 
     public string Segment = "";
 
-    public int Posture;
+    public Posture Posture;
 
     public SetpointProperties()
     {
@@ -29,21 +29,21 @@ public class SetpointProperties
     {
         Valid = false;
         Special = false;
-        Occupancy = -1;
+        Occupancy = Occupancy.None;
         Role = "";
         Zone = -1;
         Segment = "";
-        Posture = -1;
+        Posture = Posture.None;
     }
 
-    public void SetSegment(string? text)
+    public void SetSegment(string text)
     {
-        Segment = (text!.Length > 15 ? text[..15] : text).ToUpperInvariant();
+        Segment = (text.Length > 15 ? text[..15] : text).ToUpperInvariant();
     }
 
-    public void ExtractFromName(string? name)
+    public void ExtractFromName(string name)
     {
-        string[] parts = name!.ToLowerInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = name.ToLowerInvariant().Split('/', StringSplitOptions.RemoveEmptyEntries);
         string? Part(int index) => index < parts.Length ? parts[index] : null;
         string? prefix = Part(0);
         string? occupancyPart = Part(1);
@@ -70,16 +70,16 @@ public class SetpointProperties
         switch (occupancyPart)
         {
             case "pc":
-                Occupancy = 1;
+                Occupancy = Occupancy.Player;
                 break;
             case "npc":
-                Occupancy = 0;
+                Occupancy = Occupancy.Npc;
                 break;
             case "none":
-                Occupancy = -1;
+                Occupancy = Occupancy.None;
                 break;
             case "rpc":
-                Occupancy = 2;
+                Occupancy = Occupancy.OtherPlayer;
                 break;
             default:
                 GameLog.Error($"setpoint character type {occupancyPart} (of {name}) is not pc, npc, none, or rpc");
@@ -97,23 +97,25 @@ public class SetpointProperties
         switch (posturePart)
         {
             case "stand":
-                Posture = 0;
+                Posture = Posture.Stand;
                 break;
             case "sitlow":
-                Posture = 1;
+                Posture = Posture.SitLow;
                 break;
             case "sithigh":
-                Posture = 2;
+                Posture = Posture.SitHigh;
                 break;
             default:
                 if (!Special)
                 {
                     GameLog.Error($"invalid posture {posturePart} in setpoint marker {name} - if this is a special relocation marker, mark it with Zs");
                 }
-                Posture = 3;
+                Posture = Posture.Special;
                 break;
         }
     }
+
+    public string RequiredCombinedName => CombineToName() ?? throw new InvalidOperationException("The properties are not those of a setpoint name.");
 
     public string? CombineToName()
     {
@@ -126,13 +128,13 @@ public class SetpointProperties
 
         switch (Occupancy)
         {
-            case 1:
+            case Occupancy.Player:
                 name.Append("pc/");
                 break;
-            case 2:
+            case Occupancy.OtherPlayer:
                 name.Append("rpc/");
                 break;
-            case 0:
+            case Occupancy.Npc:
                 name.Append("npc/");
                 break;
             default:
@@ -146,16 +148,16 @@ public class SetpointProperties
 
         switch (Posture)
         {
-            case 0:
+            case Posture.Stand:
                 name.Append("stand");
                 break;
-            case 1:
+            case Posture.SitLow:
                 name.Append("sitlow");
                 break;
-            case 2:
+            case Posture.SitHigh:
                 name.Append("sithigh");
                 break;
-            case 3:
+            case Posture.Special:
                 name.Append("special");
                 break;
             default:

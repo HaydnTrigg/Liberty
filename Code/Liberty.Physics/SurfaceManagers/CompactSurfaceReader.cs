@@ -45,12 +45,11 @@ internal sealed class CompactSurfaceReader
 
 	private CompactSurface ReadSurface()
 	{
-		CompactSurface surface = new CompactSurface();
+		CompactSurface surface = new CompactSurface(ReadNode(ReadInt(32)));
 		surface.MassCenter = ReadPoint3(0);
 		surface.RotationInertia = ReadPoint3(12);
 		surface.UpperLimitRadius = ReadFloat(24);
 		surface.MaxFactorSurfaceDeviation = ReadUint(28) & 0xff;
-		surface.SetCompactLedgeTreeRoot(ReadNode(ReadInt(32)));
 
 		FloatPoint[] points = ReadPoints(out int firstPointOffset);
 		foreach ((CompactLedgeTreeNode node, int ledgeOffset) in _nodeLedges)
@@ -143,7 +142,7 @@ internal sealed class CompactSurfaceReader
 
 	private CompactLedge ReadLedge(int offset, FloatPoint[] points, int firstPointOffset)
 	{
-		if (_ledges.TryGetValue(offset, out CompactLedge knownLedge))
+		if (_ledges.TryGetValue(offset, out CompactLedge? knownLedge))
 		{
 			return knownLedge;
 		}
@@ -166,7 +165,7 @@ internal sealed class CompactSurfaceReader
 
 		for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
 		{
-			CompactTriangle triangle = ledge.GetTriangle(triangleIndex);
+			CompactTriangle? triangle = ledge.GetTriangle(triangleIndex);
 			uint triangleBits = ReadUint(offset + LedgeSize + triangleIndex * TriangleSize);
 			if ((triangleBits & 0xfff) != triangleIndex)
 			{

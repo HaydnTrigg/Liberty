@@ -5,12 +5,12 @@ public static class ExplosiveImpulses
     public static void Compute(int instance, ref Vector away, ref Vector axis, ref Vector point)
     {
         int parent = EngineHost.Engine.GetInstanceParent(instance);
-        global::Liberty.Engine.Scene.JointInfo? joint = EngineHost.Engine.GetJointInfo(instance);
-        if (joint.Value.Type > global::Liberty.Engine.Scene.JointType.Fixed && joint.Value.Type <= global::Liberty.Engine.Scene.JointType.Spherical)
+        global::Liberty.Engine.Scene.JointInfo joint = Hierarchy.RequireJoint(instance);
+        if (joint.Type > global::Liberty.Engine.Scene.JointType.Fixed && joint.Type <= global::Liberty.Engine.Scene.JointType.Spherical)
         {
-            point = EngineHost.Engine.GetOrientation(instance) * joint.Value.ChildPoint;
+            point = EngineHost.Engine.GetOrientation(instance) * joint.ChildPoint;
             point = EngineHost.Engine.GetPosition(instance) + point;
-            axis = EngineHost.Engine.GetOrientation(parent) * joint.Value.ParentPoint;
+            axis = EngineHost.Engine.GetOrientation(parent) * joint.ParentPoint;
             float length = axis.Magnitude();
             if (length != 0.0f)
             {
@@ -26,7 +26,7 @@ public static class ExplosiveImpulses
         else
         {
             point = EngineHost.Engine.GetPosition(instance);
-            axis = EngineHost.Engine.GetOrientation(parent) * joint.Value.ChildPoint;
+            axis = EngineHost.Engine.GetOrientation(parent) * joint.ChildPoint;
             float length = axis.Magnitude();
             if (length != 0.0f)
             {

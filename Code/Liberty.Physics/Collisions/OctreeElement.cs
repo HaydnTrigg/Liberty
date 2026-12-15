@@ -5,9 +5,9 @@ namespace Liberty.Physics.Collisions;
 
 internal class OctreeElement : HullListener
 {
-	public OctreeNode Node;
+	public OctreeNode? Node;
 
-	public HullManager HullManager;
+	public HullManager? HullManager;
 
 	public FloatPoint Center;
 

@@ -8,8 +8,8 @@ public class MeshBuffers
 
     public void Delete() => Destruct();
 
-    public FieldVertex[]? Vertices;
+    public FieldVertex[] Vertices = [];
     public uint VertexCount = 0;
-    public ushort[]? Indices;
+    public ushort[] Indices = [];
     public uint IndexCount = 0;
 }

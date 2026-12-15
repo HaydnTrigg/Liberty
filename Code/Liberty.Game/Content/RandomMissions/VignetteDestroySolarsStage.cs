@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Content.Encounters;
@@ -96,26 +97,26 @@ public class VignetteDestroySolarsStage : VignetteStage
         return node.Nickname.Id == VignetteStage.s_branchNodeId;
     }
 
-    public override VignetteStage? Next()
+    public override VignetteStage Next()
     {
         if (Cavalry)
         {
             return new VignetteCavalryStage();
         }
-        return null;
+        throw new InvalidOperationException("No stage follows.");
     }
 
     public override bool Create(VignetteParameters parameters, CountedReference<EncounterDescription> description)
     {
-        CountedReference<BattleEncounterDescription> battle = new(new BattleEncounterDescription(1));
-        ((IReferenceCounted)battle.Object!).Release();
-        battle.Object.Spawner.Active = true;
-        battle.Object.MissionType = 1;
+        CountedReference<BattleEncounterDescription> battle = new(new BattleEncounterDescription(EncounterKind.DestroySolars));
+        ((IReferenceCounted)battle.Required).Release();
+        battle.Required.Spawner.Active = true;
+        battle.Required.MissionType = MissionKind.DestroyInstallation;
 
-        bool succeeded = CreateSolars(parameters, battle.Object.MainSolars);
+        bool succeeded = CreateSolars(parameters, battle.Required.MainSolars);
 
         Vector position = parameters.Position;
-        BattleShipSpawner spawner = battle.Object.MainBattle;
+        BattleShipSpawner spawner = battle.Required.MainBattle;
         spawner.Position = position;
 
         float waves = ((HostileShipsAtInstallation ? 1 : 0) + (HostileShipsAfter30S ? 1 : 0)) + (HostileWaves ? 1 : 0) * 0.5f;
@@ -196,14 +197,14 @@ public class VignetteDestroySolarsStage : VignetteStage
         spawner.Position = parameters.Position;
         spawner.Active = true;
 
-        VectorSet<uint> kinds = new();
+        VectorSet<SolarKind> kinds = new();
         if (BigSolar)
         {
-            kinds.AddUnique(0);
+            kinds.AddUnique(SolarKind.Big);
         }
         if (DefensiveSolars)
         {
-            kinds.AddUnique(1);
+            kinds.AddUnique(SolarKind.Defensive);
         }
 
         SolarFormation? formation = VignetteTables.PickSolarFormation(kinds);
@@ -215,13 +216,13 @@ public class VignetteDestroySolarsStage : VignetteStage
         ZoneProperties zone = ZoneProperties.None;
         StarSystems.GetNestedProperties(parameters.System, parameters.Position, ref zone);
 
-        List<(KillableSolar? solar, float weight)> solars = new();
-        foreach (uint kind in kinds)
+        List<(KillableSolar solar, float weight)> solars = new();
+        foreach (SolarKind kind in kinds)
         {
             float difficulty = parameters.Difficulty;
             switch (kind)
             {
-                case 0:
+                case SolarKind.Big:
                     if (HostileShipsAtInstallation)
                     {
                         difficulty *= 0.4f;
@@ -231,7 +232,7 @@ public class VignetteDestroySolarsStage : VignetteStage
                         difficulty *= 0.6f;
                     }
                     break;
-                case 1:
+                case SolarKind.Defensive:
                     if (HostileShipsAtInstallation)
                     {
                         difficulty *= 0.4f;
@@ -243,7 +244,7 @@ public class VignetteDestroySolarsStage : VignetteStage
                     break;
             }
 
-            KillableSolar? solar = KillableSolar.Pick(parameters.EnemyGroup, (int)kind, zone, difficulty);
+            KillableSolar? solar = KillableSolar.Pick(parameters.EnemyGroup, kind, zone, difficulty);
             if (solar == null)
             {
                 return false;

@@ -102,7 +102,7 @@ internal sealed class CameraEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
         CameraControl = Query<ICameraControl>(component);

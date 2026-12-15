@@ -6,7 +6,7 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public class DockGuideBehavior : GotoGuideBehavior
 {
-    public void SetDockState(int state)
+    public void SetDockState(GuideState state)
     {
         if (this.State != state)
         {
@@ -16,7 +16,7 @@ public class DockGuideBehavior : GotoGuideBehavior
         }
     }
 
-    public uint DockTarget;
+    public ObjectId DockTarget;
     public bool DockStateChanged;
     public bool DockingStarted;
 
@@ -25,7 +25,7 @@ public class DockGuideBehavior : GotoGuideBehavior
         return new DockGuideBehavior(this);
     }
 
-    public DockGuideBehavior(DockGuideDefinition? definition) : base(definition)
+    public DockGuideBehavior(DockGuideDefinition definition) : base(definition)
     {
         DockTarget = definition.DockTarget;
         DockStateChanged = false;
@@ -69,91 +69,88 @@ public class DockGuideBehavior : GotoGuideBehavior
         SpaceObjects.GetLocation(DockTarget, ref Destination, ref orientation);
     }
 
-    public override void HandleEvent(int @event, object? data)
+    public override void HandleEvent(ControllerMessage message)
     {
-        switch (@event)
+        switch (message)
         {
-            case (int)ControllerMessage.Heartbeat:
+            case HeartbeatMessage:
                 switch (State)
                 {
-                    case 13:
+                    case GuideState.Docked:
                         Done = true;
                         break;
 
-                    case 10:
+                    case GuideState.AtDestination:
                         DockingStarted = true;
                         Done = false;
-                        SetDockState(12);
+                        SetDockState(GuideState.Docking);
                         break;
 
                     default:
                         if (!DockingStarted)
                         {
-                            base.HandleEvent(@event, data);
+                            base.HandleEvent(message);
                         }
                         break;
                 }
                 break;
 
-            case (int)ControllerMessage.Docked:
-                if (State != 12)
+            case DockedMessage dock:
+                if (State != GuideState.Docking)
                 {
                     if (!DockingStarted)
                     {
-                        base.HandleEvent(@event, data);
+                        base.HandleEvent(message);
                     }
                 }
                 else
                 {
-                    DockedMessage dock = (DockedMessage)data;
                     ObjectType type = ObjectType.None;
-                    if (dock.Ship == Owner.GetId() && SpaceObjects.GetType(DockTarget, ref type))
+                    if (dock.Ship == RequiredOwner.GetId() && SpaceObjects.GetType(DockTarget, ref type))
                     {
-                        uint @base = 0;
+                        BaseId @base = BaseId.None;
                         SpaceObjects.GetDockingTarget(DockTarget, ref @base);
-                        if (((type & ObjectType.Station) != 0 && !NicknameId.IsNull(dock.Target) && @base == dock.Target) ||
-                            ((type & ObjectType.DockingRing) != 0 && DockTarget == dock.Host))
+                        if ((type == ObjectType.Station && dock.Target.IsValid && @base == dock.Target) ||
+                            (type == ObjectType.DockingRing && DockTarget == dock.Host))
                         {
-                            SetDockState(13);
+                            SetDockState(GuideState.Docked);
                         }
                     }
                 }
                 break;
 
-            case (int)ControllerMessage.JumpOut:
-                if (State != 12)
+            case JumpOutMessage jump:
+                if (State != GuideState.Docking)
                 {
                     if (!DockingStarted)
                     {
-                        base.HandleEvent(@event, data);
+                        base.HandleEvent(message);
                     }
                 }
                 else
                 {
-                    JumpOutMessage jump = (JumpOutMessage)data;
                     ObjectType type = ObjectType.None;
-                    if (jump.Ship == Owner.GetId() && SpaceObjects.GetType(DockTarget, ref type) &&
-                        (type & ObjectType.Gates) != 0 && DockTarget == jump.Gate)
+                    if (jump.Ship == RequiredOwner.GetId() && SpaceObjects.GetType(DockTarget, ref type) &&
+                        type.IsGate && DockTarget == jump.Gate)
                     {
-                        SetDockState(13);
+                        SetDockState(GuideState.Docked);
                     }
                 }
                 break;
 
-            case (int)ControllerMessage.TradelaneEnter:
-                if (State != 12)
+            case TradelaneEnterMessage lane:
+                if (State != GuideState.Docking)
                 {
                     if (!DockingStarted)
                     {
-                        base.HandleEvent(@event, data);
+                        base.HandleEvent(message);
                     }
                 }
                 else
                 {
-                    TradelaneMessage lane = (TradelaneMessage)data;
-                    if (lane.Ship == Owner.GetId() && lane.FirstRing == DockTarget)
+                    if (lane.Ship == RequiredOwner.GetId() && lane.FirstRing == DockTarget)
                     {
-                        SetDockState(13);
+                        SetDockState(GuideState.Docked);
                     }
                 }
                 break;
@@ -161,7 +158,7 @@ public class DockGuideBehavior : GotoGuideBehavior
             default:
                 if (!DockingStarted)
                 {
-                    base.HandleEvent(@event, data);
+                    base.HandleEvent(message);
                 }
                 break;
         }
@@ -179,16 +176,16 @@ public class DockGuideBehavior : GotoGuideBehavior
             base.Apply();
         }
 
-        if (DockStateChanged && !Owner.InTradeLane())
+        if (DockStateChanged && !RequiredOwner.InTradeLane())
         {
-            if (State == 12)
+            if (State == GuideState.Docking)
             {
                 DirectiveList directives = new();
-                NpcDockDirective? dock = (NpcDockDirective?)NpcDirective.Create(NpcDirectiveType.Dock);
-                dock.SetTarget(DockTarget, ObjectIds.All);
+                NpcDockDirective dock = (NpcDockDirective)NpcDirective.Require(NpcDirectiveType.Dock);
+                dock.SetTarget(DockTarget, ObjectId.None);
                 Directive = dock;
                 directives.Add(Directive);
-                Owner.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+                RequiredOwner.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
             }
             DockStateChanged = false;
         }

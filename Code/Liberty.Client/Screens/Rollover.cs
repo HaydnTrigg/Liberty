@@ -12,7 +12,7 @@ public class Rollover : TextWindow
     }
 
     public ToolTipInfo ShownTip = new();
-    public SortedDictionary<uint, uint> RolloverTable = [];
+    public SortedDictionary<StringId, StringId> RolloverTable = [];
     public float ShowTimeLeft;
     public Vector Position;
     public bool WasShown;
@@ -52,12 +52,12 @@ public class Rollover : TextWindow
         Text.SetWrap(true);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         Visible = false;
-        Layer = 7;
-        Size = TextSize;
+        Layer = NeuroNet.TopLayer;
+        Size = PopupTextSize;
         BackColor = s_backColor;
         Color = s_textColor;
         PlaceAtTop(this);
@@ -118,7 +118,7 @@ public class Rollover : TextWindow
         }
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         if (command == WindowCommand.Hide)
         {
@@ -135,9 +135,9 @@ public class Rollover : TextWindow
             return;
         }
 
-        OpenGl.DepthMask(0);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.CullFace);
+        OpenGl.DepthMask(false);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.CullFace);
 
         Text.SetSize(TextWidth, Transform.Translation.Z);
         TextSize textSize = Text.GetSize();
@@ -153,12 +153,12 @@ public class Rollover : TextWindow
         box.Y = screenPosition.Y;
         box.Width = (float)textSize.Width;
         box.Height = (float)textSize.Height;
-        box.HorizontalAlign = TextBox.AlignNear;
-        box.VerticalAlign = TextBox.AlignNear;
+        box.HorizontalAlign = TextAlignment.Near;
+        box.VerticalAlign = TextAlignment.Near;
         box.Draw(Text, 0.0f, 0.0f);
 
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
     }
 
     public void Load()
@@ -182,8 +182,8 @@ public class Rollover : TextWindow
             {
                 if (ini.IsValue("map"))
                 {
-                    uint tipIds = (uint)FloatToInt(ini.GetValueFloat(0));
-                    uint rolloverIds = (uint)FloatToInt(ini.GetValueFloat(1));
+                    StringId tipIds = (StringId)FloatToInt(ini.GetValueFloat(0));
+                    StringId rolloverIds = (StringId)FloatToInt(ini.GetValueFloat(1));
                     RolloverTable.TryAdd(tipIds, rolloverIds);
                 }
             }
@@ -205,7 +205,7 @@ public class Rollover : TextWindow
             return;
         }
 
-        if (!RolloverTable.TryGetValue(tip.TextId, out uint rolloverIds))
+        if (!RolloverTable.TryGetValue(tip.TextId, out StringId rolloverIds))
         {
             return;
         }
@@ -226,7 +226,7 @@ public class Rollover : TextWindow
         ShownTip.Id = rollover.Id;
         Visible = true;
         ShownTip.TextId = rollover.TextId;
-        if (rollover.TextId != 0)
+        if (rollover.TextId != StringId.None)
         {
             string loaded = "";
             ResourceStrings.Load(rollover.TextId, ref loaded, NeuroNet.BufferSize);
@@ -260,7 +260,7 @@ public class Rollover : TextWindow
         Visible = true;
         ShownTip.Id = tip.Id;
         ShownTip.TextId = tip.TextId;
-        if (ShownTip.TextId != 0)
+        if (ShownTip.TextId != StringId.None)
         {
             string loaded = "";
             ResourceStrings.Load(ShownTip.TextId, ref loaded, NeuroNet.BufferSize);
@@ -294,7 +294,7 @@ public class Rollover : TextWindow
         Visible = true;
         ShownTip.Id = tip.Id;
         ShownTip.TextId = tip.TextId;
-        if (ShownTip.TextId != 0)
+        if (ShownTip.TextId != StringId.None)
         {
             string loaded = "";
             ResourceStrings.Load(ShownTip.TextId, ref loaded, NeuroNet.BufferSize);
@@ -309,7 +309,7 @@ public class Rollover : TextWindow
         KnowledgeMap.Learn(tip.TextId);
     }
 
-    public static void ShowAt(uint ids, float time, float positionX)
+    public static void ShowAt(StringId ids, float time, float positionX)
     {
         if (Rollover.Window != null)
         {
@@ -346,9 +346,9 @@ public class Rollover : TextWindow
         {
             return;
         }
-        foreach ((uint tipIds, uint rolloverIds) in Rollover.Window.RolloverTable)
+        foreach ((StringId tipIds, StringId rolloverIds) in Rollover.Window.RolloverTable)
         {
-            census.Integer($"rollover {tipIds}", rolloverIds);
+            census.Integer($"rollover {tipIds:d}", rolloverIds);
         }
         census.Integer("rollover.count", Rollover.Window.RolloverTable.Count);
     }
@@ -377,7 +377,7 @@ public class Rollover : TextWindow
         }
     }
 
-    public static void Show(uint ids, float time)
+    public static void Show(StringId ids, float time)
     {
         if (Rollover.Window != null)
         {
@@ -398,7 +398,6 @@ public class Rollover : TextWindow
 
     internal static readonly Rgba s_backColor = new(0x43, 0x43, 0x43, 0xFF);
     internal static readonly Rgba s_textColor = new(0x87, 0xC3, 0xE0, 0xFF);
-    internal const float TextSize = 0.0011f;
     internal const float TextWidth = 0.29f;
     internal const float TopY = 0.385f;
     internal const float HoverTimeToShow = 0.25f;
@@ -406,23 +405,23 @@ public class Rollover : TextWindow
     internal const float IntroX = 0.2f;
     internal static global::Liberty.Platform.Interop.Point s_lastMousePosition = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
 
-    internal static void PlaceAtTop(Rollover? window)
+    internal static void PlaceAtTop(Rollover window)
     {
-        float positionX = ClientMain.InIntro() ? IntroX : window!.PositionX;
+        float positionX = ClientMain.InIntro() ? IntroX : window.PositionX;
         window.Position = new Vector(positionX, TopY, -1.0f);
     }
 
-    internal static bool CanShow(Rollover? window, ToolTipInfo tip)
+    internal static bool CanShow(Rollover window, ToolTipInfo tip)
     {
-        if (tip.TextId == 0)
+        if (tip.TextId == StringId.None)
         {
             return false;
         }
         if (!Mouse.IsEnabled())
         {
-            window!.Visible = false;
+            window.Visible = false;
             return false;
         }
-        return PerformanceOptions.FindCallback("enable_rollover")!.Applied >= 0.999;
+        return PerformanceOptions.RequireCallback("enable_rollover").Applied >= 0.999;
     }
 }

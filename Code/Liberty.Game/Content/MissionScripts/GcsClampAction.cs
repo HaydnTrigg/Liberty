@@ -6,7 +6,7 @@ public class GcsClampAction : TriggerAction
 {
     public bool Clamp;
 
-    public GcsClampAction(MissionBase? mission) : base(mission)
+    public GcsClampAction(MissionBase mission) : base(mission)
     {
         Clamp = false;
     }

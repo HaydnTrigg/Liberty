@@ -2,91 +2,80 @@ namespace Liberty.Game.Common.Ai;
 
 public class FleeBehavior : Behavior
 {
-    public override bool Initialize(SpaceObject? owner, BehaviorManager? manager, PilotState? state)
-    {
-        return base.Initialize(owner, manager, state);
-    }
-
     public bool Started;
-    public int Reason;
-    public int DestinationType;
+    public ShipAi.IContentCallback.FleeReason Reason;
+    public FleeDestinationType DestinationType;
     public bool FleeingWithLeader;
-    public GotoBehavior? Goto;
-    public DockBehavior? Dock;
-    public Behavior? Formation;
+    public Behavior Formation => Manager[BehaviorType.Formation];
     public bool ResumeSavedDirective;
     public ShipAi.GotoDirective SavedGoto = new();
     public ShipAi.DockDirective SavedDock = new();
 
-    public FleeBehavior() : base()
+    public FleeBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         Started = false;
         FleeingWithLeader = false;
-        DestinationType = 0;
-        Reason = 4;
+        DestinationType = FleeDestinationType.None;
+        Reason = ShipAi.IContentCallback.FleeReason.Other;
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
         FleeingWithLeader = false;
-        int status = 2;
+        EvaluateResult status = EvaluateResult.Refused;
         if (Pilot.Personality.Job.FleeWhenLeaderFleesStyle)
         {
             SpaceObject? leader = Pilot.Formation.GetFormationLeader();
-            if (leader != null && BehaviorManager.GetOrCreate(leader).CurrentBehavior == 4)
+            if (leader != null && BehaviorManager.Require(leader).CurrentBehavior == BehaviorType.Flee)
             {
                 FleeingWithLeader = true;
                 Started = true;
-                Reason = 1;
+                Reason = ShipAi.IContentCallback.FleeReason.LeaderFled;
             }
         }
         if (Started)
         {
-            return 0;
+            return EvaluateResult.Required;
         }
-
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Dock = (DockBehavior?)Manager.Behaviors[7];
-        Formation = Manager.Behaviors[10];
 
         float shield = 0.0f;
         float maxShield = 0.0f;
-        Pilot.Ship.Get().GetShieldStatus(ref shield, ref maxShield);
+        Pilot.RequiredShip.GetShieldStatus(ref shield, ref maxShield);
         bool flee = (Pilot.OwnShip.GetHitPoints() + shield) / (Pilot.OwnShip.GetMaxHitPoints() + maxShield) <
             Pilot.Personality.Job.FleeWhenHullDamagedPercent;
         if (flee)
         {
-            Reason = 2;
+            Reason = ShipAi.IContentCallback.FleeReason.Damaged;
         }
         if (Pilot.Targets.Threat > Pilot.Personality.GetToughnessRatio(Pilot.Personality.Job.FleeSceneThreatStyle))
         {
             flee = true;
-            Reason = 0;
+            Reason = ShipAi.IContentCallback.FleeReason.SceneTooTough;
         }
         if (Pilot.Personality.Job.FleeNoWeaponsStyle && !Pilot.Weapons.HasWeapons())
         {
             flee = true;
-            Reason = 3;
+            Reason = ShipAi.IContentCallback.FleeReason.NoWeapons;
         }
         if (flee)
         {
-            status = 0;
+            status = EvaluateResult.Required;
         }
         return status;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (!Started)
         {
             Started = true;
             float range = 500.0f;
-            int destinationType = 0;
-            uint destinationObject = 0;
+            FleeDestinationType destinationType = FleeDestinationType.None;
+            ObjectId destinationObject = ObjectId.None;
             Vector destinationPosition = default;
             if (!Manager.RequestFleeDestination(Reason, ref destinationType, ref destinationPosition, ref destinationObject, ref range))
             {
-                destinationType = 3;
+                destinationType = FleeDestinationType.Position;
                 ref readonly Vector center = ref Pilot.OwnShip.GetCenter();
                 destinationPosition = new Vector(center.X + 10000.0f, center.Y, center.Z);
                 range = 500.0f;
@@ -94,44 +83,44 @@ public class FleeBehavior : Behavior
             DestinationType = destinationType;
             switch (destinationType)
             {
-                case 1:
-                case 3:
+                case FleeDestinationType.Object:
+                case FleeDestinationType.Position:
                 {
                     ShipAi.GotoDirective directive = new ShipAi.GotoDirective();
-                    if (destinationType == 3)
+                    if (destinationType == FleeDestinationType.Position)
                     {
-                        directive.GotoType = 1;
+                        directive.GotoType = GotoType.Position;
                         directive.Position = destinationPosition;
                     }
                     else
                     {
-                        directive.GotoType = 0;
+                        directive.GotoType = GotoType.Object;
                         directive.Target = destinationObject;
                     }
                     directive.Range = range;
                     ResumeSavedDirective = false;
-                    DirectiveInfo? current = Manager.GetCurrentDirective();
-                    if (current != null && current.Behavior == BehaviorTypes.Goto && Goto.GetDirective(SavedGoto))
+                    DirectiveInfo current = Manager.GetCurrentDirective();
+                    if (current.Behavior == BehaviorType.Goto && Manager.Goto.GetDirective(SavedGoto))
                     {
                         ResumeSavedDirective = true;
                     }
-                    Goto.SetDirective(directive);
-                    Goto.Activate();
+                    Manager.Goto.SetDirective(directive);
+                    Manager.Goto.Activate();
                     break;
                 }
 
-                case 2:
+                case FleeDestinationType.Dock:
                 {
                     ShipAi.DockDirective directive = new ShipAi.DockDirective();
                     directive.Target = destinationObject;
                     ResumeSavedDirective = false;
-                    DirectiveInfo? current = Manager.GetCurrentDirective();
-                    if (current != null && current.Behavior == BehaviorTypes.Dock && Dock.GetDirective(SavedDock))
+                    DirectiveInfo current = Manager.GetCurrentDirective();
+                    if (current.Behavior == BehaviorType.Dock && Manager.Dock.GetDirective(SavedDock))
                     {
                         ResumeSavedDirective = true;
                     }
-                    Dock.SetDirective(directive);
-                    Dock.Activate();
+                    Manager.Dock.SetDirective(directive);
+                    Manager.Dock.Activate();
                     break;
                 }
 
@@ -149,61 +138,55 @@ public class FleeBehavior : Behavior
         }
         else
         {
-            int result;
+            BehaviorStatus result;
             switch (DestinationType)
             {
-                case 1:
-                case 3:
-                    Goto.SetDeltaTime(DeltaTime);
-                    result = Goto.Update();
+                case FleeDestinationType.Object:
+                case FleeDestinationType.Position:
+                    Manager.Goto.SetDeltaTime(DeltaTime);
+                    result = Manager.Goto.Update();
                     break;
 
-                case 2:
-                    Dock.SetDeltaTime(DeltaTime);
-                    result = Dock.Update();
+                case FleeDestinationType.Dock:
+                    Manager.Dock.SetDeltaTime(DeltaTime);
+                    result = Manager.Dock.Update();
                     break;
 
                 default:
-                    result = 2;
+                    result = BehaviorStatus.Finished;
                     break;
             }
-            if (result == 2 || result == 3)
+            if (result == BehaviorStatus.Finished || result == BehaviorStatus.Failed)
             {
                 Started = false;
-                Manager.SetBehaviorResult(4);
-                return Result = 2;
+                Manager.SetBehaviorResult(BehaviorType.Flee);
+                return Result = BehaviorStatus.Finished;
             }
         }
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
     public override void Activate()
     {
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Dock = (DockBehavior?)Manager.Behaviors[7];
-        Formation = Manager.Behaviors[10];
         if (Started)
         {
             if (FleeingWithLeader)
             {
                 Formation.Activate();
             }
-            else if (DestinationType == 1 || DestinationType == 3)
+            else if (DestinationType == FleeDestinationType.Object || DestinationType == FleeDestinationType.Position)
             {
-                Goto.Activate();
+                Manager.Goto.Activate();
             }
-            else if (DestinationType == 2)
+            else if (DestinationType == FleeDestinationType.Dock)
             {
-                Dock.Activate();
+                Manager.Dock.Activate();
             }
         }
     }
 
     public override void Deactivate()
     {
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Dock = (DockBehavior?)Manager.Behaviors[7];
-        Formation = Manager.Behaviors[10];
         if (FleeingWithLeader)
         {
             Formation.Deactivate();
@@ -211,62 +194,48 @@ public class FleeBehavior : Behavior
         }
         switch (DestinationType)
         {
-            case 1:
-            case 3:
-                if (Goto != null)
+            case FleeDestinationType.Object:
+            case FleeDestinationType.Position:
+            {
+                Manager.Goto.Deactivate();
+                DirectiveInfo current = Manager.GetCurrentDirective();
+                if (current.Behavior == BehaviorType.Goto && ResumeSavedDirective)
                 {
-                    Goto.Deactivate();
-                    DirectiveInfo? current = Manager.GetCurrentDirective();
-                    if (current != null && current.Behavior == BehaviorTypes.Goto && ResumeSavedDirective)
-                    {
-                        Goto.SetDirective(SavedGoto);
-                    }
+                    Manager.Goto.SetDirective(SavedGoto);
                 }
                 break;
+            }
 
-            case 2:
-                if (Dock != null)
+            case FleeDestinationType.Dock:
+            {
+                Manager.Dock.Deactivate();
+                Manager.Dock.Finish();
+                DirectiveInfo current = Manager.GetCurrentDirective();
+                if (current.Behavior == BehaviorType.Dock && ResumeSavedDirective)
                 {
-                    Dock.Deactivate();
-                    Dock.Finish();
-                    DirectiveInfo? current = Manager.GetCurrentDirective();
-                    if (current != null && current.Behavior == BehaviorTypes.Dock && ResumeSavedDirective)
-                    {
-                        Dock.SetDirective(SavedDock);
-                    }
+                    Manager.Dock.SetDirective(SavedDock);
                 }
                 break;
+            }
         }
     }
 
     public override void Notify(BehaviorEvent @event)
     {
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
-        Dock = (DockBehavior?)Manager.Behaviors[7];
-        Formation = Manager.Behaviors[10];
         if (FleeingWithLeader)
         {
-            if (Formation != null)
-            {
-                Formation.Notify(@event);
-            }
+            Formation.Notify(@event);
             return;
         }
         switch (DestinationType)
         {
-            case 1:
-            case 3:
-                if (Goto != null)
-                {
-                    Goto.Notify(@event);
-                }
+            case FleeDestinationType.Object:
+            case FleeDestinationType.Position:
+                Manager.Goto.Notify(@event);
                 break;
 
-            case 2:
-                if (Dock != null)
-                {
-                    Dock.Notify(@event);
-                }
+            case FleeDestinationType.Dock:
+                Manager.Dock.Notify(@event);
                 break;
 
             default:

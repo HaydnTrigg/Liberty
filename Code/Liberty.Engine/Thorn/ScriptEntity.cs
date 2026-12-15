@@ -42,7 +42,7 @@ internal abstract class ScriptEntity
 
     public abstract void SetData(ThornEntity entity);
 
-    public abstract void Bind(object component);
+    public abstract void Bind(IThornComponent component);
 
     public abstract void Release();
 
@@ -112,8 +112,12 @@ internal abstract class ScriptEntity
         entityData.Position = entity.Position;
         entityData.LightGroup = entity.LightGroup;
         entityData.SortGroup = entity.SortGroup;
-        entityData.UserFlag = entity.UserFlag;
-        entityData.Flags = entity.Flags;
+        entityData.IsStarSphere = entity.IsStarSphere;
+        entityData.IsBackdrop = entity.IsBackdrop;
+        entityData.IsReference = entity.IsReference;
+        entityData.LitAmbient = entity.LitAmbient;
+        entityData.LitDynamic = entity.LitDynamic;
+        entityData.Is3DSound = entity.Is3DSound;
         entityData.Label = entity.Label;
         entityData.TemplateName = entity.TemplateName;
 
@@ -128,10 +132,10 @@ internal abstract class ScriptEntity
         InitialOrientation = entityData.Orientation;
     }
 
-    protected static T? Query<T>(object component) where T : class => component as T;
+    protected static T? Query<T>(IThornComponent component) where T : class, IThornComponent => component as T;
 
     protected static bool HasProperties(ThornEntity entity, ThornEntityType type) =>
-        (entity.Flags & ThornEntityFlags.EntityReference) == 0 && entity.EntityType == type;
+        !entity.IsReference && entity.EntityType == type;
 
     private static int Fold(char character) => character is >= 'A' and <= 'Z' ? character + ('a' - 'A') : character;
 }

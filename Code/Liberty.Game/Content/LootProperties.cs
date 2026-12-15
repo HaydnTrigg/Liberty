@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Game.Content;
 
 public class LootProperties
@@ -12,7 +13,7 @@ public class LootProperties
         MaxDropLarge = 0;
     }
 
-    public IdString Nickname = new();
+    public GoodId Nickname;
 
     public float DropChance;
 
@@ -40,7 +41,7 @@ public class LootProperties
             {
                 if (ini.IsValue("nickname"))
                 {
-                    properties.Nickname = ini.GetValueString();
+                    properties.Nickname = GoodId.FromNickname(ini.GetValueString());
                 }
                 else if (ini.IsValue("drop_properties"))
                 {
@@ -56,29 +57,29 @@ public class LootProperties
         }
     }
 
-    public static LootProperties? FindDefaultCommodityLoot()
+    public static LootProperties FindDefaultCommodityLoot()
     {
-        return FindOf(s_defaultCommodityId);
+        return FindOf(s_defaultCommodityId) ?? throw new InvalidOperationException("There are no default commodity loot properties.");
     }
 
-    public static LootProperties? FindDefaultEquipmentLoot()
+    public static LootProperties FindDefaultEquipmentLoot()
     {
-        return FindOf(s_defaultEquipmentId);
+        return FindOf(s_defaultEquipmentId) ?? throw new InvalidOperationException("There are no default equipment loot properties.");
     }
 
-    public static LootProperties? Find(uint good)
+    public static LootProperties? Find(GoodId good)
     {
         return FindOf(good);
     }
 
-    private static readonly uint s_defaultCommodityId = NicknameId.Create("default_commodity");
-    private static readonly uint s_defaultEquipmentId = NicknameId.Create("default_equipment");
+    private static readonly GoodId s_defaultCommodityId = GoodId.FromNickname("default_commodity");
+    private static readonly GoodId s_defaultEquipmentId = GoodId.FromNickname("default_equipment");
 
-    private static LootProperties? FindOf(uint nickname)
+    private static LootProperties? FindOf(GoodId nickname)
     {
         foreach (LootProperties properties in ContentModule.Current._lootProperties)
         {
-            if (properties.Nickname.GetId() == nickname)
+            if (properties.Nickname == nickname)
             {
                 return properties;
             }

@@ -2,7 +2,9 @@ namespace Liberty.Client.Bases;
 
 public class RoomScriptList
 {
-    public string?[] Names = new string?[16];
-    public bool[] Loop = new bool[16];
+    public const int Capacity = 16;
+
+    public string?[] Names = new string?[Capacity];
+    public bool[] Loop = new bool[Capacity];
     public int Count;
 }

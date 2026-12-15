@@ -4,16 +4,16 @@ public class InternalFxEquip : InternalEquip
 {
     protected ContinualAnimHandle Effect = new();
 
-    public InternalFxEquip(EquippedObject? owner, ushort id, Archetype.InternalFxEquip? archetype, bool temporary) : base(EquipType.InternalFx, owner, id, archetype, temporary)
+    public InternalFxEquip(EquippedObject owner, ushort id, Archetype.InternalFxEquip archetype, bool temporary) : base(EquipType.InternalFx, owner, id, archetype, temporary)
     {
-        string animation = archetype!.UseAnimation.Value;
+        string animation = archetype.UseAnimation.Value;
         if (animation.Length != 0)
         {
-            Effect.Handle = EngineHost.Animation.CreateScriptInstance(owner!.GetArchetype()!.GetScriptSet(), owner.GetIndex(),
+            Effect.Handle = EngineHost.Animation.CreateScriptInstance(owner.GetArchetype().GetScriptSet(), owner.GetIndex(),
                 animation);
             if (Effect.Handle != -1)
             {
-                EngineHost.Animation.ScriptStart(Effect.Handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop,
+                EngineHost.Animation.ScriptStart(Effect.Handle, new() { Loop = true },
                     global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                 AnimationDatabase.Add(Effect.Handle);
             }

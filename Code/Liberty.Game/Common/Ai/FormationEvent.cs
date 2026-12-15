@@ -1,8 +1,8 @@
 namespace Liberty.Game.Common.Ai;
 
-public class FormationEvent
+public class FormationEvent : BehaviorEvent
 {
     public ObjectType DockHostType;
-    public uint Leader;
+    public ObjectId Leader;
     public bool Docking;
 }

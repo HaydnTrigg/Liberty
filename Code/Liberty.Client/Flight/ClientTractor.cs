@@ -1,20 +1,13 @@
+using System;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientTractor : ClientEquip
 {
-    public TractorEquip? Tractor()
-    {
-        return (TractorEquip?)Equipment;
-    }
-
-    public ArchetypeClient.Tractor? ClientArchetype()
-    {
-        return Equipment != null ? (ArchetypeClient.Tractor?)Equipment.GetArchetype()!.ClientObject : null;
-    }
-
     public EffectInstance Beam = new();
 
     public EffectInstance Operating = new();
@@ -47,22 +40,22 @@ public class ClientTractor : ClientEquip
         }
     }
 
-    public ClientTractor(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientTractor(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
         OperatingEffect = null;
         CompleteSound = null;
 
-        if (!ClientArchetype()!.OperatingEffect.IsEmpty())
+        if (!RequiredClientArchetype.OperatingEffect.IsEmpty())
         {
-            OperatingEffect = EffectArchetype.Find(ClientArchetype()!.OperatingEffect.Id);
+            OperatingEffect = EffectArchetype.Find(RequiredClientArchetype.OperatingEffect.Id);
             if (OperatingEffect != null)
             {
                 OperatingEffect.AddRef();
             }
         }
-        if (!ClientArchetype()!.TractorCompleteSound.IsEmpty())
+        if (!RequiredClientArchetype.TractorCompleteSound.IsEmpty())
         {
-            CompleteSound = ArchetypeClient.IniSound.Find(ClientArchetype()!.TractorCompleteSound);
+            CompleteSound = ArchetypeClient.IniSound.Find(RequiredClientArchetype.TractorCompleteSound);
             if (CompleteSound != null)
             {
                 CompleteSound.AddRef();
@@ -85,46 +78,46 @@ public class ClientTractor : ClientEquip
         base.Destruct();
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipDisconnecting:
-                Owner!.Effects.Remove(Beam);
+            case EquipDisconnectingNotification:
+                Owner.Effects.Remove(Beam);
                 Owner.Effects.Remove(Operating);
                 break;
 
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 StartBeam();
                 if (OperatingEffect != null)
                 {
                     Transform transform = Transform.Identity;
-                    CreateEffectFactory.Basic.Create(OperatingEffect, Owner, Owner!.GetIndex(), transform, Operating);
+                    CreateEffectFactory.Basic.Create(OperatingEffect, Owner, Owner.GetIndex(), transform, Operating);
                 }
                 break;
 
-            case INotify.Event.EquipDeactivated:
+            case EquipDeactivatedNotification:
                 {
                     PlayOptions parameters = new PlayOptions();
-                    parameters.Position = Tractor()!.GetSourcePosition();
+                    parameters.Position = RequiredTractor.GetSourcePosition();
                     parameters.Is3d = true;
                     Sound.Play(CompleteSound, parameters, false);
                 }
-                Owner!.Effects.Remove(Beam);
+                Owner.Effects.Remove(Beam);
                 Owner.Effects.Remove(Operating);
                 break;
 
-            case INotify.Event.TractorRefused:
-                if (Owner == Space.GetPlayer() && Tractor()!.CountActiveArms() == 0)
+            case TractorRefusedNotification refused:
+                if (Owner == Space.GetPlayer() && RequiredTractor.CountActiveArms() == 0)
                 {
-                    SayFailure((TractorFailureCode)data!);
+                    SayFailure(refused.Code);
                 }
                 break;
 
-            case INotify.Event.TractorArmFailed:
-                if (Owner == Space.GetPlayer() && Tractor()!.CountActiveArms() == 1)
+            case TractorArmFailedNotification failed:
+                if (Owner == Space.GetPlayer() && RequiredTractor.CountActiveArms() == 1)
                 {
-                    SayFailure(((TractorArm)data!).GetErrorCode());
+                    SayFailure(failed.Arm.GetErrorCode());
                 }
                 break;
 
@@ -132,18 +125,18 @@ public class ClientTractor : ClientEquip
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
-    public void ItemTractored(uint item, uint count)
+    public void ItemTractored(ObjectId item, uint count)
     {
         if (Equipment == null || Equipment.IsDestroyed())
         {
             return;
         }
 
-        TractorEquip? equipment = Tractor();
-        TractorArm? arm = equipment!.GetTractorArm(item);
+        TractorEquip equipment = RequiredTractor;
+        TractorArm? arm = equipment.GetTractorArm(item);
         if (arm != null)
         {
             Loot? loot = arm.GetTarget();
@@ -166,7 +159,7 @@ public class ClientTractor : ClientEquip
         if (started)
         {
             EffectInstance temporary = new EffectInstance(effect);
-            Owner!.Effects.Add(temporary);
+            Owner.Effects.Add(temporary);
             temporary.Delete();
             EffectInstance beamCopy = new EffectInstance(effect);
             Beam.CopyFrom(beamCopy);
@@ -174,4 +167,8 @@ public class ClientTractor : ClientEquip
         }
         effect.Release();
     }
+
+    public TractorEquip RequiredTractor => (TractorEquip)RequiredEquipment;
+
+    public ArchetypeClient.Tractor RequiredClientArchetype => RequiredEquipment.GetArchetype().RequireClientObject<ArchetypeClient.Tractor>();
 }

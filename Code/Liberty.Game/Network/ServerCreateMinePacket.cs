@@ -2,9 +2,9 @@ namespace Liberty.Game.Network;
 
 public class ServerCreateMinePacket : Packet
 {
-    public uint Id = 0;
-    public uint ArchetypeId = 0;
-    public uint OwnerId = 0;
+    public ObjectId Id = ObjectId.None;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
+    public ObjectId OwnerId = ObjectId.None;
     public ushort LauncherId = 0;
     public PacketQuaternion Orientation = new();
     public PacketVector Position;
@@ -13,15 +13,15 @@ public class ServerCreateMinePacket : Packet
 
     public ServerCreateMinePacket()
     {
-        SetType(ServerPacketType.CreateMine);
+        SetType(PacketType.CreateMine);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Id) ||
+            !WriteId(Id) ||
             !WriteUInt16(Archetype.LargeIdToSmallId(ArchetypeId)) ||
-            !WriteUInt32(OwnerId) ||
+            !WriteId(OwnerId) ||
             !WriteUInt16(LauncherId) ||
             !WriteVector(Position))
         {
@@ -30,18 +30,18 @@ public class ServerCreateMinePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort smallArchetypeId = 0;
-        if (!ReadUInt32(ref Id) ||
+        if (!ReadId(ref Id) ||
             !ReadUInt16(ref smallArchetypeId))
         {
             return Cursor.Error;
         }
         ArchetypeId = Archetype.SmallIdToLargeId(smallArchetypeId);
 
-        if (!ReadUInt32(ref OwnerId) ||
+        if (!ReadId(ref OwnerId) ||
             !ReadUInt16(ref LauncherId) ||
             !ReadVector(ref Position))
         {

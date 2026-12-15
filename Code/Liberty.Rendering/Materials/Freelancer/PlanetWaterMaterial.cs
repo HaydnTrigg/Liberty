@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Components;
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Freelancer;
@@ -10,7 +11,7 @@ public sealed class PlanetWaterMaterial : StandardMaterial
 
     public override string TypeName => "PlanetWaterMaterial";
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
@@ -32,7 +33,7 @@ public sealed class PlanetWaterMaterial : StandardMaterial
         Span<float> transform = new float[16];
         if (_animation != null && _animation.GetTransform(transform))
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
             Pipeline.SetTextureTransform(0, transform);
         }
         return true;
@@ -42,16 +43,16 @@ public sealed class PlanetWaterMaterial : StandardMaterial
     {
         if (_animation != null)
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
         }
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        using ScopedRenderState zWriteEnable = new(Pipeline, RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
+        using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(Pipeline, false);
+        using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
     }
 
     public override void Dispose()

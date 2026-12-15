@@ -4,6 +4,6 @@ public class ClientRequestCharacterInfoPacket : Packet
 {
     public ClientRequestCharacterInfoPacket()
     {
-        SetType(ClientPacketType.RequestCharacterInfo);
+        SetType(PacketType.RequestCharacterInfo);
     }
 }

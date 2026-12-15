@@ -15,25 +15,23 @@ public class EcEtMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, MaterialOptionFlags.Required, "Ec", "Emissive Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ec", "Emissive Color", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Et_name", "Emissive Texture Name"),
         WrapModeOption("Et_flags", "Emissive Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Et_flags", "Emissive Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Et_flags", "Emissive Texture V Address Mode"),
+        AddressUOption("Et_flags", "Emissive Texture U Address Mode"),
+        AddressVOption("Et_flags", "Emissive Texture V Address Mode"),
     ];
 
-    private static readonly (RenderState State, uint Value)[] s_renderAdditive =
+    private static readonly (RenderState State, StateValue Value)[] s_renderAdditive =
     [
-        (RenderState.Lighting, 1),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 1),
-        (RenderState.SourceBlend, D3D8Values.BlendOne),
-        (RenderState.DestinationBlend, D3D8Values.BlendOne),
+        (RenderState.Lighting, true),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, true),
+        (RenderState.SourceBlend, BlendFactor.One),
+        (RenderState.DestinationBlend, BlendFactor.One),
     ];
 
     public override string TypeName => "EcEt";
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => s_optionTable;
 

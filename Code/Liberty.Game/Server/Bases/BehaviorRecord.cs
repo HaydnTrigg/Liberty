@@ -16,18 +16,13 @@ public class BehaviorRecord : BroadcastRecord, IBroadcastRecord
 
     public void Delete() => Destruct();
 
-    public void Send(uint recipient)
+    public void Send(ClientId recipient)
     {
-        ServerModule.Current._client.SendScriptBehavior(recipient, Behavior);
+        ServerModule.Current.Client.SendScriptBehavior(recipient, Behavior);
     }
 
-    public void Unsend(uint recipient)
+    public void Unsend(ClientId recipient)
     {
-        ServerModule.Current._client.SendDestroyScriptBehavior(recipient, Behavior.Room, Behavior.Id);
-    }
-
-    public static void SendComplete(uint recipient, uint room)
-    {
-        ServerModule.Current._client.SendCompleteScriptBehaviorList(recipient, room);
+        ServerModule.Current.Client.SendDestroyScriptBehavior(recipient, Behavior.Room, Behavior.Id);
     }
 }

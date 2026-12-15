@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
@@ -29,7 +30,7 @@ public class UITextMessageButton : RichTextWindow
         {
             Matrix3 identity = Matrix3.Identity;
             EngineHost.Engine.SetOrientation(Object.Instance, identity);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
     }
 
@@ -43,28 +44,28 @@ public class UITextMessageButton : RichTextWindow
         base.MoveTo(position);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.TextMessageButtonParameters? buttonParameters = (UIPage.TextMessageButtonParameters?)argument;
+        UIPage.TextMessageButtonParameters? buttonParameters = (UIPage.TextMessageButtonParameters?)setup;
 
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
         Enabled = true;
         Attributes.CopyFrom(s_normalAttributes);
         if (buttonParameters != null)
         {
             Width = BoxWidth = buttonParameters.Width;
             Height = BoxHeight = buttonParameters.Height;
-            if (buttonParameters.Ids != 0)
+            if (buttonParameters.Ids != StringId.None)
             {
                 RichText.ReadInfocard(buttonParameters.Ids, Text);
             }
             else
             {
-                Text.Nodes.Add(new RdlEntry(new TextNode(buttonParameters.Text!, -1)));
+                Text.Nodes.Add(new RdlEntry(new TextNode(buttonParameters.Text, -1)));
             }
             Message = buttonParameters.Message;
         }
-        SetVerticalAlign(AlignCenter);
+        SetVerticalAlign(RichTextAlignment.Center);
 
         string? model = buttonParameters != null ? buttonParameters.Model : null;
         if (model != null && string.CompareOrdinal(model, "<none>") != 0)
@@ -86,7 +87,7 @@ public class UITextMessageButton : RichTextWindow
     {
         Clear();
         Append(new JustifyNode(TextJustify.Center));
-        Append(new StyleNode(RichTextStyle.Button));
+        Append(new StyleNode(TextStyle.Button));
         Append(new TextAttributesNode(Attributes, 0xFFFFFF00, 0));
         Append(new RdlReferenceNode(Text));
     }
@@ -130,13 +131,13 @@ public class UITextMessageButton : RichTextWindow
         base.Draw();
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Type == WindowEvent.Pressed && mouseEvent.Key == KeyMap.KeyButton0 && Enabled)
+        if (mouseEvent.Type == WindowEventType.Pressed && mouseEvent.Key == KeyMap.KeyButton0 && Enabled)
         {
             if (Parent != null)
             {
-                Parent.HandleCommand(ControlNotification.TextMessageButtonClicked, null, Message);
+                Parent.HandleCommand(WindowCommand.TextMessageButtonClicked, null, Message);
             }
             return true;
         }

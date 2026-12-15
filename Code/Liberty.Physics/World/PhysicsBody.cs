@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Physics.Collisions;
@@ -34,7 +35,7 @@ public sealed class PhysicsBody
 	}
 
 	public static PhysicsBody CreatePolygon(PhysicsWorld world, PhysicsShape shape, in PhysicsBodyParameters parameters, in Vector position,
-		in Quaternion orientation, object? user)
+		in Quaternion orientation, IPhysicsObjectUser? user)
 	{
 		RealObjectTemplate objectTemplate = new();
 		SetupTemplate(objectTemplate, parameters);
@@ -51,7 +52,7 @@ public sealed class PhysicsBody
 	}
 
 	public static PhysicsBody CreateBall(PhysicsWorld world, float radius, in PhysicsBodyParameters parameters, in Vector position,
-		in Quaternion orientation, object? user)
+		in Quaternion orientation, IPhysicsObjectUser? user)
 	{
 		RealObjectTemplate objectTemplate = new();
 		SetupTemplate(objectTemplate, parameters);
@@ -161,7 +162,8 @@ public sealed class PhysicsBody
 		case ObjectType.Polygon:
 		{
 			FloatPoint center = default;
-			shape!._surfaceManager.GetMassCenter(ref center);
+			Debug.Assert(shape != null);
+			shape._surfaceManager.GetMassCenter(ref center);
 			shape._surfaceManager.GetRadiusAndRadiusDeviationToGivenCenter(in center, ref geometryRadius, ref radiusDeviation);
 			break;
 		}

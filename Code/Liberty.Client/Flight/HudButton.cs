@@ -7,7 +7,7 @@ public class HudButton : WindowButton, IHudItem
 {
     public HudButton(IniFileReader ini)
     {
-        ActionEvent = 0;
+        ActionEvent = UserCommand.None;
         Transform.Translation = new Vector(0.0f, 0.0f, -5.0f);
         while (ini.ReadValue())
         {
@@ -23,7 +23,7 @@ public class HudButton : WindowButton, IHudItem
                 SetTransform(Base);
             }
             else if (ini.IsValue("tool_tip_id"))
-                ItemState.ToolTipIds = FloatToInt(ini.GetValueFloat(0));
+                ItemState.ToolTipIds = (StringId)FloatToInt(ini.GetValueFloat(0));
         }
     }
 
@@ -37,7 +37,7 @@ public class HudButton : WindowButton, IHudItem
     public void SetAction(string? value)
     {
         Action = value ?? "";
-        ActionEvent = 0;
+        ActionEvent = UserCommand.None;
         if (Action == "radio")
             ActionEvent = UserCommand.Radio;
         else if (Action == "status")
@@ -52,7 +52,7 @@ public class HudButton : WindowButton, IHudItem
 
     public override void Draw()
     {
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
         base.Draw();
     }
 
@@ -64,13 +64,13 @@ public class HudButton : WindowButton, IHudItem
         base.Update();
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Key == KeyMap.KeyButton0 && mouseEvent.Type == WindowEvent.Pressed)
+        if (mouseEvent.Key == KeyMap.KeyButton0 && mouseEvent.Type == WindowEventType.Pressed)
         {
             ShipKeyCommand command = new ShipKeyCommand();
             command.Event = ActionEvent;
-            if (command.Event != 0)
+            if (command.Event != UserCommand.None)
                 return Space.HandleKeyCommand(command);
         }
         return false;
@@ -78,7 +78,7 @@ public class HudButton : WindowButton, IHudItem
 
     public string Action = "";
 
-    public int ActionEvent;
+    public UserCommand ActionEvent;
 
     public HudItemState ItemState { get; } = new();
 }

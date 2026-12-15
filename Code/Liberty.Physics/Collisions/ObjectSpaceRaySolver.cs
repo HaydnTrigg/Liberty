@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.SurfaceManagers;
 using Liberty.Physics.Utility;
@@ -98,11 +99,11 @@ internal class ObjectSpaceRaySolver
 		rayStart.Set(in RayStartPoint);
 		rayDirectionObjectSpace.Set(in RayDirection);
 
-		CompactTriangle triangle = ledgeToCompare.GetFirstTriangle();
-		CompactEdge startEdge = null;
+		CompactEdge? startEdge = null;
 		int triangleIndex;
-		for (triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++, triangle = triangle.GetNextTriangle())
+		for (triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
 		{
+			CompactTriangle triangle = ledgeToCompare.GetTriangle(triangleIndex);
 			CompactEdge edge = triangle.GetFirstEdge();
 			FloatPoint hesseNormalObjectSpace = default;
 			CompactLedgeSolver.CalculateObjectHesseNotNormalized(edge, ledgeToCompare, ref hesseNormalObjectSpace);

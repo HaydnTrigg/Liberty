@@ -61,27 +61,27 @@ public class NonPhysicalAttachment : EquipmentAttachment
         }
     }
 
-    public override bool Connect(AttachedEquip? equipment)
+    public override bool Connect(AttachedEquip equipment)
     {
-        Instance = equipment!.GetArchetype()!.CreateInstance(null);
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        Instance = equipment.GetArchetype().CreateInstance(null);
+        EngineHost.Engine.UpdateInstance(Instance, 0.0f);
         if (Instance == -1)
         {
             return false;
         }
         if (AttachedEquip.ConnectHardpoints(equipment.GetParentConnector(false), equipment.GetParentHardpointName().GetString(), Instance,
-            equipment.AttachedEquipmentArchetype()!.ChildHardpoint.GetString()) == null)
+            equipment.AttachedEquipmentArchetype().ChildHardpoint.GetString()) == null)
         {
             AttachedEquip.ReportConnectFailure(equipment);
             return false;
         }
 
         PartId = global::Liberty.Engine.Components.DacomCrc.Compute(equipment.GetParentHardpointName().GetString());
-        GameObject? owner = (GameObject?)EngineHost.Engine.GetUserObject(equipment.GetParentConnector(false));
+        GameObject owner = Hierarchy.RequireObject(equipment.GetParentConnector(false));
         EngineHost.Engine.SetUserObject(Instance, owner);
-        owner!.Parts.Add(new GameObject.PartInstance { Part = PartId, Instance = Instance, Shield = false });
-        for (int child = EngineHost.Engine.GetInstanceChildNext(Instance, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
-            child = EngineHost.Engine.GetInstanceChildNext(Instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        owner.Parts.Add(new GameObject.PartInstance { Part = PartId, Instance = Instance, Shield = false });
+        for (int child = EngineHost.Engine.GetInstanceChildNext(Instance, -1); child != -1;
+            child = EngineHost.Engine.GetInstanceChildNext(Instance, child))
         {
             EngineHost.Engine.SetUserObject(child, owner);
         }
@@ -89,7 +89,7 @@ public class NonPhysicalAttachment : EquipmentAttachment
         return true;
     }
 
-    public override GameObject? Disconnect(AttachedEquip? equipment, bool explode)
+    public override GameObject? Disconnect(AttachedEquip equipment, bool explode)
     {
         GameObject? @object = null;
         GameObject? owner = (GameObject?)EngineHost.Engine.GetUserObject(Instance);
@@ -106,19 +106,19 @@ public class NonPhysicalAttachment : EquipmentAttachment
             }
             EngineHost.Engine.DestroyJoint(EngineHost.Engine.GetInstanceParent(Instance), Instance);
             @object = GameObject.Alloc(GameObject.Class.EquipmentObject);
-            @object!.Open(equipment!.GetArchetype());
+            @object.Open(equipment.GetArchetype());
             EngineHost.Engine.SetInstanceHandler(Instance, @object);
 
             PhysicsSystem.CreateParameters parameters = new();
-            parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(equipment.GetOwner()!.Id);
+            parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(equipment.GetOwner().Id);
             parameters.Unmovable = false;
             parameters.AnimTechnique = GameObject.AnimAttached;
             parameters.System = owner.System;
-            parameters.Mass = equipment.GetArchetype()!.Mass;
-            if (equipment.GetArchetype()!.HasRotationInertia)
+            parameters.Mass = equipment.GetArchetype().Mass;
+            if (equipment.GetArchetype().HasRotationInertia)
             {
                 parameters.HasInertia = true;
-                parameters.MomentOfInertia = equipment.GetArchetype()!.RotationInertia;
+                parameters.MomentOfInertia = equipment.GetArchetype().RotationInertia;
             }
             parameters.LinearDamping = 0.0f;
             parameters.AngularDamping = new Vector(0.0f, 0.0f, 0.0f);

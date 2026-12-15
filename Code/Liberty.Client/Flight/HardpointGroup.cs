@@ -2,9 +2,9 @@ namespace Liberty.Client.Flight;
 
 public class HardpointGroup
 {
-    public HardpointGroup(string? hardpoint, int group)
+    public HardpointGroup(string hardpoint, int group)
     {
-        this.Hardpoint = hardpoint!;
+        this.Hardpoint = hardpoint;
         this.Group = group;
     }
 

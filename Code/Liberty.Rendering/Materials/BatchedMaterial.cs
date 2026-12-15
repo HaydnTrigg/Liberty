@@ -1,4 +1,6 @@
+using System;
 using Liberty.Engine.Meshes;
+using Liberty.Files;
 using Liberty.Files.Utf;
 using Liberty.Platform;
 
@@ -36,8 +38,8 @@ public sealed class BatchedMaterial : IMaterial
 
     public bool SuperUnapply(MaterialContext? context) => Inner != null && Inner.Unapply(context);
 
-    public bool SuperRender(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        Inner != null && Inner.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+    public bool SuperRender(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options) =>
+        Inner != null && Inner.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
 
     public bool Initialize(MaterialServices services)
     {
@@ -69,7 +71,7 @@ public sealed class BatchedMaterial : IMaterial
         bool result = Inner.Verify(maxPasses, maxDetailLevel);
         if (Bin == NoBin && result)
         {
-            Bin = (Inner.Flags & MaterialFlags.Translucent) != 0 ? 1u : 0u;
+            Bin = Inner.IsTranslucent ? 1u : 0u;
         }
         return result;
     }
@@ -80,21 +82,24 @@ public sealed class BatchedMaterial : IMaterial
 
     public bool Unapply(MaterialContext? context) => true;
 
-    public bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (Inner == null)
         {
             return false;
         }
-        _batcher!.SetCurrentBin(Bin);
+        MaterialBatcher batcher = Batcher;
+        batcher.SetCurrentBin(Bin);
         float depth = 0.0f;
-        if ((flags & MaterialRenderFlags.Sorted) != 0)
+        if (options.Sorted)
         {
-            flags |= MaterialRenderFlags.HasDepth;
+            options = options with { HasDepth = true };
             depth = -(context.WorldToView * context.ObjectToWorld.Translation).Z;
         }
-        return _batcher.QueuePrimitive(this, context, primitiveType, startVertex, vertexCount, startIndex, indexCount, depth, flags);
+        return batcher.QueuePrimitive(this, context, primitiveType, startVertex, vertexCount, startIndex, indexCount, depth, options);
     }
+
+    private MaterialBatcher Batcher => _batcher ?? throw new InvalidOperationException("The material has no batcher.");
 
     public string Name => Inner?.Name ?? "";
 
@@ -104,7 +109,13 @@ public sealed class BatchedMaterial : IMaterial
 
     public uint PassCount => Inner?.PassCount ?? 0;
 
-    public MaterialFlags Flags => Inner != null ? Inner.Flags | MaterialFlags.Batched : 0;
+    public bool IsTranslucent => Inner?.IsTranslucent ?? false;
+
+    public bool DrawsOpacityPass => Inner?.DrawsOpacityPass ?? false;
+
+    public bool IsTwoSided => Inner?.IsTwoSided ?? false;
+
+    public bool AppliesPerPrimitive => Inner?.AppliesPerPrimitive ?? false;
 
     public int OptionCount => Inner?.OptionCount ?? 0;
 

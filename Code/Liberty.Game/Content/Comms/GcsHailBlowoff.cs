@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsHailBlowoff : GcsLine
 {
-    public GcsHailBlowoff(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsHailBlowoff(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         GcsLineParts.AddSingleLine(this, VoiceFlags.HailHailee, "gcs_phail_blowoff");
     }

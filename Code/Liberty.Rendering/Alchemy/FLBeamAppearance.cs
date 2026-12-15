@@ -1,4 +1,6 @@
+using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Files.Ini;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
@@ -7,6 +9,10 @@ namespace Liberty.Rendering.Alchemy;
 
 internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
 {
+    internal const int VerticesPerParticle = 5;
+
+    internal const int IndicesPerParticle = 24;
+
     private const float MinimumSectionDistance = 0.01f;
 
     private FxTextureInfo? _texture;
@@ -14,21 +20,17 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
 
     internal FLBeamAppearanceProperties BeamProperties => (FLBeamAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(Renderer.Textures);
 
-    internal override FxPool<BeamParticle> Pool => _renderer.BeamPool;
+    internal override FxPool<BeamParticle> Pool => Renderer.BeamPool;
 
-    internal override int VertexCount => 5 * _particleCount + ((BeamProperties.Flags & FxAppearanceFlags.DuplicateFirstParticle) != 0 ? 5 : 0);
+    internal override int VertexCount => VerticesPerParticle * _particleCount + (BeamProperties.DuplicateFirstParticle ? VerticesPerParticle : 0);
 
-    internal override int IndexCount => 24 * _particleCount + ((BeamProperties.Flags & FxAppearanceFlags.DuplicateFirstParticle) != 0 ? 24 : 0);
+    internal override int IndexCount => IndicesPerParticle * _particleCount + (BeamProperties.DuplicateFirstParticle ? IndicesPerParticle : 0);
 
     internal override FxNodeProperties CreateProperties() => new FLBeamAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FLBeamAppearance());
-
-    internal override FxPooledAppearance<BeamParticle> OwnerOf(BeamParticle particle) => particle.Owner;
-
-    internal override void SetOwner(BeamParticle particle) => particle.Owner = this;
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan)
     {
@@ -71,35 +73,38 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
     {
         if (_particles.Head != null)
         {
-            DrawBatched(3);
+            DrawBatched(FxBatchQueue.Beam);
         }
     }
 
     internal override bool BeginBatch(int vertexCount, int indexCount) =>
-        _renderer.BeamBatch.Begin(D3D8Values.PrimitiveTriangleList, vertexCount, indexCount);
+        Renderer.BeamBatch.Begin(PrimitiveType.TriangleList, vertexCount, indexCount);
 
     internal override void SubmitBatch()
     {
-        if (_renderer.BeamBatch.End() == 0)
+        if (Renderer.BeamBatch.End() == 0)
         {
             return;
         }
-        RenderPipeline pipeline = _renderer.Pipeline;
-        pipeline.GetRenderState(RenderState.FillMode, out uint savedFillMode);
+        RenderPipeline pipeline = Renderer.Pipeline;
+        pipeline.GetRenderState(RenderState.FillMode, out StateValue savedFillMode);
         FLBeamAppearanceProperties properties = BeamProperties;
-        pipeline.SetRenderState(RenderState.SourceBlend, properties.Blend.Source);
-        pipeline.SetRenderState(RenderState.DestinationBlend, properties.Blend.Destination);
-        bool lines = (properties.Flags & FxAppearanceFlags.LineAppearance) != 0;
+        pipeline.SetSourceBlend(properties.Blend.Source);
+        pipeline.SetDestinationBlend(properties.Blend.Destination);
+        bool lines = properties.LineAppearance;
         pipeline.SetTexture(0, lines ? 0 : Texture.Frame.Texture);
-        pipeline.SetRenderState(RenderState.FillMode, lines ? D3D8Values.FillWireframe : D3D8Values.FillSolid);
-        pipeline.SetModelView(_renderer.Camera!.InverseTransform * _world);
-        _renderer.BeamBatch.Draw();
+        pipeline.SetFillMode(lines ? FillMode.Wireframe : FillMode.Solid);
+        pipeline.SetModelView(Renderer.Camera.InverseTransform * _world);
+        Renderer.BeamBatch.Draw();
         pipeline.SetRenderState(RenderState.FillMode, savedFillMode);
     }
 
     internal override void AppendToBatch()
     {
-        BeamParticle newest = _particles.Head!;
+        if (_particles.Head is not { } newest)
+        {
+            return;
+        }
         bool hasStart = false;
         Vector start = default;
         foreach (FxField field in _fields)
@@ -114,12 +119,11 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         FLBeamAppearanceProperties properties = BeamProperties;
         if (!hasStart)
         {
-            if (_particleCount < 2)
+            if (newest.Next is not { } second)
             {
                 return;
             }
-            BeamParticle second = newest.Next!;
-            if ((properties.Flags & FxAppearanceFlags.DisablePlaceHolder) == 0)
+            if (!properties.DisablePlaceHolder)
             {
                 Vector delta = second.Motion.Position - newest.Motion.Position;
                 if (delta.MagnitudeSquared() > MinimumSectionDistance)
@@ -136,7 +140,7 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         Vector previous = newest.Motion.Position;
         if (hasStart)
         {
-            if ((properties.Flags & FxAppearanceFlags.DuplicateFirstParticle) != 0)
+            if (properties.DuplicateFirstParticle)
             {
                 strip.AddSection(newest, start);
             }
@@ -147,9 +151,9 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
             }
         }
         strip.AddSection(newest, previous);
-        for (BeamParticle? particle = newest.Next; particle != null; particle = particle.Next)
+        for (BeamParticle? particle = newest.Next; particle != null && placed != null; particle = particle.Next)
         {
-            if ((placed!.Motion.Position - previous).MagnitudeSquared() > MinimumSectionDistance)
+            if ((placed.Motion.Position - previous).MagnitudeSquared() > MinimumSectionDistance)
             {
                 strip.AddSection(particle, placed.Motion.Position);
                 previous = placed.Motion.Position;
@@ -160,8 +164,10 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
 
     private sealed class Strip(FLBeamAppearance owner)
     {
-        private readonly Matrix3 _axes = owner._world.Orientation.Transpose() * owner._renderer.Camera!.Orientation;
-        private (ushort Left, ushort Right) _lastAcross = (0xFFFF, 0);
+        private const ushort NoSection = 0xFFFF;
+
+        private readonly Matrix3 _axes = owner._world.Orientation.Transpose() * owner.Renderer.Camera.Orientation;
+        private (ushort Left, ushort Right) _lastAcross = (NoSection, 0);
         private (ushort Left, ushort Right) _lastUp = (0, 0);
         private Vector _previous;
         private int _count;
@@ -171,7 +177,7 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         public void AddSection(BeamParticle particle, in Vector position)
         {
             FLBeamAppearanceProperties properties = owner.BeamProperties;
-            FxDrawBatch batch = owner._renderer.BeamBatch;
+            FxDrawBatch batch = owner.Renderer.BeamBatch;
             float parameter = owner._parameter;
             float ageFraction = particle.InverseLifeSpan * particle.Age;
             float lod = properties.LodCurve.Sample(parameter, owner._intensity);
@@ -194,9 +200,9 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
             corner = position + offset;
             ushort upRight = batch.AddVertex(corner.X, corner.Y, corner.Z, color, frame.U1, v);
 
-            if (_lastAcross.Left != 0xFFFF)
+            if (_lastAcross.Left != NoSection)
             {
-                if ((properties.Flags & FxAppearanceFlags.QuadTexture) != 0)
+                if (properties.QuadTexture)
                 {
                     Vector middle = (position + _previous) * 0.5f;
                     ushort center = batch.AddVertex(middle.X, middle.Y, middle.Z, color, 0.5f, 0.5f);

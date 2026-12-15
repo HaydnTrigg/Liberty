@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Space;
 
@@ -18,20 +19,20 @@ public class PatrolBehavior : RouteBehavior
 
     public bool Underway;
     public bool ScanEnabled;
-    public int State;
-    public PathTask? Path;
-    public ScanTask? Scan;
+    public PatrolState State;
+    public PathTask Path;
+    public ScanTask Scan;
 
     public new PatrolBehavior Clone()
     {
         return new PatrolBehavior(this);
     }
 
-    public PatrolBehavior(MetaBehaviorParameters? parameters) : base(parameters)
+    public PatrolBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
         Underway = true;
         ScanEnabled = true;
-        State = 0;
+        State = PatrolState.Start;
 
         Path = new PathTask(parameters);
         Scan = new ScanTask(parameters.Owner);
@@ -44,8 +45,8 @@ public class PatrolBehavior : RouteBehavior
         ScanEnabled = other.ScanEnabled;
         State = other.State;
 
-        Path = other.Path != null ? (PathTask)other.Path.CloneTask() : null;
-        Scan = other.Scan != null ? (ScanTask)other.Scan.CloneTask() : null;
+        Path = (PathTask)other.Path.CloneTask();
+        Scan = (ScanTask)other.Scan.CloneTask();
     }
 
     protected override void Destruct()
@@ -54,8 +55,8 @@ public class PatrolBehavior : RouteBehavior
         {
             ShipQueue.RemoveGuidedShip(Owner);
         }
-        Path?.Delete();
-        Scan?.Delete();
+        Path.Delete();
+        Scan.Delete();
         base.Destruct();
     }
 
@@ -66,7 +67,7 @@ public class PatrolBehavior : RouteBehavior
 
     public override void Reset()
     {
-        State = 0;
+        State = PatrolState.Start;
     }
 
     public override void SetOwner(NpcShip? owner)
@@ -90,19 +91,19 @@ public class PatrolBehavior : RouteBehavior
         Scan.SetEnabled(enable && Underway);
     }
 
-    public override void HandleEvent(int @event, object? data)
+    public override void HandleEvent(ControllerMessage message)
     {
-        int status = Scan.GetStatus();
-        int result = Scan.HandleEvent(@event, data);
+        BehaviorTaskStatus status = Scan.GetStatus();
+        BehaviorTaskStatus result = Scan.HandleEvent(message);
 
-        if (result == 1)
+        if (result == BehaviorTaskStatus.Running)
         {
-            State = 5;
+            State = PatrolState.Scanning;
             Apply();
         }
         else if (status != result)
         {
-            State = 1;
+            State = PatrolState.FlyingPath;
             Apply();
         }
     }
@@ -115,80 +116,80 @@ public class PatrolBehavior : RouteBehavior
         {
             switch (State)
             {
-                case 0:
-                    State = 1;
+                case PatrolState.Start:
+                    State = PatrolState.FlyingPath;
                     break;
 
-                case 1:
+                case PatrolState.FlyingPath:
                 {
                     DirectiveList directives = new();
-                    if (Path.Update(directives) == 3)
+                    if (Path.Update(directives) == BehaviorTaskStatus.Done)
                     {
-                        State = 2;
+                        State = PatrolState.Dock;
                     }
                     else
                     {
-                        Owner.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+                        RequiredOwner.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
                         done = true;
                     }
                     break;
                 }
 
-                case 5:
+                case PatrolState.Scanning:
                 {
                     DirectiveList directives = new();
-                    if (Scan.Update(directives) == 1)
+                    if (Scan.Update(directives) == BehaviorTaskStatus.Running)
                     {
                         if (directives.Count != 0)
                         {
-                            Owner.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+                            RequiredOwner.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
                         }
                         done = true;
                     }
                     else
                     {
-                        State = 1;
+                        State = PatrolState.FlyingPath;
                     }
                     break;
                 }
 
-                case 2:
+                case PatrolState.Dock:
                     Underway = false;
                     Scan.SetEnabled(ScanActive());
                     Dock();
-                    State = 3;
+                    State = PatrolState.Docking;
                     done = true;
                     break;
 
-                case 3:
+                case PatrolState.Docking:
                 {
-                    uint target = 0;
+                    ObjectId target = ObjectId.None;
                     uint index = 0;
-                    if (!DockRequests.FindDockReservation(Owner.GetId(), ref target, ref index))
+                    if (!DockRequests.FindDockReservation(RequiredOwner.GetId(), ref target, ref index))
                     {
                         ReverseRoute();
-                        State = 1;
+                        State = PatrolState.FlyingPath;
                     }
                     else
                     {
                         Wait();
-                        State = 4;
+                        State = PatrolState.Launch;
                         done = true;
                     }
                     break;
                 }
 
-                case 4:
+                case PatrolState.Launch:
                 {
                     Launch();
                     ReverseRoute();
 
                     List<int> points = new();
-                    Path.Path.GetObjectPoints(Destination, points);
+                    Path.RequiredPath.GetObjectPoints(Destination, points);
                     int count = points.Count;
                     Path.Turn(count != 0 ? points[GameRandom.Next(count)] : Path.EndPointIndex);
 
-                    State = 1;
+                    State = PatrolState.FlyingPath;
                     Underway = true;
                     Scan.SetEnabled(ScanActive());
                     done = true;
@@ -198,11 +199,11 @@ public class PatrolBehavior : RouteBehavior
         }
     }
 
-    public override bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public override bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
         if (!Path.GetDestination(ref kind, ref position, ref objectId, ref radius))
         {
-            kind = 2;
+            kind = FleeDestinationType.Dock;
             objectId = Destination;
         }
         return true;

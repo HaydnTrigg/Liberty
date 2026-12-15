@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using Liberty.Game.Content.Systems;
 
@@ -13,9 +15,14 @@ public class EncounterShipGroup
     public bool Required;
     public bool Spawned;
     public bool EndsShipObjectives;
-    public int SpawnKind;
+    public ShipGroupSpawnKind SpawnKind;
     public int SpawnValue;
-    public SystemInfo? System;
+    [AllowNull]
+    public SystemInfo System
+    {
+        get => field ?? throw new InvalidOperationException("The ship group has no system.");
+        set;
+    }
     public Transform Transform = Transform.Identity;
     public float Attitude;
     public IdString Formation = new();
@@ -29,7 +36,6 @@ public class EncounterShipGroup
         EndsShipObjectives = false;
         SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
-        System = null;
         Attitude = EncounterGroup.NoAttitude;
         Formation = new IdString("transport_liberty");
         Id = ++ContentModule.Current._lastShipGroupId;

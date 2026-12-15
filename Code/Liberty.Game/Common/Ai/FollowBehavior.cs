@@ -7,7 +7,7 @@ public class FollowBehavior : BaseFollowerBehavior
     public float LookAheadTime;
     public float MaxRange;
 
-    public FollowBehavior() : base()
+    public FollowBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         InLane = false;
         LeftLane = false;
@@ -18,16 +18,16 @@ public class FollowBehavior : BaseFollowerBehavior
         MaxRange = 400.0f;
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        if (Directed && Leader.Get() != null)
+        if (Directed && Leader.Get() is { } leader)
         {
-            return TurnHelper.IsReachable(Pilot.OwnShip, Leader.Get(), MaxRange) ? 1 : 0;
+            return TurnHelper.IsReachable(Pilot.OwnShip, leader, MaxRange) ? EvaluateResult.Allowed : EvaluateResult.Required;
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
         SpaceObject? target = null;
         Owner.GetTarget(ref target);
@@ -35,49 +35,49 @@ public class FollowBehavior : BaseFollowerBehavior
         {
             bool usingLane = false;
             Owner.IsUsingTradelane(ref usingLane);
-            if (!usingLane && (TurnHelper.GetObjectType(target) & ObjectType.Ships) != 0)
+            if (!usingLane && TurnHelper.GetObjectType(target).IsShip)
             {
-                return 1;
+                return EvaluateResult.Allowed;
             }
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
     public override void Activate()
     {
         base.Activate();
-        if (Leader.Get() != null)
+        if (Leader.Get() is { } leader)
         {
-            Leader.Get().AddFollowFollower(Owner);
-            Pilot.Formation.SetFollowLeader(Leader.Get());
+            leader.AddFollowFollower(Owner);
+            Pilot.Formation.SetFollowLeader(leader);
         }
     }
 
     public override void Deactivate()
     {
         base.Deactivate();
-        if (Leader.Get() != null)
+        if (Leader.Get() is { } leader)
         {
-            Leader.Get().RemoveFollowFollower(Owner);
+            leader.RemoveFollowFollower(Owner);
             Pilot.Formation.SetFollowLeader(null);
         }
     }
 
     public override void FlyToLeader()
     {
-        if (Leader.Get() == null)
+        if (Leader.Get() is not { } leader)
         {
             return;
         }
-        Matrix3 leaderOrientation = TurnHelper.GetOrientation(Leader.Get());
+        Matrix3 leaderOrientation = TurnHelper.GetOrientation(leader);
         float range = FollowDistance;
-        Vector center = TurnHelper.GetCenter(Leader.Get());
+        Vector center = TurnHelper.GetCenter(leader);
         Vector followPoint = default;
         bool behind = false;
         if (Offset.Equal(new Vector(0.0f, 0.0f, 0.0f), 0.0f))
         {
             Transform follow = Transform.Identity;
-            if (Leader.Get().GenerateFollowOffset(Owner, ref follow))
+            if (leader.GenerateFollowOffset(Owner, ref follow))
             {
                 followPoint = follow.Translation;
                 leaderOrientation = follow.Orientation;
@@ -97,15 +97,15 @@ public class FollowBehavior : BaseFollowerBehavior
         bool updateMatch = true;
         if (behind)
         {
-            Match.SetTarget(Leader.Get(), range);
-            Face.FaceObject(Leader.Get());
+            Match.SetTarget(leader, range);
+            Face.FaceObject(leader);
         }
         else
         {
-            Match.SetTarget(Leader.Get(), followPoint);
-            if (TurnHelper.GetDistance(Pilot.OwnShip, Leader.Get()) < OffsetLength + 100.0f)
+            Match.SetTarget(leader, followPoint);
+            if (TurnHelper.GetDistance(Pilot.OwnShip, leader) < OffsetLength + 100.0f)
             {
-                float speed = TurnHelper.GetCurrentSpeed(Leader.Get());
+                float speed = TurnHelper.GetCurrentSpeed(leader);
                 if (speed < 1.0f)
                 {
                     speed = 1.0f;
@@ -130,7 +130,7 @@ public class FollowBehavior : BaseFollowerBehavior
         Face.Update(DeltaTime);
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         if (directive != null)
         {
@@ -152,8 +152,8 @@ public class FollowBehavior : BaseFollowerBehavior
         return false;
     }
 
-    public override Vector GetLeaderOffset()
+    public override Vector GetLeaderOffset(SpaceObject leader)
     {
-        return TurnHelper.GetOrientation(Leader.Get()) * Offset;
+        return TurnHelper.GetOrientation(leader) * Offset;
     }
 }

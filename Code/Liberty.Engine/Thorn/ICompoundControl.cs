@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-public interface ICompoundControl
+public interface ICompoundControl : IThornComponent
 {
     bool StartMotion(ThornMotionEvent motion);
 
@@ -16,7 +16,7 @@ public interface ICompoundControl
 
     void DisconnectHardpoints(ThornConnectHardpointsEvent connect);
 
-    void GetPartTransform(uint targetType, string? targetPart, ref Transform transform);
+    void GetPartTransform(ThornTargetType targetType, string? targetPart, ref Transform transform);
 
     void GetFloorHeight(ref float height);
 }

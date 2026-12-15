@@ -1,4 +1,6 @@
 using System;
+using Liberty.Engine.Meshes;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Rendering.Materials;
 
@@ -12,15 +14,15 @@ public interface IMesh
 
     void UnlockFaceGroup();
 
-    void GetFaceGroupPrimitiveType(out uint primitiveType);
+    void GetFaceGroupPrimitiveType(out PrimitiveType primitiveType);
 
     void GetFaceGroupMaterial(out IMaterial? material);
 
-    GraphicsResult LockFaceGroupData(uint elements);
+    GraphicsResult LockFaceGroupData(bool angles);
 
-    void LockFaceGroupIndices(uint elements);
+    void LockFaceGroupIndices();
 
-    void GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count) where T : unmanaged;
+    void GetFaceGroupData<T>(MeshElement element, out ReadOnlySpan<T> data, out uint count) where T : unmanaged;
 
-    void GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count);
+    void GetFaceGroupIndices(MeshElement element, out ReadOnlySpan<ushort> indices, out uint count);
 }

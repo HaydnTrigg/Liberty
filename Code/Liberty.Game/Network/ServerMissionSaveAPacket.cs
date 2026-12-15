@@ -4,6 +4,6 @@ public class ServerMissionSaveAPacket : ValuePacket
 {
     public ServerMissionSaveAPacket()
     {
-        SetType(ServerPacketType.MissionSaveA);
+        SetType(PacketType.MissionSaveA);
     }
 }

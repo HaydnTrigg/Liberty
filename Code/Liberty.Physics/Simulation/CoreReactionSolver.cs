@@ -61,7 +61,7 @@ internal class CoreReactionSolver
 		}
 	}
 
-	public void InitializeTranslationWorldSpace(Core firstCore, Core secondCore, in FloatPoint positionWorld,
+	public void InitializeTranslationWorldSpace(Core? firstCore, Core? secondCore, in FloatPoint positionWorld,
 		in FloatPoint firstDirectionWorld,
 		in FloatPoint secondDirectionWorld)
 	{
@@ -82,7 +82,7 @@ internal class CoreReactionSolver
 		}
 	}
 
-	public void ExertTwoDimensionalImpulse(Core firstCore, Core secondCore, ref FloatPoint directionSpaceImpulse)
+	public void ExertTwoDimensionalImpulse(Core? firstCore, Core? secondCore, ref FloatPoint directionSpaceImpulse)
 	{
 		if (firstCore != null)
 		{

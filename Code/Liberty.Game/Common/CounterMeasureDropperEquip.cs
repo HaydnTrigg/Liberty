@@ -1,8 +1,10 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class CounterMeasureDropperEquip : LauncherEquip
 {
-    public CounterMeasureDropperEquip(EquippedObject? owner, ushort id, Archetype.CounterMeasureDropper? archetype, bool temporary) : base(EquipType.CountermeasureDropper, owner, id, archetype, temporary)
+    public CounterMeasureDropperEquip(EquippedObject owner, ushort id, Archetype.CounterMeasureDropper archetype, bool temporary) : base(EquipType.CountermeasureDropper, owner, id, archetype, temporary)
     {
     }
 
@@ -11,16 +13,16 @@ public class CounterMeasureDropperEquip : LauncherEquip
         return (Archetype.CounterMeasure?)Projectile;
     }
 
-    public Archetype.CounterMeasureDropper? CounterMeasureDropperArchetype()
+    public Archetype.CounterMeasureDropper CounterMeasureDropperArchetype()
     {
-        return (Archetype.CounterMeasureDropper?)archetype;
+        return (Archetype.CounterMeasureDropper)archetype;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
-        if (IsFunctioning() && (flags & UpdateFlags.NoCountermeasureAi) == 0 && CounterMeasureDropperArchetype()!.AiRangeSquared > 0.0f)
+        if (IsFunctioning() && level != UpdateLevel.Dumb && CounterMeasureDropperArchetype().AiRangeSquared > 0.0f)
         {
-            ScannerEquip? scanner = (ScannerEquip?)Owner!.EquipManager.FindFirst(EquipType.Scanner);
+            ScannerEquip? scanner = (ScannerEquip?)Owner.EquipManager.FindFirst(EquipType.Scanner);
             for (int scanIndex = 0; scanner != null && scanIndex < scanner.ScanList.Count; scanIndex++)
             {
                 SpaceObject? @object = scanner.ScanList.Objects[scanIndex].Get();
@@ -40,14 +42,14 @@ public class CounterMeasureDropperEquip : LauncherEquip
                 {
                     Vector center = default;
                     GetCenterOfMass(ref center);
-                    if ((@object.GetPosition() - center).MagnitudeSquared() < CounterMeasureDropperArchetype()!.AiRangeSquared)
+                    if ((@object.GetPosition() - center).MagnitudeSquared() < CounterMeasureDropperArchetype().AiRangeSquared)
                     {
-                        Notify(INotify.Event.CountermeasureAutoFire, null);
+                        Notify(new CountermeasureAutoFireNotification());
                         break;
                     }
                 }
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 }

@@ -7,11 +7,11 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class InZoneCondition : TriggerCondition
 {
-    public InZoneCondition(MissionBase? mission) : base(mission)
+    public InZoneCondition(MissionBase mission) : base(mission)
     {
         Inside = true;
         ZoneType = ZoneProperties.None;
-        ObjectId = 0;
+        ObjectId = ObjectId.None;
     }
 
     public bool Inside;
@@ -20,7 +20,7 @@ public class InZoneCondition : TriggerCondition
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
     public override void Read(IniFileReader ini)
     {
@@ -53,20 +53,20 @@ public class InZoneCondition : TriggerCondition
         ObjectId = Mission.FindObjectId(Object);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (ContentPlayer.Find(Mission.OwnerClient) == null || Mission.OwnerPlayer.Ship == null)
+        if (ContentPlayer.Find(Mission.OwnerClient) == null || Mission.RequiredOwnerPlayer.Ship == null)
         {
             return false;
         }
 
         ObjectId = Mission.FindShipId(Object);
-        if (NicknameId.IsNull(ObjectId))
+        if (!ObjectId.IsValid)
         {
             return false;
         }
 
-        SystemInfo? info = Mission.OwnerPlayer.GetSystem();
+        SystemInfo? info = Mission.RequiredOwnerPlayer.GetSystem();
         if (info == null)
         {
             return false;
@@ -80,10 +80,11 @@ public class InZoneCondition : TriggerCondition
             return false;
         }
 
-        global::System.Span<uint> zones = stackalloc uint[8];
+        const int MaxZones = 8;
+        global::System.Span<uint> zones = stackalloc uint[MaxZones];
         uint count = 0;
 
-        StarSystems.InZones(info.GetId(), location, 0.0f, zones, 8, ref count);
+        StarSystems.InZones(info.GetId(), location, 0.0f, zones, MaxZones, ref count);
 
         bool inZone = false;
 

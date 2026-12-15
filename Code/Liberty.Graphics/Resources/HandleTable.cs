@@ -20,6 +20,8 @@ internal sealed class HandleTable<T> where T : class
         return id;
     }
 
+    public T this[uint id] => _objects[id];
+
     public T? Get(uint id) => _objects.GetValueOrDefault(id);
 
     public T? Remove(uint id) => _objects.Remove(id, out T? value) ? value : null;

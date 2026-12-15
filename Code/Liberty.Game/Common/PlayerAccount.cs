@@ -17,7 +17,7 @@ public class PlayerAccount
         AccountNameSignature = null;
     }
 
-    public void LoadAccountFromStrings(string? name, string? signature)
+    public void LoadAccountFromStrings(string name, string signature)
     {
         TossHashes();
         AccountName = new MD5Hash();
@@ -92,7 +92,7 @@ public class PlayerAccount
         return AccountNameSignature != null ? AccountNameSignature.AsString() : "";
     }
 
-    public string GetServerSignature(string? server)
+    public string GetServerSignature(string server)
     {
         if (AccountNameSignature == null)
         {
@@ -172,9 +172,9 @@ public class PlayerAccount
 
     private const int RegistryTextCapacity = 0x400;
 
-    internal static bool IsKeyValid(string? key)
+    internal static bool IsKeyValid(string key)
     {
-        if (key!.Length != PlayerAccount.KeyTextLength + 1 + PlayerAccount.KeyCheckLength)
+        if (key.Length != PlayerAccount.KeyTextLength + 1 + PlayerAccount.KeyCheckLength)
         {
             return false;
         }
@@ -192,9 +192,9 @@ public class PlayerAccount
         return key.GetValue(name) is string text && text.Length < size ? text : null;
     }
 
-    internal static void AddString(MD5Hash hash, string? text)
+    internal static void AddString(MD5Hash hash, string text)
     {
-        hash.AddData(global::System.Text.Encoding.Latin1.GetBytes(text!));
+        hash.AddData(global::System.Text.Encoding.Latin1.GetBytes(text));
     }
 
     internal static bool AddMachineData(MD5Hash hash)

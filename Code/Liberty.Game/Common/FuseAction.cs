@@ -18,7 +18,7 @@ public abstract class FuseAction
 
     public void Delete() => Destruct();
 
-    public abstract FuseAction? Clone();
+    public abstract FuseAction Clone();
 
     public abstract bool Read(IniFileReader ini);
 
@@ -52,7 +52,7 @@ public abstract class FuseAction
         return TriggeredSubObjects.Contains(subObject);
     }
 
-    public virtual void Trigger(uint objectId, ushort subObject)
+    public virtual void Trigger(ObjectId objectId, ushort subObject)
     {
         Triggered = true;
         if (!TriggeredSubObjects.Contains(subObject))

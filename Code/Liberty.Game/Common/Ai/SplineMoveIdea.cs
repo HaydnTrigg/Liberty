@@ -2,12 +2,12 @@ namespace Liberty.Game.Common.Ai;
 
 public class SplineMoveIdea : BaseIdea
 {
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
     public CatmullRomSplineSegment? Spline;
     public bool CruiseEngine;
     public float Throttle;
-    public int EndArrivalStyle;
+    public ArrivalStyle EndArrivalStyle;
     public float TopSpeed;
     public float StopDistance;
     public float SplineLength;
@@ -23,34 +23,23 @@ public class SplineMoveIdea : BaseIdea
 
     public void Delete() => Destruct();
 
-    public SplineMoveIdea()
+    public SplineMoveIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         CruiseEngine = false;
-        EndArrivalStyle = 0;
+        EndArrivalStyle = ArrivalStyle.Brake;
         SearchStep = 10.0f;
         ArriveDistance = 50.0f;
         Throttle = 1.0f;
+        Move = new(owner, pilot, manager);
+        Face = new(owner, pilot, manager);
+        SetTargetObject(ObjectId.None);
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public override IdeaStatus Update(float deltaTime)
     {
-        bool succeeded = base.Initialize(ship, pilotState, manager);
-        if (succeeded)
+        if (Spline == null)
         {
-            Move.Initialize(ship, pilotState, manager);
-            Face.Initialize(ship, pilotState, manager);
-            Spline = null;
-            SetTargetObject(0);
-            SplineParameter = 0.0f;
-        }
-        return succeeded;
-    }
-
-    public override int Update(float deltaTime)
-    {
-        if (!Initialized || Spline == null || Owner == null)
-        {
-            return 3;
+            return IdeaStatus.Failed;
         }
 
         SpeedLimit limit = new SpeedLimit();
@@ -87,12 +76,12 @@ public class SplineMoveIdea : BaseIdea
                 }
             }
             float speed = TurnHelper.GetCoastSpeed(Owner, bendFactor * StopDistance);
-            throttle = TurnHelper.GetProjectedThrottle(Owner, speed, 1);
+            throttle = TurnHelper.GetProjectedThrottle(Owner, speed, MotionEstimate.ThrustEquipType.Normal);
         }
         else
         {
             nextPoint = Spline.CalculateSplineVector((Pilot.OwnShip.GetRadius() + 200.0f) / SplineLength + lookAheadParameter);
-            Move.SetEngineMode(2);
+            Move.SetEngineMode(MoveEngine.Cruise);
         }
         if (throttle >= limit.Throttle)
         {
@@ -105,9 +94,9 @@ public class SplineMoveIdea : BaseIdea
         Move.SetThrottle(throttle);
         Move.SetThrustAngle(MathConstants.Pi);
         Move.SetTargetPosition(Spline.Points[2]);
-        Move.Manager.PathfindManager.ObstacleTypes = ObjectType.Satellite | ObjectType.MissionSatellite | ObjectType.Fighter |
-            ObjectType.Freighter | ObjectType.Loot | ObjectType.Asteroid;
-        int moveResult = Move.Update(deltaTime);
+        Move.Manager.PathfindManager.ObstacleTypes = [ObjectType.Satellite, ObjectType.MissionSatellite, ObjectType.Fighter,
+            ObjectType.Freighter, ObjectType.Loot, ObjectType.Asteroid];
+        IdeaStatus moveResult = Move.Update(deltaTime);
         if (lookAheadParameter < 1.0)
         {
             Face.FacePosition(nextPoint);
@@ -117,7 +106,7 @@ public class SplineMoveIdea : BaseIdea
             Face.FaceDirection(Spline.Points[3] - Spline.Points[2]);
         }
         Face.Update(deltaTime);
-        if (moveResult == 1 || currentParameter > 1.0)
+        if (moveResult == IdeaStatus.Done || currentParameter > 1.0)
         {
             Vector exitDirection = TurnHelper.Normalized(Spline.Points[3] - Spline.Points[2]);
             float backDistance = -ArriveDistance - 1.0f;
@@ -125,30 +114,30 @@ public class SplineMoveIdea : BaseIdea
             {
                 Move.SetArrivalStyle(EndArrivalStyle);
                 Stop();
-                return 1;
+                return IdeaStatus.Done;
             }
         }
-        return 0;
+        return IdeaStatus.Running;
     }
 
     public override void Stop()
     {
-        SetTargetObject(0);
+        SetTargetObject(ObjectId.None);
         Move.Stop();
         Face.Stop();
         Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
         SplineParameter = 0.0f;
     }
 
-    public void Start(CatmullRomSplineSegment? spline)
+    public void Start(CatmullRomSplineSegment spline)
     {
         Move.SetArriveDistance(ArriveDistance);
         Spline = spline;
-        Move.SetArrivalStyle(2);
+        Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
         Move.SetEngineKillOnTurn(false);
-        TopSpeed = TurnHelper.GetSpeed(Owner, 1.0f, 1);
+        TopSpeed = TurnHelper.GetSpeed(Owner, 1.0f, MotionEstimate.ThrustEquipType.Normal);
         StopDistance = TurnHelper.GetStopDistance(Owner, TopSpeed);
-        SplineLength = Spline.GetSplineLength();
+        SplineLength = spline.GetSplineLength();
     }
 
     public float GetRemainingTurnAngle()
@@ -156,7 +145,7 @@ public class SplineMoveIdea : BaseIdea
         return Face.RemainingAngle;
     }
 
-    public void SetEndArrivalStyle(int arrivalStyle)
+    public void SetEndArrivalStyle(ArrivalStyle arrivalStyle)
     {
         EndArrivalStyle = arrivalStyle;
     }
@@ -164,7 +153,7 @@ public class SplineMoveIdea : BaseIdea
     public void SetCruiseEngine(bool cruiseEngine)
     {
         CruiseEngine = cruiseEngine;
-        Move.SetEngineMode(cruiseEngine ? 2 : 0);
+        Move.SetEngineMode(cruiseEngine ? MoveEngine.Cruise : MoveEngine.Main);
     }
 
     public void SetThrottle(float throttle)
@@ -174,6 +163,6 @@ public class SplineMoveIdea : BaseIdea
 
     public void SetSpeedLimit(float speed)
     {
-        Throttle = TurnHelper.GetProjectedThrottle(Owner, speed, 1);
+        Throttle = TurnHelper.GetProjectedThrottle(Owner, speed, MotionEstimate.ThrustEquipType.Normal);
     }
 }

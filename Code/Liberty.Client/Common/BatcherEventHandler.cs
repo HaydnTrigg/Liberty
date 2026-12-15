@@ -4,14 +4,10 @@ namespace Liberty.Client.Common;
 
 public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterialBatcherCallback
 {
-    public virtual void BeginPrimitive(object? clientObject, object? clientRoom)
+    public virtual void BeginPrimitive(global::Liberty.Rendering.Materials.IBatchClient? client)
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
-        if (clientObject != null)
-        {
-            ((RoomObject)clientRoom!).LightObject((SupportObject)clientObject);
-        }
-        return;
+        RenderHost.Pipeline.SetFogEnable(false);
+        client?.Light();
     }
 
     public static void Enable()
@@ -33,12 +29,11 @@ public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterial
         }
     }
 
-    public static void SetObject(RoomObject? room, SupportObject? @object)
+    public static void SetObject(RoomObject room, SupportObject? @object)
     {
         if (RenderHost.Started)
         {
-            RenderHost.Batcher.ClientObject = @object;
-            RenderHost.Batcher.ClientRoom = room;
+            RenderHost.Batcher.Client = @object == null ? null : new RoomDraw(room, @object);
         }
     }
 
@@ -46,8 +41,7 @@ public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterial
     {
         if (RenderHost.Started)
         {
-            RenderHost.Batcher.ClientObject = null;
-            RenderHost.Batcher.ClientRoom = null;
+            RenderHost.Batcher.Client = null;
         }
     }
 

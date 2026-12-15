@@ -17,13 +17,13 @@ internal sealed class FxRadialFieldProperties : FxNodeProperties
         curve.Easing = FxEasing.EaseOut;
     }
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key == FxPropertyKeys.RadialFieldAttenuation ? Attenuation : null;
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key == FxPropertyKey.RadialFieldAttenuation ? Attenuation : null;
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.RadialFieldRadius => Radius,
-        FxPropertyKeys.RadialFieldMagnitude => Magnitude,
-        FxPropertyKeys.RadialFieldApproach => Approach,
+        FxPropertyKey.RadialFieldRadius => Radius,
+        FxPropertyKey.RadialFieldMagnitude => Magnitude,
+        FxPropertyKey.RadialFieldApproach => Approach,
         _ => null,
     };
 }

@@ -35,9 +35,9 @@ public sealed class DeformableObject : IAnimationEventHandler
 
     public float FloorHeight { get; private set; }
 
-    public int Root => _parts.Length == 0 || _parts[0].Skeleton == null ? SceneEngine.InvalidIndex : _parts[0].Skeleton!.Root;
+    public int Root => _parts.Length == 0 || !_parts[0].HasSkeleton ? SceneEngine.InvalidIndex : _parts[0].Skeleton.Root;
 
-    private Transform RootTransform => _parts[0].Skeleton!.Bones[0].Transform;
+    private Transform RootTransform => _parts[0].Skeleton.Bones[0].Transform;
 
     private static Quaternion GetHeadingQuaternion(in Matrix3 orientation)
     {
@@ -81,11 +81,11 @@ public sealed class DeformableObject : IAnimationEventHandler
 
             if (name == null)
             {
-                if (description.Meshes.Length == 0 || description.Meshes[0].MeshName == null)
+                if (description.Meshes.Length == 0 || description.Meshes[0].MeshName is not string meshName)
                 {
                     return false;
                 }
-                name = description.Meshes[0].MeshName!;
+                name = meshName;
                 parent = description.Meshes[0].MeshParent;
             }
 
@@ -128,7 +128,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             else
             {
                 second = bone;
-                if (hardpoints == null || hardpoints.Connect(first, PartName.FromName(hardpoint), second, PartName.FromName(hardpoint)) != 0)
+                if (hardpoints == null || hardpoints.Connect(first, PartName.FromName(hardpoint), second, PartName.FromName(hardpoint)) != HardpointConnectResult.Ok)
                 {
                     Log.Error($"Deformable: create: cannot connect parts {hardpoint}<->{hardpoint}");
                 }
@@ -138,7 +138,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         foreach (DeformablePart part in _parts)
         {
-            SkeletonInstance skeleton = part.Skeleton!;
+            SkeletonInstance skeleton = part.Skeleton;
             for (int boneIndex = 1; boneIndex < skeleton.NextBone; boneIndex++)
             {
                 BoneInstance bone = skeleton.Bones[boneIndex];
@@ -167,8 +167,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             return false;
         }
 
-        SkeletonInstance skeleton = new(_engine, _component);
-        skeleton.Create(skeletonArchetype);
+        SkeletonInstance skeleton = new(_engine, _component, skeletonArchetype);
 
         float[] fractions = new float[MaximumPartMeshes];
         Array.Fill(fractions, 1.0f);
@@ -195,12 +194,12 @@ public sealed class DeformableObject : IAnimationEventHandler
                 {
                     if (level == 0)
                     {
-                        if ((description.Flags & DeformPartFlags.SkipFirstLod) == DeformPartFlags.SkipFirstLod)
+                        if (description.SkipFirstLod)
                         {
                             continue;
                         }
                     }
-                    else if ((description.Flags & DeformPartFlags.SkipHighLods) == DeformPartFlags.SkipHighLods)
+                    else if (description.SkipHighLods)
                     {
                         break;
                     }
@@ -257,7 +256,10 @@ public sealed class DeformableObject : IAnimationEventHandler
             List<int> loose = [];
             foreach (DeformablePart part in _parts)
             {
-                part.Skeleton?.GetLooseInstances(loose);
+                if (part.HasSkeleton)
+                {
+                    part.Skeleton.GetLooseInstances(loose);
+                }
             }
 
             if (root != SceneEngine.InvalidIndex)
@@ -321,7 +323,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         return first;
     }
 
-    public void Render(IRenderCamera camera, IMaterial? material, Meshes.RenderFlags flags)
+    public void Render(IRenderCamera camera, IMaterial? material)
     {
         Visibility visibility = Visibility.Undetermined;
 
@@ -349,13 +351,13 @@ public sealed class DeformableObject : IAnimationEventHandler
         if (visibility >= Visibility.PartiallyVisible && _component.Graphics != null)
         {
             Visibility childVisibility = _component.Graphics.RenderInstance(camera, Root, 1.0f,
-                flags | Meshes.RenderFlags.DontCullFrustum | Meshes.RenderFlags.RelativeLod, material);
+                new Meshes.RenderOptions { SkipCulling = true, Lod = Meshes.LodMode.Relative }, material);
             visibility = CombineVisibility(visibility, childVisibility);
         }
     }
 
     public int StartMotion(ScriptSet? set, string scriptName, float startTime, float transitionDuration, float timeScale = 1.0f,
-        float weight = 1.0f, AnimationFlags flags = AnimationFlags.Forward, float heading = -1.0f, nint motionUserData = 0)
+        float weight = 1.0f, AnimationOptions options = default, float heading = -1.0f, nint motionUserData = 0)
     {
         int result = -1;
 
@@ -374,7 +376,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         Vector offset = new(0, 0, 0);
         if (startTime > 0)
         {
-            if (_animation.GetRootOffset(instance, out Vector rootOffset, flags, startTime, timeScale, transitionDuration, weight, scale))
+            if (_animation.GetRootOffset(instance, out Vector rootOffset, options, startTime, timeScale, transitionDuration, weight, scale))
             {
                 offset = rootOffset;
                 offset.Z = 0;
@@ -395,7 +397,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         Transform start = new(new Matrix3(headingQuaternion), heightPosition);
 
-        if (0 <= _animation.ScriptStart(instance, flags, startTime, timeScale, transitionDuration, weight, scale, start))
+        if (0 <= _animation.ScriptStart(instance, options, startTime, timeScale, transitionDuration, weight, scale, start))
         {
             _activeScripts.Add(new ScriptLink { Instance = instance });
             result = instance;
@@ -439,7 +441,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
             if (link.IsAim)
             {
-                if (link.Aim!.Done && (link.Aim.Channels.Count == 0 || !_animation.ChannelInUse(link.Aim.Channels[0])))
+                if (link.Aim.Done && (link.Aim.Channels.Count == 0 || !_animation.ChannelInUse(link.Aim.Channels[0])))
                 {
                     link.Release(_animation);
                     remove = true;
@@ -587,11 +589,11 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         foreach (DeformablePart part in _parts)
         {
-            SkeletonInstance skeleton = part.Skeleton!;
+            SkeletonInstance skeleton = part.Skeleton;
             for (int boneIndex = 0; boneIndex < skeleton.NextBone; boneIndex++)
             {
                 int bone = skeleton.Bones[boneIndex].Index;
-                hardpoints.EnumerateHardpoints(name => callback(bone, name), skeleton.Archetype!.Bones[boneIndex].Archetype);
+                hardpoints.EnumerateHardpoints(name => callback(bone, name), skeleton.Archetype.Bones[boneIndex].Archetype);
             }
         }
     }
@@ -703,15 +705,15 @@ public sealed class DeformableObject : IAnimationEventHandler
         StartParameters parameters = new()
         {
             TransitionDuration = transitionDuration,
-            Flags = (description.Flags & AimFlags.Overlay) != 0 ? AnimationFlags.Overlay : 0,
+            Options = new() { Overlay = description.Overlay },
         };
 
-        Span<float> state = new float[7];
+        Span<float> state = new float[Pose.FloatCount];
         for (int jointIndex = 0; jointIndex < joints.Length; jointIndex++)
         {
             Target target = new() { Type = TargetType.Joint, Instance = joints[jointIndex] };
 
-            ChannelObject? channel = _animation.CreateChannelInstance(aim, ChannelArchetype.QuaternionType, target, root);
+            ChannelObject? channel = _animation.CreateChannelInstance(aim, ChannelDataType.Quaternion, target, root);
             aim.Channels.Add(channel);
             _animation.Start(channel, parameters);
 

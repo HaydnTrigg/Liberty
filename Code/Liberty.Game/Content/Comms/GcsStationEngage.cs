@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsStationEngage : GcsLine
 {
-    public GcsStationEngage(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsStationEngage(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatDock))
         {

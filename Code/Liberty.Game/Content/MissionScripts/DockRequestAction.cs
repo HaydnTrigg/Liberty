@@ -5,16 +5,16 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DockRequestAction : TriggerAction
 {
-    public uint Target;
+    public ObjectId Target;
 
-    public DockRequestAction(MissionBase? mission) : base(mission)
+    public DockRequestAction(MissionBase mission) : base(mission)
     {
-        Target = 0;
+        Target = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Target = GameApi.GetNicknameId(ini.GetValueString(0));
+        Target = ObjectId.FromNickname(ini.GetValueString(0));
     }
 
     public override void Execute()
@@ -25,8 +25,8 @@ public class DockRequestAction : TriggerAction
             return;
         }
 
-        uint ship = player.GetShipId();
-        if (ship != 0)
+        ObjectId ship = player.GetShipId();
+        if (ship != ObjectId.None)
         {
             SpaceObjects.DockRequest(ship, Target);
         }

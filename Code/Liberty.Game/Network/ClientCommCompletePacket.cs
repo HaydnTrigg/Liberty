@@ -1,40 +1,44 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ClientCommCompletePacket : Packet
 {
-    public uint Sender = 0;
-    public uint Receiver = 0;
+    public ObjectId Sender = ObjectId.None;
+    public ObjectId Receiver = ObjectId.None;
     public uint Line = 0;
-    public uint Result = 0;
+    public CommResult Result = CommResult.Said;
 
     public ClientCommCompletePacket()
     {
-        SetType(ClientPacketType.CommComplete);
+        SetType(PacketType.CommComplete);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Sender) ||
-            !WriteUInt32(Receiver) ||
+            !WriteId(Sender) ||
+            !WriteId(Receiver) ||
             !WriteUInt32(Line) ||
-            !WriteUInt32(Result))
+            !WriteUInt32((uint)Result))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Sender) ||
-            !ReadUInt32(ref Receiver) ||
+        uint result = 0;
+        if (!ReadId(ref Sender) ||
+            !ReadId(ref Receiver) ||
             !ReadUInt32(ref Line) ||
-            !ReadUInt32(ref Result))
+            !ReadUInt32(ref result))
         {
             return Cursor.Error;
         }
+        Result = (CommResult)result;
         return EndRead(ref read);
     }
 }

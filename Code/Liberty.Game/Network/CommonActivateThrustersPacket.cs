@@ -2,18 +2,18 @@ namespace Liberty.Game.Network;
 
 public class CommonActivateThrustersPacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public bool Activate = false;
 
     public CommonActivateThrustersPacket()
     {
-        SetType(CommonPacketType.ActivateThrusters);
+        SetType(PacketType.ActivateThrusters);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteBool(Activate))
         {
             return PacketResult.WriteFailed;
@@ -21,10 +21,10 @@ public class CommonActivateThrustersPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadBool(ref Activate))
         {
             return Cursor.Error;

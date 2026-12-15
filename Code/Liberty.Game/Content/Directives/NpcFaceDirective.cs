@@ -1,13 +1,11 @@
 using System;
+using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Content.Directives;
 
 public class NpcFaceDirective : NpcDirective
 {
-    private const int FaceObject = 1;
-    private const int FacePoint = 2;
-
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.Face;
     }
@@ -15,30 +13,30 @@ public class NpcFaceDirective : NpcDirective
     public ShipAi.FaceDirective Operation = new();
     public string TargetName { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
-        if (Operation.FaceType == FaceObject && NpcDirective.IsNamedObjectMissing(npc, TargetName, ref Operation.Target))
+        if (Operation.FaceType == FaceType.Object && NpcDirective.IsNamedObjectMissing(npc, TargetName, ref Operation.Target))
         {
-            npc!.NextDirective();
+            npc.NextDirective();
             return true;
         }
 
         NpcDirective.SetDefaultPriority(Operation, npc);
-        return npc!.SubmitDirective(Operation);
+        return npc.SubmitDirective(Operation);
     }
 
     public override void Read(IniFileReader ini)
     {
         if (string.Equals(ini.GetValueString(0), "OBJECT", StringComparison.OrdinalIgnoreCase))
         {
-            Operation.FaceType = FaceObject;
+            Operation.FaceType = FaceType.Object;
         }
         else if (string.Equals(ini.GetValueString(0), "POINT", StringComparison.OrdinalIgnoreCase))
         {
-            Operation.FaceType = FacePoint;
+            Operation.FaceType = FaceType.Position;
         }
 
-        if (Operation.FaceType == FaceObject)
+        if (Operation.FaceType == FaceType.Object)
         {
             TargetName = ini.GetValueString(1);
             if (!ini.IsValueEmpty(2))
@@ -46,7 +44,7 @@ public class NpcFaceDirective : NpcDirective
                 Operation.EngineKill = ini.GetValueBool(2);
             }
         }
-        else if (Operation.FaceType == FacePoint)
+        else if (Operation.FaceType == FaceType.Position)
         {
             float z = ini.GetValueFloat(3);
             float y = ini.GetValueFloat(2);

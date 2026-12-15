@@ -4,11 +4,10 @@ public class RemoteObject
 {
     public RemoteObject()
     {
-        Object = null;
         Created = false;
     }
 
-    public ServerObject? Object;
+    public required ServerObject Object;
 
     public IRemotePhysicsSimulation Simulation = new RemotePhysicsSimulationState();
 

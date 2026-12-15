@@ -8,7 +8,7 @@ public class JumperAction : TriggerAction
 
     public bool Jumper;
 
-    public JumperAction(MissionBase? mission) : base(mission)
+    public JumperAction(MissionBase mission) : base(mission)
     {
         Jumper = false;
     }
@@ -21,9 +21,9 @@ public class JumperAction : TriggerAction
 
     public override void Execute()
     {
-        foreach (KeyValuePair<uint, NpcShip?> shipEntry in Mission.NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in Mission.NpcShips)
         {
-            NpcShip? npc = shipEntry.Value;
+            NpcShip npc = shipEntry.Value;
             if (!npc.HasLabel(Label.Id))
             {
                 continue;

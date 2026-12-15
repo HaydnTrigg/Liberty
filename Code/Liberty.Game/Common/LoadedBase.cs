@@ -4,32 +4,32 @@ internal class LoadedBase : Universe.Base
 {
     public IdString Id = new();
     public CacheString Nickname = new();
-    public uint IdsName = 0;
+    public StringId IdsName = StringId.None;
     public CacheString File = new();
     public IdString System = new();
     public string BaseRunBy = "";
-    public uint SpaceObject = 0;
-    public VisitFlags Visit = VisitFlags.None;
-    public uint SmallShip1 = 0;
-    public uint SmallShip2 = 0;
-    public uint SmallShip3 = 0;
-    public uint MediumShip1 = 0;
-    public uint MediumShip2 = 0;
-    public uint MediumShip3 = 0;
-    public uint LargeShip1 = 0;
-    public uint LargeShip2 = 0;
-    public uint LargeShip3 = 0;
-    public uint TerrainTiny = 0;
-    public uint TerrainSmall = 0;
-    public uint TerrainMedium = 0;
-    public uint TerrainLarge = 0;
-    public uint TerrainDynamic1 = 0;
-    public uint TerrainDynamic2 = 0;
+    public ObjectId SpaceObject = ObjectId.None;
+    public VisitState Visit;
+    public ArchetypeId SmallShip1 = ArchetypeId.None;
+    public ArchetypeId SmallShip2 = ArchetypeId.None;
+    public ArchetypeId SmallShip3 = ArchetypeId.None;
+    public ArchetypeId MediumShip1 = ArchetypeId.None;
+    public ArchetypeId MediumShip2 = ArchetypeId.None;
+    public ArchetypeId MediumShip3 = ArchetypeId.None;
+    public ArchetypeId LargeShip1 = ArchetypeId.None;
+    public ArchetypeId LargeShip2 = ArchetypeId.None;
+    public ArchetypeId LargeShip3 = ArchetypeId.None;
+    public ArchetypeId TerrainTiny = ArchetypeId.None;
+    public ArchetypeId TerrainSmall = ArchetypeId.None;
+    public ArchetypeId TerrainMedium = ArchetypeId.None;
+    public ArchetypeId TerrainLarge = ArchetypeId.None;
+    public ArchetypeId TerrainDynamic1 = ArchetypeId.None;
+    public ArchetypeId TerrainDynamic2 = ArchetypeId.None;
     public bool AutosaveForbidden = false;
 
-    public override uint GetId()
+    public override BaseId GetId()
     {
-        return Id.Id;
+        return new BaseId(Id.Id);
     }
 
     public override string? GetNickname()
@@ -37,97 +37,97 @@ internal class LoadedBase : Universe.Base
         return Nickname.Value;
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
         return IdsName;
     }
 
-    public override string? GetFile()
+    public override string GetFile()
     {
         return File.Value;
     }
 
-    public override uint GetSystem()
+    public override SystemId GetSystem()
     {
-        return System.Id;
+        return new SystemId(System.Id);
     }
 
-    public override string? GetBaseRunBy()
+    public override string GetBaseRunBy()
     {
         return BaseRunBy;
     }
 
-    public override uint GetSmallShip1()
+    public override ArchetypeId GetSmallShip1()
     {
         return SmallShip1;
     }
 
-    public override uint GetSmallShip2()
+    public override ArchetypeId GetSmallShip2()
     {
         return SmallShip2;
     }
 
-    public override uint GetSmallShip3()
+    public override ArchetypeId GetSmallShip3()
     {
         return SmallShip3;
     }
 
-    public override uint GetMediumShip1()
+    public override ArchetypeId GetMediumShip1()
     {
         return MediumShip1;
     }
 
-    public override uint GetMediumShip2()
+    public override ArchetypeId GetMediumShip2()
     {
         return MediumShip2;
     }
 
-    public override uint GetMediumShip3()
+    public override ArchetypeId GetMediumShip3()
     {
         return MediumShip3;
     }
 
-    public override uint GetLargeShip1()
+    public override ArchetypeId GetLargeShip1()
     {
         return LargeShip1;
     }
 
-    public override uint GetLargeShip2()
+    public override ArchetypeId GetLargeShip2()
     {
         return LargeShip2;
     }
 
-    public override uint GetLargeShip3()
+    public override ArchetypeId GetLargeShip3()
     {
         return LargeShip3;
     }
 
-    public override uint GetTerrainTiny()
+    public override ArchetypeId GetTerrainTiny()
     {
         return TerrainTiny;
     }
 
-    public override uint GetTerrainSmall()
+    public override ArchetypeId GetTerrainSmall()
     {
         return TerrainSmall;
     }
 
-    public override uint GetTerrainMedium()
+    public override ArchetypeId GetTerrainMedium()
     {
         return TerrainMedium;
     }
 
-    public override uint GetTerrainLarge()
+    public override ArchetypeId GetTerrainLarge()
     {
         return TerrainLarge;
     }
 
-    public override uint GetTerrainDynamic1()
+    public override ArchetypeId GetTerrainDynamic1()
     {
         return TerrainDynamic1;
     }
 
-    public override uint GetTerrainDynamic2()
+    public override ArchetypeId GetTerrainDynamic2()
     {
         return TerrainDynamic2;
     }
@@ -137,27 +137,27 @@ internal class LoadedBase : Universe.Base
         return AutosaveForbidden;
     }
 
-    public override void SetSystem(uint systemId)
+    public override void SetSystem(SystemId systemId)
     {
-        System.Id = systemId;
+        System.Id = systemId.Value;
     }
 
-    public override uint GetSpaceObject()
+    public override ObjectId GetSpaceObject()
     {
         return SpaceObject;
     }
 
-    public override VisitFlags GetVisit()
+    public override VisitState GetVisit()
     {
         return Visit;
     }
 
-    public override void SetSpaceObject(uint @object)
+    public override void SetSpaceObject(ObjectId @object)
     {
         SpaceObject = @object;
     }
 
-    public override void SetVisit(VisitFlags baseVisit)
+    public override void SetVisit(VisitState baseVisit)
     {
         Visit = baseVisit;
     }

@@ -72,10 +72,10 @@ public struct WindowSize
         return false;
     }
 
-    public void Set(Object3D? model)
+    public void Set(Object3D model)
     {
         global::System.Span<float> box = stackalloc float[6];
-        if (!model!.GetBoundingBox(box))
+        if (!model.GetBoundingBox(box))
         {
             return;
         }

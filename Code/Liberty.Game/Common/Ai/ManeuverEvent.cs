@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common.Ai;
 
-public class ManeuverEvent
+public class ManeuverEvent : BehaviorEvent
 {
-    public uint Maneuver;
+    public BehaviorType Maneuver;
 }

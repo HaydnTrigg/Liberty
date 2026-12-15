@@ -4,19 +4,19 @@ namespace Liberty.Game.Network;
 
 public class PacketEquipList
 {
-    public List<PacketEquipItem?> GetItems()
+    public List<PacketEquipItem> GetItems()
     {
         return _items;
     }
 
-    private List<PacketEquipItem?> _items = new();
+    private List<PacketEquipItem> _items = new();
 
     public void AppendCopies(PacketEquipList other)
     {
-        foreach (PacketEquipItem? source in other._items)
+        foreach (PacketEquipItem source in other._items)
         {
             PacketEquipItem item = new PacketEquipItem();
-            item.Hardpoint = source!.Hardpoint;
+            item.Hardpoint = source.Hardpoint;
             item.ArchetypeId = source.ArchetypeId;
             item.Status = source.Status;
             item.Count = source.Count;
@@ -27,7 +27,7 @@ public class PacketEquipList
         }
     }
 
-    public void Add(PacketEquipItem? item)
+    public void Add(PacketEquipItem item)
     {
         _items.Add(item);
     }

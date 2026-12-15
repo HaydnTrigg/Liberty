@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -12,14 +13,16 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         return (ClientGameObject?)ShownObject.Get();
     }
 
+    protected SpaceObject RequiredShownObject => ShownObject.Get() ?? throw new InvalidOperationException("The HUD view shows no object.");
+
     public ClientGameObject? WatchedObject()
     {
         return (ClientGameObject?)ItemState.Target.Get();
     }
 
-    public static void SetControlOffset(WindowControl? control, in Vector offset)
+    public static void SetControlOffset(WindowControl control, in Vector offset)
     {
-        control!.SetModelOffset(offset);
+        control.SetModelOffset(offset);
     }
 
     public void FrameShip()
@@ -27,8 +30,8 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         if (ShownObject.Get() != null)
         {
             InstanceBox box = new();
-            ref readonly Transform frame = ref ShownObject.Get()!.GetTransform();
-            box.Set(ShownObject.Get()!.GetIndex(), frame, false);
+            ref readonly Transform frame = ref RequiredShownObject.GetTransform();
+            box.Set(RequiredShownObject.GetIndex(), frame, false);
             box.GetSphere(ref ModelCenter);
             float width = box.Max.X - box.Min.X;
             float depth = box.Max.Z - box.Min.Z;
@@ -46,8 +49,18 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
     public Vector ViewCenter;
     public float ViewHalfWidth;
     public float ViewHalfHeight;
-    public WindowControl? OpenButton;
-    public WindowControl? FrameWindow;
+    public WindowControl OpenButton
+    {
+        get => _openButton ?? throw new InvalidOperationException("The HUD window has no open button.");
+        set => _openButton = value;
+    }
+    public WindowControl FrameWindow
+    {
+        get => _frameWindow ?? throw new InvalidOperationException("The HUD window has no frame.");
+        set => _frameWindow = value;
+    }
+    private WindowControl? _openButton;
+    private WindowControl? _frameWindow;
     public bool IsOpen;
     public Vector OpenPosition;
 
@@ -55,7 +68,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public ButtonMoverState ButtonMoverState { get; } = new();
 
-    public abstract bool Handle(int @event);
+    public abstract bool Handle(UserCommand @event);
 
     protected override void Destruct()
     {
@@ -71,13 +84,12 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
     {
         PickedSubObject = SubObjectIds.None;
         IsOpen = false;
-        FrameWindow = null;
         ViewSet = false;
     }
 
     public virtual void SetObject(SpaceObject? @object)
     {
-        ClientGameObject? ship = @object != null ? ObjectDatabase.FindById(@object.GetId(), (int)ObjectKind.Any) : null;
+        ClientGameObject? ship = @object != null ? ObjectDatabase.FindById(@object.GetId(), ObjectKind.Any) : null;
         if (ship != null && SimpleObject.Cast(ship.Link.CommonObject) == null)
         {
             ship = null;
@@ -94,7 +106,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             FrameShip();
 
             Rgba color = Rgba.Scale(InterfaceColors.LightBlueAlpha, WireColorScale);
-            int instance = ShownObject.Get()!.GetIndex();
+            int instance = RequiredShownObject.GetIndex();
             Dictionary<int, int> lods = [];
             InstanceLods.Force(instance, 3, lods);
             Wire.Init(instance, Rgba.ToArgb(color));
@@ -240,8 +252,8 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             return;
         }
         Transform view = Transform.Identity;
-        view = new Transform(OrientationMatrices.LookAt(ship.Transform, ShownObject.Get()!.GetPosition()), default);
-        Vector point = ShownObject.Get()!.GetTransform() * ModelCenter;
+        view = new Transform(OrientationMatrices.LookAt(ship.Transform, RequiredShownObject.GetPosition()), default);
+        Vector point = RequiredShownObject.GetTransform() * ModelCenter;
         Vector offset = view.Orientation.GetK() * distance;
 
         if (Loot.Cast(ViewObject()) != null)
@@ -255,7 +267,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
     public void PlaceView(ref Transform view, float distance)
     {
-        Vector point = ShownObject.Get()!.GetTransform() * ModelCenter;
+        Vector point = RequiredShownObject.GetTransform() * ModelCenter;
         view.Translation = point + view.Orientation.GetK() * distance;
         Camera.SetTransform(view);
     }
@@ -297,7 +309,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         }
         else
         {
-            Transform view = new(ShownObject.Get()!.GetOrientation(), default);
+            Transform view = new(RequiredShownObject.GetOrientation(), default);
             view.Orientation.XRotateRight(-MathConstants.Pi / 2);
             PlaceView(ref view, s_viewDistanceScale * ModelRadius * 1.1f);
         }
@@ -317,8 +329,8 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
         ushort id = 0;
         int count = 0;
-        uint ids = PickSubObject(Mouse.Position.X, Mouse.Position.Y, ref id, ref count);
-        if (ids == 0)
+        StringId ids = PickSubObject(Mouse.Position.X, Mouse.Position.Y, ref id, ref count);
+        if (ids == StringId.None)
         {
             PickedSubObject = SubObjectIds.None;
             return;
@@ -365,7 +377,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         }
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message == ControlNotification.Clicked && sender == OpenButton)
         {
@@ -393,18 +405,18 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
         IsOpen = !IsOpen;
     }
 
-    public uint PickSubObject(int x, int y, ref ushort id, ref int count)
+    public StringId PickSubObject(int x, int y, ref ushort id, ref int count)
     {
         id = 0;
         count = 0;
         if (!ViewSet)
         {
-            return 0;
+            return StringId.None;
         }
         EquippedObject? @object = EquippedObject.Cast(ViewObject());
         if (@object == null)
         {
-            return 0;
+            return StringId.None;
         }
 
         Vector point = default;
@@ -413,12 +425,12 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
 
         if (!HitTest(MouseRay.ScreenToWorld(WindowManager.Camera, (float)x, (float)y)))
         {
-            return 0;
+            return StringId.None;
         }
 
         RayPick pick = new();
         pick.SetRay(Camera.Position, end);
-        uint ids = 0;
+        StringId ids = StringId.None;
         EquipTraverser equips = new((EquipType.Attached & ~EquipType.Shield));
         Equip? equipment;
         while ((equipment = @object.EquipManager.Traverse(equips)) != null)
@@ -427,7 +439,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             if (attached.IsConnected() && pick.Pick(attached.GetRootIndex(), PickDistance))
             {
                 id = equipment.GetId();
-                ids = equipment.GetArchetype()!.IdsName;
+                ids = equipment.GetArchetype().IdsName;
                 LauncherEquip? launcher = LauncherEquip.Cast(equipment);
                 count = launcher != null ? launcher.GetAmmoCount() : 1;
             }
@@ -440,7 +452,7 @@ public abstract class HudTargetBase : WindowControl, IHudItem, IButtonMover, Eve
             if (group.GetRootIndex() != -1 && pick.Pick(group.GetRootIndex(), PickDistance))
             {
                 id = group.GetId();
-                ids = NeuroNet.GetTypeName((ObjectType)group.GetCollisionGroupType());
+                ids = NeuroNet.GetPartName(group.GetCollisionGroupType());
                 count = 1;
             }
         }

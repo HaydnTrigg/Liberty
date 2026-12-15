@@ -1,20 +1,21 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class PilotState : SystemManager
 {
-    public BehaviorManager? Manager;
+    public readonly BehaviorManager Manager;
     public Watcher<SpaceObject> Ship = new();
-    public SpaceObjectDatabase? Database;
     public bool UsesLeaderPersonality;
-    public ThrustManager Thrust = new();
-    public Surroundings Surroundings = new();
-    public WeaponControl Weapons = new();
-    public Countermeasures Countermeasures = new();
-    public Formation Formation = new();
-    public TargetManager Targets = new();
-    public TractorManager Tractor = new();
-    public RepairManager Repair = new();
-    public ShipInfo OwnShip = new();
+    public ThrustManager Thrust;
+    public readonly Surroundings Surroundings;
+    public readonly WeaponControl Weapons;
+    public readonly Countermeasures Countermeasures;
+    public readonly Formation Formation;
+    public readonly TargetManager Targets;
+    public readonly TractorManager Tractor;
+    public readonly RepairManager Repair;
+    public readonly ShipInfo OwnShip;
     public ShipAi.Personality Personality = new();
 
     protected virtual void Destruct()
@@ -28,37 +29,40 @@ public class PilotState : SystemManager
 
     public void Delete() => Destruct();
 
-    public PilotState()
-    {
-        Ship.Set(null);
-        Manager = null;
-        Database = null;
-        UsesLeaderPersonality = false;
-    }
+    public SpaceObject RequiredShip => Ship.Get() ?? throw new InvalidOperationException("The pilot's ship is gone.");
 
-    public void Initialize(SpaceObject? ship, BehaviorManager? manager)
+    public PilotState(SpaceObject ship, BehaviorManager manager)
     {
         Ship.Set(ship);
         Manager = manager;
-        Surroundings.Initialize(this);
-        if (Ship.Get() != null)
-        {
-            OwnShip.Set(Ship.Get(), Ship.Get());
-        }
-        Thrust.Initialize(this);
-        Weapons.Initialize(this);
-        Formation.Initialize(this);
-        Targets.Initialize(this);
-        Tractor.Initialize(this);
-        Repair.Initialize(this);
-        Countermeasures.Initialize(this);
+        UsesLeaderPersonality = false;
+        Surroundings = new(this);
+        Weapons = new(this);
+        Countermeasures = new(this);
+        Formation = new(this);
+        Targets = new(this);
+        Tractor = new(this);
+        Repair = new(this);
+        Thrust = new(this);
+        OwnShip = new(ship, ship);
+    }
+
+    public void Initialize()
+    {
+        Surroundings.Initialize();
+        Thrust.Initialize();
+        Weapons.Initialize();
+        Targets.Initialize();
+        Tractor.Initialize();
+        Repair.Initialize();
+        Countermeasures.Initialize();
     }
 
     public void Update(float deltaTime)
     {
-        if (Ship.Get() != null)
+        if (Ship.Get() is SpaceObject ship)
         {
-            OwnShip.Set(Ship.Get(), Ship.Get());
+            OwnShip.Set(ship, ship);
         }
         Surroundings.Invalidate();
         Targets.Update(deltaTime);
@@ -77,12 +81,6 @@ public class PilotState : SystemManager
         }
     }
 
-    public void SetDatabase(SpaceObjectDatabase? database)
-    {
-        Database = database;
-        Surroundings.SetDatabase(database);
-    }
-
     public void UpdatePersonality()
     {
         Weapons.SetPersonality();
@@ -91,12 +89,12 @@ public class PilotState : SystemManager
         Formation.UpdatePersonality();
     }
 
-    public void ObjectDestroyed(uint objectId)
+    public void ObjectDestroyed(ObjectId objectId)
     {
         Formation.ObjectDestroyed(objectId);
     }
 
-    internal static PilotState? GetPersonalitySource(PilotState? state)
+    internal static PilotState GetPersonalitySource(PilotState state)
     {
         if (!state.OwnShip.IsPlayer() && state.Personality.Formation.LeaderMakesMeTougher)
         {
@@ -107,7 +105,7 @@ public class PilotState : SystemManager
                     if (equippedObject.GetBehaviorInterface() is BehaviorManager manager)
                     {
                         state.UsesLeaderPersonality = true;
-                        return BehaviorManager.GetPilotState(manager);
+                        return manager.Pilot;
                     }
                 }
             }

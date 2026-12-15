@@ -4,14 +4,14 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsScanEvent : GcsEvent
 {
-    public GcsScanEvent(SystemInfo? system, int kind, uint scanner) : base(system)
+    public GcsScanEvent(SystemInfo? system, GcsEventKind kind, ObjectId scanner) : base(system)
     {
         this.Kind = kind;
         Scanner = scanner;
-        LootTaker = 0;
+        LootTaker = ObjectId.None;
     }
 
-    public GcsScanEvent(SystemInfo? system, int kind, uint scanner, uint target, uint lootTaker) : base(system)
+    public GcsScanEvent(SystemInfo? system, GcsEventKind kind, ObjectId scanner, ObjectId target, ObjectId lootTaker) : base(system)
     {
         this.Kind = kind;
         Scanner = scanner;
@@ -19,16 +19,16 @@ public class GcsScanEvent : GcsEvent
         LootTaker = lootTaker;
     }
 
-    public override int GetEventType()
+    public override GcsEventKind GetEventType()
     {
         return Kind;
     }
 
-    public int Kind;
+    public GcsEventKind Kind;
 
-    public uint Scanner;
+    public ObjectId Scanner;
 
-    public uint Target;
+    public ObjectId Target;
 
-    public uint LootTaker;
+    public ObjectId LootTaker;
 }

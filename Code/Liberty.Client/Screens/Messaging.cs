@@ -111,7 +111,7 @@ public static class Messaging
                 Sound.PlayOnce(sound, soundParameters, ref SoundSource);
                 if (SoundSource != null)
                 {
-                    SoundSource.Type = SoundTypes.DuckedVoice;
+                    SoundSource.Type = SoundClass.DuckedVoice;
                 }
             }
         }

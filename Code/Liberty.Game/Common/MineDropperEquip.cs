@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class MineDropperEquip : LauncherEquip
 {
-    public MineDropperEquip(EquippedObject? owner, ushort id, Archetype.MineDropper? archetype, bool temporary) : base(EquipType.MineDropper, owner, id, archetype, temporary)
+    public MineDropperEquip(EquippedObject owner, ushort id, Archetype.MineDropper archetype, bool temporary) : base(EquipType.MineDropper, owner, id, archetype, temporary)
     {
     }
 

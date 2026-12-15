@@ -6,10 +6,10 @@ public class PreferenceKey
 {
     public KeyBinding FirstKey = new();
     public KeyBinding SecondKey = new();
-    public int NameIds;
-    public int DescriptionIds;
-    public int CommandId;
-    public int BoundKeys;
+    public StringId NameIds;
+    public StringId DescriptionIds;
+    public UserCommand CommandId;
+    public BoundKeys BoundKeys;
     public bool Changeable;
 
     public PreferenceKey Clone()

@@ -16,7 +16,7 @@ internal sealed class CompactLedge
 	private readonly int _triangleCount;
 
 	private int _clientData;
-	private CompactLedgeTreeNode _ledgeTreeNode;
+	private CompactLedgeTreeNode? _ledgeTreeNode;
 	internal bool _hasChildren;
 
 	internal CompactLedge(int triangleCount, FloatPoint[] points, int firstPoint)
@@ -42,11 +42,12 @@ internal sealed class CompactLedge
 
 	public CompactTriangle GetFirstTriangle() { return _triangles[0]; }
 
-	public CompactTriangle GetTriangle(int index) { return index < _triangles.Length ? _triangles[index] : null; }
+	public CompactTriangle GetTriangle(int index) { return _triangles[index]; }
+
 
 	public bool IsTerminal() { return !_hasChildren; }
 
-	public CompactLedgeTreeNode GetLedgeTreeNode() { return _ledgeTreeNode; }
+	public CompactLedgeTreeNode GetLedgeTreeNode() { return _ledgeTreeNode ?? throw new InvalidOperationException("The ledge is not a hull."); }
 
 	internal void SetLedgeTreeNode(CompactLedgeTreeNode node, int nodeOffset)
 	{
@@ -79,7 +80,7 @@ internal sealed class CompactLedge
 				CompactEdge copyEdge = copyTriangle.GetEdge(edgeIndex);
 				copyEdge.SetStartPointIndex(edge.GetStartPointIndex());
 				copyEdge.SetIsVirtual(edge.GetIsVirtual());
-				CompactEdge opposite = edge.GetOpposite();
+				CompactEdge? opposite = edge.Opposite;
 				copyEdge.SetOpposite(opposite != null ? copy._triangles[opposite.GetTriangle().GetTriangleIndex()].GetEdge(opposite.GetEdgeIndex()) : null);
 			}
 		}

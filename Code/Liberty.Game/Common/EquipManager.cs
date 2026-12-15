@@ -41,9 +41,9 @@ public class EquipManager
         }
     }
 
-    public void AddNewEquipment(Equip? equipment)
+    public void AddNewEquipment(Equip equipment)
     {
-        if ((equipment!.GetType() & EquipType.Passive) != 0)
+        if ((equipment.GetType() & EquipType.Passive) != 0)
         {
             PassiveEquipment.AddLast(equipment);
         }
@@ -87,7 +87,7 @@ public class EquipManager
         while (node != null)
         {
             LinkedListNode<Equip?>? next = node.Next;
-            Equip equipment = node.Value!;
+            Equip equipment = RequireEquip(node);
             if (equipment.CanDelete())
             {
                 if (IsDecayingCargo(equipment))
@@ -130,37 +130,37 @@ public class EquipManager
         {
             switch (traverser.State)
             {
-            case 0:
+            case EquipTraverserState.Start:
                 if (MainEquipment.Count != 0 && (traverser.TypeMask & ~EquipType.Passive) != 0)
                 {
-                    traverser.State = 1;
+                    traverser.State = EquipTraverserState.Main;
                     traverser.Current = MainEquipment.First;
                     break;
                 }
-                traverser.State = 2;
+                traverser.State = EquipTraverserState.NextList;
                 continue;
-            case 1:
-                traverser.Current = traverser.Current!.Next;
+            case EquipTraverserState.Main:
+                traverser.Current = traverser.RequiredCurrent.Next;
                 if (traverser.Current == null)
                 {
-                    traverser.State = 2;
+                    traverser.State = EquipTraverserState.NextList;
                     continue;
                 }
                 break;
-            case 2:
+            case EquipTraverserState.NextList:
                 if (PassiveEquipment.Count != 0 && (traverser.TypeMask & EquipType.Passive) != 0)
                 {
-                    traverser.State = 3;
+                    traverser.State = EquipTraverserState.Passive;
                     traverser.Current = PassiveEquipment.First;
                     break;
                 }
-                traverser.State = 0;
+                traverser.State = EquipTraverserState.Start;
                 return null;
-            case 3:
-                traverser.Current = traverser.Current!.Next;
+            case EquipTraverserState.Passive:
+                traverser.Current = traverser.RequiredCurrent.Next;
                 if (traverser.Current == null)
                 {
-                    traverser.State = 0;
+                    traverser.State = EquipTraverserState.Start;
                     return null;
                 }
                 break;
@@ -168,7 +168,7 @@ public class EquipManager
                 return null;
             }
 
-            Equip? equipment = traverser.Current!.Value;
+            Equip? equipment = traverser.RequiredCurrent.Value;
             if (Visits(traverser, equipment))
             {
                 return equipment;
@@ -187,45 +187,45 @@ public class EquipManager
         {
             switch (traverser.State)
             {
-            case 0:
+            case EquipTraverserState.Start:
                 if (PassiveEquipment.Count != 0 && (traverser.TypeMask & EquipType.Passive) != 0)
                 {
-                    traverser.State = 3;
+                    traverser.State = EquipTraverserState.Passive;
                     traverser.Current = PassiveEquipment.Last;
                     break;
                 }
-                traverser.State = 2;
+                traverser.State = EquipTraverserState.NextList;
                 continue;
-            case 3:
+            case EquipTraverserState.Passive:
                 if (traverser.Current == PassiveEquipment.First)
                 {
-                    traverser.State = 2;
+                    traverser.State = EquipTraverserState.NextList;
                     continue;
                 }
-                traverser.Current = traverser.Current!.Previous;
+                traverser.Current = traverser.RequiredCurrent.Previous;
                 break;
-            case 2:
+            case EquipTraverserState.NextList:
                 if (MainEquipment.Count != 0 && (traverser.TypeMask & ~EquipType.Passive) != 0)
                 {
-                    traverser.State = 1;
+                    traverser.State = EquipTraverserState.Main;
                     traverser.Current = MainEquipment.Last;
                     break;
                 }
-                traverser.State = 0;
+                traverser.State = EquipTraverserState.Start;
                 return null;
-            case 1:
+            case EquipTraverserState.Main:
                 if (traverser.Current == MainEquipment.First)
                 {
-                    traverser.State = 0;
+                    traverser.State = EquipTraverserState.Start;
                     return null;
                 }
-                traverser.Current = traverser.Current!.Previous;
+                traverser.Current = traverser.RequiredCurrent.Previous;
                 break;
             default:
                 return null;
             }
 
-            Equip? equipment = traverser.Current!.Value;
+            Equip? equipment = traverser.RequiredCurrent.Value;
             if (Visits(traverser, equipment))
             {
                 return equipment;
@@ -250,18 +250,25 @@ public class EquipManager
         }
     }
 
+    public Equip RequireById(ushort id)
+    {
+        return FindById(id) ?? throw new InvalidOperationException("There is no equipment with the sub-object id.");
+    }
+
     public Equip? FindById(ushort id)
     {
-        foreach (var equipment in MainEquipment)
+        for (LinkedListNode<Equip?>? node = MainEquipment.First; node != null; node = node.Next)
         {
-            if (equipment!.GetId() == id)
+            Equip equipment = RequireEquip(node);
+            if (equipment.GetId() == id)
             {
                 return equipment;
             }
         }
-        foreach (var equipment in PassiveEquipment)
+        for (LinkedListNode<Equip?>? node = PassiveEquipment.First; node != null; node = node.Next)
         {
-            if (equipment!.GetId() == id)
+            Equip equipment = RequireEquip(node);
+            if (equipment.GetId() == id)
             {
                 return equipment;
             }
@@ -275,9 +282,14 @@ public class EquipManager
         return Traverse(traverser);
     }
 
-    internal static bool IsDecayingCargo(Equip? equipment)
+    private static Equip RequireEquip(LinkedListNode<Equip?> node)
     {
-        return equipment!.GetType() == EquipType.Cargo && ((CargoEquip)equipment).GetDecayDamagePerSecond() != 0.0f;
+        return node.Value ?? throw new InvalidOperationException("The list node holds no equipment.");
+    }
+
+    internal static bool IsDecayingCargo(Equip equipment)
+    {
+        return equipment.GetType() == EquipType.Cargo && ((CargoEquip)equipment).GetDecayDamagePerSecond() != 0.0f;
     }
 
     internal static bool Visits(EquipTraverser traverser, Equip? equipment)

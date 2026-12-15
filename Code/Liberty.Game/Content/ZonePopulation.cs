@@ -17,6 +17,7 @@ public class ZonePopulation
     public int MaxBattleSize;
     public float ReliefTime;
     public SystemInfo? System;
+    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The zone has no star system.");
 
     public ZonePopulation()
     {
@@ -30,7 +31,7 @@ public class ZonePopulation
         System = null;
     }
 
-    public void Read(IniFileReader ini, SystemInfo? system, SystemZone? zone)
+    public void Read(IniFileReader ini, SystemInfo system, SystemZone zone)
     {
         this.System = system;
 
@@ -47,7 +48,7 @@ public class ZonePopulation
 
             if (encounter.Factions.Count == 0)
             {
-                WeightedVector<uint> factions = [];
+                WeightedVector<ReputationGroupId> factions = [];
                 IniFileReader.State state = new();
                 for (;;)
                 {
@@ -62,7 +63,7 @@ public class ZonePopulation
                         break;
                     }
 
-                    uint group = 0;
+                    ReputationGroupId group = default;
                     Reputations.GetReputationGroup(ref group, ini.GetValueString(0));
                     factions.Add((group, ini.GetValueFloat(1)));
                 }
@@ -134,7 +135,7 @@ public class ZonePopulation
     public bool CheckSpawn(in Transform place, float scale, uint density)
     {
         uint most = density == unchecked((uint)-1) ? this.Density : density;
-        int count = NpcGroups.CountShipsInView(System, place, GameApi.SinglePlayer() ? NpcRanges.Density : NpcRanges.DensityMultiplayer,
+        int count = NpcGroups.CountShipsInView(RequiredSystem, place, GameApi.SinglePlayer() ? NpcRanges.Density : NpcRanges.DensityMultiplayer,
             NpcRanges.DensityView, default);
         if ((uint)count >= most)
         {

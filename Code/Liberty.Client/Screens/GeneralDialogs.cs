@@ -1,3 +1,4 @@
+using System.Text;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 
@@ -5,7 +6,7 @@ namespace Liberty.Client.Screens;
 
 public static class GeneralDialogs
 {
-    public static void OpenNetworkOperation(uint ids)
+    public static void OpenNetworkOperation(StringId ids)
     {
         if (WindowManager.FindByType("NN_NetworkOperation") != null)
         {
@@ -39,7 +40,7 @@ public static class GeneralDialogs
         return WindowManager.FindByType("NN_NetworkOperation") != null;
     }
 
-    public static void OpenError(uint ids, Window3D? parent)
+    public static void OpenError(StringId ids, Window3D? parent)
     {
         if (WindowManager.FindByType("NN_Error") != null)
         {
@@ -62,7 +63,7 @@ public static class GeneralDialogs
         return WindowManager.FindByType("NN_Error");
     }
 
-    public static void ShowError(uint ids, bool online)
+    public static void ShowError(StringId ids, bool online)
     {
         OpenError(ids, null);
 
@@ -76,7 +77,7 @@ public static class GeneralDialogs
             }
             if (online)
             {
-                if (ClientMain.Server != null)
+                if (ClientMain.HasServer)
                 {
                     ClientMain.Server.Update();
                 }
@@ -99,14 +100,14 @@ public static class GeneralDialogs
         }
     }
 
-    public static bool AskText(uint ids, ref string text)
+    public static bool AskText(StringId ids, ref string text)
     {
-        global::System.Runtime.CompilerServices.StrongBox<int> answer = new(AnswerNo);
-        global::System.Runtime.CompilerServices.StrongBox<string> enteredText = new(text);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptTextEntry);
+        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        StringBuilder enteredText = new(text);
+        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.TextEntry);
         if (prompt != null)
         {
-            prompt.SetText(ids, StyleTextEntryPrompt);
+            prompt.SetText(ids, TextStyle.Dialog);
             if (prompt.EditBox != null)
             {
                 prompt.EditBox.SetText(text);
@@ -117,21 +118,21 @@ public static class GeneralDialogs
         }
 
         bool waited = WaitForPrompt();
-        text = enteredText.Value!;
+        text = enteredText.ToString();
         if (!waited)
         {
             return false;
         }
-        return answer.Value == AnswerYes;
+        return answer.Value == PromptAnswer.Yes;
     }
 
-    public static bool AskYesNo(uint ids)
+    public static bool AskYesNo(StringId ids)
     {
-        global::System.Runtime.CompilerServices.StrongBox<int> answer = new(AnswerNo);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptYesNo);
+        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.YesNo);
         if (prompt != null)
         {
-            prompt.SetText(ids, PageServerSelect.StyleDialog);
+            prompt.SetText(ids, TextStyle.DialogSmall);
             prompt.Answer = answer;
             prompt.CaptureMouse();
         }
@@ -140,19 +141,19 @@ public static class GeneralDialogs
         {
             return false;
         }
-        return answer.Value == AnswerYes;
+        return answer.Value == PromptAnswer.Yes;
     }
 
-    public static bool AskChoice(RenderDisplayList? text, RenderDisplayList? firstChoice, RenderDisplayList? secondChoice, ref int choice)
+    public static bool AskChoice(RenderDisplayList text, RenderDisplayList firstChoice, RenderDisplayList secondChoice, ref int choice)
     {
-        global::System.Runtime.CompilerServices.StrongBox<int> answer = new(AnswerNo);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptChoice);
+        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.Choice);
         if (prompt != null)
         {
-            prompt.SetText(text!, PageServerSelect.StyleDialog);
+            prompt.SetText(text, TextStyle.DialogSmall);
             prompt.Answer = answer;
-            prompt.SetChoice(0, firstChoice!);
-            prompt.SetChoice(1, secondChoice!);
+            prompt.SetChoice(0, firstChoice);
+            prompt.SetChoice(1, secondChoice);
             prompt.CaptureMouse();
         }
 
@@ -161,15 +162,15 @@ public static class GeneralDialogs
             return false;
         }
 
-        if (answer.Value == AnswerNo)
+        if (answer.Value == PromptAnswer.No)
         {
             return false;
         }
-        if (answer.Value == AnswerFirstChoice)
+        if (answer.Value == PromptAnswer.FirstChoice)
         {
             choice = 0;
         }
-        else if (answer.Value == AnswerSecondChoice)
+        else if (answer.Value == PromptAnswer.SecondChoice)
         {
             choice = 1;
         }
@@ -217,12 +218,12 @@ public static class GeneralDialogs
         return dialog;
     }
 
-    internal static NeuroNetPrompt? OpenPrompt(int kind)
+    internal static NeuroNetPrompt? OpenPrompt(PromptKind kind)
     {
         Window3D? window = WindowManager.FindByType("NN_Prompt");
         if (window == null)
         {
-            window = WindowManager.CreateWindow("NN_Prompt", "NN_Prompt", null, kind);
+            window = WindowManager.CreateWindow("NN_Prompt", "NN_Prompt", null, new PromptSetup(kind));
         }
         NeuroNetPrompt? prompt = (NeuroNetPrompt?)window;
         if (prompt != null)
@@ -255,29 +256,13 @@ public static class GeneralDialogs
         return true;
     }
 
-    public const int PromptTextEntry = 0;
-
-    public const int PromptYesNo = 1;
-
-    public const int PromptChoice = 2;
-
-    public const int AnswerNo = 0;
-
-    public const int AnswerYes = 1;
-
-    public const int AnswerFirstChoice = 2;
-
-    public const int AnswerSecondChoice = 3;
-
     internal const uint DialogZOrder = 110;
 
     internal const uint DialogLayer = 6;
 
-    internal const uint IdsNetworkOperation = 0x736;
+    internal const StringId IdsNetworkOperation = (StringId)0x736;
 
-    internal const uint IdsOkTip = 3400;
-
-    internal const uint StyleTextEntryPrompt = 0x5C12;
+    internal const StringId IdsOkTip = (StringId)3400;
 
     internal const float PromptTextWidth = 0.7f;
 
@@ -303,8 +288,8 @@ public static class GeneralDialogs
         dialog.MoveTo(dialog.Transform.Translation);
     }
 
-    internal static void ShowDialogAtOrigin(WindowControl? dialog)
+    internal static void ShowDialogAtOrigin(WindowControl dialog)
     {
-        dialog!.ShowAt(s_origin);
+        dialog.ShowAt(s_origin);
     }
 }

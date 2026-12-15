@@ -12,13 +12,17 @@ internal sealed class Connection
 {
     private readonly record struct Outgoing(byte[] Bytes, bool IsMessage);
 
+    private const int SampleIntervalMilliseconds = 1000;
+    private const int QueueSamples = 3;
+    private const long InitialQueueSample = 1000;
+    private const double SaturationPerQueuedByte = 0.0005;
+
     private readonly Socket _socket;
     private readonly NetworkStream _stream;
     private readonly Lock _sync = new();
     private readonly List<Outgoing> _queue = [];
     private readonly CancellationTokenSource _stopping = new();
-    private readonly long[] _queueHistory = [1000, 1000, 1000];
-    private Action<Connection, FrameKind, byte[]>? _received;
+    private readonly long[] _queueHistory = [InitialQueueSample, InitialQueueSample, InitialQueueSample];
     private Action<Connection>? _closed;
     private bool _writing;
     private bool _closing;
@@ -73,9 +77,8 @@ internal sealed class Connection
 
     public void Start(Action<Connection, FrameKind, byte[]> onReceived, Action<Connection> onClosed)
     {
-        _received = onReceived;
         _closed = onClosed;
-        _ = ReceiveLoopAsync();
+        _ = ReceiveLoopAsync(onReceived);
         _ = KeepAliveLoopAsync();
     }
 
@@ -120,7 +123,7 @@ internal sealed class Connection
         lock (_sync)
         {
             long elapsed = now - _lastSampleTime;
-            if (elapsed <= 1000)
+            if (elapsed <= SampleIntervalMilliseconds)
             {
                 return false;
             }
@@ -130,7 +133,7 @@ internal sealed class Connection
             _queueHistory[2] = _queueHistory[1];
             _queueHistory[1] = _queueHistory[0];
             _queueHistory[0] = _queuedBytes;
-            _linkSaturation = total / 3 * 0.0005;
+            _linkSaturation = total / QueueSamples * SaturationPerQueuedByte;
 
             long sent = Interlocked.Read(ref _bytesSent);
             _throughput = (sent - _bytesSentAtLastSample) * 1000 / elapsed;
@@ -206,7 +209,7 @@ internal sealed class Connection
                     await WriteBatchAsync(batch).ConfigureAwait(false);
                     batchContent = 0;
                     await WriteAsync(entry.Bytes).ConfigureAwait(false);
-                    goodbye = entry.Bytes[4] == (byte)FrameKind.Goodbye;
+                    goodbye = entry.Bytes[Protocol.FrameKindOffset] == (byte)FrameKind.Goodbye;
                 }
                 await WriteBatchAsync(batch).ConfigureAwait(false);
 
@@ -245,7 +248,7 @@ internal sealed class Connection
         Interlocked.Exchange(ref _lastSendTime, Environment.TickCount64);
     }
 
-    private async Task ReceiveLoopAsync()
+    private async Task ReceiveLoopAsync(Action<Connection, FrameKind, byte[]> onReceived)
     {
         try
         {
@@ -258,7 +261,7 @@ internal sealed class Connection
                         foreach (byte[] message in FrameCodec.ReadBatch(body))
                         {
                             Interlocked.Increment(ref _messagesReceived);
-                            _received!(this, FrameKind.Batch, message);
+                            onReceived(this, FrameKind.Batch, message);
                         }
                         break;
                     case FrameKind.KeepAlive:
@@ -267,7 +270,7 @@ internal sealed class Connection
                         Abort();
                         return;
                     default:
-                        _received!(this, kind, body);
+                        onReceived(this, kind, body);
                         break;
                 }
             }
@@ -285,7 +288,7 @@ internal sealed class Connection
 
     private async Task KeepAliveLoopAsync()
     {
-        using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(250));
+        using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(Protocol.KeepAliveCheckInterval));
         try
         {
             while (await timer.WaitForNextTickAsync(_stopping.Token).ConfigureAwait(false))

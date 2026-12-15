@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockHailReceived : GcsLine
 {
-    public GcsDockHailReceived(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsDockHailReceived(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         NpcDirectives? npc = system.FindShip(Receiver);
         if (npc == null || !GcsLineParts.UseSenderVoice(this, VoiceFlags.HailDock))

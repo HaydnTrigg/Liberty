@@ -7,8 +7,8 @@ internal sealed class QhullState
 	public double PremergeCentrum;
 	public double MinVisible;
 	public int PointCount;
-	public double[][] Points;
-	public double[][] InputPoints;
+	public double[][] Points = [];
+	public double[][] InputPoints = [];
 	public bool HasVertexNeighbors;
 	public double CentrumRadius;
 	public double MaxCosine;
@@ -21,12 +21,12 @@ internal sealed class QhullState
 	public double MinNormalizeUnitDenominator;
 	public double MinNormalizeDenominator;
 	public bool NarrowHull;
-	public double[] NearZero;
+	public double[] NearZero = [];
 	public double NearInsideDistance;
 	public double SingleMergeDistance;
 	public double WideFacetSize;
 	public JumpBuffer ErrorExit = new();
-	public double[] InteriorPoint;
+	public double[] InteriorPoint = [];
 	public int NormalSize;
 	public int TemporarySetSize;
 	public Facet? FacetList;
@@ -66,7 +66,7 @@ internal sealed class QhullState
 	public QhullSet? HashTable;
 	public QhullSet? OtherPoints;
 	public QhullSet? DeletedVertices;
-	public double[][] GeometryMatrix;
-	public double[][] GeometryRows;
+	public double[][] GeometryMatrix = [];
+	public double[][] GeometryRows = [];
 	public QhullSet? SearchSet;
 }

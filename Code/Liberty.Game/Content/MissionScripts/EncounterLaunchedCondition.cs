@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class EncounterLaunchedCondition : TriggerCondition
 {
-    public EncounterLaunchedCondition(MissionBase? mission) : base(mission)
+    public EncounterLaunchedCondition(MissionBase mission) : base(mission)
     {
     }
 
@@ -15,14 +15,14 @@ public class EncounterLaunchedCondition : TriggerCondition
         Encounter.Id = NicknameId.Create(ini.GetValueString(0));
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not EncounterLaunchedMessage encounter)
         {
             return false;
         }
 
-        foreach (uint launched in (List<uint>)data)
+        foreach (uint launched in encounter.Wings)
         {
             if (launched == Encounter.Id)
             {

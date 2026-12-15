@@ -1,6 +1,7 @@
 using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Interop;
@@ -11,8 +12,6 @@ namespace Liberty.Rendering.Characters;
 public sealed class DeformableGraphics : IDeformableGraphics
 {
     private const VertexFormat DeformableVertexFormat = VertexFormat.Xyz | VertexFormat.Normal | VertexFormat.Texture1;
-
-    private const uint TriangleList = 4;
 
     private sealed class PartBuffers
     {
@@ -45,7 +44,7 @@ public sealed class DeformableGraphics : IDeformableGraphics
         if (pipeline.IsVertexBuffer(buffers.Vertices) != GraphicsResult.Ok)
         {
             pipeline.DestroyVertexBuffer(buffers.Vertices);
-            if (pipeline.CreateVertexBuffer(DeformableVertexFormat, (uint)part.Vertices.Length, 0, out buffers.Vertices) != GraphicsResult.Ok)
+            if (pipeline.CreateVertexBuffer(DeformableVertexFormat, (uint)part.Vertices.Length, dynamic: false, out buffers.Vertices) != GraphicsResult.Ok)
             {
                 return;
             }
@@ -72,7 +71,7 @@ public sealed class DeformableGraphics : IDeformableGraphics
         if (pipeline.IsIndexBuffer(buffers.Indices) != GraphicsResult.Ok)
         {
             pipeline.DestroyIndexBuffer(buffers.Indices);
-            if (pipeline.CreateIndexBuffer((uint)part.Indices.Length, 0, out buffers.Indices) != GraphicsResult.Ok)
+            if (pipeline.CreateIndexBuffer((uint)part.Indices.Length, dynamic: false, out buffers.Indices) != GraphicsResult.Ok)
             {
                 return;
             }
@@ -103,13 +102,13 @@ public sealed class DeformableGraphics : IDeformableGraphics
         context.VertexBuffer = new MaterialVertexBuffer(buffers.Vertices, 0);
         context.IndexBuffer = new MaterialIndexBuffer(buffers.Indices, 0);
         material.Apply(context);
-        material.Render(context, TriangleList, minVertex, vertexCount, startIndex, indexCount, MaterialRenderFlags.Prebound);
+        material.Render(context, PrimitiveType.TriangleList, minVertex, vertexCount, startIndex, indexCount, new DrawOptions { Prebound = true });
         material.Unapply(context);
     }
 
     public void DrawRigidPart() =>
         Log.Once(LogSeverity.Warning, "Deformable.RigidPart", "Deformable: a rigid part (a VMesh of a deformable) is not drawn");
 
-    public Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, Meshes.RenderFlags flags, IMaterial? material) =>
-        RenderHost.Renderer.RenderInstance(camera, instance, lodFraction, flags, null, material);
+    public Visibility RenderInstance(IRenderCamera camera, int instance, float lodFraction, Meshes.RenderOptions options, IMaterial? material) =>
+        RenderHost.Renderer.RenderInstance(camera, instance, lodFraction, options, null, material);
 }

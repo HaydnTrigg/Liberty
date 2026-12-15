@@ -12,14 +12,14 @@ public class ServerCharacterInfoPacket : Packet
         public bool InUse = false;
         public string Name = "";
         public string Description = "";
-        public uint DescriptionStringId = 0;
+        public StringId DescriptionStringId = StringId.None;
         public uint TimeLow = 0;
         public uint TimeHigh = 0;
-        public uint Ship = 0;
+        public ArchetypeId Ship = ArchetypeId.None;
         public uint Money = 0;
-        public uint System = 0;
-        public uint Base = 0;
-        public uint Room = 0;
+        public SystemId System = SystemId.None;
+        public BaseId Base = BaseId.None;
+        public RoomId Room;
         public uint Voice = 0;
         public uint Rank = 0;
         public float HullStatus = 0.0f;
@@ -30,9 +30,9 @@ public class ServerCharacterInfoPacket : Packet
     }
 
     public uint FailedSaves = 0;
-    public List<ServerCharacterInfoPacket.Character?> Characters = new();
+    public List<ServerCharacterInfoPacket.Character> Characters = new();
 
-    internal static ServerCharacterInfoPacket.Character? CopyCharacter(ServerCharacterInfoPacket.Character from)
+    internal static ServerCharacterInfoPacket.Character CopyCharacter(ServerCharacterInfoPacket.Character from)
     {
         ServerCharacterInfoPacket.Character copy = new ServerCharacterInfoPacket.Character();
         copy.Id = from.Id;
@@ -61,21 +61,18 @@ public class ServerCharacterInfoPacket : Packet
 
     public ServerCharacterInfoPacket()
     {
-        SetType(ServerPacketType.CharacterInfo);
+        SetType(PacketType.CharacterInfo);
     }
 
-    public void SetCharacters(List<ServerCharacterInfoPacket.Character?> list)
+    public void SetCharacters(List<ServerCharacterInfoPacket.Character> list)
     {
-        foreach (ServerCharacterInfoPacket.Character? character in list)
+        foreach (ServerCharacterInfoPacket.Character character in list)
         {
-            if (character != null)
-            {
-                Characters.Add(CopyCharacter(character));
-            }
+            Characters.Add(CopyCharacter(character));
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte count = (byte)Characters.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -86,13 +83,8 @@ public class ServerCharacterInfoPacket : Packet
 
         if (count > 0)
         {
-            foreach (ServerCharacterInfoPacket.Character? character in Characters)
+            foreach (ServerCharacterInfoPacket.Character character in Characters)
             {
-                if (character == null)
-                {
-                    continue;
-                }
-
                 byte[] fileName = character.Id.GetBytes();
                 ushort fileNameLength = (ushort)fileName.Length;
                 ushort nameLength = (ushort)character.Name.Length;
@@ -106,14 +98,14 @@ public class ServerCharacterInfoPacket : Packet
                     !WriteChars(character.Name, nameLength) ||
                     !WriteUInt16(descriptionLength) ||
                     !WriteChars(character.Description, descriptionLength) ||
-                    !WriteUInt32(character.DescriptionStringId) ||
+                    !WriteUInt32((uint)character.DescriptionStringId) ||
                     !WriteUInt32(character.TimeHigh) ||
                     !WriteUInt32(character.TimeLow) ||
-                    !WriteUInt32(character.Ship) ||
+                    !WriteId(character.Ship) ||
                     !WriteUInt32(character.Money) ||
-                    !WriteUInt32(character.System) ||
-                    !WriteUInt32(character.Base) ||
-                    !WriteUInt32(character.Room) ||
+                    !WriteId(character.System) ||
+                    !WriteId(character.Base) ||
+                    !WriteId(character.Room) ||
                     !WriteUInt32(character.Voice) ||
                     !WriteUInt32(character.Rank) ||
                     !WriteSingle(character.HullStatus))
@@ -146,9 +138,9 @@ public class ServerCharacterInfoPacket : Packet
                 {
                     return PacketResult.WriteFailed;
                 }
-                foreach (PacketEquipItem? item in character.Equipment.GetItems())
+                foreach (PacketEquipItem item in character.Equipment.GetItems())
                 {
-                    if (!WriteEquipItem(item!))
+                    if (!WriteEquipItem(item))
                     {
                         return PacketResult.WriteFailed;
                     }
@@ -176,7 +168,7 @@ public class ServerCharacterInfoPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte count = 0;
@@ -214,14 +206,14 @@ public class ServerCharacterInfoPacket : Packet
                 !ReadChars(ref character.Name, nameLength) ||
                 !ReadUInt16(ref descriptionLength) ||
                 !ReadChars(ref character.Description, descriptionLength) ||
-                !ReadUInt32(ref character.DescriptionStringId) ||
+                !ReadEnum(ref character.DescriptionStringId) ||
                 !ReadUInt32(ref character.TimeHigh) ||
                 !ReadUInt32(ref character.TimeLow) ||
-                !ReadUInt32(ref character.Ship) ||
+                !ReadId(ref character.Ship) ||
                 !ReadUInt32(ref character.Money) ||
-                !ReadUInt32(ref character.System) ||
-                !ReadUInt32(ref character.Base) ||
-                !ReadUInt32(ref character.Room) ||
+                !ReadId(ref character.System) ||
+                !ReadId(ref character.Base) ||
+                !ReadId(ref character.Room) ||
                 !ReadUInt32(ref character.Voice) ||
                 !ReadUInt32(ref character.Rank) ||
                 !ReadSingle(ref character.HullStatus))

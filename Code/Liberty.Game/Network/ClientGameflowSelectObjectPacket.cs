@@ -4,6 +4,6 @@ public class ClientGameflowSelectObjectPacket : ValuePacket
 {
     public ClientGameflowSelectObjectPacket()
     {
-        SetType(ClientPacketType.GameflowSelectObject);
+        SetType(PacketType.GameflowSelectObject);
     }
 }

@@ -54,23 +54,25 @@ public class MissionBase : Mission
 
     public MissionNagList Nags = new();
 
-    public MissionNavPath NavPath = new();
+    public MissionNavPath NavPath;
 
     public IMissionOwner? Story;
 
-    public int StateNumber;
+    protected IMissionOwner RequiredStory => Story ?? throw new InvalidOperationException("The mission has no story.");
 
-    public int NewStateNumber;
+    public MissionState State;
 
-    public int StoryState;
+    public MissionState NewState;
 
-    public int SaveTextId;
+    public StoryState StoryState;
+
+    public StringId SaveTextId;
 
     public MissionReputationChangeRequest ReputationRequest = new();
 
     public IdString SaveTrigger = new();
 
-    public int ResultText;
+    public StringId ResultText;
 
     public bool StateLoaded;
 
@@ -78,7 +80,7 @@ public class MissionBase : Mission
 
     public List<string> FriendlyFireExcused = new();
 
-    public uint RoomId;
+    public RoomId RoomId;
 
     public float ScriptTime;
 
@@ -88,13 +90,13 @@ public class MissionBase : Mission
 
     public void StartRtc(MissionRtc rtc)
     {
-        SceneInfo? scene = new SceneInfo();
+        SceneInfo scene = new SceneInfo();
         BaseInfo? @base;
 
-        if (ContentPlayer.Find(OwnerClient) != null && (@base = OwnerPlayer!.GetBase()) != null && scene.Load(rtc.File) &&
+        if (ContentPlayer.Find(OwnerClient) != null && (@base = RequiredOwnerPlayer.GetBase()) != null && scene.Load(rtc.File) &&
             @base.Base == scene.Base)
         {
-            if (scene.Text != 0 && NicknameId.IsNull(OwnerPlayer.GetMission()))
+            if (scene.Text != StringId.None && NicknameId.IsNull(RequiredOwnerPlayer.GetMission()))
             {
                 scene.Text = scene.MissionText;
             }
@@ -110,7 +112,7 @@ public class MissionBase : Mission
 
         if (ContentPlayer.Find(OwnerClient) != null)
         {
-            @base = OwnerPlayer!.GetBase();
+            @base = RequiredOwnerPlayer.GetBase();
         }
 
         foreach (MissionRtc rtc in Rtcs)
@@ -129,7 +131,7 @@ public class MissionBase : Mission
         Rtcs.Clear();
     }
 
-    public void BaseEnter(ControllerArguments arguments)
+    public void BaseEnter(BaseEnterMessage arguments)
     {
         foreach (MissionRtc rtc in Rtcs)
         {
@@ -141,7 +143,7 @@ public class MissionBase : Mission
 
         foreach (MissionAmbientScene script in AmbientScenes)
         {
-            if (script.Base == arguments.Id)
+            if (script.Base == arguments.Base)
             {
                 AmbientScriptDescription description = new();
 
@@ -163,12 +165,12 @@ public class MissionBase : Mission
             StateLoaded = false;
         }
 
-        FireEvent((int)ControllerMessage.BaseEnter, arguments);
+        FireEvent(arguments);
     }
 
-    public void BaseExit(ControllerArguments arguments)
+    public void BaseExit(BaseExitMessage arguments)
     {
-        BaseInfo? @base = BaseInfo.Find(arguments.Id);
+        BaseInfo? @base = BaseInfo.Find(arguments.Base);
 
         if (@base != null)
         {
@@ -197,16 +199,16 @@ public class MissionBase : Mission
             script.EndAmbientScript();
         }
 
-        FireEvent((int)ControllerMessage.BaseExit, arguments);
+        FireEvent(arguments);
     }
 
-    public void SelectObject(ControllerArguments arguments)
+    public void SelectObject(GameflowObjectSelectedMessage arguments)
     {
         foreach (MissionRtc rtc in Rtcs)
         {
             if (!rtc.Played && !rtc.Repeatable && ContentPlayer.Find(OwnerClient) != null && rtc.Info != null && rtc.Info.Actors.Count != 0)
             {
-                BaseInfo? @base = OwnerPlayer!.GetBase();
+                BaseInfo? @base = RequiredOwnerPlayer.GetBase();
 
                 if (@base != null)
                 {
@@ -214,16 +216,16 @@ public class MissionBase : Mission
                     Character? character = default;
 
                     if (room != null && room.FindCharacter(rtc.Info.Actors[0].Fixture, OwnerClient, ref character) &&
-                        character.Handle == arguments.Id)
+                        character.Handle == arguments.Object)
                     {
-                        character.SetBehavior(unchecked((uint)-1));
+                        character.SetBehavior(Character.NoBehavior);
                         rtc.Played = true;
                     }
                 }
             }
         }
 
-        FireEvent((int)ControllerMessage.GameflowObjectSelected, arguments);
+        FireEvent(arguments);
     }
 
     public void EndRtc(string file)
@@ -232,7 +234,7 @@ public class MissionBase : Mission
         {
             if (rtc.File == file && ContentPlayer.Find(OwnerClient) != null)
             {
-                BaseInfo? @base = OwnerPlayer!.GetBase();
+                BaseInfo? @base = RequiredOwnerPlayer.GetBase();
 
                 if (@base != null)
                 {
@@ -242,7 +244,7 @@ public class MissionBase : Mission
                     if (room != null && rtc.Info != null && rtc.Info.Actors.Count != 0 && ContentPlayer.Find(OwnerClient) != null &&
                         room.FindCharacter(rtc.Info.Actors[0].Fixture, OwnerClient, ref character))
                     {
-                        character.SetBehavior(unchecked((uint)-1));
+                        character.SetBehavior(Character.NoBehavior);
                     }
                 }
                 rtc.Played = true;
@@ -250,14 +252,14 @@ public class MissionBase : Mission
         }
     }
 
-    public void LocationExit(ControllerArguments arguments)
+    public void LocationExit(LocationExitMessage arguments)
     {
         if (ContentPlayer.Find(OwnerClient) == null)
         {
             return;
         }
 
-        BaseInfo? @base = OwnerPlayer!.GetBase();
+        BaseInfo? @base = RequiredOwnerPlayer.GetBase();
 
         if (@base != null)
         {
@@ -265,7 +267,7 @@ public class MissionBase : Mission
 
             foreach (MissionRtc rtc in Rtcs)
             {
-                if (!rtc.Played && rtc.Info != null && rtc.Info.Location == arguments.Id)
+                if (!rtc.Played && rtc.Info != null && rtc.Info.Location == arguments.Location)
                 {
                     keep.AddRange(rtc.Info.Actors);
                 }
@@ -287,25 +289,22 @@ public class MissionBase : Mission
             }
         }
 
-        FireEvent((int)ControllerMessage.LocationExit, arguments);
+        FireEvent(arguments);
     }
 
-    public void OnPlayerLaunched(object? data)
+    public void OnPlayerLaunched(PlayerLaunchedMessage launched)
     {
-        if (((PlayerLaunchedMessage)data!).Client != OwnerClient)
+        if (launched.Client != OwnerClient)
         {
             return;
         }
 
         foreach (Costume costume in PlayerCostumes)
         {
-            CostumeHint hint = new();
-
-            hint.Costume = costume;
-            Player.LoadHint(OwnerClient, hint);
+            Player.LoadHint(OwnerClient, costume);
         }
 
-        FireEvent((int)ControllerMessage.PlayerLaunched, data);
+        FireEvent(launched);
         if (!NavPath.Active)
         {
             UpdateObjectives();
@@ -319,25 +318,26 @@ public class MissionBase : Mission
         StateLoaded = false;
     }
 
-    public void OnMissionStarted(object? data)
+    public void OnMissionStarted(MissionStartedMessage started)
     {
-        uint mission = ((ControllerArguments)data!).Id;
+        uint mission = started.Mission;
 
-        if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.Ship != null && mission != Id)
+        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Ship != null && mission != Id)
         {
             MissionRtc replay = new();
 
             for (int rtcIndex = 0; rtcIndex < Rtcs.Count; ++rtcIndex)
             {
+                MissionRtc rtc = Rtcs[rtcIndex];
                 BaseInfo? @base;
 
-                if (Rtcs[rtcIndex].Info != null && Rtcs[rtcIndex].Info.Text != 0 && !Rtcs[rtcIndex].Played && (@base = OwnerPlayer.GetBase()) != null)
+                if (rtc.Info != null && rtc.Info.Text != StringId.None && !rtc.Played && (@base = RequiredOwnerPlayer.GetBase()) != null)
                 {
-                    replay.File = Rtcs[rtcIndex].File;
-                    replay.Repeatable = Rtcs[rtcIndex].Repeatable;
-                    @base.EndScene(Rtcs[rtcIndex].Scene, null);
-                    Rtcs[rtcIndex].Scene = -1;
-                    Rtcs[rtcIndex].Info = null;
+                    replay.File = rtc.File;
+                    replay.Repeatable = rtc.Repeatable;
+                    @base.EndScene(rtc.Scene, null);
+                    rtc.Scene = -1;
+                    rtc.Info = null;
                     Rtcs.RemoveAt(rtcIndex);
                     break;
                 }
@@ -356,16 +356,14 @@ public class MissionBase : Mission
 
             if (player != null && player.Objectives.Count > 0)
             {
-                MissionObjective? objective = player.Objectives.Front();
-                Player.ObjectiveKind kind = objective!.Objective.Kind;
-                Player.ObjectiveChanges changes = objective.Objective.Changes;
+                MissionObjective objective = player.Objectives[0];
+                ObjectiveState state = objective.Objective.State;
 
-                objective.Objective.Changes |= Player.ObjectiveChanges.Queued | Player.ObjectiveChanges.Logged;
+                objective.Objective.State = state with { Queued = true, Logged = true };
                 player.SetResending(true);
                 player.SendObjectives();
                 player.SetResending(false);
-                objective.Objective.Kind = kind;
-                objective.Objective.Changes = changes;
+                objective.Objective.State = state;
             }
         }
     }
@@ -392,7 +390,7 @@ public class MissionBase : Mission
 
                             trigger.Read(ini);
                             Triggers.Add(nickname.Id, trigger);
-                            if (trigger.State == MissionTrigger.Active)
+                            if (trigger.State == MissionTriggerState.Active)
                             {
                                 StartTriggers.TryAdd(nickname.Id, nickname.Id);
                             }
@@ -430,17 +428,17 @@ public class MissionBase : Mission
         }
     }
 
-    public new void Save(TextWriter? file)
+    public new void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"mission_accepted = {(OwnerPlayer!.GetMission() == Id ? 1 : 0)}"));
-        file!.WriteLine(ContentModule.Current._attackClamp ? "att_clamp = true" : "att_clamp = false");
-        file!.WriteLine(SpacePop.GetTradelaneAttacks() ? "tradelane_attacks = true" : "tradelane_attacks = false");
-        file!.WriteLine(ContentModule.Current._scanClamp ? "scan_clamp = true" : "scan_clamp = false");
-        file!.WriteLine(GcsSettings.IsDisabled() ? "gcs_clamp = true" : "gcs_clamp = false");
-        file!.WriteLine(SpacePop.GetHostileClamp() ? "hostile_clamp = true" : "hostile_clamp = false ");
-        file!.WriteLine(SpacePop.GetRandomPopulation() ? "random_pop = true" : "random_pop = false");
-        file!.WriteLine(Invariant($"msn_offer = {(int)MissionOffer.StringId}"));
-        file!.WriteLine(Invariant($"msn_title = {(int)MissionTitle.StringId}"));
+        file.WriteLine(Invariant($"mission_accepted = {(RequiredOwnerPlayer.GetMission() == Id ? 1 : 0)}"));
+        file.WriteLine(ContentModule.Current._attackClamp ? "att_clamp = true" : "att_clamp = false");
+        file.WriteLine(SpacePop.GetTradelaneAttacks() ? "tradelane_attacks = true" : "tradelane_attacks = false");
+        file.WriteLine(ContentModule.Current._scanClamp ? "scan_clamp = true" : "scan_clamp = false");
+        file.WriteLine(GcsSettings.IsDisabled() ? "gcs_clamp = true" : "gcs_clamp = false");
+        file.WriteLine(SpacePop.GetHostileClamp() ? "hostile_clamp = true" : "hostile_clamp = false ");
+        file.WriteLine(SpacePop.GetRandomPopulation() ? "random_pop = true" : "random_pop = false");
+        file.WriteLine(Invariant($"msn_offer = {(int)MissionOffer.StringId}"));
+        file.WriteLine(Invariant($"msn_title = {(int)MissionTitle.StringId}"));
 
         if (NavPath.Active)
         {
@@ -453,33 +451,33 @@ public class MissionBase : Mission
             {
                 if (!rtc.Played)
                 {
-                    file!.WriteLine(Invariant($"rtc = {rtc.File}, {(rtc.Repeatable ? "true" : "false")}"));
+                    file.WriteLine(Invariant($"rtc = {rtc.File}, {(rtc.Repeatable ? "true" : "false")}"));
                 }
             }
 
             foreach (MissionAmbientScene script in AmbientScenes)
             {
-                file!.WriteLine(Invariant($"ambi_scene = {script.Script}, {script.Room}, {script.Base}"));
+                file.WriteLine(Invariant($"ambi_scene = {script.Script}, {script.Room}, {script.Base}"));
             }
 
             foreach (string name in FriendlyFireExcused)
             {
-                file!.WriteLine(Invariant($"friendly_fire_excused = {name}"));
+                file.WriteLine(Invariant($"friendly_fire_excused = {name}"));
             }
 
             foreach (KeyValuePair<uint, MissionTrigger> trigger in ActiveTriggers)
             {
-                file!.WriteLine();
-                file!.WriteLine("[TriggerSave]");
-                file!.WriteLine(Invariant($"trigger = {trigger.Key}"));
+                file.WriteLine();
+                file.WriteLine("[TriggerSave]");
+                file.WriteLine(Invariant($"trigger = {trigger.Key}"));
                 trigger.Value.Save(file);
             }
         }
         else
         {
-            file!.WriteLine();
-            file!.WriteLine("[TriggerSave]");
-            file!.WriteLine(Invariant($"trigger = {SaveTrigger.Id}"));
+            file.WriteLine();
+            file.WriteLine("[TriggerSave]");
+            file.WriteLine(Invariant($"trigger = {SaveTrigger.Id}"));
         }
     }
 
@@ -517,8 +515,8 @@ public class MissionBase : Mission
                         MissionAmbientScene script = new();
 
                         script.Script = NameLimits.Cut(ini.GetValueString(0), NameLimits.FileName);
-                        script.Room = (uint)ini.GetValueInt(1);
-                        script.Base = (uint)ini.GetValueInt(2);
+                        script.Room = new RoomId((uint)ini.GetValueInt(1));
+                        script.Base = new BaseId((uint)ini.GetValueInt(2));
                         AmbientScenes.Add(script);
                     }
                     else if (ini.IsValue("friendly_fire_excused"))
@@ -531,7 +529,7 @@ public class MissionBase : Mission
                         {
                             IdString npc = new();
 
-                            OwnerPlayer!.StartMission(Id, 0, in npc, false, 0);
+                            RequiredOwnerPlayer.StartMission(Id, BaseId.None, in npc, false, StringId.None);
                             if (Story != null)
                             {
                                 Story.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
@@ -579,7 +577,7 @@ public class MissionBase : Mission
                     else if (ini.IsValue("nnpath"))
                     {
                         HideObjectives();
-                        NavPath.LoadPath(ini, this);
+                        NavPath.LoadPath(ini);
                     }
                 }
             }
@@ -605,7 +603,7 @@ public class MissionBase : Mission
 
                     if (Triggers.TryGetValue(triggerId, out MissionTrigger? trigger))
                     {
-                        trigger.Condition!.Load(ini);
+                        trigger.RequiredCondition.Load(ini);
                     }
                     triggersRead = true;
                 }
@@ -617,7 +615,7 @@ public class MissionBase : Mission
                     ClearObjectives();
                     objectivesRead = true;
                 }
-                MissionObjective.Read(ini, this, FirstPlayer()!.Objectives);
+                MissionObjective.Read(ini, this, RequiredFirstPlayer.Objectives);
             }
             else if (ini.IsHeader("BStoryMissionDone"))
             {
@@ -630,7 +628,7 @@ public class MissionBase : Mission
     {
         text.Destroy();
         text.Zero();
-        text.BeginMadLib((uint)ini.GetValueInt(0));
+        text.BeginMadLib((StringId)ini.GetValueInt(0));
     }
 
     public float GetReputationValue(string name)
@@ -666,17 +664,17 @@ public class MissionBase : Mission
         return -2.0f;
     }
 
-    public void SetVibe(uint first, uint second, float min, float max)
+    public void SetVibe(ObjectId first, ObjectId second, float min, float max)
     {
         float attitude = ShipAttitudes.SetRandomAttitude(first, second, min, max);
 
         NpcShip? ship = FindShip(first);
         if (ship != null && (ship.FormationPosition == 0 || ship.Leader == -1))
         {
-            List<NpcDirectives?> followers = NpcGroups.CollectFollowers(ship.GetLeaderId());
-            foreach (NpcDirectives? follower in followers)
+            List<NpcDirectives> followers = NpcGroups.CollectFollowers(ship.GetLeaderId());
+            foreach (NpcDirectives follower in followers)
             {
-                ShipAttitudes.SetRandomAttitude(follower!.GetId(), second, attitude, attitude);
+                ShipAttitudes.SetRandomAttitude(follower.GetId(), second, attitude, attitude);
             }
         }
 
@@ -686,16 +684,17 @@ public class MissionBase : Mission
 
     public MissionBase(uint id, Controllers.CreateParameters? parameters) : base(id)
     {
-        MissionCreateParameters? create = (MissionCreateParameters?)parameters;
+        MissionCreateParameters create = (MissionCreateParameters)(parameters ?? throw new InvalidOperationException("A mission script needs creation parameters."));
 
-        StateNumber = 2;
-        NewStateNumber = 2;
+        NavPath = new(this);
+        State = MissionState.Running;
+        NewState = MissionState.Running;
         StateLoaded = false;
-        base.SetClient(create!.Client);
+        base.SetClient(create.Client);
         Story = create.Owner;
         base.GetPlayer(OwnerClient);
         ScriptTime = 0.0f;
-        ResultText = 1;
+        ResultText = DefaultResultText;
     }
 
     protected override void Destruct()
@@ -720,14 +719,14 @@ public class MissionBase : Mission
         Nags.DeleteObjects();
         Timers.Clear();
 
-        if (!NicknameId.IsNull(OwnerPlayer!.GetShipId()))
+        if (RequiredOwnerPlayer.GetShipId().IsValid)
         {
-            ShipAi.LockManeuvers(OwnerPlayer.GetShipId(), false);
+            ShipAi.LockManeuvers(RequiredOwnerPlayer.GetShipId(), false);
         }
 
         foreach (KeyValuePair<uint, MissionTrigger> trigger in ActiveTriggers)
         {
-            trigger.Value.Condition!.Deactivate();
+            trigger.Value.RequiredCondition.Deactivate();
         }
 
         EndRtcs();
@@ -744,8 +743,8 @@ public class MissionBase : Mission
 
         if (ContentPlayer.Find(OwnerClient) != null)
         {
-            OwnerPlayer.SetDock(true, null);
-            OwnerPlayer.SetTradeLanes(true, null);
+            RequiredOwnerPlayer.SetDock(true, null);
+            RequiredOwnerPlayer.SetTradeLanes(true, null);
             ClientAudio.CancelMusic(OwnerClient);
         }
 
@@ -755,21 +754,21 @@ public class MissionBase : Mission
         base.EndMission();
     }
 
-    public int ParseState(string? state)
+    public MissionState ParseState(string state)
     {
         if (string.Equals(state, "FAIL", StringComparison.OrdinalIgnoreCase))
         {
-            return 0;
+            return MissionState.Failed;
         }
         if (string.Equals(state, "SUCCEED", StringComparison.OrdinalIgnoreCase))
         {
-            return 1;
+            return MissionState.Succeeded;
         }
         if (string.Equals(state, "NO_STATE", StringComparison.OrdinalIgnoreCase))
         {
-            return 2;
+            return MissionState.Running;
         }
-        return -1;
+        return MissionState.Unknown;
     }
 
     public void ActivateTrigger(uint id)
@@ -789,12 +788,12 @@ public class MissionBase : Mission
 
         value.Activate();
 
-        if (value.State == MissionTrigger.Active && value.Condition!.Test(-1, null))
+        if (value.State == MissionTriggerState.Active && value.RequiredCondition.Test(null))
         {
-            value.State = MissionTrigger.Complete;
-            foreach (TriggerAction? action in value.Actions)
+            value.State = MissionTriggerState.Complete;
+            foreach (TriggerAction action in value.Actions)
             {
-                action!.Execute();
+                action.Execute();
             }
 
             if (value.Repeatable)
@@ -803,7 +802,7 @@ public class MissionBase : Mission
             }
         }
 
-        if (value.State != MissionTrigger.Complete)
+        if (value.State != MissionTriggerState.Complete)
         {
             ActiveTriggers.AddLast(new KeyValuePair<uint, MissionTrigger>(id, value));
         }
@@ -813,9 +812,9 @@ public class MissionBase : Mission
     {
         for (LinkedListNode<KeyValuePair<uint, MissionTrigger>>? node = ActiveTriggers.First; node != null; node = node.Next)
         {
-            if (node.Value.Key == id && node.Value.Value.State != MissionTrigger.Complete)
+            if (node.Value.Key == id && node.Value.Value.State != MissionTriggerState.Complete)
             {
-                node.Value.Value.State = MissionTrigger.Inactive;
+                node.Value.Value.State = MissionTriggerState.Inactive;
                 ActiveTriggers.Remove(node);
                 break;
             }
@@ -824,7 +823,7 @@ public class MissionBase : Mission
         PendingTriggers.Remove(id);
     }
 
-    public override void OnMessage(int message, object? data)
+    public override void OnMessage(ControllerMessage message)
     {
         if (ContentPlayer.Find(OwnerClient) == null)
         {
@@ -833,101 +832,93 @@ public class MissionBase : Mission
 
         switch (message)
         {
-        case (int)ControllerMessage.Heartbeat:
+        case HeartbeatMessage heartbeat:
         {
-            float time = (float)data!;
-
-            ScriptTime += time;
-            UpdateTimers(time);
-            FireEvent((int)ControllerMessage.Heartbeat, time);
-            FireEvent(ContentMessage.ShipTether, null);
-            base.OnMessage(message, data);
+            ScriptTime += heartbeat.Seconds;
+            UpdateTimers(heartbeat.Seconds);
+            FireEvent(heartbeat);
+            FireEvent(new ShipTetherMessage());
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.Logout:
+        case LogoutMessage:
             ResetTriggers();
             OwnerPlayer = ContentPlayer.Find(OwnerClient);
             if (OwnerPlayer == null)
             {
                 Ended = true;
-                SetClient(0);
+                SetClient(ClientId.None);
             }
             else
             {
-                base.OnMessage(message, data);
+                base.OnMessage(message);
             }
             break;
 
-        case (int)ControllerMessage.BaseEnter:
+        case BaseEnterMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
             if (arguments.Client == OwnerClient)
             {
                 BaseEnter(arguments);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.BaseExit:
+        case BaseExitMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
             if (arguments.Client == OwnerClient)
             {
                 BaseExit(arguments);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.Login:
-        case (int)ControllerMessage.SystemLoaded:
-        case (int)ControllerMessage.LoadGame:
+        case LoginMessage:
+        case SystemLoadedMessage:
+        case LoadGameMessage:
             break;
 
-        case (int)ControllerMessage.ScanCargo:
-        case (int)ControllerMessage.CommComplete:
-        case (int)ControllerMessage.Damage:
-        case (int)ControllerMessage.TradelaneEnter:
-        case (int)ControllerMessage.TradelaneLeave:
-        case (int)ControllerMessage.RtcDone:
-        case (int)ControllerMessage.JumpInComplete:
-        case (int)ControllerMessage.LaunchComplete:
-        case (int)ControllerMessage.Maneuver:
-        case ContentMessage.JumpgateActivated:
-        case ContentMessage.NpcSystemExit:
-        case ContentMessage.EncounterLaunched:
-        case ContentMessage.RumorHeard:
-        case ContentMessage.ShipTether:
-            FireEvent(message, data);
-            base.OnMessage(message, data);
+        case ScanCargoMessage:
+        case CommCompleteMessage:
+        case DamageMessage:
+        case TradelaneMessage:
+        case RtcDoneMessage:
+        case ShipEventMessage:
+        case ManeuverMessage:
+        case JumpgateActivatedMessage:
+        case NpcSystemExitMessage:
+        case EncounterLaunchedMessage:
+        case RumorHeardMessage:
+        case ShipTetherMessage:
+            FireEvent(message);
+            base.OnMessage(message);
             break;
 
-        case (int)ControllerMessage.MissionResponse:
+        case MissionResponseMessage response:
         {
-            MissionResponseMessage response = (MissionResponseMessage)data!;
             if (response.Client == OwnerClient && response.Id == Id)
             {
-                OnMissionResponse(data);
+                OnMissionResponse(response);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.PopupDialog:
+        case PopUpDialogMessage values:
         {
-            PopUpDialogMessage values = (PopUpDialogMessage)data!;
             if (values.Client == OwnerClient)
             {
                 if (ReputationRequest.Offered)
                 {
-                    if ((values.Button & 1) != 0)
+                    if (values.Button == DialogButton.Yes)
                     {
                         int reputation = -1;
 
                         Player.GetReputation(OwnerClient, ref reputation);
-                        foreach (uint group in ReputationRequest.Groups)
+                        foreach (ReputationGroupId group in ReputationRequest.Groups)
                         {
                             Reputations.SetReputation(reputation, group, ReputationScale.Friendly);
                         }
@@ -935,116 +926,109 @@ public class MissionBase : Mission
                     }
                     ReputationRequest.Offered = false;
                 }
-                FireEvent((int)ControllerMessage.PopupDialog, data);
+                FireEvent(values);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.ObjectDestroyed:
-            ObjectDestroyed(data);
-            base.OnMessage(message, data);
+        case ObjectDestroyedMessage destroyed:
+            ObjectDestroyed(destroyed);
+            base.OnMessage(message);
             break;
 
-        case (int)ControllerMessage.Tractored:
+        case TractoredMessage:
         {
-            FireEvent((int)ControllerMessage.Tractored, data);
+            FireEvent(message);
 
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.SystemExit:
-            if (((SystemExitMessage)data!).Client == OwnerClient)
+        case SystemExitMessage exit:
+            if (exit.Client == OwnerClient)
             {
-                FireEvent((int)ControllerMessage.SystemExit, data);
+                FireEvent(exit);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
 
-        case (int)ControllerMessage.PlayerLaunch:
-            if (((PlayerLaunchMessage)data!).Client == OwnerClient)
+        case PlayerLaunchMessage launch:
+            if (launch.Client == OwnerClient)
             {
-                FireEvent((int)ControllerMessage.PlayerLaunch, data);
+                FireEvent(launch);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
 
-        case (int)ControllerMessage.LocationEnter:
+        case LocationEnterMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
             if (OwnerClient == arguments.Client && ContentPlayer.Find(OwnerClient) != null)
             {
-                if (OwnerPlayer!.GetBase() != null)
+                if (RequiredOwnerPlayer.GetBase() != null)
                 {
-                    RoomId = arguments.Id;
+                    RoomId = arguments.Location;
                 }
-                FireEvent((int)ControllerMessage.LocationEnter, data);
+                FireEvent(arguments);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.LocationExit:
+        case LocationExitMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
             if (OwnerClient == arguments.Client)
             {
                 LocationExit(arguments);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.GameflowObjectSelected:
+        case GameflowObjectSelectedMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
             if (OwnerClient == arguments.Client)
             {
                 SelectObject(arguments);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case (int)ControllerMessage.SystemEnter:
-            base.OnMessage(message, data);
-            OnSystemEnter(data);
-            ShowReputationOffer(data);
+        case SystemEnterMessage enter:
+            base.OnMessage(message);
+            OnSystemEnter(enter);
+            ShowReputationOffer(enter);
             break;
 
-        case (int)ControllerMessage.WriteSave:
+        case WriteSaveMessage saveData:
         {
-            ContentSaveData saveData = (ContentSaveData)data!;
-
             if (saveData.Client == OwnerClient && GameApi.SinglePlayer())
             {
-                saveData.File!.WriteLine();
-                saveData.File!.WriteLine("[MissionState]");
+                saveData.File.WriteLine();
+                saveData.File.WriteLine("[MissionState]");
                 Save(saveData.File);
-                base.OnMessage(message, data);
-                saveData.File!.WriteLine();
-                saveData.File!.WriteLine("[BStoryMissionDone]");
+                base.OnMessage(message);
+                saveData.File.WriteLine();
+                saveData.File.WriteLine("[BStoryMissionDone]");
                 AtSavePoint = false;
             }
             break;
         }
 
-        case (int)ControllerMessage.CharacterLoaded:
+        case CharacterLoadedMessage loadData:
         {
-            ContentLoadData loadData = (ContentLoadData)data!;
-
             OwnerPlayer = ContentPlayer.Find(OwnerClient);
             if (OwnerPlayer == null)
             {
                 Ended = true;
-                SetClient(0);
+                SetClient(ClientId.None);
             }
             else if (loadData.Client == OwnerClient)
             {
                 IniFileReader.State state = new();
 
-                loadData.Ini!.GetState(state);
+                loadData.Ini.GetState(state);
                 loadData.Ini.Reset();
                 Load(loadData.Ini);
                 loadData.Ini.SetState(state);
@@ -1052,116 +1036,114 @@ public class MissionBase : Mission
 
             if (ContentPlayer.Find(OwnerClient) != null)
             {
-                base.OnMessage(message, data);
+                base.OnMessage(message);
             }
             break;
         }
 
-        case (int)ControllerMessage.PlayerLaunched:
-            base.OnMessage(message, data);
-            if (((PlayerLaunchedMessage)data!).Client == OwnerClient)
+        case PlayerLaunchedMessage launched:
+            base.OnMessage(message);
+            if (launched.Client == OwnerClient)
             {
-                OnPlayerLaunched(data);
+                OnPlayerLaunched(launched);
             }
             break;
 
-        case (int)ControllerMessage.PlayerShipDestroyed:
-            base.OnMessage(message, data);
-            if (((ShipDestroyedMessage)data!).Client == OwnerClient)
+        case ShipDestroyedMessage destroyed:
+            base.OnMessage(message);
+            if (destroyed.Client == OwnerClient)
             {
-                FireEvent((int)ControllerMessage.PlayerShipDestroyed, data);
+                FireEvent(destroyed);
             }
             break;
 
-        case (int)ControllerMessage.AbortMission:
-            base.OnMessage(message, data);
-            OnAbortMission(data);
+        case AbortMissionMessage abort:
+            base.OnMessage(message);
+            OnAbortMission(abort);
             break;
 
-        case ContentMessage.MissionStart:
+        case MissionStartMessage:
             ActivateStartTriggers();
             break;
 
-        case ContentMessage.MissionStarted:
-            OnMissionStarted(data);
-            base.OnMessage(message, data);
+        case MissionStartedMessage started:
+            OnMissionStarted(started);
+            base.OnMessage(message);
             break;
 
-        case ContentMessage.NpcCreated:
+        case NpcCreatedMessage created:
         {
-            NpcShip? ship = (NpcShip?)data;
+            NpcShip ship = created.Ship;
 
-            if (ship!.GetController() == Id)
+            if (ship.GetController() == Id)
             {
                 AddShip(ship);
-                SetPilotParameters(ship, 0);
-                FireEvent(ContentMessage.NpcCreated, data);
+                SetPilotParameters(ship, false);
+                FireEvent(created);
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case ContentMessage.ShipTarget:
+        case ShipTargetMessage target:
         {
-            ShipTargetMessage target = (ShipTargetMessage)data!;
-
-            if (target.Target == 1)
+            if (target.Target == FormattedStringIds.IdsSpace)
             {
-                ResultText = 21602;
+                ResultText = IdsGuideLost;
             }
             else
             {
-                ResultText = (int)target.Target;
+                ResultText = target.Target;
             }
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
-        case ContentMessage.FriendlyFire:
-            if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.GetMission() == Id)
+        case AngerMessage anger:
+            if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.GetMission() == Id)
             {
-                OnFriendlyFire((AngerMessage?)data);
+                OnFriendlyFire(anger);
             }
             break;
 
         default:
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
 
         if (!Ended)
         {
             if (!StateLoaded && NavPath.Active &&
-                (OwnerPlayer!.GetMission() == Id || NicknameId.IsNull(OwnerPlayer.GetMission())))
+                (RequiredOwnerPlayer.GetMission() == Id || NicknameId.IsNull(RequiredOwnerPlayer.GetMission())))
             {
-                NavPath.HandleMessage(message, data);
+                NavPath.HandleMessage(message);
             }
-            Nags.HandleMessage(message, data);
+            Nags.HandleMessage(message);
         }
 
         UpdateResult();
     }
 
-    public virtual void SetResult(int state, int text)
+    public virtual void SetResult(MissionState state, StringId text)
     {
-        NewStateNumber = state;
+        NewState = state;
         ResultText = text;
     }
 
     public override void Succeed()
     {
-        if (ResultText != 0 && ContentPlayer.Find(OwnerClient) != null)
+        if (ResultText != StringId.None && ContentPlayer.Find(OwnerClient) != null)
         {
-            if (ResultText == 1)
+            if (ResultText == DefaultResultText)
             {
-                ResultText = 1231;
+                ResultText = IdsMissionSucceeded;
             }
 
             FormattedText text = new();
 
-            text.BeginMadLib((uint)ResultText);
+            text.BeginMadLib(ResultText);
             Player.DisplayMissionMessage(OwnerClient, text, MissionMessageType.Succeeded, true);
-            OwnerPlayer!.AddRmCompleted(7);
+            RequiredOwnerPlayer.AddRmCompleted(MissionKind.Story);
             ResetSolars();
         }
 
@@ -1170,28 +1152,28 @@ public class MissionBase : Mission
 
     public override void Fail()
     {
-        if (ResultText == 1)
+        if (ResultText == DefaultResultText)
         {
-            ResultText = 1042;
+            ResultText = IdsMissionFailed;
         }
 
         FormattedText text = new();
 
-        text.BeginMadLib((uint)ResultText);
+        text.BeginMadLib(ResultText);
         Player.DisplayMissionMessage(OwnerClient, text, MissionMessageType.Failed, true);
 
-        foreach (KeyValuePair<uint, NpcShip?> ship in NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> ship in NpcShips)
         {
-            ship.Value!.SetQuiet(true);
+            ship.Value.SetQuiet(true);
         }
 
         ResetSolars();
         base.Fail();
     }
 
-    public void OnFriendlyFire(AngerMessage? anger)
+    public void OnFriendlyFire(AngerMessage anger)
     {
-        if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.Ship != null && anger!.PlayerShip == OwnerPlayer.Ship.GetId() && anger.Hostile)
+        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Ship != null && anger.PlayerShip == RequiredOwnerPlayer.Ship.GetId() && anger.Hostile)
         {
             foreach (string name in FriendlyFireExcused)
             {
@@ -1210,28 +1192,28 @@ public class MissionBase : Mission
             Reputations.GetAttitude(targetReputation, attackerReputation, ref attitude);
             if (attitude > ReputationScale.NeutralMaximum)
             {
-                SetResult(0, 21600);
+                SetResult(MissionState.Failed, IdsAttackedFriend);
             }
             else if (attitude >= ReputationScale.NeutralMinimum)
             {
-                SetResult(0, 21603);
+                SetResult(MissionState.Failed, IdsAttackedNeutral);
             }
         }
     }
 
     public virtual void UpdateResult()
     {
-        if (NewStateNumber == StateNumber)
+        if (NewState == State)
         {
             return;
         }
 
-        StateNumber = NewStateNumber;
-        if (StateNumber == 0)
+        State = NewState;
+        if (State == MissionState.Failed)
         {
             Fail();
         }
-        else if (StateNumber == 1)
+        else if (State == MissionState.Succeeded)
         {
             Succeed();
             if (Story != null)
@@ -1241,7 +1223,7 @@ public class MissionBase : Mission
         }
     }
 
-    public void FireEvent(int @event, object? data)
+    public void FireEvent(ControllerMessage message)
     {
         LinkedListNode<KeyValuePair<uint, MissionTrigger>>? node = ActiveTriggers.First;
 
@@ -1250,17 +1232,10 @@ public class MissionBase : Mission
             MissionTrigger trigger = node.Value.Value;
             bool completed = false;
 
-            foreach (int listened in trigger.Events)
+            if (trigger.Events.Contains(message.GetType()) && trigger.State == MissionTriggerState.Active)
             {
-                if (listened == @event)
-                {
-                    if (trigger.State == MissionTrigger.Active)
-                    {
-                        trigger.Fire(@event, data);
-                        completed = trigger.State == MissionTrigger.Complete;
-                    }
-                    break;
-                }
+                trigger.Fire(message);
+                completed = trigger.State == MissionTriggerState.Complete;
             }
 
             LinkedListNode<KeyValuePair<uint, MissionTrigger>>? next = node.Next;
@@ -1283,12 +1258,13 @@ public class MissionBase : Mission
     {
         for (int timerIndex = 0; timerIndex < Timers.Count;)
         {
-            Timers[timerIndex].TimeLeft -= time;
-            if (Timers[timerIndex].TimeLeft <= 0.0f)
+            MissionTimer timer = Timers[timerIndex];
+            timer.TimeLeft -= time;
+            if (timer.TimeLeft <= 0.0f)
             {
-                if (Timers[timerIndex].Action != null)
+                if (timer.Action != null)
                 {
-                    Timers[timerIndex].Action.Execute();
+                    timer.Action.Execute();
                 }
                 Timers.RemoveAt(timerIndex);
             }
@@ -1299,31 +1275,29 @@ public class MissionBase : Mission
         }
     }
 
-    public void OnAbortMission(object? data)
+    public void OnAbortMission(AbortMissionMessage abort)
     {
-        if (ContentPlayer.Find(OwnerClient) != null && (uint)data! == OwnerClient && OwnerPlayer!.GetMission() == Id)
+        if (ContentPlayer.Find(OwnerClient) != null && abort.Client == OwnerClient && RequiredOwnerPlayer.GetMission() == Id)
         {
             FormattedText text = new();
 
-            text.BeginMadLib((uint)ResultText);
+            text.BeginMadLib(ResultText);
             Player.DisplayMissionMessage(OwnerClient, text, MissionMessageType.Failed, true);
             Ended = true;
         }
     }
 
-    public override void UpdateObjectiveResend(int message, object? data)
+    public override void UpdateObjectiveResend(ControllerMessage message)
     {
         if (NavPath.Active)
         {
             return;
         }
-        base.UpdateObjectiveResend(message, data);
+        base.UpdateObjectiveResend(message);
     }
 
-    public void OnMissionResponse(object? data)
+    public void OnMissionResponse(MissionResponseMessage response)
     {
-        MissionResponseMessage response = (MissionResponseMessage)data!;
-
         if (response.Accepted && ContentPlayer.Find(OwnerClient) != null)
         {
             {
@@ -1332,22 +1306,22 @@ public class MissionBase : Mission
                 Player.DisplayMissionMessage(OwnerClient, text, MissionMessageType.Start, true);
             }
 
-            FireEvent((int)ControllerMessage.MissionResponse, response);
+            FireEvent(response);
             if (Story != null)
             {
                 Story.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
             }
 
-            uint mission = OwnerPlayer!.GetMission();
+            uint mission = RequiredOwnerPlayer.GetMission();
             if (!NicknameId.IsNull(mission) && mission != Id)
             {
                 Controllers.Destroy(mission);
-                OwnerPlayer.EndMission(VisitedNpc.MissionAborted, true);
+                RequiredOwnerPlayer.EndMission(VisitedMissionState.Aborted, true);
             }
 
             ReputationRequest.Offered = false;
             ReputationRequest.Pending = false;
-            ReputationRequest.System = 0;
+            ReputationRequest.System = SystemId.None;
             ReputationRequest.Groups.Clear();
 
             ContentModule.Current._attackClamp = true;
@@ -1355,108 +1329,104 @@ public class MissionBase : Mission
             ContentModule.Current._scanClamp = true;
 
             IdString npc = new();
-            OwnerPlayer.StartMission(Id, 0, in npc, true, (uint)SaveTextId);
+            RequiredOwnerPlayer.StartMission(Id, BaseId.None, in npc, true, SaveTextId);
         }
         else
         {
-            FireEvent((int)ControllerMessage.MissionResponse, response);
+            FireEvent(response);
         }
     }
 
-    public void ShowReputationOffer(object? data)
+    public void ShowReputationOffer(SystemEnterMessage enter)
     {
-        SystemEnterMessage enter = (SystemEnterMessage)data!;
-
         if (ReputationRequest.Pending && enter.System == ReputationRequest.System && enter.Client == OwnerClient)
         {
             FormattedText title = new();
 
-            title.BeginMadLib(21700);
+            title.BeginMadLib(IdsReputationOfferTitle);
 
             FormattedText text = new();
 
-            text.BeginMadLib(21701);
-            Player.PopUpDialog(OwnerClient, title, text, 5);
+            text.BeginMadLib(IdsReputationOfferText);
+            Player.PopUpDialog(OwnerClient, title, text, new() { Yes = true, Later = true });
             ReputationRequest.Offered = true;
         }
     }
 
-    public void OnSystemEnter(object? data)
+    public void OnSystemEnter(SystemEnterMessage enter)
     {
-        SystemEnterMessage enter = (SystemEnterMessage)data!;
-
         if (enter.Client == OwnerClient && ContentPlayer.Find(OwnerClient) != null)
         {
-            FireEvent((int)ControllerMessage.SystemEnter, data);
+            FireEvent(enter);
 
-            PlayerShip? ship = OwnerPlayer!.Ship;
+            PlayerShip? ship = RequiredOwnerPlayer.Ship;
             if (ship != null)
             {
-                ShipSystemEnterEvent @event = new();
+                ShipSystemEnterMessage @event = new();
 
                 @event.Ship = ship.GetId();
-                if (!NicknameId.IsNull(enter.FromSystem))
+                if (enter.FromSystem.IsValid)
                 {
                     @event.Gate = enter.Gate;
                 }
                 else
                 {
-                    @event.Gate = 0;
+                    @event.Gate = ObjectId.None;
                 }
                 @event.System = enter.System;
-                FireEvent(ContentMessage.ShipSystemEnter, @event);
+                FireEvent(@event);
             }
         }
     }
 
-    public void ObjectDestroyed(object? data)
+    public void ObjectDestroyed(ObjectDestroyedMessage destroyed)
     {
-        FireEvent((int)ControllerMessage.ObjectDestroyed, data);
+        FireEvent(destroyed);
 
         for (int nameIndex = 0; nameIndex < FriendlyFireExcused.Count; ++nameIndex)
         {
-            if (FindObjectId(FriendlyFireExcused[nameIndex]) == ((ObjectDestroyedMessage)data!).Object)
+            if (FindObjectId(FriendlyFireExcused[nameIndex]) == destroyed.Object)
             {
                 FriendlyFireExcused.RemoveAt(nameIndex);
                 break;
             }
         }
 
-        if (!IsDockedClient(OwnerClient) && ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.Ship == null)
+        if (!IsDockedClient(OwnerClient) && ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Ship == null)
         {
             Ended = true;
         }
     }
 
-    public override void OnShipSystemEnter(object? data)
+    public override void OnShipSystemEnter(ShipSystemEnterMessage message)
     {
-        FireEvent(ContentMessage.ShipSystemEnter, data);
+        FireEvent(message);
     }
 
     public void MovePlayer(in Vector position, float range)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
             return;
         }
 
-        Vector distance = OwnerPlayer.GetShip()!.GetPosition() - position;
+        Vector distance = OwnerShip.GetPosition() - position;
 
         if (distance.MagnitudeSquared() > range)
         {
             Vector location = default;
             Matrix3 orientation = default;
 
-            SpaceObjects.GetLocation(OwnerPlayer.GetShip()!.GetId(), ref location, ref orientation);
+            SpaceObjects.GetLocation(OwnerShip.GetId(), ref location, ref orientation);
 
-            uint system = OwnerPlayer.GetSystem()!.GetId();
-            uint ship = OwnerPlayer.GetShip()!.GetId();
+            SystemId system = OwnerSystem.GetId();
+            ObjectId ship = OwnerShip.GetId();
 
             NpcGroups.RelocateShip(ship, system, position, orientation);
         }
     }
 
-    public void SetPilotParameters(NpcShip? ship, int mode)
+    public void SetPilotParameters(NpcShip ship, bool flees)
     {
         if (ship == null)
         {
@@ -1470,9 +1440,7 @@ public class MissionBase : Mission
             return;
         }
 
-        switch (mode)
-        {
-        case 1:
+        if (flees)
         {
             ShipAi.Personality pilot = new();
             bool loaded;
@@ -1480,18 +1448,14 @@ public class MissionBase : Mission
             if (ship.Pilot.IsEmpty())
             {
                 NpcShipArchetype? archetype = NpcShipArchetype.FindByShip(ship.ShipArchetype, ContentModule.Current._npcShipArchetypes);
-                if (archetype == null)
-                {
-                    break;
-                }
-                loaded = Pilots.LoadPersonality(archetype.Pilot.Id, pilot);
+                loaded = archetype != null && Pilots.LoadPersonality(archetype.Pilot.Id, pilot);
             }
             else
             {
                 loaded = Pilots.LoadPersonality(ship.Pilot.Id, pilot);
             }
 
-            if (loaded == true)
+            if (loaded)
             {
                 personality.Job.FleeSceneThreatStyle = pilot.Job.FleeSceneThreatStyle;
                 personality.Job.FleeWhenHullDamagedPercent = pilot.Job.FleeWhenHullDamagedPercent;
@@ -1501,10 +1465,9 @@ public class MissionBase : Mission
                 personality.Job.RangeThreshold = pilot.Job.RangeThreshold;
                 personality.Job.LootPreference = pilot.Job.LootPreference;
             }
-            break;
         }
-
-        case 0:
+        else
+        {
             personality.Job.FleeSceneThreatStyle = ShipAi.Personality.ToughnessType.Hardest;
             personality.Job.FleeWhenHullDamagedPercent = 0.0f;
             personality.Job.FleeWhenLeaderFleesStyle = false;
@@ -1512,7 +1475,6 @@ public class MissionBase : Mission
             personality.Job.SceneToughnessThreshold = ShipAi.Personality.ToughnessType.Hardest;
             personality.Job.RangeThreshold = 0;
             personality.Job.LootPreference = LootPreference.None;
-            break;
         }
 
         ShipAi.SetPersonalityParameters parameters = new();
@@ -1529,16 +1491,16 @@ public class MissionBase : Mission
     {
         if (ContentPlayer.Find(OwnerClient) != null)
         {
-            uint ship = OwnerPlayer!.GetShipId();
-            if (!NicknameId.IsNull(ship))
+            ObjectId ship = RequiredOwnerPlayer.GetShipId();
+            if (ship.IsValid)
             {
                 SpaceObjects.SetInvincible(ship, true, false, 0.0f);
             }
 
             Nags.Quiet = true;
-            foreach (KeyValuePair<uint, NpcShip?> npc in NpcShips)
+            foreach (KeyValuePair<ObjectId, NpcShip> npc in NpcShips)
             {
-                npc.Value!.SetQuiet(true);
+                npc.Value.SetQuiet(true);
             }
 
             GcsSettings.SetDisabled(true);
@@ -1552,24 +1514,42 @@ public class MissionBase : Mission
             return;
         }
 
-        SpaceObjects.SetInvincible(OwnerPlayer!.GetShipId(), false, true, 0.0f);
+        SpaceObjects.SetInvincible(RequiredOwnerPlayer.GetShipId(), false, true, 0.0f);
         Nags.Quiet = false;
 
-        foreach (KeyValuePair<uint, NpcShip?> npc in NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> npc in NpcShips)
         {
-            npc.Value!.SetQuiet(false);
+            npc.Value.SetQuiet(false);
         }
 
-        NpcDirectives? ship = OwnerPlayer.Ship;
+        NpcDirectives? ship = RequiredOwnerPlayer.Ship;
         if (ship != null)
         {
             DirectiveList directives = new();
-            NpcDirective? directive = NpcDirective.Create(NpcDirectiveType.Avoidance);
-            ((NpcAvoidanceDirective)directive).Set(true);
+            NpcAvoidanceDirective directive = new();
+            directive.Set(true);
             directives.Add(directive);
-            ship.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+            ship.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
         }
 
         GcsSettings.SetDisabled(false);
     }
+
+    internal const int MaxLineValues = 50;
+
+    internal const StringId DefaultResultText = FormattedStringIds.IdsSpace;
+
+    public const StringId IdsMissionSucceeded = (StringId)1231;
+
+    public const StringId IdsMissionFailed = (StringId)1042;
+
+    private const StringId IdsAttackedFriend = (StringId)21600;
+
+    private const StringId IdsGuideLost = (StringId)21602;
+
+    private const StringId IdsAttackedNeutral = (StringId)21603;
+
+    private const StringId IdsReputationOfferTitle = (StringId)21700;
+
+    private const StringId IdsReputationOfferText = (StringId)21701;
 }

@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
+using Liberty.Files;
 using Liberty.Files.Utf;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
@@ -14,8 +15,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
     public const string TextureNone = "(None)";
 
     public const uint WrapModeDefault = 4;
-
-    public const uint AddressClamp = 2;
 
     public const float ColorMax = 10.0f;
 
@@ -31,11 +30,19 @@ public abstract class MaterialBase : IMaterial, IDisposable
 
     private const uint FirstFrame = 0;
 
-    private static readonly uint[] s_reversedCull = [0, D3D8Values.CullNone, D3D8Values.CullCounterClockwise, D3D8Values.CullClockwise];
+    private static readonly CullMode[] s_reversedCull = [default, CullMode.None, CullMode.CounterClockwise, CullMode.Clockwise];
 
-    protected RenderPipeline Pipeline = null!;
+    protected RenderPipeline Pipeline
+    {
+        get => field ?? throw new InvalidOperationException("The material is not initialized.");
+        private set;
+    }
 
-    protected MaterialServices Services = null!;
+    protected MaterialServices Services
+    {
+        get => field ?? throw new InvalidOperationException("The material is not initialized.");
+        private set;
+    }
 
     protected Material Material = new() { Ambient = Vector4.One, Diffuse = Vector4.One };
 
@@ -51,7 +58,13 @@ public abstract class MaterialBase : IMaterial, IDisposable
 
     public abstract string TypeName { get; }
 
-    public abstract MaterialFlags Flags { get; }
+    public virtual bool IsTranslucent => AlphaBlend;
+
+    public virtual bool DrawsOpacityPass => true;
+
+    public virtual bool IsTwoSided => false;
+
+    public virtual bool AppliesPerPrimitive => false;
 
     public virtual uint PassCount => 1;
 
@@ -91,10 +104,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
         for (int index = 0; index < options.Length; index++)
         {
             MaterialOption option = options[index];
-            if ((option.Flags & MaterialOptionFlags.NotPersisted) != 0)
-            {
-                continue;
-            }
             MaterialOptionValue value = new() { Type = option.Default.Type };
             bool loaded = true;
             switch (value.Type)
@@ -126,7 +135,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
                 {
                     loaded = ReadExact(archive, directory, option.Name, data[..4]);
                     uint flags = BinaryPrimitives.ReadUInt32LittleEndian(data);
-                    value.UInt = IsAddressV(option) ? (flags >> 2) & 3 : flags & 3;
+                    value.UInt = option.IsAddressV ? (flags >> 2) & 3 : flags & 3;
                     break;
                 }
             }
@@ -176,8 +185,8 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return true;
     }
 
-    public virtual bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
+    public virtual bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options) =>
+        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
 
     public void SetName(string name) => _name = MaterialLibrary.LowerName(name);
 
@@ -257,25 +266,30 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return true;
     }
 
-    protected static MaterialOption FloatOption(MaterialOptionType type, MaterialOptionFlags flags, string name, string description, Vector4 defaultValue, Vector4 minimum, Vector4 maximum) =>
-        new(flags, name, description, FloatValue(type, defaultValue), FloatValue(type, minimum), FloatValue(type, maximum));
+    protected static MaterialOption FloatOption(MaterialOptionType type, string name, string description, Vector4 defaultValue, Vector4 minimum, Vector4 maximum) =>
+        new(name, description, FloatValue(type, defaultValue), FloatValue(type, minimum), FloatValue(type, maximum));
 
-    protected static MaterialOption FloatOption(MaterialOptionType type, MaterialOptionFlags flags, string name, string description, float defaultValue, float minimum, float maximum) =>
-        FloatOption(type, flags, name, description, new Vector4(defaultValue), new Vector4(minimum), new Vector4(maximum));
+    protected static MaterialOption FloatOption(MaterialOptionType type, string name, string description, float defaultValue, float minimum, float maximum) =>
+        FloatOption(type, name, description, new Vector4(defaultValue), new Vector4(minimum), new Vector4(maximum));
 
-    protected static MaterialOption UIntOption(MaterialOptionType type, MaterialOptionFlags flags, string name, string description, uint defaultValue, uint minimum, uint maximum) =>
-        new(flags, name, description, new MaterialOptionValue { Type = type, UInt = defaultValue }, new MaterialOptionValue { Type = type, UInt = minimum },
+    protected static MaterialOption UIntOption(MaterialOptionType type, string name, string description, uint defaultValue, uint minimum, uint maximum) =>
+        new(name, description, new MaterialOptionValue { Type = type, UInt = defaultValue }, new MaterialOptionValue { Type = type, UInt = minimum },
             new MaterialOptionValue { Type = type, UInt = maximum });
 
     protected static MaterialOption TextureNameOption(string name, string description) =>
-        new(0, name, description, new MaterialOptionValue { Type = MaterialOptionType.TextureName, Text = TextureNone },
+        new(name, description, new MaterialOptionValue { Type = MaterialOptionType.TextureName, Text = TextureNone },
             new MaterialOptionValue { Type = MaterialOptionType.TextureName }, new MaterialOptionValue { Type = MaterialOptionType.TextureName });
 
     protected static MaterialOption WrapModeOption(string name, string description, uint defaultValue = WrapModeDefault) =>
-        UIntOption(MaterialOptionType.WrapMode, 0, name, description, defaultValue, 0, 0);
+        UIntOption(MaterialOptionType.WrapMode, name, description, defaultValue, 0, 0);
 
-    protected static MaterialOption AddressModeOption(MaterialOptionFlags flags, string name, string description, uint defaultValue = 0) =>
-        UIntOption(MaterialOptionType.AddressMode, flags, name, description, defaultValue, 0, 0);
+    protected static MaterialOption AddressUOption(string name, string description, TextureAddress defaultAddress = TextureAddress.Wrap) =>
+        UIntOption(MaterialOptionType.AddressMode, name, description, AddressOptionValue(defaultAddress), 0, 0);
+
+    protected static MaterialOption AddressVOption(string name, string description, TextureAddress defaultAddress = TextureAddress.Wrap) =>
+        AddressUOption(name, description, defaultAddress) with { IsAddressV = true };
+
+    private static uint AddressOptionValue(TextureAddress address) => (uint)address - 1;
 
     private static MaterialOptionValue FloatValue(MaterialOptionType type, Vector4 values) => new()
     {
@@ -287,9 +301,6 @@ public abstract class MaterialBase : IMaterial, IDisposable
             _ => values,
         },
     };
-
-    private static bool IsAddressV(in MaterialOption option) =>
-        (option.Flags & MaterialOptionFlags.AddressU) == 0 && (option.Flags & MaterialOptionFlags.AddressV) != 0;
 
     private static bool ReadExact(UtfArchive archive, UtfEntry directory, string fileName, Span<byte> buffer) =>
         archive.Find(fileName, directory) is UtfEntry file && !file.IsDirectory && archive.Read(file, buffer, 0) == buffer.Length;
@@ -387,22 +398,22 @@ public abstract class MaterialBase : IMaterial, IDisposable
         }
     }
 
-    protected void SetRenderStates(ReadOnlySpan<(RenderState State, uint Value)> states) => MaterialStates.SetRenderStates(Pipeline, states);
+    protected void SetRenderStates(ReadOnlySpan<(RenderState State, StateValue Value)> states) => MaterialStates.SetRenderStates(Pipeline, states);
 
-    protected void SetStageStates(uint stage, ReadOnlySpan<(StageState State, uint Value)> states) => MaterialStates.SetStageStates(Pipeline, stage, states);
+    protected void SetStageStates(uint stage, ReadOnlySpan<(StageState State, StateValue Value)> states) => MaterialStates.SetStageStates(Pipeline, stage, states);
 
     protected void SetStageTexture(uint stage, MaterialTexture texture)
     {
         Pipeline.SetTexture(stage, texture.Frame.Texture);
         uint set = texture.WrapMode >= WrapModeDefault ? texture.WrapMode - WrapModeDefault : 0;
-        Pipeline.SetStageState(stage, StageState.TextureCoordinateIndex, set);
-        Pipeline.SetStageState(stage, StageState.AddressU, texture.AddressU + 1);
-        Pipeline.SetStageState(stage, StageState.AddressV, texture.AddressV + 1);
+        Pipeline.SetTextureCoordinateIndex(stage, set);
+        Pipeline.SetTextureAddressU(stage, texture.AddressU);
+        Pipeline.SetTextureAddressV(stage, texture.AddressV);
     }
 
     protected void SetStageTileRate(uint stage, float tileRate)
     {
-        Pipeline.SetStageState(stage, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+        Pipeline.SetTextureTransformFlags(stage, TextureTransformFlags.Count2);
         Span<float> transform = new float[16];
         transform.Clear();
         transform[0] = tileRate;
@@ -413,22 +424,22 @@ public abstract class MaterialBase : IMaterial, IDisposable
     protected void ResetDetailStage()
     {
         SetStageStates(1, MaterialStates.StageDisable);
-        Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
-        Pipeline.SetStageState(1, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
-        Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 1);
+        Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
+        Pipeline.SetTextureTransformFlags(1, TextureTransformFlags.Disable);
+        Pipeline.SetTextureCoordinateIndex(1, 1);
     }
 
     protected void SetColorVertex(MaterialContext? context, bool enable)
     {
         if (context?.Vertices is VertexBufferDescription vertices && !vertices.Colors.Data.IsEmpty)
         {
-            Pipeline.SetRenderState(RenderState.ColorVertex, enable ? 1u : 0u);
+            Pipeline.SetColorVertex(enable);
         }
     }
 
-    protected GraphicsResult Draw(MaterialContext context, uint type, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    protected GraphicsResult Draw(MaterialContext context, PrimitiveType type, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        if ((flags & MaterialRenderFlags.Prebound) != 0)
+        if (options.Prebound)
         {
             uint baseIndex = context.IndexBuffer?.BaseIndex ?? 0;
             GraphicsResult drawn = Pipeline.DrawSelected(type, (uint)startIndex + baseIndex, (uint)indexCount);
@@ -457,9 +468,9 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return Pipeline.DrawIndexedVertices(type, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, indices);
     }
 
-    protected GraphicsResult DrawTwoSided(MaterialContext context, uint type, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    protected GraphicsResult DrawTwoSided(MaterialContext context, PrimitiveType type, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        GraphicsResult result = Draw(context, type, startVertex, vertexCount, startIndex, indexCount, flags);
+        GraphicsResult result = Draw(context, type, startVertex, vertexCount, startIndex, indexCount, options);
         if (result < GraphicsResult.Ok || context.Vertices == null)
         {
             return result;
@@ -467,22 +478,22 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return DrawBackFaces(context, type, startVertex, vertexCount, startIndex, indexCount);
     }
 
-    protected GraphicsResult DrawAlphaTested(MaterialContext context, uint type, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    protected GraphicsResult DrawAlphaTested(MaterialContext context, PrimitiveType type, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        bool test = AlphaTest && (flags & MaterialRenderFlags.NoAlphaTest) == 0;
-        uint oldReference = 0;
-        uint oldFunction = 0;
-        uint oldEnable = 0;
+        bool test = AlphaTest && !options.NoAlphaTest;
+        StateValue oldReference = default;
+        StateValue oldFunction = default;
+        StateValue oldEnable = default;
         if (test)
         {
             Pipeline.GetRenderState(RenderState.AlphaReference, out oldReference);
-            Pipeline.SetRenderState(RenderState.AlphaReference, 128);
+            Pipeline.SetAlphaReference(128);
             Pipeline.GetRenderState(RenderState.AlphaFunction, out oldFunction);
-            Pipeline.SetRenderState(RenderState.AlphaFunction, D3D8Values.CompareGreater);
+            Pipeline.SetAlphaFunction(CompareFunction.Greater);
             Pipeline.GetRenderState(RenderState.AlphaTestEnable, out oldEnable);
-            Pipeline.SetRenderState(RenderState.AlphaTestEnable, 1);
+            Pipeline.SetAlphaTestEnable(true);
         }
-        GraphicsResult result = Draw(context, type, startVertex, vertexCount, startIndex, indexCount, flags);
+        GraphicsResult result = Draw(context, type, startVertex, vertexCount, startIndex, indexCount, options);
         if (test)
         {
             Pipeline.SetRenderState(RenderState.AlphaReference, oldReference);
@@ -492,9 +503,9 @@ public abstract class MaterialBase : IMaterial, IDisposable
         return result;
     }
 
-    protected GraphicsResult DrawBackFaces(MaterialContext context, uint type, int startVertex, int vertexCount, int startIndex, int indexCount)
+    protected GraphicsResult DrawBackFaces(MaterialContext context, PrimitiveType type, int startVertex, int vertexCount, int startIndex, int indexCount)
     {
-        VertexBufferDescription vertices = context.Vertices!;
+        VertexBufferDescription vertices = context.RequiredVertices;
         GraphicsResult result = Pipeline.AcquireVertexBuffer(vertices.Format, (uint)vertexCount, out VertexAcquire acquired);
         if (result < GraphicsResult.Ok)
         {
@@ -508,7 +519,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
             VertexItem normals = vertices.Normals;
             ReadOnlySpan<byte> source = normals.Data.Span;
             ReadOnlySpan<uint> sourceIndices = normals.Indices.Span;
-            bool indexed = (vertices.Flags & VertexDescriptionFlags.Indexed) != 0;
+            bool indexed = vertices.IsIndexed;
             int sourceSize = MaterialVertexFormat.SizeOf(vertices.Format);
             for (int vertex = 0; vertex < vertexCount; vertex++)
             {
@@ -539,8 +550,8 @@ public abstract class MaterialBase : IMaterial, IDisposable
         }
         Pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
 
-        Pipeline.GetRenderState(RenderState.CullMode, out uint cullMode);
-        Pipeline.SetRenderState(RenderState.CullMode, s_reversedCull[cullMode & 3]);
+        Pipeline.GetRenderState(RenderState.CullMode, out StateValue cullMode);
+        Pipeline.SetCullMode(s_reversedCull[cullMode.Number & 3]);
         result = Pipeline.DrawIndexedVertices(type, acquired.VertexBuffer, acquired.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
         Pipeline.SetRenderState(RenderState.CullMode, cullMode);
         return result;
@@ -559,11 +570,18 @@ public abstract class MaterialBase : IMaterial, IDisposable
         private readonly ref float _number;
         private readonly ref Vector4 _color;
         private readonly ref string? _text;
+        private readonly ref TextureAddress _address;
 
         public OptionSlot(ref uint value)
         {
             _word = ref value;
             _kind = SlotKind.Word;
+        }
+
+        public OptionSlot(ref TextureAddress value)
+        {
+            _address = ref value;
+            _kind = SlotKind.Address;
         }
 
         public OptionSlot(ref float value)
@@ -591,6 +609,7 @@ public abstract class MaterialBase : IMaterial, IDisposable
             Number,
             Color,
             Text,
+            Address,
         }
 
         public void Write(in MaterialOptionValue value)
@@ -604,6 +623,10 @@ public abstract class MaterialBase : IMaterial, IDisposable
                     if (_kind == SlotKind.Word)
                     {
                         _word = value.UInt;
+                    }
+                    else if (_kind == SlotKind.Address)
+                    {
+                        _address = (TextureAddress)(value.UInt + 1);
                     }
                     break;
                 case MaterialOptionType.Float:
@@ -637,6 +660,11 @@ public abstract class MaterialBase : IMaterial, IDisposable
                 case MaterialOptionType.WrapMode:
                 case MaterialOptionType.AddressMode:
                 case MaterialOptionType.UInt32Ex:
+                    if (_kind == SlotKind.Address)
+                    {
+                        value.UInt = AddressOptionValue(_address);
+                        return true;
+                    }
                     if (_kind != SlotKind.Word)
                     {
                         return false;

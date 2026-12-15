@@ -8,16 +8,12 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DestroyedCondition : TriggerCondition
 {
-    private const int AnyDestruction = 999;
-
-    private const int AnyDestructionIgnoringLanding = 998;
-
-    public DestroyedCondition(MissionBase? mission) : base(mission)
+    public DestroyedCondition(MissionBase mission) : base(mission)
     {
         RequiredCount = -1;
         Killer = "";
-        KillerId = 0;
-        DestructionKind = AnyDestructionIgnoringLanding;
+        KillerId = ObjectId.None;
+        IgnoresLanding = true;
     }
 
     public int DestroyedCount;
@@ -28,9 +24,11 @@ public class DestroyedCondition : TriggerCondition
 
     public string Killer { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint KillerId;
+    public ObjectId KillerId;
 
-    public int DestructionKind;
+    public DestroyType? Destruction;
+
+    public bool IgnoresLanding;
 
     public override void Read(IniFileReader ini)
     {
@@ -43,23 +41,23 @@ public class DestroyedCondition : TriggerCondition
 
         if (!ini.IsValueEmpty(2))
         {
-            string? how = ini.GetValueString(2);
+            string how = ini.GetValueString(2);
 
             if (string.Equals(how, "EXPLODE", StringComparison.OrdinalIgnoreCase))
             {
-                DestructionKind = (int)DestroyType.Fuse;
+                Destruction = DestroyType.Fuse;
             }
             else if (string.Equals(how, "SILENT", StringComparison.OrdinalIgnoreCase))
             {
-                DestructionKind = (int)DestroyType.Vanish;
+                Destruction = DestroyType.Vanish;
             }
             else if (string.Equals(how, "ALL", StringComparison.OrdinalIgnoreCase))
             {
-                DestructionKind = AnyDestruction;
+                IgnoresLanding = false;
             }
             else if (string.Equals(how, "ALL_IGNORE_LANDING", StringComparison.OrdinalIgnoreCase))
             {
-                DestructionKind = AnyDestructionIgnoringLanding;
+                IgnoresLanding = true;
             }
         }
 
@@ -78,17 +76,14 @@ public class DestroyedCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        ObjectDestroyedMessage? destroyed = (ObjectDestroyedMessage?)data;
-
-        if (data == null || ContentPlayer.Find(Mission.OwnerClient) == null)
+        if (message is not ObjectDestroyedMessage destroyed || ContentPlayer.Find(Mission.OwnerClient) == null)
         {
             return false;
         }
 
-        if (!((int)destroyed.Type == DestructionKind || DestructionKind == AnyDestruction ||
-            (Mission.OwnerPlayer.Ship != null && DestructionKind == AnyDestructionIgnoringLanding)))
+        if (Destruction != null ? destroyed.Type != Destruction : IgnoresLanding && Mission.RequiredOwnerPlayer.Ship == null)
         {
             return false;
         }
@@ -98,7 +93,7 @@ public class DestroyedCondition : TriggerCondition
             return false;
         }
 
-        if (Killer.Length != 0 && NicknameId.IsNull(KillerId))
+        if (Killer.Length != 0 && !KillerId.IsValid)
         {
             KillerId = Mission.FindShipId(Killer);
         }
@@ -115,9 +110,9 @@ public class DestroyedCondition : TriggerCondition
         return ++DestroyedCount == RequiredCount;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_Destroyed = {DestroyedCount}"));
+        file.WriteLine(Invariant($"Cnd_Destroyed = {DestroyedCount}"));
     }
 
     public override void Load(IniFileReader ini)

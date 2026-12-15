@@ -6,7 +6,7 @@ public class ScanCargo : IEquatable<ScanCargo>
 {
     public ScanCargo()
     {
-        Archetype = 0;
+        Archetype = ArchetypeId.None;
         Level = 0;
     }
 
@@ -15,6 +15,6 @@ public class ScanCargo : IEquatable<ScanCargo>
         return other != null && Archetype == other.Archetype && Level == other.Level;
     }
 
-    public uint Archetype;
+    public ArchetypeId Archetype;
     public int Level;
 }

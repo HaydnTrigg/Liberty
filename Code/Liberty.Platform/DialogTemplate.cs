@@ -25,6 +25,8 @@ public sealed class DialogTemplate
 
     private const ushort NoCreationData = 0;
 
+    private const ushort ClassAtomPrefix = 0xFFFF;
+
     private readonly uint _style;
     private readonly short _x, _y, _width, _height;
     private readonly string _caption;
@@ -80,7 +82,7 @@ public sealed class DialogTemplate
         WriteText(writer, _font);
         foreach ((uint controlStyle, short controlX, short controlY, short controlWidth, short controlHeight, ushort id, ushort windowClass, string text) in _controls)
         {
-            while (stream.Length % 4 != 0)
+            while (stream.Length % sizeof(uint) != 0)
             {
                 writer.Write((byte)0);
             }
@@ -91,7 +93,7 @@ public sealed class DialogTemplate
             writer.Write(controlWidth);
             writer.Write(controlHeight);
             writer.Write(id);
-            writer.Write((ushort)0xFFFF);
+            writer.Write(ClassAtomPrefix);
             writer.Write(windowClass);
             WriteText(writer, text);
             writer.Write(NoCreationData);

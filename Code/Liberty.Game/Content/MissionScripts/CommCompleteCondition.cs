@@ -2,18 +2,18 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class CommCompleteCondition : TriggerCondition
 {
-    public CommCompleteCondition(MissionBase? mission) : base(mission)
+    public CommCompleteCondition(MissionBase mission) : base(mission)
     {
         Sender = "";
         CommLineId = 0;
-        SenderId = 0;
+        SenderId = ObjectId.None;
     }
 
     public string Sender { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public uint CommLineId;
 
-    public uint SenderId;
+    public ObjectId SenderId;
 
     public override void Read(IniFileReader ini)
     {
@@ -32,14 +32,12 @@ public class CommCompleteCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not CommCompleteMessage done)
         {
             return false;
         }
-
-        CommCompleteMessage done = (CommCompleteMessage)data;
 
         if (Sender.Length == 0)
         {
@@ -47,6 +45,6 @@ public class CommCompleteCondition : TriggerCondition
         }
 
         SenderId = Mission.FindShipId(Sender);
-        return !NicknameId.IsNull(SenderId) && done.Line == CommLineId && done.Sender == SenderId;
+        return SenderId.IsValid && done.Line == CommLineId && done.Sender == SenderId;
     }
 }

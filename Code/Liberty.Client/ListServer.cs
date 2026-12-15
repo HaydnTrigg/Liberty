@@ -1,20 +1,21 @@
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
 using Liberty.Client.Screens;
+using Liberty.Game.Server;
 
 namespace Liberty.Client;
 
 public static class ListServer
 {
-    private const uint ErrorNoConnection = 0x73D;
-    private const uint ErrorSessionFull = 0x73E;
-    private const uint ErrorInvalidPassword = 0x73F;
-    private const uint ErrorAccountNotValid = 0x739;
-    private const uint ErrorBanned = 0x742;
-    private const uint ErrorAccountLocked = 0x743;
-    private const uint ErrorAccountInUse = 0x753;
+    private const StringId ErrorNoConnection = (StringId)0x73D;
+    private const StringId ErrorSessionFull = (StringId)0x73E;
+    private const StringId ErrorInvalidPassword = (StringId)0x73F;
+    private const StringId ErrorAccountNotValid = (StringId)0x739;
+    private const StringId ErrorBanned = (StringId)0x742;
+    private const StringId ErrorAccountLocked = (StringId)0x743;
+    private const StringId ErrorAccountInUse = (StringId)0x753;
 
-    public static bool Connect(string? iniFile)
+    public static bool Connect(string iniFile)
     {
         LoadingProgress.Refresh();
         Disconnect();
@@ -32,7 +33,7 @@ public static class ListServer
         LoadingProgress.Refresh();
         ClientMain.Server = ServerConnect.GetServer();
         ClientMain.ChatServer = ServerConnect.GetChatServer();
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return false;
         }
@@ -44,8 +45,8 @@ public static class ListServer
         startup.AllowNewPlayers = true;
         startup.AllowPvp = true;
         startup.MultipleCharacters = true;
-        startup.IniPath = iniFile!;
-        startup.Port = StartupPort;
+        startup.IniPath = iniFile;
+        startup.Port = global::Liberty.Network.HostSession.DefaultServerPort;
         return ClientMain.Server.Startup(startup);
     }
 
@@ -54,7 +55,7 @@ public static class ListServer
         if (!Intro.IsReturnPending())
         {
             Chat.Reset();
-            if (ClientMain.Server != null)
+            if (ClientMain.HasServer)
             {
                 LoginManager.Instance.Logout();
                 ClientMain.Server.Shutdown();
@@ -62,13 +63,13 @@ public static class ListServer
                 ClientMain.Server = null;
                 ClientMain.ChatServer = null;
             }
-            Player.ClientId = 0;
+            Player.ClientId = ClientId.None;
         }
         Player.ResetLists();
         Reputation.FreeDynamicVibes();
     }
 
-    public static bool Join(string? iniFile)
+    public static bool Join(string iniFile)
     {
         LoadingProgress.Refresh();
         Player.Reset();
@@ -96,7 +97,7 @@ public static class ListServer
         return false;
     }
 
-    public static bool JoinAndLogin(string? iniFile)
+    public static bool JoinAndLogin(string iniFile)
     {
         if (Join(iniFile))
         {
@@ -105,7 +106,7 @@ public static class ListServer
         return false;
     }
 
-    public static void LoadSettings(string? file)
+    public static void LoadSettings(string file)
     {
         global::System.Guid guid = default;
         bool hasGuid = false;
@@ -136,7 +137,7 @@ public static class ListServer
                 {
                     if (ini.IsValue("name"))
                     {
-                        LoginManager.Instance.AccountName = ini.GetValueWstring()!;
+                        LoginManager.Instance.AccountName = ini.GetValueWstring();
                     }
                     else if (ini.IsValue("char"))
                     {
@@ -153,12 +154,12 @@ public static class ListServer
 
     public static bool Login()
     {
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return false;
         }
 
-        int result;
+        WaitResult result;
         if (GameMode.IsSinglePlayer())
         {
             LoginManager.Instance.NewPlayer = false;
@@ -205,13 +206,12 @@ public static class ListServer
         return false;
     }
 
-    public static void HandleConnectError(int error)
+    public static void HandleConnectError(global::Liberty.Network.ConnectResult error)
     {
-        LoginManager.ConnectErrorCode = error;
+        LoginManager.ConnectError = error;
     }
 
     internal const int StartupMaxPlayers = 1;
-    internal const int StartupPort = 14041;
     private const uint LocalServerDllSize = 32;
     internal static string s_localServerDll = "Server.dll";
 }

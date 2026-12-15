@@ -29,7 +29,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         return Text.GetElementCount() != 0;
     }
 
-    public void ResetText(string? value)
+    public void ResetText(string value)
     {
         ClearText();
         SetText(value);
@@ -59,7 +59,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
 
     public bool Password;
 
-    public int CaseMode;
+    public EditCase CaseMode;
 
     public int MaxLength;
 
@@ -70,12 +70,6 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
     public bool Whitelist;
 
     public bool ImeEnabled;
-
-    public const int CaseNone = 0;
-
-    public const int CaseUpper = 1;
-
-    public const int CaseLower = 2;
 
     public RichTextEditWindow()
     {
@@ -90,7 +84,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         PassCancel = true;
         Replacement = '_';
         Whitelist = false;
-        CaseMode = CaseNone;
+        CaseMode = EditCase.None;
         ImeEnabled = true;
     }
 
@@ -168,12 +162,12 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         Rebuild();
     }
 
-    public void SetText(string? text)
+    public void SetText(string text)
     {
         Chars.Clear();
         RichTextEditCharacter editCharacter = new();
         editCharacter.Attributes.CopyFrom(Attributes);
-        for (int textIndex = 0; textIndex < text!.Length && text[textIndex] != 0; textIndex++)
+        for (int textIndex = 0; textIndex < text.Length && text[textIndex] != 0; textIndex++)
         {
             if (MaxLength != 0 && (uint)Chars.Count >= (uint)MaxLength)
             {
@@ -231,10 +225,10 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
             return;
         }
 
-        OpenGl.DepthMask(0);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Disable(OpenGl.Blend);
+        OpenGl.DepthMask(false);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Disable(GlCapability.Blend);
         OpenGl.PushProjection();
         OpenGl.OrthoScreen();
         TextContext.ResetToDefault();
@@ -271,8 +265,8 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                 if (CursorOn)
                 {
                     OpenGl.Color4ubv(stackalloc byte[] { CursorColor.R, CursorColor.G, CursorColor.B, CursorColor.A });
-                    OpenGl.Disable(OpenGl.Texture2D);
-                    OpenGl.Begin(OpenGl.Lines);
+                    OpenGl.Disable(GlCapability.Texture2D);
+                    OpenGl.Begin(PrimitiveMode.Lines);
                     OpenGl.Vertex3f(cursorX, cursorY, 0.0f);
                     OpenGl.Vertex3f(cursorX, cursorY + cursorHeight, 0.0f);
                     OpenGl.End();
@@ -280,8 +274,8 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
             }
         }
         OpenGl.PopProjection();
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
     }
 
     public void Focus()
@@ -316,7 +310,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         global::Liberty.Platform.Ime.Enable(false);
     }
 
-    public void SetCaseMode(int mode)
+    public void SetCaseMode(EditCase mode)
     {
         CaseMode = mode;
     }
@@ -342,12 +336,12 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         Replacement = replacement;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {
             case UserCommand.Cancel:
-                if (KeyMap.GetState()!.Message != 0)
+                if (KeyMap.GetState().Message != 0)
                 {
                     KeyMap.SendEvent(UserCommand.Cancel, false);
                     return true;
@@ -362,7 +356,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         }
     }
 
-    public virtual bool HandleKey(KeyMapState? state)
+    public virtual bool HandleKey(KeyMapState state)
     {
         if (!Active)
         {
@@ -374,7 +368,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         }
 
         bool handled = false;
-        bool styleKey = !UseStyle && (state.Modifiers & KeyModifiers.Control) != 0;
+        bool styleKey = !UseStyle && state.Modifiers.Control;
         handled = true;
         switch (state.Key)
         {
@@ -472,13 +466,13 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
             case VirtualKeys.Escape:
                 if (Parent != null)
                 {
-                    Parent.HandleCommand(ControlNotification.EditCancelled, this, 0);
+                    Parent.HandleCommand(WindowCommand.EditCancelled, this, 0);
                 }
                 return true;
             case VirtualKeys.Return:
                 if (Parent != null)
                 {
-                    Parent.HandleCommand(ControlNotification.EditEntered, this, 0);
+                    Parent.HandleCommand(WindowCommand.EditEntered, this, 0);
                 }
                 return true;
             default:
@@ -488,7 +482,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         return handled;
     }
 
-    public virtual bool HandleCharacter(KeyMapState? state)
+    public virtual bool HandleCharacter(KeyMapState state)
     {
         if (!Active)
         {
@@ -514,7 +508,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         return true;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (Parent != null)
         {
@@ -607,13 +601,13 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
 
     internal const float CursorInset = 2.0f;
 
-    internal static char ConvertCharacter(RichTextEditWindow? edit, char character)
+    internal static char ConvertCharacter(RichTextEditWindow edit, char character)
     {
-        if (edit.CaseMode == CaseUpper && char.IsAsciiLetterLower(character))
+        if (edit.CaseMode == EditCase.Upper && char.IsAsciiLetterLower(character))
         {
             character = (char)(character - ('a' - 'A'));
         }
-        else if (edit.CaseMode == CaseLower && char.IsAsciiLetterUpper(character))
+        else if (edit.CaseMode == EditCase.Lower && char.IsAsciiLetterUpper(character))
         {
             character = (char)(character + ('a' - 'A'));
         }

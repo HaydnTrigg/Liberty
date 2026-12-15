@@ -10,7 +10,7 @@ public class RandomPopulationSphereAction : TriggerAction
 
     public bool Enabled;
 
-    public RandomPopulationSphereAction(MissionBase? mission) : base(mission)
+    public RandomPopulationSphereAction(MissionBase mission) : base(mission)
     {
         Enabled = true;
     }
@@ -22,7 +22,7 @@ public class RandomPopulationSphereAction : TriggerAction
         Center.Z = ini.GetValueFloat(2);
         Radius = ini.GetValueFloat(3);
 
-        string? value = ini.GetValueString(4);
+        string value = ini.GetValueString(4);
         if (string.Equals(value, "on", StringComparison.OrdinalIgnoreCase))
         {
             Enabled = true;
@@ -37,11 +37,11 @@ public class RandomPopulationSphereAction : TriggerAction
     {
         if (Enabled)
         {
-            SpacePop.RemoveEncounterZone(0, Center, Radius);
+            SpacePop.RemoveEncounterZone(SystemId.None, Center, Radius);
         }
         else
         {
-            SpacePop.AddEncounterZone(0, Center, Radius);
+            SpacePop.AddEncounterZone(SystemId.None, Center, Radius);
         }
     }
 }

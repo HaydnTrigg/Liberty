@@ -4,15 +4,15 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcBreakFormationDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.BreakFormation;
     }
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         NpcGroups.BreakFormation(npc);
-        npc!.NextDirective();
+        npc.NextDirective();
         return true;
     }
 }

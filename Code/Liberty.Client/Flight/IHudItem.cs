@@ -7,7 +7,7 @@ public interface IHudItem
 {
     HudItemState ItemState { get; }
 
-    ref int ToolTipIds => ref ItemState.ToolTipIds;
+    ref StringId ToolTipIds => ref ItemState.ToolTipIds;
 
     ref IHudItem? Next => ref ItemState.Next;
 
@@ -47,11 +47,11 @@ public interface IHudItem
 
     void RequestToolTip()
     {
-        if (ToolTipIds != 0)
+        if (ToolTipIds != StringId.None)
         {
             using ToolTipInfo tip = new();
-            tip.TextId = (uint)ToolTipIds;
-            tip.Id = WindowControl.ToolTipObjectId(this) + ToolTipIds;
+            tip.TextId = ToolTipIds;
+            tip.Id = WindowControl.ToolTipObjectId(this) + (int)ToolTipIds;
             ToolTip.RequestTip(tip);
         }
     }

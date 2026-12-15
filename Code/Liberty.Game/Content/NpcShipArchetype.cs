@@ -8,7 +8,7 @@ public class NpcShipArchetype
 {
     public NpcShipArchetype()
     {
-        ShipArchetype = 0;
+        ShipArchetype = ArchetypeId.None;
         Loadout = 0;
         StateGraph = -1;
         Level = 0;
@@ -16,7 +16,7 @@ public class NpcShipArchetype
 
     public IdString Nickname = new();
 
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
 
     public uint Loadout;
 
@@ -38,7 +38,10 @@ public class NpcShipArchetype
         return archetypes.GetValueOrDefault(nickname);
     }
 
-    public static NpcShipArchetype? FindByShip(uint shipArchetype, SortedDictionary<uint, NpcShipArchetype> archetypes)
+    public static NpcShipArchetype Require(uint nickname, SortedDictionary<uint, NpcShipArchetype> archetypes) =>
+        Find(nickname, archetypes) ?? throw new InvalidOperationException($"There is no NPC ship archetype {nickname}.");
+
+    public static NpcShipArchetype? FindByShip(ArchetypeId shipArchetype, SortedDictionary<uint, NpcShipArchetype> archetypes)
     {
         foreach (NpcShipArchetype archetype in archetypes.Values)
         {
@@ -83,7 +86,7 @@ public class NpcShipArchetype
                 else if (ini.IsValue("state_graph"))
                 {
                     archetype.StateGraph = StateGraphs.GetStateGraph(ini.GetValueString(0),
-                        (StateGraphs.GraphType)0);
+                        StateGraphs.GraphType.Leader);
                 }
                 else if (ini.IsValue("npc_class"))
                 {

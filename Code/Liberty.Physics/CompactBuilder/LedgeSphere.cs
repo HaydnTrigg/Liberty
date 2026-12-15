@@ -9,8 +9,8 @@ internal class LedgeSphere
 	public float Radius;
 	public FixedArray3<byte> BoxSizes;
 
-	public CompactLedge Ledge;
-	public LedgeSphere LeftChild, RightChild;
+	public CompactLedge? Ledge;
+	public LedgeSphere? LeftChild, RightChild;
 
 	public LedgeSphere()
 	{

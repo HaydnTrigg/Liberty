@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -28,7 +29,7 @@ public class WindowControl : Window3D, IDataViewOwner
         }
     }
 
-    public void NotifyParent(uint message, int value)
+    public void NotifyParent(ControlNotification message, int value)
     {
         if (Parent != null)
         {
@@ -48,7 +49,7 @@ public class WindowControl : Window3D, IDataViewOwner
 
     public Vector MouseAreaOffset;
 
-    public int ToolTip;
+    public StringId ToolTip;
 
     public string ModelFile = "";
 
@@ -60,15 +61,15 @@ public class WindowControl : Window3D, IDataViewOwner
 
     public Vector HomePosition;
 
-    public int UserValue;
-
-    public object? UserObject;
+    public IControlOwner? UserObject;
 
     public Transform HardpointTransform = Transform.Identity;
 
     public bool HardpointFound;
 
     public const int ToolTipIdStride = 4096;
+
+    private const int ObjectToolTipIdFlag = 0x40000000;
 
     private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<object, global::System.Runtime.CompilerServices.StrongBox<long>> s_toolTipNumbers = new();
 
@@ -78,7 +79,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         global::System.Diagnostics.Debug.Assert(offset >= 0 && offset < ToolTipIdStride);
         long number = s_toolTipNumbers.GetValue(item, static _ => new(++s_toolTipObjects)).Value;
-        return (int)(0x40000000 | ((number * ToolTipIdStride + offset) & 0x3FFFFFFF));
+        return (int)(ObjectToolTipIdFlag | ((number * ToolTipIdStride + offset) & (ObjectToolTipIdFlag - 1)));
     }
 
     public WindowControl()
@@ -87,8 +88,7 @@ public class WindowControl : Window3D, IDataViewOwner
         Size = new WindowSize(0.0f, 0.0f, 0.0f);
         HasCapture = false;
         ZEnable = false;
-        ToolTip = 0;
-        UserValue = 0;
+        ToolTip = StringId.None;
         UserObject = null;
         MouseAreaOffset = new Vector(0.0f, 0.0f, 0.0f);
         HardpointFound = false;
@@ -128,28 +128,28 @@ public class WindowControl : Window3D, IDataViewOwner
         base.OnClose();
     }
 
-    public virtual void SetModel(string? file, string? materials)
+    public virtual void SetModel(string file, string? materials)
     {
-        if (Object.Instance != -1 && string.Equals(ModelFile, file ?? "", global::System.StringComparison.OrdinalIgnoreCase))
+        if (Object.Instance != -1 && string.Equals(ModelFile, file, global::System.StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        ModelFile = file!;
+        ModelFile = file;
         Object.Release();
-        if (file!.Length != 0)
+        if (file.Length != 0)
         {
             Object.Load(file, materials, false);
         }
         if (Object.Instance != -1)
         {
             EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
         UpdateHardpoint();
     }
 
-    public virtual void ReadIni(string? file)
+    public virtual void ReadIni(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file) || !ini.FindHeader("BaseFrame") || !ini.IsHeader("BaseFrame"))
@@ -169,7 +169,7 @@ public class WindowControl : Window3D, IDataViewOwner
                 if (Object.IsValid())
                 {
                     EngineHost.Engine.SetPosition(Object.GetInstance(), Offset + Transform.Translation);
-                    EngineHost.Engine.UpdateInstance(Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                    EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
                 }
             }
             else if (ini.IsValue("mouse_size"))
@@ -186,7 +186,7 @@ public class WindowControl : Window3D, IDataViewOwner
             }
             else if (ini.IsValue("tooltip"))
             {
-                ToolTip = DoubleToInt(ini.GetValueNumber(0));
+                ToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
             }
         }
 
@@ -197,7 +197,7 @@ public class WindowControl : Window3D, IDataViewOwner
             {
                 if (ini.IsValue("class_name"))
                 {
-                    WindowManager.CreateWindow(name, ini.GetValueString(), this, ini);
+                    WindowManager.CreateWindow(name, ini.GetValueString(), this, new IniWindowSetup(ini));
                     break;
                 }
             }
@@ -271,14 +271,14 @@ public class WindowControl : Window3D, IDataViewOwner
                 if (control != null)
                 {
                     control.HandleMessage(ControlNotification.MouseOver, AsControl(), 0);
-                    if (ToolTip == 0 ||
+                    if (ToolTip == StringId.None ||
                         control.HandleMessage(ControlNotification.HandlesToolTip, AsControl(), 0))
                     {
                         return hit;
                     }
                 }
             }
-            if (ToolTip != 0 && Active && Visible)
+            if (ToolTip != StringId.None && Active && Visible)
             {
                 ShowToolTip();
             }
@@ -290,18 +290,18 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         using ToolTipInfo tip = new();
         tip.Id = ToolTipObjectId(this);
-        tip.TextId = (uint)ToolTip;
+        tip.TextId = ToolTip;
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         return OnMouseButtonOwn(mouseEvent);
     }
 
-    public bool OnMouseButtonOwn(WindowEvent? mouseEvent)
+    public bool OnMouseButtonOwn(WindowEvent mouseEvent)
     {
-        if (HasCapture && mouseEvent!.Key == KeyMap.KeyButton0)
+        if (HasCapture && mouseEvent.Key == KeyMap.KeyButton0)
         {
             return true;
         }
@@ -312,10 +312,10 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         if (ClientConfig.IsOptionOn(ConfigOption.DrawStaticControls) && Object.IsValid())
         {
-            OpenGl.Disable(OpenGl.DepthTest);
+            OpenGl.Disable(GlCapability.DepthTest);
             Object.SetColor(InterfaceColors.LightBlueAlpha);
-            Object.Draw(WindowManager.Camera, false, 1.0f, 0);
-            OpenGl.Disable(OpenGl.DepthTest);
+            Object.Draw(WindowManager.Camera, false, 1.0f);
+            OpenGl.Disable(GlCapability.DepthTest);
         }
     }
 
@@ -325,7 +325,7 @@ public class WindowControl : Window3D, IDataViewOwner
         base.Draw();
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         if (command == WindowCommand.Show)
         {
@@ -351,7 +351,7 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             Vector modelPosition = Transform.Translation + Offset;
             EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -365,7 +365,7 @@ public class WindowControl : Window3D, IDataViewOwner
         if (Object.IsValid())
         {
             EngineHost.Engine.SetOrientation(Object.Instance, orientation);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -447,122 +447,92 @@ public class WindowControl : Window3D, IDataViewOwner
         }
     }
 
-    public ButtonControl? CreateButtonControl(string? name, string? model, string? secondMesh, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int secondToolTip, int @event)
+    public T MakeChild<T>(string? name, string type, IWindowSetup? setup = null)
+        where T : Window3D
     {
-        ButtonControl? control = (ButtonControl?)WindowManager.CreateWindow(name, "ButtonControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(model, secondMesh, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, secondToolTip, @event);
-        }
+        return WindowManager.RequireNewWindow<T>(name, type, this, setup);
+    }
+
+    public ButtonControl CreateButtonControl(string? name, string? model, string? secondMesh, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, StringId toolTip, StringId secondToolTip, UserCommand @event)
+    {
+        ButtonControl control = MakeChild<ButtonControl>(name, "ButtonControl");
+        control.Initialize(model, secondMesh, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, secondToolTip, @event);
         return control;
     }
 
-    public WireButtonControl? CreateButton(string? name, string? sound, in Vector position, in Vector size, bool white, int toolTip, int command, int sides)
+    public WireButtonControl CreateButton(string? name, string? sound, in Vector position, in Vector size, bool white, StringId toolTip, UserCommand command, FrameSides? sides = null)
     {
-        WireButtonControl? control =
-            (WireButtonControl?)WindowManager.CreateWindow(name, "WireButtonControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(sound, position, size, white, toolTip, command, sides);
-        }
+        WireButtonControl control = MakeChild<WireButtonControl>(name, "WireButtonControl");
+        control.Initialize(sound, position, size, white, toolTip, command, sides);
         return control;
     }
 
-    public WireStaticControl? CreateWireStatic(string? name, in Vector position, in Vector size, bool white, int toolTip, int sides)
+    public WireStaticControl CreateWireStatic(string? name, in Vector position, in Vector size, bool white, StringId toolTip, FrameSides? sides = null)
     {
-        WireStaticControl? control =
-            (WireStaticControl?)WindowManager.CreateWindow(name, "WireStaticControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(position, size, white, toolTip, sides);
-        }
+        WireStaticControl control = MakeChild<WireStaticControl>(name, "WireStaticControl");
+        control.Initialize(position, size, white, toolTip, sides);
         return control;
     }
 
-    public StaticControl? CreateStatic(string? name, string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zClear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, int forceRadius)
+    public StaticControl CreateStatic(string? name, string? model, in Vector position, string? hardpoint, in Vector size, bool zEnable, bool zClear, bool noMeshRender, bool noWireRender, bool noColoring, bool renderToWindow, int forceRadius)
     {
-        StaticControl? control = (StaticControl?)WindowManager.CreateWindow(name, "StaticControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(model, position, hardpoint, size, zEnable, zClear, noMeshRender, noWireRender, noColoring,
-                renderToWindow, forceRadius);
-        }
+        StaticControl control = MakeChild<StaticControl>(name, "StaticControl");
+        control.Initialize(model, position, hardpoint, size, zEnable, zClear, noMeshRender, noWireRender, noColoring,
+            renderToWindow, forceRadius);
         return control;
     }
 
-    public TextControl? CreateText(string? name, string? font, in Vector position, string? hardpoint, float width, float height, int ids, int justification, int toolTip, bool topLeft)
+    public TextControl CreateText(string? name, string? font, in Vector position, string? hardpoint, float width, float height, StringId ids, TextAlignment justification, StringId toolTip, bool topLeft)
     {
-        TextControl? control = (TextControl?)WindowManager.CreateWindow(name, "TextControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(font, position, hardpoint, width, height, (uint)ids, justification, toolTip, topLeft);
-        }
+        TextControl control = MakeChild<TextControl>(name, "TextControl");
+        control.Initialize(font, position, hardpoint, width, height, ids, justification, toolTip, topLeft);
         return control;
     }
 
-    public EditControl? CreateEdit(string? name, string? font, in Vector position, string? hardpoint, float width, float height, int ids, int justification, int toolTip)
+    public EditControl CreateEdit(string? name, string? font, in Vector position, string? hardpoint, float width, float height, StringId ids, TextAlignment justification, StringId toolTip)
     {
-        EditControl? control = (EditControl?)WindowManager.CreateWindow(name, "EditControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(font, position, hardpoint, width, height, (uint)ids, justification, toolTip, false);
-        }
+        EditControl control = MakeChild<EditControl>(name, "EditControl");
+        control.Initialize(font, position, hardpoint, width, height, ids, justification, toolTip, false);
         return control;
     }
 
-    public ScrollControl? CreateScrollControl(string? name, string? backMesh, in Vector backOffset, string? backHardpoint, in Vector backMouse, bool backNoMeshRender, string? nextButtonMesh, in Vector nextButtonOffset, string? nextButtonHardpoint, in Vector nextButtonMouse, bool nextButtonNoMeshRender, string? previousButtonMesh, in Vector previousButtonOffset, string? previousButtonHardpoint, in Vector previousButtonMouse, bool previousButtonNoMeshRender, string? thumbMesh, in Vector thumbFirstOffset, in Vector thumbLastOffset, string? thumbFirstHardpoint, string? thumbLastHardpoint, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior)
+    public ScrollControl CreateScrollControl(string? name, string? backMesh, in Vector backOffset, string? backHardpoint, in Vector backMouse, bool backNoMeshRender, string? nextButtonMesh, in Vector nextButtonOffset, string? nextButtonHardpoint, in Vector nextButtonMouse, bool nextButtonNoMeshRender, string? previousButtonMesh, in Vector previousButtonOffset, string? previousButtonHardpoint, in Vector previousButtonMouse, bool previousButtonNoMeshRender, string? thumbMesh, in Vector thumbFirstOffset, in Vector thumbLastOffset, string? thumbFirstHardpoint, string? thumbLastHardpoint, in Vector thumbMouse, bool thumbNoMeshRender, int minRange, int maxRange, int pageSize, bool sliderBehavior)
     {
-        ScrollControl? control = (ScrollControl?)WindowManager.CreateWindow(name, "ScrollControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(backMesh, backOffset, backHardpoint, backMouse, backNoMeshRender, nextButtonMesh, nextButtonOffset, nextButtonHardpoint,
-                nextButtonMouse, nextButtonNoMeshRender, previousButtonMesh, previousButtonOffset, previousButtonHardpoint, previousButtonMouse, previousButtonNoMeshRender,
-                thumbMesh, thumbFirstOffset, thumbLastOffset, thumbFirstHardpoint, thumbLastHardpoint, thumbMouse, thumbNoMeshRender, minRange,
-                maxRange, pageSize, sliderBehavior);
-        }
+        ScrollControl control = MakeChild<ScrollControl>(name, "ScrollControl");
+        control.Initialize(backMesh, backOffset, backHardpoint, backMouse, backNoMeshRender, nextButtonMesh, nextButtonOffset, nextButtonHardpoint,
+            nextButtonMouse, nextButtonNoMeshRender, previousButtonMesh, previousButtonOffset, previousButtonHardpoint, previousButtonMouse, previousButtonNoMeshRender,
+            thumbMesh, thumbFirstOffset, thumbLastOffset, thumbFirstHardpoint, thumbLastHardpoint, thumbMouse, thumbNoMeshRender, minRange,
+            maxRange, pageSize, sliderBehavior);
         return control;
     }
 
-    public ToggleButtonControl? CreateToggleButton(string? name, string? model, string? secondMesh, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int secondToolTip)
+    public ToggleButtonControl CreateToggleButton(string? name, string? model, string? secondMesh, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, StringId toolTip, StringId secondToolTip)
     {
-        ToggleButtonControl? control =
-            (ToggleButtonControl?)WindowManager.CreateWindow(name, "ToggleButtonControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(model, secondMesh, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, secondToolTip);
-        }
+        ToggleButtonControl control = MakeChild<ToggleButtonControl>(name, "ToggleButtonControl");
+        control.Initialize(model, secondMesh, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, secondToolTip);
         return control;
     }
 
-    public ShipViewControl? CreateShipView(string? name, in Vector rotationSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, in Rgba rectangleColor, in Rgba wireColor)
+    public ShipViewControl CreateShipView(string? name, in Vector rotationSpeed, in Vector offset, in Vector ypr, in Vector viewSize, string? hardpoint, in Rgba rectangleColor, in Rgba wireColor)
     {
-        ShipViewControl? control = (ShipViewControl?)WindowManager.CreateWindow(name, "ShipViewControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(rotationSpeed, offset, ypr, viewSize, hardpoint, rectangleColor, wireColor);
-        }
+        ShipViewControl control = MakeChild<ShipViewControl>(name, "ShipViewControl");
+        control.Initialize(rotationSpeed, offset, ypr, viewSize, hardpoint, rectangleColor, wireColor);
         return control;
     }
 
-    public CargoBarControl? CreateCargobar(string? name, string? model, in Vector offset, string? hardpointName, in Vector mouseSize, int labelIds, Rgba color)
+    public CargoBarControl CreateCargobar(string? name, string model, in Vector offset, string? hardpointName, in Vector mouseSize, StringId labelIds, Rgba color)
     {
-        CargoBarControl? control = (CargoBarControl?)WindowManager.CreateWindow(name, "CargoBarControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(model, offset, hardpointName, mouseSize, labelIds, color);
-        }
+        CargoBarControl control = MakeChild<CargoBarControl>(name, "CargoBarControl");
+        control.Initialize(model, offset, hardpointName, mouseSize, labelIds, color);
         return control;
     }
 
-    public RichTextWindow? CreateRichText(string? name, float width, float height, in Vector position, bool autoScrollBar)
+    public RichTextWindow CreateRichText(string? name, float width, float height, in Vector position, bool autoScrollBar)
     {
-        RichTextWindow? window = (RichTextWindow?)WindowManager.CreateWindow(name, "RichTextWin", this, null);
-        if (window != null)
-        {
-            window.SetSize(width, height);
-            window.SetPosition(position);
-            window.SetAutoScrollBar(autoScrollBar);
-        }
+        RichTextWindow window = MakeChild<RichTextWindow>(name, "RichTextWin");
+        window.SetSize(width, height);
+        window.SetPosition(position);
+        window.SetAutoScrollBar(autoScrollBar);
         return window;
     }
 
@@ -573,7 +543,7 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             Vector modelPosition = offset + Transform.Translation;
             EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
     }
 
@@ -606,7 +576,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
     }
 
-    public virtual void ReplaceTextIds(uint ids)
+    public virtual void ReplaceTextIds(StringId ids)
     {
     }
 
@@ -634,7 +604,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
     }
 
-    public virtual void SetToolTip(int ids)
+    public virtual void SetToolTip(StringId ids)
     {
         ToolTip = ids;
     }
@@ -644,7 +614,7 @@ public class WindowControl : Window3D, IDataViewOwner
         HardpointTransform.Translation += delta;
     }
 
-    public virtual bool HandleMessage(uint message, WindowControl? sender, int value)
+    public virtual bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         return false;
     }
@@ -668,7 +638,7 @@ public class WindowControl : Window3D, IDataViewOwner
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public UIScroll? CreateScroll(string? name, in Vector position, float width, float height, int first, int last, int page, bool horizontal)
+    public UIScroll CreateScroll(string? name, in Vector position, float width, float height, int first, int last, int page, bool horizontal)
     {
         UIPage.ScrollParameters description = new();
         description.Height = height;
@@ -678,17 +648,14 @@ public class WindowControl : Window3D, IDataViewOwner
         description.Page = (float)page;
         description.Step = 1.0f;
         description.Horizontal = horizontal;
-        UIScroll? scroll = (UIScroll?)WindowManager.CreateWindow(name, "UIScroll", this, description);
-        if (scroll != null)
-        {
-            scroll.SetOrigin(position);
-            scroll.SetScrollValue(0.0f);
-            scroll.SetHorizontal(horizontal);
-        }
+        UIScroll scroll = MakeChild<UIScroll>(name, "UIScroll", description);
+        scroll.SetOrigin(position);
+        scroll.SetScrollValue(0.0f);
+        scroll.SetHorizontal(horizontal);
         return scroll;
     }
 
-    public UICycle? CreateCycle(string? name, in Vector position, float width, float height, int first, int last, int page, bool horizontal)
+    public UICycle CreateCycle(string? name, in Vector position, float width, float height, int first, int last, int page, bool horizontal)
     {
         UIPage.ScrollParameters description = new();
         description.Height = height;
@@ -698,39 +665,28 @@ public class WindowControl : Window3D, IDataViewOwner
         description.Page = (float)page;
         description.Step = 1.0f;
         description.Horizontal = horizontal;
-        UICycle? cycle = (UICycle?)WindowManager.CreateWindow(name, "UICycle", this, description);
-        if (cycle != null)
-        {
-            cycle.SetOrigin(position);
-            cycle.SetScrollValue(0.0f);
-            cycle.SetHorizontal(horizontal);
-        }
+        UICycle cycle = MakeChild<UICycle>(name, "UICycle", description);
+        cycle.SetOrigin(position);
+        cycle.SetScrollValue(0.0f);
+        cycle.SetHorizontal(horizontal);
         return cycle;
     }
 
-    public UITextEdit? CreateTextEdit(string? name, in Vector position, float width, float height, string? text)
+    public UITextEdit CreateTextEdit(string? name, in Vector position, float width, float height, string text)
     {
         UIPage.TextParameters description = new();
         description.Height = height;
         description.Width = width;
         description.Text = text;
-        UITextEdit? edit = (UITextEdit?)WindowManager.CreateWindow(name, "UITextEdit", this,
-            description);
-        if (edit != null)
-        {
-            edit.SetPosition(position);
-        }
+        UITextEdit edit = MakeChild<UITextEdit>(name, "UITextEdit", description);
+        edit.SetPosition(position);
         return edit;
     }
 
-    public RichTextWireButtonControl? CreateRichTextButton(string? name, string? sound, in Vector position, in Vector size, bool white, int toolTip, uint infocard, int command, int sides)
+    public RichTextWireButtonControl CreateRichTextButton(string? name, string? sound, in Vector position, in Vector size, bool white, StringId toolTip, StringId infocard, UserCommand command, FrameSides? sides = null)
     {
-        RichTextWireButtonControl? control = (RichTextWireButtonControl?)WindowManager.CreateWindow(name,
-            "RichTextWireButtonControl", this, null);
-        if (control != null)
-        {
-            control.Initialize(sound, position, size, white, toolTip, infocard, command, sides);
-        }
+        RichTextWireButtonControl control = MakeChild<RichTextWireButtonControl>(name, "RichTextWireButtonControl");
+        control.Initialize(sound, position, size, white, toolTip, infocard, command, sides);
         return control;
     }
 }

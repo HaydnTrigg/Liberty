@@ -25,12 +25,12 @@ public sealed class PcmStream : IDisposable
 
     public PcmStream(int channels, int rate)
     {
-        if (channels is < 1 or > 2)
+        if (channels is < 1 or > SourcePcm.MaxChannels)
         {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "1 or 2 channels");
         }
         _engine = AudioEngine.Acquire() ?? throw new InvalidOperationException("There is no audio engine");
-        Voice? created = _engine.CreateVoice(channels, rate, 16);
+        Voice? created = _engine.CreateVoice(channels, rate, SourcePcm.SampleBits);
         if (created == null)
         {
             _engine.Release();

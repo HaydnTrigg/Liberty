@@ -62,18 +62,19 @@ public static class PlayerControls
             manager.UpdateCurrentBehaviorEngageEngine(engaged);
     }
 
-    public static void StrafeBurst(int direction)
+    public static void StrafeBurst(StrafeDirection direction)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
         if (manager != null)
-            manager.UpdateCurrentBehaviorSlideStrafeBurst((StrafeDirection)direction);
+            manager.UpdateCurrentBehaviorSlideStrafeBurst(direction);
     }
 
     public static float GetThrottle()
     {
-        if (Space.GetPlayer() == null)
+        ClientGameObject? player = Space.GetPlayer();
+        if (player == null)
             return 0.0f;
-        Space.GetPlayer()!.GetThrottle(ref s_throttle);
+        player.GetThrottle(ref s_throttle);
         return s_throttle;
     }
 

@@ -11,7 +11,7 @@ public struct PipelineVertex : IPrimitiveVertex
     public float U;
     public float V;
 
-    static global::Liberty.Graphics.VertexFormat IPrimitiveVertex.FvfVertexTypeFlags => Format;
+    static global::Liberty.Platform.VertexFormat IPrimitiveVertex.FvfVertexTypeFlags => Format;
 
     Vector IPrimitiveVertex.Position { get => Position; set => Position = value; }
     byte IPrimitiveVertex.B { get => B; set => B = value; }
@@ -21,5 +21,5 @@ public struct PipelineVertex : IPrimitiveVertex
     float IPrimitiveVertex.U { get => U; set => U = value; }
     float IPrimitiveVertex.V { get => V; set => V = value; }
 
-    public const global::Liberty.Graphics.VertexFormat Format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1;
+    public const global::Liberty.Platform.VertexFormat Format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture1;
 }

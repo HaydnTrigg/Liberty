@@ -4,5 +4,5 @@ public class SetMissionObjectiveStatePacket
 {
     public uint MissionId;
     public byte Objective;
-    public uint State;
+    public ObjectiveState State;
 }

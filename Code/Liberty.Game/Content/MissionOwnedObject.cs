@@ -1,3 +1,6 @@
+using System;
+using Liberty.Game.Content.Missions;
+
 namespace Liberty.Game.Content;
 
 public class MissionOwnedObject
@@ -5,16 +8,18 @@ public class MissionOwnedObject
     public MissionOwnedObject()
     {
         Object = null;
-        FollowStage = 0;
+        FollowStage = MissionFollowStage.NotJumping;
     }
 
-    public MissionOwnedObject(ControlledObject? @object)
+    public MissionOwnedObject(ControlledObject @object)
     {
         this.Object = @object;
-        FollowStage = 0;
+        FollowStage = MissionFollowStage.NotJumping;
     }
 
     public ControlledObject? Object;
 
-    public uint FollowStage;
+    public ControlledObject RequiredObject => Object ?? throw new InvalidOperationException("The record has no object.");
+
+    public MissionFollowStage FollowStage;
 }

@@ -8,29 +8,28 @@ public class GcsHandlerList
 {
     public List<GcsHandler?> Handlers = new();
 
-    public void Add(int kind)
+    public void Add(GcsHandlerKind kind)
     {
         Handlers.Add(GcsHandlers.GetHandler(kind));
     }
 
-    public virtual void Receive(int message, object? data)
+    public virtual void Receive(ControllerMessage message)
     {
-        if (message != (int)ControllerMessage.Hail)
+        if (message is not HailMessage hail)
         {
             foreach (GcsHandler? handler in Handlers)
             {
-                handler.Handle(message, data);
+                (handler ?? throw new global::System.InvalidOperationException("No comm handler has this kind.")).Handle(message);
             }
             return;
         }
 
-        HailMessage hail = (HailMessage)data;
-        GcsPlayerHailEvent @event = new(SystemInfo.Get(hail.System));
-        @event.Player = ContentPlayer.FindByShip(hail.Ship);
-        @event.Npc = @event.System.FindNpcShip(hail.Target);
-        if (@event.Player != null && @event.Npc != null)
+        SystemInfo system = SystemInfo.Require(hail.System);
+        ContentPlayer? player = ContentPlayer.FindByShip(hail.Ship);
+        NpcShip? npc = system.FindNpcShip(hail.Target);
+        if (player != null && npc != null)
         {
-            ContentModule.Current._gcsManager.Handle(@event);
+            ContentModule.Current._gcsManager.Handle(new GcsPlayerHailEvent(system, player, npc));
         }
     }
 }

@@ -5,12 +5,12 @@ public class NpcSystemEntry
     public NpcSystemEntry(string name)
     {
         this.Name = name;
-        System = 0;
+        System = SystemId.None;
     }
 
     public string Name { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint System;
+    public SystemId System;
 
     public NpcSystemEntry Clone()
     {

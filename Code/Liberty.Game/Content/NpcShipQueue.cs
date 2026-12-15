@@ -2,11 +2,11 @@ namespace Liberty.Game.Content;
 
 public static class NpcShipQueue
 {
-    public static uint? NextQueue(uint? queue)
+    public static ObjectId? NextQueue(ObjectId? queue)
     {
-        foreach (uint @object in ContentModule.Current._queuedNpcShips.Keys)
+        foreach (ObjectId @object in ContentModule.Current._queuedNpcShips.Keys)
         {
-            if (queue == null || @object > queue)
+            if (queue == null || @object.CompareTo(queue.Value) > 0)
             {
                 return @object;
             }

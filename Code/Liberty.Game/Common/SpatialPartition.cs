@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Common;
 
-public abstract class SpatialPartition
+public abstract class SpatialPartition<T> where T : class
 {
     public class Entry
     {
@@ -12,13 +12,13 @@ public abstract class SpatialPartition
         {
         }
 
-        public Entry(object? entryObject, in Vector position, float radius)
+        public Entry(T? entryObject, in Vector position, float radius)
         {
             Object = entryObject;
             Sphere = new Geometry.Sphere(position, radius);
         }
 
-        public object? Object;
+        public T? Object;
         public Geometry.Sphere Sphere = new();
 
         public Entry Clone()
@@ -53,9 +53,14 @@ public abstract class SpatialPartition
             Capacity = MaxCount;
         }
 
-        public object? this[uint index] { get => index < Count ? Objects[index] : null; }
+        public T? this[uint index] { get => index < Count ? Objects[index] : null; }
 
-        public void Add(object? @object)
+        public T Require(uint index)
+        {
+            return this[index] ?? throw new InvalidOperationException("The query found no object at the index.");
+        }
+
+        public void Add(T? @object)
         {
             if (@object != null && Count < Capacity)
             {
@@ -74,25 +79,25 @@ public abstract class SpatialPartition
 
         public uint Capacity;
         public uint Count;
-        public object?[] Objects = new object?[16];
+        public T?[] Objects = new T?[16];
     }
 
     public abstract void Clear();
 
-    public abstract void Remove(object? @object);
+    public abstract void Remove(T? @object);
 
-    public abstract void Add(SpatialPartition.Entry entry);
+    public abstract void Add(Entry entry);
 
-    public void Add(object? @object, in Vector position, float radius)
+    public void Add(T? @object, in Vector position, float radius)
     {
         Add(new Entry(@object, position, radius));
     }
 
-    public abstract void Build(global::System.ReadOnlySpan<SpatialPartition.Entry> entries, uint count);
+    public abstract void Build(global::System.ReadOnlySpan<Entry> entries, uint count);
 
-    public abstract uint Query(Geometry.Sphere sphere, SpatialPartition.QueryResult result);
+    public abstract uint Query(Geometry.Sphere sphere, QueryResult result);
 
-    public abstract void Query(Geometry.Frustum frustum, SpatialPartition.QueryResult result);
+    public abstract void Query(Geometry.Frustum frustum, QueryResult result);
 
     protected virtual void Destruct()
     {
@@ -100,7 +105,7 @@ public abstract class SpatialPartition
 
     public void Delete() => Destruct();
 
-    internal class LinearPartition : SpatialPartition
+    internal class LinearPartition : SpatialPartition<T>
     {
         protected override void Destruct()
         {
@@ -113,17 +118,17 @@ public abstract class SpatialPartition
             Entries.Clear();
         }
 
-        public override void Remove(object? @object)
+        public override void Remove(T? @object)
         {
             Entries.RemoveAll(entry => entry.Object == @object);
         }
 
-        public override void Add(SpatialPartition.Entry entry)
+        public override void Add(Entry entry)
         {
             Entries.Add(entry.Clone());
         }
 
-        public override void Build(global::System.ReadOnlySpan<SpatialPartition.Entry> list, uint size)
+        public override void Build(global::System.ReadOnlySpan<Entry> list, uint size)
         {
             for (uint entryIndex = 0; entryIndex < size; entryIndex++)
             {
@@ -131,9 +136,9 @@ public abstract class SpatialPartition
             }
         }
 
-        public override uint Query(Geometry.Sphere sphere, SpatialPartition.QueryResult result)
+        public override uint Query(Geometry.Sphere sphere, QueryResult result)
         {
-            foreach (SpatialPartition.Entry entry in Entries)
+            foreach (Entry entry in Entries)
             {
                 Vector offset = entry.Sphere.Center - sphere.Center;
                 float reach = entry.Sphere.Radius + sphere.Radius;
@@ -145,14 +150,14 @@ public abstract class SpatialPartition
             return result.Count;
         }
 
-        public override void Query(Geometry.Frustum frustum, SpatialPartition.QueryResult result)
+        public override void Query(Geometry.Frustum frustum, QueryResult result)
         {
         }
 
-        public List<SpatialPartition.Entry> Entries = [];
+        public List<Entry> Entries = [];
     }
 
-    internal class BspPartition : SpatialPartition
+    internal class BspPartition : SpatialPartition<T>
     {
         public BspPartition()
         {
@@ -189,7 +194,7 @@ public abstract class SpatialPartition
             }
         }
 
-        public override void Remove(object? @object)
+        public override void Remove(T? @object)
         {
             if (Root == null)
             {
@@ -202,34 +207,34 @@ public abstract class SpatialPartition
             }
         }
 
-        public override void Add(SpatialPartition.Entry entry)
+        public override void Add(Entry entry)
         {
             if (Root == null)
             {
                 Root = NewNode();
-                Root!.Plane.Set(new Vector(0.0f, 0.0f, 0.0f), new Vector(1.0f, 0.0f, 0.0f));
+                Root.Plane.Set(new Vector(0.0f, 0.0f, 0.0f), new Vector(1.0f, 0.0f, 0.0f));
             }
             Insert(Root, entry);
         }
 
-        public void AddBelow(BspNode? node, SpatialPartition.Entry entry)
+        public void AddBelow(BspNode node, Entry entry)
         {
-            uint side = (uint)node!.Plane.ClassifyEntry(entry.Sphere);
-            if (node.Children[side] != null)
+            uint side = (uint)node.Plane.ClassifyEntry(entry.Sphere);
+            if (node.Children[side] is { } occupant)
             {
-                Insert(node.Children[side], entry);
+                Insert(occupant, entry);
             }
             else
             {
-                BspNode? child = NewNode();
+                BspNode child = NewNode();
                 node.Children[side] = child;
-                child!.Add(entry);
+                child.Add(entry);
             }
         }
 
-        public void Insert(BspNode? node, SpatialPartition.Entry entry)
+        public void Insert(BspNode node, Entry entry)
         {
-            if (node!.IsSplit())
+            if (node.IsSplit())
             {
                 AddBelow(node, entry);
                 return;
@@ -242,7 +247,7 @@ public abstract class SpatialPartition
             }
 
             node.Plane.Choose(node.Entries, LeafCapacity);
-            foreach (SpatialPartition.Entry oldEntry in node.Entries)
+            foreach (Entry oldEntry in node.Entries)
             {
                 AddBelow(node, oldEntry);
                 oldEntry.Object = null;
@@ -250,9 +255,9 @@ public abstract class SpatialPartition
             AddBelow(node, entry);
         }
 
-        public override void Build(global::System.ReadOnlySpan<SpatialPartition.Entry> list, uint size)
+        public override void Build(global::System.ReadOnlySpan<Entry> list, uint size)
         {
-            List<SpatialPartition.Entry> entries = [];
+            List<Entry> entries = [];
             for (int entryIndex = 0; entryIndex < size; entryIndex++)
             {
                 entries.Add(list[entryIndex].Clone());
@@ -264,11 +269,11 @@ public abstract class SpatialPartition
             }
         }
 
-        public SplitPlane Split(List<SpatialPartition.Entry> entries, List<SpatialPartition.Entry> touching, List<SpatialPartition.Entry> front, List<SpatialPartition.Entry> back)
+        public SplitPlane Split(List<Entry> entries, List<Entry> touching, List<Entry> front, List<Entry> back)
         {
             int count = entries.Count;
             Vector sum = new Vector(0.0f, 0.0f, 0.0f);
-            foreach (SpatialPartition.Entry entry in entries)
+            foreach (Entry entry in entries)
             {
                 sum += entry.Sphere.Center;
             }
@@ -276,7 +281,7 @@ public abstract class SpatialPartition
 
             int best = 9999;
             SplitPlane plane = new SplitPlane();
-            foreach (SpatialPartition.Entry entry in entries)
+            foreach (Entry entry in entries)
             {
                 Vector direction = entry.Sphere.Center - center;
                 if (direction.MagnitudeSquared() < 0.05)
@@ -300,7 +305,7 @@ public abstract class SpatialPartition
                 }
             }
 
-            foreach (SpatialPartition.Entry entry in entries)
+            foreach (Entry entry in entries)
             {
                 switch (plane.ClassifyEntry(entry.Sphere))
                 {
@@ -318,49 +323,47 @@ public abstract class SpatialPartition
             return plane;
         }
 
-        public void BuildNode(BspNode? node, List<SpatialPartition.Entry> entries)
+        public void BuildNode(BspNode node, List<Entry> entries)
         {
             if (entries.Count <= LeafCapacity)
             {
-                foreach (SpatialPartition.Entry entry in entries)
+                foreach (Entry entry in entries)
                 {
-                    node!.Add(entry);
+                    node.Add(entry);
                 }
                 return;
             }
 
-            List<SpatialPartition.Entry> touching = [];
-            List<SpatialPartition.Entry> front = [];
-            List<SpatialPartition.Entry> back = [];
-            node!.Plane.CopyFrom(Split(entries, touching, front, back));
-            foreach (SpatialPartition.Entry entry in touching)
+            List<Entry> touching = [];
+            List<Entry> front = [];
+            List<Entry> back = [];
+            node.Plane.CopyFrom(Split(entries, touching, front, back));
+            foreach (Entry entry in touching)
             {
                 AddBelow(node, entry);
             }
             if (front.Count != 0)
             {
-                node.Children[SplitPlane.Front] = NewNode();
-                BuildNode(node.Children[SplitPlane.Front], front);
+                BuildNode(node.Children[SplitPlane.Front] = NewNode(), front);
             }
             if (back.Count != 0)
             {
-                node.Children[SplitPlane.Behind] = NewNode();
-                BuildNode(node.Children[SplitPlane.Behind], back);
+                BuildNode(node.Children[SplitPlane.Behind] = NewNode(), back);
             }
         }
 
-        public override void Query(Geometry.Frustum frustum, SpatialPartition.QueryResult result)
+        public override void Query(Geometry.Frustum frustum, QueryResult result)
         {
             Query(BoundingSphere(frustum), result);
         }
 
-        public override uint Query(Geometry.Sphere sphere, SpatialPartition.QueryResult result)
+        public override uint Query(Geometry.Sphere sphere, QueryResult result)
         {
             Query(Root, sphere, result);
             return result.Size();
         }
 
-        public void Query(BspNode? node, Geometry.Sphere sphere, SpatialPartition.QueryResult result)
+        public void Query(BspNode? node, Geometry.Sphere sphere, QueryResult result)
         {
             if (node == null)
             {
@@ -369,7 +372,7 @@ public abstract class SpatialPartition
 
             while (node.IsSplit())
             {
-                int side = node.Plane.Classify(sphere.Center, sphere.Radius);
+                int side = (int)node.Plane.Classify(sphere.Center, sphere.Radius);
                 if (side == SplitPlane.Touching)
                 {
                     Query(node.Children[SplitPlane.Front], sphere, result);
@@ -387,7 +390,7 @@ public abstract class SpatialPartition
                 }
             }
 
-            foreach (SpatialPartition.Entry entry in node.Entries)
+            foreach (Entry entry in node.Entries)
             {
                 if (entry.Object == null)
                 {
@@ -424,7 +427,7 @@ public abstract class SpatialPartition
                 return (uint)global::System.Math.Abs((int)(Counts[SplitPlane.Behind] - Counts[SplitPlane.Front])) + 2 * Counts[SplitPlane.Touching];
             }
 
-            public void Count(SplitPlane plane, global::System.ReadOnlySpan<SpatialPartition.Entry> entries, int count)
+            public void Count(SplitPlane plane, global::System.ReadOnlySpan<Entry> entries, int count)
             {
                 Plane.CopyFrom(plane);
                 Counts[0] = Counts[1] = Counts[2] = 0;
@@ -434,7 +437,7 @@ public abstract class SpatialPartition
                 }
             }
 
-            public void Count(SplitPlane plane, List<SpatialPartition.Entry> entries)
+            public void Count(SplitPlane plane, List<Entry> entries)
             {
                 Count(plane, CollectionsMarshal.AsSpan(entries), entries.Count);
             }
@@ -457,7 +460,7 @@ public abstract class SpatialPartition
             {
                 Plane.Normal = new Vector(0.0f, 0.0f, 0.0f);
                 Plane.Offset = 0.0f;
-                foreach (SpatialPartition.Entry entry in Entries)
+                foreach (Entry entry in Entries)
                 {
                     entry.Zero();
                 }
@@ -483,7 +486,7 @@ public abstract class SpatialPartition
                 return count;
             }
 
-            public int IndexOf(object? @object)
+            public int IndexOf(T? @object)
             {
                 uint count = Count();
                 for (uint entryIndex = 0; entryIndex < count; entryIndex++)
@@ -496,9 +499,9 @@ public abstract class SpatialPartition
                 return -1;
             }
 
-            public void Add(SpatialPartition.Entry entry)
+            public void Add(Entry entry)
             {
-                foreach (SpatialPartition.Entry slot in Entries)
+                foreach (Entry slot in Entries)
                 {
                     if (slot.Object == null)
                     {
@@ -508,7 +511,7 @@ public abstract class SpatialPartition
                 }
             }
 
-            public void Remove(object? @object)
+            public void Remove(T? @object)
             {
                 uint count = Count();
                 for (uint entryIndex = 0; entryIndex < count; entryIndex++)
@@ -522,7 +525,7 @@ public abstract class SpatialPartition
                 }
             }
 
-            public BspNode? Find(object? @object)
+            public BspNode? Find(T? @object)
             {
                 if (IndexOf(@object) != -1)
                 {
@@ -544,21 +547,21 @@ public abstract class SpatialPartition
 
             public SplitPlane Plane = new();
             public BspNode?[] Children = new BspNode?[3];
-            public SpatialPartition.Entry[] Entries = Arrays.New<SpatialPartition.Entry>(LeafCapacity);
+            public Entry[] Entries = Arrays.New<Entry>(LeafCapacity);
         }
 
-        internal static List<SpatialPartition.BspPartition.BspNode> s_bspNodes = [];
+        internal static List<BspNode> s_bspNodes = [];
 
-        internal static SpatialPartition.BspPartition.BspNode? NewNode()
+        internal static BspNode NewNode()
         {
-            SpatialPartition.BspPartition.BspNode node = new();
-            SpatialPartition.BspPartition.s_bspNodes.Add(node);
+            BspNode node = new();
+            s_bspNodes.Add(node);
             return node;
         }
 
-        internal static void ReleaseNode(SpatialPartition.BspPartition.BspNode? node)
+        internal static void ReleaseNode(BspNode node)
         {
-            SpatialPartition.BspPartition.s_bspNodes.Remove(node!);
+            s_bspNodes.Remove(node);
         }
 
         internal static Geometry.Sphere BoundingSphere(Geometry.Frustum frustum)
@@ -584,35 +587,40 @@ public abstract class SpatialPartition
         }
     }
 
-    public static SpatialPartition? Create(string? type)
+    public static SpatialPartition<T>? Create(string? type)
     {
         if (string.Equals(type, "BSP", StringComparison.OrdinalIgnoreCase))
         {
-            return new SpatialPartition.BspPartition();
+            return new BspPartition();
         }
         if (string.Equals(type, "Linear", StringComparison.OrdinalIgnoreCase))
         {
-            return new SpatialPartition.LinearPartition();
+            return new LinearPartition();
         }
         return null;
     }
 
-    public static void Free(SpatialPartition? partition)
+    public static SpatialPartition<T> CreateTree()
+    {
+        return new BspPartition();
+    }
+
+    public static void Free(SpatialPartition<T>? partition)
     {
         partition?.Delete();
     }
 
     internal class SplitPlane : Geometry.Plane
     {
-        internal const int Touching = 0;
+        internal const int Touching = (int)PlaneSide.Touching;
 
-        internal const int Front = 1;
+        internal const int Front = (int)PlaneSide.Front;
 
-        internal const int Behind = 2;
+        internal const int Behind = (int)PlaneSide.Behind;
 
         public int ClassifyEntry(Geometry.Sphere sphere)
         {
-            return Classify(sphere.Center, sphere.Radius);
+            return (int)Classify(sphere.Center, sphere.Radius);
         }
 
         public void CopyFrom(SplitPlane other)
@@ -632,7 +640,7 @@ public abstract class SpatialPartition
             return false;
         }
 
-        public void Fit(global::System.ReadOnlySpan<SpatialPartition.Entry> entries, int count)
+        public void Fit(global::System.ReadOnlySpan<Entry> entries, int count)
         {
             Vector center = new Vector(0.0f, 0.0f, 0.0f);
             for (int entryIndex = 0; entryIndex < count; entryIndex++)
@@ -674,11 +682,11 @@ public abstract class SpatialPartition
             Set(center, direction);
         }
 
-        public void Choose(global::System.ReadOnlySpan<SpatialPartition.Entry> entries, int count)
+        public void Choose(global::System.ReadOnlySpan<Entry> entries, int count)
         {
             Fit(entries, count);
 
-            SpatialPartition.BspPartition.SplitTest best = new SpatialPartition.BspPartition.SplitTest();
+            BspPartition.SplitTest best = new BspPartition.SplitTest();
             best.Count(this, entries, count);
             uint bestScore = best.Score();
             if (bestScore == 0)
@@ -692,7 +700,7 @@ public abstract class SpatialPartition
                 {
                     if (Between(entries[firstIndex].Sphere, entries[secondIndex].Sphere))
                     {
-                        SpatialPartition.BspPartition.SplitTest test = new SpatialPartition.BspPartition.SplitTest();
+                        BspPartition.SplitTest test = new BspPartition.SplitTest();
                         test.Count(this, entries, count);
                         uint score = test.Score();
                         if (score < bestScore)

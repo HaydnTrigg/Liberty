@@ -2,12 +2,12 @@ namespace Liberty.Game.Common.Ai;
 
 public class FreeFlightBehavior : GotoBehavior
 {
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public FreeFlightBehavior() : base()
+    public FreeFlightBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
     }
 
@@ -19,9 +19,9 @@ public class FreeFlightBehavior : GotoBehavior
         Move.SetThrustAngle(MathConstants.Pi);
         ArriveDistance = 0.0f;
         Move.SetArriveDistance(0.0f);
-        Move.SetArrivalStyle(2);
-        SetAvoidance(Pilot.Thrust.GetAutoAvoidance(), 3);
-        GotoMode = 1;
+        Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+        SetAvoidance(Pilot.Thrust.GetAutoAvoidance());
+        GotoMode = GotoType.Position;
         Turning = true;
         TurnInput = new Vector(0.0f, 0.0f, 0.0f);
         Owner.GetThrottle(ref PlayerThrottle);
@@ -43,7 +43,7 @@ public class FreeFlightBehavior : GotoBehavior
         ClearPathfindTarget();
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         Finished = false;
         Directed = true;

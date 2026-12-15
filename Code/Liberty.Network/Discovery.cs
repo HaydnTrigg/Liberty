@@ -10,7 +10,19 @@ internal static class Discovery
 {
     public const int DiscoveryPort = 14040;
 
-    private const int HeaderSize = 4 + sizeof(ushort) + Protocol.ApplicationSize + 2 * sizeof(uint);
+    private const int MagicSize = 4;
+    private const int VersionOffset = MagicSize;
+    private const int ApplicationOffset = VersionOffset + sizeof(ushort);
+    private const int NonceOffset = ApplicationOffset + Protocol.ApplicationSize;
+    private const int SentOffset = NonceOffset + sizeof(uint);
+    private const int HeaderSize = SentOffset + sizeof(uint);
+    private const int FlagsOffset = sizeof(ushort);
+    private const int PlayersOffset = FlagsOffset + 1;
+    private const int MaxPlayersOffset = PlayersOffset + sizeof(ushort);
+    private const int NameLengthOffset = MaxPlayersOffset + sizeof(ushort);
+    private const int NameOffset = NameLengthOffset + sizeof(ushort);
+    private const byte PasswordFlag = 1;
+
     private static readonly byte[] s_queryMagic = "LBNQ"u8.ToArray();
     private static readonly byte[] s_answerMagic = "LBNR"u8.ToArray();
 
@@ -27,17 +39,17 @@ internal static class Discovery
     public static byte[] Answer(byte[] application, uint nonce, uint sent, ushort port, bool hasPassword, int players,
         uint maxPlayers, string name, byte[] response)
     {
-        byte[] answer = new byte[HeaderSize + sizeof(ushort) + 1 + 2 * sizeof(ushort) + sizeof(ushort) + name.Length * 2
+        byte[] answer = new byte[HeaderSize + sizeof(ushort) + 1 + 2 * sizeof(ushort) + sizeof(ushort) + name.Length * sizeof(char)
             + sizeof(ushort) + response.Length];
         WriteHeader(answer, s_answerMagic, application, nonce, sent);
         Span<byte> rest = answer.AsSpan(HeaderSize);
         BinaryPrimitives.WriteUInt16LittleEndian(rest, port);
-        rest[2] = (byte)(hasPassword ? 1 : 0);
-        BinaryPrimitives.WriteUInt16LittleEndian(rest[3..], (ushort)Math.Min(players, ushort.MaxValue));
-        BinaryPrimitives.WriteUInt16LittleEndian(rest[5..], (ushort)Math.Min(maxPlayers, ushort.MaxValue));
-        BinaryPrimitives.WriteUInt16LittleEndian(rest[7..], (ushort)name.Length);
-        Encoding.Unicode.GetBytes(name, rest[9..]);
-        rest = rest[(9 + name.Length * 2)..];
+        rest[FlagsOffset] = hasPassword ? PasswordFlag : (byte)0;
+        BinaryPrimitives.WriteUInt16LittleEndian(rest[PlayersOffset..], (ushort)Math.Min(players, ushort.MaxValue));
+        BinaryPrimitives.WriteUInt16LittleEndian(rest[MaxPlayersOffset..], (ushort)Math.Min(maxPlayers, ushort.MaxValue));
+        BinaryPrimitives.WriteUInt16LittleEndian(rest[NameLengthOffset..], (ushort)name.Length);
+        Encoding.Unicode.GetBytes(name, rest[NameOffset..]);
+        rest = rest[(NameOffset + name.Length * sizeof(char))..];
         BinaryPrimitives.WriteUInt16LittleEndian(rest, (ushort)response.Length);
         response.CopyTo(rest[sizeof(ushort)..]);
         return answer;
@@ -50,16 +62,16 @@ internal static class Discovery
             return null;
         }
         ReadOnlySpan<byte> rest = datagram[HeaderSize..];
-        if (rest.Length < 9)
+        if (rest.Length < NameOffset)
         {
             return null;
         }
         ushort port = BinaryPrimitives.ReadUInt16LittleEndian(rest);
-        bool hasPassword = (rest[2] & 1) != 0;
-        ushort players = BinaryPrimitives.ReadUInt16LittleEndian(rest[3..]);
-        ushort maxPlayers = BinaryPrimitives.ReadUInt16LittleEndian(rest[5..]);
-        int nameBytes = BinaryPrimitives.ReadUInt16LittleEndian(rest[7..]) * 2;
-        rest = rest[9..];
+        bool hasPassword = (rest[FlagsOffset] & PasswordFlag) != 0;
+        ushort players = BinaryPrimitives.ReadUInt16LittleEndian(rest[PlayersOffset..]);
+        ushort maxPlayers = BinaryPrimitives.ReadUInt16LittleEndian(rest[MaxPlayersOffset..]);
+        int nameBytes = BinaryPrimitives.ReadUInt16LittleEndian(rest[NameLengthOffset..]) * sizeof(char);
+        rest = rest[NameOffset..];
         if (rest.Length < nameBytes + sizeof(ushort))
         {
             return null;
@@ -80,24 +92,24 @@ internal static class Discovery
     private static void WriteHeader(Span<byte> datagram, byte[] magic, byte[] application, uint nonce, uint sent)
     {
         magic.CopyTo(datagram);
-        BinaryPrimitives.WriteUInt16LittleEndian(datagram[4..], Protocol.Version);
-        application.CopyTo(datagram[6..]);
-        BinaryPrimitives.WriteUInt32LittleEndian(datagram[(6 + Protocol.ApplicationSize)..], nonce);
-        BinaryPrimitives.WriteUInt32LittleEndian(datagram[(10 + Protocol.ApplicationSize)..], sent);
+        BinaryPrimitives.WriteUInt16LittleEndian(datagram[VersionOffset..], Protocol.Version);
+        application.CopyTo(datagram[ApplicationOffset..]);
+        BinaryPrimitives.WriteUInt32LittleEndian(datagram[NonceOffset..], nonce);
+        BinaryPrimitives.WriteUInt32LittleEndian(datagram[SentOffset..], sent);
     }
 
     private static bool TryReadHeader(ReadOnlySpan<byte> datagram, byte[] magic, byte[] application, out uint nonce, out uint sent)
     {
         nonce = 0;
         sent = 0;
-        if (datagram.Length < HeaderSize || !datagram[..4].SequenceEqual(magic) ||
-            BinaryPrimitives.ReadUInt16LittleEndian(datagram[4..]) != Protocol.Version ||
-            !datagram.Slice(6, Protocol.ApplicationSize).SequenceEqual(application))
+        if (datagram.Length < HeaderSize || !datagram[..MagicSize].SequenceEqual(magic) ||
+            BinaryPrimitives.ReadUInt16LittleEndian(datagram[VersionOffset..]) != Protocol.Version ||
+            !datagram.Slice(ApplicationOffset, Protocol.ApplicationSize).SequenceEqual(application))
         {
             return false;
         }
-        nonce = BinaryPrimitives.ReadUInt32LittleEndian(datagram[(6 + Protocol.ApplicationSize)..]);
-        sent = BinaryPrimitives.ReadUInt32LittleEndian(datagram[(10 + Protocol.ApplicationSize)..]);
+        nonce = BinaryPrimitives.ReadUInt32LittleEndian(datagram[NonceOffset..]);
+        sent = BinaryPrimitives.ReadUInt32LittleEndian(datagram[SentOffset..]);
         return true;
     }
 

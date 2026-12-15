@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsScanAnnounce : GcsLine
 {
-    public GcsScanAnnounce(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsScanAnnounce(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         NpcDirectives? npc = system.FindShip(Sender);
         NpcDirectives? target = system.FindShip(Receiver);

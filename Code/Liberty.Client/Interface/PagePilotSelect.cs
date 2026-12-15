@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
@@ -9,7 +11,7 @@ public class PagePilotSelect : UIPage.MasterWindow
 {
     public UIPage.PageLoader Loader = new();
 
-    public int NextState;
+    public IntroState NextState;
 
     public NewCharacter Character;
 
@@ -21,25 +23,32 @@ public class PagePilotSelect : UIPage.MasterWindow
 
     public bool Closing;
 
-    public int Choice;
+    public PilotPageChoice Choice;
 
     public Vector FramePosition;
 
-    public UIPage.WindowReference<Window3D> DataFrame = new();
+    public ControlSet Controls => _controls ?? throw new InvalidOperationException("The page is not set up.");
 
-    public UIPage.WindowReference<UIWindowDeform> BaseCostume = new();
+    private ControlSet? _controls;
 
-    public UIPage.WindowReference<UITextMessageButton> Back = new();
+    public sealed class ControlSet(PagePilotSelect page)
+    {
+        public readonly Window3D DataFrame = page.RequireWindow<Window3D>("DataFrame");
 
-    public UIPage.WindowReference<UITextMessageButton> SelectShip = new();
+        public readonly UIWindowDeform BaseCostume = page.RequireWindow<UIWindowDeform>("BaseCostume");
 
-    public UIPage.WindowReference<UITextEdit> CharacterName = new();
+        public readonly UITextMessageButton Back = page.RequireWindow<UITextMessageButton>("Back");
 
-    public UIPage.WindowReference<UIRichTextWindow> StartingDescription = new();
+        public readonly UITextMessageButton SelectShip = page.RequireWindow<UITextMessageButton>("SelectShip");
 
-    public UIPage.WindowReference<UIRichTextWindow> Title = new();
+        public readonly UITextEdit CharacterName = page.RequireWindow<UITextEdit>("CharacterName");
 
-    public UIPage.WindowReference<UIRichTextWindow> NameLabel = new();
+        public readonly UIRichTextWindow StartingDescription = page.RequireWindow<UIRichTextWindow>("StartingDesc");
+
+        public readonly UIRichTextWindow Title = page.RequireWindow<UIRichTextWindow>("Title");
+
+        public readonly UIRichTextWindow NameLabel = page.RequireWindow<UIRichTextWindow>("NameLabel");
+    }
 
     public RenderDisplayList NameLabelText = new();
 
@@ -53,11 +62,11 @@ public class PagePilotSelect : UIPage.MasterWindow
 
     public RenderDisplayList TitleText = new();
 
-    public PagePilotSelect(NewCharacter? character) : base(null)
+    public PagePilotSelect(NewCharacter character) : base(null)
     {
-        this.Character = character!;
+        this.Character = character;
         Description = Loader.GetPage();
-        NextState = 0;
+        NextState = IntroState.None;
     }
 
     protected override void Destruct()
@@ -73,7 +82,7 @@ public class PagePilotSelect : UIPage.MasterWindow
         base.Destruct();
     }
 
-    public int GetNext()
+    public IntroState GetNext()
     {
         return NextState;
     }
@@ -82,7 +91,7 @@ public class PagePilotSelect : UIPage.MasterWindow
     {
         if (Loader.Load(filename))
         {
-            Setup(null, 0);
+            Setup(null, null);
             return true;
         }
         return false;
@@ -90,7 +99,7 @@ public class PagePilotSelect : UIPage.MasterWindow
 
     public bool IsDone()
     {
-        return NextState != 0;
+        return NextState != IntroState.None;
     }
 
     public override void OnClose()
@@ -99,24 +108,17 @@ public class PagePilotSelect : UIPage.MasterWindow
         base.OnClose();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, 0);
-        NextState = 0;
+        base.Setup(parent, null);
+        NextState = IntroState.None;
 
-        DataFrame.CopyFrom(Find("DataFrame"));
-        BaseCostume.CopyFrom(Find("BaseCostume"));
-        Back.CopyFrom(Find("Back"));
-        SelectShip.CopyFrom(Find("SelectShip"));
-        CharacterName.CopyFrom(Find("CharacterName"));
-        StartingDescription.CopyFrom(Find("StartingDesc"));
-        Title.CopyFrom(Find("Title"));
-        NameLabel.CopyFrom(Find("NameLabel"));
+        _controls = new ControlSet(this);
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
-        CharacterName.Window!.GetToolTip()!.TextId = IdsNameTip;
-        Back.Window!.GetToolTip()!.TextId = IdsBackTip;
-        SelectShip.Window!.GetToolTip()!.TextId = IdsSelectTip;
+        Controls.CharacterName.Tip.TextId = IdsNameTip;
+        Controls.Back.Tip.TextId = IdsBackTip;
+        Controls.SelectShip.Tip.TextId = IdsSelectTip;
 
         ReadText(IdsBack, BackText);
         ReadText(IdsNameLabel, NameLabelText);
@@ -125,106 +127,106 @@ public class PagePilotSelect : UIPage.MasterWindow
         ReadText(IdsMoneyHeading, MoneyHeading);
         ReadText(IdsTitle, TitleText);
 
-        NameLabel.Window!.Append(new JustifyNode(TextJustify.Center));
-        NameLabel.Window!.Append(new StyleNode(RichTextStyle.Text));
-        NameLabel.Window!.Append(new RdlReferenceNode(NameLabelText));
+        Controls.NameLabel.Append(new JustifyNode(TextJustify.Center));
+        Controls.NameLabel.Append(new StyleNode(TextStyle.Text));
+        Controls.NameLabel.Append(new RdlReferenceNode(NameLabelText));
 
-        Title.Window!.Clear();
-        Title.Window!.Append(new StyleNode(RichTextStyle.Title));
-        Title.Window!.Append(new RdlReferenceNode(TitleText));
+        Controls.Title.Clear();
+        Controls.Title.Append(new StyleNode(TextStyle.Title));
+        Controls.Title.Append(new RdlReferenceNode(TitleText));
 
-        BaseCostume.Window!.Distance = -6.0f;
-        BaseCostume.Window!.FloorHeight = -0.9f;
+        Controls.BaseCostume.Distance = -6.0f;
+        Controls.BaseCostume.FloorHeight = -0.9f;
         int width = WindowManager.Camera.Pane.Right - WindowManager.Camera.Pane.Left;
-        EngineCamera camera = BaseCostume.Window!.Camera;
+        EngineCamera camera = Controls.BaseCostume.Camera;
         global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
         camera.SetFovX((pane.Right - pane.Left) * WindowManager.Camera.FovX / width);
         camera.SetClip(1.0f, 100.0f);
 
-        Back.Window!.Text.Nodes.Clear();
-        Back.Window!.Text.Nodes.Add(new RdlEntry(new RdlReferenceNode(BackText)));
-        Back.Window!.Rebuild();
+        Controls.Back.Text.Nodes.Clear();
+        Controls.Back.Text.Nodes.Add(new RdlEntry(new RdlReferenceNode(BackText)));
+        Controls.Back.Rebuild();
 
-        StartingDescription.Window!.SetAutoScrollBar(true);
+        Controls.StartingDescription.SetAutoScrollBar(true);
         UpdateText();
 
-        CharacterName.Window!.Focus();
-        CharacterName.Window!.SetMaxLength(24 - 1);
-        CharacterName.Window!.AddFilterCharacters(NameInvalidCharacters, NameInvalidCharacters.Length + 1);
-        CharacterName.Window!.SetUseStyle(true);
-        CharacterName.Window!.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
-        CharacterName.Window!.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
-        CharacterName.Window!.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
-        CharacterName.Window!.SetOutline(true);
-        CharacterName.Window!.SetOutlineColor(InterfaceColors.LightBlueAlpha);
-        CharacterName.Window!.SetVerticalAlign(BaseRichTextWindow.AlignCenter);
-        CharacterName.Window!.SetWrap(false);
+        Controls.CharacterName.Focus();
+        Controls.CharacterName.SetMaxLength(NewCharacterRequest.MaxNameLength);
+        Controls.CharacterName.AddFilterCharacters(NameInvalidCharacters, NameInvalidCharacters.Length + 1);
+        Controls.CharacterName.SetUseStyle(true);
+        Controls.CharacterName.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+        Controls.CharacterName.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
+        Controls.CharacterName.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
+        Controls.CharacterName.SetOutline(true);
+        Controls.CharacterName.SetOutlineColor(InterfaceColors.LightBlueAlpha);
+        Controls.CharacterName.SetVerticalAlign(RichTextAlignment.Center);
+        Controls.CharacterName.SetWrap(false);
 
         Time = -1.0;
-        Choice = 0;
+        Choice = PilotPageChoice.None;
         Closing = false;
-        FramePosition = DataFrame.Window!.Transform.Translation;
+        FramePosition = Controls.DataFrame.Transform.Translation;
 
-        CharacterName.Window!.Hide();
-        BaseCostume.Window!.Hide();
-        NameLabel.Window!.Hide();
-        StartingDescription.Window!.Hide();
-        Title.Window!.Hide();
-        Back.Window!.SetFrozen(true);
-        SelectShip.Window!.SetFrozen(true);
+        Controls.CharacterName.Hide();
+        Controls.BaseCostume.Hide();
+        Controls.NameLabel.Hide();
+        Controls.StartingDescription.Hide();
+        Controls.Title.Hide();
+        Controls.Back.SetFrozen(true);
+        Controls.SelectShip.SetFrozen(true);
         return true;
     }
 
     public void UpdateText()
     {
-        CharacterName.Window!.ResetText(Request.Name);
+        Controls.CharacterName.ResetText(Request.Name);
 
-        StartingDescription.Window!.Clear();
-        StartingDescription.Window!.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        StartingDescription.Window!.Append(new RdlReferenceNode(BaseHeading));
-        StartingDescription.Window!.Append(new ParagraphNode());
-        StartingDescription.Window!.Append(new StyleNode(RichTextStyle.Text));
-        StartingDescription.Window!.Append(new JustifyNode(TextJustify.Center));
-        StartingDescription.Window!.Append(new RdlReferenceNode(Chat.GetBaseName(Request.Base)));
-        StartingDescription.Window!.Append(new ParagraphNode());
-        StartingDescription.Window!.Append(new ParagraphNode());
+        Controls.StartingDescription.Clear();
+        Controls.StartingDescription.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.StartingDescription.Append(new RdlReferenceNode(BaseHeading));
+        Controls.StartingDescription.Append(new ParagraphNode());
+        Controls.StartingDescription.Append(new StyleNode(TextStyle.Text));
+        Controls.StartingDescription.Append(new JustifyNode(TextJustify.Center));
+        Controls.StartingDescription.Append(new RdlReferenceNode(Chat.GetBaseName(Request.Base)));
+        Controls.StartingDescription.Append(new ParagraphNode());
+        Controls.StartingDescription.Append(new ParagraphNode());
 
-        NewCharacterOptions.Package? package = NewCharacterOptions.TheDatabase!.FindPackage(Request.Package);
+        NewCharacterOptions.Package? package = NewCharacterOptions.TheDatabase.FindPackage(Request.Package);
         if (package != null)
         {
-            StartingDescription.Window!.Append(new StyleNode(RichTextStyle.CenteredHeading));
-            StartingDescription.Window!.Append(new RdlReferenceNode(MoneyHeading));
-            StartingDescription.Window!.Append(new ParagraphNode());
-            StartingDescription.Window!.Append(new StyleNode(RichTextStyle.Text));
-            StartingDescription.Window!.Append(new JustifyNode(TextJustify.Center));
+            Controls.StartingDescription.Append(new StyleNode(TextStyle.CenteredHeading));
+            Controls.StartingDescription.Append(new RdlReferenceNode(MoneyHeading));
+            Controls.StartingDescription.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new StyleNode(TextStyle.Text));
+            Controls.StartingDescription.Append(new JustifyNode(TextJustify.Center));
             string money = package.Money.ToString(CultureInfo.InvariantCulture);
-            StartingDescription.Window!.Append(new TextNode(money, -1));
-            StartingDescription.Window!.Append(new ParagraphNode());
-            StartingDescription.Window!.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new TextNode(money, -1));
+            Controls.StartingDescription.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new ParagraphNode());
 
-            StartingDescription.Window!.Append(new StyleNode(RichTextStyle.CenteredHeading));
-            StartingDescription.Window!.Append(new RdlReferenceNode(ShipHeading));
-            StartingDescription.Window!.Append(new ParagraphNode());
-            StartingDescription.Window!.Append(new StyleNode(RichTextStyle.Text));
-            StartingDescription.Window!.Append(new JustifyNode(TextJustify.Center));
-            StartingDescription.Window!.Append(new RdlReferenceNode(Chat.GetShipName(Archetype.GetShipId(new IdString(package.Ship)))));
-            StartingDescription.Window!.Append(new ParagraphNode());
-            StartingDescription.Window!.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new StyleNode(TextStyle.CenteredHeading));
+            Controls.StartingDescription.Append(new RdlReferenceNode(ShipHeading));
+            Controls.StartingDescription.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new StyleNode(TextStyle.Text));
+            Controls.StartingDescription.Append(new JustifyNode(TextJustify.Center));
+            Controls.StartingDescription.Append(new RdlReferenceNode(Chat.GetShipName(Archetype.GetShipId(new IdString(package.Ship)))));
+            Controls.StartingDescription.Append(new ParagraphNode());
+            Controls.StartingDescription.Append(new ParagraphNode());
 
             PackageText.Nodes.Clear();
-            if (RichText.ReadInfocard((uint)package.DescriptionStringId, PackageText))
+            if (RichText.ReadInfocard(package.DescriptionStringId, PackageText))
             {
-                StartingDescription.Window!.Append(new StyleNode(RichTextStyle.Text));
-                StartingDescription.Window!.Append(new JustifyNode(TextJustify.Left));
-                StartingDescription.Window!.Append(new RdlReferenceNode(PackageText));
+                Controls.StartingDescription.Append(new StyleNode(TextStyle.Text));
+                Controls.StartingDescription.Append(new JustifyNode(TextJustify.Left));
+                Controls.StartingDescription.Append(new RdlReferenceNode(PackageText));
             }
         }
 
-        NewCharacterOptions.Pilot? pilot = NewCharacterOptions.TheDatabase!.FindPilot(Request.Pilot);
+        NewCharacterOptions.Pilot? pilot = NewCharacterOptions.TheDatabase.FindPilot(Request.Pilot);
         if (pilot != null)
         {
-            BaseCostume.Window!.SetCostume(pilot.BaseCostume);
-            RestartAnimations(BaseCostume.Window!.Character, pilot.BodyAnims);
+            Controls.BaseCostume.SetCostume(pilot.BaseCostume);
+            RestartAnimations(Controls.BaseCostume.Character, pilot.BodyAnims);
         }
         else
         {
@@ -234,7 +236,7 @@ public class PagePilotSelect : UIPage.MasterWindow
 
     public void Create()
     {
-        ReadName(CharacterName.Window, Request);
+        ReadName(Controls.CharacterName, Request);
         if (Request.Name.Length == 0)
         {
             return;
@@ -243,37 +245,37 @@ public class PagePilotSelect : UIPage.MasterWindow
         switch (LoginManager.Instance.CreateNewCharacter(Request))
         {
             case WaitResult.Received:
-                Choice = 1;
+                Choice = PilotPageChoice.Created;
                 Closing = true;
                 SlideOut();
                 break;
 
-            case LoginManager.CreateNameTaken:
+            case WaitResult.NameTaken:
                 GeneralDialogs.ShowError(IdsNameInUse, false);
                 break;
 
             default:
-                Choice = 2;
+                Choice = PilotPageChoice.Failed;
                 Closing = true;
                 SlideOut();
                 break;
         }
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.TextMessageButtonClicked)
+        if (command == WindowCommand.TextMessageButtonClicked)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-            ReadName(CharacterName.Window, Request);
-            switch (value)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+            ReadName(Controls.CharacterName, Request);
+            switch ((PilotPageButton)value)
             {
-                case ControlNotification.TextMessageButtonBack:
-                    Choice = -1;
+                case PilotPageButton.Back:
+                    Choice = PilotPageChoice.Back;
                     SlideOut();
                     return true;
 
-                case ControlNotification.TextMessageButtonNext:
+                case PilotPageButton.Next:
                     Create();
                     return true;
             }
@@ -282,37 +284,37 @@ public class PagePilotSelect : UIPage.MasterWindow
 
         switch (command)
         {
-            case ControlNotification.EditCancelled:
-                Choice = -1;
+            case WindowCommand.EditCancelled:
+                Choice = PilotPageChoice.Back;
                 SlideOut();
                 return true;
 
-            case ControlNotification.EditEntered:
+            case WindowCommand.EditEntered:
                 Create();
                 return true;
         }
         return false;
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (@event == UserCommand.Cancel)
         {
-            Choice = -1;
+            Choice = PilotPageChoice.Back;
             SlideOut();
             return true;
         }
         return base.Handle(@event);
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Type == WindowEvent.Pressed)
+        if (mouseEvent.Type == WindowEventType.Pressed)
         {
-            CharacterName.Window!.Unfocus(false);
-            if (CharacterName.Window!.HitTest(WindowManager.GetMousePosition()))
+            Controls.CharacterName.Unfocus(false);
+            if (Controls.CharacterName.HitTest(WindowManager.GetMousePosition()))
             {
-                CharacterName.Window!.Focus();
+                Controls.CharacterName.Focus();
             }
         }
         return false;
@@ -320,8 +322,8 @@ public class PagePilotSelect : UIPage.MasterWindow
 
     public override void Update()
     {
-        SelectShip.Window!.Active = CharacterName.Window!.HasText();
-        SelectShip.Window!.Enabled = SelectShip.Window!.Active;
+        Controls.SelectShip.Active = Controls.CharacterName.HasText();
+        Controls.SelectShip.Enabled = Controls.SelectShip.Active;
 
         if (Time <= 1.0 && !Closing)
         {
@@ -335,54 +337,54 @@ public class PagePilotSelect : UIPage.MasterWindow
                 Vector left = new Vector((float)Time, 0.0f, 0.0f);
                 Vector right = new Vector((float)(-Time), 0.0f, 0.0f);
                 Vector down = new Vector(0.0f, (float)Time, 0.0f);
-                Back.Window!.SetModelOffset(left);
-                SelectShip.Window!.SetModelOffset(right);
-                DataFrame.Window!.MoveTo(FramePosition + down);
+                Controls.Back.SetModelOffset(left);
+                Controls.SelectShip.SetModelOffset(right);
+                Controls.DataFrame.MoveTo(FramePosition + down);
             }
             else
             {
                 Vector none = new Vector(0.0f, 0.0f, 0.0f);
-                Back.Window!.SetModelOffset(none);
-                SelectShip.Window!.SetModelOffset(none);
-                DataFrame.Window!.MoveTo(FramePosition);
-                CharacterName.Window!.Show();
-                BaseCostume.Window!.Show();
-                NameLabel.Window!.Show();
-                StartingDescription.Window!.Show();
-                Title.Window!.Show();
-                Back.Window!.SetFrozen(false);
-                SelectShip.Window!.SetFrozen(false);
-                CharacterName.Window!.SetHasTip(true);
-                Back.Window!.SetHasTip(true);
-                SelectShip.Window!.SetHasTip(true);
+                Controls.Back.SetModelOffset(none);
+                Controls.SelectShip.SetModelOffset(none);
+                Controls.DataFrame.MoveTo(FramePosition);
+                Controls.CharacterName.Show();
+                Controls.BaseCostume.Show();
+                Controls.NameLabel.Show();
+                Controls.StartingDescription.Show();
+                Controls.Title.Show();
+                Controls.Back.SetFrozen(false);
+                Controls.SelectShip.SetFrozen(false);
+                Controls.CharacterName.SetHasTip(true);
+                Controls.Back.SetHasTip(true);
+                Controls.SelectShip.SetHasTip(true);
                 Time = 2.0;
             }
             if (Time > -0.8 && Time < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
 
-        if (Closing && Choice != 0)
+        if (Closing && Choice != PilotPageChoice.None)
         {
             Time -= FrameTiming.GetDelta() * 1.5;
             Vector left = new Vector((float)Time, 0.0f, 0.0f);
             Vector right = new Vector((float)(-Time), 0.0f, 0.0f);
             Vector down = new Vector(0.0f, (float)Time, 0.0f);
-            Back.Window!.SetModelOffset(left);
-            SelectShip.Window!.SetModelOffset(right);
-            DataFrame.Window!.MoveTo(FramePosition + down);
+            Controls.Back.SetModelOffset(left);
+            Controls.SelectShip.SetModelOffset(right);
+            Controls.DataFrame.MoveTo(FramePosition + down);
             if (Time <= -0.9)
             {
                 switch (Choice)
                 {
-                    case 2:
-                        NextState = Intro.Servers;
+                    case PilotPageChoice.Failed:
+                        NextState = IntroState.Servers;
                         break;
 
-                    case -1:
-                    case 1:
-                        NextState = Intro.CharacterMade;
+                    case PilotPageChoice.Back:
+                    case PilotPageChoice.Created:
+                        NextState = IntroState.CharacterMade;
                         break;
                 }
                 Closing = false;
@@ -396,49 +398,49 @@ public class PagePilotSelect : UIPage.MasterWindow
     {
         Closing = true;
         Time = 0.0;
-        CharacterName.Window!.Hide();
-        BaseCostume.Window!.Hide();
-        NameLabel.Window!.Hide();
-        StartingDescription.Window!.Hide();
-        Title.Window!.Hide();
-        Back.Window!.Enabled = false;
-        SelectShip.Window!.Enabled = false;
-        Back.Window!.SetFrozen(true);
-        SelectShip.Window!.SetFrozen(true);
-        CharacterName.Window!.SetHasTip(false);
-        Back.Window!.SetHasTip(false);
-        SelectShip.Window!.SetHasTip(false);
-        InterfaceSound.Play(InterfaceSound.MotionSwish);
+        Controls.CharacterName.Hide();
+        Controls.BaseCostume.Hide();
+        Controls.NameLabel.Hide();
+        Controls.StartingDescription.Hide();
+        Controls.Title.Hide();
+        Controls.Back.Enabled = false;
+        Controls.SelectShip.Enabled = false;
+        Controls.Back.SetFrozen(true);
+        Controls.SelectShip.SetFrozen(true);
+        Controls.CharacterName.SetHasTip(false);
+        Controls.Back.SetHasTip(false);
+        Controls.SelectShip.SetHasTip(false);
+        InterfaceSound.Play(InterfaceSoundId.MotionSwish);
     }
 
-    internal const uint IdsNameTip = 0xAD8;
+    internal const StringId IdsNameTip = (StringId)0xAD8;
 
-    internal const uint IdsBackTip = 0xADC;
+    internal const StringId IdsBackTip = (StringId)0xADC;
 
-    internal const uint IdsSelectTip = 0xADD;
+    internal const StringId IdsSelectTip = (StringId)0xADD;
 
-    internal const uint IdsNameInUse = 0x738;
+    internal const StringId IdsNameInUse = (StringId)0x738;
 
-    internal const uint IdsBack = 0x60029;
+    internal const StringId IdsBack = (StringId)0x60029;
 
-    internal const uint IdsNameLabel = 0x6006C;
+    internal const StringId IdsNameLabel = (StringId)0x6006C;
 
-    internal const uint IdsBaseHeading = 0x6006B;
+    internal const StringId IdsBaseHeading = (StringId)0x6006B;
 
-    internal const uint IdsShipHeading = 0x6006E;
+    internal const StringId IdsShipHeading = (StringId)0x6006E;
 
-    internal const uint IdsMoneyHeading = 0x60063;
+    internal const StringId IdsMoneyHeading = (StringId)0x60063;
 
-    internal const uint IdsTitle = 0x60034;
+    internal const StringId IdsTitle = (StringId)0x60034;
 
     internal const string NameInvalidCharacters = " \t\r\n";
 
     internal const string Higeneko = "\x3072\x3052\x306D\x3053";
 
-    internal static void ReadName(UITextEdit? edit, NewCharacterRequest request)
+    internal static void ReadName(UITextEdit edit, NewCharacterRequest request)
     {
         string name = request.Name;
-        edit!.GetText(ref name, NewCharacterRequest.MaxNameLength + 1);
+        edit.GetText(ref name, NewCharacterRequest.MaxNameLength + 1);
         request.Name = FixedField.Text(name, NewCharacterRequest.MaxNameLength);
         if (string.CompareOrdinal(name, "higeneko") == 0)
         {
@@ -448,7 +450,7 @@ public class PagePilotSelect : UIPage.MasterWindow
         }
     }
 
-    internal static void ReadText(uint ids, RenderDisplayList list)
+    internal static void ReadText(StringId ids, RenderDisplayList list)
     {
         list.Nodes.Clear();
         RichText.ReadInfocard(ids, list);
@@ -459,7 +461,7 @@ public class PagePilotSelect : UIPage.MasterWindow
     {
         foreach (string name in names)
         {
-            character.Play(name, 0.0f, 0.0f, 1.0f, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop);
+            character.Play(name, 0.0f, 0.0f, 1.0f, new() { Loop = true });
         }
     }
 

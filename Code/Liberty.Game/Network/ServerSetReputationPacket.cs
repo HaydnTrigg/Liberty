@@ -9,12 +9,12 @@ public class ServerSetReputationPacket : Packet
     public float Attitude = 0.0f;
     public List<ReputationRelation> Relations = new();
     public uint Reputation = 0;
-    public uint Affiliation = 0xFFFFFFFF;
+    public ReputationGroupId Affiliation = ReputationGroupId.None;
     public string? Name;
 
     public ServerSetReputationPacket()
     {
-        SetType(ServerPacketType.SetReputation);
+        SetType(PacketType.SetReputation);
     }
 
     public void SetName(string name)
@@ -25,10 +25,10 @@ public class ServerSetReputationPacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         SetReputationFlags flags = 0;
-        if (Affiliation != 0xFFFFFFFF)
+        if (Affiliation != ReputationGroupId.None)
         {
             flags = SetReputationFlags.Affiliation;
         }
@@ -36,7 +36,7 @@ public class ServerSetReputationPacket : Packet
         if (!BeginWrite(buffer, maxSize) ||
             !WriteByte((byte)flags) ||
             !WriteUInt32(Reputation) ||
-            (flags.HasFlag(SetReputationFlags.Affiliation) && !WriteUInt32(Affiliation)) ||
+            (flags.HasFlag(SetReputationFlags.Affiliation) && !WriteId(Affiliation)) ||
             !WriteSingle(Attitude))
         {
             return PacketResult.WriteFailed;
@@ -44,7 +44,7 @@ public class ServerSetReputationPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte bits = 0;
@@ -56,14 +56,14 @@ public class ServerSetReputationPacket : Packet
         SetReputationFlags flags = (SetReputationFlags)bits;
         if (flags.HasFlag(SetReputationFlags.Affiliation))
         {
-            if (!ReadUInt32(ref Affiliation))
+            if (!ReadId(ref Affiliation))
             {
                 return Cursor.Error;
             }
         }
         else
         {
-            Affiliation = 0xFFFFFFFF;
+            Affiliation = ReputationGroupId.None;
         }
 
         if (!ReadSingle(ref Attitude))

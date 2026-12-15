@@ -7,7 +7,7 @@ public class MissionLoot
 {
     public MissionLoot()
     {
-        Id = 0;
+        Id = ObjectId.None;
         RelativeOffset = new Vector(0.0f, 0.0f, 0.0f);
         RelativePosition = false;
         IsMissionLoot = false;
@@ -15,7 +15,7 @@ public class MissionLoot
 
     public string Name { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public uint Id;
+    public ObjectId Id;
 
     public SpaceObjects.LootInfo Loot = new();
 

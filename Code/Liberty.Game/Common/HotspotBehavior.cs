@@ -1,42 +1,30 @@
 namespace Liberty.Game.Common;
 
-public static class HotspotBehavior
+public enum HotspotBehavior
 {
-    public const int NewsVendor = 2;
+    None,
 
-    public const int MissionVendor = 3;
+    ExitDoor,
 
-    public const int Launch = 4;
+    NewsVendor,
 
-    public const int StartDealer = 5;
+    MissionVendor,
 
-    public const int FrontDesk = 6;
+    Launch,
 
-    public const int StartShipDealer = 7;
+    StartDealer,
 
-    public const int StartEquipDealer = 8;
+    FrontDesk,
 
-    public const int MoveRight = 9;
+    StartShipDealer,
 
-    public const int MoveLeft = 10;
+    StartEquipDealer,
 
-    public const int VirtualRoom = 11;
+    MoveRight,
 
-    public const int Repair = 12;
+    MoveLeft,
 
-    internal static OptionSpec[] s_names =
-    {
-        new OptionSpec { Name = "ExitDoor", Value = 1 },
-        new OptionSpec { Name = "NewsVendor", Value = 2 },
-        new OptionSpec { Name = "MissionVendor", Value = 3 },
-        new OptionSpec { Name = "Launch", Value = 4 },
-        new OptionSpec { Name = "StartDealer", Value = 5 },
-        new OptionSpec { Name = "StartShipDealer", Value = 7 },
-        new OptionSpec { Name = "FrontDesk", Value = 6 },
-        new OptionSpec { Name = "StartEquipDealer", Value = 8 },
-        new OptionSpec { Name = "MoveRight", Value = 9 },
-        new OptionSpec { Name = "MoveLeft", Value = 10 },
-        new OptionSpec { Name = "VirtualRoom", Value = 11 },
-        new OptionSpec { Name = "Repair", Value = 12 },
-    };
+    VirtualRoom,
+
+    Repair,
 }

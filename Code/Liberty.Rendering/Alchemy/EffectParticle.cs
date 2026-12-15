@@ -1,14 +1,19 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Mathematics;
 
 namespace Liberty.Rendering.Alchemy;
 
 internal sealed class EffectParticle : FxParticle<EffectParticle>
 {
-    public FxParticleAppearance Owner = null!;
-
     public Quaternion Rotation;
 
-    public FxEffect LifeEffect = null!;
+    [AllowNull]
+    public FxEffect LifeEffect
+    {
+        get => field ?? throw new InvalidOperationException("The particle has no effect.");
+        set;
+    }
 
     public FxEffect? DeathEffect;
 }

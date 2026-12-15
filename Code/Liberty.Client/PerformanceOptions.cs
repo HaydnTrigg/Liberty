@@ -6,6 +6,7 @@ using System.Text;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
+using Liberty.Client.Screens;
 
 namespace Liberty.Client;
 
@@ -13,14 +14,14 @@ public static class PerformanceOptions
 {
     public enum EnumOptionType
     {
-        UseEnvironmentMaps = 0,
-        HighDetailTextures = 1,
-        SoundMaxDistanceScale = 2,
-        SoundLevelOfDetail = 3,
-        Use3DSounds = 4,
-        UseDynamicCommHead = 5,
-        DifficultyScale = 6,
-        Count = 7,
+        UseEnvironmentMaps,
+        HighDetailTextures,
+        SoundMaxDistanceScale,
+        SoundLevelOfDetail,
+        Use3DSounds,
+        UseDynamicCommHead,
+        DifficultyScale,
+        Count,
     }
 
     public delegate void Callback(float value);
@@ -30,7 +31,7 @@ public static class PerformanceOptions
         public CallbackClass(string? name, PerformanceOptions.Callback? callback = null)
         {
             this.Name = name;
-            NameTextId = 0;
+            NameTextId = StringId.None;
             Value = 0.0f;
             Applied = -1.0f;
             this.Callback = callback;
@@ -65,14 +66,14 @@ public static class PerformanceOptions
         }
 
         public string? Name;
-        public int NameTextId;
+        public StringId NameTextId;
         public float Value;
         public float Applied;
         public PerformanceOptions.Callback? Callback;
     }
 
-    public const int RunInBackgroundTextId = 1695;
-    public const int RunInBackgroundTipTextId = 1696;
+    public const StringId RunInBackgroundTextId = (StringId)1695;
+    public const StringId RunInBackgroundTipTextId = (StringId)1696;
 
     public class EnumOptionHighDetailTextures : PerformanceOptions.CallbackClass
     {
@@ -201,42 +202,43 @@ public static class PerformanceOptions
 
     internal static readonly List<CallbackClass> s_callbacks =
     [
-        new MaterialCallback("AtmosphereMaterialConfig", global::Liberty.Rendering.Materials.MaterialLibrary.AtmosphereOption) { NameTextId = 1481 },
-        new MaterialCallback("HUDAnimConfig", global::Liberty.Rendering.Materials.MaterialLibrary.HudAnimationOption) { NameTextId = 1630 },
-        new LevelOfDetailOption { NameTextId = 1493 },
-        new EnvironmentMapCallback { NameTextId = 1623 },
-        new TextureDetailCallback { NameTextId = 1624 },
-        new PerformanceOptions.EnumOptionSoundMaxDistanceScale("sound_max_dist_scale") { NameTextId = 1914 },
-        new SoundLevelOfDetailOption { NameTextId = 1915 },
-        new PerformanceOptions.EnumOptionUse3DSounds("USE_3D_SOUNDS") { NameTextId = 1918 },
-        new PerformanceOptions.CallbackClass("audio_music", Sound.SetMusicVolume) { NameTextId = 1337 },
-        new PerformanceOptions.CallbackClass("audio_ambient", Sound.SetAmbienceVolume) { NameTextId = 1412 },
-        new PerformanceOptions.CallbackClass("audio_sfx", Sound.SetEffectsVolume) { NameTextId = 1336 },
-        new PerformanceOptions.CallbackClass("audio_interface", Sound.SetInterfaceVolume) { NameTextId = 1411 },
-        new PerformanceOptions.CallbackClass("audio_voice", Sound.SetVoiceVolume) { NameTextId = 1409 },
-        new PerformanceOptions.CallbackClass("rtc_performance", RtcSlider.SetSlider) { NameTextId = 1622 },
+        new MaterialCallback("AtmosphereMaterialConfig", global::Liberty.Rendering.Materials.GlobalMaterialOption.Atmosphere) { NameTextId = (StringId)1481 },
+        new MaterialCallback("HUDAnimConfig", global::Liberty.Rendering.Materials.GlobalMaterialOption.HudAnimation) { NameTextId = (StringId)1630 },
+        new LevelOfDetailOption { NameTextId = (StringId)1493 },
+        new EnvironmentMapCallback { NameTextId = NeuroNetPreferences.IdsOptionEnvironmentMaps },
+        new TextureDetailCallback { NameTextId = PlanetaryRings.PlanetRing.TextureDetailOption },
+        new PerformanceOptions.EnumOptionSoundMaxDistanceScale("sound_max_dist_scale") { NameTextId = (StringId)1914 },
+        new SoundLevelOfDetailOption { NameTextId = (StringId)1915 },
+        new PerformanceOptions.EnumOptionUse3DSounds("USE_3D_SOUNDS") { NameTextId = (StringId)1918 },
+        new PerformanceOptions.CallbackClass("audio_music", Sound.SetMusicVolume) { NameTextId = NeuroNetPreferences.IdsOptionMusicVolume },
+        new PerformanceOptions.CallbackClass("audio_ambient", Sound.SetAmbienceVolume) { NameTextId = NeuroNetPreferences.IdsOptionAmbientVolume },
+        new PerformanceOptions.CallbackClass("audio_sfx", Sound.SetEffectsVolume) { NameTextId = NeuroNetPreferences.IdsOptionSoundEffectsVolume },
+        new PerformanceOptions.CallbackClass("audio_interface", Sound.SetInterfaceVolume) { NameTextId = NeuroNetPreferences.IdsOptionInterfaceVolume },
+        new PerformanceOptions.CallbackClass("audio_voice", Sound.SetVoiceVolume) { NameTextId = NeuroNetPreferences.IdsOptionVoiceVolume },
+        new PerformanceOptions.CallbackClass("rtc_performance", RtcSlider.SetSlider) { NameTextId = (StringId)1622 },
         new PerformanceOptions.CallbackClass("general_graphics", SetGeneralGraphics),
         new PerformanceOptions.CallbackClass("advanced_graphics", SetAdvancedGraphics),
         new PerformanceOptions.CallbackClass("default_graphics", SetDefaultGraphics),
-        new PerformanceOptions.CallbackClass("skip_transition_scripts", ScriptSequence.SetTransitionScripts) { NameTextId = 1495 },
-        new PerformanceOptions.CallbackClass("enable_tooltips", SetEnableTooltips) { NameTextId = 1400 },
-        new PerformanceOptions.CallbackClass("enable_rollover", SetEnableRollover) { NameTextId = 1401 },
-        new PerformanceOptions.CallbackClass("cockpit", SetCockpit) { NameTextId = 1498 },
-        new PerformanceOptions.EnumOptionUseDynamicCommHead("USE_DYNAMIC_COMM_HEAD") { NameTextId = 1585 },
-        new PerformanceOptions.EnumOptionDifficultyScale("DIFFICULTY_SCALE") { NameTextId = 1407 },
-        new PerformanceOptions.CallbackClass("autohide_maneuver_bar", SetAutohideManeuverBar) { NameTextId = 1555 },
-        new PerformanceOptions.CallbackClass("max_submitted_sounds", SetMaxSubmittedSounds) { NameTextId = 1671 },
+        new PerformanceOptions.CallbackClass("skip_transition_scripts", ScriptSequence.SetTransitionScripts) { NameTextId = (StringId)1495 },
+        new PerformanceOptions.CallbackClass("enable_tooltips", SetEnableTooltips) { NameTextId = (StringId)1400 },
+        new PerformanceOptions.CallbackClass("enable_rollover", SetEnableRollover) { NameTextId = (StringId)1401 },
+        new PerformanceOptions.CallbackClass("cockpit", SetCockpit) { NameTextId = (StringId)1498 },
+        new PerformanceOptions.EnumOptionUseDynamicCommHead("USE_DYNAMIC_COMM_HEAD") { NameTextId = (StringId)1585 },
+        new PerformanceOptions.EnumOptionDifficultyScale("DIFFICULTY_SCALE") { NameTextId = NeuroNetPreferences.IdsOptionDifficulty },
+        new PerformanceOptions.CallbackClass("autohide_maneuver_bar", SetAutohideManeuverBar) { NameTextId = (StringId)1555 },
+        new PerformanceOptions.CallbackClass("max_submitted_sounds", SetMaxSubmittedSounds) { NameTextId = NeuroNetPreferences.IdsOptionMaxSounds },
         new PerformanceOptions.CallbackClass("run_in_background", SetRunInBackground) { NameTextId = PerformanceOptions.RunInBackgroundTextId, Value = 1.0f },
+        new PerformanceOptions.CallbackClass("dock_assist", SetDockAssist) { Value = 1.0f },
         new DisplayManager.GammaCallback(),
         new DisplayManager.DitherControlCallback(),
         new DisplayManager.MipFilterControlCallback(),
         new Mouse.MouseSpeedOption(),
-        new PerformanceOptions.CallbackClass("Asteroids", AsteroidFields.SetDetail) { NameTextId = 1404 },
-        new EffectSystem.GenericEffectPerformanceOption { NameTextId = 1483 },
-        new PerformanceOptions.CallbackClass("TurnSensitivity", PlayerControls.SetTurnSensitivity) { NameTextId = 1556 },
-        new PerformanceOptions.CallbackClass("Nebula", Nebulae.SetDetail) { NameTextId = 1405 },
+        new PerformanceOptions.CallbackClass("Asteroids", AsteroidFields.SetDetail) { NameTextId = NeuroNetPreferences.IdsOptionAsteroids },
+        new EffectSystem.GenericEffectPerformanceOption { NameTextId = (StringId)1483 },
+        new PerformanceOptions.CallbackClass("TurnSensitivity", PlayerControls.SetTurnSensitivity) { NameTextId = (StringId)1556 },
+        new PerformanceOptions.CallbackClass("Nebula", Nebulae.SetDetail) { NameTextId = NeuroNetPreferences.IdsOptionNebula },
         new SpaceDust.SpaceDustDetailOption(),
-        new PerformanceOptions.CallbackClass("SunEffect", StarEffects.SetDetail) { NameTextId = 1482 },
+        new PerformanceOptions.CallbackClass("SunEffect", StarEffects.SetDetail) { NameTextId = NeuroNetPreferences.IdsOptionSunEffect },
         new PerformanceOptions.CallbackClass("star_sphere", CurrentSystem.SetStarSphereDetail) { NameTextId = CurrentSystem.StarSphereNameTextId },
     ];
 
@@ -264,6 +266,11 @@ public static class PerformanceOptions
         ClientConfig.Current.RunInactive = value > 0.5;
     }
 
+    internal static void SetDockAssist(float value)
+    {
+        DockAssist.Enabled = value > 0.5;
+    }
+
     internal static void SetAutohideManeuverBar(float value)
     {
     }
@@ -287,7 +294,7 @@ public static class PerformanceOptions
 
     public class MaterialCallback : PerformanceOptions.CallbackClass
     {
-        public MaterialCallback(string? name, uint option) : base(name, null)
+        public MaterialCallback(string? name, global::Liberty.Rendering.Materials.GlobalMaterialOption option) : base(name, null)
         {
             this.Option = option;
         }
@@ -302,7 +309,7 @@ public static class PerformanceOptions
             }
         }
 
-        public uint Option;
+        public global::Liberty.Rendering.Materials.GlobalMaterialOption Option;
     }
 
     public class LevelOfDetailOption : PerformanceOptions.CallbackClass, Archetype.IArchetypeEnumerator
@@ -311,9 +318,9 @@ public static class PerformanceOptions
         {
         }
 
-        public virtual bool Enumerate(Archetype.Root? archetype)
+        public virtual bool Enumerate(Archetype.Root archetype)
         {
-            if (archetype!.ClientObject != null)
+            if (archetype.ClientObject != null)
             {
                 ((ArchetypeClient.Root)archetype.ClientObject).ApplyLods(null);
             }
@@ -379,12 +386,12 @@ public static class PerformanceOptions
             if (RenderHost.Started)
             {
                 uint optionValue = detailTextures ? 1u : 0u;
-                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.DetailTextureOption, optionValue);
+                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.GlobalMaterialOption.DetailTexture, optionValue);
                 optionValue = emissiveTextures ? 1u : 0u;
-                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.MaterialLibrary.EmissiveTextureOption, optionValue);
+                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.GlobalMaterialOption.EmissiveTexture, optionValue);
                 RenderHost.Batcher.UpdateLibrary(0, 0.0f);
             }
-            if (RenderHost.Textures != null)
+            if (RenderHost.FindTextures() != null)
             {
                 RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, highDetail ? 0u : 0x80u);
             }
@@ -426,7 +433,7 @@ public static class PerformanceOptions
         return null;
     }
 
-    public static PerformanceOptions.CallbackClass? FindCallback(int idsName)
+    public static PerformanceOptions.CallbackClass? FindCallback(StringId idsName)
     {
         foreach (PerformanceOptions.CallbackClass callback in s_callbacks)
         {
@@ -438,14 +445,24 @@ public static class PerformanceOptions
         return null;
     }
 
+    public static PerformanceOptions.CallbackClass RequireCallback(string name)
+    {
+        return FindCallback(name) ?? throw new InvalidOperationException($"There is no performance option {name}.");
+    }
+
+    public static PerformanceOptions.CallbackClass RequireCallback(StringId idsName)
+    {
+        return FindCallback(idsName) ?? throw new InvalidOperationException($"There is no performance option named by string {idsName:d}.");
+    }
+
     public static int GetMaxSubmittedSounds()
     {
         return s_maxSubmittedSounds;
     }
 
-    public static bool Load(string? file, DisplayMode? display)
+    public static bool Load(string file, DisplayMode? display)
     {
-        string path = GetPath(file!);
+        string path = GetPath(file);
 
         global::System.Array.Clear(s_enumValues);
 
@@ -540,7 +557,7 @@ public static class PerformanceOptions
         return upToDate;
     }
 
-    public static void Save(string? file)
+    public static void Save(string file)
     {
         List<PerformanceOptions.CallbackClass> list = s_callbacks;
         StringBuilder text = new();
@@ -562,7 +579,7 @@ public static class PerformanceOptions
         text.Append(CultureInfo.InvariantCulture, $"depth_bpp= {ClientConfig.Current.Display.DepthBpp}\r\n");
         try
         {
-            File.WriteAllText(GetPath(file!), text.ToString(), Encoding.Latin1);
+            File.WriteAllText(GetPath(file), text.ToString(), Encoding.Latin1);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Common;
@@ -8,7 +9,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
     {
         if (Ship.Get() != null)
         {
-            BehaviorManager? behavior = BehaviorManager.GetOrCreate(Ship.Get());
+            BehaviorManager? behavior = BehaviorManager.GetOrCreate(RequiredShip);
             if (behavior != null)
             {
                 behavior.RemoveDirectiveCallback(this);
@@ -25,7 +26,9 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
     }
 
     public Watcher<SpaceObject> Ship = new();
-    public EquippedObject? Base;
+
+    private SpaceObject RequiredShip => Ship.Get() ?? throw new InvalidOperationException("The launching ship is gone.");
+    public EquippedObject Base;
     public ObjectType BaseType;
     public int DockIndex;
     public float ElapsedTime;
@@ -38,19 +41,15 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    internal const ObjectType LaunchDirectiveTypes = ObjectType.Station | ObjectType.Capital;
+    internal static readonly ControlExclusion LaunchExclusionRing = ControlExclusion.All;
 
-    internal const ControlExclusion LaunchExclusionRing = ControlExclusion.All;
+    internal static readonly ControlExclusion LaunchExclusionDirective = new() { Scripted = true, Player = true };
 
-    internal const ControlExclusion LaunchExclusionDirective = ControlExclusion.Reserved | ControlExclusion.Player;
-
-    internal const int LaunchBehaviorId = 8;
-
-    public Launch(SpaceObject? @object, EquippedObject? from, int index)
+    public Launch(SpaceObject? @object, EquippedObject from, int index)
     {
         Ship.Set(@object);
         Base = from;
-        BaseType = 0;
+        BaseType = ObjectType.None;
         DockIndex = index;
         ElapsedTime = 0.0f;
         Position = new Vector(0.0f, 0.0f, 0.0f);
@@ -60,7 +59,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
         CoastDistance = 0.0f;
         Orientation = Matrix3.Identity;
         BaseType = Base.GetObjectType();
-        if ((BaseType & ObjectType.DockingRing) != 0)
+        if (BaseType == ObjectType.DockingRing)
         {
             DockIndex = 1;
         }
@@ -68,12 +67,12 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
 
     public void Start()
     {
-        GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(Ship.Get());
-        if ((BaseType & ObjectType.DockingRing) != 0)
+        GameObject @object = RequiredShip.RequiredCommonObject;
+        if (BaseType == ObjectType.DockingRing)
         {
             @object.EnableCollisions(false);
-            EquippedObject.Cast(@object).SetControlExclusion(LaunchExclusionRing);
-            Ship.Get().SetThrottle(0.0f);
+            ((EquippedObject)@object).SetControlExclusion(LaunchExclusionRing);
+            RequiredShip.SetThrottle(0.0f);
             Base.GetLaunchPoint(ref Position, ref Orientation, DockIndex);
             Position += -Orientation.GetK() * LaunchTimes.LaunchOffset;
             Vector mount = default;
@@ -84,21 +83,21 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
             PhysicsSystem.IController.Register(this, @object);
             Instant = !Base.EquippedArchetype().DockingCamera;
         }
-        else if ((BaseType & LaunchDirectiveTypes) != 0)
+        else if (BaseType is ObjectType.Station or ObjectType.Capital)
         {
             ShipAi.LaunchDirective directive = new ShipAi.LaunchDirective();
             directive.Target = Base.GetId();
             directive.Index = DockIndex;
-            directive.Terminal = 1;
-            BehaviorManager? behavior = BehaviorManager.GetOrCreate(Ship.Get());
+            directive.Terminal = TerminalType.Berth;
+            BehaviorManager? behavior = BehaviorManager.GetOrCreate(RequiredShip);
             if (behavior != null)
             {
                 behavior.SetDirectiveCallback(this);
-                EquippedObject.Cast(@object).SetControlExclusion(LaunchExclusionDirective);
+                ((EquippedObject)@object).SetControlExclusion(LaunchExclusionDirective);
                 DirectiveInfo directiveInfo = new DirectiveInfo();
-                directiveInfo.Kind = 1;
+                directiveInfo.Kind = DirectiveInfoKind.Behavior;
                 directiveInfo.FireWeapons = directive.FireWeapons;
-                directiveInfo.Behavior = LaunchBehaviorId;
+                directiveInfo.Behavior = BehaviorType.Launch;
                 behavior.SetCurrentDirective(directiveInfo, directive);
             }
         }
@@ -108,8 +107,8 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
     {
         if (Ship.Get() != null)
         {
-            EquippedObject.Cast(Liberty.Game.Common.Ship.ObjectOf(Ship.Get())).SetControlExclusion(ControlExclusion.None);
-            Ship.Get().ReportLaunchComplete(Base.GetId());
+            ((EquippedObject)RequiredShip.RequiredCommonObject).SetControlExclusion(ControlExclusion.None);
+            RequiredShip.ReportLaunchComplete(Base.GetId());
             Done = true;
         }
     }
@@ -120,33 +119,33 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
         {
             Done = true;
         }
-        else if ((BaseType & ObjectType.DockingRing) != 0)
+        else if (BaseType == ObjectType.DockingRing)
         {
             if (!Instant)
             {
                 Done = LaunchTimes.LaunchDecelerationTime + LaunchTimes.LaunchCoastTime <= ElapsedTime;
                 if (Done)
                 {
-                    Ship.Get().SetThrottle(1.0f);
-                    GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(Ship.Get());
+                    RequiredShip.SetThrottle(1.0f);
+                    GameObject @object = RequiredShip.RequiredCommonObject;
                     PhysicsSystem.AddToVelocity(@object, @object.GetOrientation().GetK() * -LaunchTimes.LaunchSpeed);
                 }
             }
             if (Done)
             {
-                GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(Ship.Get());
-                if (!GameMode.IsSinglePlayer() && Ship.Get().IsPlayer())
+                GameObject @object = RequiredShip.RequiredCommonObject;
+                if (!GameMode.IsSinglePlayer() && RequiredShip.IsPlayer())
                 {
-                    Matrix3 turned = Ship.Get().GetOrientation();
+                    Matrix3 turned = RequiredShip.GetOrientation();
                     turned.YRotateRight(GameRandom.NextSingle(-MathConstants.Pi / 8.0f, MathConstants.Pi / 8.0f));
                     turned.XRotateRight(GameRandom.NextSingle(-MathConstants.Pi / 8.0f, MathConstants.Pi / 8.0f));
-                    @object.BeamObject(Ship.Get().GetCenterOfMass(), turned, false);
+                    @object.BeamObject(RequiredShip.GetCenterOfMass(), turned, false);
                 }
                 @object.EnableCollisions(true);
-                EquippedObject.Cast(@object).SetControlExclusion(ControlExclusion.None);
-                Ship.Get().ReportLaunchComplete(Base.GetId());
-                Ship.Get().SetThrottle(1.0f);
-                BehaviorManager? behavior = BehaviorManager.GetOrCreate(Ship.Get());
+                ((EquippedObject)@object).SetControlExclusion(ControlExclusion.None);
+                RequiredShip.ReportLaunchComplete(Base.GetId());
+                RequiredShip.SetThrottle(1.0f);
+                BehaviorManager? behavior = BehaviorManager.GetOrCreate(RequiredShip);
                 if (behavior != null)
                 {
                     behavior.UpdateCurrentBehaviorThrottle(1.0f);
@@ -162,7 +161,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
 
     public virtual void Simulate(float delta)
     {
-        if ((BaseType & ObjectType.DockingRing) != 0)
+        if (BaseType == ObjectType.DockingRing)
         {
             ElapsedTime += delta;
         }
@@ -170,7 +169,7 @@ public class Launch : ObjectAction, PhysicsSystem.IController, ShipAi.IDirective
         {
             return;
         }
-        GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(Ship.Get());
+        GameObject @object = RequiredShip.RequiredCommonObject;
         if (Instant)
         {
             @object.BeamObject(Position, Orientation, false);

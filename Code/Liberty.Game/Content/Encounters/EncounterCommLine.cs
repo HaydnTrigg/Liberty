@@ -14,8 +14,8 @@ public class EncounterCommLine : GcsPlayerLine
         return Voice;
     }
 
-    public int Speaker;
-    public int Audience;
+    public EncounterCommReceiver Speaker;
+    public EncounterCommReceiver Audience;
     public string Line = "";
     public bool Ready;
 
@@ -37,12 +37,12 @@ public class EncounterCommLine : GcsPlayerLine
 
     public EncounterCommLine() : base(null)
     {
-        Speaker = 0;
-        Audience = 0;
+        Speaker = EncounterCommReceiver.None;
+        Audience = EncounterCommReceiver.None;
         Ready = false;
     }
 
-    public override GcsCopyableLine? CloneLine()
+    public override GcsCopyableLine CloneLine()
     {
         return Clone();
     }

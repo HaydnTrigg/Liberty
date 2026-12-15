@@ -6,7 +6,7 @@ public class AddAmbientAction : TriggerAction
 {
     public MissionAmbientScene Scene = new();
 
-    public AddAmbientAction(MissionBase? mission) : base(mission)
+    public AddAmbientAction(MissionBase mission) : base(mission)
     {
     }
 

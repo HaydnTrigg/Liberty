@@ -4,7 +4,7 @@ namespace Liberty.Game.Common;
 
 public static class RtcSlider
 {
-    public static void Load(string? fileName)
+    public static void Load(string fileName)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(fileName))

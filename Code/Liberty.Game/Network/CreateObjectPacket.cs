@@ -4,9 +4,9 @@ namespace Liberty.Game.Network;
 
 public class CreateObjectPacket : Packet
 {
-    public uint Id = 0;
-    public uint ArchetypeId = 0;
-    public uint Base = 0;
+    public ObjectId Id = ObjectId.None;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
+    public BaseId Base = BaseId.None;
     public int Reputation = 0;
     public PacketCostume Costume = new();
     public uint VoiceId = 0;
@@ -24,9 +24,9 @@ public class CreateObjectPacket : Packet
         byte health = (byte)(maxHitPoints != 0 ? PackFraction((double)hitPoints / maxHitPoints) : 0);
 
         byte accessories = (byte)Costume.AccessoryCount;
-        if (!WriteUInt32(Id) ||
+        if (!WriteId(Id) ||
             !WriteUInt16(Archetype.LargeIdToSmallId(ArchetypeId)) ||
-            !WriteUInt32(Base) ||
+            !WriteId(Base) ||
             !WriteInt32(Reputation) ||
             !WriteUInt32(Costume.Body) ||
             !WriteUInt32(Costume.Head) ||
@@ -43,24 +43,24 @@ public class CreateObjectPacket : Packet
             return false;
         }
 
-        List<PacketEquipItem?> items = Equipment.GetItems();
+        List<PacketEquipItem> items = Equipment.GetItems();
         if (!WriteUInt16((ushort)items.Count))
         {
             return false;
         }
-        foreach (PacketEquipItem? item in items)
+        foreach (PacketEquipItem item in items)
         {
             EquipItemFlags flags = 0;
             byte hardpointId = 0;
-            if (item!.Equipped)
+            if (item.Equipped)
             {
                 flags |= EquipItemFlags.Equipped;
             }
-            if (item.Count > 255)
+            if (item.Count > byte.MaxValue)
             {
                 flags |= EquipItemFlags.CountInt;
             }
-            if (item.SubObjectId > 255)
+            if (item.SubObjectId > byte.MaxValue)
             {
                 flags |= EquipItemFlags.IdShort;
             }
@@ -151,7 +151,7 @@ public class CreateObjectPacket : Packet
     {
         ushort smallArchetypeId = 0;
         byte accessories = 0;
-        if (!ReadUInt32(ref Id) ||
+        if (!ReadId(ref Id) ||
             !ReadUInt16(ref smallArchetypeId))
         {
             return false;
@@ -160,7 +160,7 @@ public class CreateObjectPacket : Packet
 
         Costume.LeftHand = 0;
         Costume.RightHand = 0;
-        if (!ReadUInt32(ref Base) ||
+        if (!ReadId(ref Base) ||
             !ReadInt32(ref Reputation) ||
             !ReadUInt32(ref Costume.Body) ||
             !ReadUInt32(ref Costume.Head) ||

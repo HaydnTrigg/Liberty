@@ -1,12 +1,14 @@
+using Liberty.Game.Content.Bases;
+
 namespace Liberty.Game.Content;
 
-public class BribeOffer : IReferenceCounted
+public class BribeOffer : IReferenceCounted, IOfferContent
 {
     public uint Cost;
-    public uint Faction;
-    public uint[] ResentfulGroups = new uint[3];
+    public ReputationGroupId Faction;
+    public ReputationGroupId[] ResentfulGroups = new ReputationGroupId[3];
     public float Reputation;
-    public int TextId;
+    public StringId TextId;
 
     public int ReferenceCount { get; set; } = 1;
 }

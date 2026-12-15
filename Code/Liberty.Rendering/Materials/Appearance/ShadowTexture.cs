@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Components;
 using Liberty.Graphics.Textures;
 using Liberty.Platform;
@@ -37,9 +38,9 @@ public sealed class ShadowTexture
 
     public void Release()
     {
-        if (TextureId != 0)
+        if (TextureId != 0 && _library != null)
         {
-            _library!.ReleaseTexture(TextureId);
+            _library.ReleaseTexture(TextureId);
             TextureId = 0;
         }
     }

@@ -13,7 +13,7 @@ public static class ButtonIcons
             return false;
         }
 
-        RenderHost.Textures!.GetFrame(icon.Shape.Texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
+        RenderHost.Textures.GetFrame(icon.Shape.Texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
         QuadImage image = QuadImage.FromFrame(frame);
 
         float left = icon.TextureU + Edge;
@@ -37,7 +37,7 @@ public static class ButtonIcons
         }
 
         QuadCache.SetGroup(s_quadGroup);
-        QuadCache.GetBatch(image, 2, true);
+        QuadCache.GetBatch(image, QuadBlend.Alpha, true);
         QuadCache.AddBillboard(WindowManager.Camera, position, Rgba.ToArgb(color), size, angle);
         return true;
     }
@@ -52,9 +52,8 @@ public static class ButtonIcons
 
     public static void Flush()
     {
-        using ScopedRenderState zFunction = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
-            global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zWrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
         QuadCache.Flush(RenderHost.Pipeline, s_quadGroup);
     }
 

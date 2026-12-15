@@ -2,11 +2,11 @@ namespace Liberty.Platform;
 
 public enum UserFolder
 {
-    Data = 0,
+    Data,
 
-    LocalData = 1,
+    LocalData,
 
-    ScreenShots = 2,
+    ScreenShots,
 
-    Logs = 3,
+    Logs,
 }

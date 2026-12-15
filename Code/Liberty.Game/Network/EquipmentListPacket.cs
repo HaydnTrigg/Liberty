@@ -6,7 +6,7 @@ public class EquipmentListPacket : Packet
 {
     public PacketEquipList Equipment = new();
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !SerializeList())
@@ -16,7 +16,7 @@ public class EquipmentListPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!DeserializeList())
@@ -28,14 +28,14 @@ public class EquipmentListPacket : Packet
 
     protected bool SerializeList()
     {
-        List<PacketEquipItem?> items = Equipment.GetItems();
+        List<PacketEquipItem> items = Equipment.GetItems();
         if (!WriteUInt16((ushort)items.Count))
         {
             return false;
         }
-        foreach (PacketEquipItem? item in items)
+        foreach (PacketEquipItem item in items)
         {
-            if (!WriteEquipItem(item!))
+            if (!WriteEquipItem(item))
             {
                 return false;
             }

@@ -1,10 +1,12 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class HudItemState
 {
     public HudItemState()
     {
-        ToolTipIds = 0;
+        ToolTipIds = StringId.None;
         Next = null;
     }
 
@@ -17,7 +19,9 @@ public class HudItemState
 
     public Watcher<SpaceObject> Target = new();
 
-    public int ToolTipIds;
+    public SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The HUD item watches no ship.");
+
+    public StringId ToolTipIds;
 
     public IHudItem? Next;
 }

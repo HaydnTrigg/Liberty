@@ -33,16 +33,16 @@ public abstract class StandardMaterial : MaterialBase
 
     protected static MaterialOption[] StandardOptions(MaterialOptionType ambientType, params MaterialOption[] typeOptions) =>
     [
-        FloatOption(ambientType, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
+        FloatOption(ambientType, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
+        AddressUOption("Dt_flags", "Texture U Address Mode"),
+        AddressVOption("Dt_flags", "Texture V Address Mode"),
         .. typeOptions,
     ];
 

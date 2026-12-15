@@ -2,5 +2,5 @@ namespace Liberty.Game.Content;
 
 public interface IMissionOwner
 {
-    void MissionEvent(int @event, int state, uint mission);
+    void MissionEvent(MissionOwnerEvent @event, StoryState state, uint mission);
 }

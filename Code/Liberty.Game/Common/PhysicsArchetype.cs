@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -12,6 +13,7 @@ public static class PhysicsArchetype
         public Vector ExtentsMin;
         public Vector ExtentsMax;
         public HashSet<uint> Hardpoints = [];
+
 
         public Part Clone()
         {
@@ -68,14 +70,15 @@ public static class PhysicsArchetype
         try
         {
             var description = new global::Liberty.Files.FileSystems.OpenDescription(file, "DOS");
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out surfaceFile) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            surfaceFile = GamePaths.CreateDataFileSystem(description);
+            if (surfaceFile == null)
             {
                 return;
             }
 
             uint bytesRead;
             global::System.Span<byte> header = stackalloc byte[4];
-            if (!surfaceFile!.Read(0, header, out bytesRead) || bytesRead != 4)
+            if (!surfaceFile.Read(0, header, out bytesRead) || bytesRead != 4)
             {
                 return;
             }
@@ -197,7 +200,7 @@ public static class PhysicsArchetype
         ReadFloat(surfaceFile, ref value.Z);
     }
 
-    public static PhysicsArchetype.Part? GetDefaultPart()
+    public static PhysicsArchetype.Part GetDefaultPart()
     {
         if (s_defaultPart.Surface == null)
         {

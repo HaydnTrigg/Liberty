@@ -6,7 +6,7 @@ public class SetInitialPlayerPositionAction : TriggerAction
 {
     public Transform Transform = Transform.Identity;
 
-    public SetInitialPlayerPositionAction(MissionBase? mission) : base(mission)
+    public SetInitialPlayerPositionAction(MissionBase mission) : base(mission)
     {
     }
 

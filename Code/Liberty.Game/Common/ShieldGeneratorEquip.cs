@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class ShieldGeneratorEquip : AttachedEquip
@@ -11,7 +13,7 @@ public class ShieldGeneratorEquip : AttachedEquip
 
     public double LastUpdateTime;
 
-    public ShieldGeneratorEquip(EquippedObject? owner, ushort id, Archetype.ShieldGenerator? archetype, bool temporary) : base(EquipType.ShieldGenerator, owner, id, archetype, temporary)
+    public ShieldGeneratorEquip(EquippedObject owner, ushort id, Archetype.ShieldGenerator archetype, bool temporary) : base(EquipType.ShieldGenerator, owner, id, archetype, temporary)
     {
         Shield = null;
         LastUpdateTime = Timing.GetGlobalTime();
@@ -24,9 +26,9 @@ public class ShieldGeneratorEquip : AttachedEquip
         base.Destruct();
     }
 
-    public Archetype.ShieldGenerator? ShieldGeneratorArchetype()
+    public Archetype.ShieldGenerator ShieldGeneratorArchetype()
     {
-        return (Archetype.ShieldGenerator?)archetype;
+        return (Archetype.ShieldGenerator)archetype;
     }
 
     public new static ShieldGeneratorEquip? Cast(Equip? equip)
@@ -43,29 +45,29 @@ public class ShieldGeneratorEquip : AttachedEquip
         return base.IsFunctioning() && IsLinked();
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         delta = (float)(Timing.GetGlobalTime() - LastUpdateTime);
         LastUpdateTime = Timing.GetGlobalTime();
-        if (IsFunctioning())
+        if (IsFunctioning() && Shield is { } shield)
         {
-            bool charging = Shield!.GetRelativeHealth() < 1.0f;
-            float power = delta * ShieldGeneratorArchetype()!.ConstantPowerDraw;
+            bool charging = shield.GetRelativeHealth() < 1.0f;
+            float power = delta * ShieldGeneratorArchetype().ConstantPowerDraw;
             if (charging)
             {
-                power += delta * ShieldGeneratorArchetype()!.RebuildPowerDraw;
+                power += delta * ShieldGeneratorArchetype().RebuildPowerDraw;
             }
-            float available = Owner!.GetPower();
+            float available = Owner.GetPower();
             if (power <= available)
             {
                 Owner.SetPower(available - power);
                 if (charging)
                 {
-                    Shield.SetHitPoints(Shield.GetHitPoints() + delta * ShieldGeneratorArchetype()!.RegenerationRate);
+                    shield.SetHitPoints(shield.GetHitPoints() + delta * ShieldGeneratorArchetype().RegenerationRate);
                 }
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void Destroy()
@@ -74,10 +76,10 @@ public class ShieldGeneratorEquip : AttachedEquip
         base.Destroy();
     }
 
-    public void LinkShield(ShieldEquip? linked)
+    public void LinkShield(ShieldEquip linked)
     {
         Shield = linked;
-        linked!.AddGenerator(this);
+        linked.AddGenerator(this);
     }
 
     public void UnlinkShield()

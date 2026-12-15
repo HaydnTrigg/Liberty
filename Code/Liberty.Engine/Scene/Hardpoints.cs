@@ -6,16 +6,12 @@ using Liberty.Platform;
 
 namespace Liberty.Engine.Scene;
 
-public sealed class Hardpoints : IEngineComponent
+public sealed class Hardpoints(SceneEngine engine) : IEngineComponent
 {
     private readonly Dictionary<int, List<Hardpoint>> _archetypes = [];
-    private SceneEngine? _engine;
+    private SceneEngine Engine { get; } = engine;
 
-    public bool Initialize(SceneEngine engine)
-    {
-        _engine = engine;
-        return true;
-    }
+    public bool Initialize(SceneEngine sceneEngine) => true;
 
     public void CreateArchetype(int archetype, FileSystem files)
     {
@@ -124,26 +120,26 @@ public sealed class Hardpoints : IEngineComponent
         }
     }
 
-    public int Connect(int parent, PartName parentHardpoint, int child, PartName childHardpoint)
+    public HardpointConnectResult Connect(int parent, PartName parentHardpoint, int child, PartName childHardpoint)
     {
-        SceneEngine scene = _engine!;
+        SceneEngine scene = Engine;
         int parentArchetype;
         int childArchetype = SceneEngine.InvalidIndex;
-        int result;
+        HardpointConnectResult result;
 
         if ((parentArchetype = scene.GetInstanceArchetype(parent)) == SceneEngine.InvalidIndex ||
             !RetrieveHardpointInfo(parentArchetype, parentHardpoint, out HardpointInfo parentInfo))
         {
-            result = 1;
+            result = HardpointConnectResult.ParentHardpointNotFound;
         }
         else if ((childArchetype = scene.GetInstanceArchetype(child)) == SceneEngine.InvalidIndex ||
             !RetrieveHardpointInfo(childArchetype, childHardpoint, out HardpointInfo childInfo))
         {
-            result = 2;
+            result = HardpointConnectResult.ChildHardpointNotFound;
         }
         else
         {
-            result = 3;
+            result = HardpointConnectResult.JointFailed;
 
             JointInfo joint = new() { Type = childInfo.Type };
             switch (joint.Type)
@@ -173,7 +169,7 @@ public sealed class Hardpoints : IEngineComponent
 
             if (scene.CreateJoint(parent, child, joint))
             {
-                result = 0;
+                result = HardpointConnectResult.Ok;
             }
         }
 
@@ -184,8 +180,6 @@ public sealed class Hardpoints : IEngineComponent
     }
 
     public void DestroyArchetype(int archetype) => _archetypes.Remove(archetype);
-
-    public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
     public void CreateInstance(int instance, int archetype)
     {

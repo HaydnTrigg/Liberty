@@ -11,8 +11,6 @@ internal static unsafe partial class X3DAudio
 
     public const int HandleSize = 20;
 
-    public const float Pi = 3.141592654f;
-
     public const uint CalculateMatrix = 0x00000001;
     public const uint CalculateReverb = 0x00000010;
     public const uint CalculateDoppler = 0x00000020;
@@ -23,10 +21,12 @@ internal static unsafe partial class X3DAudio
 
     public const uint SpeakerFrontCenter = 0x4;
 
+    private const int FlatCurvePointCount = 2;
+
     private static readonly DistanceCurvePoint* s_flatCurvePoints = MakeFlatCurvePoints();
     private static readonly DistanceCurve* s_flatCurve = MakeFlatCurve();
 
-    private static readonly float* s_stereoChannelAzimuths = (float*)NativeMemory.AllocZeroed(2 * sizeof(float));
+    private static readonly float* s_stereoChannelAzimuths = (float*)NativeMemory.AllocZeroed(SourcePcm.MaxChannels * sizeof(float));
 
     public static int Initialize(uint speakerChannelMask, float speedOfSound, Span<byte> instance)
     {
@@ -43,7 +43,7 @@ internal static unsafe partial class X3DAudio
     public static void Calculate(ReadOnlySpan<byte> instance, in Listener listener, in EmitterSettings emitter, uint flags,
         Span<float> matrix, uint destinationChannels, out float dopplerFactor, out float reverbLevel)
     {
-        if (instance.Length < HandleSize || emitter.ChannelCount is < 1 or > 2 || matrix.Length < emitter.ChannelCount * destinationChannels)
+        if (instance.Length < HandleSize || emitter.ChannelCount is < 1 or > SourcePcm.MaxChannels || matrix.Length < emitter.ChannelCount * destinationChannels)
         {
             throw new ArgumentException("an instance, 1 or 2 channels and a matrix for them");
         }
@@ -87,7 +87,7 @@ internal static unsafe partial class X3DAudio
 
     private static DistanceCurvePoint* MakeFlatCurvePoints()
     {
-        DistanceCurvePoint* points = (DistanceCurvePoint*)NativeMemory.Alloc(2, (nuint)sizeof(DistanceCurvePoint));
+        DistanceCurvePoint* points = (DistanceCurvePoint*)NativeMemory.Alloc(FlatCurvePointCount, (nuint)sizeof(DistanceCurvePoint));
         points[0] = new DistanceCurvePoint { Distance = 0.0f, DspSetting = 1.0f };
         points[1] = new DistanceCurvePoint { Distance = 1.0f, DspSetting = 1.0f };
         return points;
@@ -96,7 +96,7 @@ internal static unsafe partial class X3DAudio
     private static DistanceCurve* MakeFlatCurve()
     {
         DistanceCurve* curve = (DistanceCurve*)NativeMemory.Alloc((nuint)sizeof(DistanceCurve));
-        *curve = new DistanceCurve { Points = s_flatCurvePoints, PointCount = 2 };
+        *curve = new DistanceCurve { Points = s_flatCurvePoints, PointCount = FlatCurvePointCount };
         return curve;
     }
 

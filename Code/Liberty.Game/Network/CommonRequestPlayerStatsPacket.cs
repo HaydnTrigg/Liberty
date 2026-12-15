@@ -7,10 +7,10 @@ public class CommonRequestPlayerStatsPacket : Packet
 
     public CommonRequestPlayerStatsPacket()
     {
-        SetType(CommonPacketType.RequestPlayerStats);
+        SetType(PacketType.RequestPlayerStats);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -43,7 +43,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         }
         foreach (ShipTypeKills kill in Stats.Kills)
         {
-            if (!WriteUInt32(kill.ShipArchetype) ||
+            if (!WriteId(kill.ShipArchetype) ||
                 !WriteInt32(kill.Count))
             {
                 return PacketResult.WriteFailed;
@@ -51,7 +51,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         }
         foreach (ReputationRelation feeling in Stats.Feelings)
         {
-            if (!WriteUInt32(feeling.Group) ||
+            if (!WriteId(feeling.Group) ||
                 !WriteSingle(feeling.Feeling))
             {
                 return PacketResult.WriteFailed;
@@ -60,7 +60,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -102,7 +102,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(Stats.Kills, (int)killCount);
         foreach (ref ShipTypeKills kill in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Stats.Kills))
         {
-            if (!ReadUInt32(ref kill.ShipArchetype) ||
+            if (!ReadId(ref kill.ShipArchetype) ||
                 !ReadInt32(ref kill.Count))
             {
                 return Cursor.Error;
@@ -111,7 +111,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(Stats.Feelings, (int)feelingCount);
         foreach (ref ReputationRelation feeling in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Stats.Feelings))
         {
-            if (!ReadUInt32(ref feeling.Group) ||
+            if (!ReadId(ref feeling.Group) ||
                 !ReadSingle(ref feeling.Feeling))
             {
                 return Cursor.Error;

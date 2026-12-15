@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class TextSpanNode : RdlNode
@@ -21,25 +23,20 @@ public class TextSpanNode : RdlNode
         return this;
     }
 
-    private string? _text;
+    private string _text;
     private int _length;
 
-    public TextSpanNode()
-    {
-        _text = null;
-        _length = 0;
-    }
-
-    public TextSpanNode(string? newText, int newLength)
+    public TextSpanNode(string newText, int newLength)
     {
         SetText(newText, newLength);
     }
 
-    public void SetText(string? newText, int newLength)
+    [MemberNotNull(nameof(_text))]
+    public void SetText(string newText, int newLength)
     {
         if (newLength < 0)
         {
-            newLength = newText!.Length;
+            newLength = newText.Length;
         }
         _text = newText;
         _length = newLength;
@@ -76,9 +73,9 @@ public class TextSpanNode : RdlNode
         }
     }
 
-    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
-        return SplitText(_text, _length, context, size, flags, ref first, ref second);
+        return SplitText(_text, _length, context, size, splitAnywhere, ref first, ref second);
     }
 
     public override RdlNode? Clone()

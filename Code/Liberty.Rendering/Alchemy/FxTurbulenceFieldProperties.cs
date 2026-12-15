@@ -6,10 +6,10 @@ internal sealed class FxTurbulenceFieldProperties : FxNodeProperties
 
     public readonly FxAnimatedSingleRamp Magnitude = FxAnimatedSingleRamp.Constant(10.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.TurbulenceFieldApproach => Approach,
-        FxPropertyKeys.TurbulenceFieldMagnitude => Magnitude,
+        FxPropertyKey.TurbulenceFieldApproach => Approach,
+        FxPropertyKey.TurbulenceFieldMagnitude => Magnitude,
         _ => null,
     };
 }

@@ -1,3 +1,5 @@
+using Liberty.Files;
+
 namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class CloakMaterial : StandardMaterial
@@ -6,7 +8,9 @@ public sealed class CloakMaterial : StandardMaterial
 
     public override string TypeName => "CloakMaterial";
 
-    public override MaterialFlags Flags => MaterialFlags.Translucent | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
+    public override bool IsTranslucent => true;
+
+    public override bool AppliesPerPrimitive => true;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -48,7 +52,7 @@ public sealed class CloakMaterial : StandardMaterial
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
@@ -56,8 +60,8 @@ public sealed class CloakMaterial : StandardMaterial
         }
         if (AlphaBlend)
         {
-            flags |= MaterialRenderFlags.NoAlphaTest;
+            options = options with { NoAlphaTest = true };
         }
-        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 }

@@ -1,3 +1,5 @@
+using Liberty.Game.Content;
+
 namespace Liberty.Game.Common;
 
 public class MissionVendorProperties
@@ -8,10 +10,10 @@ public class MissionVendorProperties
     }
 
     public uint Id = 0xFFFFFFFF;
-    public uint Base = 0;
+    public BaseId Base = BaseId.None;
     public uint OfferId = 0;
-    public uint ResponseType = 0;
-    public int MissionType = 0;
+    public OfferResponseType ResponseType = OfferResponseType.None;
+    public MissionKind MissionType;
     public FormattedText Destination = new();
     public FormattedText Title = new();
     public FormattedText Text = new();
@@ -63,17 +65,17 @@ public class MissionVendorProperties
     {
         switch (MissionType)
         {
-            case 1:
+            case MissionKind.KillShips:
                 return "MIS_destroy";
-            case 2:
+            case MissionKind.DestroyInstallation:
                 return "MIS_destroyinstallation";
-            case 3:
+            case MissionKind.Assassinate:
                 return "MIS_assassinate";
-            case 4:
+            case MissionKind.DestroyContraband:
                 return "MIS_destroycontraband";
-            case 5:
+            case MissionKind.CapturePrisoner:
                 return "MIS_bountyoffer";
-            case 6:
+            case MissionKind.TractorLoot:
                 return "MIS_retrievemissingitem";
             default:
                 return null;

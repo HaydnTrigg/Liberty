@@ -2,7 +2,7 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcStayOutOfRangeDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.StayOutOfRange;
     }
@@ -10,7 +10,7 @@ public class NpcStayOutOfRangeDirective : NpcDirective
     public ShipAi.SetZoneBehaviorParameters Parameters = new();
     public string TargetName { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         return NpcDirective.ExecuteZone(npc, Parameters, TargetName);
     }
@@ -18,7 +18,7 @@ public class NpcStayOutOfRangeDirective : NpcDirective
     public override void Read(IniFileReader ini)
     {
         string name = TargetName;
-        NpcDirective.ReadZone(ini, 1, Parameters, ref name);
+        NpcDirective.ReadZone(ini, ZoneMode.KeepOut, Parameters, ref name);
         TargetName = name;
     }
 }

@@ -7,9 +7,11 @@ namespace Liberty.Physics.Simulation;
 
 internal class ContactPoint : ContactPointFast
 {
-	internal FrictionSystem _frictionSystem;
+	internal FrictionSystem? _frictionSystem;
 
-	internal LongTermImpactSolver GetContactInfo() { return _contactInfo; }
+	internal FrictionSystem FrictionSystem => _frictionSystem ?? throw new InvalidOperationException("The contact point is in no friction system.");
+
+	internal LongTermImpactSolver GetContactInfo() { return _contactInfo ?? throw new InvalidOperationException("The contact point has no contact data yet."); }
 
 	public FrictionSynapse GetSynapse(int index) { return _synapses[index]; }
 
@@ -219,14 +221,11 @@ internal class ContactPoint : ContactPointFast
 
 		{
 			FloatPoint contactDifference = default; contactDifference.SetToZero();
-			LedgePointCache firstCache = new LedgePointCache();
-			LedgePointCache secondCache = new LedgePointCache();
-
 			CompactEdge secondEdge = secondSynapse.Edge;
-			secondCache.Initialize(secondSynapse.OwnerObject, secondEdge.GetCompactLedge());
+			LedgePointCache secondCache = new LedgePointCache(secondSynapse.OwnerObject, secondEdge.GetCompactLedge());
 
 			CompactEdge firstEdge = firstSynapse.Edge;
-			firstCache.Initialize(firstSynapse.OwnerObject, firstEdge.GetCompactLedge());
+			LedgePointCache firstCache = new LedgePointCache(firstSynapse.OwnerObject, firstEdge.GetCompactLedge());
 
 			FloatPoint firstPointWorldSpace = default;
 
@@ -302,7 +301,7 @@ internal class ContactPoint : ContactPointFast
 
 		FloatPoint deltaVelocityWorldSpace = default;
 		{
-			Core firstCore = firstSynapse.GetObject().GetCore();
+			Core? firstCore = firstSynapse.GetObject().GetCore();
 
 			if (!firstCore.PhysicallyUnmovable)
 			{
@@ -329,7 +328,7 @@ internal class ContactPoint : ContactPointFast
 			info.ContactCores[0] = firstCore;
 		}
 		{
-			Core secondCore = secondSynapse.GetObject().GetCore();
+			Core? secondCore = secondSynapse.GetObject().GetCore();
 			if (!secondCore.PhysicallyUnmovable)
 			{
 				FloatPoint surfaceNormalCoreSpace = default;
@@ -369,9 +368,9 @@ internal class ContactPoint : ContactPointFast
 	public ContactPoint(MinDistance minDistance)
 	{
 		RealSynapse firstSynapse = minDistance.GetSortedSynapse(0);
-		_synapses[0].InitializeFrictionSynapse(this, firstSynapse.GetObject(), firstSynapse.Edge, firstSynapse.GetStatus());
+		_synapses[0] = new FrictionSynapse(this, firstSynapse.GetObject(), firstSynapse.Edge, firstSynapse.GetStatus());
 		RealSynapse secondSynapse = minDistance.GetSortedSynapse(1);
-		_synapses[1].InitializeFrictionSynapse(this, secondSynapse.GetObject(), secondSynapse.Edge, secondSynapse.GetStatus());
+		_synapses[1] = new FrictionSynapse(this, secondSynapse.GetObject(), secondSynapse.Edge, secondSynapse.GetStatus());
 
 		PhysicsEnvironment environment = minDistance.GetEnvironment();
 		_lastFrictionValuesRecalculationTime = environment.GetCurrentTime();
@@ -393,12 +392,11 @@ internal class ContactPoint : ContactPointFast
 
 		_lastGapLength = MinDistanceSettings.Instance.FrictionDistance;
 		_hasNegativePullSince = 0;
-		_frictionSystem = null;
 	}
 
 	internal void StaticFrictionSingle(SimulationEvent simulationEvent, float desiredGap, float speedupFactor)
 	{
-		LongTermImpactSolver info = _contactInfo;
+		LongTermImpactSolver info = GetContactInfo();
 		float closingSpeed = info.GetClosingSpeed();
 		float gapDifference = desiredGap - this.GetGapLength();
 		float desiredGapSpeed = FrictionSolver.CalculateDesiredGapSpeed(closingSpeed, gapDifference, speedupFactor);
@@ -418,7 +416,7 @@ internal class ContactPoint : ContactPointFast
 
 	internal float ApplyFrictionLocalConstraint2d(SimulationEvent simulationEvent)
 	{
-		LongTermImpactSolver info = _contactInfo;
+		LongTermImpactSolver info = GetContactInfo();
 		float maximumImpulseForce = _realFrictionFactor * _nowFrictionPressure * simulationEvent.DeltaTime;
 		if (maximumImpulseForce < NumericLimits.FloatResolution)
 			return 0.0f;
@@ -426,8 +424,8 @@ internal class ContactPoint : ContactPointFast
 		CoreReactionSolver reactionSolver = new CoreReactionSolver();
 		FloatPoint impulses = default;
 		float squaredImpulse;
-		Core firstCore = info.ContactCores[0];
-		Core secondCore = info.ContactCores[1];
+		Core? firstCore = info.ContactCores[0];
+		Core? secondCore = info.ContactCores[1];
 
 		reactionSolver.InitializeTranslationWorldSpace(firstCore, secondCore, in info.ContactPointWorldSpace, in info.FrictionSpanVectors[0], in info.FrictionSpanVectors[1]);
 
@@ -491,7 +489,7 @@ internal class ContactPoint : ContactPointFast
 
 	internal void EaseTheFrictionForce(ref FloatPoint easeDifference)
 	{
-		LongTermImpactSolver info = _contactInfo;
+		LongTermImpactSolver info = GetContactInfo();
 		_frictionSpanCoordinates[0] += easeDifference.DotProduct(in info.FrictionSpanVectors[0]);
 		_frictionSpanCoordinates[1] += easeDifference.DotProduct(in info.FrictionSpanVectors[1]);
 		return;
@@ -519,20 +517,20 @@ internal class ContactPoint : ContactPointFast
 		float worstCaseVirtualMass;
 		if (cores[0].PhysicallyUnmovable)
 		{
-			worstCaseVirtualMass = cores[1].CalculateWorstCaseVirtualMass(in _contactInfo.ContactPointCoreSpace[1]);
+			worstCaseVirtualMass = cores[1].CalculateWorstCaseVirtualMass(in GetContactInfo().ContactPointCoreSpace[1]);
 		}
 		else
 		{
 			if (cores[1].PhysicallyUnmovable)
 			{
-				worstCaseVirtualMass = cores[0].CalculateWorstCaseVirtualMass(in _contactInfo.ContactPointCoreSpace[0]);
+				worstCaseVirtualMass = cores[0].CalculateWorstCaseVirtualMass(in GetContactInfo().ContactPointCoreSpace[0]);
 			}
 			else
 			{
 				FixedArray2<float> coreVirtualMasses = default;
 				for (int sideIndex = 0; sideIndex < 2; sideIndex++)
 				{
-					coreVirtualMasses[sideIndex] = cores[sideIndex].CalculateWorstCaseVirtualMass(in _contactInfo.ContactPointCoreSpace[sideIndex]);
+					coreVirtualMasses[sideIndex] = cores[sideIndex].CalculateWorstCaseVirtualMass(in GetContactInfo().ContactPointCoreSpace[sideIndex]);
 				}
 				worstCaseVirtualMass = (coreVirtualMasses[0] * coreVirtualMasses[1]) / (coreVirtualMasses[0] + coreVirtualMasses[1]);
 			}
@@ -614,7 +612,7 @@ internal class ContactPoint : ContactPointFast
 		int synapseIndex;
 		for (synapseIndex = 0; synapseIndex < 2; synapseIndex++)
 		{
-			Core core = _contactInfo.ContactCores[synapseIndex];
+			Core? core = GetContactInfo().ContactCores[synapseIndex];
 			if (core != null)
 			{
 				FrictionSynapse synapse = this.GetSynapse(synapseIndex);
@@ -649,7 +647,7 @@ internal class ContactPoint : ContactPointFast
 		}
 		else
 		{
-			_contactInfo.Impact.RescueSpeedAddon = 0.0f;
+			GetContactInfo().Impact.RescueSpeedAddon = 0.0f;
 		}
 		float rotationUncertainty = this.GetRotationSpeedUncertainty();
 		rescueSpeed += rotationUncertainty;
@@ -659,7 +657,7 @@ internal class ContactPoint : ContactPointFast
 
 	internal void CalculateCollisionDistance()
 	{
-		LongTermImpactSolver info = _contactInfo;
+		LongTermImpactSolver info = GetContactInfo();
 
 		info.CollisionTimeIsValid = true;
 

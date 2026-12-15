@@ -5,11 +5,6 @@ namespace Liberty.Rendering.Alchemy;
 
 internal sealed class FxAnimatedSingle : IFxScalarCurve
 {
-    private const int ExtendConstant = 0;
-    private const int ExtendRepeat = 1;
-    private const int ExtendOffset = 2;
-    private const int ExtendOscillate = 3;
-    private const int ExtendLinear = 4;
     private const uint StepSlope = 0xFFFFFFFF;
 
     private readonly record struct HermiteKey(float Value, float Time, float SlopeIn, float SlopeOut)
@@ -19,7 +14,8 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
 
     private float _defaultValue = 1.0f;
     private List<HermiteKey>? _keys;
-    private int _extend = ExtendConstant;
+    private FxExtendMode _extendBefore = FxExtendMode.Constant;
+    private FxExtendMode _extendAfter = FxExtendMode.Constant;
 
     public int KeyCount => _keys?.Count ?? 0;
 
@@ -61,9 +57,12 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
         {
             return false;
         }
-        _extend = (int)flags;
+        _extendBefore = (FxExtendMode)(flags & 0x0F);
+        _extendAfter = (FxExtendMode)((flags & 0xF0) >> 4);
         return true;
     }
+
+    private static bool HasLinearBit(FxExtendMode mode) => (mode & FxExtendMode.Linear) != 0;
 
     public float Sample(float time) => _keys != null && _keys.Count != 0 ? Evaluate(_keys, time) : _defaultValue;
 
@@ -75,11 +74,11 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
         HermiteKey firstKey = keys[0];
         if (keys.Count == 1)
         {
-            if (time == firstKey.Time || (time < firstKey.Time && (_extend & ExtendLinear) == 0))
+            if (time == firstKey.Time || (time < firstKey.Time && !HasLinearBit(_extendBefore)))
             {
                 return firstKey.Value;
             }
-            if (time > firstKey.Time && (_extend & (ExtendLinear << 4)) == 0)
+            if (time > firstKey.Time && !HasLinearBit(_extendAfter))
             {
                 return firstKey.Value;
             }
@@ -95,8 +94,8 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
         if (time < firstTime || time > lastTime)
         {
             bool before = time < firstTime;
-            int mode = before ? _extend & 0x0F : (_extend & 0xF0) >> 4;
-            if (mode == ExtendConstant)
+            FxExtendMode mode = before ? _extendBefore : _extendAfter;
+            if (mode == FxExtendMode.Constant)
             {
                 return before ? firstKey.Value : lastKey.Value;
             }
@@ -111,14 +110,14 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
 
             switch (mode)
             {
-                case ExtendRepeat:
+                case FxExtendMode.Repeat:
                     time = before ? timeIntoCycle + lastTime : timeIntoCycle + firstTime;
                     break;
-                case ExtendOffset:
+                case FxExtendMode.Offset:
                     time = before ? timeIntoCycle + lastTime : timeIntoCycle + firstTime;
                     offset = (lastKey.Value - firstKey.Value) * wholeCycles;
                     break;
-                case ExtendOscillate:
+                case FxExtendMode.Oscillate:
                     if (before)
                     {
                         time = (TruncateToInt(wholeCycles) & 1) != 0 ? firstTime - timeIntoCycle : timeIntoCycle + lastTime;
@@ -128,7 +127,7 @@ internal sealed class FxAnimatedSingle : IFxScalarCurve
                         time = (TruncateToInt(wholeCycles) & 1) != 0 ? lastTime - timeIntoCycle : timeIntoCycle + firstTime;
                     }
                     break;
-                case ExtendLinear:
+                case FxExtendMode.Linear:
                     return before ? firstKey.Value - (firstKey.Time - time) * firstKey.SlopeIn : lastKey.Value - (lastKey.Time - time) * lastKey.SlopeOut;
             }
         }

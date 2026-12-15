@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
@@ -10,6 +11,8 @@ namespace Liberty.Client.Bases;
 
 public class NavBar : WindowControl, IButtonMover, IButtonScaler
 {
+    private NavBarEntry Chosen => _chosen ?? throw new InvalidOperationException("No entry is chosen.");
+
     public void DestroyBackground()
     {
         if (PanelBackground != null)
@@ -49,9 +52,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return null;
     }
 
-    internal void Choose(NavBarEntry? entry)
+    internal void Choose(NavBarEntry entry)
     {
-        if (entry!.Target != null && entry.Target.StateRead != 0)
+        if (entry.Target != null && entry.Target.StateRead != 0)
         {
             if (_chosen == null)
             {
@@ -68,7 +71,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     public string VirtualRoom = "";
     internal List<NavBarEntry> _entries = [];
     public Dictionary<string, string> ButtonModels = new(StringComparer.Ordinal);
-    public string? DefaultButtonModel;
+    public string DefaultButtonModel = "interface\\baseside\\unknown.3db";
     public Queue<string> FreeRoomControls = [];
     public Queue<string> FreeButtonControls = [];
     internal NavBarEntry? _chosen;
@@ -76,13 +79,15 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     public float FadeElapsed = 0.0f;
     public bool FadingIn = false;
     public bool DeskPending = false;
-    public uint DeskRoom = 0;
+    public RoomId DeskRoom;
     public bool ScriptPlaying = false;
     public float ButtonWaitTime = 0.0f;
     public bool RepairPending = false;
     public bool ReturnToFrontDesk = false;
-    public StaticControl? ManeuverFrame;
-    public StaticControl? ManeuverTab;
+    [AllowNull]
+    public StaticControl ManeuverFrame { get => field ?? throw new InvalidOperationException("The navigation bar is not set up."); set; }
+    [AllowNull]
+    public StaticControl ManeuverTab { get => field ?? throw new InvalidOperationException("The navigation bar is not set up."); set; }
     public CharacterObject? DealerCharacter;
     public bool DealerClickPending = false;
     public StaticControl? PanelBackground;
@@ -96,17 +101,16 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
 
     public static void PlacePlayer(string? name)
     {
-        RoomObject? room = LocationController.Instance.GetCurrentRoom();
-        OwnerVector<SetpointInfo> setpoints = LocationController.Instance.GetRoomData(LocationController.Instance.CurrentRoom)!.Setpoints;
+        OwnerVector<SetpointInfo> setpoints = LocationController.Instance.RequireRoom(LocationController.Instance.CurrentRoom).RoomData.Setpoints;
         for (int setpointIndex = 0; setpointIndex < setpoints.Count(); setpointIndex++)
         {
-            SetpointInfo? setpoint = setpoints[setpointIndex];
-            if (!string.Equals(setpoint!.Name, name, StringComparison.OrdinalIgnoreCase))
+            SetpointInfo setpoint = setpoints[setpointIndex];
+            if (!string.Equals(setpoint.Name, name, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            CharacterObject? player = room!.FindPlayerCharacter();
+            CharacterObject? player = LocationController.Instance.RequiredCurrentRoom.FindPlayerCharacter();
             if (player != null)
             {
                 var deformable = player.Model.Deformable;
@@ -125,9 +129,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             window = WindowManager.CreateWindow("NavBar", "NavBar", null, null);
         }
-        if (window != null && window.AsControl() != null)
+        if (window != null && window.AsControl() is WindowControl control)
         {
-            ((NavBar)window.AsControl()!).OpenInRoom();
+            ((NavBar)control).OpenInRoom();
         }
     }
 
@@ -155,7 +159,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
     }
 
-    public static void SelectEntryOfKind(int kind)
+    public static void SelectEntryOfBehavior(HotspotBehavior behavior)
     {
         NavBar? navBar = FindOpen();
         if (navBar == null || navBar.RepairPending)
@@ -168,7 +172,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
         foreach (var entry in navBar._entries)
         {
-            if (entry.Kind == kind)
+            if (entry.Behavior == behavior)
             {
                 navBar.Choose(entry);
                 return;
@@ -219,7 +223,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
     }
 
-    public static bool OpenDealerFor(CharacterObject? character, int kind)
+    public static bool OpenDealerFor(CharacterObject? character, CharacterVendor kind)
     {
         NavBar? navBar = FindOpen();
         if (navBar != null)
@@ -244,7 +248,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     internal static readonly Vector s_shipDealerLowered = new(0.0f, -0.35f, 0.0f);
     internal static readonly Vector s_newsLowered = new(0.0f, -0.4f, 0.0f);
     internal static readonly Vector s_missionsLowered = new(0.0f, -0.4f, 0.0f);
-    internal static string?[] s_tabModels = new string?[] { "Interface\\Baseside\\CITY_maneuvertab1.cmp", "Interface\\Baseside\\CITY_maneuvertab2.cmp", "Interface\\Baseside\\CITY_maneuvertab3.cmp" };
+    internal static string[] s_tabModels = new string[] { "Interface\\Baseside\\CITY_maneuvertab1.cmp", "Interface\\Baseside\\CITY_maneuvertab2.cmp", "Interface\\Baseside\\CITY_maneuvertab3.cmp" };
     internal static float[] s_tabOffsetsOne = new float[] { 0.0f };
     internal static float[] s_tabOffsetsTwo = new float[] { -0.018f, 0.018f };
     internal static float[] s_tabOffsetsThree = new float[] { -0.037f, 0.0f, 0.037f };
@@ -255,54 +259,51 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     internal static float[] s_buttonOffsetsFour = new float[] { 0.0975f, 0.0325f, -0.0325f, -0.0975f };
     internal static float[] s_buttonOffsetsFive = new float[] { 0.13f, 0.065f, 0.0f, -0.065f, -0.13f };
     internal static float[][] s_buttonOffsets = new float[][] { s_buttonOffsetsOne, s_buttonOffsetsTwo, s_buttonOffsetsThree, s_buttonOffsetsFour, s_buttonOffsetsFive };
-    internal static string?[] s_frameModels = new string?[] { "Interface\\HUD\\HUD_maneuverbox2.cmp", "Interface\\HUD\\HUD_maneuverbox3.cmp", "Interface\\HUD\\HUD_maneuverbox4.cmp", "Interface\\HUD\\HUD_maneuverbox5.cmp", "Interface\\HUD\\HUD_maneuverbox6.cmp" };
-    internal static NameValue[] s_hotspotNames = new NameValue[]
+    internal static string[] s_frameModels = new string[] { "Interface\\HUD\\HUD_maneuverbox2.cmp", "Interface\\HUD\\HUD_maneuverbox3.cmp", "Interface\\HUD\\HUD_maneuverbox4.cmp", "Interface\\HUD\\HUD_maneuverbox5.cmp", "Interface\\HUD\\HUD_maneuverbox6.cmp" };
+    internal static NameValue<StringId>[] s_hotspotNames = new NameValue<StringId>[]
     {
-        new() { Name = "IDS_HOTSPOT_EXIT", Value = 0x1965 },
-        new() { Name = "IDS_HOTSPOT_BAR", Value = 0x196A },
-        new() { Name = "IDS_HOTSPOT_COMMODITYTRADER", Value = 0x1969 },
-        new() { Name = "IDS_HOTSPOT_EQUIPMENTDEALER", Value = 0x1968 },
-        new() { Name = "IDS_HOTSPOT_SHIPDEALER", Value = 0x196B },
-        new() { Name = "IDS_HOTSPOT_PLANETSCAPE", Value = 0x1976 },
-        new() { Name = "IDS_HOTSPOT_DECK", Value = 0x1977 },
-        new() { Name = "IDS_HOTSPOT_LAUNCH", Value = 0x196C },
-        new() { Name = "IDS_NN_REPAIR_YOUR_SHIP", Value = 0x475 },
-        new() { Name = "IDS_HOTSPOT_NEWSVENDOR", Value = 0x1966 },
-        new() { Name = "IDS_HOTSPOT_MISSIONVENDOR", Value = 0x1967 },
-        new() { Name = "IDS_COMMODITYTRADER_NAME", Value = 0x48B },
-        new() { Name = "IDS_DEALER_FRONT_DESK", Value = 0x196E },
-        new() { Name = "IDS_EQUIPMENTDEALER_NAME", Value = 0x48C },
-        new() { Name = "IDS_SHIPDEALER_NAME", Value = 0x48D },
-        new() { Name = "IDS_EQUIPMENT_ROOM_RIGHT", Value = 0x40E },
-        new() { Name = "IDS_HOTSPOT_COMMODITYTRADER_ROOM", Value = 0x527 },
-        new() { Name = "IDS_HOTSPOT_EQUIPMENTDEALER_ROOM", Value = 0x528 },
-        new() { Name = "IDS_HOTSPOT_SHIPDEALER_ROOM", Value = 0x529 }
+        new() { Name = "IDS_HOTSPOT_EXIT", Value = (StringId)0x1965 },
+        new() { Name = "IDS_HOTSPOT_BAR", Value = (StringId)0x196A },
+        new() { Name = "IDS_HOTSPOT_COMMODITYTRADER", Value = (StringId)0x1969 },
+        new() { Name = "IDS_HOTSPOT_EQUIPMENTDEALER", Value = IdsHotspotEquipmentDealer },
+        new() { Name = "IDS_HOTSPOT_SHIPDEALER", Value = IdsHotspotShipDealer },
+        new() { Name = "IDS_HOTSPOT_PLANETSCAPE", Value = (StringId)0x1976 },
+        new() { Name = "IDS_HOTSPOT_DECK", Value = (StringId)0x1977 },
+        new() { Name = "IDS_HOTSPOT_LAUNCH", Value = (StringId)0x196C },
+        new() { Name = "IDS_NN_REPAIR_YOUR_SHIP", Value = (StringId)0x475 },
+        new() { Name = "IDS_HOTSPOT_NEWSVENDOR", Value = (StringId)0x1966 },
+        new() { Name = "IDS_HOTSPOT_MISSIONVENDOR", Value = (StringId)0x1967 },
+        new() { Name = "IDS_COMMODITYTRADER_NAME", Value = NeuroNetDealer.IdsCommodityTrader },
+        new() { Name = "IDS_DEALER_FRONT_DESK", Value = (StringId)0x196E },
+        new() { Name = "IDS_EQUIPMENTDEALER_NAME", Value = NeuroNetDealer.IdsEquipmentDealer },
+        new() { Name = "IDS_SHIPDEALER_NAME", Value = NeuroNetShipTrader.IdsShipDealer },
+        new() { Name = "IDS_EQUIPMENT_ROOM_RIGHT", Value = (StringId)0x40E },
+        new() { Name = "IDS_HOTSPOT_COMMODITYTRADER_ROOM", Value = (StringId)0x527 },
+        new() { Name = "IDS_HOTSPOT_EQUIPMENTDEALER_ROOM", Value = (StringId)0x528 },
+        new() { Name = "IDS_HOTSPOT_SHIPDEALER_ROOM", Value = (StringId)0x529 }
     };
-    internal const uint IdsHotspotEquipmentDealer = 0x1968;
-    internal const uint IdsHotspotShipDealer = 0x196B;
-    internal const uint IdsMustHaveEngine = 0x49D;
-    internal const uint IdsMustHavePowerPlant = 0x49E;
-    internal const uint IdsMustHaveScanner = 0x49F;
-    internal const int ButtonTargetShown = 0x10000;
-
-    internal static void SetBaseVisited(VisitFlags bits)
+    internal const StringId IdsHotspotEquipmentDealer = (StringId)0x1968;
+    internal const StringId IdsHotspotShipDealer = (StringId)0x196B;
+    internal const StringId IdsMustHaveEngine = (StringId)0x49D;
+    internal const StringId IdsMustHavePowerPlant = (StringId)0x49E;
+    internal const StringId IdsMustHaveScanner = (StringId)0x49F;
+    internal static void SetBaseVisited(VisitState visit)
     {
-        uint @base = LocationController.Instance.GetBaseObject();
-        if (@base != 0)
+        ObjectId @base = LocationController.Instance.GetBaseObject();
+        if (@base != ObjectId.None)
         {
-            VisitFlags state = VisitFlags.None;
-            Player.GetVisitedState(@base, ref state);
-            state |= bits;
-            Player.SetVisitedState(@base, state, true);
+            VisitState state = default;
+            Player.GetVisitedState(@base.Value, ref state);
+            Player.SetVisitedState(@base.Value, state | visit, true);
         }
     }
 
     internal static void CloseVendor(string? name)
     {
         Window3D? window = WindowManager.Find(name);
-        if (window != null && window.AsControl() != null)
+        if (window != null && window.AsControl() is WindowControl control)
         {
-            window.AsControl()!.CloseVendorWindow();
+            control.CloseVendorWindow();
         }
     }
 
@@ -332,7 +333,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
     }
 
-    internal static void SayMissing(string? line, uint toolTipId)
+    internal static void SayMissing(string? line, StringId toolTipId)
     {
         Messaging.Say(NicknameId.Create(line));
         Rollover.Show(toolTipId, 8.0f);
@@ -343,7 +344,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         bool engine = false;
         bool power = false;
         bool scanner = false;
-        foreach (var item in Player.GetEquipment()!.Equip)
+        foreach (var item in Player.GetEquipment().Equip)
         {
             if (!item.Equipped)
             {
@@ -387,9 +388,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return true;
     }
 
-    internal static uint RoomId(string? room)
+    internal static RoomId RoomNamed(string? room)
     {
-        return BaseData.MakeLocationId(LocationController.Instance.GetCurrentBaseData()!.GetBaseId(), room);
+        return BaseData.MakeLocationId(LocationController.Instance.RequiredCurrentBaseData.GetBaseId(), room);
     }
 
     internal static void CameraDone(NavBar navBar, bool aborted)
@@ -418,14 +419,14 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? parameter)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         ManeuverFrame = CreateStatic("ManeuverFrame", "Interface\\HUD\\HUD_maneuverbox6.cmp", new Vector(0.0f, 0.176f, -0.5f),
             null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
         ManeuverTab = CreateStatic("ManeuverTab", "Interface\\Baseside\\CITY_maneuvertab3.cmp",
             new Vector(0.0f, 0.282f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-        ManeuverTab!.Hide();
-        if (!base.Setup(parent, parameter))
+        ManeuverTab.Hide();
+        if (!base.Setup(parent, setup))
         {
             WindowManager.Destroy(ManeuverFrame);
             WindowManager.Destroy(ManeuverTab);
@@ -440,12 +441,11 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             while (ini.ReadValue())
             {
-                string? model = ini.GetValueString();
-                string? entryName = ini.GetValueName();
+                string model = ini.GetValueString();
+                string entryName = ini.GetValueName();
                 KeepModel(entryName, model);
             }
         }
-        DefaultButtonModel = "interface\\baseside\\unknown.3db";
         return true;
     }
 
@@ -463,7 +463,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
 
     public void MarkEntries()
     {
-        uint room = LocationController.Instance.CurrentRoom;
+        RoomId room = LocationController.Instance.CurrentRoom;
         foreach (var entry in _entries)
         {
             if (entry.IsRoom)
@@ -475,25 +475,25 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 }
                 else
                 {
-                    string? name = entry.Target!.RoomSwitch;
+                    string? name = entry.RequiredTarget.RoomSwitch;
                     selected = name != null && string.CompareOrdinal(VirtualRoom, name) == 0;
                 }
-                entry.Button!.SetSelected(selected);
+                entry.Button.SetSelected(selected);
             }
-            else if (entry.Kind == HotspotBehavior.FrontDesk)
+            else if (entry.Behavior == HotspotBehavior.FrontDesk)
             {
                 entry.Disabled = true;
-                entry.Button!.Active = false;
+                entry.Button.Active = false;
             }
-            else if (entry.Kind == HotspotBehavior.Repair)
+            else if (entry.Behavior == HotspotBehavior.Repair)
             {
                 bool repair = NeuroNetRepair.IsNeeded();
-                entry.Button!.Active = repair;
+                entry.Button.Active = repair;
                 entry.Disabled = !repair;
             }
             else
             {
-                entry.Button!.Active = true;
+                entry.Button.Active = true;
             }
         }
         PlaceButtons();
@@ -513,7 +513,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 continue;
             }
             shift = 0.0f;
-            if (((ButtonControl)entry.Button!).Selected)
+            if (((ButtonControl)entry.Button).Selected)
             {
                 selected = entry;
                 if (first)
@@ -534,7 +534,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return;
         }
 
-        Vector position = selected.Button!.Offset;
+        Vector position = selected.Button.Offset;
         int count = TabCount();
         if (count <= 0 || count >= 4)
         {
@@ -545,7 +545,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             position.X += shift;
         }
-        ManeuverTab!.SetModel(s_tabModels[count], null);
+        ManeuverTab.SetModel(s_tabModels[count], null);
         Vector tab = new(position.X, 0.295f, -1.0f);
         ManeuverTab.SetModelOffset(tab);
 
@@ -566,28 +566,28 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 Vector destination = new(offset[offsetIndex++] + position.X, position.Y - 0.065f, position.Z);
                 if (slide)
                 {
-                    entry.Button!.SetModelOffset(position);
+                    entry.Button.SetModelOffset(position);
                     ((IButtonMover)this).Add(entry.Button, position, destination);
                 }
                 else
                 {
-                    entry.Button!.SetModelOffset(destination);
+                    entry.Button.SetModelOffset(destination);
                 }
                 entry.Offset = destination;
             }
-            if (entry.Kind == HotspotBehavior.FrontDesk)
+            if (entry.Behavior == HotspotBehavior.FrontDesk)
             {
                 frontDesk = entry;
             }
-            if (entry.Kind == HotspotBehavior.StartDealer || entry.Kind == HotspotBehavior.StartShipDealer
-                || entry.Kind == HotspotBehavior.StartEquipDealer)
+            if (entry.Behavior == HotspotBehavior.StartDealer || entry.Behavior == HotspotBehavior.StartShipDealer
+                || entry.Behavior == HotspotBehavior.StartEquipDealer)
             {
                 dealer = entry;
             }
         }
         if (slide && frontDesk != null && dealer != null)
         {
-            frontDesk.Button!.SetModelOffset(dealer.Offset);
+            frontDesk.Button.SetModelOffset(dealer.Offset);
         }
     }
 
@@ -621,21 +621,21 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                     continue;
                 }
                 Vector position = new(offset[offsetIndex++], 0.007f, 0.0f);
-                entry.Button!.SetModelOffset(position);
+                entry.Button.SetModelOffset(position);
             }
         }
-        ManeuverFrame!.SetModel(s_frameModels[count], null);
+        ManeuverFrame.SetModel(s_frameModels[count], null);
     }
 
     public void UpdateRepairEntry(bool disable)
     {
         foreach (var entry in _entries)
         {
-            if (!entry.IsRoom && entry.Kind == HotspotBehavior.Repair)
+            if (!entry.IsRoom && entry.Behavior == HotspotBehavior.Repair)
             {
                 bool repair = NeuroNetRepair.IsNeeded();
                 bool disabled = !repair || disable;
-                entry.Button!.Active = !disabled;
+                entry.Button.Active = !disabled;
                 bool wasDisabled = entry.Disabled;
                 entry.Disabled = disabled;
                 if (wasDisabled != entry.Disabled)
@@ -668,12 +668,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         UpdateOwn();
 
         bool visible = Usable();
-        ManeuverFrame!.SetShown(visible);
+        ManeuverFrame.SetShown(visible);
         int count = TabCount();
-        ManeuverTab!.SetShown(visible && count != 0);
+        ManeuverTab.SetShown(visible && count != 0);
         foreach (var entry in _entries)
         {
-            entry.Button!.SetShown(visible);
+            entry.Button.SetShown(visible);
             if (entry.Disabled)
             {
                 entry.Button.Active = false;
@@ -687,7 +687,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             {
                 foreach (var entry in _entries)
                 {
-                    if (!entry.IsRoom && entry.Lowered && entry.Kind == HotspotBehavior.Repair)
+                    if (!entry.IsRoom && entry.Lowered && entry.Behavior == HotspotBehavior.Repair)
                     {
                         repair = true;
                     }
@@ -699,7 +699,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 ReturnToFrontDesk = false;
                 foreach (var entry in _entries)
                 {
-                    if (!entry.IsRoom && entry.Kind == HotspotBehavior.FrontDesk)
+                    if (!entry.IsRoom && entry.Behavior == HotspotBehavior.FrontDesk)
                     {
                         MoveToEntry(_chosen, entry);
                         break;
@@ -731,7 +731,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 {
                     FadingIn = false;
                     Mouse.SetEnabled(true);
-                    SelectEntry(_chosen);
+                    SelectEntry(Chosen);
                 }
             }
         }
@@ -741,20 +741,19 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             DeskPending = false;
             if (VirtualRoom.Length != 0)
             {
-                RoomObject? room = LocationController.Instance.GetCurrentRoom();
                 if (string.Equals(VirtualRoom, "Trader", StringComparison.OrdinalIgnoreCase))
                 {
-                    room!.SetCamera("Camera_Trader_Desk");
+                    LocationController.Instance.RequiredCurrentRoom.SetCamera("Camera_Trader_Desk");
                     PlacePlayer("Player_Trader");
                 }
                 if (string.Equals(VirtualRoom, "Equipment", StringComparison.OrdinalIgnoreCase))
                 {
-                    room!.SetCamera("Camera_Equip_Desk");
+                    LocationController.Instance.RequiredCurrentRoom.SetCamera("Camera_Equip_Desk");
                     PlacePlayer("Player_Equip");
                 }
                 if (string.Equals(VirtualRoom, "ShipDealer", StringComparison.OrdinalIgnoreCase))
                 {
-                    room!.SetCamera("Camera_Ship_Desk");
+                    LocationController.Instance.RequiredCurrentRoom.SetCamera("Camera_Ship_Desk");
                     PlacePlayer("Player_Ship");
                 }
             }
@@ -770,15 +769,15 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             }
             else
             {
-                uint room = LocationController.Instance.CurrentRoom;
-                equipment = room == RoomId("Equipment");
+                RoomId room = LocationController.Instance.CurrentRoom;
+                equipment = room == RoomNamed("Equipment");
             }
             if (equipment)
             {
                 RepairPending = false;
                 foreach (var entry in _entries)
                 {
-                    if (!entry.IsRoom && entry.Kind == HotspotBehavior.Repair)
+                    if (!entry.IsRoom && entry.Behavior == HotspotBehavior.Repair)
                     {
                         LowerEntry(entry);
                         break;
@@ -812,7 +811,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message != ControlNotification.Clicked || WindowManager.NeuroNetDialogOpen)
         {
@@ -835,22 +834,22 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             }
             if (!entry.IsRoom)
             {
-                int dealer = 0;
-                if (entry.Kind == HotspotBehavior.StartDealer)
+                CharacterVendor dealer = CharacterVendor.None;
+                if (entry.Behavior == HotspotBehavior.StartDealer)
                 {
-                    dealer = CharacterObject.VendorTrader;
+                    dealer = CharacterVendor.Trader;
                 }
-                else if (entry.Kind == HotspotBehavior.StartShipDealer)
+                else if (entry.Behavior == HotspotBehavior.StartShipDealer)
                 {
-                    dealer = CharacterObject.VendorShipDealer;
+                    dealer = CharacterVendor.ShipDealer;
                 }
-                else if (entry.Kind == HotspotBehavior.StartEquipDealer)
+                else if (entry.Behavior == HotspotBehavior.StartEquipDealer)
                 {
-                    dealer = CharacterObject.VendorEquipmentDealer;
+                    dealer = CharacterVendor.EquipmentDealer;
                 }
-                if (dealer != 0)
+                if (dealer != CharacterVendor.None)
                 {
-                    CharacterObject? character = LocationController.Instance.GetCurrentRoom()!.FindCharacterByType(dealer);
+                    CharacterObject? character = LocationController.Instance.RequiredCurrentRoom.FindCharacterByType(dealer);
                     if (character != null)
                     {
                         character.OnHotspotClick();
@@ -864,9 +863,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return false;
     }
 
-    public void KeepModel(string? entryName, string? model)
+    public void KeepModel(string entryName, string model)
     {
-        ButtonModels[entryName!] = model!;
+        ButtonModels[entryName] = model;
     }
 
     public void BuildEntries()
@@ -881,10 +880,10 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             FreeButtonControls.Enqueue(name);
         }
 
-        RoomData roomData = LocationController.Instance.GetCurrentRoom()!.RoomData!;
+        RoomData roomData = LocationController.Instance.RequiredCurrentRoom.RoomData;
         for (int hotspotIndex = 0; hotspotIndex < roomData.Hotspots.Count(); hotspotIndex++)
         {
-            RoomButtonInfo hotspot = roomData.Hotspots[hotspotIndex]!;
+            RoomButtonInfo hotspot = roomData.Hotspots[hotspotIndex];
             if (hotspot.VirtualRoom != null && string.CompareOrdinal(VirtualRoom, hotspot.VirtualRoom) != 0)
             {
                 if (!string.Equals(hotspot.VirtualRoom, "Deck", StringComparison.OrdinalIgnoreCase) && !string.Equals(hotspot.VirtualRoom, "Planetscape", StringComparison.OrdinalIgnoreCase))
@@ -898,8 +897,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             }
             if (hotspot.Behavior == HotspotBehavior.NewsVendor)
             {
-                uint @base = LocationController.Instance.GetCurrentRoom()!.Base;
-                if (LocationController.Instance.GetNews(@base)!.Count() == 0)
+                BaseId @base = LocationController.Instance.RequiredCurrentRoom.Base;
+                if (LocationController.Instance.RequireBaseState(@base).News.Count() == 0)
                 {
                     continue;
                 }
@@ -908,15 +907,15 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             NavBarEntry? entry;
             if (hotspot.SetVirtualRoom != null && hotspot.RoomSwitch != null)
             {
-                entry = AddEntry((int)RoomId(hotspot.RoomSwitch), true, hotspot.SetVirtualRoom, hotspot.Name);
+                entry = AddEntry(HotspotBehavior.None, RoomNamed(hotspot.RoomSwitch), true, hotspot.SetVirtualRoom, hotspot.Name);
             }
             else if (hotspot.RoomSwitch != null)
             {
-                entry = AddEntry((int)RoomId(hotspot.RoomSwitch), true, hotspot.RoomSwitch, hotspot.Name);
+                entry = AddEntry(HotspotBehavior.None, RoomNamed(hotspot.RoomSwitch), true, hotspot.RoomSwitch, hotspot.Name);
             }
             else
             {
-                entry = AddEntry(hotspot.Behavior, false, hotspot.Name, hotspot.Name);
+                entry = AddEntry(hotspot.Behavior, RoomId.None, false, hotspot.Name, hotspot.Name);
             }
             if (entry != null)
             {
@@ -934,9 +933,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             if (VirtualRoom.Length == 0 || string.CompareOrdinal(VirtualRoom, "Deck") == 0
                 || string.CompareOrdinal(VirtualRoom, "Planetscape") == 0)
             {
-                if (Player.GetShipArchetype() != 0)
+                if (Player.GetShipArchetype() != ArchetypeId.None)
                 {
-                    AddEntry(HotspotBehavior.Launch, false, "IDS_HOTSPOT_LAUNCH", "IDS_HOTSPOT_LAUNCH");
+                    AddEntry(HotspotBehavior.Launch, RoomId.None, false, "IDS_HOTSPOT_LAUNCH", "IDS_HOTSPOT_LAUNCH");
                 }
             }
         }
@@ -949,7 +948,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 if (window != null)
                 {
                     window.SetModel(DefaultButtonModel, null);
-                    window.SetToolTip(0);
+                    window.SetToolTip(StringId.None);
                     window.Hide();
                     window.Active = false;
                 }
@@ -958,7 +957,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
     }
 
-    internal NavBarEntry? AddEntry(int kind, bool roomButton, string? entryName, string? hotspot)
+    internal NavBarEntry? AddEntry(HotspotBehavior behavior, RoomId location, bool roomButton, string? entryName, string? hotspot)
     {
         if (string.CompareOrdinal(entryName, "Cityscape") == 0 || string.CompareOrdinal(entryName, "Deck") == 0
             || string.CompareOrdinal(entryName, "Planetscape") == 0 || string.CompareOrdinal(entryName, "IDS_HOTSPOT_DECK") == 0
@@ -973,9 +972,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return null;
         }
 
-        if (kind == -1)
+        if (behavior == HotspotBehavior.None && location == RoomId.None)
         {
-            kind = (int)RoomId(entryName);
+            location = RoomNamed(entryName);
         }
         WindowControl? button = FindChild(window);
         if (button == null)
@@ -983,26 +982,25 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return null;
         }
 
-        NavBarEntry entry = new();
+        NavBarEntry entry = new() { Button = button };
         _entries.Insert(0, entry);
         entry.HotspotName = hotspot;
-        entry.Name = entryName!;
-        entry.Kind = kind;
-        entry.Button = button;
+        entry.Name = entryName;
+        entry.Behavior = behavior;
+        entry.Location = location;
         entry.IsRoom = roomButton;
 
-        uint toolTipId = 0;
-        if (!NameValue.Find(s_hotspotNames, entry.HotspotName, ref toolTipId, (uint)s_hotspotNames.Length))
+        StringId toolTipId = StringId.None;
+        if (!NameValue<StringId>.Find(s_hotspotNames, entry.HotspotName, ref toolTipId))
         {
             GameLog.Warning($"unknown HotspotName = '{entry.HotspotName}'");
         }
         button.Show();
-        button.SetToolTip((int)toolTipId);
-        if (toolTipId == IdsHotspotShipDealer && kind == HotspotBehavior.StartEquipDealer)
+        button.SetToolTip(toolTipId);
+        if (toolTipId == IdsHotspotShipDealer && behavior == HotspotBehavior.StartEquipDealer)
         {
-            button.SetToolTip((int)IdsHotspotEquipmentDealer);
+            button.SetToolTip(IdsHotspotEquipmentDealer);
         }
-        button.UserValue = (int)toolTipId;
         if (!roomButton)
         {
             button.SetRotate(true);
@@ -1020,17 +1018,16 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return entry;
     }
 
-    internal void SelectEntry(NavBarEntry? entry)
+    internal void SelectEntry(NavBarEntry entry)
     {
-        if (entry!.Target!.RoomSwitch != null && string.CompareOrdinal(VirtualRoom, entry.Target.RoomSwitch) == 0)
+        if (entry.RequiredTarget.RoomSwitch != null && string.CompareOrdinal(VirtualRoom, entry.RequiredTarget.RoomSwitch) == 0)
         {
             return;
         }
 
-        WindowControl button = entry.Button!;
-        if ((button.UserValue & ButtonTargetShown) != 0)
+        if (entry.TargetShown)
         {
-            button.UserValue &= 0xFFFF;
+            entry.TargetShown = false;
             if (entry.Target == null || entry.Target.RoomSwitch == null)
             {
                 VirtualRoom = "";
@@ -1045,12 +1042,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         }
         else
         {
-            button.UserValue |= ButtonTargetShown;
+            entry.TargetShown = true;
             _chosen = entry;
             ScreenFade.Fade(1.0f, (float)(1.0 / ScreenFade.Duration));
             FadingOut = true;
             FadeElapsed = 0.0f;
-            LocationController.Instance.GetCurrentRoom()!.StopCamera();
+            LocationController.Instance.RequiredCurrentRoom.StopCamera();
             Mouse.SetEnabled(false);
             CloseVendors();
         }
@@ -1058,8 +1055,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
 
     public void PlaceCamera()
     {
-        NavBarEntry entry = _chosen!;
-        RoomObject room = LocationController.Instance.GetCurrentRoom()!;
+        NavBarEntry entry = Chosen;
+        RoomObject room = LocationController.Instance.RequiredCurrentRoom;
         if (entry.Target == null || entry.Target.RoomSwitch == null)
         {
             room.SetCamera("Camera_0");
@@ -1089,7 +1086,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         FadeElapsed = 0.0f;
     }
 
-    internal void LowerEntry(NavBarEntry? entry)
+    internal void LowerEntry(NavBarEntry entry)
     {
         if (((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive())
         {
@@ -1097,10 +1094,10 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return;
         }
         NeuroNet.CloseWindow();
-        InterfaceSound.PlayOrRestart(InterfaceSound.MotionSwish);
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.MotionSwish);
 
         Vector lowered;
-        switch (entry!.Kind)
+        switch (entry.Behavior)
         {
             case HotspotBehavior.Repair:
                 lowered = s_repairLowered;
@@ -1119,12 +1116,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 return;
         }
         entry.Lowered = true;
-        entry.Offset = entry.Button!.Offset;
+        entry.Offset = entry.Button.Offset;
         ((IButtonMover)this).Begin(AnimationTime);
         ((IButtonMover)this).Add(entry.Button, entry.Offset, lowered);
     }
 
-    internal void OpenPanel(NavBarEntry? entry)
+    internal void OpenPanel(NavBarEntry entry)
     {
         if (((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive())
         {
@@ -1132,16 +1129,16 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return;
         }
         _panelEntry = entry;
-        InterfaceSound.PlayOrRestart(InterfaceSound.MotionSwish);
-        ShowBackground(entry!.Kind, 1.0f);
-        float scale = PanelScale(entry.Kind);
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.MotionSwish);
+        ShowBackground(entry.Behavior, 1.0f);
+        float scale = PanelScale(entry.Behavior);
         ((IButtonScaler)this).Begin(AnimationTime);
         ((IButtonScaler)this).Add(PanelBackground, 1.0f, scale);
     }
 
-    public float PanelScale(int kind)
+    public float PanelScale(HotspotBehavior behavior)
     {
-        switch (kind)
+        switch (behavior)
         {
             case HotspotBehavior.NewsVendor:
             case HotspotBehavior.MissionVendor:
@@ -1153,9 +1150,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return 1.0f;
     }
 
-    public void ShowBackground(int kind, float scale)
+    public void ShowBackground(HotspotBehavior behavior, float scale)
     {
-        switch (kind)
+        switch (behavior)
         {
             case HotspotBehavior.Repair:
                 CreateBackground(scale, "Interface\\NeuroNet\\Inventory\\repair_bakgrnd.cmp", new Vector(0.0f, 0.0f, -1.1f));
@@ -1177,7 +1174,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         if (_panelEntry != null)
         {
             Vector lowered;
-            switch (_panelEntry.Kind)
+            switch (_panelEntry.Behavior)
             {
                 case HotspotBehavior.Repair:
                     lowered = s_repairLowered;
@@ -1198,7 +1195,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             _panelEntry.Lowered = false;
             ((IButtonMover)this).Add(_panelEntry.Button, lowered, _panelEntry.Offset);
             _panelEntry.Disabled = false;
-            _panelEntry.Button!.Active = true;
+            _panelEntry.Button.Active = true;
             return;
         }
 
@@ -1208,7 +1205,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             {
                 continue;
             }
-            switch (entry.Kind)
+            switch (entry.Behavior)
             {
                 case HotspotBehavior.NewsVendor:
                 case HotspotBehavior.MissionVendor:
@@ -1217,7 +1214,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                     RoomObject? room = LocationController.GetRoom();
                     if (room != null)
                     {
-                        room.ActivateButtons(3, (uint)entry.Kind);
+                        room.ActivateButtons(entry.Behavior);
                     }
                     break;
                 }
@@ -1227,12 +1224,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                     if (window != null)
                     {
                         Vector position = new(0.0f, 0.0f, -1.1f);
-                        window.AsControl()!.ShowAt(position);
+                        ((WindowControl)window).ShowAt(position);
                     }
                     break;
                 }
                 case HotspotBehavior.StartShipDealer:
-                    SetBaseVisited(VisitFlags.Ships);
+                    SetBaseVisited(VisitState.Ships);
                     WindowManager.CreateWindow("NN_ShipTrader", "NN_ShipTrader", null, null);
                     SwapDealerEntries(true);
                     break;
@@ -1245,7 +1242,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     {
         if (_panelEntry != null)
         {
-            if (_panelEntry.Kind == HotspotBehavior.StartShipDealer)
+            if (_panelEntry.Behavior == HotspotBehavior.StartShipDealer)
             {
                 SwapDealerEntries(false);
             }
@@ -1259,27 +1256,26 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             if (!entry.IsRoom && entry.Lowered)
             {
-                float scale = PanelScale(entry.Kind);
-                ShowBackground(entry.Kind, scale);
+                float scale = PanelScale(entry.Behavior);
+                ShowBackground(entry.Behavior, scale);
                 ((IButtonScaler)this).Begin(AnimationTime);
                 ((IButtonScaler)this).Add(PanelBackground, scale, 1.0f);
                 entry.Disabled = true;
-                entry.Button!.Active = false;
+                entry.Button.Active = false;
                 return;
             }
         }
     }
 
-    internal void OpenEntry(NavBarEntry? entry)
+    internal void OpenEntry(NavBarEntry entry)
     {
         RepairPending = false;
-        RoomObject? room = LocationController.GetRoom();
-        if (entry!.Target != null && entry.Target.Behavior == HotspotBehavior.VirtualRoom)
+        if (entry.Target != null && entry.Target.Behavior == HotspotBehavior.VirtualRoom)
         {
             SelectEntry(entry);
             return;
         }
-        if (entry.Location != 0 && entry.Location == LocationController.Instance.CurrentRoom)
+        if (entry.Location != RoomId.None && entry.Location == LocationController.Instance.CurrentRoom)
         {
             if (VirtualRoom.Length == 0)
             {
@@ -1289,7 +1285,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             SelectEntry(entry);
             return;
         }
-        if (entry.IsRoom && entry.Location != 0 && entry.Target != null)
+        if (entry.IsRoom && entry.Location != RoomId.None && entry.Target != null)
         {
             VirtualRoom = "";
             if (entry.Target.SetVirtualRoom != null)
@@ -1298,12 +1294,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 DeskPending = true;
                 DeskRoom = LocationController.Instance.CurrentRoom;
             }
-            room!.ActivateButtons(3, entry.Location);
+            LocationController.Instance.RequiredCurrentRoom.ActivateButtons(entry.Location);
             CloseVendors();
             return;
         }
 
-        switch (entry.Kind)
+        switch (entry.Behavior)
         {
             case HotspotBehavior.Repair:
             {
@@ -1315,8 +1311,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 }
 
                 NeuroNet.CloseWindow();
-                uint equipment = RoomId("Equipment");
-                if (VirtualRoom.Length == 0 && equipment != 0)
+                RoomId equipment = RoomNamed("Equipment");
+                if (VirtualRoom.Length == 0 && equipment != RoomId.None)
                 {
                     if (LocationController.Instance.CurrentRoom == equipment)
                     {
@@ -1338,8 +1334,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                     }
                     foreach (var other in _entries)
                     {
-                        if (other.IsRoom && other.Target!.SetVirtualRoom != null
-                            && string.CompareOrdinal("Equipment", other.Target.SetVirtualRoom) == 0)
+                        if (other.IsRoom && other.RequiredTarget.SetVirtualRoom != null
+                            && string.CompareOrdinal("Equipment", other.RequiredTarget.SetVirtualRoom) == 0)
                         {
                             ButtonWaitTime = TabWaitTime;
                             OpenEntry(other);
@@ -1356,8 +1352,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 }
                 foreach (var other in _entries)
                 {
-                    if (other.IsRoom && other.Target!.RoomSwitch != null
-                        && string.CompareOrdinal("Equipment", other.Target.RoomSwitch) == 0)
+                    if (other.IsRoom && other.RequiredTarget.RoomSwitch != null
+                        && string.CompareOrdinal("Equipment", other.RequiredTarget.RoomSwitch) == 0)
                     {
                         SelectEntry(other);
                         RepairPending = true;
@@ -1370,8 +1366,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 }
                 foreach (var other in _entries)
                 {
-                    if (other.IsRoom && other.Target!.SetVirtualRoom != null
-                        && string.CompareOrdinal("Equipment", other.Target.SetVirtualRoom) == 0)
+                    if (other.IsRoom && other.RequiredTarget.SetVirtualRoom != null
+                        && string.CompareOrdinal("Equipment", other.RequiredTarget.SetVirtualRoom) == 0)
                     {
                         ButtonWaitTime = TabWaitTime;
                         OpenEntry(other);
@@ -1383,7 +1379,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             }
             case HotspotBehavior.Launch:
             {
-                if (!CanLaunch() || Player.GetShipArchetype() == 0)
+                if (!CanLaunch() || Player.GetShipArchetype() == ArchetypeId.None)
                 {
                     return;
                 }
@@ -1400,8 +1396,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 return;
             }
             case HotspotBehavior.StartDealer:
-                SetBaseVisited(VisitFlags.Commodities);
-                NeuroNetInventory.OpenDealer(NeuroNetInventory.DealerCommodities, 0);
+                SetBaseVisited(VisitState.Commodities);
+                NeuroNetInventory.OpenDealer(DealerKind.Commodities, GoodId.None);
                 return;
             case HotspotBehavior.StartShipDealer:
                 if (!entry.Lowered)
@@ -1413,8 +1409,8 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 OpenPanel(entry);
                 return;
             case HotspotBehavior.StartEquipDealer:
-                SetBaseVisited(VisitFlags.Equipment);
-                NeuroNetInventory.OpenDealer(NeuroNetInventory.DealerEquipment, 0);
+                SetBaseVisited(VisitState.Equipment);
+                NeuroNetInventory.OpenDealer(DealerKind.Equipment, GoodId.None);
                 return;
             case HotspotBehavior.MissionVendor:
                 if (!entry.Lowered)
@@ -1447,16 +1443,23 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 {
                     KeyMap.SendEvent(UserCommand.InventoryClose, false);
                 }
-                room!.ActivateButtons(3, entry.Location);
+                if (entry.Behavior == HotspotBehavior.None)
+                {
+                    LocationController.Instance.RequiredCurrentRoom.ActivateButtons(entry.Location);
+                }
+                else
+                {
+                    LocationController.Instance.RequiredCurrentRoom.ActivateButtons(entry.Behavior);
+                }
                 return;
         }
     }
 
-    internal void MoveToEntry(NavBarEntry? from, NavBarEntry? destination)
+    internal void MoveToEntry(NavBarEntry? from, NavBarEntry destination)
     {
         Liberty.Client.Screens.ToolTip.HideWindow();
         _chosen = destination;
-        if (destination!.Target != null)
+        if (destination.Target != null)
         {
             string number = string.Create(CultureInfo.InvariantCulture, $"{destination.Target.StateRead},");
             for (int transitionIndex = 0; transitionIndex < 4 && from?.Target != null; transitionIndex++)
@@ -1469,7 +1472,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                 }
             }
 
-            RoomObject room = LocationController.Instance.GetCurrentRoom()!;
+            RoomObject room = LocationController.Instance.RequiredCurrentRoom;
             switch (destination.Target.Behavior)
             {
                 case HotspotBehavior.StartEquipDealer:
@@ -1556,7 +1559,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
                     break;
             }
         }
-        OpenEntry(_chosen);
+        OpenEntry(Chosen);
     }
 
     public void SwapDealerEntries(bool vendor)
@@ -1569,12 +1572,12 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             {
                 continue;
             }
-            if (entry.Kind == HotspotBehavior.FrontDesk)
+            if (entry.Behavior == HotspotBehavior.FrontDesk)
             {
                 frontDesk = entry;
             }
-            else if (entry.Kind == HotspotBehavior.StartDealer || entry.Kind == HotspotBehavior.StartShipDealer
-                || entry.Kind == HotspotBehavior.StartEquipDealer)
+            else if (entry.Behavior == HotspotBehavior.StartDealer || entry.Behavior == HotspotBehavior.StartShipDealer
+                || entry.Behavior == HotspotBehavior.StartEquipDealer)
             {
                 dealer = entry;
             }
@@ -1589,19 +1592,19 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             if (dealer.Lowered)
             {
                 dealer.Lowered = false;
-                dealer.Button!.SetModelOffset(dealer.Offset);
+                dealer.Button.SetModelOffset(dealer.Offset);
             }
             frontDesk.Disabled = false;
-            frontDesk.Button!.Active = true;
-            frontDesk.Button.SetModelOffset(dealer.Button!.Offset);
+            frontDesk.Button.Active = true;
+            frontDesk.Button.SetModelOffset(dealer.Button.Offset);
             dealer.Disabled = true;
             dealer.Button.Active = false;
         }
         else
         {
             dealer.Disabled = false;
-            dealer.Button!.Active = true;
-            dealer.Button.SetModelOffset(frontDesk.Button!.Offset);
+            dealer.Button.Active = true;
+            dealer.Button.SetModelOffset(frontDesk.Button.Offset);
             frontDesk.Disabled = true;
             frontDesk.Button.Active = false;
         }
@@ -1614,10 +1617,9 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
             return;
         }
         ScriptPlaying = true;
-        RoomObject? room = LocationController.Instance.GetCurrentRoom();
-        ScriptSequence sequence = ScriptSequenceController.Instance.Create(room, false)!;
+        ScriptSequence sequence = ScriptSequenceController.Instance.Create(LocationController.Instance.RequiredCurrentRoom, false);
         sequence.AddScript(script);
-        sequence.SetBindingMethod(0);
+        sequence.SetBindingMethod(ScriptBinding.None);
         sequence.UseLetterbox(letterbox);
         sequence.FadeOut = fadeOut;
         sequence.SetPlaceEntities(true);
@@ -1648,7 +1650,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         return false;
     }
 
-    public bool OpenDealerEntry(CharacterObject? character, int kind)
+    public bool OpenDealerEntry(CharacterObject? character, CharacterVendor kind)
     {
         if (DealerClickPending)
         {
@@ -1658,15 +1660,15 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             return true;
         }
-        if (kind == CharacterObject.VendorEquipmentDealer && OpenDealer("Equipment", character))
+        if (kind == CharacterVendor.EquipmentDealer && OpenDealer("Equipment", character))
         {
             return true;
         }
-        if (kind == CharacterObject.VendorTrader && OpenDealer("Trader", character))
+        if (kind == CharacterVendor.Trader && OpenDealer("Trader", character))
         {
             return true;
         }
-        if (kind == CharacterObject.VendorShipDealer && OpenDealer("ShipDealer", character))
+        if (kind == CharacterVendor.ShipDealer && OpenDealer("ShipDealer", character))
         {
             return true;
         }
@@ -1679,7 +1681,7 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
         {
             if (!entry.IsRoom && entry.Lowered)
             {
-                switch (entry.Kind)
+                switch (entry.Behavior)
                 {
                     case HotspotBehavior.NewsVendor:
                     case HotspotBehavior.MissionVendor:
@@ -1696,13 +1698,14 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
     public void CreateBackground(float scale, string? file, in Vector position)
     {
         DestroyBackground();
-        PanelBackground = CreateStatic("ScaledBackground", file, position, null, new Vector(0.0f, 0.0f, 0.0f), false, false,
+        StaticControl background = CreateStatic("ScaledBackground", file, position, null, new Vector(0.0f, 0.0f, 0.0f), false, false,
             false, true, false, false, 0);
-        int instance = PanelBackground!.Object.GetInstance();
+        PanelBackground = background;
+        int instance = background.Object.GetInstance();
         Transform transform = Transform.Identity;
         transform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
         transform.Orientation.Scale(scale);
         EngineHost.Engine.SetTransform(instance, transform);
-        EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(instance, 0.0f);
     }
 }

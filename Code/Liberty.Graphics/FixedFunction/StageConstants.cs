@@ -6,6 +6,10 @@ namespace Liberty.Graphics.FixedFunction;
 [StructLayout(LayoutKind.Sequential)]
 internal struct StageConstants
 {
+    public const uint Texture2D = 1;
+
+    public const uint TextureCube = 2;
+
     public uint ColorOperation;
     public uint ColorArgument1;
     public uint ColorArgument2;

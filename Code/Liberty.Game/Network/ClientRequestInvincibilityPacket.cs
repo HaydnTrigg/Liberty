@@ -1,21 +1,23 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ClientRequestInvincibilityPacket : Packet
 {
-    public uint Ship = 0;
-    public byte Reason = 0;
+    public ObjectId Ship = ObjectId.None;
+    public InvincibilityReason Reason = InvincibilityReason.None;
     public bool Enable = false;
 
     public ClientRequestInvincibilityPacket()
     {
-        SetType(ClientPacketType.RequestInvincibility);
+        SetType(PacketType.RequestInvincibility);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
-            !WriteByte(Reason) ||
+            !WriteId(Ship) ||
+            !WriteByte((byte)Reason) ||
             !WriteBool(Enable))
         {
             return PacketResult.WriteFailed;
@@ -23,15 +25,17 @@ public class ClientRequestInvincibilityPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
-            !ReadByte(ref Reason) ||
+        byte reason = 0;
+        if (!ReadId(ref Ship) ||
+            !ReadByte(ref reason) ||
             !ReadBool(ref Enable))
         {
             return Cursor.Error;
         }
+        Reason = (InvincibilityReason)reason;
         return EndRead(ref read);
     }
 }

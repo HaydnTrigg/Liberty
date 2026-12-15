@@ -78,7 +78,7 @@ internal class ObjectAttacher
 		attachedObject.UnlinkContactPoints(true);
 
 		PhysicsEnvironment environment = attachedObject.GetEnvironment();
-		Core oldCore = attachedObject.GetCore();
+		Core? oldCore = attachedObject.GetCore();
 
 		FloatQuaternion worldFromObjectRotation = default;
 		FloatPoint positionWorld = default;
@@ -159,7 +159,7 @@ internal class ObjectAttacher
 		}
 	}
 
-	public static ResultCode RepositionObjectInParentSpace(RealObject parent, RealObject attachedObject,
+	public static ResultCode RepositionObjectInParentSpace(RealObject? parent, RealObject attachedObject,
 		in FloatQuaternion parentFromAttachedRotation,
 		in FloatPoint parentFromAttachedShift)
 	{

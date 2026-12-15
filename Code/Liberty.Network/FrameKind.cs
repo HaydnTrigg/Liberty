@@ -2,19 +2,21 @@ namespace Liberty.Network;
 
 internal enum FrameKind : byte
 {
-    Hello = 1,
+    None,
 
-    Welcome = 2,
+    Hello,
 
-    Reject = 3,
+    Welcome,
 
-    Batch = 4,
+    Reject,
 
-    Ping = 5,
+    Batch,
 
-    Pong = 6,
+    Ping,
 
-    KeepAlive = 7,
+    Pong,
 
-    Goodbye = 8,
+    KeepAlive,
+
+    Goodbye,
 }

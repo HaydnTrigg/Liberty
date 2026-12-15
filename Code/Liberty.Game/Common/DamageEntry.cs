@@ -4,12 +4,12 @@ public struct DamageEntry
 {
     public enum SubObjectFate
     {
-        Alive = 0,
-        Destroyed = 1,
-        Debris = 2,
-        Disappear = 3,
-        Loot = 4,
-        LootSilent = 5,
+        Alive,
+        Destroyed,
+        Debris,
+        Disappear,
+        Loot,
+        LootSilent,
     }
 
     public DamageEntry()

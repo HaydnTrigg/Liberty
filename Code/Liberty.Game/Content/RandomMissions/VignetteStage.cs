@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Content.Encounters;
@@ -83,7 +84,7 @@ public class VignetteStage
         return true;
     }
 
-    public virtual VignetteStage? Next()
+    public virtual VignetteStage Next()
     {
         if (DestroySolars)
         {
@@ -97,7 +98,7 @@ public class VignetteStage
         {
             return new VignetteFinalStage();
         }
-        return null;
+        throw new InvalidOperationException("No stage follows.");
     }
 
     public virtual bool Create(VignetteParameters parameters, CountedReference<EncounterDescription> description)
@@ -110,7 +111,7 @@ public class VignetteStage
     {
         spawner.Active = true;
 
-        uint faction = friendly ? parameters.OfferGroup : parameters.EnemyGroup;
+        ReputationGroupId faction = friendly ? parameters.OfferGroup : parameters.EnemyGroup;
 
         EncounterShipGroup group = new();
         spawner.Groups.Add(group);
@@ -122,18 +123,8 @@ public class VignetteStage
         group.Attitude = friendly ? 0.9f : -0.9f;
         group.System = SystemInfo.Get(parameters.System);
 
-        EncounterObjectFlags firstFlags = EncounterObjectFlags.None;
-        EncounterObjectFlags flags = EncounterObjectFlags.None;
-        if (wave.MustKill)
-        {
-            firstFlags = EncounterObjectFlags.Target;
-            flags = EncounterObjectFlags.Target;
-        }
-        if (wave.Target)
-        {
-            firstFlags = EncounterObjectFlags.Target;
-            flags = EncounterObjectFlags.None;
-        }
+        bool firstIsTarget = wave.MustKill || wave.Target;
+        bool othersAreTargets = wave.MustKill && !wave.Target;
 
         BonusLoot? bonus = null;
         if (!wave.CriticalLoot && GameRandom.Fraction() < BonusLoot.GetChance())
@@ -148,7 +139,7 @@ public class VignetteStage
             part.Loot.CanAiTractor = false;
             if (wave.CriticalLoot)
             {
-                VignetteCriticalLoot? critical = CriticalLoot.Find(faction, (uint)wave.CriticalLootGoal);
+                VignetteCriticalLoot? critical = CriticalLoot.Find(faction, wave.CriticalLootGoal);
                 if (critical == null)
                 {
                     return false;
@@ -160,11 +151,11 @@ public class VignetteStage
                 part.Loot.Count = 1;
                 loot = part;
             }
-            else
+            else if (bonus != null)
             {
                 part.Kind = EncounterPartKind.BonusLoot;
                 part.CriticalLoot = null;
-                part.Goal = 0;
+                part.Goal = LootGoal.None;
                 part.Loot.ArchetypeId = bonus.Archetype;
                 part.Loot.Count = (uint)(int)GameRandom.Range(bonus.MinCount, bonus.MaxCount);
                 loot = part;
@@ -176,8 +167,8 @@ public class VignetteStage
             part.RelativeOffset = default;
         }
 
-        int firstRole = wave.Target ? EncounterShipRole.Big : EncounterShipRole.Defensive;
-        return AddVignetteShips(group, faction, wave.Choice, firstFlags, flags, firstRole, EncounterShipRole.Defensive, loot, targetName,
+        EncounterShipRole firstRole = wave.Target ? EncounterShipRole.Big : EncounterShipRole.Defensive;
+        return AddVignetteShips(group, faction, wave.Choice, firstIsTarget, othersAreTargets, firstRole, EncounterShipRole.Defensive, loot, targetName,
             !friendly);
     }
 
@@ -209,7 +200,7 @@ public class VignetteStage
         return escort;
     }
 
-    internal static bool AddVignetteShips(EncounterShipGroup group, uint faction, VignetteShipChoice choice, EncounterObjectFlags firstFlags, EncounterObjectFlags flags, int firstRole, int role, EncounterObjectPart? loot, NpcReputationInfo? targetName, bool exactRank)
+    internal static bool AddVignetteShips(EncounterShipGroup group, ReputationGroupId faction, VignetteShipChoice choice, bool firstIsTarget, bool othersAreTargets, EncounterShipRole firstRole, EncounterShipRole role, EncounterObjectPart? loot, NpcReputationInfo? targetName, bool exactRank)
     {
         if (choice.Count == 0)
         {
@@ -271,7 +262,7 @@ public class VignetteStage
                 {
                     ship.Parts.Add(loot.Clone());
                 }
-                ship.Flags = firstFlags;
+                ship.IsTarget = firstIsTarget;
                 ship.Role = firstRole;
                 if (firstRole == EncounterShipRole.Big)
                 {
@@ -282,7 +273,7 @@ public class VignetteStage
             else
             {
                 ship.Parts.Clear();
-                ship.Flags = flags;
+                ship.IsTarget = othersAreTargets;
                 ship.Role = role;
                 ship.RandomName = true;
                 ship.Name = null;
@@ -296,25 +287,21 @@ public class VignetteStage
         return true;
     }
 
-    internal static void AddSolarGroups(VignetteParameters parameters, uint faction, float amount, SolarFormation formation, List<(KillableSolar? solar, float weight)> solars, bool killBig, bool killDefensive, List<EncounterSolarGroup> groups)
+    internal static void AddSolarGroups(VignetteParameters parameters, ReputationGroupId faction, float amount, SolarFormation formation, List<(KillableSolar solar, float weight)> solars, bool killBig, bool killDefensive, List<EncounterSolarGroup> groups)
     {
         int count = formation.GetCount();
         float total = 0.0f;
 
-        foreach ((KillableSolar? solar, float weight) in solars)
+        foreach ((KillableSolar solar, float weight) in solars)
         {
             float sum = 0.0f;
 
-            EncounterObjectFlags flags = EncounterObjectFlags.None;
-            if ((solar!.Kind == 0 && killBig) || (solar.Kind == 1 && killDefensive))
-            {
-                flags = EncounterObjectFlags.Target;
-            }
+            bool isTarget = (solar.Kind == SolarKind.Big && killBig) || (solar.Kind == SolarKind.Defensive && killDefensive);
 
             for (int entryIndex = 0; entryIndex < count; entryIndex++)
             {
-                SolarFormationEntry? entry = formation.GetEntry((uint)entryIndex);
-                if ((uint)solar.Kind == entry!.Kind && (sum == 0.0f || total < amount))
+                SolarFormationEntry entry = formation.Entries[entryIndex];
+                if (solar.Kind == entry.Kind && (sum == 0.0f || total < amount))
                 {
                     EncounterSolarGroup group = new();
 
@@ -345,7 +332,7 @@ public class VignetteStage
                     group.HasPilot = true;
                     group.Attitude = SolarAttitude;
                     group.System = parameters.System;
-                    group.Flags = flags;
+                    group.IsTarget = isTarget;
                     group.HitPoints = FloatToInt((solar.MaxHitPoints - solar.MinHitPoints) * level +
                         solar.MinHitPoints);
                     group.Kind = solar.Kind;
@@ -364,7 +351,7 @@ public class VignetteStage
         }
     }
 
-    internal static int CriticalLootGoal(bool bringBack, bool tractorIn, bool destroy)
+    internal static LootGoal CriticalLootGoal(bool bringBack, bool tractorIn, bool destroy)
     {
         if (bringBack)
         {
@@ -374,6 +361,6 @@ public class VignetteStage
         {
             return LootGoal.Tractor;
         }
-        return destroy ? LootGoal.Destroy : 0;
+        return destroy ? LootGoal.Destroy : LootGoal.None;
     }
 }

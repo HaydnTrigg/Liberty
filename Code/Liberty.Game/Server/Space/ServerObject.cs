@@ -1,13 +1,15 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
 
 public abstract class ServerObject : LinkedSpaceObject
 {
-    public abstract void CreateCommonObject(Archetype.Root? archetype);
+    public abstract void CreateCommonObject(Archetype.Root archetype);
 
-    public abstract void LinkCommonObject(uint id);
+    public abstract void LinkCommonObject(ObjectId id);
 
     public virtual bool IsApplyingDamage()
     {
@@ -29,9 +31,9 @@ public abstract class ServerObject : LinkedSpaceObject
         return MaxHitPointsLoss;
     }
 
-    public SimpleObject? CommonSimpleObject()
+    public SimpleObject CommonSimpleObject()
     {
-        return ObjectCast.To<SimpleObject>(Link.CommonObject);
+        return Link.CommonObject as SimpleObject ?? throw new InvalidOperationException("The server object is linked to no simple object.");
     }
 
     public StarSystem? GetSystem()
@@ -39,7 +41,9 @@ public abstract class ServerObject : LinkedSpaceObject
         return StarSystem;
     }
 
-    public global::System.Collections.Generic.List<uint> FlaggedFor = new();
+    public StarSystem RequiredSystem => StarSystem ?? throw new InvalidOperationException("The server object is in no star system.");
+
+    public global::System.Collections.Generic.List<ClientId> FlaggedFor = new();
     public double LastDamageTime;
     public StarSystem? StarSystem;
     public global::System.Collections.Generic.List<Invulnerability> Invulnerabilities = new();
@@ -64,14 +68,14 @@ public abstract class ServerObject : LinkedSpaceObject
 
     protected override void Destruct()
     {
-        Link.CommonObject.Release();
+        CommonSimpleObject().Release();
         base.Destruct();
     }
 
-    public virtual bool ObjectDestroyed(DestroyType type, uint killer)
+    public virtual bool ObjectDestroyed(DestroyType type, ObjectId killer)
     {
         CommonSimpleObject().SetHitPoints(0.0f);
-        StarSystem.ObjectDestroyed(this, type);
+        RequiredSystem.ObjectDestroyed(this, type);
         Kill();
         return true;
     }
@@ -80,7 +84,7 @@ public abstract class ServerObject : LinkedSpaceObject
     {
         Dead = true;
 
-        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == 0)
+        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
             CommonSimpleObject().Disconnect(StarSystem);
         }
@@ -96,16 +100,16 @@ public abstract class ServerObject : LinkedSpaceObject
         StarSystem = system;
         if (parameters != null)
         {
-            Link.CommonObject.RemakePhysical(parameters, 0.0f);
+            CommonSimpleObject().RemakePhysical(parameters, 0.0f);
         }
 
-        if (!GameMode.IsSinglePlayer() && CommonSimpleObject().GetOwnerPlayer() != 0)
+        if (!GameMode.IsSinglePlayer() && CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
         {
-            PhysicsSystem.BeginRemoteControl(CommonSimpleObject(), Link.CommonObject.GetPosition(), Link.CommonObject.GetVelocity(),
-                new Quaternion(Link.CommonObject.GetOrientation()));
+            PhysicsSystem.BeginRemoteControl(CommonSimpleObject(), CommonSimpleObject().GetPosition(), CommonSimpleObject().GetVelocity(),
+                new Quaternion(CommonSimpleObject().GetOrientation()));
         }
 
-        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == 0)
+        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
             CommonSimpleObject().Connect(system);
         }
@@ -113,10 +117,10 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public virtual void Disconnect(PhysicsSystem.CreateParameters? parameters)
     {
-        GameObject? @object = Link.CommonObject;
-        StarSystem.RemoveObject(ObjectCast.To<SimpleObject>(@object).GetId());
+        SimpleObject @object = CommonSimpleObject();
+        RequiredSystem.RemoveObject(@object.GetId());
 
-        if (!GameMode.IsSinglePlayer() && CommonSimpleObject().GetOwnerPlayer() != 0)
+        if (!GameMode.IsSinglePlayer() && CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
         {
             PhysicsSystem.EndRemoteControl(CommonSimpleObject());
         }
@@ -129,12 +133,12 @@ public abstract class ServerObject : LinkedSpaceObject
             parameters.CollisionState = PhysicsSystem.GetCollisionState(@object);
             PhysicsSystem.GetDamping(@object, ref parameters.LinearDamping, ref parameters.AngularDamping);
 
-            parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(@object)!;
+            parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(@object);
         }
 
         @object.UnmakePhysical();
 
-        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == 0)
+        if (!GameMode.IsSinglePlayer() || CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
             CommonSimpleObject().Disconnect(StarSystem);
         }
@@ -142,9 +146,9 @@ public abstract class ServerObject : LinkedSpaceObject
         StarSystem = null;
     }
 
-    public virtual void NotifyBehavior(int id)
+    public virtual void NotifyBehavior(ObjectId id)
     {
-        EquippedObject? equippedObject = ObjectCast.To<EquippedObject>(Link.CommonObject);
+        EquippedObject? equippedObject = Link.CommonObject as EquippedObject;
         if (equippedObject == null)
         {
             return;
@@ -153,15 +157,12 @@ public abstract class ServerObject : LinkedSpaceObject
         BehaviorManager? behavior = equippedObject.GetBehaviorInterface();
         if (behavior != null)
         {
-            ObjectGoneEvent data = new ObjectGoneEvent();
-            data.Gate = 0;
-            data.GateType = 0;
-            data.Ship = (uint)id;
+            ObjectGoneEvent gone = new ObjectGoneEvent();
+            gone.Gate = ObjectId.None;
+            gone.GateType = ObjectType.None;
+            gone.Ship = id;
 
-            BehaviorEvent message = new BehaviorEvent();
-            message.Type = BehaviorMessage.ObjectGone;
-            message.Data = data;
-            behavior.Receive(message);
+            behavior.Receive(gone);
         }
     }
 
@@ -172,7 +173,7 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public virtual void ProcessCollision(ObjectCollision collision)
     {
-        if (collision.Other.GetId() == 0 || collision.Other.CommonSimpleObject().GetOwnerPlayer() != 0)
+        if (collision.Other.GetId() == ObjectId.None || collision.Other.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
         {
             return;
         }
@@ -185,7 +186,7 @@ public abstract class ServerObject : LinkedSpaceObject
         collisionInfo.Target = collision.Other.GetId();
         collisionInfo.TargetSubObject = collision.OtherSubObject;
         collisionInfo.Damage = damage;
-        StarSystem.ObjectCollision(collisionInfo, collision.Other);
+        RequiredSystem.ObjectCollision(collisionInfo, collision.Other);
     }
 
     public virtual void ProcessDamageHit(in DamageHit hit, DamageList damage)
@@ -207,14 +208,14 @@ public abstract class ServerObject : LinkedSpaceObject
     public virtual void ProcessExplosionDamage(ExplosionDamageEvent explosion, DamageList damage)
     {
         Vector center = default;
-        float radius = Link.CommonObject.GetPhysicalRadius(ref center);
+        float radius = CommonSimpleObject().GetPhysicalRadius(ref center);
         int thirds = ExplosionThirds(explosion.Explosion, explosion.Position, center, radius);
         if (thirds == 0)
         {
             return;
         }
 
-        float resistance = Link.CommonObject.GetArchetype().ExplosionResistance;
+        float resistance = CommonSimpleObject().GetArchetype().ExplosionResistance;
         DamageHull(explosion.Explosion.HullDamage * resistance * (thirds / 3.0f), damage);
     }
 
@@ -272,8 +273,7 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public virtual void LimitDamage(DamageList damage, float relativeHealth)
     {
-        SimpleObject? simple = CommonSimpleObject();
-        if (simple != null && simple.GetRelativeHealth() < relativeHealth)
+        if (Link.CommonObject is SimpleObject simple && simple.GetRelativeHealth() < relativeHealth)
         {
             damage.AddDamageEntry(SubObjectIds.Root, simple.GetHitPoints(), DamageEntry.SubObjectFate.Alive);
         }
@@ -283,7 +283,7 @@ public abstract class ServerObject : LinkedSpaceObject
     {
         if (IsApplyingDamage())
         {
-            GameLog.Error($"ID(0x{GetId():X}) Arch({Link.CommonObject.GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
+            GameLog.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
         }
 
         SetApplyingDamage(true);
@@ -297,7 +297,7 @@ public abstract class ServerObject : LinkedSpaceObject
                     ApplyDamageEntry(entry);
                 }
             }
-            StarSystem.DamageApplied(this, damage);
+            RequiredSystem.DamageApplied(this, damage);
         }
 
         if (damage.IsDestroyed() && !IsDead() && !IgnoresDamage(damage))
@@ -382,22 +382,19 @@ public abstract class ServerObject : LinkedSpaceObject
         }
     }
 
-    public void SetFlag(uint client, int value)
+    public void SetFlag(ClientId client, bool flagged)
     {
-        if (value == 1)
-        {
-            if (!FlaggedFor.Contains(client))
-            {
-                FlaggedFor.Add(client);
-            }
-        }
-        else if (value == 0)
+        if (!flagged)
         {
             FlaggedFor.Remove(client);
         }
+        else if (!FlaggedFor.Contains(client))
+        {
+            FlaggedFor.Add(client);
+        }
     }
 
-    public bool HasFlag(uint client)
+    public bool HasFlag(ClientId client)
     {
         return FlaggedFor.Contains(client);
     }
@@ -447,7 +444,7 @@ public abstract class ServerObject : LinkedSpaceObject
     {
     }
 
-    public override void AddFollowFollower(SpaceObject? follower)
+    public override void AddFollowFollower(SpaceObject follower)
     {
     }
 
@@ -455,74 +452,74 @@ public abstract class ServerObject : LinkedSpaceObject
     {
     }
 
-    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client)
+    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
     {
     }
 
-    public override void JettisonCargo(ushort id, uint count, uint client)
+    public override void JettisonCargo(ushort id, uint count, ClientId client)
     {
     }
 
-    public override void TractorObjects(ushort tractor, List<SpaceObject> objects, int client)
+    public override void TractorObjects(ushort tractor, List<SpaceObject> objects, ClientId client)
     {
     }
 
-    public override int TractorSingle(ushort tractor, SpaceObject? @object, int client)
+    public override ObjectResult TractorSingle(ushort tractor, SpaceObject? @object, ClientId client)
     {
-        return NotSupported;
+        return ObjectResult.NotSupported;
     }
 
-    public override void SetGunTarget(ushort gun, SpaceObject? target, ushort subObject, int client)
-    {
-    }
-
-    public override void SetTarget(SpaceObject? target, ushort subObject, int client)
+    public override void SetGunTarget(ushort gun, SpaceObject? target, ushort subObject, ClientId client)
     {
     }
 
-    public override void ToggleItem(ushort id, bool active, int client)
+    public override void SetTarget(SpaceObject? target, ushort subObject, ClientId client)
     {
     }
 
-    public override void ToggleCruise(bool active, bool disrupted, int client)
+    public override void ToggleItem(ushort id, bool active, ClientId client)
     {
     }
 
-    public override void ToggleThrusters(bool active, int client)
+    public override void ToggleCruise(bool active, bool disrupted, ClientId client)
     {
     }
 
-    public override int UseItem(ushort id, uint count, int client)
-    {
-        return NotSupported;
-    }
-
-    public override void RequestEvent(uint type, uint target, uint parameter, bool noTimeout, IRequestCallback? callback)
+    public override void ToggleThrusters(bool active, ClientId client)
     {
     }
 
-    public override void RequestCancel(uint type, uint target, uint parameter)
+    public override ObjectResult UseItem(ushort id, uint count, ClientId client)
+    {
+        return ObjectResult.NotSupported;
+    }
+
+    public override void RequestEvent(ShipRequest type, ObjectId target, ObjectId nextRing, bool noTimeout, IRequestCallback? callback)
     {
     }
 
-    public override int GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant)
+    public override void RequestCancel(ShipRequest type, ObjectId target)
     {
-        return NotSupported;
+    }
+
+    public override ObjectResult GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant)
+    {
+        return ObjectResult.NotSupported;
     }
 
     public override void StopTradelane()
     {
     }
 
-    public override void RequestDockCancel(uint target)
+    public override void RequestDockCancel(DockCancelReason reason)
     {
     }
 
-    public override void ReportLaunchComplete(uint target)
+    public override void ReportLaunchComplete(ObjectId from)
     {
     }
 
-    public override void ReportJumpInComplete(uint message)
+    public override void ReportJumpInComplete(SystemId system)
     {
     }
 
@@ -550,11 +547,9 @@ public abstract class ServerObject : LinkedSpaceObject
         return 0;
     }
 
-    public static bool IsDamagingExplosion(Archetype.Explosion? explosion)
+    public static bool IsDamagingExplosion([NotNullWhen(true)] Archetype.Explosion? explosion)
     {
         return explosion != null && explosion.Radius > 0.0001 &&
             (explosion.Impulse > 0.0001 || explosion.HullDamage > 0.0001 || explosion.EnergyDamage > 0.0001);
     }
-
-    internal const int NotSupported = -3;
 }

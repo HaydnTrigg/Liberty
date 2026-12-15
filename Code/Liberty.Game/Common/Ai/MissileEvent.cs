@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common.Ai;
 
-public class MissileEvent
+public class MissileEvent : BehaviorEvent
 {
-    public uint Missile;
+    public ObjectId Missile;
 }

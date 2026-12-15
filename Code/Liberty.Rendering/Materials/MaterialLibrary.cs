@@ -13,21 +13,11 @@ namespace Liberty.Rendering.Materials;
 
 public class MaterialLibrary
 {
-    public const uint MapByName = 0;
-
-    public const uint MapByType = 1;
-
-    public const uint DetailTextureOption = 0;
-
-    public const uint AtmosphereOption = 1;
-
-    public const uint EmissiveTextureOption = 2;
-
-    public const uint HudAnimationOption = 4;
-
     public const uint InvalidLibrary = 0xFFFFFFFF;
 
     private const int TypeFileLength = 259;
+
+    private const int InitialOptionCount = (int)GlobalMaterialOption.HudAnimation + 1;
 
     private sealed class Entry(IMaterial? material)
     {
@@ -40,7 +30,7 @@ public class MaterialLibrary
         public List<uint> Materials = [];
     }
 
-    private readonly record struct MaterialMap(uint Type, MaterialPattern Pattern, string TypeName);
+    private readonly record struct MaterialMap(MaterialMapType Type, MaterialPattern Pattern, string TypeName);
 
     private readonly SortedDictionary<uint, Entry> _materials = [];
     private readonly SortedDictionary<uint, Library> _libraries = [];
@@ -51,7 +41,7 @@ public class MaterialLibrary
     public MaterialLibrary(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures)
     {
         Services = new MaterialServices(pipeline, textures, this);
-        for (int option = 0; option < 5; option++)
+        for (int option = 0; option < InitialOptionCount; option++)
         {
             _globalOptions.Add((false, 0xFFFFFFFF));
         }
@@ -69,12 +59,12 @@ public class MaterialLibrary
                 continue;
             }
             int first = line.IndexOf('=');
-            uint mapType = MapByType;
+            MaterialMapType mapType = MaterialMapType.Type;
             int patternStart = 0;
             if (first != last)
             {
                 string keyword = TrimEnd(SkipBlanks(line[..(first + 1)]), "=; \t");
-                mapType = string.Equals(keyword, "name", StringComparison.OrdinalIgnoreCase) ? MapByName : MapByType;
+                mapType = string.Equals(keyword, "name", StringComparison.OrdinalIgnoreCase) ? MaterialMapType.Name : MaterialMapType.Type;
                 patternStart = first + 1;
             }
             string pattern = TrimEnd(SkipBlanks(line[patternStart..(last + 1)]), "=; \t");
@@ -126,9 +116,9 @@ public class MaterialLibrary
         return material;
     }
 
-    public void AddMaterialMap(uint mapType, string pattern, string typeName)
+    public void AddMaterialMap(MaterialMapType mapType, string pattern, string typeName)
     {
-        Log.Notice($"Adding material map: {(mapType == MapByType ? "Type" : "Name")}:{pattern}:{typeName}");
+        Log.Notice($"Adding material map: {(mapType == MaterialMapType.Type ? "Type" : "Name")}:{pattern}:{typeName}");
         _materialMaps.Insert(0, new MaterialMap(mapType, new MaterialPattern(pattern), CutName(typeName)));
     }
 
@@ -136,7 +126,7 @@ public class MaterialLibrary
     {
         foreach (MaterialMap map in _materialMaps)
         {
-            bool matched = map.Type == MapByName ? map.Pattern.Match(materialName) : map.Type == MapByType && map.Pattern.Match(materialType);
+            bool matched = map.Type == MaterialMapType.Name ? map.Pattern.Match(materialName) : map.Type == MaterialMapType.Type && map.Pattern.Match(materialType);
             if (matched)
             {
                 return map.TypeName;
@@ -370,29 +360,29 @@ public class MaterialLibrary
         return _materials.TryGetValue(library.Materials[number], out Entry? found) ? found.Material : null;
     }
 
-    public void DefineGlobalOption(uint option, uint value)
+    public void DefineGlobalOption(GlobalMaterialOption option, uint value)
     {
-        while (_globalOptions.Count <= option)
+        while (_globalOptions.Count <= (uint)option)
         {
             _globalOptions.Add((false, 0xFFFFFFFF));
         }
         _globalOptions[(int)option] = (true, value);
     }
 
-    public void SetGlobalOption(uint option, uint value)
+    public void SetGlobalOption(GlobalMaterialOption option, uint value)
     {
-        if (option >= _globalOptions.Count)
+        if ((uint)option >= _globalOptions.Count)
         {
             return;
         }
         _globalOptions[(int)option] = (_globalOptions[(int)option].Defined, value);
     }
 
-    public bool GetGlobalOption(uint option, out uint value)
+    public bool GetGlobalOption(GlobalMaterialOption option, out uint value)
     {
-        value = option < _globalOptions.Count ? _globalOptions[(int)option].Value : 0;
-        return option < _globalOptions.Count;
+        value = (uint)option < _globalOptions.Count ? _globalOptions[(int)option].Value : 0;
+        return (uint)option < _globalOptions.Count;
     }
 
-    public bool IsGlobalOptionSet(uint option) => _globalOptions[(int)option].Value != 0;
+    public bool IsGlobalOptionSet(GlobalMaterialOption option) => _globalOptions[(int)option].Value != 0;
 }

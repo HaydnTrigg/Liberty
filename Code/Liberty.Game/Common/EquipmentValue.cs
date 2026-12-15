@@ -4,6 +4,7 @@ public class EquipmentValue
 {
     public float AsFloat;
     public int AsInt;
-    public uint AsUInt;
+    public ObjectId AsObjectId;
+    public MunitionKind AsMunitionKind;
     public bool AsBool;
 }

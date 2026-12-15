@@ -8,5 +8,5 @@ public class CharacterScript
 
     public int ReferenceCount;
 
-    public string Path;
+    public required string Path;
 }

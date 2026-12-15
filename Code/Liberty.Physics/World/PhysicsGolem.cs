@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Engine.Mathematics;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Simulation;
@@ -14,7 +15,7 @@ public sealed class PhysicsGolem
 		_controller = controller;
 	}
 
-	public static PhysicsGolem Create(PhysicsBody body, in PhysicsGolemParameters parameters, object? user)
+	public static PhysicsGolem Create(PhysicsBody body, in PhysicsGolemParameters parameters, IPhysicsGolemUser? user)
 	{
 		GolemControllerTemplate golemTemplate = new();
 		golemTemplate.ForceFactor = parameters.ForceFactor;
@@ -45,10 +46,10 @@ public sealed class PhysicsGolem
 
 	private sealed class Controller : GolemController
 	{
-		private readonly object? _user;
+		private readonly IPhysicsGolemUser? _user;
 		private readonly bool _remote;
 
-		public Controller(RealObject realObject, GolemControllerTemplate golemTemplate, object? user, bool remote) : base(realObject, golemTemplate)
+		public Controller(RealObject realObject, GolemControllerTemplate golemTemplate, IPhysicsGolemUser? user, bool remote) : base(realObject, golemTemplate)
 		{
 			_user = user;
 			_remote = remote;
@@ -63,7 +64,8 @@ public sealed class PhysicsGolem
 			}
 
 			Environment.GetControllerManager().EnsureCoreInSimulation(ControlledCore);
-			PhysicsCallbacks.RemotePredict(_user, simulationEvent.DeltaTime, out Vector position, out Vector velocity, out Quaternion orientation);
+			Debug.Assert(_user != null);
+			_user.Predict(simulationEvent.DeltaTime, out Vector position, out Vector velocity, out Quaternion orientation);
 
 			PhysicsMath.ToPhysics(ref TargetPositionWorldSpace, position);
 			FloatPoint physicsVelocity = default;

@@ -2,11 +2,11 @@ namespace Liberty.Client.Interface;
 
 public class UITextEdit : RichTextEditWindow
 {
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.TextParameters? textParameters = (UIPage.TextParameters?)argument;
+        UIPage.TextParameters? textParameters = (UIPage.TextParameters?)setup;
 
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
         ResetText("TextEdit");
         if (textParameters != null)
         {

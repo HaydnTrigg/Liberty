@@ -6,10 +6,10 @@ public class ServerGameflowUpdateNewsBroadcastPacket : Packet
 
     public ServerGameflowUpdateNewsBroadcastPacket()
     {
-        SetType(ServerPacketType.GameflowUpdateNewsBroadcast);
+        SetType(PacketType.GameflowUpdateNewsBroadcast);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -19,10 +19,10 @@ public class ServerGameflowUpdateNewsBroadcastPacket : Packet
         int sizeAt = Cursor.Position;
         if (!WriteUInt32(0) ||
             !WriteUInt32(News.Id) ||
-            !WriteUInt32(News.Base) ||
+            !WriteId(News.Base) ||
             !WriteBool(News.Breaking) ||
             !WriteBool(News.Autoselect) ||
-            !WriteInt32(News.Icon) ||
+            !WriteInt32((int)News.Icon) ||
             !WriteFormattedText(News.Category) ||
             !WriteFormattedText(News.Headline) ||
             !WriteFormattedText(News.Text) ||
@@ -35,7 +35,7 @@ public class ServerGameflowUpdateNewsBroadcastPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -48,11 +48,12 @@ public class ServerGameflowUpdateNewsBroadcastPacket : Packet
         uint end = Cursor.Size + size;
         byte breaking = 0;
         byte autoselect = 0;
+        int icon = 0;
         if (!ReadUInt32(ref News.Id) ||
-            !ReadUInt32(ref News.Base) ||
+            !ReadId(ref News.Base) ||
             !ReadByte(ref breaking) ||
             !ReadByte(ref autoselect) ||
-            !ReadInt32(ref News.Icon) ||
+            !ReadInt32(ref icon) ||
             !ReadFormattedText(News.Category) ||
             !ReadFormattedText(News.Headline) ||
             !ReadFormattedText(News.Text) ||
@@ -65,6 +66,7 @@ public class ServerGameflowUpdateNewsBroadcastPacket : Packet
         {
             return PacketResult.InvalidArgument;
         }
+        News.Icon = (NewsIcon)icon;
         News.Breaking = breaking == 1;
         News.Autoselect = autoselect == 1;
         return EndRead(ref read);

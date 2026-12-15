@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
@@ -6,43 +7,43 @@ public class CollisionGroupInstance
 {
     public ushort GetId()
     {
-        return Group!.Id;
+        return Group.Id;
     }
 
     public bool IsDead()
     {
-        return State == StateDead || State == StateDestroyed;
+        return State == CollisionGroupStatus.Dead || State == CollisionGroupStatus.Destroyed;
     }
 
     public bool IsDestroyed()
     {
-        return State == StateDestroyed;
+        return State == CollisionGroupStatus.Destroyed;
     }
 
-    public EquippedObject? Owner;
-    public Archetype.CollisionGroup? Group;
+    public EquippedObject Owner;
+    public Archetype.CollisionGroup Group;
     public int RootIndex;
     public float HitPoints;
-    public int State;
+    public CollisionGroupStatus State;
     public DamageEntry.SubObjectFate Fate;
     public GameObject? DebrisObject;
     public bool SphereCached;
     public float SphereRadius;
     public Vector SphereCenter;
 
-    public CollisionGroupInstance(Archetype.CollisionGroup group, EquippedObject? owner)
+    public CollisionGroupInstance(Archetype.CollisionGroup group, EquippedObject owner)
     {
         Owner = owner;
         Group = group;
         RootIndex = -1;
         HitPoints = 0.0f;
-        State = StateAlive;
+        State = CollisionGroupStatus.Alive;
         Fate = DamageEntry.SubObjectFate.Alive;
         DebrisObject = null;
         SphereCached = false;
         SphereRadius = 0.0f;
         SphereCenter = new Vector(0.0f, 0.0f, 0.0f);
-        RootIndex = Hierarchy.FindChild(Owner!.GetIndex(), Group.Part.GetString());
+        RootIndex = Hierarchy.FindChild(Owner.GetIndex(), Group.Part.GetString());
         HitPoints = (float)Group.HitPoints;
         LoadDamageObjects();
     }
@@ -60,7 +61,7 @@ public class CollisionGroupInstance
 
     public float GetMaxHitPoints()
     {
-        return (float)Group!.HitPoints;
+        return (float)Group.HitPoints;
     }
 
     public void SetHitPoints(float hitPoints)
@@ -69,7 +70,7 @@ public class CollisionGroupInstance
         HitPoints = hitPoints;
         if (hitPoints > 0.0f && hitPoints < previousHitPoints)
         {
-            Owner!.Notify(INotify.Event.CollisionGroupDamaged, this);
+            Owner.Notify(new CollisionGroupDamagedNotification(this));
         }
     }
 
@@ -80,23 +81,23 @@ public class CollisionGroupInstance
 
     public float GetRelativeHealth()
     {
-        return GetHitPoints() / Group!.HitPoints;
+        return GetHitPoints() / Group.HitPoints;
     }
 
     public void SetRelativeHealth(float health)
     {
-        HitPoints = Group!.HitPoints * health;
+        HitPoints = Group.HitPoints * health;
     }
 
     public void GetCollisionGroupState(ref CollisionGroupState state)
     {
-        state.Id = Group!.Id;
+        state.Id = Group.Id;
         state.Health = GetRelativeHealth();
     }
 
     public int GetRootIndex()
     {
-        if (State != StateDestroyed)
+        if (State != CollisionGroupStatus.Destroyed)
         {
             return RootIndex;
         }
@@ -105,7 +106,7 @@ public class CollisionGroupInstance
 
     public bool IsInstanceInGroup(int instance)
     {
-        if (State != StateDestroyed)
+        if (State != CollisionGroupStatus.Destroyed)
         {
             return Hierarchy.IsDescendant(RootIndex, instance);
         }
@@ -114,7 +115,7 @@ public class CollisionGroupInstance
 
     public int InstanceDepthInGroup(int instance)
     {
-        if (State != StateDestroyed)
+        if (State != CollisionGroupStatus.Destroyed)
         {
             return Hierarchy.GetDepth(RootIndex, instance);
         }
@@ -123,7 +124,7 @@ public class CollisionGroupInstance
 
     public void Kill(DamageEntry.SubObjectFate how)
     {
-        State = StateDead;
+        State = CollisionGroupStatus.Dead;
         Fate = how;
     }
 
@@ -137,11 +138,11 @@ public class CollisionGroupInstance
     public bool GetVelocity(ref Vector velocity)
     {
         velocity = new Vector(0.0f, 0.0f, 0.0f);
-        if (State == StateDestroyed || RootIndex == -1)
+        if (State == CollisionGroupStatus.Destroyed || RootIndex == -1)
         {
             return false;
         }
-        velocity = PhysicsSystem.GetVelocity((GameObject?)EngineHost.Engine.GetUserObject(RootIndex));
+        velocity = PhysicsSystem.GetVelocity(Hierarchy.RequireObject(RootIndex));
         return true;
     }
 
@@ -166,7 +167,7 @@ public class CollisionGroupInstance
     public void GetRadius(ref float radius)
     {
         radius = 0.0f;
-        if (State == StateDestroyed || RootIndex == -1)
+        if (State == CollisionGroupStatus.Destroyed || RootIndex == -1)
         {
             return;
         }
@@ -180,7 +181,7 @@ public class CollisionGroupInstance
 
     protected internal void Destroy()
     {
-        if (Group!.Separable && RootIndex != -1)
+        if (Group.Separable && RootIndex != -1)
         {
             AttachDamageObjects(Owner, Group.ParentDamageObjects);
 
@@ -202,7 +203,7 @@ public class CollisionGroupInstance
                 }
                 parameters.LinearDamping = 0.0f;
                 parameters.AngularDamping = new Vector(0.0f, 0.0f, 0.0f);
-                parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner!.Id);
+                parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner.Id);
 
                 DebrisObject = PhysicsSystem.DetachPart(RootIndex, parameters);
                 if (DebrisObject != null)
@@ -216,67 +217,72 @@ public class CollisionGroupInstance
                     {
                         PhysicsSystem.AddImpulseAtPoint(Owner, parentImpulse, point);
                     }
-                    Owner.Notify(INotify.Event.CollisionGroupDetached, this);
+                    Owner.Notify(new CollisionGroupDetachedNotification(this));
                 }
             }
             else if (Fate == DamageEntry.SubObjectFate.Disappear || Fate == DamageEntry.SubObjectFate.Loot || Fate == DamageEntry.SubObjectFate.LootSilent)
             {
-                Owner!.Notify(INotify.Event.CollisionGroupVanished, this);
+                Owner.Notify(new CollisionGroupVanishedNotification(this));
                 PhysicsSystem.DestroyPart(RootIndex);
             }
             RootIndex = -1;
         }
-        State = StateDestroyed;
+        State = CollisionGroupStatus.Destroyed;
     }
 
     public ref readonly CacheString Name()
     {
-        return ref Group!.Part;
+        return ref Group.Part;
     }
 
-    public uint GetCollisionGroupType()
+    public CollisionGroupType GetCollisionGroupType()
     {
-        return Group!.Type;
+        return Group.Type;
+    }
+
+    public bool IsEngine()
+    {
+        return Group.Type is >= CollisionGroupType.Engine and <= CollisionGroupType.BottomEngine;
     }
 
     public bool DestroysParent()
     {
-        return Group!.DestroyParent;
+        return Group.DestroyParent;
     }
 
     public bool IsRootHealthProxy()
     {
-        return Group!.RootHealthProxy;
+        return Group.RootHealthProxy;
     }
 
     public ref readonly IdString ExplosionTypeName()
     {
-        return ref Group!.SeparationExplosion;
+        return ref Group.SeparationExplosion;
     }
 
     public ref readonly IdString DebrisTypeName()
     {
-        return ref Group!.DebrisType;
+        return ref Group.DebrisType;
     }
 
     public Archetype.FuseIgnitionList FuseIgnitions()
     {
-        return Group!.Fuses;
+        return Group.Fuses;
     }
 
-    public uint LinkedEquipmentType()
+    public EquipType LinkedEquipmentType()
     {
-        return Group!.LinkedEquipmentType;
+        return Group.LinkedEquipmentType;
     }
 
     public float LinkedEquipmentDamage()
     {
-        return Group!.LinkedEquipmentDamage;
+        return Group.LinkedEquipmentDamage;
     }
 
     public float ExplosionResistance()
     {
-        return Group!.ExplosionResistance;
+        return Group.ExplosionResistance;
     }
 
     protected internal void GetBoundingSphere(ref float radius, ref Vector center)
@@ -285,7 +291,7 @@ public class CollisionGroupInstance
 
         float rootRadius;
         Vector rootCenter;
-        EngineHost.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out rootRadius, out rootCenter);
+        EngineHost.Engine.GetInstanceBoundingSphere(root, out rootRadius, out rootCenter, recurse: false);
         Transform rootTransform = EngineHost.Engine.GetTransform(root);
         rootCenter = rootTransform.RotateTranslate(rootCenter);
 
@@ -297,17 +303,17 @@ public class CollisionGroupInstance
         float maxZ = rootCenter.Z + rootRadius;
 
         List<Geometry.Sphere> spheres = [];
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); child != -1;
-            child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, -1); child != -1;
+            child = EngineHost.Engine.GetInstanceChildNext(root, child))
         {
-            if (Owner!.InstanceToSubObjectId(child) != Group!.Id)
+            if (Owner.InstanceToSubObjectId(child) != Group.Id)
             {
                 continue;
             }
 
             float childRadius = 0.0f;
             Vector childCenter;
-            EngineHost.Engine.GetInstanceBoundingSphere(child, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out childRadius, out childCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(child, out childRadius, out childCenter, recurse: false);
 
             Geometry.Sphere sphere = new();
             sphere.Center = EngineHost.Engine.GetTransform(child).RotateTranslate(childCenter);
@@ -341,14 +347,14 @@ public class CollisionGroupInstance
         center = rootTransform.InverseRotateTranslate(center);
     }
 
-    protected internal void AttachDamageObjects(GameObject? @object, Archetype.DamageObjectInfoList list)
+    protected internal void AttachDamageObjects(GameObject @object, Archetype.DamageObjectInfoList list)
     {
         foreach (var entry in list)
         {
             int parent = default;
             global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-            if (!Hierarchy.FindHardpointInParentSpace(@object!.GetIndex(), entry.Hardpoint.GetString(), ref parent, ref hardpoint) ||
-                Owner!.IsDamagedObjectAttached(entry.Hardpoint))
+            if (!Hierarchy.FindHardpointInParentSpace(@object.GetIndex(), entry.Hardpoint.GetString(), ref parent, ref hardpoint) ||
+                Owner.IsDamagedObjectAttached(entry.Hardpoint))
             {
                 continue;
             }
@@ -366,20 +372,20 @@ public class CollisionGroupInstance
                 archetype.ClientObject.Load();
             }
 
-            GameObject? damageObject = GameObject.Alloc(GameObject.Class.ObjectMask);
+            GameObject damageObject = GameObject.Alloc(GameObject.Class.Object);
             archetype.CreateInstance(damageObject);
-            damageObject!.Open(archetype);
+            damageObject.Open(archetype);
             if (EngineHost.Hardpoint.Connect(parent, global::Liberty.Engine.Scene.PartName.FromName(entry.Hardpoint.GetString()), damageObject.GetIndex(),
-                global::Liberty.Engine.Scene.PartName.FromName("DpConnect")) == 0)
+                global::Liberty.Engine.Scene.PartName.FromName("DpConnect")) == global::Liberty.Engine.Scene.HardpointConnectResult.Ok)
             {
-                EngineHost.Engine.UpdateInstance(damageObject.GetIndex(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+                EngineHost.Engine.UpdateInstance(damageObject.GetIndex(), 0.0f);
 
                 PhysicsSystem.CreateParameters parameters = new();
                 parameters.Unmovable = false;
                 parameters.Mass = archetype.Mass;
                 parameters.CollisionState = true;
                 parameters.System = Owner.System;
-                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(@object)!;
+                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(@object);
                 PhysicsSystem.MakePhysical(damageObject, parameters);
                 PhysicsSystem.Attach(@object, damageObject);
             }
@@ -389,27 +395,21 @@ public class CollisionGroupInstance
 
     protected internal void LoadDamageObjects()
     {
-        LoadDamageObjectArchetypes(Group!.ParentDamageObjects, true);
+        LoadDamageObjectArchetypes(Group.ParentDamageObjects, true);
         LoadDamageObjectArchetypes(Group.GroupDamageObjects, true);
     }
 
     protected internal void FreeDamageObjects()
     {
-        LoadDamageObjectArchetypes(Group!.ParentDamageObjects, false);
+        LoadDamageObjectArchetypes(Group.ParentDamageObjects, false);
         LoadDamageObjectArchetypes(Group.GroupDamageObjects, false);
     }
-
-    internal const int StateAlive = 1;
-
-    internal const int StateDead = 2;
-
-    internal const int StateDestroyed = 3;
 
     internal static void LoadDamageObjectArchetypes(Archetype.DamageObjectInfoList list, bool load)
     {
         foreach (var entry in list)
         {
-            Archetype.Root? archetype = Archetype.GetSimple(entry.ArchetypeNickname.GetId());
+            Archetype.Root? archetype = Archetype.GetSimple(new ArchetypeId(entry.ArchetypeNickname.GetId()));
             if (archetype == null)
             {
                 continue;

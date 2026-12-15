@@ -10,9 +10,9 @@ public interface IStateMachine
 
     void Delete();
 
-    void Process(StateMachineEvent? @event);
+    void Process(StateMachineEvent @event);
 
-    bool HandleEvent(StateMachineEvent? @event, int state);
+    bool HandleEvent(StateMachineEvent @event, int state);
 
     void HandleStateChange();
 
@@ -65,7 +65,7 @@ public interface IStateMachine
         }
     }
 
-    static void Process(IStateMachine self, StateMachineEvent? @event)
+    static void Process(IStateMachine self, StateMachineEvent @event)
     {
         if (!self.HandleEvent(@event, self.CurrentState))
         {
@@ -86,6 +86,4 @@ public interface IStateMachine
             self.HandleEvent(enterEvent, self.CurrentState);
         }
     }
-
-    public const uint TimeoutMessage = 2;
 }

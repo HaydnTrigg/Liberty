@@ -4,7 +4,7 @@ public class CounterMeasure : Projectile
 {
     public new static CounterMeasure? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.Countermeasure) == GameObject.Class.Countermeasure ? (CounterMeasure)@object : null;
+        return @object as CounterMeasure;
     }
 
     public new static CounterMeasure? Cast(ICommonObjectLink? @base)
@@ -12,18 +12,18 @@ public class CounterMeasure : Projectile
         return @base != null ? Cast(@base.CommonObject) : null;
     }
 
-    public Archetype.CounterMeasure? CountermeasureArchetype()
+    public Archetype.CounterMeasure CountermeasureArchetype()
     {
-        return (Archetype.CounterMeasure?)archetype;
+        return (Archetype.CounterMeasure)GetArchetype();
     }
 
     public CounterMeasure(GameObject.Class objectClass = GameObject.Class.Countermeasure) : base(objectClass)
     {
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void ExpireSafeTime()
@@ -38,7 +38,7 @@ public class CounterMeasure : Projectile
         parameters.Unmovable = false;
         parameters.Mass = CountermeasureArchetype().Mass;
         parameters.LinearDamping = CountermeasureArchetype().LinearDrag / CountermeasureArchetype().Mass;
-        parameters.System = GetObjectDatabase().GetSystem().GetId();
+        parameters.System = RequiredObjectDatabase.RequiredSystem.GetId();
         PhysicsSystem.MakePhysical(this, parameters);
         PhysicsSystem.AddToVelocity(this, velocity);
         PhysicsSystem.AddToLocalAngularVelocity(this, GetOrientation().Transpose() * angularVelocity);

@@ -4,10 +4,10 @@ namespace Liberty.Physics.Simulation;
 
 internal class FrictionManager
 {
-	public static ContactPoint GetAssociatedContactPoint(MinDistance minDistance)
+	public static ContactPoint? GetAssociatedContactPoint(MinDistance minDistance)
 	{
 		{
-			FrictionSynapse synapse;
+			FrictionSynapse? synapse;
 			RealObject firstObject = minDistance.GetSynapse(0).GetObject();
 			RealObject secondObject = minDistance.GetSynapse(1).GetObject();
 			for (synapse = firstObject.GetFirstFrictionSynapse(); synapse != null; synapse = synapse.GetNext())
@@ -25,7 +25,7 @@ internal class FrictionManager
 		return null;
 	}
 
-	public static ContactPoint GenerateContactPoint(MinDistance minDistance, ref bool wasGenerated)
+	public static ContactPoint? GenerateContactPoint(MinDistance minDistance, ref bool wasGenerated)
 	{
 		if (minDistance.Status != MinDistanceStatus.Exact)
 		{
@@ -33,7 +33,7 @@ internal class FrictionManager
 			return null;
 		}
 
-		ContactPoint existingContactPoint = GetAssociatedContactPoint(minDistance);
+		ContactPoint? existingContactPoint = GetAssociatedContactPoint(minDistance);
 		if (existingContactPoint != null)
 		{
 			wasGenerated = false;

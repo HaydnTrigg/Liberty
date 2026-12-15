@@ -18,6 +18,11 @@ public static class Mouse
     private const int DoubleClickDistance = 4;
 
     private const uint RawInputCommand = 0x10000003;
+    private const uint RawInputTypeMouse = 0;
+    private const ushort GenericDesktopUsagePage = 1;
+    private const ushort MouseUsage = 2;
+    private const int AbsoluteRange = 65535;
+    private const int NoClickPosition = -777;
     private const ushort MoveAbsolute = 0x01;
     private const ushort VirtualDesktop = 0x02;
     private const ushort WheelFlag = 0x0400;
@@ -25,30 +30,33 @@ public static class Mouse
     private static readonly Queue<MouseEvent> s_events = new();
     private static readonly List<(int Button, bool Pressed, uint Time)> s_pendingButtons = [];
     private static readonly uint[] s_pressTimes = new uint[ButtonCount];
+    private static readonly bool[] s_buttons = new bool[ButtonCount];
 
     private static GameWindow? s_window;
+
+    private static GameWindow Window => s_window ?? throw new InvalidOperationException("The mouse has no window yet.");
+
     private static bool s_hasMouse;
 
     private static bool s_mouseGiven;
     private static bool s_cursorHidden;
 
     private static bool s_fullscreen;
-    private static int s_screenWidth = 640;
-    private static int s_screenHeight = 480;
+    private static int s_screenWidth = GameWindow.DefaultWidth;
+    private static int s_screenHeight = GameWindow.DefaultHeight;
     private static int s_x;
     private static int s_y;
     private static int s_wheelPosition;
     private static float s_fractionX;
     private static float s_fractionY;
     private static float s_fractionWheel;
-    private static int s_buttons;
     private static int s_wheel;
     private static long s_pendingX;
     private static long s_pendingY;
     private static int s_pendingWheel;
     private static Point? s_lastAbsolute;
-    private static int s_lastClickX = -777;
-    private static int s_lastClickY = -777;
+    private static int s_lastClickX = NoClickPosition;
+    private static int s_lastClickY = NoClickPosition;
     private static uint s_doubleClickTime;
 
     public static float Speed { private get; set; } = 1.0f;
@@ -59,7 +67,7 @@ public static class Mouse
     {
         s_window = gameWindow;
         s_doubleClickTime = User32.GetDoubleClickTime();
-        RawInputDevice device = new() { UsagePage = 1, Usage = 2, Flags = 0, Target = gameWindow.Handle };
+        RawInputDevice device = new() { UsagePage = GenericDesktopUsagePage, Usage = MouseUsage, Flags = 0, Target = gameWindow.Handle };
         if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<RawInputDevice>()))
         {
             Log.Error("The mouse's raw input could not be registered");
@@ -93,7 +101,7 @@ public static class Mouse
         if (!s_hasMouse)
         {
             s_wheel = 0;
-            return new MouseState(s_x, s_y, 0, s_buttons);
+            return State();
         }
         if (s_window != null && User32.GetForegroundWindow() == s_window.Handle)
         {
@@ -105,11 +113,11 @@ public static class Mouse
         int startWheel = s_wheelPosition;
         foreach ((int button, bool pressed, uint time) in s_pendingButtons)
         {
-            if (pressed == ((s_buttons & (1 << button)) != 0))
+            if (pressed == s_buttons[button])
             {
                 continue;
             }
-            s_buttons = pressed ? s_buttons | (1 << button) : s_buttons & ~(1 << button);
+            s_buttons[button] = pressed;
             s_events.Enqueue(new MouseEvent(false, button, pressed, pressed && IsDoubleClick(button, time)));
         }
         s_pendingButtons.Clear();
@@ -138,12 +146,14 @@ public static class Mouse
         {
             s_events.Enqueue(new MouseEvent(false, WheelButton, towardsUser, false));
         }
-        return new MouseState(s_x, s_y, s_wheel, s_buttons);
+        return State();
     }
+
+    private static MouseState State() => new(s_x, s_y, s_wheel, s_buttons[0], s_buttons[1], s_buttons[2]);
 
     public static bool NextEvent(out MouseEvent mouseEvent) => s_events.TryDequeue(out mouseEvent);
 
-    public static void Inject(int countsX, int countsY, int buttonsDown, int buttonsUp, int notches)
+    public static void Inject(int countsX, int countsY, int notches)
     {
         if (!s_hasMouse)
         {
@@ -152,20 +162,13 @@ public static class Mouse
         s_pendingX += countsX;
         s_pendingY += countsY;
         s_pendingWheel += notches * RawUnitsPerNotch;
-        uint time = (uint)Environment.TickCount;
-        for (int button = 0; button < ButtonCount; button++)
+    }
+
+    public static void InjectButton(int button, bool pressed)
+    {
+        if (s_hasMouse)
         {
-            if ((buttonsDown & (1 << button)) != 0)
-            {
-                s_pendingButtons.Add((button, true, time));
-            }
-        }
-        for (int button = 0; button < ButtonCount; button++)
-        {
-            if ((buttonsUp & (1 << button)) != 0)
-            {
-                s_pendingButtons.Add((button, false, time));
-            }
+            s_pendingButtons.Add((button, pressed, (uint)Environment.TickCount));
         }
     }
 
@@ -195,7 +198,7 @@ public static class Mouse
         }
         uint size = (uint)Marshal.SizeOf<RawMouseInput>();
         if (User32.GetRawInputData(handle, RawInputCommand, out RawMouseInput input, ref size, (uint)Marshal.SizeOf<RawInputHeader>()) == unchecked((uint)-1) ||
-            input.Header.Type != 0 || !s_hasMouse)
+            input.Header.Type != RawInputTypeMouse || !s_hasMouse)
         {
             return;
         }
@@ -208,7 +211,7 @@ public static class Mouse
             int top = desktop ? User32.GetSystemMetrics(User32.MetricVirtualScreenTop) : 0;
             int width = User32.GetSystemMetrics(desktop ? User32.MetricVirtualScreenWidth : User32.MetricScreenWidth);
             int height = User32.GetSystemMetrics(desktop ? User32.MetricVirtualScreenHeight : User32.MetricScreenHeight);
-            Point point = new() { X = left + (int)((long)mouse.LastX * width / 65535), Y = top + (int)((long)mouse.LastY * height / 65535) };
+            Point point = new() { X = left + (int)((long)mouse.LastX * width / AbsoluteRange), Y = top + (int)((long)mouse.LastY * height / AbsoluteRange) };
             if (s_lastAbsolute is Point last)
             {
                 s_pendingX += point.X - last.X;
@@ -305,7 +308,7 @@ public static class Mouse
 
     private static (int X, int Y) WindowToGame(Point point)
     {
-        Rectangle area = s_window!.RenderRectangle;
+        Rectangle area = Window.RenderRectangle;
         if (area.Width <= 0 || area.Height <= 0)
         {
             return (point.X, point.Y);
@@ -316,7 +319,7 @@ public static class Mouse
 
     private static Point GameToWindow(int gameX, int gameY)
     {
-        Rectangle area = s_window!.RenderRectangle;
+        Rectangle area = Window.RenderRectangle;
         if (s_screenWidth <= 0 || s_screenHeight <= 0)
         {
             return new Point { X = gameX, Y = gameY };

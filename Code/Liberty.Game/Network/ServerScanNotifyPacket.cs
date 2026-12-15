@@ -4,6 +4,6 @@ public class ServerScanNotifyPacket : ValuePairPacket
 {
     public ServerScanNotifyPacket()
     {
-        SetType(ServerPacketType.ScanNotify);
+        SetType(PacketType.ScanNotify);
     }
 }

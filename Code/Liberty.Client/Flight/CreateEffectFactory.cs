@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
@@ -33,9 +34,9 @@ public abstract class CreateEffectFactory
     public static BasicEffectFactory Basic = new();
     public static CameraEffectFactory Camera = new();
 
-    public bool Setup(EffectInstance? instance, EffectArchetype? archetype)
+    public bool Setup(EffectInstance instance, EffectArchetype archetype)
     {
-        if (instance!.Effect != null)
+        if (instance.Effect != null)
         {
             if (!instance.Effect.StartEffect(archetype))
             {
@@ -45,7 +46,7 @@ public abstract class CreateEffectFactory
         }
         if (instance.Sound != null)
         {
-            instance.Sound.SetLoop(archetype!.Looping);
+            instance.Sound.SetLoop(archetype.Looping);
             if (archetype.SoundEffect == null || !instance.Sound.PlayFrom(archetype.SoundEffect, 0))
             {
                 instance.Sound.Release();
@@ -54,8 +55,8 @@ public abstract class CreateEffectFactory
         }
         if (instance.Light != null)
         {
-            instance.Light.SetType(EngineLight.Point, true);
-            instance.Light.SetColor((Rgb)archetype!.LightColor);
+            instance.Light.SetType(LightType.Point, true);
+            instance.Light.SetColor((Rgb)archetype.LightColor);
             instance.Light.SetFalloff(archetype.LightRadius);
             if (!instance.Light.Enable())
             {

@@ -1,35 +1,41 @@
+using System;
 using Liberty.Physics.Simulation;
 
 namespace Liberty.Physics.Collisions;
 
 internal class Synapse : HullListener
 {
-	public Synapse Next, Previous;
+	public Synapse? Next, Previous;
 
-	public RealObject LinkedObject;
+	public RealObject LinkedObject => _linkedObject ?? throw new InvalidOperationException("The synapse is not linked.");
+	private RealObject? _linkedObject;
 
-	public CompactEdge Edge;
+	public CompactEdge Edge
+	{
+		get => _edge ?? throw new InvalidOperationException("The synapse has no edge.");
+		set => _edge = value;
+	}
+	private CompactEdge? _edge;
 
-	protected internal MinDistanceBase OwnerMinDistance;
+	protected internal MinDistanceBase OwnerMinDistance { get; }
 
-	protected internal short Status;
+	protected internal SynapsePolygonStatus Status;
+
+	protected Synapse(MinDistanceBase ownerMinDistance) { OwnerMinDistance = ownerMinDistance; }
 
 	public override HullElementType GetHullElementType() { return HullElementType.Polygon; }
 
 	public RealObject GetObject() { return LinkedObject; }
 
-	public SynapsePolygonStatus GetStatus() { return (SynapsePolygonStatus)Status; }
+	public SynapsePolygonStatus GetStatus() { return Status; }
 
 	public CompactEdge GetEdge() { return Edge; }
 
 	public MinDistanceBase GetOwnerMinDistance() { return OwnerMinDistance; }
 
-	public void SetOwnerMinDistance(MinDistanceBase minDistance) { OwnerMinDistance = minDistance; }
-
-	public void InitializeSynapseReal(MinDistanceBase minDistance, RealObject objectToLink)
+	public void InitializeSynapseReal(RealObject objectToLink)
 	{
-		SetOwnerMinDistance(minDistance);
-		LinkedObject = objectToLink;
+		_linkedObject = objectToLink;
 	}
 
 	public CompactLedge GetLedge()

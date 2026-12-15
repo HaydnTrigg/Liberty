@@ -1,14 +1,17 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public static class CollisionPass
 {
     public static void Update()
     {
-        for (ClientGameObject? beam = ObjectDatabase.First((int)ObjectKind.Beam); beam != null; beam = beam.Next)
+        for (ClientGameObject? beam = ObjectDatabase.First(ObjectKind.Beam); beam != null; beam = beam.Next)
         {
-            if (Beam.Cast(beam).IsAlive() && !beam.IsVanished())
+            Beam common = (Beam)beam.RequiredCommonObject;
+            if (common.IsAlive() && !beam.IsVanished())
             {
-                PhysicsSystem.GenerateCollisions(Beam.Cast(beam));
+                PhysicsSystem.GenerateCollisions(common);
             }
         }
 
@@ -38,6 +41,7 @@ public static class CollisionPass
             collision.Position = @event.Position;
             collision.Normal = -@event.Normal;
             collision.Impulse = -@event.Impulse;
+            DockAssist.NoteCollision(first, second);
             first.Collide(collision, second, secondSubObject);
             collision.Normal = @event.Normal;
             collision.Impulse = @event.Impulse;
@@ -48,7 +52,8 @@ public static class CollisionPass
     internal static void FindObject(GameObject? partner, uint part, ref ClientGameObject? gameObject, ref ushort subObject)
     {
         subObject = SubObjectIds.None;
-        gameObject = ObjectDatabase.Find(Hierarchy.GetRoot(partner));
+        GameObject hit = partner ?? throw new InvalidOperationException("The collision has no partner object.");
+        gameObject = ObjectDatabase.Find(Hierarchy.GetRoot(hit));
         if (gameObject == null)
         {
             return;

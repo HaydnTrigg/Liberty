@@ -104,36 +104,31 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         return Find(archetype)?.AtDistance(lodFraction) is RenderLevel level && level.Component.GetCentroid(level.Archetype, out centroid);
     }
 
-    public Visibility RenderInstance(IRenderCamera camera, nint instance, float lodFraction, RenderFlags flags, Transform? modifier, IMaterial? material)
+    public Visibility RenderInstance(IRenderCamera camera, nint instance, float lodFraction, RenderOptions options, Transform? modifier, IMaterial? material)
     {
         if (lodFraction < 0.0f)
         {
             return Visibility.NotVisible;
         }
 
+        Transform? worldAdjust = modifier;
+        if (modifier is Transform adjust && options.LocalScale)
+        {
+            Transform instanceTransform = engine.GetTransform(instance);
+            adjust = new Transform(adjust.Orientation, adjust.Rotate(adjust.Translation));
+            worldAdjust = instanceTransform * adjust * instanceTransform.Inverse();
+        }
+        return Draw(camera, instance, lodFraction, options, modifier, worldAdjust, material);
+    }
+
+    private Visibility Draw(IRenderCamera camera, nint instance, float lodFraction, RenderOptions options, Transform? scaling, Transform? worldAdjust, IMaterial? material)
+    {
         Transform instanceTransform = engine.GetTransform(instance);
-        float maxScale = modifier is Transform scaled
+        float maxScale = scaling is Transform scaled
             ? Max(Max(scaled.Orientation.GetI().Magnitude(), scaled.Orientation.GetJ().Magnitude()), scaled.Orientation.GetK().Magnitude())
             : 1.0f;
 
-        Transform? worldAdjust = modifier;
-        if (modifier is Transform adjust && (flags & RenderFlags.DontRecurseTransform) == 0)
-        {
-            if ((flags & RenderFlags.TranslateFirst) != 0)
-            {
-                adjust = new Transform(adjust.Orientation, adjust.Rotate(adjust.Translation));
-                flags &= ~RenderFlags.TranslateFirst;
-            }
-            if ((flags & RenderFlags.TransformLocal) != 0)
-            {
-                adjust = instanceTransform * adjust * instanceTransform.Inverse();
-                flags &= ~RenderFlags.TransformLocal;
-            }
-            flags |= RenderFlags.DontRecurseTransform;
-            worldAdjust = adjust;
-        }
-
-        engine.GetBoundingSphere(instance, EngineFlags.DontRecurse, out float radius, out Vector center);
+        engine.GetBoundingSphere(instance, out float radius, out Vector center, recurse: false);
         if (radius < 0.001)
         {
             radius = 1.0f;
@@ -142,7 +137,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         Vector viewPosition = camera.InverseTransform * worldPosition;
         float depth = viewPosition.Z < 0.0f ? -viewPosition.Z : viewPosition.Z;
 
-        Visibility visibility = (flags & RenderFlags.DontCullFrustum) != 0
+        Visibility visibility = options.SkipCulling
             ? Visibility.FullyVisible
             : camera.ObjectVisibility(viewPosition, radius * maxScale);
 
@@ -150,21 +145,19 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
         {
             int levelCount = renderArchetype.Levels.Length;
             int lod = -1;
-            RenderFlags componentFlags = flags;
-            if ((flags & RenderFlags.SameLod) != 0)
+            if (options.Lod == LodMode.Current)
             {
                 if (renderArchetype.CurrentLod < levelCount)
                 {
                     lod = renderArchetype.CurrentLod;
                 }
             }
-            else if ((flags & RenderFlags.RelativeLod) != 0)
+            else if (options.Lod == LodMode.Relative)
             {
                 ViewPane pane = camera.Pane;
                 float halfWidth = (pane.Right - pane.Left + 1) / 2;
                 float horizontalProjectionConstant = camera.HorizontalProjectionConstant;
                 float zNear = camera.ZNear;
-                componentFlags &= ~RenderFlags.RelativeLod;
                 float zoomCorrectedDistance = halfWidth / (zNear * horizontalProjectionConstant) / maxScale * depth * lodFraction;
                 lod = renderArchetype.LevelAt(zoomCorrectedDistance);
             }
@@ -178,7 +171,7 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
                 RenderLevel level = renderArchetype.Levels[lod];
                 renderArchetype.CurrentLod = lod;
                 level.Component.SetInstanceArchetype(instance, level.Archetype);
-                level.Component.RenderInstance(camera, instance, componentFlags, worldAdjust, material);
+                level.Component.RenderInstance(camera, instance, options, worldAdjust, material);
             }
             else
             {
@@ -187,12 +180,12 @@ public sealed class RenderManager(IEngineServices engine, IReadOnlyList<IRenderC
             }
         }
 
-        if ((flags & RenderFlags.DontRenderChildren) == 0)
+        if (!options.SkipChildren)
         {
             nint child = -1;
-            while ((child = engine.GetChildNext(instance, EngineFlags.DontRecurse, child)) != -1)
+            while ((child = engine.GetChildNext(instance, child, recurse: false)) != -1)
             {
-                Visibility childVisibility = RenderInstance(camera, child, lodFraction, flags, worldAdjust, material);
+                Visibility childVisibility = Draw(camera, child, lodFraction, options, worldAdjust, worldAdjust, material);
                 if (visibility != childVisibility)
                 {
                     visibility = (Visibility)Math.Min(Math.Max((int)visibility, (int)childVisibility), (int)Visibility.PartiallyVisible);

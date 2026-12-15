@@ -6,7 +6,7 @@ public class WatchTriggerCondition : TriggerCondition
 
     public IdString WatchedState = new();
 
-    public WatchTriggerCondition(MissionBase? mission) : base(mission)
+    public WatchTriggerCondition(MissionBase mission) : base(mission)
     {
     }
 
@@ -16,19 +16,19 @@ public class WatchTriggerCondition : TriggerCondition
         WatchedState.Id = NicknameId.Create(ini.GetValueString(1));
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         if (!Mission.Triggers.TryGetValue(WatchedTrigger.Id, out MissionTrigger? trigger))
         {
             return false;
         }
 
-        int current = trigger.State;
+        MissionTriggerState current = trigger.State;
 
-        return (WatchedState.Id == TriggerCondition.s_activeStateId && current == MissionTrigger.Active) ||
-            (WatchedState.Id == TriggerCondition.s_inactiveStateId && current == MissionTrigger.Inactive) ||
-            (WatchedState.Id == TriggerCondition.s_completeStateId && current == MissionTrigger.Complete) ||
-            (WatchedState.Id == TriggerCondition.s_onStateId && current == MissionTrigger.Active) ||
-            (WatchedState.Id == TriggerCondition.s_offStateId && (current == MissionTrigger.Inactive || current == MissionTrigger.Complete));
+        return (WatchedState.Id == TriggerCondition.s_activeStateId && current == MissionTriggerState.Active) ||
+            (WatchedState.Id == TriggerCondition.s_inactiveStateId && current == MissionTriggerState.Inactive) ||
+            (WatchedState.Id == TriggerCondition.s_completeStateId && current == MissionTriggerState.Complete) ||
+            (WatchedState.Id == TriggerCondition.s_onStateId && current == MissionTriggerState.Active) ||
+            (WatchedState.Id == TriggerCondition.s_offStateId && (current == MissionTriggerState.Inactive || current == MissionTriggerState.Complete));
     }
 }

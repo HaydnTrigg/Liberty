@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class JumpIn : ObjectAction, PhysicsSystem.IController
@@ -8,7 +10,7 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
     {
         Ship.Set(@object);
         Done = false;
-        Ship? ship = Liberty.Game.Common.Ship.ShipOf(Ship.Get());
+        Ship ship = Jumping;
         Destination.Translation = position;
         Destination.Orientation = orientation;
         StartDistance = jumpDuration * ArrivalSpeed;
@@ -22,9 +24,9 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
 
     protected override void Destruct()
     {
-        if (Ship.Get() != null)
+        if (Ship.Get() is { } jumper)
         {
-            GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(Ship.Get());
+            GameObject? @object = Liberty.Game.Common.Ship.ObjectOf(jumper);
             if (@object != null)
             {
                 @object.EnableCollisions(true);
@@ -51,6 +53,10 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
     }
 
     public Watcher<SpaceObject> Ship = new();
+
+    private SpaceObject RequiredShip => Ship.Get() ?? throw new InvalidOperationException("The jumping ship is gone.");
+
+    private Liberty.Game.Common.Ship Jumping => (Liberty.Game.Common.Ship)RequiredShip.RequiredCommonObject;
     public float ElapsedTime;
     public float Duration;
     public float StartDistance;
@@ -67,7 +73,7 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
             return;
         }
 
-        Ship? ship = Liberty.Game.Common.Ship.ShipOf(Ship.Get());
+        Ship ship = Jumping;
         ElapsedTime += delta;
         if (ElapsedTime >= Duration)
         {
@@ -80,7 +86,7 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
                 Universe.StarSystem? system = database.GetSystem();
                 if (system != null)
                 {
-                    Ship.Get().ReportJumpInComplete(system.GetId());
+                    RequiredShip.ReportJumpInComplete(system.GetId());
                 }
             }
         }

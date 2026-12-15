@@ -18,7 +18,7 @@ internal sealed class AudioPropertyAnimationEvent() : TypedEvent<ThornAudioPrope
 
     public override bool Update(uint now, List<ScriptEntity> entities)
     {
-        if (EventData.PropertyMask != 0)
+        if (!EventData.AnimatedProperties.IsEmpty)
         {
             ThornAudioProperties target = EventData.TargetProperties;
             if (TargetEntityIndex != ThornEntity.InvalidIndex && Find<SoundEntity>(entities, TargetEntityIndex, ThornEntityType.Sound) is SoundEntity targetEntity)
@@ -29,38 +29,38 @@ internal sealed class AudioPropertyAnimationEvent() : TypedEvent<ThornAudioPrope
             if (Find<SoundEntity>(entities, EntityIndex) is SoundEntity sound)
             {
                 float percent = GetPercent(now);
-                AudioProperties mask = (AudioProperties)EventData.PropertyMask;
+                PropertySet<AudioPropertyIndex> mask = EventData.AnimatedProperties;
                 ThornAudioProperties properties = sound.Properties;
 
-                if ((mask & AudioProperties.Attenuation) != 0)
+                if (mask.Contains(AudioPropertyIndex.Attenuation))
                 {
                     properties.Attenuation = Interpolate(_startProperties.Attenuation, target.Attenuation, percent);
                 }
-                if ((mask & AudioProperties.Pan) != 0)
+                if (mask.Contains(AudioPropertyIndex.Pan))
                 {
                     properties.Pan = Interpolate(_startProperties.Pan, target.Pan, percent);
                 }
-                if ((mask & AudioProperties.MinimumDistance) != 0)
+                if (mask.Contains(AudioPropertyIndex.MinimumDistance))
                 {
                     properties.MinimumDistance = Interpolate(_startProperties.MinimumDistance, target.MinimumDistance, percent);
                 }
-                if ((mask & AudioProperties.MaximumDistance) != 0)
+                if (mask.Contains(AudioPropertyIndex.MaximumDistance))
                 {
                     properties.MaximumDistance = Interpolate(_startProperties.MaximumDistance, target.MaximumDistance, percent);
                 }
-                if ((mask & AudioProperties.InsideConeAngle) != 0)
+                if (mask.Contains(AudioPropertyIndex.InsideConeAngle))
                 {
                     properties.InsideConeAngle = Interpolate(_startProperties.InsideConeAngle, target.InsideConeAngle, percent);
                 }
-                if ((mask & AudioProperties.OutsideConeAngle) != 0)
+                if (mask.Contains(AudioPropertyIndex.OutsideConeAngle))
                 {
                     properties.OutsideConeAngle = Interpolate(_startProperties.OutsideConeAngle, target.OutsideConeAngle, percent);
                 }
-                if ((mask & AudioProperties.OutsideConeAttenuation) != 0)
+                if (mask.Contains(AudioPropertyIndex.OutsideConeAttenuation))
                 {
                     properties.OutsideConeAttenuation = Interpolate(_startProperties.OutsideConeAttenuation, target.OutsideConeAttenuation, percent);
                 }
-                if ((mask & AudioProperties.ReverbMix) != 0)
+                if (mask.Contains(AudioPropertyIndex.ReverbMix))
                 {
                     properties.ReverbMix = Interpolate(_startProperties.ReverbMix, target.ReverbMix, percent);
                 }
@@ -73,13 +73,13 @@ internal sealed class AudioPropertyAnimationEvent() : TypedEvent<ThornAudioPrope
 
     protected override void SetProperties(ThornAudioPropertyAnimationEvent audio)
     {
-        EventData.PropertyMask = audio.PropertyMask;
+        EventData.AnimatedProperties = audio.AnimatedProperties;
         EventData.TargetProperties = audio.TargetProperties;
     }
 
     protected override void ClearProperties()
     {
-        EventData.PropertyMask = 0;
+        EventData.AnimatedProperties = default;
         EventData.TargetProperties.Attenuation = 0.0f;
         EventData.TargetProperties.Pan = 0.0f;
         EventData.TargetProperties.MinimumDistance = 50.0f;

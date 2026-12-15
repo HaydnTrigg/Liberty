@@ -2,7 +2,7 @@ namespace Liberty.Game.Network;
 
 public class PacketEquipItem
 {
-    public uint ArchetypeId = 0;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
     public int Count = 0;
     public float Status = 0.0f;
     public ushort SubObjectId = 0;

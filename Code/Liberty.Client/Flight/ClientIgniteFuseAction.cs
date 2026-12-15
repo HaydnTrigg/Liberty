@@ -7,7 +7,7 @@ public class ClientIgniteFuseAction : ClientFuseAction
         Loaded = false;
     }
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         ClientIgniteFuseAction action = new ClientIgniteFuseAction();
         action.CopyArchetypeProperties(this);

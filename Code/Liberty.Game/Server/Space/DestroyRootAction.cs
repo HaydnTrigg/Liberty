@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Space;
 
 public class DestroyRootAction : ServerFuseAction
 {
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DestroyRootAction action = new DestroyRootAction();
         action.CopyArchetypeProperties(this);
@@ -18,11 +18,11 @@ public class DestroyRootAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
-            Owner.ObjectDestroyed(DestroyType.Fuse, @object);
+            RequiredOwner.ObjectDestroyed(DestroyType.Fuse, @object);
         }
         base.Trigger(@object, subObject);
     }

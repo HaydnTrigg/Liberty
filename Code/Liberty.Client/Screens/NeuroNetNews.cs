@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Screens;
 
@@ -29,14 +31,14 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         WindowManager.Destroy(this);
     }
 
-    private static void GetIcon(NewsBroadcastProperties item, ref string? model, ref uint tip)
+    private static void GetIcon(NewsBroadcastProperties item, out string model, out StringId tip)
     {
         model = s_newsIcons[0];
         tip = IdsHeadlineTip;
         if ((uint)item.Icon < NewsIconCount)
         {
-            model = s_newsIcons[item.Icon];
-            tip = s_newsIconTips[item.Icon];
+            model = s_newsIcons[(int)item.Icon];
+            tip = s_newsIconTips[(int)item.Icon];
         }
     }
 
@@ -51,24 +53,15 @@ public class NeuroNetNews : WindowControl, Event.IHandler
     private SwappedMaterial _videoMaterial = new();
     private int _firstRow = 0;
     private int _shownStory = 0;
-    private NewsBroadcastProperties[] _news;
+    private NewsBroadcastProperties[] _news = [];
     private int _newsCount = 0;
-    private ButtonControl? _closeButton;
-    private TextControl? _ticker;
-    private StaticControl?[] _rowIcons = new StaticControl?[5];
-    private WireButtonControl?[] _rowIconFrames = new WireButtonControl?[5];
-    private WireButtonControl?[] _rowBoxes = new WireButtonControl?[5];
-    private TextControl?[] _rowHeadlines = new TextControl?[5];
-    private Vector[] _rowHeadlinePositions = new Vector[5];
-    private UIScroll? _scroll;
-    private TextControl? _storyHeadline;
-    private RichTextWindow? _storyText;
-    private StaticControl? _storyIcon;
+    private Vector[] _rowHeadlinePositions = new Vector[RowCount];
     private int _hoveredStory = -1;
     private int _selectedRow = 0;
     private IdString _vendorSound = new();
     private bool _soundPlaying = false;
-    private StaticControl? _background;
+
+    private ControlSet Controls { get => field ?? throw new InvalidOperationException("The news window has no controls."); set; }
 
     protected override void Destruct()
     {
@@ -76,73 +69,23 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         ReleaseVideo();
         RenderHost.Batcher.FreeLibrary((uint)_videoScreenMaterialLibrary);
         _videoScreenMaterialLibrary = -1;
-        if (_news != null)
+        for (int newsIndex = _news.Length - 1; newsIndex >= 0; newsIndex--)
         {
-            for (int newsIndex = _news.Length - 1; newsIndex >= 0; newsIndex--)
-            {
-                _news[newsIndex].Delete();
-            }
+            _news[newsIndex].Delete();
         }
         _videoMaterial.Delete();
         Event.IHandler.Destruct(this);
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        string name;
-
         Size = new Vector(0.43f, 0.3f, 0.0f);
         MouseAreaOffset = new Vector(0.0f, 0.033f, -1.0f);
         _framePosition = new Vector(0.0f, -0.1f, -1.498f);
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
-        _background = CreateStatic("NewsBackground", "Interface\\NeuroNet\\NewsVendor\\NEWS_background.cmp", _framePosition,
-            null, zero, false, false, false, true, true, false, 0);
-        CreateStatic("NewsHeadlinesFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db",
-            _framePosition + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, 0);
-        CreateStatic("NewsStoryFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db",
-            _framePosition + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, 0);
-        CreateStatic("NewsVideoFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db",
-            _framePosition + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
-        CreateText("NewsTitle", "PageHeader", _framePosition + new Vector(-0.003f, 0.471f, 0.0f), null, 1.22f, 0.03f, (int)IdsTitle, 1, 0, false);
-        _videoScreenMaterialLibrary = ModelLoader.LoadMaterialLibrary("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db");
-        CreateStatic("NewsVideoScreen", "Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db",
-            _framePosition + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
-        _closeButton = CreateButtonControl("NewsCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, _framePosition + new Vector(0.591f, 0.461f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f),
-            false, false, (int)IdsCloseTip, 0, 0);
-
-        Vector topRowPosition = _framePosition + new Vector(-0.39f, 0.36f, 0.0f);
-        for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
-        {
-            Vector rowPosition = topRowPosition - new Vector(0.0f, rowIndex * 0.0615f, 0.0f);
-            name = $"NewsHeadlineIcon{rowIndex}";
-            _rowIcons[rowIndex] = CreateStatic(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
-                rowPosition + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
-            name = $"NewsHeadlineIconFrame{rowIndex}";
-            _rowIconFrames[rowIndex] = CreateButton(name, "ui_select_item", rowPosition + new Vector(-0.125f, 0.0f, 0.0f),
-                new Vector(0.03f, 0.03f, 0.0f), false, (int)IdsHeadlineTip, 0, 0);
-            name = $"NewsHeadlineBox{rowIndex}";
-            _rowBoxes[rowIndex] = CreateButton(name, null, rowPosition + new Vector(0.19f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
-                false, (int)IdsHeadlineTip, 0, 0);
-            name = $"NewsHeadlineHeadline{rowIndex}";
-            _rowHeadlinePositions[rowIndex] = rowPosition + new Vector(-0.045f, 0.036f, 0.0f);
-            _rowHeadlines[rowIndex] = CreateText(name, "NewsMission", _rowHeadlinePositions[rowIndex], null, 0.475f, 0.03f, 0, 0, 0,
-                true);
-            _rowHeadlines[rowIndex]!.Block!.SetWrap(true);
-        }
-
-        _scroll = CreateScroll("NewsHeadlineScroll", _framePosition + new Vector(0.09f, 0.39699998f, 0.0f), 0.019f, 0.317f, 0, 5,
-            5, false);
-        _ticker = CreateText("NewsTicker", s_tickerFont, _framePosition + new Vector(0.10500002f, -0.342f, 0.0f), null, 1.35f,
-            0.03f, 0, 0, 0, false);
-        _storyIcon = CreateStatic("NewsStoryIcon", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
-            new Vector(-0.535f, -0.111f, _framePosition.Z), null, new Vector(0.03f, 0.03f, 0.0f), false, false, false, true, false,
-            false, 0);
-        _storyHeadline = CreateText("NewsStoryHeadline", "Normal", _framePosition + new Vector(0.02f, -0.006f, 0.0f), null,
-            1.18f, 0.03f, 0, 1, 0, false);
-        _storyText = CreateRichText("NewsStoryText", 1.08f, 0.27f, _framePosition + new Vector(-0.556f, -0.051f, 0.0f), true);
-        ZOrder = OrderControls;
+        Controls = new ControlSet(this);
+        ZOrder = NeuroNet.OrderControls;
         SetOffset(zero);
         MoveTo(Transform.Translation);
 
@@ -155,7 +98,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         _vendorSound = new IdString("news_vendor_open");
         Sound.Play(ArchetypeClient.IniSound.Find(_vendorSound), null, false);
         _soundPlaying = true;
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void CloseVendorWindow()
@@ -163,12 +106,12 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         WindowManager.Destroy(this);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
             case ControlNotification.ScrollChanged:
-                if (sender == _scroll && value != _firstRow)
+                if (sender == Controls.Scroll && value != _firstRow)
                 {
                     _firstRow = value;
                     RefreshRows();
@@ -187,16 +130,16 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                     {
                         _hoveredStory = -1;
                     }
-                    if (sender == _rowIconFrames[rowIndex]
-                        || sender == _rowBoxes[rowIndex])
+                    if (sender == Controls.RowIconFrames[rowIndex]
+                        || sender == Controls.RowBoxes[rowIndex])
                     {
-                        if (sender != _rowIconFrames[rowIndex])
+                        if (sender != Controls.RowIconFrames[rowIndex])
                         {
-                            _rowIconFrames[rowIndex]!.HandleMessage(message, null, 0);
+                            Controls.RowIconFrames[rowIndex].HandleMessage(message, null, 0);
                         }
-                        if (sender != _rowBoxes[rowIndex])
+                        if (sender != Controls.RowBoxes[rowIndex])
                         {
-                            _rowBoxes[rowIndex]!.HandleMessage(message, null, 0);
+                            Controls.RowBoxes[rowIndex].HandleMessage(message, null, 0);
                         }
                         return false;
                     }
@@ -204,7 +147,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                 return false;
 
             case ControlNotification.Clicked:
-                if (sender == _closeButton)
+                if (sender == Controls.CloseButton)
                 {
                     Close();
                     return false;
@@ -213,8 +156,8 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                 _selectedRow = -1;
                 for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
                 {
-                    if (sender == _rowIconFrames[rowIndex]
-                        || sender == _rowBoxes[rowIndex])
+                    if (sender == Controls.RowIconFrames[rowIndex]
+                        || sender == Controls.RowBoxes[rowIndex])
                     {
                         _selectedRow = rowIndex;
                         break;
@@ -229,16 +172,13 @@ public class NeuroNetNews : WindowControl, Event.IHandler
 
     private void BuildList()
     {
-        MirrorDatabase<NewsBroadcastProperties>? baseNews = LocationController.Instance.GetNews(LocationController.Instance.CurrentBase);
-        int count = baseNews!.Count();
-        NewsBroadcastProperties[]? oldNews = _news;
+        MirrorDatabase<NewsBroadcastProperties> baseNews = LocationController.Instance.GetNews(LocationController.Instance.CurrentBase);
+        int count = baseNews.Count();
+        NewsBroadcastProperties[] oldNews = _news;
         _news = Arrays.New<NewsBroadcastProperties>(count);
-        if (oldNews != null)
+        for (int oldIndex = oldNews.Length - 1; oldIndex >= 0; oldIndex--)
         {
-            for (int oldIndex = oldNews.Length - 1; oldIndex >= 0; oldIndex--)
-            {
-                oldNews[oldIndex].Delete();
-            }
+            oldNews[oldIndex].Delete();
         }
         _newsCount = count;
 
@@ -248,7 +188,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         {
             for (int newsIndex = 0; newsIndex < count; newsIndex++)
             {
-                NewsBroadcastProperties item = baseNews.RecordAt(newsIndex)!;
+                NewsBroadcastProperties item = baseNews.Records[newsIndex];
                 if (!used[newsIndex] && isWanted(item))
                 {
                     _news[takenCount++].CopyFrom(item);
@@ -257,13 +197,13 @@ public class NeuroNetNews : WindowControl, Event.IHandler
             }
         };
         takeNews((NewsBroadcastProperties item) => item.Autoselect);
-        takeNews((NewsBroadcastProperties item) => item.Icon == IconMissionCritical);
+        takeNews((NewsBroadcastProperties item) => item.Icon == NewsIcon.Critical);
         takeNews((NewsBroadcastProperties item) => item.Breaking);
         takeNews((NewsBroadcastProperties item) => true);
 
         _firstRow = 0;
         _shownStory = _newsCount > 0 ? 0 : -1;
-        _scroll!.SetScrollRange(0, _newsCount - 1);
+        Controls.Scroll.SetScrollRange(0, _newsCount - 1);
     }
 
     private void RefreshRows()
@@ -274,33 +214,31 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         for (int newsIndex = _firstRow; newsIndex < _newsCount; newsIndex++)
         {
             NewsBroadcastProperties item = _news[newsIndex];
-            _rowIcons[row]!.Active = true;
-            _rowIconFrames[row]!.Active = true;
-            _rowBoxes[row]!.Active = true;
-            _rowHeadlines[row]!.Active = true;
-            _rowIcons[row]!.Show();
-            _rowIconFrames[row]!.Show();
-            _rowBoxes[row]!.Show();
-            _rowHeadlines[row]!.Show();
+            Controls.RowIcons[row].Active = true;
+            Controls.RowIconFrames[row].Active = true;
+            Controls.RowBoxes[row].Active = true;
+            Controls.RowHeadlines[row].Active = true;
+            Controls.RowIcons[row].Show();
+            Controls.RowIconFrames[row].Show();
+            Controls.RowBoxes[row].Show();
+            Controls.RowHeadlines[row].Show();
 
-            string? model = null;
-            uint tip = 0;
-            GetIcon(item, ref model, ref tip);
-            _rowIcons[row]!.SetModel(model, null);
-            _rowIconFrames[row]!.SetToolTip((int)tip);
+            GetIcon(item, out string model, out StringId tip);
+            Controls.RowIcons[row].SetModel(model, null);
+            Controls.RowIconFrames[row].SetToolTip(tip);
 
             item.Headline.Format(ref text, 1024);
-            _rowHeadlines[row]!.ReplaceText(text);
+            Controls.RowHeadlines[row].ReplaceText(text);
             Vector headlinePosition = _rowHeadlinePositions[row];
-            if ((uint)_rowHeadlines[row]!.GetBlock()!.GetLineCount() < 2)
+            if ((uint)Controls.RowHeadlines[row].Block.GetLineCount() < 2)
             {
                 headlinePosition.Y -= 0.016f;
             }
-            _rowHeadlines[row]!.SetModelOffset(headlinePosition);
+            Controls.RowHeadlines[row].SetModelOffset(headlinePosition);
 
             bool shown = newsIndex == _shownStory;
-            _rowIconFrames[row]!.SetSelected(shown);
-            _rowBoxes[row]!.SetSelected(shown);
+            Controls.RowIconFrames[row].SetSelected(shown);
+            Controls.RowBoxes[row].SetSelected(shown);
 
             if (++row >= RowCount)
             {
@@ -310,17 +248,17 @@ public class NeuroNetNews : WindowControl, Event.IHandler
 
         for (; row < RowCount; row++)
         {
-            _rowIcons[row]!.Active = false;
-            _rowIconFrames[row]!.Active = false;
-            _rowBoxes[row]!.Active = false;
-            _rowHeadlines[row]!.Active = false;
-            _rowIcons[row]!.Hide();
-            _rowIconFrames[row]!.Hide();
-            _rowBoxes[row]!.Hide();
-            _rowHeadlines[row]!.Hide();
-            _rowIcons[row]!.SetModel(s_newsIcons[0], null);
-            _rowBoxes[row]!.ReplaceTextIds(0);
-            _rowHeadlines[row]!.ReplaceTextIds(0);
+            Controls.RowIcons[row].Active = false;
+            Controls.RowIconFrames[row].Active = false;
+            Controls.RowBoxes[row].Active = false;
+            Controls.RowHeadlines[row].Active = false;
+            Controls.RowIcons[row].Hide();
+            Controls.RowIconFrames[row].Hide();
+            Controls.RowBoxes[row].Hide();
+            Controls.RowHeadlines[row].Hide();
+            Controls.RowIcons[row].SetModel(s_newsIcons[0], null);
+            Controls.RowBoxes[row].ReplaceTextIds(StringId.None);
+            Controls.RowHeadlines[row].ReplaceTextIds(StringId.None);
         }
     }
 
@@ -335,23 +273,21 @@ public class NeuroNetNews : WindowControl, Event.IHandler
 
         NewsBroadcastProperties item = _news[_shownStory];
         item.Headline.Format(ref text, 4096);
-        _storyHeadline!.ReplaceText(text);
+        Controls.StoryHeadline.ReplaceText(text);
         item.Text.Format(ref text, 4096);
 
         RenderDisplayList list = new();
-        list.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+        list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
         RichText.Read(text, (uint)text.Length, list, false);
-        _storyText!.SetScroll(0, 0);
-        _storyText.Clear();
-        _storyText.Append(list);
+        Controls.StoryText.SetScroll(0, 0);
+        Controls.StoryText.Clear();
+        Controls.StoryText.Append(list);
 
         ShowVideo();
 
-        string? model = null;
-        uint tip = 0;
-        GetIcon(item, ref model, ref tip);
-        _storyIcon!.SetModel(model, null);
-        _storyIcon.SetToolTip((int)tip);
+        GetIcon(item, out string model, out StringId tip);
+        Controls.StoryIcon.SetModel(model, null);
+        Controls.StoryIcon.SetToolTip(tip);
         list.Delete();
     }
 
@@ -391,9 +327,9 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         string name = "";
         string number = "";
 
-        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
+        LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
         List<LocationMarketGood> goods = [];
-        market!.FindGoods(goods, GoodInfo.Commodity);
+        market.FindGoods(goods, GoodType.Commodity);
 
         global::System.Action<string[]> appendIfRoom = pieces =>
         {
@@ -402,7 +338,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
             {
                 length += piece.Length;
             }
-            if (text.Length + length < 1024)
+            if (text.Length + length < TickerTextLimit)
             {
                 foreach (string piece in pieces)
                 {
@@ -423,25 +359,25 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                 }
             }
 
-            foreach (LocationMarketGood? good in goods)
+            foreach (LocationMarketGood good in goods)
             {
-                if (!MarketGoodInfo.IsSoldByBase(good!.Entry))
+                if (!MarketGoodInfo.IsSoldByBase(good.Entry))
                 {
                     continue;
                 }
-                uint id = good.Entry.GoodId;
+                GoodId id = good.Entry.GoodId;
                 int price = DoubleToInt(global::System.Math.Floor((double)market.GetPrice(id)));
-                GoodInfo? goodInfo = GoodList.FindById(id);
-                if (price <= 0 || goodInfo!.IdsName == 0)
+                GoodInfo goodInfo = GoodList.Require(id);
+                if (price <= 0 || goodInfo.IdsName == StringId.None)
                 {
                     continue;
                 }
-                if (ResourceStrings.Load((uint)goodInfo.IdsName, ref name, 256) == 0)
+                if (ResourceStrings.Load(goodInfo.IdsName, ref name, 256) == 0)
                 {
                     IdString nickname = new IdString();
-                    nickname.Id = goodInfo.GoodId;
+                    nickname.Id = goodInfo.GoodId.Value;
                     GameLog.Warning(
-                        $"Failed to find string resource {goodInfo.IdsName} for good {nickname.GetString()}");
+                        $"Failed to find string resource {goodInfo.IdsName:d} for good {nickname.GetString()}");
                 }
                 char[] characters = name.ToCharArray();
                 for (int letterIndex = 0; letterIndex < characters.Length; letterIndex++)
@@ -460,7 +396,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
 
         _tickerText = text;
         _tickerCharacterWidths = new int[_tickerText.Length];
-        Font.FindFont(s_tickerFont)!.GetWidths(_tickerText, -1, _tickerCharacterWidths);
+        Font.RequireFont(s_tickerFont).GetWidths(_tickerText, -1, _tickerCharacterWidths);
         DrawTicker(0, 0.0f);
     }
 
@@ -489,8 +425,8 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         shownChars[shownCount] = '\0';
         _tickerShownText = new string(shownChars, 0, shownCount);
         float rightCut = shownWidth - widthLimit;
-        _ticker!.ReplaceText(_tickerShownText);
-        _ticker.SetCut(shift, rightCut);
+        Controls.Ticker.ReplaceText(_tickerShownText);
+        Controls.Ticker.SetCut(shift, rightCut);
     }
 
     public override void Draw()
@@ -499,27 +435,27 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         int hoveredRow = _hoveredStory - _firstRow;
         for (Window3D? window = Child; window != null; window = window.Next)
         {
-            window.ZOrder = OrderControls;
+            window.ZOrder = NeuroNet.OrderControls;
             if (hoveredRow >= 0 && hoveredRow < RowCount)
             {
                 WindowControl? control = window.AsControl();
-                if (control == _rowIconFrames[hoveredRow] || control == _rowBoxes[hoveredRow])
+                if (control == Controls.RowIconFrames[hoveredRow] || control == Controls.RowBoxes[hoveredRow])
                 {
-                    window.ZOrder = OrderHover;
+                    window.ZOrder = NeuroNet.OrderHover;
                 }
             }
             if (_selectedRow >= 0 && shownRow >= 0 && shownRow < RowCount)
             {
                 WindowControl? control = window.AsControl();
-                if (control == _rowIconFrames[shownRow] || control == _rowBoxes[shownRow])
+                if (control == Controls.RowIconFrames[shownRow] || control == Controls.RowBoxes[shownRow])
                 {
-                    window.ZOrder = OrderSelected;
+                    window.ZOrder = NeuroNet.OrderSelected;
                 }
             }
         }
-        WireControls.ShareSides(_rowBoxes, RowCount);
-        _background!.ZOrder = OrderBackground;
-        _storyText!.ZOrder = OrderText;
+        WireControls.ShareSides(Controls.RowBoxes, RowCount);
+        Controls.Background.ZOrder = NeuroNet.OrderBackground;
+        Controls.StoryText.ZOrder = NeuroNet.OrderText;
         base.Draw();
         ButtonIcons.Flush();
         ButtonIcons.Load();
@@ -544,7 +480,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         base.Update();
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (@event == UserCommand.StackableCancel)
         {
@@ -555,21 +491,85 @@ public class NeuroNetNews : WindowControl, Event.IHandler
     }
 
     internal const int RowCount = 5;
-    internal const uint IdsTitle = 0x4AB;
-    internal const uint IdsCloseTip = 0x42A;
-    internal const uint IdsHeadlineTip = 0x42B;
-    internal static readonly string? s_tickerFont = "NewsTicker";
+    internal const StringId IdsTitle = (StringId)0x4AB;
+    internal const StringId IdsCloseTip = (StringId)0x42A;
+    internal const StringId IdsHeadlineTip = (StringId)0x42B;
+    internal static readonly string s_tickerFont = "NewsTicker";
     internal const float TickerPixelsPerSecond = 50.0f;
     internal const float TickerScreenWidthShare = 0.73125f;
     internal const int TickerMinLength = 128;
     internal const int TickerMaxShownCharacters = 256;
-    internal static string?[] s_newsIcons = new string?[] { "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missioncriticalnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_worldnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missionlead.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_system.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_faction.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_universe.3db" };
-    internal static uint[] s_newsIconTips = new uint[] { 0x4AE, 0x4AF, 0x4B0, 0x4B1, 0x67C, 0x67D, 0x67E };
+    internal static string[] s_newsIcons = new string[] { "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missioncriticalnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_worldnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missionlead.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_system.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_faction.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_universe.3db" };
+    internal static StringId[] s_newsIconTips = [(StringId)0x4AE, (StringId)0x4AF, (StringId)0x4B0, (StringId)0x4B1, (StringId)0x67C, (StringId)0x67D, (StringId)0x67E];
     internal const uint NewsIconCount = 7;
-    internal const int IconMissionCritical = 1;
-    internal const uint OrderBackground = 99;
-    internal const uint OrderControls = 100;
-    internal const uint OrderHover = 101;
-    internal const uint OrderSelected = 102;
-    internal const uint OrderText = 103;
+
+    internal const int TickerTextLimit = 1024;
+
+    private sealed class ControlSet
+    {
+        public readonly StaticControl Background;
+        public readonly ButtonControl CloseButton;
+        public readonly StaticControl[] RowIcons = new StaticControl[RowCount];
+        public readonly WireButtonControl[] RowIconFrames = new WireButtonControl[RowCount];
+        public readonly WireButtonControl[] RowBoxes = new WireButtonControl[RowCount];
+        public readonly TextControl[] RowHeadlines = new TextControl[RowCount];
+        public readonly UIScroll Scroll;
+        public readonly TextControl Ticker;
+        public readonly StaticControl StoryIcon;
+        public readonly TextControl StoryHeadline;
+        public readonly RichTextWindow StoryText;
+
+        public ControlSet(NeuroNetNews window)
+        {
+            Vector zero = new Vector(0.0f, 0.0f, 0.0f);
+            string name;
+
+            Background = window.CreateStatic("NewsBackground", "Interface\\NeuroNet\\NewsVendor\\NEWS_background.cmp", window._framePosition,
+                null, zero, false, false, false, true, true, false, 0);
+            window.CreateStatic("NewsHeadlinesFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineframe.3db",
+                window._framePosition + new Vector(-0.215f, 0.217f, 0.0f), null, zero, false, false, false, true, true, false, 0);
+            window.CreateStatic("NewsStoryFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_textframe.3db",
+                window._framePosition + new Vector(-0.006f, -0.149f, 0.0f), null, zero, false, false, false, true, true, false, 0);
+            window.CreateStatic("NewsVideoFrame", "Interface\\NeuroNet\\NewsVendor\\NEWS_videowindow.3db",
+                window._framePosition + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
+            window.CreateText("NewsTitle", "PageHeader", window._framePosition + new Vector(-0.003f, 0.471f, 0.0f), null, 1.22f, 0.03f, IdsTitle, TextAlignment.Center, StringId.None, false);
+            window._videoScreenMaterialLibrary = ModelLoader.LoadMaterialLibrary("Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db");
+            window.CreateStatic("NewsVideoScreen", "Interface\\NeuroNet\\MissionVendor\\MV_videoscreen.3db",
+                window._framePosition + new Vector(0.364f, 0.24f, 0.0f), null, zero, false, false, false, true, true, false, 0);
+            CloseButton = window.CreateButtonControl("NewsCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
+                "ui_select_item", null, window._framePosition + new Vector(0.591f, 0.461f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f),
+                false, false, IdsCloseTip, StringId.None, UserCommand.None);
+
+            Vector topRowPosition = window._framePosition + new Vector(-0.39f, 0.36f, 0.0f);
+            for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
+            {
+                Vector rowPosition = topRowPosition - new Vector(0.0f, rowIndex * 0.0615f, 0.0f);
+                name = $"NewsHeadlineIcon{rowIndex}";
+                RowIcons[rowIndex] = window.CreateStatic(name, "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
+                    rowPosition + new Vector(-0.125f, 0.0f, 0.0f), null, zero, false, false, false, true, false, false, 0);
+                name = $"NewsHeadlineIconFrame{rowIndex}";
+                RowIconFrames[rowIndex] = window.CreateButton(name, "ui_select_item", rowPosition + new Vector(-0.125f, 0.0f, 0.0f),
+                    new Vector(0.03f, 0.03f, 0.0f), false, IdsHeadlineTip, UserCommand.None);
+                name = $"NewsHeadlineBox{rowIndex}";
+                RowBoxes[rowIndex] = window.CreateButton(name, null, rowPosition + new Vector(0.19f, 0.0f, 0.0f), new Vector(0.245f, 0.031f, 0.0f),
+                    false, IdsHeadlineTip, UserCommand.None);
+                name = $"NewsHeadlineHeadline{rowIndex}";
+                window._rowHeadlinePositions[rowIndex] = rowPosition + new Vector(-0.045f, 0.036f, 0.0f);
+                RowHeadlines[rowIndex] = window.CreateText(name, "NewsMission", window._rowHeadlinePositions[rowIndex], null, 0.475f, 0.03f, StringId.None, TextAlignment.Near, StringId.None,
+                    true);
+                RowHeadlines[rowIndex].Block.SetWrap(true);
+            }
+
+            Scroll = window.CreateScroll("NewsHeadlineScroll", window._framePosition + new Vector(0.09f, 0.39699998f, 0.0f), 0.019f, 0.317f, 0, 5,
+                5, false);
+            Ticker = window.CreateText("NewsTicker", s_tickerFont, window._framePosition + new Vector(0.10500002f, -0.342f, 0.0f), null, 1.35f,
+                0.03f, StringId.None, TextAlignment.Near, StringId.None, false);
+            StoryIcon = window.CreateStatic("NewsStoryIcon", "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db",
+                new Vector(-0.535f, -0.111f, window._framePosition.Z), null, new Vector(0.03f, 0.03f, 0.0f), false, false, false, true, false,
+                false, 0);
+            StoryHeadline = window.CreateText("NewsStoryHeadline", "Normal", window._framePosition + new Vector(0.02f, -0.006f, 0.0f), null,
+                1.18f, 0.03f, StringId.None, TextAlignment.Center, StringId.None, false);
+            StoryText = window.CreateRichText("NewsStoryText", 1.08f, 0.27f, window._framePosition + new Vector(-0.556f, -0.051f, 0.0f), true);
+        }
+    }
 }

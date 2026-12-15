@@ -1,12 +1,6 @@
 namespace Liberty.Game.Common;
 
-[global::System.Flags]
-public enum AttackWeapons : uint
+public readonly record struct AttackWeapons(bool Guns, bool Guided, bool Unguided, bool Torpedo)
 {
-    None = 0,
-    Guns = 1,
-    Guided = 2,
-    Unguided = 4,
-    Torpedo = 8,
-    All = Guns | Guided | Unguided | Torpedo,
+    public static AttackWeapons All => new(true, true, true, true);
 }

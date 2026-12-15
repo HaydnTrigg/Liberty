@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.RandomMissions;
@@ -14,7 +16,7 @@ namespace Liberty.Game.Content.Players;
 
 public class ContentPlayer : ReputationInstance, IReferenceCounted
 {
-    public uint GetClient()
+    public ClientId GetClient()
     {
         return Client;
     }
@@ -29,21 +31,24 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return Ship;
     }
 
-    public bool Knows(uint id)
+    public PlayerShip RequiredShip =>
+        Ship ?? throw new InvalidOperationException("The player has no ship.");
+
+    public bool Knows(StringId id)
     {
         return GetKnown(id) != 0;
     }
 
-    public VisitedNpc? FindMeeting(uint @base, uint npc)
+    public VisitedNpc? FindMeeting(BaseId @base, uint npc)
     {
-        return VisitedNpcs.Find(meeting => meeting.First == @base && meeting.Second == npc);
+        return VisitedNpcs.Find(meeting => meeting.Base == @base && meeting.Npc == npc);
     }
 
-    public uint Client;
+    public ClientId Client;
 
     public PlayerShip? Ship;
 
-    public uint RoomId;
+    public RoomId RoomId;
 
     public SystemInfo? System;
 
@@ -51,7 +56,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
 
     public bool CanDock;
 
-    public List<uint> DockExceptions = new();
+    public List<ObjectId> DockExceptions = new();
 
     public bool CanUseTradeLanes;
 
@@ -59,40 +64,41 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
 
     public ContentPlayerStats Stats = new();
 
-    public PlayerFlags Flags;
+    public bool ClampAttitudes;
 
-    public float FlagsTimer;
+    public bool NoTradeLaneAttacks;
+
+    public float ClampAttitudesTimer;
 
     public uint Mission;
 
-    public int StoryState;
+    public StoryState StoryState;
 
     public int NextOffer;
 
-    public int Maneuver;
+    public BehaviorType Maneuver;
 
-    public int ManeuverTarget;
+    public ObjectId ManeuverTarget;
 
     public List<VisitedNpc> VisitedNpcs = new();
 
     public List<PlayerKnowledge> Known = new();
 
-    public ContentPlayer(uint client)
+    public ContentPlayer(ClientId client)
     {
         this.Client = client;
         Ship = null;
-        RoomId = 0;
+        RoomId = RoomId.None;
         System = null;
         Base = null;
         CanDock = true;
         CanUseTradeLanes = true;
-        Flags = PlayerFlags.None;
-        FlagsTimer = ContentTime.NotSet;
+        ClampAttitudesTimer = ContentTime.NotSet;
         Mission = 0;
-        StoryState = 0;
+        StoryState = StoryState.Base0Rank;
         NextOffer = 1;
-        Maneuver = 0;
-        ManeuverTarget = 0;
+        Maneuver = BehaviorType.Null;
+        ManeuverTarget = ObjectId.None;
 
         Player.GetReputation(client, ref Reputation);
     }
@@ -102,19 +108,15 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         --ReferenceCount;
     }
 
-    public PlayerFlags GetFlags()
+    public void ClearRestrictions()
     {
-        return Flags;
+        ClampAttitudes = false;
+        NoTradeLaneAttacks = false;
     }
 
-    public void SetFlags(PlayerFlags flags)
+    public void SetClampAttitudesTimer(float time)
     {
-        this.Flags = flags;
-    }
-
-    public void SetFlagsTimer(float time)
-    {
-        FlagsTimer = time;
+        ClampAttitudesTimer = time;
     }
 
     public void SetShip(PlayerShip? ship)
@@ -123,14 +125,14 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         this.Ship = ship;
     }
 
-    public uint GetShipId()
+    public ObjectId GetShipId()
     {
-        return Ship != null ? Ship.Id : 0;
+        return Ship != null ? Ship.Id : ObjectId.None;
     }
 
-    public uint GetSystemId()
+    public SystemId GetSystemId()
     {
-        return System != null ? System.GetId() : 0;
+        return System != null ? System.GetId() : SystemId.None;
     }
 
     public SystemInfo? GetSystem()
@@ -138,14 +140,17 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return System;
     }
 
-    public void SetSystem(uint system)
+    public SystemInfo RequiredSystem =>
+        System ?? throw new InvalidOperationException("The player is in no system.");
+
+    public void SetSystem(SystemId system)
     {
         this.System = SystemInfo.Get(system);
         if (Ship != null)
         {
             Ship.SetSystem(this.System);
         }
-        if (!NicknameId.IsNull(system))
+        if (system.IsValid)
         {
             Stats.VisitSystem(system);
         }
@@ -156,26 +161,29 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return Base;
     }
 
-    public uint GetBaseId()
+    public BaseInfo RequiredBase =>
+        Base ?? throw new InvalidOperationException("The player is docked at no base.");
+
+    public BaseId GetBaseId()
     {
-        return Base != null ? Base.Base : 0;
+        return Base != null ? Base.Base : BaseId.None;
     }
 
-    public void SetBase(uint @base)
+    public void SetBase(BaseId @base)
     {
         this.Base = BaseInfo.Find(@base);
-        if (!NicknameId.IsNull(@base))
+        if (@base.IsValid)
         {
             Stats.VisitBase(@base);
         }
     }
 
-    public uint GetRoomId()
+    public RoomId GetRoomId()
     {
         return RoomId;
     }
 
-    public void SetRoomId(uint location)
+    public void SetRoomId(RoomId location)
     {
         this.RoomId = location;
     }
@@ -194,7 +202,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return position;
     }
 
-    public void SetMissionState(int state, bool advance)
+    public void SetMissionState(StoryState state, bool advance)
     {
         if (advance && IsRankState(state))
         {
@@ -205,17 +213,17 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         StoryState = state;
     }
 
-    public void SetDock(bool canDock, List<uint>? exceptions)
+    public void SetDock(bool canDock, List<ObjectId>? exceptions)
     {
         this.CanDock = canDock;
         DockExceptions.Clear();
-        foreach (uint exception in exceptions ?? [])
+        foreach (ObjectId exception in exceptions ?? [])
         {
             DockExceptions.Add(exception);
         }
     }
 
-    public bool MayDock(uint target)
+    public bool MayDock(ObjectId target)
     {
         bool excepted = DockExceptions.Contains(target);
         return CanDock != excepted;
@@ -231,9 +239,9 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         }
     }
 
-    public int CheckTradeLane(uint ring, uint next)
+    public TradeLaneAccess CheckTradeLane(ObjectId ring, ObjectId next)
     {
-        int result = CanUseTradeLanes ? 0 : 1;
+        TradeLaneAccess result = CanUseTradeLanes ? TradeLaneAccess.Allowed : TradeLaneAccess.Denied;
         if (System == null || TradeLaneExceptions.Count == 0)
         {
             return result;
@@ -249,11 +257,11 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                 {
                     if (IsBetweenRings(lane, exception.FirstRing, exception.LastRing, next))
                     {
-                        result = CanUseTradeLanes ? 1 : 0;
+                        result = CanUseTradeLanes ? TradeLaneAccess.Denied : TradeLaneAccess.Allowed;
                     }
                     else
                     {
-                        result = 2;
+                        result = TradeLaneAccess.OutsideException;
                     }
                 }
             }
@@ -294,7 +302,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return name;
     }
 
-    public bool IsGroupMember(uint client)
+    public bool IsGroupMember(ClientId client)
     {
         if (this.Client == client)
         {
@@ -306,7 +314,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return member;
     }
 
-    public List<uint> GetGroupMemberClients()
+    public List<ClientId> GetGroupMemberClients()
     {
         return GetGroupMembers(Client);
     }
@@ -323,7 +331,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
             return Mission;
         }
 
-        foreach (uint member in GetGroupMembers(Client))
+        foreach (ClientId member in GetGroupMembers(Client))
         {
             ContentPlayer? player = Find(member);
             if (player != null && player.Mission != 0)
@@ -334,18 +342,18 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return 0;
     }
 
-    public void StartMission(uint mission, uint @base, in IdString npc, bool announceSave, uint saveStrid)
+    public void StartMission(uint mission, BaseId @base, in IdString npc, bool announceSave, StringId saveStrid)
     {
-        if (@base != 0 && !npc.IsEmpty())
+        if (@base != BaseId.None && !npc.IsEmpty())
         {
             VisitedNpc? meeting = FindMeeting(@base, npc.GetId());
             if (meeting != null)
             {
-                meeting.MissionState = VisitedNpc.MissionRunning;
+                meeting.MissionState = VisitedMissionState.Running;
             }
         }
 
-        foreach (uint member in GetGroupMembers(Client))
+        foreach (ClientId member in GetGroupMembers(Client))
         {
             ContentPlayer? player = Find(member);
             if (player != null)
@@ -355,11 +363,11 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         }
     }
 
-    public void EndMission(int result, bool group)
+    public void EndMission(VisitedMissionState result, bool group)
     {
         foreach (VisitedNpc npc in VisitedNpcs)
         {
-            if (npc.MissionState == VisitedNpc.MissionRunning)
+            if (npc.MissionState == VisitedMissionState.Running)
             {
                 npc.MissionState = result;
             }
@@ -367,47 +375,47 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
 
         if (!group)
         {
-            SetMission(0, 0, false, 0);
+            SetMission(0, ClientId.None, false, StringId.None);
             return;
         }
 
-        foreach (uint member in GetGroupMembers(Client))
+        foreach (ClientId member in GetGroupMembers(Client))
         {
             ContentPlayer? player = Find(member);
             if (player != null)
             {
-                player.SetMission(0, 0, false, 0);
+                player.SetMission(0, ClientId.None, false, StringId.None);
             }
         }
     }
 
-    public void SetMission(uint id, uint owner, bool announceSave, uint saveStrid)
+    public void SetMission(uint id, ClientId owner, bool announceSave, StringId saveStrid)
     {
         Mission = id;
 
-        ControllerArguments arguments = new();
-        arguments.Id = Mission;
+        MissionStartedMessage arguments = new();
+        arguments.Mission = Mission;
         arguments.Client = Client;
-        ContentMessage.Send(ObjectIds.All, ContentMessage.MissionStarted, arguments);
-        Player.SetMissionId(Client, Mission, owner != 0 ? owner : Client, announceSave, saveStrid);
+        Controllers.SendMessage(ObjectIds.All, arguments);
+        Player.SetMissionId(Client, Mission, owner != ClientId.None ? owner : Client, announceSave, saveStrid);
     }
 
-    public int GetManeuver()
+    public BehaviorType GetManeuver()
     {
         return Maneuver;
     }
 
-    public void SetManeuver(int value)
+    public void SetManeuver(BehaviorType value)
     {
         Maneuver = value;
     }
 
-    public int GetManeuverTarget()
+    public ObjectId GetManeuverTarget()
     {
         return ManeuverTarget;
     }
 
-    public void SetManeuverTarget(int value)
+    public void SetManeuverTarget(ObjectId value)
     {
         ManeuverTarget = value;
     }
@@ -417,17 +425,17 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return NextOffer++;
     }
 
-    public int GetMeetingCount(uint @base, uint npc)
+    public int GetMeetingCount(BaseId @base, uint npc)
     {
         VisitedNpc? meeting = FindMeeting(@base, npc);
         return meeting != null ? meeting.MeetingCount : 0;
     }
 
-    public bool GetVnpcState(uint @base, in IdString npc, ref int state)
+    public bool GetVnpcState(BaseId @base, in IdString npc, ref VisitedMissionState state)
     {
         foreach (VisitedNpc visited in VisitedNpcs)
         {
-            if (visited.First == @base && visited.Second == npc.GetId())
+            if (visited.Base == @base && visited.Npc == npc.GetId())
             {
                 state = visited.MissionState;
                 return true;
@@ -436,7 +444,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return false;
     }
 
-    public void Meet(uint @base, IdString npc)
+    public void Meet(BaseId @base, IdString npc)
     {
         if (npc.GetId() == 0)
         {
@@ -446,18 +454,18 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         VisitedNpc? meeting = FindMeeting(@base, npc.GetId());
         if (meeting == null || meeting.MeetingCount == 0)
         {
-            VisitedNpcs.Add(new VisitedNpc(@base, npc.GetId(), 1, 0));
+            VisitedNpcs.Add(new VisitedNpc(@base, npc.GetId(), 1, VisitedMissionState.None));
             return;
         }
 
-        if (meeting.MissionState != VisitedNpc.MissionRunning)
+        if (meeting.MissionState != VisitedMissionState.Running)
         {
-            meeting.MissionState = 0;
+            meeting.MissionState = VisitedMissionState.None;
         }
         meeting.MeetingCount++;
     }
 
-    public uint GetKnown(uint id)
+    public uint GetKnown(StringId id)
     {
         foreach (PlayerKnowledge knowledge in Known)
         {
@@ -469,7 +477,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return 0;
     }
 
-    public void Learn(uint knowledge)
+    public void Learn(StringId knowledge)
     {
         foreach (ref PlayerKnowledge known in CollectionsMarshal.AsSpan(Known))
         {
@@ -482,42 +490,42 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         Known.Add(new PlayerKnowledge(knowledge, 1));
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
-        VectorSet<uint> gates = new();
+        VectorSet<ObjectId> gates = new();
         GateLocks.GetLockedGates(Client, gates);
 
-        file!.WriteLine("[mPlayer]");
-        foreach (uint gate in gates)
+        file.WriteLine("[mPlayer]");
+        foreach (ObjectId gate in gates)
         {
-            file!.WriteLine(Invariant($"locked_gate = {gate}"));
+            file.WriteLine(Invariant($"locked_gate = {gate}"));
         }
 
         foreach (VisitedNpc npc in VisitedNpcs)
         {
             string baseName = "";
-            GameApi.GetBaseNickname(ref baseName, 64u, npc.First);
+            GameApi.GetBaseNickname(ref baseName, 64u, npc.Base);
 
             IdString nickname = new();
-            nickname.Id = npc.Second;
-            file!.WriteLine(Invariant($"vnpc = {npc.First}, {nickname.GetId()}, {(uint)npc.MeetingCount}, {(uint)npc.MissionState} ; {baseName}, {nickname.GetString()}"));
+            nickname.Id = npc.Npc;
+            file.WriteLine(Invariant($"vnpc = {npc.Base}, {nickname.GetId()}, {(uint)npc.MeetingCount}, {(uint)npc.MissionState} ; {baseName}, {nickname.GetString()}"));
         }
 
         foreach (PlayerKnowledge rumor in Known)
         {
-            file!.WriteLine(Invariant($"rumor = {rumor.Id}, {rumor.Count}"));
+            file.WriteLine(Invariant($"rumor = {(uint)rumor.Id}, {rumor.Count}"));
         }
 
-        file!.WriteLine(Invariant($"can_dock = {(CanDock ? 1 : 0)}"));
-        foreach (uint dock in DockExceptions)
+        file.WriteLine(Invariant($"can_dock = {(CanDock ? 1 : 0)}"));
+        foreach (ObjectId dock in DockExceptions)
         {
-            file!.WriteLine(Invariant($"dock_exception = {dock}"));
+            file.WriteLine(Invariant($"dock_exception = {dock}"));
         }
 
-        file!.WriteLine(Invariant($"can_tl = {(CanUseTradeLanes ? 1 : 0)}"));
+        file.WriteLine(Invariant($"can_tl = {(CanUseTradeLanes ? 1 : 0)}"));
         foreach (TradeLaneException lane in TradeLaneExceptions)
         {
-            file!.WriteLine(Invariant($"tlr_exception = {lane.FirstRing}, {lane.LastRing}"));
+            file.WriteLine(Invariant($"tlr_exception = {lane.FirstRing}, {lane.LastRing}"));
         }
 
         Stats.Save(file);
@@ -538,15 +546,15 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                 {
                     if (ini.IsValue("locked_gate"))
                     {
-                        GateLocks.LockGate(Client, (uint)ini.GetValueInt(0));
+                        GateLocks.LockGate(Client, new ObjectId((uint)ini.GetValueInt(0)));
                     }
                     else if (ini.IsValue("vnpc"))
                     {
                         int npcState = ini.GetValueInt(3);
                         int npcCount = ini.GetValueInt(2);
                         uint npc = (uint)ini.GetValueInt(1);
-                        uint npcBase = (uint)ini.GetValueInt(0);
-                        VisitedNpcs.Add(new VisitedNpc(npcBase, npc, npcCount, npcState));
+                        BaseId npcBase = new BaseId((uint)ini.GetValueInt(0));
+                        VisitedNpcs.Add(new VisitedNpc(npcBase, npc, npcCount, (VisitedMissionState)npcState));
                     }
                     else if (ini.IsValue("can_dock"))
                     {
@@ -554,7 +562,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                     }
                     else if (ini.IsValue("dock_exception"))
                     {
-                        DockExceptions.Add((uint)ini.GetValueInt(0));
+                        DockExceptions.Add(new ObjectId((uint)ini.GetValueInt(0)));
                     }
                     else if (ini.IsValue("can_tl"))
                     {
@@ -562,14 +570,14 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                     }
                     else if (ini.IsValue("tlr_exception"))
                     {
-                        uint last = (uint)ini.GetValueInt(1);
-                        uint first = (uint)ini.GetValueInt(0);
+                        ObjectId last = new ObjectId((uint)ini.GetValueInt(1));
+                        ObjectId first = new ObjectId((uint)ini.GetValueInt(0));
                         TradeLaneExceptions.Add(new TradeLaneException(first, last));
                     }
                     else if (ini.IsValue("rumor"))
                     {
                         uint value = (uint)ini.GetValueInt(1);
-                        uint id = (uint)ini.GetValueInt(0);
+                        StringId id = (StringId)ini.GetValueInt(0);
                         Known.Add(new PlayerKnowledge(id, value));
                     }
                     else
@@ -602,57 +610,58 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
             MissionCreateInfo info = new();
             MissionBoard.CreateMissionCreator(info);
             Controllers.CreateParameters? parameters = null;
-            if (info.Creator!.Load(ini, ref parameters, Client))
+            MissionCreator creator = info.RequiredCreator;
+            if (creator.Load(ini, ref parameters, Client))
             {
                 Mission = Controllers.Create("content.dll", name, parameters, Controllers.Priority.PriorityAboveNormal);
 
-                ControllerArguments arguments = new();
-                arguments.Id = Mission;
+                MissionStartedMessage arguments = new();
+                arguments.Mission = Mission;
                 arguments.Client = Client;
-                ContentMessage.Send(ObjectIds.All, ContentMessage.MissionStarted, arguments);
-                Player.SetMissionId(Client, Mission, Client, false, 0);
+                Controllers.SendMessage(ObjectIds.All, arguments);
+                Player.SetMissionId(Client, Mission, Client, false, StringId.None);
             }
-            ((IReferenceCounted)info.Creator).Release();
+            ((IReferenceCounted)creator).Release();
         }
         while (ini.ReadValue());
     }
 
-    internal static bool IsRankState(int state)
+    internal static bool IsRankState(StoryState state)
     {
         switch (state)
         {
-            case 3:
-            case 5:
-            case 7:
-            case 9:
-            case 10:
-            case 12:
-            case 13:
-            case 15:
-            case 16:
-            case 18:
-            case 19:
-            case 22:
-            case 24:
-            case 25:
-            case 27:
-            case 28:
-            case 31:
-            case StoryStates.End:
+            case StoryState.Mission01bLoaded:
+            case StoryState.Freetime0102:
+            case StoryState.Mission02Loaded:
+            case StoryState.Freetime0203:
+            case StoryState.Mission03Loaded:
+            case StoryState.Freetime0304:
+            case StoryState.Mission04Loaded:
+            case StoryState.Freetime0405:
+            case StoryState.Mission05Loaded:
+            case StoryState.Freetime0506:
+            case StoryState.Mission06Loaded:
+            case StoryState.Mission07Loaded:
+            case StoryState.Freetime0708:
+            case StoryState.Mission08Loaded:
+            case StoryState.Freetime0809:
+            case StoryState.Mission09Loaded:
+            case StoryState.Mission10Loaded:
+            case StoryState.End:
                 return true;
             default:
                 return false;
         }
     }
 
-    internal static List<uint> GetGroupMembers(uint client)
+    internal static List<ClientId> GetGroupMembers(ClientId client)
     {
-        List<uint> members = new();
+        List<ClientId> members = new();
         Player.GetGroupMembers(client, members);
         return members;
     }
 
-    internal static bool IsBetweenRings(List<TradeLaneRing> lane, uint first, uint last, uint ring)
+    internal static bool IsBetweenRings(List<TradeLaneRing> lane, ObjectId first, ObjectId last, ObjectId ring)
     {
         if (ring == first || ring == last)
         {
@@ -674,16 +683,19 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return false;
     }
 
-    public static ContentPlayer? Find(uint client)
+    public static ContentPlayer? Find(ClientId client)
     {
         return ContentModule.Current._players.GetValueOrDefault(client);
     }
 
+    public static ContentPlayer Require(ClientId client) =>
+        Find(client) ?? throw new InvalidOperationException($"There is no player of client {client}.");
+
     public static ContentPlayer? FindByMission(uint mission)
     {
-        foreach (KeyValuePair<uint, ContentPlayer?> player in ContentModule.Current._players)
+        foreach (KeyValuePair<ClientId, ContentPlayer> player in ContentModule.Current._players)
         {
-            if (player.Value!.GetMission() == mission)
+            if (player.Value.GetMission() == mission)
             {
                 return player.Value;
             }
@@ -691,29 +703,32 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         return null;
     }
 
-    public static ContentPlayer? FindByShip(uint ship)
+    public static ContentPlayer? FindByShip(ObjectId ship)
     {
-        foreach (KeyValuePair<uint, ContentPlayer?> player in ContentModule.Current._players)
+        foreach (KeyValuePair<ClientId, ContentPlayer> player in ContentModule.Current._players)
         {
-            if (player.Value!.Ship != null && player.Value.Ship.GetId() == ship)
+            if (player.Value.Ship != null && player.Value.Ship.GetId() == ship)
             {
                 return player.Value;
             }
         }
         return null;
     }
+
+    public static ContentPlayer RequireByShip(ObjectId ship) =>
+        FindByShip(ship) ?? throw new InvalidOperationException($"No player flies the ship {ship.Value}.");
 
     public static ContentPlayer? GetFirst()
     {
         return ContentModule.Current._players.Count == 0 ? null : ContentModule.Current._players.First().Value;
     }
 
-    public static bool AnyInSystem(uint system)
+    public static bool AnyInSystem(SystemId system)
     {
-        return SystemInfo.Get(system)!.GetPlayers().Count != 0;
+        return SystemInfo.Require(system).GetPlayers().Count != 0;
     }
 
-    public void AddShipKill(uint type)
+    public void AddShipKill(ArchetypeId type)
     {
         Stats.ShipTypesKilled[type] = Stats.ShipTypesKilled.GetValueOrDefault(type) + 1;
     }
@@ -721,23 +736,23 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
     public void AddTime(float time)
     {
         Stats.TotalTimePlayed += time;
-        if (FlagsTimer != ContentTime.NotSet)
+        if (ClampAttitudesTimer != ContentTime.NotSet)
         {
-            FlagsTimer -= time;
-            if (FlagsTimer <= 0.0f)
+            ClampAttitudesTimer -= time;
+            if (ClampAttitudesTimer <= 0.0f)
             {
-                FlagsTimer = ContentTime.NotSet;
-                Flags &= ~PlayerFlags.ClampAttitudes;
+                ClampAttitudesTimer = ContentTime.NotSet;
+                ClampAttitudes = false;
             }
         }
     }
 
-    public void AddRmCompleted(byte type)
+    public void AddRmCompleted(MissionKind type)
     {
         Stats.RandomMissionsCompleted[type] = Stats.RandomMissionsCompleted.GetValueOrDefault(type) + 1;
     }
 
-    public int GetRmCompleted(byte type)
+    public int GetRmCompleted(MissionKind type)
     {
         return Stats.RandomMissionsCompleted.GetValueOrDefault(type);
     }
@@ -770,7 +785,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
     public void GetShipKills(global::System.Span<ShipTypeKills> kills)
     {
         int index = 0;
-        foreach ((uint type, int count) in Stats.ShipTypesKilled)
+        foreach ((ArchetypeId type, int count) in Stats.ShipTypesKilled)
         {
             kills[index].ShipArchetype = type;
             kills[index].Count = count;
@@ -795,7 +810,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         }
         Reputations.SetRank(GetReputation(), (float)rank);
 
-        if (StoryState == StoryStates.End)
+        if (StoryState == StoryState.End)
         {
             int playerRank = 0;
             Player.GetRank(Client, ref playerRank);

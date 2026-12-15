@@ -10,6 +10,7 @@ public static class Streamer
     private const float DefaultBufferSeconds = 1.0f;
 
     private const int UpdateIntervalMilliseconds = 40;
+    private const int ShutdownWaitMilliseconds = 2000;
 
     private static readonly Lock s_sync = new();
     private static readonly Dictionary<int, AudioStream> s_streams = [];
@@ -50,7 +51,7 @@ public static class Streamer
             s_thread = null;
             s_stopRequested = true;
         }
-        running?.Join(2000);
+        running?.Join(ShutdownWaitMilliseconds);
         lock (s_sync)
         {
             foreach (AudioStream stream in s_streams.Values)

@@ -8,7 +8,7 @@ public static class NewCharacterOptions
     {
         public uint Id;
         public string ReputationGroup = "";
-        public SortedSet<uint> Bases = [];
+        public SortedSet<BaseId> Bases = [];
         public SortedSet<uint> Packages = [];
         public SortedSet<uint> Pilots = [];
     }
@@ -16,7 +16,7 @@ public static class NewCharacterOptions
     public class Package
     {
         public uint Id;
-        public int DescriptionStringId;
+        public StringId DescriptionStringId;
         public string Ship = "";
         public string Loadout = "";
         public int Money;
@@ -34,11 +34,9 @@ public static class NewCharacterOptions
 
     public class Base
     {
-        public uint Id;
+        public BaseId Id;
         public string Nickname = "";
     }
-
-    public delegate bool FactionCallback(uint id, NewCharacterOptions.Faction? faction, object? context);
 
     public interface IDatabase
     {
@@ -48,9 +46,9 @@ public static class NewCharacterOptions
 
         NewCharacterOptions.Pilot? FindPilot(uint id);
 
-        NewCharacterOptions.Base? FindBase(uint id);
+        NewCharacterOptions.Base? FindBase(BaseId id);
 
-        void EnumerateFactions(NewCharacterOptions.FactionCallback? callback, object? context);
+        IReadOnlyCollection<NewCharacterOptions.Faction> Factions { get; }
 
         void Clear();
 
@@ -62,16 +60,16 @@ public static class NewCharacterOptions
 
         void AddBase(NewCharacterOptions.Base @base);
 
-        void Load(string? file);
+        void Load(string file);
     }
-    public static NewCharacterOptions.IDatabase? TheDatabase = Database.s_instance;
+    public static NewCharacterOptions.IDatabase TheDatabase = Database.s_instance;
 
     public class Database : NewCharacterOptions.IDatabase
     {
         private SortedDictionary<uint, NewCharacterOptions.Faction> _factions = [];
         private Dictionary<uint, NewCharacterOptions.Package> _packages = [];
         private Dictionary<uint, NewCharacterOptions.Pilot> _pilots = [];
-        private Dictionary<uint, NewCharacterOptions.Base> _bases = [];
+        private Dictionary<BaseId, NewCharacterOptions.Base> _bases = [];
 
         internal static NewCharacterOptions.Database s_instance = new();
 
@@ -80,7 +78,7 @@ public static class NewCharacterOptions
             list.Clear();
             for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
             {
-                list.Add(ini.GetValueString(valueIndex)!);
+                list.Add(ini.GetValueString(valueIndex));
             }
         }
 
@@ -99,21 +97,12 @@ public static class NewCharacterOptions
             return _pilots.GetValueOrDefault(id);
         }
 
-        public NewCharacterOptions.Base? FindBase(uint id)
+        public NewCharacterOptions.Base? FindBase(BaseId id)
         {
             return _bases.GetValueOrDefault(id);
         }
 
-        public void EnumerateFactions(NewCharacterOptions.FactionCallback? callback, object? context)
-        {
-            foreach ((uint id, NewCharacterOptions.Faction faction) in _factions)
-            {
-                if (!callback(id, faction, context))
-                {
-                    break;
-                }
-            }
-        }
+        public IReadOnlyCollection<NewCharacterOptions.Faction> Factions => _factions.Values;
 
         public void Clear()
         {
@@ -143,7 +132,7 @@ public static class NewCharacterOptions
             _bases.TryAdd(@base.Id, @base);
         }
 
-        public void Load(string? file)
+        public void Load(string file)
         {
             IniFileReader ini = new IniFileReader();
             if (!ini.Open(file))
@@ -170,7 +159,7 @@ public static class NewCharacterOptions
                         else if (ini.IsValue("base"))
                         {
                             NewCharacterOptions.Base @base = new NewCharacterOptions.Base();
-                            @base.Id = NicknameId.Create(ini.GetValueString());
+                            @base.Id = BaseId.FromNickname(ini.GetValueString());
                             @base.Nickname = ini.GetValueString();
                             AddBase(@base);
                             faction.Bases.Add(@base.Id);
@@ -200,7 +189,7 @@ public static class NewCharacterOptions
                         }
                         else if (ini.IsValue("strid_desc"))
                         {
-                            package.DescriptionStringId = DoubleToInt(ini.GetValueNumber(0));
+                            package.DescriptionStringId = (StringId)DoubleToInt(ini.GetValueNumber(0));
                         }
                         else if (ini.IsValue("ship"))
                         {

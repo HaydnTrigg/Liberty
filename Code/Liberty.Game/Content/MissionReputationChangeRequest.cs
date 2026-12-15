@@ -6,16 +6,16 @@ public class MissionReputationChangeRequest
     {
         Offered = false;
         Pending = false;
-        System = 0;
+        System = SystemId.None;
     }
 
     public bool Offered;
 
     public bool Pending;
 
-    public uint System;
+    public SystemId System;
 
-    public VectorSet<uint> Groups = new();
+    public VectorSet<ReputationGroupId> Groups = new();
 
     public void CopyFrom(MissionReputationChangeRequest other)
     {

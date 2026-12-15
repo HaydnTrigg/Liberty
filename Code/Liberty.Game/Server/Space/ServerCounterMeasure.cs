@@ -7,15 +7,15 @@ public class ServerCounterMeasure : ServerProjectile
         return ObjectType.Countermeasure;
     }
 
-    public override void CreateCommonObject(Archetype.Root? archetype)
+    public override void CreateCommonObject(Archetype.Root archetype)
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Countermeasure);
-        archetype.CreateInstance(Link.CommonObject);
-        EngineHost.Engine.UpdateInstance(Link.CommonObject.Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        Link.CommonObject.Open(archetype);
+        archetype.CreateInstance(CommonSimpleObject());
+        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Open(archetype);
     }
 
-    public override void LinkCommonObject(uint id)
+    public override void LinkCommonObject(ObjectId id)
     {
     }
 
@@ -26,57 +26,56 @@ public class ServerCounterMeasure : ServerProjectile
             return false;
         }
 
-        CounterMeasure? counterMeasure = ObjectCast.To<CounterMeasure>(Link.CommonObject);
-        counterMeasure.Update(delta, UpdateFlags.Default);
+        CounterMeasure counterMeasure = (CounterMeasure)CommonSimpleObject();
+        counterMeasure.Update(delta, UpdateLevel.Full);
         if (!counterMeasure.IsAlive())
         {
-            ObjectDestroyed(DestroyType.Vanish, 0);
+            ObjectDestroyed(DestroyType.Vanish, ObjectId.None);
         }
         return !IsDead();
     }
 
     public void Start()
     {
-        Archetype.CounterMeasure archetype = (Archetype.CounterMeasure)Link.CommonObject.GetArchetype();
+        Archetype.CounterMeasure archetype = (Archetype.CounterMeasure)CommonSimpleObject().GetArchetype();
         GameObject?[] objects = new GameObject?[MaxObjectsInRange];
-        int count = PhysicsSystem.FindSphereCollisions(StarSystem.GetId(), GetPosition(), archetype.Range, objects);
+        int count = PhysicsSystem.FindSphereCollisions(RequiredSystem.GetId(), GetPosition(), archetype.Range, objects);
         for (int objectIndex = 0; objectIndex < count; objectIndex++)
         {
-            Guided? guided = ObjectCast.To<Guided>(objects[objectIndex]);
-            if (guided == null || guided.GetOwner() == ObjectCast.To<CounterMeasure>(Link.CommonObject).GetOwner())
+            Guided? guided = objects[objectIndex] as Guided;
+            if (guided == null || guided.GetOwner() == ((CounterMeasure)CommonSimpleObject()).GetOwner())
             {
                 continue;
             }
 
-            ServerObject? missile = StarSystem.Find(guided.GetId());
+            ServerObject? missile = RequiredSystem.Find(guided.GetId());
             if (missile != null)
             {
                 int chance = GameRandom.Next(100);
                 if (chance <= archetype.DiversionPercentage)
                 {
-                    missile.SetTarget(this, SubObjectIds.None, 0);
+                    missile.SetTarget(this, SubObjectIds.None, ClientId.None);
                 }
             }
         }
     }
 
-    public override bool ObjectDestroyed(DestroyType type, uint killer)
+    public override bool ObjectDestroyed(DestroyType type, ObjectId killer)
     {
         base.ObjectDestroyed(type, killer);
 
-        Archetype.Root? archetype = Link.CommonObject.GetArchetype();
+        Archetype.Root? archetype = CommonSimpleObject().GetArchetype();
         if (type == DestroyType.Fuse && !archetype.ExplosionArchetype.IsEmpty())
         {
             Archetype.Explosion? explosion = Archetype.GetExplosion(archetype.ExplosionArchetype);
             if (IsDamagingExplosion(explosion))
             {
-                ExplosionDamageEvent @event = new ExplosionDamageEvent();
+                ExplosionDamageEvent @event = new ExplosionDamageEvent { Explosion = explosion };
                 @event.SourceId = GetId();
-                @event.AttackerId = ObjectCast.To<Projectile>(Link.CommonObject).GetOwner();
+                @event.AttackerId = ((Projectile)CommonSimpleObject()).GetOwner();
                 @event.Cause = DamageCause.Explosion;
                 @event.Position = GetPosition();
-                @event.Explosion = explosion;
-                StarSystem.Explosion(@event);
+                RequiredSystem.Explosion(@event);
             }
         }
         return true;

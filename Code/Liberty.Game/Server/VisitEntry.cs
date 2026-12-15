@@ -7,5 +7,5 @@ public struct VisitEntry
     }
 
     public uint Id = 0;
-    public VisitFlags Flags = VisitFlags.None;
+    public VisitState Visit = default;
 }

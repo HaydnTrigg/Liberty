@@ -42,7 +42,7 @@ public class DealerShipObject : SupportObject
         CastsShadow = description.CastsShadow;
         SetFloorHeight(description.FloorHeight - 1.6f);
 
-        ArchetypeClient.Root? root = (ArchetypeClient.Root?)description.Ship.ClientObject;
+        ArchetypeClient.Root root = description.Ship.RequireClientObject<ArchetypeClient.Root>();
         int engineArchetype = -1;
         Instance = ModelLoader.LoadInstance(description.Ship.ArchetypeFile, null, root.MaterialLibraries, Materials, ref engineArchetype);
         if (Instance != -1)
@@ -56,21 +56,21 @@ public class DealerShipObject : SupportObject
         }
         LightGroup = 3;
         SortGroup = 0;
-        RenderType = 0;
+        RenderType = ThornRenderType.Model;
         ApplyLods(root, engineArchetype);
     }
 
     public override void Update(double deltaTime)
     {
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, (float)deltaTime);
+        EngineHost.Engine.UpdateInstance(Instance, (float)deltaTime);
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (CastsShadow)
         {
-            OwnerRoom.DrawShadow(Instance, GetFloorHeight(), false);
+            RequiredOwnerRoom.DrawShadow(Instance, GetFloorHeight(), false);
         }
-        OwnerRoom.DrawObject(this);
+        RequiredOwnerRoom.DrawObject(this);
     }
 }

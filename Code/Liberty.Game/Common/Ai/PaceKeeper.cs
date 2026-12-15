@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class PaceKeeper
@@ -6,8 +8,8 @@ public class PaceKeeper
     public float NearDistance;
     public float FarDistance;
     public float SpeedRatio;
-    public int Zone;
-    public int LastZone;
+    public PaceZone Zone;
+    public PaceZone LastZone;
 
     protected virtual void Destruct()
     {
@@ -22,13 +24,13 @@ public class PaceKeeper
         PacedObject.Set(null);
     }
 
-    public void Initialize(PilotState? state, SpaceObject? paceObject, float nearDistance, float farDistance, float speedRatio)
+    public void Initialize(PilotState state, SpaceObject? paceObject, float nearDistance, float farDistance, float speedRatio)
     {
         NearDistance = nearDistance;
         FarDistance = farDistance;
         PacedObject.Set(paceObject);
-        Zone = 0;
-        LastZone = 0;
+        Zone = default;
+        LastZone = default;
         if (PacedObject.Get() is SpaceObject escort)
         {
             if (speedRatio > 0.0)
@@ -37,7 +39,7 @@ public class PaceKeeper
             }
             else
             {
-                SpeedRatio = TurnHelper.GetSpeed(state.Ship.Get(), 1.0f, 4) / TurnHelper.GetSpeed(escort, 1.0f, 1);
+                SpeedRatio = TurnHelper.GetSpeed(state.Ship.Get(), 1.0f, MotionEstimate.ThrustEquipType.Cruise) / TurnHelper.GetSpeed(escort, 1.0f, MotionEstimate.ThrustEquipType.Normal);
             }
             if (SpeedRatio < 1.0f)
             {
@@ -46,10 +48,10 @@ public class PaceKeeper
         }
     }
 
-    public uint GetObjectId()
+    public ObjectId GetObjectId()
     {
         SpaceObject? escort = PacedObject.Get();
-        return escort != null ? escort.GetId() : 0;
+        return escort != null ? escort.GetId() : ObjectId.None;
     }
 
     public float GetFarDistance(bool cruise)
@@ -62,7 +64,7 @@ public class PaceKeeper
         return cruise ? NearDistance * SpeedRatio : NearDistance;
     }
 
-    public void Update(PilotState? state, in Vector position)
+    public void Update(PilotState state, in Vector position)
     {
         SpaceObject? escort = PacedObject.Get();
         if (escort == null)
@@ -73,47 +75,30 @@ public class PaceKeeper
         LastZone = Zone;
         Vector toEscort = escort.GetPosition() - position;
         float clearance = TurnHelper.GetClearance(state.OwnShip, position);
-        Zone = 0;
-        if (clearance > toEscort.Magnitude())
-        {
-            Zone = 1;
-        }
-
-        float distance = TurnHelper.GetDistance(state.OwnShip, PacedObject.Get());
+        float distance = TurnHelper.GetDistance(state.OwnShip, escort);
         bool cruise = false;
-        PacedObject.Get().IsCruiseActive(ref cruise);
-        if (distance <= GetNearDistance(cruise) - 50.0f)
-        {
-            Zone |= 2;
-        }
-        else if (distance <= GetNearDistance(cruise) + 50.0f)
-        {
-            Zone |= LastZone;
-        }
-        if (distance <= GetFarDistance(cruise) - 50.0f)
-        {
-            Zone |= 4;
-        }
-        else if (distance <= GetFarDistance(cruise) + 50.0f)
-        {
-            Zone |= LastZone;
-        }
+        escort.IsCruiseActive(ref cruise);
+        float near = GetNearDistance(cruise);
+        float far = GetFarDistance(cruise);
+        PaceZone zone = new(clearance > toEscort.Magnitude(), distance <= near - 50.0f, distance <= far - 50.0f);
+        bool atEdge = !zone.Near && distance <= near + 50.0f || !zone.Far && distance <= far + 50.0f;
+        Zone = atEdge ? zone.Union(LastZone) : zone;
     }
 
-    public float GetSpeed(SpaceObject? ship, PilotState? state, int thrustType, float throttle)
+    public float GetSpeed(SpaceObject? ship, PilotState state, MotionEstimate.ThrustEquipType thrustType, float throttle)
     {
         float speed = 0.0f;
-        if (PacedObject.Get() != null)
+        if (PacedObject.Get() is { } escort)
         {
-            float ownThrottle = thrustType == 1 ? throttle : 1.0f;
+            float ownThrottle = thrustType == MotionEstimate.ThrustEquipType.Normal ? throttle : 1.0f;
             float ownSpeed = TurnHelper.GetSpeed(ship, ownThrottle, thrustType);
-            if ((Zone & 3) == 0)
+            if (!Zone.WithinClearance && !Zone.Near)
             {
-                if ((Zone & 4) != 0)
+                if (Zone.Far)
                 {
-                    float closeness = 1.0f - (TurnHelper.GetDistance(state.OwnShip, PacedObject.Get()) - NearDistance) /
+                    float closeness = 1.0f - (TurnHelper.GetDistance(state.OwnShip, escort) - NearDistance) /
                         (FarDistance - NearDistance);
-                    speed = TurnHelper.GetSpeed(PacedObject.Get(), 1.0f, thrustType) * closeness * closeness;
+                    speed = TurnHelper.GetSpeed(escort, 1.0f, thrustType) * closeness * closeness;
                     if (speed < 10.0f)
                     {
                         speed = 0.0f;
@@ -122,7 +107,7 @@ public class PaceKeeper
             }
             else
             {
-                speed = TurnHelper.GetSpeed(PacedObject.Get(), 1.0f, thrustType);
+                speed = TurnHelper.GetSpeed(escort, 1.0f, thrustType);
             }
             if (speed > ownSpeed)
             {
@@ -132,7 +117,7 @@ public class PaceKeeper
         return speed;
     }
 
-    public void ReportPaceEvents(PilotState? state, BehaviorManager? manager, in Vector position)
+    public void ReportPaceEvents(PilotState state, BehaviorManager manager, in Vector position)
     {
         SpaceObject? escort = PacedObject.Get();
         if (escort == null)
@@ -140,17 +125,17 @@ public class PaceKeeper
             return;
         }
 
-        if ((LastZone & 4) != 0 && (LastZone & 2) == 0 && (Zone & 2) != 0)
+        if (LastZone.Far && !LastZone.Near && Zone.Near)
         {
-            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), 1, position);
+            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), ShipAi.IContentCallback.TetherStatusType.EnterNear, position);
         }
-        else if ((LastZone & 4) == 0 && (Zone & 4) != 0)
+        else if (!LastZone.Far && Zone.Far)
         {
-            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), 2, position);
+            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), ShipAi.IContentCallback.TetherStatusType.EnterFar, position);
         }
-        else if ((LastZone & 4) != 0 && (Zone & 4) == 0)
+        else if (LastZone.Far && !Zone.Far)
         {
-            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), 3, position);
+            manager.PaceEvent(state.OwnShip.Ship.GetId(), escort.GetId(), ShipAi.IContentCallback.TetherStatusType.ExitFar, position);
         }
     }
 }

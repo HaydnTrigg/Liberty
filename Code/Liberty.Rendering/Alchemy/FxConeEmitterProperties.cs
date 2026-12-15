@@ -10,12 +10,12 @@ internal sealed class FxConeEmitterProperties : FxEmitterProperties
 
     public readonly FxAnimatedSingleRamp MaxSpread = FxAnimatedSingleRamp.Constant(0.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.ConeEmitterMinRadius => MinRadius,
-        FxPropertyKeys.ConeEmitterMaxRadius => MaxRadius,
-        FxPropertyKeys.ConeEmitterMinSpread => MinSpread,
-        FxPropertyKeys.ConeEmitterMaxSpread => MaxSpread,
+        FxPropertyKey.ConeEmitterMinRadius => MinRadius,
+        FxPropertyKey.ConeEmitterMaxRadius => MaxRadius,
+        FxPropertyKey.ConeEmitterMinSpread => MinSpread,
+        FxPropertyKey.ConeEmitterMaxSpread => MaxSpread,
         _ => base.GetAnimatedSingleRamp(key),
     };
 }

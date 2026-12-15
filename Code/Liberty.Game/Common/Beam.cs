@@ -4,7 +4,7 @@ public class Beam : Munition
 {
     public new static Beam? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.Beam) == GameObject.Class.Beam ? (Beam)@object : null;
+        return @object as Beam;
     }
 
     public new static Beam? Cast(ICommonObjectLink? @base)

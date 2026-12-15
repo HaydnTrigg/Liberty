@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
 public class EngineEquip : InternalEquip, ISwitchableController
 {
+    private Ship OwningShip => (Ship)Owner;
+
     public bool IsCruiseEngaged()
     {
         return CruiseEngaged;
@@ -12,7 +15,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public float GetCruiseChargeTime()
     {
-        return EngineArchetype()!.CruiseChargeTime;
+        return EngineArchetype().CruiseChargeTime;
     }
 
     public float GetCruiseChargeTimeElapsed()
@@ -30,7 +33,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    public EngineEquip(Ship? ship, ushort id, Archetype.Engine? archetype, bool temporary) : base(EquipType.Engine, ship, id, archetype, temporary)
+    public EngineEquip(Ship ship, ushort id, Archetype.Engine archetype, bool temporary) : base(EquipType.Engine, ship, id, archetype, temporary)
     {
         LastThrottle = 0.0f;
         CruiseAccelerationTimeElapsed = 0.0f;
@@ -38,12 +41,12 @@ public class EngineEquip : InternalEquip, ISwitchableController
         CruiseEngaged = false;
         CacheString hardpointName = new();
         int hardpoint = -1;
-        int nozzleCount = ship!.ShipArchetype()!.ExhaustNozzleCount;
+        int nozzleCount = ship.ShipArchetype().ExhaustNozzleCount;
         for (int nozzleNumber = 1; nozzleNumber <= nozzleCount; nozzleNumber++)
         {
             BuildNozzleHardpointName(nozzleNumber, ref hardpointName);
             global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
-            if (Hierarchy.FindHardpointInObjectSpace(Owner!.GetIndex(), hardpointName.GetString(), ref hardpoint, ref hardpointInfo))
+            if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), hardpointName.GetString(), ref hardpoint, ref hardpointInfo))
             {
                 ExhaustNozzleInfo nozzle = new ExhaustNozzleInfo();
                 nozzle.SubObjectId = ship.InstanceToSubObjectId(hardpoint);
@@ -64,9 +67,9 @@ public class EngineEquip : InternalEquip, ISwitchableController
         base.Destruct();
     }
 
-    public Archetype.Engine? EngineArchetype()
+    public Archetype.Engine EngineArchetype()
     {
-        return (Archetype.Engine?)archetype;
+        return (Archetype.Engine)archetype;
     }
 
     public new static EngineEquip? Cast(Equip? equip)
@@ -85,7 +88,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public override bool IsFunctioning()
     {
-        bool thrust = Nozzles.Count == 0 ? EngineArchetype()!.Indestructible : true;
+        bool thrust = Nozzles.Count == 0 ? EngineArchetype().Indestructible : true;
         return base.IsFunctioning() && IsControllerEnabled() && thrust;
     }
 
@@ -107,13 +110,13 @@ public class EngineEquip : InternalEquip, ISwitchableController
         return active;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (IsFunctioning())
         {
             if (CruiseEngaged)
             {
-                if (CruiseChargeTimeElapsed < EngineArchetype()!.CruiseChargeTime)
+                if (CruiseChargeTimeElapsed < EngineArchetype().CruiseChargeTime)
                 {
                     float elapsed = CruiseChargeTimeElapsed;
                     CruiseChargeTimeElapsed += delta;
@@ -121,17 +124,17 @@ public class EngineEquip : InternalEquip, ISwitchableController
                     {
                         if (CruiseChargeTimeElapsed >= 0.0f)
                         {
-                            int state = (int)(EngineArchetype()!.CruiseChargeTime > 0.0f ? CruiseState.Charging : CruiseState.Charged);
-                            Notify(INotify.Event.CruiseState, state);
+                            CruiseState state = EngineArchetype().CruiseChargeTime > 0.0f ? CruiseState.Charging : CruiseState.Charged;
+                            Notify(new CruiseStateNotification(state));
                         }
                     }
                     else
                     {
-                        float chargeTime = EngineArchetype()!.CruiseChargeTime;
+                        float chargeTime = EngineArchetype().CruiseChargeTime;
                         if (elapsed < chargeTime && CruiseChargeTimeElapsed >= chargeTime)
                         {
-                            int state = (int)CruiseState.Charged;
-                            Notify(INotify.Event.CruiseState, state);
+                            CruiseState state = CruiseState.Charged;
+                            Notify(new CruiseStateNotification(state));
                         }
                     }
                 }
@@ -145,9 +148,9 @@ public class EngineEquip : InternalEquip, ISwitchableController
                 }
             }
 
-            if ((flags & UpdateFlags.NoDynamics) == 0)
+            if (level != UpdateLevel.Dumb)
             {
-                float throttle = Ship.Cast(Owner)!.GetThrottle();
+                float throttle = OwningShip.GetThrottle();
                 if (throttle != LastThrottle && throttle != 0.0f)
                 {
                     ((PhysicsSystem.IController)this).Wakeup();
@@ -155,7 +158,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
                 }
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void NotifyCollisionGroupDestroyed(ushort group)
@@ -165,7 +168,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
             if (Nozzles[index].SubObjectId == group)
             {
                 Nozzles.RemoveAt(index);
-                Notify(INotify.Event.CollisionGroupDestroyed, (long)group);
+                Notify(new CollisionGroupDestroyedNotification(group));
             }
             else
             {
@@ -195,23 +198,23 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public float GetLinearDrag()
     {
-        return EngineArchetype()!.LinearDrag;
+        return EngineArchetype().LinearDrag;
     }
 
     public float GetThrust(float throttle)
     {
         if (throttle < 0.0f)
         {
-            throttle *= EngineArchetype()!.ReverseFraction;
+            throttle *= EngineArchetype().ReverseFraction;
         }
-        return throttle * EngineArchetype()!.MaxForce;
+        return throttle * EngineArchetype().MaxForce;
     }
 
     public float GetPowerDraw(float throttle)
     {
         if (IsFunctioning())
         {
-            return global::System.MathF.Abs(throttle) * EngineArchetype()!.PowerUsage;
+            return global::System.MathF.Abs(throttle) * EngineArchetype().PowerUsage;
         }
         return 0.0f;
     }
@@ -223,12 +226,12 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public float GetCruiseThrust(float throttle)
     {
-        return Ship.Cast(Owner)!.GetLinearDrag() * EngineConstants.CruisingSpeed * throttle;
+        return OwningShip.GetLinearDrag() * EngineConstants.CruisingSpeed * throttle;
     }
 
     public float GetCruisePowerDraw()
     {
-        return EngineArchetype()!.CruisePowerUsage;
+        return EngineArchetype().CruisePowerUsage;
     }
 
     public void EngageCruise(bool engage, bool instant)
@@ -240,12 +243,12 @@ public class EngineEquip : InternalEquip, ISwitchableController
         CruiseEngaged = engage;
         if (engage)
         {
-            Ship.Cast(Owner)!.SetThrottle(1.0f);
+            OwningShip.SetThrottle(1.0f);
             if (instant)
             {
                 CruiseChargeTimeElapsed = GetCruiseChargeTime();
-                int state = (int)CruiseState.Charged;
-                Notify(INotify.Event.CruiseState, state);
+                CruiseState state = CruiseState.Charged;
+                Notify(new CruiseStateNotification(state));
                 ((PhysicsSystem.IController)this).Wakeup();
                 return;
             }
@@ -255,20 +258,20 @@ public class EngineEquip : InternalEquip, ISwitchableController
             CruiseAccelerationTimeElapsed = EngineConstants.CruiseAccelerationTime * thrust / cruiseThrust;
             if (CruiseChargeTimeElapsed >= 0.0f)
             {
-                int state = (int)CruiseState.Charging;
-                Notify(INotify.Event.CruiseState, state);
+                CruiseState state = CruiseState.Charging;
+                Notify(new CruiseStateNotification(state));
                 ((PhysicsSystem.IController)this).Wakeup();
                 return;
             }
         }
         else
         {
-            Ship.Cast(Owner)!.SetThrottle(1.0f);
+            OwningShip.SetThrottle(1.0f);
             if (instant)
             {
                 CruiseChargeTimeElapsed = -EngineConstants.CruiseDisruptTime;
-                int state = (int)CruiseState.Disrupted;
-                Notify(INotify.Event.CruiseState, state);
+                CruiseState state = CruiseState.Disrupted;
+                Notify(new CruiseStateNotification(state));
             }
             else
             {
@@ -276,8 +279,8 @@ public class EngineEquip : InternalEquip, ISwitchableController
                 {
                     CruiseChargeTimeElapsed = 0.0f;
                 }
-                int state = (int)CruiseState.Off;
-                Notify(INotify.Event.CruiseState, state);
+                CruiseState state = CruiseState.Off;
+                Notify(new CruiseStateNotification(state));
             }
             CruiseAccelerationTimeElapsed = 0.0f;
         }
@@ -290,14 +293,14 @@ public class EngineEquip : InternalEquip, ISwitchableController
         {
             return;
         }
-        Ship? ship = Ship.Cast(Owner);
+        Ship ship = OwningShip;
         float thrust;
         float draw;
         if (CruiseEngaged)
         {
-            if (CruiseChargeTimeElapsed < EngineArchetype()!.CruiseChargeTime)
+            if (CruiseChargeTimeElapsed < EngineArchetype().CruiseChargeTime)
             {
-                thrust = GetThrust(ship!.GetThrottle());
+                thrust = GetThrust(ship.GetThrottle());
             }
             else
             {
@@ -307,13 +310,13 @@ public class EngineEquip : InternalEquip, ISwitchableController
                 {
                     ramp = CruiseAccelerationTimeElapsed / EngineConstants.CruiseAccelerationTime;
                 }
-                thrust = GetCruiseThrust(ship!.GetThrottle()) * ramp;
+                thrust = GetCruiseThrust(ship.GetThrottle()) * ramp;
             }
             draw = GetCruisePowerDraw();
         }
         else
         {
-            float throttle = ship!.GetThrottle();
+            float throttle = ship.GetThrottle();
             draw = GetPowerDraw(throttle);
             thrust = GetThrust(throttle);
         }
@@ -329,11 +332,11 @@ public class EngineEquip : InternalEquip, ISwitchableController
         }
     }
 
-    internal enum CruiseState
+    public enum CruiseState
     {
-        Off = 0,
-        Disrupted = 1,
-        Charging = 2,
-        Charged = 3,
+        Off,
+        Disrupted,
+        Charging,
+        Charged,
     }
 }

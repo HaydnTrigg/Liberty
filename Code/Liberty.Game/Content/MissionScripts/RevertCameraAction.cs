@@ -8,7 +8,7 @@ public class RevertCameraAction : TriggerAction
     {
     }
 
-    public RevertCameraAction(MissionBase? mission) : base(mission)
+    public RevertCameraAction(MissionBase mission) : base(mission)
     {
     }
 

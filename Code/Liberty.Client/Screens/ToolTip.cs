@@ -68,11 +68,11 @@ public class ToolTip : TextWindow
         Text.SetWrap(true);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         Visible = false;
-        Layer = 7;
+        Layer = NeuroNet.TopLayer;
         return true;
     }
 
@@ -86,7 +86,7 @@ public class ToolTip : TextWindow
 
         BackColor = s_backColor;
         Color = s_textColor;
-        Size = TextSize;
+        Size = PopupTextSize;
 
         string tipText;
         if (tip.Text.Value == null)
@@ -110,7 +110,7 @@ public class ToolTip : TextWindow
         }
 
         KeyBinding binding = new();
-        if (tip.Command != 0 && KeyMap.FindBinding(tip.Command, binding) && binding.Key != 0)
+        if (tip.Command != UserCommand.None && KeyMap.FindBinding(tip.Command, binding) && binding.Key != 0)
         {
             string name = "";
             KeyMap.GetKeyName(binding, ref name, 256);
@@ -209,7 +209,7 @@ public class ToolTip : TextWindow
             HoverTime = 0.0f;
         }
 
-        if ((Mouse.Buttons & 3) != 0)
+        if (Mouse.LeftDown || Mouse.RightDown)
         {
             Dismissed = true;
         }
@@ -225,7 +225,7 @@ public class ToolTip : TextWindow
         }
 
         Rollover.RequestTip(tip);
-        if (PerformanceOptions.FindCallback("enable_tooltips")!.Applied < 0.999)
+        if (PerformanceOptions.RequireCallback("enable_tooltips").Applied < 0.999)
         {
             return;
         }
@@ -263,9 +263,9 @@ public class ToolTip : TextWindow
         }
 
         NeuroNet.FlushControls();
-        OpenGl.DepthMask(0);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.CullFace);
+        OpenGl.DepthMask(false);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.CullFace);
 
         Text.SetSize(TextWidth, Transform.Translation.Z);
         TextSize textSize = Text.GetSize();
@@ -281,12 +281,12 @@ public class ToolTip : TextWindow
         box.Y = screenPosition.Y;
         box.Width = GetWidth();
         box.Height = GetHeight();
-        box.HorizontalAlign = TextBox.AlignCenter;
-        box.VerticalAlign = TextBox.AlignNear;
+        box.HorizontalAlign = TextAlignment.Center;
+        box.VerticalAlign = TextAlignment.Near;
         box.Draw(Text, 0.0f, 0.0f);
 
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
     }
 
     public static void DrawBox(float left, float top, float width, float height, in Rgba color)
@@ -295,8 +295,8 @@ public class ToolTip : TextWindow
         OpenGl.OrthoScreen();
 
         OpenGl.Color4ubv(stackalloc byte[] { color.R, color.G, color.B, color.A });
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(left, top, 0.0f);
         OpenGl.Vertex3f(left + width, top, 0.0f);
         OpenGl.Vertex3f(left + width, top + height, 0.0f);
@@ -304,7 +304,7 @@ public class ToolTip : TextWindow
         OpenGl.End();
 
         OpenGl.Color4ubv(stackalloc byte[] { InterfaceColors.LightBlueAlpha.R, InterfaceColors.LightBlueAlpha.G, InterfaceColors.LightBlueAlpha.B, InterfaceColors.LightBlueAlpha.A });
-        OpenGl.Begin(OpenGl.LineLoop);
+        OpenGl.Begin(PrimitiveMode.LineLoop);
         OpenGl.Vertex3f(left, top, 0.0f);
         OpenGl.Vertex3f(left + width, top, 0.0f);
         OpenGl.Vertex3f(left + width, top + height, 0.0f);
@@ -331,14 +331,14 @@ public class ToolTip : TextWindow
         return false;
     }
 
-    public static bool GetShownTip(ToolTipInfo? tip)
+    public static bool GetShownTip(ToolTipInfo tip)
     {
         if (ToolTip.Window == null)
         {
             return false;
         }
 
-        tip!.Id = ToolTip.Window.ShownTip.Id;
+        tip.Id = ToolTip.Window.ShownTip.Id;
         tip.TextId = ToolTip.Window.ShownTip.TextId;
         tip.Position = ToolTip.Window.ShownTip.Position;
         tip.Offset = ToolTip.Window.ShownTip.Offset;
@@ -365,8 +365,6 @@ public class ToolTip : TextWindow
     internal static readonly Rgba s_backColor = new(0x43, 0x61, 0x70, 0xFF);
 
     internal static readonly Rgba s_textColor = new(0xB9, 0xF7, 0xFF, 0xFF);
-
-    internal const float TextSize = 0.0011f;
 
     internal const float TextWidth = 0.35f;
 

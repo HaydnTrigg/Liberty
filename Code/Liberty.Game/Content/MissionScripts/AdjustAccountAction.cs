@@ -6,7 +6,7 @@ public class AdjustAccountAction : TriggerAction
 {
     public int Amount;
 
-    public AdjustAccountAction(MissionBase? mission) : base(mission)
+    public AdjustAccountAction(MissionBase mission) : base(mission)
     {
         Amount = 0;
     }
@@ -20,7 +20,7 @@ public class AdjustAccountAction : TriggerAction
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            Mission.OwnerPlayer.AdjustCash(Amount);
+            Mission.RequiredOwnerPlayer.AdjustCash(Amount);
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 
@@ -11,9 +12,9 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
 
     internal FxOrientedAppearanceProperties OrientedProperties => (FxOrientedAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(Renderer.Textures);
 
-    internal override FxPool<OrientedParticle> Pool => _renderer.OrientedPool;
+    internal override FxPool<OrientedParticle> Pool => Renderer.OrientedPool;
 
     internal override int VertexCount => 4 * _particleCount;
 
@@ -22,10 +23,6 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
     internal override FxNodeProperties CreateProperties() => new FxOrientedAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FxOrientedAppearance());
-
-    internal override FxPooledAppearance<OrientedParticle> OwnerOf(OrientedParticle particle) => particle.Owner;
-
-    internal override void SetOwner(OrientedParticle particle) => particle.Owner = this;
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan) =>
         NewParticle(motion, particleAge, particleLifeSpan);
@@ -53,7 +50,7 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
     {
         StartUpdate(seconds, _particles.Head != null);
         FxOrientedAppearanceProperties properties = OrientedProperties;
-        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) != 0, properties.CommonTextureFrame, _parameter, _age, seconds);
+        Texture.UpdateFrame(properties.TextureCrc, properties.UseCommonTextureFrame, properties.CommonTextureFrame, _parameter, _age, seconds);
         ApplyFields(_particles.Head);
         AdvanceParticles(seconds);
     }
@@ -64,13 +61,13 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
         {
             return;
         }
-        FxDrawBatch batch = _renderer.OrientedBatch;
-        if (batch.Begin(D3D8Values.PrimitiveTriangleList, VertexCount, IndexCount))
+        FxDrawBatch batch = Renderer.OrientedBatch;
+        if (batch.Begin(PrimitiveType.TriangleList, VertexCount, IndexCount))
         {
             FillGeometry(batch);
             if (batch.End() != 0)
             {
-                SetBatchState(OrientedProperties.Blend, Texture.Frame, _renderer.Camera!.InverseTransform * _world);
+                SetBatchState(OrientedProperties.Blend, Texture.Frame, Renderer.Camera.InverseTransform * _world);
                 batch.Draw();
             }
         }
@@ -80,18 +77,18 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
     {
         FxOrientedAppearanceProperties properties = OrientedProperties;
         FxTextureInfo texture = Texture;
-        bool angleFade = (properties.Flags & FxAppearanceFlags.ViewingAngleFade) != 0;
-        bool perParticleFrame = texture.FrameCount != 1 && (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) == 0;
+        bool angleFade = properties.ViewingAngleFade;
+        bool perParticleFrame = texture.FrameCount != 1 && !properties.UseCommonTextureFrame;
 
         Transform worldToAppearance = default;
         Vector camera = default;
         if (angleFade)
         {
             worldToAppearance = _world.GeneralInverse();
-            camera = _renderer.Camera!.Position;
+            camera = Renderer.Camera.Position;
         }
         TextureFrame frame = texture.Frame;
-        FlipFrame(ref frame, properties.Flags);
+        FlipFrame(ref frame, properties);
         int shownFrame = -1;
         float lod = properties.LodCurve.Sample(_parameter, _intensity);
         for (OrientedParticle? particle = _particles.Head; particle != null; particle = particle.Next)
@@ -147,7 +144,7 @@ internal sealed class FxOrientedAppearance : FxPooledAppearance<OrientedParticle
                 {
                     shownFrame = frameNumber;
                     texture.GetFrame((uint)frameNumber, ref frame);
-                    FlipFrame(ref frame, properties.Flags);
+                    FlipFrame(ref frame, properties);
                 }
             }
             Vector across = orientation.Orientation.GetI() * width;

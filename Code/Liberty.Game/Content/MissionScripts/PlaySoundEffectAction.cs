@@ -4,7 +4,7 @@ public class PlaySoundEffectAction : TriggerAction
 {
     public uint Sound;
 
-    public PlaySoundEffectAction(MissionBase? mission) : base(mission)
+    public PlaySoundEffectAction(MissionBase mission) : base(mission)
     {
         Sound = 0;
     }

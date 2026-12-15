@@ -3,19 +3,19 @@ namespace Liberty.Game.Network;
 public class ClientMissionResponsePacket : Packet
 {
     public uint Id = 0;
-    public uint Kind = 0;
+    public OfferResponseType Kind = OfferResponseType.None;
     public bool Accepted = false;
 
     public ClientMissionResponsePacket()
     {
-        SetType(ClientPacketType.MissionResponse);
+        SetType(PacketType.MissionResponse);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt32(Id) ||
-            !WriteUInt32(Kind) ||
+            !WriteUInt32((uint)Kind) ||
             !WriteBool(Accepted))
         {
             return PacketResult.WriteFailed;
@@ -23,11 +23,11 @@ public class ClientMissionResponsePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadUInt32(ref Id) ||
-            !ReadUInt32(ref Kind) ||
+            !ReadEnum(ref Kind) ||
             !ReadBool(ref Accepted))
         {
             return Cursor.Error;

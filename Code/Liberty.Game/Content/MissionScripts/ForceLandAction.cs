@@ -4,11 +4,11 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class ForceLandAction : TriggerAction
 {
-    public uint Base;
+    public BaseId Base;
 
-    public ForceLandAction(MissionBase? mission) : base(mission)
+    public ForceLandAction(MissionBase mission) : base(mission)
     {
-        Base = 0;
+        Base = BaseId.None;
     }
 
     public override void Read(IniFileReader ini)

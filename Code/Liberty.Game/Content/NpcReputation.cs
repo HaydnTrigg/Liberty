@@ -12,10 +12,10 @@ public class NpcReputation : ReputationInstance
 
     protected override void Destruct()
     {
-        int callSignFirstName = 0;
-        int callSignLastName = 0;
-        int shipName = 0;
-        int formationDesignation = 0;
+        StringId callSignFirstName = StringId.None;
+        StringId callSignLastName = StringId.None;
+        StringId shipName = StringId.None;
+        StringId formationDesignation = StringId.None;
         int formationNumber = 0;
         int wingNumber = 0;
         {
@@ -29,28 +29,30 @@ public class NpcReputation : ReputationInstance
             NpcNames.GetWingNumber(ref wingNumber);
         }
 
-        FactionNames? names = FactionNames.Find(GetAffiliation());
-        if (callSignFirstName != 1 || callSignLastName != 1)
+        if (callSignFirstName != FormattedStringIds.IdsSpace || callSignLastName != FormattedStringIds.IdsSpace)
         {
-            names.ReleaseName(callSignFirstName, callSignLastName, false);
+            Names().ReleaseName(callSignFirstName, callSignLastName, false);
         }
-        if (shipName != 1)
+        if (shipName != FormattedStringIds.IdsSpace)
         {
-            names.ReleaseLargeShipName((uint)shipName, false);
+            Names().ReleaseLargeShipName(shipName, false);
         }
-        if (formationDesignation != 1)
+        if (formationDesignation != FormattedStringIds.IdsSpace)
         {
-            names.ReleaseFormation(formationDesignation, formationNumber, false);
+            Names().ReleaseFormation(formationDesignation, formationNumber, false);
         }
 
         if (Reputation != -1)
         {
             Reputations.Free(Reputation);
         }
+
         base.Destruct();
+
+        FactionNames Names() => FactionNames.Require(GetAffiliation());
     }
 
-    public bool TryGetFormationDesignation(ref int designation)
+    public bool TryGetFormationDesignation(ref StringId designation)
     {
         FormattedText name = new();
         FormattedText callSign = new();
@@ -79,7 +81,7 @@ public class NpcReputation : ReputationInstance
     public static void Create(SpaceNpc npc, ref ReputationInstance? reputation)
     {
         NpcReputationInfo info = new();
-        info.CallSign.BeginMadLib((uint)npc.IndividualName);
+        info.CallSign.BeginMadLib(npc.IndividualName);
         info.Affiliation = npc.Affiliation;
 
         reputation = new NpcReputation(info);

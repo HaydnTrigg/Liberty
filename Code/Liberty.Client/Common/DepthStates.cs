@@ -12,13 +12,13 @@ public struct DepthStates : global::System.IDisposable
         RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out PreviousWrite);
         if (depthTest)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            RenderHost.Pipeline.SetZWriteEnable(false);
         }
         else
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+            RenderHost.Pipeline.SetZWriteEnable(true);
         }
     }
 
@@ -30,6 +30,6 @@ public struct DepthStates : global::System.IDisposable
 
     public void Dispose() => Destruct();
 
-    public uint PreviousFunction = 0;
-    public uint PreviousWrite = 0;
+    public global::Liberty.Graphics.StateValue PreviousFunction;
+    public global::Liberty.Graphics.StateValue PreviousWrite;
 }

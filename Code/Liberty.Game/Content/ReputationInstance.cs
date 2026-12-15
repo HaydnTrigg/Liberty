@@ -22,9 +22,9 @@ public class ReputationInstance : IReferenceCounted
         return Reputation;
     }
 
-    public uint GetAffiliation()
+    public ReputationGroupId GetAffiliation()
     {
-        uint affiliation = 0;
+        ReputationGroupId affiliation = default;
         Reputations.GetAffiliation(GetReputation(), ref affiliation);
         return affiliation;
     }

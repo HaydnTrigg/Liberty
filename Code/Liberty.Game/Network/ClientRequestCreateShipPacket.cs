@@ -4,6 +4,6 @@ public class ClientRequestCreateShipPacket : Packet
 {
     public ClientRequestCreateShipPacket()
     {
-        SetType(ClientPacketType.RequestCreateShip);
+        SetType(PacketType.RequestCreateShip);
     }
 }

@@ -6,10 +6,10 @@ public class ServerGameflowUpdateCharacterPacket : Packet
 
     public ServerGameflowUpdateCharacterPacket()
     {
-        SetType(ServerPacketType.GameflowUpdateCharacter);
+        SetType(PacketType.GameflowUpdateCharacter);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -20,10 +20,10 @@ public class ServerGameflowUpdateCharacterPacket : Packet
         ref Costume costume = ref Character.Costume;
         if (!WriteUInt32(0) ||
             !WriteUInt32(Character.Id) ||
-            !WriteUInt32(Character.Client) ||
-            !WriteUInt32(Character.Room) ||
-            !WriteUInt32(Character.IndividualName) ||
-            !WriteInt32(Character.Affiliation) ||
+            !WriteId(Character.Client) ||
+            !WriteId(Character.Room) ||
+            !WriteUInt32((uint)Character.IndividualName) ||
+            !WriteId(Character.Affiliation) ||
             !WriteWideText(Character.Name) ||
             !WriteUInt32(costume.Head) ||
             !WriteUInt32(costume.Body) ||
@@ -34,8 +34,8 @@ public class ServerGameflowUpdateCharacterPacket : Packet
             !WriteAnsiText(Character.Script) ||
             !WriteInt32(Character.Behavior) ||
             !WriteAnsiText(Character.Placement) ||
-            !WriteInt32(Character.Occupancy) ||
-            !WriteInt32(Character.Posture) ||
+            !WriteInt32((int)Character.Occupancy) ||
+            !WriteInt32((int)Character.Posture) ||
             !WriteUInt32(Character.Voice))
         {
             return PacketResult.WriteFailed;
@@ -44,7 +44,7 @@ public class ServerGameflowUpdateCharacterPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -58,10 +58,10 @@ public class ServerGameflowUpdateCharacterPacket : Packet
         ref Costume costume = ref Character.Costume;
         uint accessoryCount = 0;
         if (!ReadUInt32(ref Character.Id) ||
-            !ReadUInt32(ref Character.Client) ||
-            !ReadUInt32(ref Character.Room) ||
-            !ReadUInt32(ref Character.IndividualName) ||
-            !ReadInt32(ref Character.Affiliation) ||
+            !ReadId(ref Character.Client) ||
+            !ReadId(ref Character.Room) ||
+            !ReadEnum(ref Character.IndividualName) ||
+            !ReadId(ref Character.Affiliation) ||
             !ReadWideText(ref Character.Name) ||
             !ReadUInt32(ref costume.Head) ||
             !ReadUInt32(ref costume.Body) ||
@@ -82,8 +82,8 @@ public class ServerGameflowUpdateCharacterPacket : Packet
             !ReadAnsiText(ref Character.Script) ||
             !ReadInt32(ref Character.Behavior) ||
             !ReadAnsiText(ref Character.Placement) ||
-            !ReadInt32(ref Character.Occupancy) ||
-            !ReadInt32(ref Character.Posture) ||
+            !ReadEnum(ref Character.Occupancy) ||
+            !ReadEnum(ref Character.Posture) ||
             !ReadUInt32(ref Character.Voice))
         {
             return Cursor.Error;

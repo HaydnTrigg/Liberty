@@ -17,10 +17,10 @@ public class StarSpineSet
 
     internal static float s_glowValueWeight = 0.8f;
 
-    public int Load(string? file, string? nickname)
+    public SectionLoadResult Load(string file, string? nickname)
     {
         float radiusScale = 1.0f;
-        int result = StarEffects.ReadSection(file, "spines", nickname, (IniFileReader ini) =>
+        SectionLoadResult result = StarEffects.ReadSection(file, "spines", nickname, (IniFileReader ini) =>
         {
             if (ini.IsValue("radius_scale"))
             {
@@ -52,7 +52,7 @@ public class StarSpineSet
             }
         });
 
-        if (result == 0)
+        if (result == SectionLoadResult.Found)
         {
             float angle = 0.0f;
             int count = Spines.Count;
@@ -73,9 +73,9 @@ public class StarSpineSet
         return result;
     }
 
-    public void Draw(StarEffects.Star? star, float alpha)
+    public void Draw(StarEffects.Star star, float alpha)
     {
-        OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceAlpha, global::Liberty.Graphics.D3D8Values.BlendOne);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
         if (Shape == null)
         {
             Shape = StarEffects.Star.Shapes.FindShape(ShapeName);
@@ -103,7 +103,7 @@ public class StarSpineSet
         int count = Spines.Count;
 
         OpenGl.BindTexture(Shape.GetPipelineHandle(0));
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         for (int spineIndex = 0; spineIndex < count; spineIndex++)
         {
             StarSpine spine = Spines[spineIndex];
@@ -177,7 +177,7 @@ public class StarSpineSet
         OpenGl.End();
     }
 
-    public float GetSpineValue(int index, int count, StarEffects.Star? star)
+    public float GetSpineValue(int index, int count, StarEffects.Star star)
     {
         StarLensGlow glow = star.LensGlow;
         float value = 0.0f;

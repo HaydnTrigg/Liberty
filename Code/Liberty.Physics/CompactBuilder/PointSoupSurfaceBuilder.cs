@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using System.Collections.Generic;
 using Liberty.Physics.Collisions;
@@ -8,7 +9,7 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal static class PointSoupSurfaceBuilder
 {
-	internal static CompactLedge s_singleTriangleLedge;
+	internal static CompactLedge? s_singleTriangleLedge;
 
 	private record struct PointPairKey
 	{
@@ -87,7 +88,7 @@ internal static class PointSoupSurfaceBuilder
 			}
 		}
 
-		HashSet<PointPairKey> lineKeys = new HashSet<PointPairKey>(points.Count() * 2);
+		HashSet<PointPairKey>? lineKeys = new HashSet<PointPairKey>(points.Count() * 2);
 		VectorList<PointPairKey> uniqueLines = new VectorList<PointPairKey>();
 
 		int faceCount = planes.Count();
@@ -170,7 +171,7 @@ internal static class PointSoupSurfaceBuilder
 			polygonTemplate.Surfaces[index].LineReversed = new sbyte[polygonTemplate.Surfaces[index].LineCount];
 
 			int vertexCount = polygonTemplate.Surfaces[index].LineCount;
-			ushort[] vertexIndices = new ushort[vertexCount + 1];
+			ushort[]? vertexIndices = new ushort[vertexCount + 1];
 
 			int vertexIndex;
 			for (vertexIndex = 0; vertexIndex < vertexCount; vertexIndex++)
@@ -209,14 +210,14 @@ internal static class PointSoupSurfaceBuilder
 		return false;
 	}
 
-	private static CompactLedge TryBuildConvexLedgeFromQhullResult(VectorList<FloatPoint> points, ref bool skipPoint, sbyte[] skipList, sbyte[] useList)
+	private static CompactLedge? TryBuildConvexLedgeFromQhullResult(VectorList<FloatPoint> points, ref bool skipPoint, sbyte[] skipList, sbyte[] useList)
 	{
 		skipPoint = false;
 
 		VectorList<PointSoupPlane> planes = new VectorList<PointSoupPlane>();
 		VectorList<int> pointIndices = new VectorList<int>();
 
-		Facet facet;
+		Facet? facet;
 		for (facet = Qhull.State.FacetList; facet != null && facet.Next != null; facet = facet.Next)
 		{
 			PointSoupPlane plane = new PointSoupPlane();
@@ -226,12 +227,12 @@ internal static class PointSoupSurfaceBuilder
 				plane.Normal.Coordinates[axis] = (float)(facet.Normal[axis]);
 			}
 
-			Vertex vertex;
-			QhullSet vertices;
+			Vertex? vertex;
+			QhullSet? vertices;
 			vertices = Qhull.GetFacet3DVertices(facet);
 			pointIndices.RemoveAll();
 			vertex = null;
-			if (vertices != null) for (int vertexSlot = 0; (vertex = (Vertex)vertices.Elements[vertexSlot++].Value) != null;)
+			if (vertices != null) for (int vertexSlot = 0; (vertex = (Vertex?)vertices.Elements[vertexSlot++].Value) != null;)
 			{
 				int pointIndex = Qhull.GetPointId(vertex.Point);
 				pointIndices.Add(pointIndex);
@@ -294,18 +295,17 @@ internal static class PointSoupSurfaceBuilder
 			Qhull.SetTemporaryFree(ref vertices);
 		}
 
-		CompactLedge compactLedge = null;
+		CompactLedge? compactLedge = null;
 		if (!skipPoint)
 		{
 			PolygonTemplate polygonTemplate = PlanesToTemplate(points, planes);
 			compactLedge = ConvexPolygonSurfaceBuilder.ConvertTemplateToLedge(polygonTemplate);
-			polygonTemplate = null;
 		}
 
 		return compactLedge;
 	}
 
-	private static CompactLedge ConvertPointSoupToCompactLedgeWithQhull(VectorList<FloatPoint> inputPoints)
+	private static CompactLedge? ConvertPointSoupToCompactLedgeWithQhull(VectorList<FloatPoint> inputPoints)
 	{
 		int dimension = 3;
 
@@ -335,24 +335,24 @@ internal static class PointSoupSurfaceBuilder
 		sbyte[] skipList = new sbyte[pointCount];
 		sbyte[] useList = new sbyte[pointCount];
 
-		CompactLedge ledge = null;
+		CompactLedge? ledge = null;
 		bool tryUnjumbled = true;
 		bool qhullAllocated = false;
 		for (float joggleEpsilon = 1e-12f; joggleEpsilon < 0.02f;)
 		{
-			int exitCode = 0;
+			QhullError exitCode = QhullError.None;
 			if (tryUnjumbled)
 			{
 				if (qhullAllocated) Qhull.FreeQhull(false);
 				exitCode = Qhull.NewQhull(pointCount, qhullPoints, Qhull.RealMax);
 				qhullAllocated = true;
 			}
-			if (exitCode != 0 || !tryUnjumbled)
+			if (exitCode != QhullError.None || !tryUnjumbled)
 			{
 				if (qhullAllocated) Qhull.FreeQhull(false);
 				exitCode = Qhull.NewQhull(pointCount, qhullPoints, Qhull.RoundJoggle(joggleEpsilon));
 				qhullAllocated = true;
-				if (exitCode != 0)
+				if (exitCode != QhullError.None)
 				{
 					joggleEpsilon = (joggleEpsilon + 1e-12f) * 1.2f;
 					tryUnjumbled = false;
@@ -430,9 +430,6 @@ internal static class PointSoupSurfaceBuilder
 			Qhull.FreeQhull(false);
 			Qhull.ResetMemory();
 
-			qhullPoints = null;
-			skipList = null;
-			useList = null;
 		}
 		return ledge;
 	}
@@ -442,24 +439,24 @@ internal static class PointSoupSurfaceBuilder
 		s_singleTriangleLedge = null;
 	}
 
-	public static CompactLedge ConvertTriangleToCompactLedge(in FloatPoint firstPoint, in FloatPoint secondPoint, in FloatPoint thirdPoint)
+	public static CompactLedge? ConvertTriangleToCompactLedge(in FloatPoint firstPoint, in FloatPoint secondPoint, in FloatPoint thirdPoint)
 	{
 		if (s_singleTriangleLedge == null)
 		{
-			LedgePolygonSoupTemplate soupTemplate = new LedgePolygonSoupTemplate();
 			TriangleTemplate[] triangleTemplates = new TriangleTemplate[1];
 
 			triangleTemplates[0].Points[0].Set(0, 0, 1);
 			triangleTemplates[0].Points[1].Set(0, 1, 0);
 			triangleTemplates[0].Points[2].Set(0, 0, -1);
 
-			soupTemplate.Triangles = triangleTemplates;
+			LedgePolygonSoupTemplate soupTemplate = new LedgePolygonSoupTemplate { Triangles = triangleTemplates };
 			s_singleTriangleLedge = ConvexPolygonSurfaceBuilder.ConvertLedgePolygonSoupTemplateToLedge(soupTemplate);
 		}
 
 		FloatPoint normal = default; normal.SetPerpendicularToThreePoints(in firstPoint, in secondPoint, in thirdPoint);
 		if (normal.SquaredLength() < NumericLimits.DoubleResolution) return null;
 
+		Debug.Assert(s_singleTriangleLedge != null);
 		CompactLedge ledge = s_singleTriangleLedge.Clone();
 
 		ledge.GetPoint(0).Set(in firstPoint);
@@ -468,11 +465,11 @@ internal static class PointSoupSurfaceBuilder
 		return ledge;
 	}
 
-	public static CompactLedge ConvertPointSoupToCompactLedge(VectorList<FloatPoint> points)
+	public static CompactLedge? ConvertPointSoupToCompactLedge(VectorList<FloatPoint> points)
 	{
 		int pointCount = points.Count();
 
-		CompactLedge ledge = null;
+		CompactLedge? ledge = null;
 		if (pointCount == 3)
 		{
 			ledge = ConvertTriangleToCompactLedge(in points.Elements[0], in points.Elements[1], in points.Elements[2]);

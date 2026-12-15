@@ -10,9 +10,9 @@ public class RemoteConnection : global::Liberty.Client.Network.SessionClient
         }
     }
 
-    public override void OnConnect(int result)
+    public override void OnConnect(global::Liberty.Network.ConnectResult result)
     {
-        if (result != 0)
+        if (result != global::Liberty.Network.ConnectResult.Ok)
         {
             RemoteServerModule.Current._handleConnectError(result);
         }

@@ -16,8 +16,8 @@ public class CharacterPlacements
     {
         for (int placeIndex = 0; placeIndex < places.Count(); placeIndex++)
         {
-            CharacterPlacementInfo? place = places[placeIndex];
-            if (place!.Posture != PostureNone)
+            CharacterPlacementInfo place = places[placeIndex];
+            if (place.Posture != Posture.Special)
             {
                 Placements.Add(new CharacterPlacement { Place = place, Character = null });
             }
@@ -26,10 +26,10 @@ public class CharacterPlacements
 
     public CharacterObject? Create(CharacterProperties properties, RoomObject? room)
     {
-        int type = properties.Occupancy;
-        if (properties.Client != 0 && properties.Client != Player.ClientId)
+        Occupancy occupancy = properties.Occupancy;
+        if (properties.Client != ClientId.None && properties.Client != Player.ClientId)
         {
-            type = OtherPlayerOccupancy;
+            occupancy = Occupancy.OtherPlayer;
         }
 
         int index = -1;
@@ -38,19 +38,19 @@ public class CharacterPlacements
         {
             for (int placementIndex = 0; placementIndex < Count(); placementIndex++)
             {
-                if (Placements[placementIndex].Character == null && Placements[placementIndex].Place!.IsNamed(properties.Placement))
+                if (Placements[placementIndex].Character == null && Placements[placementIndex].Place.IsNamed(properties.Placement))
                 {
                     index = placementIndex;
                     break;
                 }
             }
         }
-        else if (type == PlayerOccupancy || type == OtherPlayerOccupancy)
+        else if (occupancy is Occupancy.Player or Occupancy.OtherPlayer)
         {
             for (int placementIndex = 0; placementIndex < Count(); placementIndex++)
             {
-                CharacterPlacementInfo? place = Placements[placementIndex].Place;
-                if (Placements[placementIndex].Character == null && (uint)type == place!.Occupancy && properties.Posture == place.Posture)
+                CharacterPlacementInfo place = Placements[placementIndex].Place;
+                if (Placements[placementIndex].Character == null && occupancy == place.Occupancy && properties.Posture == place.Posture)
                 {
                     index = placementIndex;
                     break;
@@ -64,7 +64,7 @@ public class CharacterPlacements
 
         if (index != -1)
         {
-            CharacterObject? character = CharacterObject.Create(properties, Placements[index].Place, index, room, false, Placements[index].Place!.Csys);
+            CharacterObject? character = CharacterObject.Create(properties, Placements[index].Place, index, room, false, Placements[index].Place.Csys);
             Placements[index].Character = character;
             return character;
         }
@@ -81,9 +81,4 @@ public class CharacterPlacements
     {
         Placements[index].Character = null;
     }
-
-    internal const int PostureNone = 3;
-    internal const int PlayerOccupancy = 1;
-
-    internal const int OtherPlayerOccupancy = 2;
 }

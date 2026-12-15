@@ -1,10 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class IdMaker
 {
-    public uint AllocateObjectId()
+    public ObjectId AllocateObjectId()
     {
-        return NextObjectId++ & 0x3FFFFFFF;
+        return new ObjectId(NextObjectId++ & NicknameId.IdMask);
     }
 
     public static IdMaker? TheMaker;
@@ -18,7 +20,7 @@ public class IdMaker
     protected Crc? NicknameCrc;
     protected uint NextObjectId;
 
-    public static IdMaker? GetInstance()
+    public static IdMaker GetInstance()
     {
         if (TheMaker == null)
         {
@@ -39,6 +41,7 @@ public class IdMaker
         TheMaker = null;
     }
 
+    [MemberNotNull(nameof(NicknameCrc))]
     public void Initialize()
     {
         if (NicknameCrc != null)
@@ -61,7 +64,7 @@ public class IdMaker
             return 0;
         }
 
-        uint crc = NicknameCrc!.Compute(name);
-        return (crc >> (32 - Crc.Width)) | 0x80000000;
+        uint crc = NicknameCrc.Compute(name);
+        return (crc >> (32 - Crc.Width)) | NicknameId.StaticBit;
     }
 }

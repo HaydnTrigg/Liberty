@@ -14,9 +14,9 @@ public class ToggleButtonControl : ButtonControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, argument);
+        bool result = base.Setup(parent, setup);
 
         if (SecondMesh.Length != 0)
         {
@@ -29,9 +29,9 @@ public class ToggleButtonControl : ButtonControl
         return result;
     }
 
-    public void Initialize(string? model, string? toggledModel, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toggledToolTip)
+    public void Initialize(string? model, string? toggledModel, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, StringId toolTip, StringId toggledToolTip)
     {
-        base.Initialize(model, toggledModel, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, toggledToolTip, 0);
+        base.Initialize(model, toggledModel, sound, eventName, offset, hardpoint, size, noMeshRender, noColorChange, toolTip, toggledToolTip, UserCommand.None);
 
         if (toggledModel != null)
         {
@@ -59,7 +59,7 @@ public class ToggleButtonControl : ButtonControl
             instance = Object.GetInstance();
             base.Draw();
         }
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
 
         if (WireColor != 0 && instance != -1)
         {
@@ -67,12 +67,12 @@ public class ToggleButtonControl : ButtonControl
             Matrix3 turned = default;
             turned.ComposeRotation(YawAxis, 180.0f);
             EngineHost.Engine.SetOrientation(instance, turned);
-            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(instance, 0);
             Rgba wire = Rgba.FromArgb(WireColor);
-            Wireframe.Draw(WindowManager.Camera, instance, true, wire, true, 1.0f, 0);
+            Wireframe.Draw(WindowManager.Camera, instance, true, wire, true, 1.0f);
             EngineHost.Engine.SetOrientation(instance, saved);
         }
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
     }
 
     public override void MoveTo(in Vector position)
@@ -81,7 +81,7 @@ public class ToggleButtonControl : ButtonControl
         if (SecondModel.GetInstance() != -1 && Object.GetInstance() != -1)
         {
             EngineHost.Engine.SetTransform(SecondModel.GetInstance(), EngineHost.Engine.GetTransform(Object.GetInstance()));
-            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), 0);
         }
     }
 
@@ -92,7 +92,7 @@ public class ToggleButtonControl : ButtonControl
         {
             EngineHost.Engine.SetOrientation(SecondModel.GetInstance(),
                 EngineHost.Engine.GetTransform(Object.GetInstance()).Orientation);
-            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), 0);
         }
     }
 
@@ -110,12 +110,12 @@ public class ToggleButtonControl : ButtonControl
         {
             if (State)
             {
-                if (SecondToolTip != 0)
+                if (SecondToolTip != StringId.None)
                 {
                     RequestToolTip(this, SecondToolTip);
                 }
             }
-            else if (ToolTip != 0)
+            else if (ToolTip != StringId.None)
             {
                 RequestToolTip(this, ToolTip);
             }
@@ -143,7 +143,7 @@ public class ToggleButtonControl : ButtonControl
     {
         base.Click();
         State = !State;
-        NotifyParent(ControlNotification.ToggleChanged, State ? 1 : 0);
+        NotifyParent(ControlNotification.ToggleChanged, 0);
     }
 
     public override void SetModelOffset(Vector offset)
@@ -152,7 +152,7 @@ public class ToggleButtonControl : ButtonControl
         if (Object.GetInstance() != -1)
         {
             EngineHost.Engine.SetPosition(SecondModel.GetInstance(), offset + Transform.Translation);
-            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(SecondModel.GetInstance(), 0);
         }
         base.SetModelOffset(offset);
     }

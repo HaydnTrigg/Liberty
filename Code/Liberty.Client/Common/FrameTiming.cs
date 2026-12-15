@@ -1,3 +1,6 @@
+using Liberty.Files.Profile;
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
 public static class FrameTiming
@@ -16,7 +19,23 @@ public static class FrameTiming
             return 0.0;
         }
 
-        return s_clampedDelta;
+        return s_rendering ? s_renderDelta : s_clampedDelta;
+    }
+
+    public static bool BeginRender()
+    {
+        if (s_frameCount % s_renderEvery != 0)
+        {
+            return false;
+        }
+
+        if (!s_rendering)
+        {
+            s_renderDelta = s_skippedTime + s_clampedDelta;
+            s_rendering = true;
+        }
+
+        return true;
     }
 
     public static void Pause()
@@ -71,6 +90,9 @@ public static class FrameTiming
 
     public static void Update()
     {
+        s_skippedTime = s_frameCount % s_renderEvery != 0 ? s_skippedTime + GetDelta() : 0.0;
+        s_rendering = false;
+
         double seconds = global::Liberty.Platform.FrameClock.WaitFrame(1.0 / FrameRateCap);
 
         if (seconds >= 1.0 / SlowestFrameRate)
@@ -90,4 +112,9 @@ public static class FrameTiming
     internal static int s_frameCount;
     internal static int s_pauseCount = 0;
     internal static int s_suspendCount;
+
+    private static readonly int s_renderEvery = global::System.Math.Max(1,
+        (int)ProfileSection.ParseUnsigned(Settings.GetValue("Graphics", "DrawEvery") ?? "1"));
+    private static bool s_rendering;
+    private static double s_skippedTime, s_renderDelta;
 }

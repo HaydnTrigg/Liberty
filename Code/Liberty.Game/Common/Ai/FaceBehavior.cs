@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class FaceBehavior : Behavior
@@ -6,20 +8,20 @@ public class FaceBehavior : Behavior
     {
     }
 
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (Target.Get() != null && Target.Get().GetId() == id)
+        if (Target.Get() is SpaceObject target && target.GetId() == id)
         {
             Target.Set(null);
         }
     }
 
-    public int FaceType;
+    public FaceType FaceType;
     public Watcher<SpaceObject> Target = new();
     public Matrix3 Orientation;
     public Vector Position;
-    public FaceIdea Face = new();
-    public AfterburnerIdea Afterburner = new();
+    public readonly FaceIdea Face;
+    public readonly AfterburnerIdea Afterburner;
     public bool Turning;
     public Vector TurnInput;
     public bool EngineOffWhileFacing;
@@ -35,9 +37,9 @@ public class FaceBehavior : Behavior
         base.Destruct();
     }
 
-    public FaceBehavior() : base()
+    public FaceBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        FaceType = 0;
+        FaceType = FaceType.None;
         Target.Set(null);
         EngineKillFacing = false;
         EngineKillTimer = 0.0f;
@@ -46,20 +48,11 @@ public class FaceBehavior : Behavior
         TurnInput = new Vector(0.0f, 0.0f, 0.0f);
         ThrottleChanged = false;
         AfterburnerTimer = 0.0f;
+        Face = new(owner, pilot, manager);
+        Afterburner = new(owner, pilot, manager);
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Face.Initialize(ship, pilotState, manager);
-            Afterburner.Initialize(ship, pilotState, manager);
-        }
-        return initialized;
-    }
-
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         if (directive != null)
         {
@@ -68,7 +61,7 @@ public class FaceBehavior : Behavior
             FaceType = faceDirective.FaceType;
             switch (FaceType)
             {
-                case 1:
+                case FaceType.Object:
                     Target.Set(Pilot.Surroundings.Find(faceDirective.Target));
                     if (Target.Get() == null)
                     {
@@ -77,17 +70,17 @@ public class FaceBehavior : Behavior
                     Directed = true;
                     return true;
 
-                case 3:
+                case FaceType.Orientation:
                     Orientation = faceDirective.Orientation;
                     Directed = true;
                     return true;
 
-                case 2:
+                case FaceType.Position:
                     Position = faceDirective.Position;
                     Directed = true;
                     return true;
 
-                case 4:
+                case FaceType.Ahead:
                     Directed = true;
                     return true;
             }
@@ -96,58 +89,58 @@ public class FaceBehavior : Behavior
         return false;
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        int status = 2;
-        if (Directed && FaceType == 1 && Target.Get() != null)
+        EvaluateResult status = EvaluateResult.Refused;
+        if (Directed && FaceType == FaceType.Object && Target.Get() != null)
         {
-            return 1;
+            return EvaluateResult.Allowed;
         }
         if (Pilot.Formation.IsFollowing() || Manager.PathfindManager.IsAvoidingObstacle())
         {
             return status;
         }
         Target.Set(Pilot.Surroundings.FindThreat(Pilot.Personality.EngineKill.EngineKillMaxTargetDistance));
-        if (Target.Get() != null)
+        if (Target.Get() is { } target)
         {
             ObjectType type = ObjectType.None;
-            Target.Get().QueryObjectType(ref type);
-            if ((type & (ObjectType.Fighter | ObjectType.Freighter)) != 0)
+            target.QueryObjectType(ref type);
+            if (type.IsFighterOrFreighter)
             {
                 if (Pilot.OwnShip.GetVelocity().MagnitudeSquared() > 2500.0f)
                 {
-                    status = !Pilot.Surroundings.EngineKillFaceActive() ? 1 : 0;
+                    status = !Pilot.Surroundings.EngineKillFaceActive() ? EvaluateResult.Allowed : EvaluateResult.Required;
                 }
             }
         }
         return status;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
         if (PlayerTrailAvailable)
         {
             SpaceObject? target = null;
             Owner.GetTarget(ref target);
             Pilot.Targets.SetTarget(target, SubObjectIds.None);
-            return 1;
+            return EvaluateResult.Allowed;
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (ThrottleChanged)
         {
             ThrottleChanged = false;
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
-        int result = 3;
+        BehaviorStatus result = BehaviorStatus.Failed;
         if (!Pilot.OwnShip.IsPlayer())
         {
             ShipAi.Personality.EngineKillUse engineKill = Pilot.Personality.EngineKill;
-            if (Target.Get() != null && engineKill.EngineKillUseAfterburner != 0.0f &&
+            if (Target.Get() != null && engineKill.EngineKillUseAfterburner &&
                 AfterburnerTimer < engineKill.EngineKillAfterburnerTime &&
                 TurnHelper.GetAngle(Owner, Target.Get()) > MathConstants.Pi / 2.0)
             {
@@ -155,46 +148,46 @@ public class FaceBehavior : Behavior
                 Afterburner.Update(DeltaTime);
                 Face.Turn(new Vector(0.0f, 0.0f, 0.0f));
                 Face.Update(DeltaTime);
-                return Result = 0;
+                return Result = BehaviorStatus.Committed;
             }
             Afterburner.Stop();
             if (EngineKillFacing)
             {
                 if (EngineKillTimer < engineKill.EngineKillFaceTime)
                 {
-                    result = 0;
+                    result = BehaviorStatus.Committed;
                     EngineKillTimer += DeltaTime;
                 }
                 else
                 {
                     EngineKillTimer = 0.0f;
                     Target.Set(null);
-                    result = 2;
+                    result = BehaviorStatus.Finished;
                 }
             }
-            else if (Target.Get() != null)
+            else if (Target.Get() is { } target)
             {
-                FaceType = 1;
-                if (TurnHelper.GetAngle(Target.Get(), Owner) > MathConstants.Pi / 16.0)
+                FaceType = FaceType.Object;
+                if (TurnHelper.GetAngle(target, Owner) > MathConstants.Pi / 16.0)
                 {
                     if (EngineKillTimer < engineKill.EngineKillSearchTime)
                     {
-                        result = 0;
+                        result = BehaviorStatus.Committed;
                         EngineKillTimer += DeltaTime;
                     }
                     else
                     {
-                        result = 3;
+                        result = BehaviorStatus.Failed;
                     }
                 }
                 else
                 {
                     EngineKillFacing = true;
                     EngineKillTimer = 0.0f;
-                    result = 1;
-                    if (TurnHelper.GetDistance(Pilot.OwnShip, Target.Get()) > engineKill.EngineKillMaxTargetDistance)
+                    result = BehaviorStatus.Running;
+                    if (TurnHelper.GetDistance(Pilot.OwnShip, target) > engineKill.EngineKillMaxTargetDistance)
                     {
-                        result = 2;
+                        result = BehaviorStatus.Finished;
                     }
                 }
             }
@@ -202,7 +195,7 @@ public class FaceBehavior : Behavior
 
         switch (FaceType)
         {
-            case 1:
+            case FaceType.Object:
                 if (Turning)
                 {
                     Face.Turn(TurnInput);
@@ -212,20 +205,20 @@ public class FaceBehavior : Behavior
                     Face.FaceObject(Target.Get());
                     if (Target.Get() == null)
                     {
-                        return Result = 3;
+                        return Result = BehaviorStatus.Failed;
                     }
                 }
                 break;
 
-            case 3:
+            case FaceType.Orientation:
                 Face.FaceOrientation(Orientation);
                 break;
 
-            case 4:
+            case FaceType.Ahead:
                 Face.FaceDirection(-Pilot.OwnShip.GetOrientation().GetK());
                 break;
 
-            case 2:
+            case FaceType.Position:
                 if (Turning)
                 {
                     if (TurnInput.MagnitudeSquared() > 0.0f)
@@ -250,7 +243,7 @@ public class FaceBehavior : Behavior
         }
         Pilot.Thrust.SetEngine(!EngineOffWhileFacing);
         Face.Update(DeltaTime);
-        return Result = !Pilot.OwnShip.IsPlayer() ? result : 1;
+        return Result = !Pilot.OwnShip.IsPlayer() ? result : BehaviorStatus.Running;
     }
 
     public override void Activate()
@@ -258,7 +251,7 @@ public class FaceBehavior : Behavior
         base.Activate();
         EngineKillFacing = false;
         EngineKillTimer = 0.0f;
-        SetAvoidance(false, 3);
+        SetAvoidance(false);
         Pilot.Thrust.SetEngine(!EngineOffWhileFacing);
         Turning = false;
         TurnInput = new Vector(0.0f, 0.0f, 0.0f);
@@ -278,7 +271,7 @@ public class FaceBehavior : Behavior
 
     public override void UpdateDirection(in Vector direction)
     {
-        if (FaceType == 2 || (FaceType == 1 && direction.MagnitudeSquared() > 0.0f))
+        if (FaceType == FaceType.Position || (FaceType == FaceType.Object && direction.MagnitudeSquared() > 0.0f))
         {
             Turning = true;
             TurnHelper.GetInputTurnThrottle(Manager, direction, ref TurnInput);

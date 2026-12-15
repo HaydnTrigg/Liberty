@@ -2,13 +2,13 @@ namespace Liberty.Game.Content.Missions;
 
 public static class NavPathState
 {
-    public const int Current = 10;
+    public static readonly ObjectiveState Current = new() { Kind = ObjectiveKind.Step };
 
-    public const int Next = 9;
+    public static readonly ObjectiveState Next = new() { Kind = ObjectiveKind.Hidden };
 
-    public const int NewPath = 58;
+    public static readonly ObjectiveState NewPath = new() { Kind = ObjectiveKind.Step, Queued = true, Logged = true };
 
-    public const int Arrived = 26;
+    public static readonly ObjectiveState Arrived = new() { Kind = ObjectiveKind.Step, Queued = true };
 
-    public const int First = 8;
+    public static readonly ObjectiveState First = new() { Kind = ObjectiveKind.Listed };
 }

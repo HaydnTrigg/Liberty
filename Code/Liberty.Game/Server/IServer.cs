@@ -1,26 +1,27 @@
 using System.Collections.Generic;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Server;
 
 public interface IServer
 {
-    void FireWeapon(uint client, FireWeaponRequest request);
+    void FireWeapon(ClientId client, FireWeaponRequest request);
 
-    void ActivateEquipment(uint client, ActivateEquipmentRequest request);
+    void ActivateEquipment(ClientId client, ActivateEquipmentRequest request);
 
-    void ActivateCruise(uint client, ActivateCruiseRequest request);
+    void ActivateCruise(ClientId client, ActivateCruiseRequest request);
 
-    void ActivateThrusters(uint client, ActivateThrustersRequest request);
+    void ActivateThrusters(ClientId client, ActivateThrustersRequest request);
 
-    void SetTarget(uint client, SetTargetRequest request);
+    void SetTarget(ClientId client, SetTargetRequest request);
 
-    void TractorObjects(uint client, TractorRequest request);
+    void TractorObjects(ClientId client, TractorRequest request);
 
-    void GoTradelane(uint client, GoTradelaneRequest request);
+    void GoTradelane(ClientId client, GoTradelaneRequest request);
 
-    void StopTradelane(uint client, uint ship, uint firstRing, uint secondRing);
+    void StopTradelane(ClientId client, ObjectId ship, ObjectId firstRing, ObjectId secondRing);
 
-    void JettisonCargo(uint client, JettisonCargoRequest request);
+    void JettisonCargo(ClientId client, JettisonCargoRequest request);
 
     bool Startup(ServerStartupInfo startup);
 
@@ -30,141 +31,141 @@ public interface IServer
 
     void ElapseTime(float seconds);
 
-    void Connect(string? address, string? password);
+    void Connect(string address, string? password);
 
-    void Disconnect(uint client);
+    void Disconnect(ClientId client);
 
-    void OnConnect(uint client);
+    void OnConnect(ClientId client);
 
-    void Login(LoginRequest request, uint client);
+    void Login(LoginRequest request, ClientId client);
 
-    void RequestCharacterInfo(uint client, bool noCharacters);
+    void RequestCharacterInfo(ClientId client, bool noCharacters);
 
-    void CharacterSelect(in CharacterId id, uint client);
+    void CharacterSelect(in CharacterId id, ClientId client);
 
-    void CreateNewCharacter(NewCharacterRequest request, uint client);
+    void CreateNewCharacter(NewCharacterRequest request, ClientId client);
 
-    void DestroyCharacter(in CharacterId id, uint client);
+    void DestroyCharacter(in CharacterId id, ClientId client);
 
-    void CharacterSkipAutosave(uint client);
+    void CharacterSkipAutosave(ClientId client);
 
-    void RequestShipArchetype(uint archetypeId, uint client);
+    void RequestShipArchetype(ArchetypeId archetypeId, ClientId client);
 
-    void RequestHullStatus(float status, uint client);
+    void RequestHullStatus(float status, ClientId client);
 
-    void RequestCollisionGroups(List<CollisionGroupState> groups, uint client);
+    void RequestCollisionGroups(List<CollisionGroupState> groups, ClientId client);
 
-    void RequestEquipment(EquipmentItemList equipment, uint client);
+    void RequestEquipment(EquipmentItemList equipment, ClientId client);
 
-    void RequestAddItem(uint goodId, string? hardpoint, int count, float status, bool mounted, uint client);
+    void RequestAddItem(ArchetypeId archetypeId, string? hardpoint, int count, float status, bool mounted, ClientId client);
 
-    void RequestRemoveItem(ushort slotId, int count, uint client);
+    void RequestRemoveItem(ushort slotId, int count, ClientId client);
 
-    void RequestModifyItem(ushort slotId, string? hardpoint, int count, float status, bool mounted, uint client);
+    void RequestModifyItem(ushort slotId, string? hardpoint, int count, float status, bool mounted, ClientId client);
 
-    void RequestSetCash(int cash, uint client);
+    void RequestSetCash(int cash, ClientId client);
 
-    void RequestChangeCash(int delta, uint client);
+    void RequestChangeCash(int delta, ClientId client);
 
-    void BaseEnter(uint baseId, uint client);
+    void BaseEnter(BaseId baseId, ClientId client);
 
-    void BaseExit(uint baseId, uint client);
+    void BaseExit(BaseId baseId, ClientId client);
 
-    void LocationEnter(uint locationId, uint client);
+    void LocationEnter(RoomId locationId, ClientId client);
 
-    void LocationExit(uint locationId, uint client);
+    void LocationExit(RoomId locationId, ClientId client);
 
-    void BaseInfoRequest(uint baseId, uint client, bool enter);
+    void BaseInfoRequest(BaseId baseId, ClientId client, bool enter);
 
-    void LocationInfoRequest(uint locationId, uint client, bool enter);
+    void LocationInfoRequest(RoomId locationId, ClientId client, bool enter);
 
-    void SelectGameflowObject(uint @object, uint client);
+    void SelectGameflowObject(uint @object, ClientId client);
 
-    void MissionResponse(uint id, uint type, bool accepted, uint client);
+    void MissionResponse(uint id, OfferResponseType type, bool accepted, ClientId client);
 
-    void SystemSwitchOutComplete(uint ship, uint client);
+    void SystemSwitchOutComplete(ObjectId ship, ClientId client);
 
-    void PlayerLaunch(uint ship, uint client);
+    void PlayerLaunch(ObjectId ship, ClientId client);
 
-    void LaunchComplete(uint baseId, uint ship);
+    void LaunchComplete(ObjectId from, ObjectId ship);
 
-    void JumpInComplete(uint systemId, uint ship);
+    void JumpInComplete(SystemId systemId, ObjectId ship);
 
-    void Hail(uint ship, uint target, uint system);
+    void Hail(ObjectId ship, ObjectId target, SystemId system);
 
-    void UpdateObject(ObjectUpdateInfo update, uint client);
+    void UpdateObject(ObjectUpdateInfo update, ClientId client);
 
-    void MunitionCollision(MunitionCollisionInfo collision, uint client);
+    void MunitionCollision(MunitionCollisionInfo collision, ClientId client);
 
     void BadlandsCollision(in BadlandsCollisionInfo collision);
 
     void ObjectCollision(in ObjectCollisionInfo collision);
 
-    void RequestUseItem(in UseItemRequest request, uint client);
+    void RequestUseItem(in UseItemRequest request, ClientId client);
 
-    void RequestInvincibility(uint ship, bool enable, InvincibilityReason reason, uint client);
+    void RequestInvincibility(ObjectId ship, bool enable, InvincibilityReason reason, ClientId client);
 
-    void SaveGame(in CharacterId id, string? description, uint client);
+    void SaveGame(in CharacterId id, string? description, ClientId client);
 
-    void MissionSaveB(uint client, uint saveStringId);
+    void MissionSaveB(ClientId client, StringId saveStringId);
 
-    void RequestEvent(int type, uint ship, uint target, uint parameter, bool noTimeout);
+    void RequestEvent(ShipRequest type, ObjectId ship, ObjectId target, ObjectId nextRing, bool noTimeout);
 
-    void RequestCancel(int type, uint ship, uint target, uint parameter);
+    void RequestCancel(ShipRequest type, ObjectId ship, ObjectId target);
 
-    void MineAsteroid(uint systemId, in Vector position, uint crateId, uint lootId, uint count);
+    void MineAsteroid(SystemId systemId, in Vector position, ArchetypeId crateId, ArchetypeId lootId, uint count);
 
-    void CommComplete(uint sender, uint receiver, uint line, CommResult result);
+    void CommComplete(ObjectId sender, ObjectId receiver, uint line, CommResult result);
 
-    void RequestCreateShip(uint client);
+    void RequestCreateShip(ClientId client);
 
-    void ScanCargo(uint scanner, uint target);
+    void ScanCargo(ObjectId scanner, ObjectId target);
 
-    void SetManeuver(uint client, in SetManeuverRequest request);
+    void SetManeuver(ClientId client, in SetManeuverRequest request);
 
-    void AbortMission(uint client);
+    void AbortMission(ClientId client);
 
     void RtcDone(uint scene);
 
-    void SetWeaponGroup(uint client, string groups);
+    void SetWeaponGroup(ClientId client, string groups);
 
-    void SetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits);
+    void SetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits);
 
-    void RequestBestPath(uint client, BestPath request);
+    void RequestBestPath(ClientId client, BestPath request);
 
-    void RequestPlayerStats(uint client);
+    void RequestPlayerStats(ClientId client);
 
-    void PopUpDialog(uint client, uint button);
+    void PopUpDialog(ClientId client, DialogButton button);
 
-    void RequestGroupPositions(uint client);
+    void RequestGroupPositions(ClientId client);
 
-    void SetMissionLog(uint client, MissionLogData log);
+    void SetMissionLog(ClientId client, MissionLogData log);
 
-    void SetInterfaceState(uint client, int state);
+    void SetInterfaceState(ClientId client, InterfaceState state);
 
-    void RequestRankLevel(uint client);
+    void RequestRankLevel(ClientId client);
 
-    void InitiateTrade(uint client, uint target);
+    void InitiateTrade(ClientId client, ClientId target);
 
-    void TerminateTrade(uint client, TradeResult result);
+    void TerminateTrade(ClientId client, TradeResult result);
 
-    void AcceptTrade(uint client, bool accept);
+    void AcceptTrade(ClientId client, bool accept);
 
-    void SetTradeMoney(uint client, uint money);
+    void SetTradeMoney(ClientId client, uint money);
 
-    void AddTradeEquipment(uint client, EquipmentItem item);
+    void AddTradeEquipment(ClientId client, EquipmentItem item);
 
-    void RemoveTradeEquipment(uint client, EquipmentItem item);
+    void RemoveTradeEquipment(ClientId client, EquipmentItem item);
 
-    void RequestTrade(uint client, uint target);
+    void RequestTrade(ClientId client, ClientId target);
 
-    void StopTradeRequest(uint client);
+    void StopTradeRequest(ClientId client);
 
-    void RequestDifficultyScale(float scale, uint client);
+    void RequestDifficultyScale(float scale, ClientId client);
 
     uint GetServerId();
 
     string? GetServerSignature();
 
-    void Dock(uint @base, uint client);
+    void Dock(BaseId @base, ClientId client);
 }

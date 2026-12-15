@@ -23,7 +23,7 @@ internal sealed class StreamDecoder
         if (wave.FormatTag == WaveFile.Mp3Format)
         {
             _mp3Decoder = new Mp3Decoder();
-            BitsPerSample = 16;
+            BitsPerSample = SourcePcm.SampleBits;
             _dataEnd = wave.DataOffset + Mp3Decoder.WithoutTag(wave.Data(file)).Length;
         }
         else
@@ -56,7 +56,7 @@ internal sealed class StreamDecoder
             failure = $"format 0x{wave.FormatTag:X} is not PCM or MPEG Layer III";
             return null;
         }
-        if (wave.Channels is < 1 or > 2 || wave.SamplesPerSecond <= 0)
+        if (wave.Channels is < 1 or > SourcePcm.MaxChannels || wave.SamplesPerSecond <= 0)
         {
             failure = $"{wave.Channels} channels at {wave.SamplesPerSecond} Hz";
             return null;

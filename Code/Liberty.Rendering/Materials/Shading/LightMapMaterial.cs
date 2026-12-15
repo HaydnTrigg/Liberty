@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -16,22 +17,22 @@ public sealed class LightMapMaterial : MaterialBase
     [
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
+        AddressUOption("Dt_flags", "Texture U Address Mode"),
+        AddressVOption("Dt_flags", "Texture V Address Mode"),
     ];
 
-    private static readonly (RenderState State, uint Value)[] s_renderMultiply =
+    private static readonly (RenderState State, StateValue Value)[] s_renderMultiply =
     [
-        (RenderState.Lighting, 0),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 1),
-        (RenderState.SourceBlend, D3D8Values.BlendDestinationColor),
-        (RenderState.DestinationBlend, D3D8Values.BlendZero),
+        (RenderState.Lighting, false),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, true),
+        (RenderState.SourceBlend, BlendFactor.DestinationColor),
+        (RenderState.DestinationBlend, BlendFactor.Zero),
     ];
 
     public override string TypeName => "LightMap";
 
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => true;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -55,10 +56,10 @@ public sealed class LightMapMaterial : MaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+        using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         return true;
     }
 }

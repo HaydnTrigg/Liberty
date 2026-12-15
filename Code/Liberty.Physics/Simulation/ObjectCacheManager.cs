@@ -4,7 +4,7 @@ internal class ObjectCacheManager
 {
 	internal int _cacheObjectCount;
 	internal int _reuseLoopIndex;
-	internal ObjectCache[] _cacheObjects;
+	internal readonly ObjectCache[] _cacheObjects;
 
 	public ObjectCache CacheObjectAt(int index)
 	{
@@ -28,7 +28,7 @@ internal class ObjectCacheManager
 			_reuseLoopIndex = (_reuseLoopIndex + 1) & (_cacheObjectCount - 1);
 		}
 		_reuseLoopIndex = (_reuseLoopIndex + 1) & (_cacheObjectCount - 1);
-		RealObject previousObject = cache._realObject;
+		RealObject? previousObject = cache._realObject;
 		if (previousObject != null)
 		{
 			InvalidCacheObject(previousObject);
@@ -69,6 +69,5 @@ internal class ObjectCacheManager
 				InvalidCacheObject(cache._realObject);
 			}
 		}
-		_cacheObjects = null;
 	}
 }

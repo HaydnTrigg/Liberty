@@ -1,3 +1,4 @@
+using System;
 using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Collisions;
@@ -8,7 +9,7 @@ internal sealed class CompactEdge
 	private readonly int _edgeIndex;
 
 	private int _startPointIndex;
-	private CompactEdge _opposite;
+	private CompactEdge? _opposite;
 	private bool _isVirtual;
 
 	internal CompactEdge(CompactTriangle triangle, int edgeIndex)
@@ -19,7 +20,7 @@ internal sealed class CompactEdge
 
 	public void SetStartPointIndex(int startPointIndex) { _startPointIndex = startPointIndex & 0xffff; }
 
-	internal void SetOpposite(CompactEdge opposite) { _opposite = opposite; }
+	internal void SetOpposite(CompactEdge? opposite) { _opposite = opposite; }
 
 	internal void SetIsVirtual(bool isVirtual) { _isVirtual = isVirtual; }
 
@@ -44,8 +45,10 @@ internal sealed class CompactEdge
 
 	public CompactEdge GetOpposite()
 	{
-		return _opposite;
+		return _opposite ?? throw new InvalidOperationException("The edge has no opposite edge.");
 	}
+
+	internal CompactEdge? Opposite => _opposite;
 
 	public CompactEdge GetNext()
 	{

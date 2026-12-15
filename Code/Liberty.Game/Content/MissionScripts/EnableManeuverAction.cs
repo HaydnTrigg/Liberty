@@ -4,13 +4,13 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class EnableManeuverAction : TriggerAction
 {
-    public int Maneuver;
+    public BehaviorType Maneuver;
 
     public bool Enable;
 
-    public EnableManeuverAction(MissionBase? mission) : base(mission)
+    public EnableManeuverAction(MissionBase mission) : base(mission)
     {
-        Maneuver = -1;
+        Maneuver = BehaviorType.None;
         Enable = true;
     }
 
@@ -22,6 +22,6 @@ public class EnableManeuverAction : TriggerAction
 
     public override void Execute()
     {
-        ShipAi.EnableManeuver(Mission.OwnerPlayer.GetShipId(), Maneuver, Enable);
+        ShipAi.EnableManeuver(Mission.RequiredOwnerPlayer.GetShipId(), Maneuver, Enable);
     }
 }

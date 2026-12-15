@@ -2,6 +2,7 @@ using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Rendering.Materials;
 
@@ -10,6 +11,10 @@ namespace Liberty.Rendering.Meshes;
 public sealed class SphereMeshInstance : IMaterialHookUp
 {
     private const int CubeFaces = 6;
+
+    private const int MinLevel = 3;
+
+    private const int DefaultMaxLevel = 9;
 
     private const float CubeCorner = 0.57735026f;
 
@@ -30,7 +35,7 @@ public sealed class SphereMeshInstance : IMaterialHookUp
     private readonly float _radius;
     private readonly SphereMeshPatch _patch = new();
     private float _pixelError = 1.5f;
-    private int _maxLevel = 9;
+    private int _maxLevel = DefaultMaxLevel;
     private int _currentLevel = -1;
     private bool _dirty;
 
@@ -172,7 +177,7 @@ public sealed class SphereMeshInstance : IMaterialHookUp
             return;
         }
         drawn.Apply(context);
-        drawn.Render(context, D3D8Values.PrimitiveTriangleList, 0, _patch.Vertices.VertexCount, 0, _patch.Indices.Length, 0);
+        drawn.Render(context, PrimitiveType.TriangleList, 0, _patch.Vertices.VertexCount, 0, _patch.Indices.Length, default);
         drawn.Unapply(context);
     }
 
@@ -181,7 +186,7 @@ public sealed class SphereMeshInstance : IMaterialHookUp
         double angle = Math.Acos(1.0f - error / _radius);
         double exact = 2.0 * (Math.Log10(Math.PI * 0.5 / angle) / Math.Log10(2.0)) + 0.5;
         int level = double.IsFinite(exact) ? (int)exact : 0;
-        level = Math.Min(Math.Max(level, 3), _maxLevel);
+        level = Math.Min(Math.Max(level, MinLevel), _maxLevel);
         if (level == _currentLevel && !_dirty)
         {
             return;

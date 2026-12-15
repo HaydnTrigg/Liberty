@@ -20,7 +20,7 @@ public class BlockingDialog : WindowControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Mouse.SetCursor("Arrow", false);
         ZOrder = 100;
@@ -28,7 +28,7 @@ public class BlockingDialog : WindowControl
         MouseShownBeforePause = NeuroNetPause.Suspend();
         WindowManager.SetFocus(this);
         Size = new WindowSize(2.0f, 2.0f, 0.0f);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Draw()

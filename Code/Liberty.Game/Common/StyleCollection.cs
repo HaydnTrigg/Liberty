@@ -18,19 +18,19 @@ public struct StyleCollection
         }
     }
 
-    internal static Dictionary<ushort, StyleCollection.Style> s_styles = [];
+    internal static Dictionary<TextStyle, StyleCollection.Style> s_styles = [];
 
-    public static void SetStyle(ushort id, RenderDisplayList style)
+    public static void SetStyle(TextStyle id, RenderDisplayList style)
     {
         GetOrAddStyle(id).CopyNodes(style.Nodes);
     }
 
-    public static void SetStyle(ushort id, TextRenderAttributes attributes)
+    public static void SetStyle(TextStyle id, TextRenderAttributes attributes)
     {
         GetOrAddStyle(id).Set(attributes);
     }
 
-    private static Style GetOrAddStyle(ushort id)
+    private static Style GetOrAddStyle(TextStyle id)
     {
         if (!s_styles.TryGetValue(id, out Style? style))
         {
@@ -42,7 +42,7 @@ public struct StyleCollection
 
     private static RenderDisplayList s_emptyStyle = new();
 
-    public static RenderDisplayList GetStyle(ushort id)
+    public static RenderDisplayList GetStyle(TextStyle id)
     {
         return s_styles.TryGetValue(id, out Style? style) ? style : s_emptyStyle;
     }

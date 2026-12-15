@@ -4,6 +4,6 @@ public class ClientHailPacket : ValueTripletPacket
 {
     public ClientHailPacket()
     {
-        SetType(ClientPacketType.Hail);
+        SetType(PacketType.Hail);
     }
 }

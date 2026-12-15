@@ -4,6 +4,6 @@ public class ServerGameflowCompleteCharacterListPacket : ValuePacket
 {
     public ServerGameflowCompleteCharacterListPacket()
     {
-        SetType(ServerPacketType.GameflowCompleteCharacterList);
+        SetType(PacketType.GameflowCompleteCharacterList);
     }
 }

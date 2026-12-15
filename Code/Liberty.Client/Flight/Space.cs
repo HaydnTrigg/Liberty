@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -13,20 +14,20 @@ public static class Space
         return (ClientGameObject?)Instance().Player.Get();
     }
 
-    public static uint GetClientId()
+    public static ClientId GetClientId()
     {
         return Player.ClientId;
     }
 
-    public static bool IsPlayerShip(uint id)
+    public static bool IsPlayerShip(ObjectId id)
     {
-        return !NicknameId.IsNull(id) && Instance().PlayerShipId == id;
+        return id.IsValid && Instance().PlayerShipId == id;
     }
 
-    public static void Landed(uint @base)
+    public static void Landed(BaseId @base)
     {
         Player.SetBase(@base);
-        Player.SetLocation(0);
+        Player.SetLocation(RoomId.None);
         Instance().State = GameState.RefreshBase;
     }
 
@@ -34,18 +35,18 @@ public static class Space
     {
         SpaceEnvironment space = Instance();
 
-        SpatialPartition? spatial = ObjectDatabase.Instance!.GetSpatial(ObjectType.Solars);
+        SpatialPartition<SpaceObject>? spatial = ObjectDatabase.Instance.GetSpatial(ObjectTypeSet.Solars);
         if (spatial != null)
         {
-            SpatialPartition.QueryResult found = new SpatialPartition.QueryResult();
-            if (spatial.Query(new Geometry.Sphere(space.Camera!.Position, DeathNearRange), found) > 0)
+            SpatialPartition<SpaceObject>.QueryResult found = new SpatialPartition<SpaceObject>.QueryResult();
+            if (spatial.Query(new Geometry.Sphere(space.RequiredCamera.Position, DeathNearRange), found) > 0)
             {
                 ReleaseStatusKeys();
                 space._death.MaxSpeed = 100.0f;
             }
             else
             {
-                if (HudStatus.Instance!.RearView)
+                if (HudStatus.Required.RearView)
                 {
                     KeyMap.SendEvent(UserCommand.RearViewCameraModeOff, false);
                 }
@@ -63,7 +64,7 @@ public static class Space
             space.SetCamera("third_person", space.Player.Get());
         }
 
-        ref readonly Transform view = ref ((EngineCamera)EngineCamera.GetCurrent()!).Transform;
+        ref readonly Transform view = ref ((EngineCamera)Require(EngineCamera.GetCurrent())).Transform;
         space._death.SetTransform(view);
         space._death.Rotation = view.Orientation;
         space._death.Place = view.Translation;
@@ -71,19 +72,19 @@ public static class Space
         space._death.DriftFactor = 1.0f;
 
         EquippedObject? ship = EquippedObject.Cast((ClientGameObject?)space.Player.Get());
-        if (ship != null && !ship.IsControlExcluded(ExcludeDeath))
+        if (ship != null && !(ship.ControlExclusion.Behavior || ship.ControlExclusion.Scripted))
         {
             ship.SetControlExclusion(ExcludeDeath);
         }
         space.SetCamera("death", space.Player.Get());
     }
 
-    public static void SetPendingSystem(uint system)
+    public static void SetPendingSystem(SystemId system)
     {
         Instance().PendingSystem = system;
     }
 
-    public static void SetPendingBase(uint @base)
+    public static void SetPendingBase(BaseId @base)
     {
         Instance().PendingBase = @base;
     }
@@ -93,7 +94,7 @@ public static class Space
         return Instance().Loading;
     }
 
-    public static GameEnvironment? GetEnvironment()
+    public static GameEnvironment GetEnvironment()
     {
         return Instance();
     }
@@ -123,7 +124,7 @@ public static class Space
         return EngineCamera.GetCurrent() == Instance().Docking;
     }
 
-    public static void SetView(string? name)
+    public static void SetView(string name)
     {
         SpaceEnvironment space = Instance();
         if (space.Active)
@@ -189,8 +190,8 @@ public static class Space
 
     public static void ReleaseStatusKeys()
     {
-        HudStatus? status = HudStatus.Instance;
-        if (status!.RearView)
+        HudStatus status = HudStatus.Required;
+        if (status.RearView)
         {
             KeyMap.SendEvent(UserCommand.RearViewCameraModeOff, false);
         }
@@ -200,7 +201,7 @@ public static class Space
         }
     }
 
-    public static bool HandleKeyCommand(ShipKeyCommand? command)
+    public static bool HandleKeyCommand(ShipKeyCommand command)
     {
         SpaceEnvironment space = Instance();
         if (space.Active)
@@ -215,11 +216,11 @@ public static class Space
 
     public enum InsideView
     {
-        FirstPerson = 0,
-        ThirdPerson = 1,
+        FirstPerson,
+        ThirdPerson,
     }
 
-    internal const ControlExclusion ExcludeDeath = ControlExclusion.Behavior | ControlExclusion.Reserved;
+    internal static readonly ControlExclusion ExcludeDeath = new() { Behavior = true, Scripted = true };
     internal const float CutCosine = 0.95f;
     internal const float DeathNearRange = 50.0f;
     internal const float DeathShakeTime = 2.0f;
@@ -264,7 +265,7 @@ public static class Space
                     MaxSpeed = 50.0f;
                     Slowdown = 0.85f;
                 }
-                Velocity = Target.Get()!.GetVelocity();
+                Velocity = RequiredTarget.GetVelocity();
                 float magnitude = Velocity.Magnitude();
                 if (magnitude > MaxSpeed)
                 {
@@ -330,10 +331,14 @@ public static class Space
 
     public class SpaceEnvironment : GameEnvironment, Event.IHandler
     {
-        public override int GetKind()
+        public override GameEnvironmentKind GetKind()
         {
-            return 0;
+            return GameEnvironmentKind.Space;
         }
+
+        internal GameCamera RequiredCamera => Camera ?? throw new InvalidOperationException("There is no view.");
+
+        private SpaceObject RequiredPlayer => Player.Get() ?? throw new InvalidOperationException("There is no player's ship.");
 
         public override void Init()
         {
@@ -351,16 +356,16 @@ public static class Space
         public StaticCamera StaticCamera = new();
         public StaticDockingCamera Docking = new();
         public GameCamera? Camera;
-        public int LastInsideView;
+        public InsideView LastInsideView;
         public bool ScriptCameraSet;
         public bool LaunchHold;
         public bool ShipDocking;
         public bool ShipDockingStarted;
         public Watcher<SpaceObject> Player = new();
-        public uint PlayerShipId;
-        public int State;
-        public uint PendingSystem;
-        public uint PendingBase;
+        public ObjectId PlayerShipId;
+        public GameState State;
+        public SystemId PendingSystem;
+        public BaseId PendingBase;
 
         public SpaceEnvironment()
         {
@@ -368,15 +373,15 @@ public static class Space
             ShipLostMessageShown = false;
             Loading = false;
             Camera = null;
-            LastInsideView = (int)InsideView.ThirdPerson;
+            LastInsideView = InsideView.ThirdPerson;
             ScriptCameraSet = false;
             LaunchHold = false;
             ShipDocking = false;
             ShipDockingStarted = false;
-            PlayerShipId = 0;
+            PlayerShipId = ObjectId.None;
             State = GameState.None;
-            PendingSystem = 0;
-            PendingBase = 0;
+            PendingSystem = SystemId.None;
+            PendingBase = BaseId.None;
         }
 
         public void LoadCameras()
@@ -481,7 +486,7 @@ public static class Space
             }
         }
 
-        public void SetCamera(string? name, SpaceObject? @object)
+        public void SetCamera(string name, SpaceObject? @object)
         {
             bool scripted = false;
             string view = name;
@@ -491,10 +496,10 @@ public static class Space
                 Space.ReleaseStatusKeys();
                 switch (LastInsideView)
                 {
-                    case (int)InsideView.ThirdPerson:
+                    case InsideView.ThirdPerson:
                         next = ThirdPerson;
                         break;
-                    case (int)InsideView.FirstPerson:
+                    case InsideView.FirstPerson:
                         next = FirstPerson;
                         break;
                 }
@@ -505,7 +510,7 @@ public static class Space
             {
                 Space.ReleaseStatusKeys();
                 next = FirstPerson;
-                LastInsideView = (int)InsideView.FirstPerson;
+                LastInsideView = InsideView.FirstPerson;
                 Mouse.SetCursor("Cross", true);
                 Mouse.SetEnabled(true);
             }
@@ -513,7 +518,7 @@ public static class Space
             {
                 Space.ReleaseStatusKeys();
                 next = ThirdPerson;
-                LastInsideView = (int)InsideView.ThirdPerson;
+                LastInsideView = InsideView.ThirdPerson;
                 Mouse.SetCursor("Cross", true);
                 Mouse.SetEnabled(true);
             }
@@ -561,21 +566,21 @@ public static class Space
             }
         }
 
-        public bool KeyCommand(ShipKeyCommand? command)
+        public bool KeyCommand(ShipKeyCommand command)
         {
             if (Camera != null)
             {
                 Camera.FilterKeyCommand();
-                if (command!.Event == UserCommand.None)
+                if (command.Event == UserCommand.None)
                 {
                     return true;
                 }
-                if (Camera.HandleKeyEvent(new global::System.ReadOnlySpan<int>(ref command.Event)))
+                if (Camera.HandleKeyEvent(new global::System.ReadOnlySpan<UserCommand>(ref command.Event)))
                 {
                     return true;
                 }
             }
-            if (command!.Event < UserCommand.Cancel)
+            if (command.Event < UserCommand.Cancel)
             {
                 return false;
             }
@@ -583,7 +588,7 @@ public static class Space
             if (Camera != null)
             {
                 ClientGameObject? @object = (ClientGameObject?)Camera.Target.Get();
-                if (@object != null && @object.Kind == (int)ObjectKind.Ship)
+                if (@object != null && @object.Kind == ObjectKind.Ship)
                 {
                     ((ClientEquippedObject)@object).KeyCommand(command);
                 }
@@ -604,9 +609,9 @@ public static class Space
             }
         }
 
-        public virtual bool Handle(int @event)
+        public virtual bool Handle(UserCommand @event)
         {
-            HudStatus? status = HudStatus.Instance;
+            HudStatus status;
             switch (@event)
             {
                 case UserCommand.CockpitCameraMode:
@@ -614,17 +619,17 @@ public static class Space
                     {
                         break;
                     }
-                    if (LastInsideView == (int)InsideView.FirstPerson)
+                    if (LastInsideView == InsideView.FirstPerson)
                     {
-                        LastInsideView = (int)InsideView.ThirdPerson;
+                        LastInsideView = InsideView.ThirdPerson;
                         Space.SetView("third_person");
-                        Hud.SetInterfaceStateBits(InterfaceState.Cockpit, false);
+                        Hud.UpdateInterfaceState(Hud.InterfaceState & ~InterfaceState.Cockpit);
                     }
-                    else if (LastInsideView == (int)InsideView.ThirdPerson)
+                    else if (LastInsideView == InsideView.ThirdPerson)
                     {
-                        LastInsideView = (int)InsideView.FirstPerson;
+                        LastInsideView = InsideView.FirstPerson;
                         Space.SetView("first_person");
-                        Hud.SetInterfaceStateBits(InterfaceState.Cockpit, true);
+                        Hud.UpdateInterfaceState(Hud.InterfaceState | InterfaceState.Cockpit);
                     }
                     return true;
 
@@ -633,7 +638,8 @@ public static class Space
                     {
                         break;
                     }
-                    status!.TurretView = !status.TurretView;
+                    status = HudStatus.Required;
+                    status.TurretView = !status.TurretView;
                     if (status.TurretView)
                     {
                         BehaviorManager? behavior = BehaviorManager.GetOrCreate(Player.Get());
@@ -652,11 +658,12 @@ public static class Space
                     return true;
 
                 case UserCommand.RearViewCameraMode:
-                    if (NeuroNet.IsUnavailable() && !status!.RearView)
+                    if (NeuroNet.IsUnavailable() && !HudStatus.Required.RearView)
                     {
                         break;
                     }
-                    status!.RearView = KeyMap.GetState()!.Down;
+                    status = HudStatus.Required;
+                    status.RearView = KeyMap.GetState().Down;
                     if (status.RearView)
                     {
                         Space.SetView("rearview");
@@ -669,7 +676,8 @@ public static class Space
                     return true;
 
                 case UserCommand.RearViewCameraModeOff:
-                    status!.RearView = false;
+                    status = HudStatus.Required;
+                    status.RearView = false;
                     if (Camera == RearView)
                     {
                         Space.SetView(status.TurretView ? "turret" : "player");
@@ -695,11 +703,11 @@ public static class Space
                         behavior.GetDockingPort(ref port, ref index);
                         if (port != null)
                         {
-                            uint target = 0;
+                            BaseId target = BaseId.None;
                             port.GetDockTarget(ref target);
-                            if (target != 0)
+                            if (target != BaseId.None)
                             {
-                                ClientMain.Server!.Dock(target, Liberty.Client.Screens.Player.ClientId);
+                                ClientMain.Server.Dock(target, Liberty.Client.Screens.Player.ClientId);
                                 return true;
                             }
                         }
@@ -712,32 +720,32 @@ public static class Space
 
         public void CarryOutPending()
         {
-            if (PendingSystem != 0)
+            if (PendingSystem != SystemId.None)
             {
-                GameObject? ship = GameObject.Cast((ClientGameObject?)Player.Get());
+                GameObject ship = RequiredPlayer.RequireCommonObject<GameObject>();
                 LoadingProgress.Refresh();
                 PhysicsSystem.CreateParameters parameters = new();
-                parameters.Mass = ship!.GetMass();
+                parameters.Mass = ship.GetMass();
                 parameters.HasInertia = true;
                 parameters.MomentOfInertia = ship.GetMomentOfInertia();
                 parameters.CollisionState = PhysicsSystem.GetCollisionState(ship);
                 PhysicsSystem.GetDamping(ship, ref parameters.LinearDamping, ref parameters.AngularDamping);
-                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(ship)!;
+                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(ship);
                 ship.UnmakePhysical();
                 CurrentSystem.Unload((ClientGameObject?)Player.Get());
                 Liberty.Client.Screens.Player.SetSystem(PendingSystem);
                 CurrentSystem.Load(PendingSystem);
                 parameters.System = PendingSystem;
                 ship.RemakePhysical(parameters, 0.0f);
-                ClientMain.Server!.SystemSwitchOutComplete(PlayerShipId, Liberty.Client.Screens.Player.ClientId);
-                PendingSystem = 0;
+                ClientMain.Server.SystemSwitchOutComplete(PlayerShipId, Liberty.Client.Screens.Player.ClientId);
+                PendingSystem = SystemId.None;
             }
-            else if (PendingBase != 0)
+            else if (PendingBase != BaseId.None)
             {
                 Liberty.Client.Screens.Player.SetBase(PendingBase);
-                Liberty.Client.Screens.Player.SetLocation(0);
+                Liberty.Client.Screens.Player.SetLocation(RoomId.None);
                 State = GameState.Base;
-                PendingBase = 0;
+                PendingBase = BaseId.None;
             }
         }
 
@@ -758,7 +766,7 @@ public static class Space
             Active = true;
             KeyMap.ActivateMap("IDR_SPACE");
 
-            ClientMain.Server!.RequestCreateShip(Liberty.Client.Screens.Player.ClientId);
+            ClientMain.Server.RequestCreateShip(Liberty.Client.Screens.Player.ClientId);
             Space.CreateShipAnswered = false;
             LoginManager.WaitForAnswer(ref Space.CreateShipAnswered, LoginManager.AnswerNoticeTime, LoginManager.AnswerTimeout);
             if (!Space.CreateShipAnswered)
@@ -786,7 +794,7 @@ public static class Space
             ClientFuseDatabase.Load();
             GamePaths.GetFileSystemPath(ref path, ClientConfig.Current.GateTunnels, null);
             GateTunnel.LoadAll(path);
-            ArchetypeClient.IniSound.LoadClasses(SoundClasses.Space);
+            ArchetypeClient.IniSound.LoadPersistent(SoundPersistence.Space);
             LoadingProgress.Refresh();
 
             CurrentSystem.Load(Liberty.Client.Screens.Player.GetSystem());
@@ -797,8 +805,8 @@ public static class Space
             LoadingProgress.Refresh();
 
             string file = "";
-            ArchetypeClient.Ship? shipArchetype = (ArchetypeClient.Ship?)((ClientShip?)(ClientGameObject?)Player.Get())!.GetShipArchetype()!.ClientObject;
-            if (shipArchetype!.Cockpit.Value.Length == 0)
+            ArchetypeClient.Ship shipArchetype = ((ClientShip)RequiredPlayer).CommonShip().ShipArchetype().RequireClientObject<ArchetypeClient.Ship>();
+            if (shipArchetype.Cockpit.Value.Length == 0)
             {
                 GameLog.Warning("ship has no cockpit definition");
                 GamePaths.GetFileSystemPath(ref file, "cockpits\\cockpit.ini", null);
@@ -823,9 +831,9 @@ public static class Space
             ScreenFade.FadeIn(true);
             ShipLostMessageShown = false;
 
-            int[] events = new int[] { UserCommand.NextObject, UserCommand.PreviousObject, UserCommand.Cancel, UserCommand.CockpitCameraMode,
+            UserCommand[] events = new UserCommand[] { UserCommand.NextObject, UserCommand.PreviousObject, UserCommand.Cancel, UserCommand.CockpitCameraMode,
                 UserCommand.RearViewCameraModeOff, UserCommand.RearViewCameraMode, UserCommand.AutoTurret };
-            foreach (int @event in events)
+            foreach (UserCommand @event in events)
             {
                 ((Event.IHandler)this).Add(@event);
             }
@@ -833,9 +841,9 @@ public static class Space
             NeuroNetArrivalText.ShowSystemDelayed();
 
             LaunchHold = true;
-            if (Hud.HasInterfaceState(InterfaceState.Cockpit))
+            if (Hud.InterfaceState.HasFlag(InterfaceState.Cockpit))
             {
-                LastInsideView = (int)InsideView.FirstPerson;
+                LastInsideView = InsideView.FirstPerson;
             }
             if (Camera == null)
             {
@@ -879,7 +887,7 @@ public static class Space
             ShipDockingStarted = false;
 
             Ship? ship = Ship.Cast((ClientGameObject?)Player.Get());
-            if (ship != null && ship.IsControlExcluded(ControlExclusion.All))
+            if (ship != null && ship.ControlExclusion.Any)
             {
                 ship.SetControlExclusion(ControlExclusion.None);
             }
@@ -898,11 +906,11 @@ public static class Space
             GameLight.ReleaseLights();
             LightAnimations.FreeAnimations();
             Sound.Shutdown();
-            ArchetypeClient.IniSound.ReleaseClasses(SoundClasses.Space);
+            ArchetypeClient.IniSound.ReleasePersistent(SoundPersistence.Space);
             NeuroNet.Destroy();
         }
 
-        public override int Update(float delta)
+        public override GameState Update(float delta)
         {
             if (Camera == null)
             {
@@ -917,6 +925,7 @@ public static class Space
                 PhysicsSystem.Update(CurrentSystem.GetId(), delta);
                 ObjectDatabase.MoveBeams(delta);
                 CollisionPass.Update();
+                DockAssist.Update(delta);
                 TradeLane.UpdateAll(delta);
                 if (ClientConfig.IsOptionOn(ConfigOption.Lighting))
                 {
@@ -932,7 +941,7 @@ public static class Space
                 ModelLibraryRegister.Update(delta);
             }
 
-            Sound.SetViewMode(Camera!.GetSoundViewMode());
+            Sound.SetViewMode(RequiredCamera.GetSoundViewMode());
             Sound.UpdateAll(Camera, delta);
 
             bool drawn = DisplayManager.BeginScene();
@@ -945,7 +954,7 @@ public static class Space
                 if (Camera != null)
                 {
                     Camera.Setup();
-                    Camera.Render(SceneParts.All);
+                    Camera.Render();
                 }
                 WireControls.Flush();
                 ButtonIcons.Flush();
@@ -953,7 +962,7 @@ public static class Space
                 WindowManager.Draw();
                 if (delta > 0.0f && !FrameTiming.IsSuspended())
                 {
-                    ScreenFade.Update(delta);
+                    ScreenFade.Update((float)FrameTiming.GetDelta());
                     ScreenFade.Draw(Camera);
                 }
                 DisplayManager.EndScene();
@@ -968,8 +977,8 @@ public static class Space
 
             if (Player.Get() != null)
             {
-                Liberty.Client.Screens.Player.SetPosition(Player.Get()!.GetPosition());
-                Liberty.Client.Screens.Player.SetOrientation(Player.Get()!.GetOrientation());
+                Liberty.Client.Screens.Player.SetPosition(RequiredPlayer.GetPosition());
+                Liberty.Client.Screens.Player.SetOrientation(RequiredPlayer.GetOrientation());
             }
 
             if (Camera != null && Camera.IsFinished())
@@ -1002,7 +1011,7 @@ public static class Space
             if (LaunchHold)
             {
                 Ship? ship = Ship.Cast((ClientGameObject?)Player.Get());
-                if (ship != null && !ship.IsControlExcluded(ControlExclusion.Player))
+                if (ship != null && !ship.ControlExclusion.Player)
                 {
                     LaunchHold = false;
                     if (!ScriptCameraSet)
@@ -1013,7 +1022,7 @@ public static class Space
             }
             else if (!ShipDocking)
             {
-                SpaceObject? watched = Camera!.Target.Get();
+                SpaceObject? watched = RequiredCamera.Target.Get();
                 Ship? ship = Ship.Cast((ClientGameObject?)Player.Get());
                 if (ship != null && watched == Player.Get())
                 {
@@ -1023,16 +1032,16 @@ public static class Space
                     ShipDocking = behavior != null && behavior.GetDockingPort(ref port, ref index);
                     if (ShipDocking)
                     {
-                        ClientMain.Server!.RequestInvincibility(ship.Id, true, InvincibilityReason.Docking, Liberty.Client.Screens.Player.ClientId);
+                        ClientMain.Server.RequestInvincibility(ship.Id, true, InvincibilityReason.Docking, Liberty.Client.Screens.Player.ClientId);
                         ObjectType type = ObjectType.None;
                         if (port != null)
                         {
                             port.QueryObjectType(ref type);
                         }
-                        if ((type & (ObjectType.DockingRing | ObjectType.Station)) != 0)
+                        if (port != null && type is ObjectType.DockingRing or ObjectType.Station)
                         {
                             Transform view = Transform.Identity;
-                            if (ClientShip.GetDockCamera((ClientGameObject?)port, (uint)index, ref view))
+                            if (ClientShip.GetDockCamera((ClientGameObject)port, (uint)index, ref view))
                             {
                                 Space.SetDockingCamera(view);
                             }
@@ -1043,7 +1052,7 @@ public static class Space
                             Letterbox.Set(1.0f, 3.0f);
                             Mouse.SetEnabled(false);
                         }
-                        ship.SetControlExclusion(ControlExclusion.Player);
+                        ship.SetControlExclusion(new ControlExclusion { Player = true });
                     }
                 }
             }
@@ -1055,13 +1064,13 @@ public static class Space
                 {
                     if (ShipDockingStarted)
                     {
-                        if (ship.JumpState == 0)
+                        if (ship.JumpState == JumpState.None)
                         {
                             ShipDockingStarted = false;
                             ShipDocking = false;
                         }
                     }
-                    else if (ship.JumpState != 0)
+                    else if (ship.JumpState != JumpState.None)
                     {
                         ShipDockingStarted = true;
                     }
@@ -1072,11 +1081,11 @@ public static class Space
         public void CreatePlayerShip()
         {
             ClientShip ship = new ClientShip();
-            Archetype.Ship? archetype = Archetype.GetShip(Liberty.Client.Screens.Player.GetShipArchetype());
-            archetype!.Load();
+            Archetype.Ship archetype = Archetype.RequireShip(Liberty.Client.Screens.Player.GetShipArchetype());
+            archetype.Load();
             ship.MakeCommonObject(archetype);
             archetype.Release();
-            Ship? commonShip = Ship.Cast(ship);
+            Ship commonShip = ship.CommonShip();
 
             Ship.CreateParameters parameters = new();
             parameters.Id = Liberty.Client.Screens.Player.ShipId;
@@ -1086,15 +1095,15 @@ public static class Space
             parameters.Costume = Liberty.Client.Screens.Player.GetCommCostume();
             parameters.VoiceId = Liberty.Client.Screens.Player.GetVoice();
             parameters.HitPoints = Liberty.Client.Screens.Player.GetHullStatus() * archetype.HitPoints;
-            parameters.Equipment.CopyFrom(new EquipmentItemVector(Liberty.Client.Screens.Player.GetEquipment()!));
+            parameters.Equipment.CopyFrom(new EquipmentItemVector(Liberty.Client.Screens.Player.GetEquipment()));
             parameters.CollisionGroups.Clear();
-            parameters.CollisionGroups.AddRange(Liberty.Client.Screens.Player.GetCollisionGroups()!);
+            parameters.CollisionGroups.AddRange(Liberty.Client.Screens.Player.GetCollisionGroups());
             uint rank = 0;
             Reputation.Vibe.GetRank(Liberty.Client.Screens.Player.GetReputation(), ref rank);
             parameters.Rank = rank;
-            commonShip!.Initialize(parameters);
+            commonShip.Initialize(parameters);
 
-            commonShip.GetArchetype()!.ClientObject!.Load();
+            commonShip.ShipArchetype().RequireClientObject<ArchetypeClient.Ship>().Load();
             ArchetypeClient.LoadEquipment(parameters.Equipment);
             MaterialHookups.HookUpInstance(ship.GetIndex());
             ship.OnCreated();
@@ -1108,7 +1117,7 @@ public static class Space
             PlayerShipId = Liberty.Client.Screens.Player.ShipId;
             Player.CopyFrom(ship);
             Space.ShipLaunched = false;
-            ClientMain.Server!.PlayerLaunch(Liberty.Client.Screens.Player.ShipId, Liberty.Client.Screens.Player.ClientId);
+            ClientMain.Server.PlayerLaunch(Liberty.Client.Screens.Player.ShipId, Liberty.Client.Screens.Player.ClientId);
         }
     }
 

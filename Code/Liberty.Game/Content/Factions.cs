@@ -1,14 +1,15 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Game.Content.RandomMissions;
 
 namespace Liberty.Game.Content;
 
 public static class Factions
 {
-    public static void FindHostile(List<(uint faction, float weight)> factions, int reputation, List<(uint faction, float weight)> hostile)
+    public static void FindHostile(List<(ReputationGroupId faction, float weight)> factions, int reputation, List<(ReputationGroupId faction, float weight)> hostile)
     {
         hostile.Clear();
-        foreach ((uint faction, float weight) in factions)
+        foreach ((ReputationGroupId faction, float weight) in factions)
         {
             if (GetAttitude(faction, reputation) == Attitude.Hostile)
             {
@@ -17,9 +18,9 @@ public static class Factions
         }
     }
 
-    public static void FindInZone(WeightedVector<uint> population, VectorSet<uint> factions, List<(uint faction, float weight)> candidates)
+    public static void FindInZone(WeightedVector<ReputationGroupId> population, VectorSet<ReputationGroupId> factions, List<(ReputationGroupId faction, float weight)> candidates)
     {
-        foreach ((uint faction, float weight) in population)
+        foreach ((ReputationGroupId faction, float weight) in population)
         {
             if (factions.Contains(faction))
             {
@@ -28,21 +29,21 @@ public static class Factions
         }
     }
 
-    public static Attitude GetAttitude(uint group, uint other)
+    public static Attitude GetAttitude(ReputationGroupId group, ReputationGroupId other)
     {
         float reputation = 0;
         Reputations.GetReputation(group, other, ref reputation);
         return AttitudeOf(reputation);
     }
 
-    public static Attitude GetAttitude(uint group, int reputationId)
+    public static Attitude GetAttitude(ReputationGroupId group, int reputationId)
     {
         float reputation = 0;
         Reputations.GetReputation(reputationId, group, ref reputation);
         return AttitudeOf(reputation);
     }
 
-    public static float GetHostileToShare(WeightedVector<uint> factions, uint group)
+    public static float GetHostileToShare(WeightedVector<ReputationGroupId> factions, ReputationGroupId group)
     {
         if (factions.Count == 0)
         {
@@ -51,7 +52,7 @@ public static class Factions
 
         float hostileWeight = 0.0f;
         float totalWeight = 0.0f;
-        foreach ((uint faction, float weight) in factions)
+        foreach ((ReputationGroupId faction, float weight) in factions)
         {
             if (GetAttitude(faction, group) == Attitude.Hostile)
             {
@@ -64,10 +65,10 @@ public static class Factions
         return scale * hostileWeight;
     }
 
-    public static void FindWithShips(VectorSet<uint> ships, VectorSet<uint> factions)
+    public static void FindWithShips(VectorSet<uint> ships, VectorSet<ReputationGroupId> factions)
     {
         factions.Clear();
-        foreach (uint group in FactionProperties.GetGroups())
+        foreach (ReputationGroupId group in FactionProperties.GetGroups())
         {
             FactionProperties? properties = FactionProperties.Find(group);
             if (properties == null)
@@ -91,10 +92,10 @@ public static class Factions
         }
     }
 
-    public static void FindWithClass(VectorSet<uint> classes, VectorSet<uint> factions)
+    public static void FindWithClass(VectorSet<uint> classes, VectorSet<ReputationGroupId> factions)
     {
         factions.Clear();
-        foreach (uint group in FactionProperties.GetGroups())
+        foreach (ReputationGroupId group in FactionProperties.GetGroups())
         {
             FactionProperties? properties = FactionProperties.Find(group);
             if (properties == null)
@@ -113,10 +114,10 @@ public static class Factions
         }
     }
 
-    public static void FindWithClasses(VectorSet<uint> classes, VectorSet<uint> factions)
+    public static void FindWithClasses(VectorSet<uint> classes, VectorSet<ReputationGroupId> factions)
     {
         factions.Clear();
-        foreach (uint group in FactionProperties.GetGroups())
+        foreach (ReputationGroupId group in FactionProperties.GetGroups())
         {
             FactionProperties? properties = FactionProperties.Find(group);
             if (properties == null)
@@ -134,7 +135,7 @@ public static class Factions
         }
     }
 
-    public static bool HasShipClasses(VectorSet<uint> classes, NpcShipArchetype? archetype)
+    public static bool HasShipClasses(VectorSet<uint> classes, [NotNullWhen(true)] NpcShipArchetype? archetype)
     {
         if (archetype == null)
         {
@@ -177,7 +178,7 @@ public static class Factions
         return true;
     }
 
-    public static bool HasShipClass(uint faction, VectorSet<uint> classes)
+    public static bool HasShipClass(ReputationGroupId faction, VectorSet<uint> classes)
     {
         FactionProperties? properties = FactionProperties.Find(faction);
         if (properties == null)
@@ -203,7 +204,7 @@ public static class Factions
         return false;
     }
 
-    public static void FindNpcShipArchetypes(uint faction, VectorSet<uint> classes, List<NpcShipArchetype?> archetypes)
+    public static void FindNpcShipArchetypes(ReputationGroupId faction, VectorSet<uint> classes, List<NpcShipArchetype> archetypes)
     {
         archetypes.Clear();
         FactionProperties? properties = FactionProperties.Find(faction);
@@ -221,10 +222,10 @@ public static class Factions
         }
     }
 
-    public static NpcShipArchetype? PickNpcShipArchetype(uint faction, VectorSet<uint> classes, int level)
+    public static NpcShipArchetype? PickNpcShipArchetype(ReputationGroupId faction, VectorSet<uint> classes, int level)
     {
         NpcShipArchetype? nearest = null;
-        List<NpcShipArchetype?> archetypes = new();
+        List<NpcShipArchetype> archetypes = new();
 
         if (FactionProperties.Find(faction) != null)
         {
@@ -232,14 +233,14 @@ public static class Factions
 
             if (level > 0)
             {
-                foreach (NpcShipArchetype? archetype in archetypes)
+                foreach (NpcShipArchetype archetype in archetypes)
                 {
-                    if (nearest == null || global::System.Math.Abs(level - archetype!.GetLevel()) < global::System.Math.Abs(level - nearest.GetLevel()))
+                    if (nearest == null || global::System.Math.Abs(level - archetype.GetLevel()) < global::System.Math.Abs(level - nearest.GetLevel()))
                     {
                         nearest = archetype;
                     }
                 }
-                archetypes.RemoveAll(candidate => candidate!.GetLevel() < level - 1 || candidate.GetLevel() > level + 1);
+                archetypes.RemoveAll(candidate => candidate.GetLevel() < level - 1 || candidate.GetLevel() > level + 1);
             }
 
             if (archetypes.Count == 0 && nearest != null)

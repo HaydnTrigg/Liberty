@@ -1,3 +1,4 @@
+using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
@@ -51,35 +52,41 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	int ISerialNumbered.SerialNumber => SerialNumber;
 
 	public string NoCollisionGroupIdentifier = "";
-	public Material DefaultMaterial;
-	public OctreeElement OctreeEntry;
+	private Material? _defaultMaterial;
+
+	public Material DefaultMaterial
+	{
+		get => _defaultMaterial ?? throw new InvalidOperationException("The object has no material.");
+		set => _defaultMaterial = value;
+	}
+	public OctreeElement? OctreeEntry;
 	public float ExtraRadius;
 
 	public Core PhysicalCore;
 	public Core FrictionCore;
 	public Core OriginalCore;
 
-	public RealSynapse GetFirstExactSynapse() { return _exactSynapses; }
-	public FrictionSynapse GetFirstFrictionSynapse() { return _frictionSynapses; }
+	public RealSynapse? GetFirstExactSynapse() { return _exactSynapses; }
+	public FrictionSynapse? GetFirstFrictionSynapse() { return _frictionSynapses; }
 	public HullManager GetHullManager() { return (HullManager)_hullManager; }
 
 	public SurfaceManager GetSurfaceManager() { return _surfaceManager; }
-	public OctreeElement GetOctreeElement() { return OctreeEntry; }
+	public OctreeElement RequiredOctreeEntry => OctreeEntry ?? throw new InvalidOperationException("The object is not in collision detection.");
 
 	public void SetMovementState(MovementType movementState) { Flags.ObjectMovementState = movementState; }
 	public float GetExtraRadius() { return ExtraRadius; }
 
-	public object? ClientData;
+	public World.IPhysicsObjectUser? ClientData;
 
 	public Core GetCore() { return PhysicalCore; }
-	public MovementType GetMovementState() { return (MovementType)Flags.ObjectMovementState; }
+	public MovementType GetMovementState() { return Flags.ObjectMovementState; }
 
 	public bool IsCollisionDetectionEnabled()
 	{
 		return Flags.CollisionDetectionEnabled;
 	}
 
-	public PhantomController GetControllerPhantom() { return _controllerPhantom; }
+	public PhantomController? GetControllerPhantom() { return _controllerPhantom; }
 
 	public void ChangeMass(float newMass)
 	{
@@ -148,7 +155,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	internal void UpdateExactMinDistanceEventsOfObject()
 	{
-		RealSynapse synapse, nextSynapse;
+		RealSynapse? synapse, nextSynapse;
 		for (synapse = this.GetFirstExactSynapse(); synapse != null; synapse = nextSynapse)
 		{
 			nextSynapse = synapse.GetNext();
@@ -239,7 +246,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 			this.SetMovementState(MovementType.NotSimulated);
 		}
 
-		this.DefaultMaterial = realObjectTemplate.DefaultMaterial;
+		_defaultMaterial = realObjectTemplate.DefaultMaterial;
 
 		this.ClientData = realObjectTemplate.ClientData;
 	}
@@ -251,8 +258,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		ClearInternalReferences();
 
 		{
-			ObjectEvent eventDeleted = new ObjectEvent();
-			eventDeleted.RealObject = this;
+			ObjectEvent eventDeleted = new ObjectEvent { RealObject = this };
 			Environment.FireEventObjectDeleted(eventDeleted);
 		}
 
@@ -280,13 +286,13 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	public void DeleteSilently()
 	{
-		RealObject deletedObject = this;
+		RealObject? deletedObject = this;
 		deletedObject.Delete(); deletedObject = null;
 	}
 
 	internal void RecalculateInvalidMinDistancesOfObject()
 	{
-		RealSynapse synapse, nextSynapse;
+		RealSynapse? synapse, nextSynapse;
 
 		for (synapse = _invalidSynapses; synapse != null; synapse = nextSynapse)
 		{
@@ -313,7 +319,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	internal void RecalculateExactMinDistancesOfObject()
 	{
-		RealSynapse synapse, nextSynapse;
+		RealSynapse? synapse, nextSynapse;
 		MinDistanceManager minDistanceManager = Environment.GetMinDistanceManager();
 
 		for (synapse = _exactSynapses; synapse != null; synapse = nextSynapse)
@@ -326,7 +332,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	internal void GetAllNearMinDistances()
 	{
-		MovementType savedMovementState = (MovementType)PhysicalCore.MovementState;
+		MovementType savedMovementState = PhysicalCore.MovementState;
 
 		PhysicalCore.MovementState = MovementType.GetMinDistances;
 		PhysicalCore.Environment.GetMinDistanceManager().RecheckOctreeElement(this);
@@ -344,11 +350,11 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 
 	internal void UnlinkContactPoints(bool silent)
 	{
-		FrictionSynapse frictionSynapse;
+		FrictionSynapse? frictionSynapse;
 		while ((frictionSynapse = this.GetFirstFrictionSynapse()) != null)
 		{
 			ContactPoint contactPoint = frictionSynapse.GetContactPoint();
-			FrictionSystem frictionSystem = contactPoint._frictionSystem;
+			FrictionSystem frictionSystem = contactPoint.FrictionSystem;
 			Core firstCore, secondCore;
 			firstCore = contactPoint.GetSynapse(0).OwnerObject.FrictionCore;
 			secondCore = contactPoint.GetSynapse(1).OwnerObject.FrictionCore;
@@ -360,7 +366,7 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 			frictionSystem.DeleteContactPoint(contactPoint);
 			if (frictionSystem._contactPointCount == 0)
 			{
-				frictionSystem.Delete(); frictionSystem = null;
+				frictionSystem.Delete();
 			}
 		}
 	}
@@ -369,10 +375,10 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 	{
 		UnlinkContactPoints(true);
 
-		RealSynapse synapse;
+		RealSynapse? synapse;
 		while ((synapse = this.GetFirstExactSynapse()) != null)
 		{
-			MinDistance minDistance = synapse.GetMinDistance();
+			MinDistance? minDistance = synapse.GetMinDistance();
 			minDistance.Delete(); minDistance = null;
 		}
 	}
@@ -561,10 +567,11 @@ internal class RealObject : RealObjectFast, ISerialNumbered
 		return ResultCode.Success;
 	}
 
-	public void ConvertToPhantom(PhantomTemplate phantomTemplate)
+	public PhantomController ConvertToPhantom(PhantomTemplate phantomTemplate)
 	{
 		_controllerPhantom?.Delete(); _controllerPhantom = null;
 		_controllerPhantom = new PhantomController(this, phantomTemplate);
+		return _controllerPhantom;
 	}
 
 	public void BeamObjectToNewPosition(in FloatQuaternion worldFromObjectRotation, in FloatPoint worldFromObjectPosition, bool optimizeForRepeatedCalls)

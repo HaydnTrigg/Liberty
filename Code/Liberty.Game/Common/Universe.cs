@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -7,59 +8,59 @@ public static class Universe
 {
     public abstract class Base
     {
-        public abstract uint GetId();
+        public abstract BaseId GetId();
 
         public abstract string? GetNickname();
 
-        public abstract uint GetName();
+        public abstract StringId GetName();
 
-        public abstract string? GetFile();
+        public abstract string GetFile();
 
-        public abstract uint GetSystem();
+        public abstract SystemId GetSystem();
 
-        public abstract string? GetBaseRunBy();
+        public abstract string GetBaseRunBy();
 
-        public abstract uint GetSmallShip1();
+        public abstract ArchetypeId GetSmallShip1();
 
-        public abstract uint GetSmallShip2();
+        public abstract ArchetypeId GetSmallShip2();
 
-        public abstract uint GetSmallShip3();
+        public abstract ArchetypeId GetSmallShip3();
 
-        public abstract uint GetMediumShip1();
+        public abstract ArchetypeId GetMediumShip1();
 
-        public abstract uint GetMediumShip2();
+        public abstract ArchetypeId GetMediumShip2();
 
-        public abstract uint GetMediumShip3();
+        public abstract ArchetypeId GetMediumShip3();
 
-        public abstract uint GetLargeShip1();
+        public abstract ArchetypeId GetLargeShip1();
 
-        public abstract uint GetLargeShip2();
+        public abstract ArchetypeId GetLargeShip2();
 
-        public abstract uint GetLargeShip3();
+        public abstract ArchetypeId GetLargeShip3();
 
-        public abstract uint GetTerrainTiny();
+        public abstract ArchetypeId GetTerrainTiny();
 
-        public abstract uint GetTerrainSmall();
+        public abstract ArchetypeId GetTerrainSmall();
 
-        public abstract uint GetTerrainMedium();
+        public abstract ArchetypeId GetTerrainMedium();
 
-        public abstract uint GetTerrainLarge();
+        public abstract ArchetypeId GetTerrainLarge();
 
-        public abstract uint GetTerrainDynamic1();
+        public abstract ArchetypeId GetTerrainDynamic1();
 
-        public abstract uint GetTerrainDynamic2();
+        public abstract ArchetypeId GetTerrainDynamic2();
 
         public abstract bool IsAutosaveForbidden();
 
-        public abstract void SetSystem(uint system);
+        public abstract void SetSystem(SystemId system);
 
-        public abstract uint GetSpaceObject();
+        public abstract ObjectId GetSpaceObject();
 
-        public abstract VisitFlags GetVisit();
+        public abstract VisitState GetVisit();
 
-        public abstract void SetSpaceObject(uint @object);
+        public abstract void SetSpaceObject(ObjectId @object);
 
-        public abstract void SetVisit(VisitFlags visit);
+        public abstract void SetVisit(VisitState visit);
     }
 
     public abstract class StarSystem
@@ -67,27 +68,27 @@ public static class Universe
         public class ZoneEntry
         {
             public IniFileReader.State State = new();
-            public Universe.Zone? Zone;
+            public required Universe.Zone Zone;
         }
 
         public class SystemObject
         {
             public string Nickname = "";
             public Vector Position;
-            public uint ArchetypeId;
-            public uint IdsName;
-            public uint IdsInfo;
+            public ArchetypeId ArchetypeId;
+            public StringId IdsName;
+            public StringId IdsInfo;
             public string Reputation = "";
-            public uint DockWith;
-            public uint GotoSystem;
+            public BaseId DockWith;
+            public SystemId GotoSystem;
 
-            public uint BaseId;
+            public BaseId BaseId;
 
             public string NextRing = "";
 
             public string PreviousRing = "";
 
-            public VisitFlags Visit;
+            public VisitState Visit;
 
             public void CopyFrom(SystemObject other)
             {
@@ -109,32 +110,32 @@ public static class Universe
             {
                 Nickname = "";
                 Position = default;
-                ArchetypeId = 0;
-                IdsName = 0;
-                IdsInfo = 0;
+                ArchetypeId = ArchetypeId.None;
+                IdsName = StringId.None;
+                IdsInfo = StringId.None;
                 Reputation = "";
-                DockWith = 0;
-                GotoSystem = 0;
-                BaseId = 0;
+                DockWith = BaseId.None;
+                GotoSystem = SystemId.None;
+                BaseId = BaseId.None;
                 NextRing = "";
                 PreviousRing = "";
-                Visit = 0;
+                Visit = default;
             }
         }
 
         public class Connection
         {
-            public uint DestinationSystem;
+            public SystemId DestinationSystem;
 
             public IdString GateNickname = new();
 
-            public uint Gate;
+            public ObjectId Gate;
 
             public Vector Position;
 
-            public VisitFlags Visit;
+            public VisitState Visit;
 
-            public int Type;
+            public GateKind Type;
 
             public void CopyFrom(Connection other)
             {
@@ -148,30 +149,30 @@ public static class Universe
 
             public void Zero()
             {
-                DestinationSystem = 0;
+                DestinationSystem = SystemId.None;
                 GateNickname = default;
-                Gate = 0;
+                Gate = ObjectId.None;
                 Position = default;
-                Visit = 0;
-                Type = 0;
+                Visit = default;
+                Type = GateKind.None;
             }
         }
 
-        public abstract uint GetId();
+        public abstract SystemId GetId();
 
         public abstract string GetMessageIdPrefix();
 
         public abstract string? GetNickname();
 
-        public abstract uint GetName();
+        public abstract StringId GetName();
 
-        public abstract uint GetIdsInfo();
+        public abstract StringId GetIdsInfo();
 
-        public abstract string? GetFile();
+        public abstract string GetFile();
 
-        public abstract List<Universe.StarSystem.ZoneEntry>? GetZones();
+        public abstract List<Universe.StarSystem.ZoneEntry> GetZones();
 
-        public abstract SpatialPartition? GetZoneTree();
+        public abstract SpatialPartition<Universe.Zone> GetZoneTree();
 
         public abstract ZoneProperties GetZoneProperties(Geometry.Sphere sphere);
 
@@ -191,7 +192,7 @@ public static class Universe
 
         public abstract ref readonly Vector GetPosition();
 
-        public abstract VisitFlags GetVisit();
+        public abstract VisitState GetVisit();
 
         public abstract float GetNavMapScale();
 
@@ -207,7 +208,7 @@ public static class Universe
     {
         public abstract uint GetId();
 
-        public abstract uint GetSystem();
+        public abstract SystemId GetSystem();
 
         public abstract ref readonly Transform GetTransform();
 
@@ -253,9 +254,9 @@ public static class Universe
 
         public abstract uint GetFactionCount();
 
-        public abstract bool GetFaction(int index, ref uint faction, ref float weight);
+        public abstract bool GetFaction(int index, ref ReputationGroupId faction, ref float weight);
 
-        public abstract WeightedVector<uint>? GetPopulation();
+        public abstract WeightedVector<ReputationGroupId>? GetPopulation();
 
         public abstract bool HasPathLabel();
 
@@ -265,15 +266,15 @@ public static class Universe
 
         public abstract CommonAsteroids.LootableZone? GetLootable();
 
-        public abstract VisitFlags GetVisit();
+        public abstract VisitState GetVisit();
 
-        public abstract uint GetName();
+        public abstract StringId GetName();
 
-        public abstract uint GetIdsInfo();
+        public abstract StringId GetIdsInfo();
 
         public abstract void SetLootable(CommonAsteroids.LootableZone? loot);
 
-        public abstract void SetVisit(VisitFlags visit);
+        public abstract void SetVisit(VisitState visit);
     }
 
     public static void Startup(string? fileName)
@@ -313,7 +314,7 @@ public static class Universe
         }
     }
 
-    public static void GetFilename(ref string path, string? fileName)
+    public static void GetFilename(ref string path, string fileName)
     {
         if (s_universeFileSystem != null)
         {
@@ -321,7 +322,7 @@ public static class Universe
         }
         else
         {
-            path = fileName!;
+            path = fileName;
         }
     }
 
@@ -330,12 +331,17 @@ public static class Universe
         return (uint)s_theUniverse.Systems.Count;
     }
 
-    public static Universe.StarSystem? GetSystem(uint id)
+    public static Universe.StarSystem? GetSystem(SystemId id)
     {
         return s_theUniverse.GetSystem(id);
     }
 
-    public static uint GetSystemId(string? nickname)
+    public static Universe.StarSystem RequireSystem(SystemId id)
+    {
+        return GetSystem(id) ?? throw new InvalidOperationException("The universe has no such star system.");
+    }
+
+    public static SystemId GetSystemId(string? nickname)
     {
         return s_theUniverse.GetSystemId(nickname);
     }
@@ -356,12 +362,12 @@ public static class Universe
         return (uint)s_theUniverse.Bases.Count;
     }
 
-    public static Universe.Base? GetBase(uint id)
+    public static Universe.Base? GetBase(BaseId id)
     {
         return s_theUniverse.GetBase(id);
     }
 
-    public static uint GetBaseId(string? nickname)
+    public static BaseId GetBaseId(string? nickname)
     {
         return s_theUniverse.GetBaseId(nickname);
     }

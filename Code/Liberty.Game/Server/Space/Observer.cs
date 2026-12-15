@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
 
@@ -6,17 +7,17 @@ public class Observer
 {
     public global::System.Collections.Generic.List<RemoteObject> Remotes = new();
 
-    public global::System.Collections.Generic.SortedSet<uint> Damaged = new();
+    public global::System.Collections.Generic.SortedSet<ObjectId> Damaged = new();
 
     public bool Leaving;
 
     public double Time;
 
-    public uint Client;
+    public ClientId Client;
 
     public Vector Position;
 
-    public Observer(uint client)
+    public Observer(ClientId client)
     {
         Leaving = false;
         Time = 0.0;
@@ -54,7 +55,7 @@ public class Observer
             }
         }
 
-        global::System.Func<bool> saturated = () => ServerModule.Current._client.GetLinkSaturation(Client) >= LinkSaturated;
+        global::System.Func<bool> saturated = () => ServerModule.Current.Client.GetLinkSaturation(Client) >= LinkSaturated;
         if (saturated())
         {
             return;
@@ -62,7 +63,7 @@ public class Observer
 
         foreach (var remote in uncreated)
         {
-            ServerObject? @object = remote.Object;
+            ServerObject @object = remote.Object;
             if (!InRange(@object))
             {
                 continue;
@@ -72,7 +73,7 @@ public class Observer
                 return;
             }
 
-            if (ObjectCast.To<Loot>(@object) is Loot loot)
+            if (@object.GetCommonObject() is Loot loot)
             {
                 CreateLootItem item = new CreateLootItem();
                 StarSystem.FillLootInfo(item, loot);
@@ -80,18 +81,18 @@ public class Observer
 
                 CreateLootPacket packet = new CreateLootPacket();
                 packet.OwnerId = loot.Owner;
-                packet.Kind = 5;
+                packet.Kind = LootKind.Existing;
                 packet.Items = [item];
                 packet.Count = 1;
-                ServerModule.Current._client.SendCreateLoot(Client, packet);
+                ServerModule.Current.Client.SendCreateLoot(Client, packet);
             }
-            else if (ObjectCast.To<Ship>(@object) is Ship commonShip)
+            else if (@object.GetCommonObject() is Ship commonShip)
             {
                 ShipCreateInfo creation = new ShipCreateInfo();
                 StarSystem.FillShipInfo(creation, commonShip);
                 creation.PlayerVibe = ServerModule.Current.Players[Client].GetReputation();
                 creation.Flagged = @object.HasFlag(Client);
-                ServerModule.Current._client.SendCreateShip(Client, creation);
+                ServerModule.Current.Client.SendCreateShip(Client, creation);
 
                 SpaceObject? target = commonShip.GetTarget();
                 if (target != null)
@@ -112,23 +113,23 @@ public class Observer
                     }
                 }
             }
-            else if (ObjectCast.To<CounterMeasure>(@object) is CounterMeasure counterMeasure)
+            else if (@object.GetCommonObject() is CounterMeasure counterMeasure)
             {
                 CreateMinePacket packet = new CreateMinePacket();
                 StarSystem.FillProjectileInfo(packet, counterMeasure);
-                ServerModule.Current._client.SendCreateCounterMeasure(Client, packet);
+                ServerModule.Current.Client.SendCreateCounterMeasure(Client, packet);
             }
-            else if (ObjectCast.To<Mine>(@object) is Mine mine)
+            else if (@object.GetCommonObject() is Mine mine)
             {
                 CreateMinePacket packet = new CreateMinePacket();
                 StarSystem.FillProjectileInfo(packet, mine);
-                ServerModule.Current._client.SendCreateMine(Client, packet);
+                ServerModule.Current.Client.SendCreateMine(Client, packet);
             }
-            else if (ObjectCast.To<Guided>(@object) is Guided guided)
+            else if (@object.GetCommonObject() is Guided guided)
             {
                 CreateGuidedPacket packet = new CreateGuidedPacket();
                 StarSystem.FillGuidedInfo(packet, guided);
-                ServerModule.Current._client.SendCreateGuided(Client, packet);
+                ServerModule.Current.Client.SendCreateGuided(Client, packet);
 
                 SpaceObject? target = guided.GetTarget();
                 if (target != null)
@@ -150,18 +151,18 @@ public class Observer
                 return;
             }
 
-            ServerObject? @object = remote.Object;
+            ServerObject @object = remote.Object;
             if (!InRange(@object))
             {
                 DestroyObjectPacket packet = new DestroyObjectPacket();
                 packet.Id = @object.GetId();
-                packet.Type = (uint)DestroyType.Vanish;
-                ServerModule.Current._client.SendDestroyObject(Client, packet);
+                packet.Type = DestroyType.Vanish;
+                ServerModule.Current.Client.SendDestroyObject(Client, packet);
                 remote.Created = false;
                 continue;
             }
 
-            if (@object.CommonSimpleObject().GetOwnerPlayer() != 0)
+            if (@object.CommonSimpleObject().GetOwnerPlayer() != ClientId.None)
             {
                 continue;
             }
@@ -186,7 +187,7 @@ public class Observer
                 return;
             }
 
-            ServerObject? @object = remote.Object;
+            ServerObject @object = remote.Object;
             ref readonly Vector objectPosition = ref @object.GetPosition();
             Quaternion orientation = new Quaternion(@object.GetOrientation());
 
@@ -195,20 +196,20 @@ public class Observer
             update.Direction = orientation;
             update.Position = objectPosition;
             update.Timestamp = (float)Time;
-            update.State = -1;
+            update.State = BehaviorType.None;
 
-            Ship? commonShip = ObjectCast.To<Ship>(@object);
+            Ship? commonShip = @object.GetCommonObject() as Ship;
             if (commonShip != null)
             {
                 update.Throttle = commonShip.Throttle;
-                update.State = (sbyte)@object.GetBehaviorId();
+                update.State = @object.GetBehaviorId();
             }
             else
             {
                 update.Throttle = 0.0f;
             }
 
-            ServerModule.Current._client.SendUpdateObject(Client, update);
+            ServerModule.Current.Client.SendUpdateObject(Client, update);
             remote.Simulation.RemoteUpdate(objectPosition, orientation, Time);
         }
 
@@ -239,7 +240,7 @@ public class Observer
             @object.LimitDamage(damage, 2.0f);
             if (damage.DamageEntries.Count != 0)
             {
-                ServerModule.Current._client.SendDamageObject(Client, @object.GetId(), damage);
+                ServerModule.Current.Client.SendDamageObject(Client, @object.GetId(), damage);
             }
             Damaged.Remove(@object.GetId());
         }
@@ -258,7 +259,7 @@ public class Observer
             {
                 if (remote.Created)
                 {
-                    ServerModule.Current._client.SendUpdateObject(Client, update);
+                    ServerModule.Current.Client.SendUpdateObject(Client, update);
                 }
                 remote.Simulation.RemoteUpdate(update.Position, update.Direction, update.Timestamp);
                 return;
@@ -266,7 +267,7 @@ public class Observer
         }
     }
 
-    public void CreateShip(ShipCreateInfo creation, ServerObject? @object)
+    public void CreateShip(ShipCreateInfo creation, ServerObject @object)
     {
         if (@object.CommonSimpleObject().GetOwnerPlayer() == Client || Leaving)
         {
@@ -283,7 +284,7 @@ public class Observer
         if (GameMode.IsSinglePlayer())
         {
             creation.PlayerVibe = ServerModule.Current.Players[Client].GetReputation();
-            ServerModule.Current._client.SendCreateShip(Client, creation);
+            ServerModule.Current.Client.SendCreateShip(Client, creation);
         }
     }
 
@@ -291,11 +292,11 @@ public class Observer
     {
         if (!Leaving && (InRange(@object) || creation.Dynamic))
         {
-            ServerModule.Current._client.SendCreateSolar(Client, creation);
+            ServerModule.Current.Client.SendCreateSolar(Client, creation);
         }
     }
 
-    public void SendEquipment(ServerObject? @object)
+    public void SendEquipment(ServerObject @object)
     {
         foreach (var remote in Remotes)
         {
@@ -307,15 +308,15 @@ public class Observer
             if (remote.Created)
             {
                 EquipmentItemVector equipment = new EquipmentItemVector();
-                Ship? ship = ObjectCast.To<Ship>(@object.GetCommonObject());
+                Ship ship = (Ship)@object.CommonSimpleObject();
                 ship.GetEquipmentItems(equipment);
-                ServerModule.Current._client.SendRemoteObjectCargoUpdate(Client, ship.GetId(), equipment);
+                ServerModule.Current.Client.SendRemoteObjectCargoUpdate(Client, ship.GetId(), equipment);
             }
             return;
         }
     }
 
-    public void DestroyObject(ServerObject? @object, uint type)
+    public void DestroyObject(ServerObject @object, DestroyType type)
     {
         DestroyObjectPacket packet = new DestroyObjectPacket();
         packet.Id = @object.GetId();
@@ -327,20 +328,20 @@ public class Observer
             {
                 if (Remotes[index].Created)
                 {
-                    ServerModule.Current._client.SendDestroyObject(Client, packet);
+                    ServerModule.Current.Client.SendDestroyObject(Client, packet);
                 }
                 Remotes.RemoveAt(index);
                 return;
             }
         }
 
-        if (@object.CommonSimpleObject().GetOwnerPlayer() == Client || (@object.GetObjectType() & ObjectType.Solars) != 0)
+        if (@object.CommonSimpleObject().GetOwnerPlayer() == Client || @object.GetObjectType().IsSolar)
         {
-            ServerModule.Current._client.SendDestroyObject(Client, packet);
+            ServerModule.Current.Client.SendDestroyObject(Client, packet);
         }
     }
 
-    public void DamageObject(uint id, DamageList damage, DamageList state)
+    public void DamageObject(ObjectId id, DamageList damage, DamageList state)
     {
         ServerObject? @object = ServerSpace.FindGameObject(id);
         if (@object == null)
@@ -348,16 +349,16 @@ public class Observer
             return;
         }
 
-        Solar? solar = ObjectCast.To<Solar>(@object.GetCommonObject());
+        Solar? solar = @object.GetCommonObject() as Solar;
         if (Knows(@object) || (solar != null && solar.IsLaneRing()))
         {
-            ServerModule.Current._client.SendDamageObject(Client, id, damage);
+            ServerModule.Current.Client.SendDamageObject(Client, id, damage);
         }
         else if (!GameMode.IsSinglePlayer() && solar != null)
         {
             if (state.DamageEntries.Count != 0)
             {
-                ServerModule.Current._client.SendDamageObject(Client, id, state);
+                ServerModule.Current.Client.SendDamageObject(Client, id, state);
             }
             else
             {
@@ -366,16 +367,16 @@ public class Observer
         }
     }
 
-    public void SendComm(uint sender, uint receiver, uint voice, Costume costume, uint name, global::System.ReadOnlySpan<uint> lines, int lineCount, uint type, float radioSilence)
+    public void SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence)
     {
         if (Knows(sender) && Knows(receiver))
         {
-            ServerModule.Current._client.SendComm(Client, sender, receiver, voice, costume, name, lines, lineCount, type,
+            ServerModule.Current.Client.SendComm(Client, sender, receiver, voice, costume, name, lines, lineCount, type,
                 radioSilence, receiver == ServerModule.Current.Players[Client].Ship);
         }
     }
 
-    public void CreateCountermeasure(CreateMinePacket packet, ServerObject? @object)
+    public void CreateCountermeasure(CreateMinePacket packet, ServerObject @object)
     {
         if (Leaving)
         {
@@ -388,15 +389,15 @@ public class Observer
             return;
         }
 
-        RemoteObject? remote = AddObject(@object);
+        RemoteObject remote = AddObject(@object);
         if (GameMode.IsSinglePlayer() || InRange(@object))
         {
             remote.Created = true;
-            ServerModule.Current._client.SendCreateCounterMeasure(Client, packet);
+            ServerModule.Current.Client.SendCreateCounterMeasure(Client, packet);
         }
     }
 
-    public void CreateLoot(CreateLootPacket packet, List<ServerObject?> objects)
+    public void CreateLoot(CreateLootPacket packet, List<ServerObject> objects)
     {
         if (Leaving)
         {
@@ -416,26 +417,26 @@ public class Observer
 
         if (GameMode.IsSinglePlayer())
         {
-            ServerModule.Current._client.SendCreateLoot(Client, packet);
+            ServerModule.Current.Client.SendCreateLoot(Client, packet);
         }
     }
 
-    public void CreateGuided(CreateGuidedPacket packet, List<ServerObject?> objects)
+    public void CreateGuided(CreateGuidedPacket packet, List<ServerObject> objects)
     {
         if (Leaving || objects.Count == 0)
         {
             return;
         }
 
-        RemoteObject? remote = AddObject(objects[0]);
+        RemoteObject remote = AddObject(objects[0]);
         if (GameMode.IsSinglePlayer() || InRange(objects[0]))
         {
             remote.Created = true;
-            ServerModule.Current._client.SendCreateGuided(Client, packet);
+            ServerModule.Current.Client.SendCreateGuided(Client, packet);
         }
     }
 
-    public void CreateMine(CreateMinePacket packet, ServerObject? @object)
+    public void CreateMine(CreateMinePacket packet, ServerObject @object)
     {
         if (Leaving)
         {
@@ -448,11 +449,11 @@ public class Observer
             return;
         }
 
-        RemoteObject? remote = AddObject(@object);
+        RemoteObject remote = AddObject(@object);
         if (GameMode.IsSinglePlayer() || InRange(@object))
         {
             remote.Created = true;
-            ServerModule.Current._client.SendCreateMine(Client, packet);
+            ServerModule.Current.Client.SendCreateMine(Client, packet);
         }
     }
 
@@ -460,11 +461,11 @@ public class Observer
     {
         if (Knows(explosion.AsteroidId))
         {
-            ServerModule.Current._client.SendExplodeAsteroidMine(Client, explosion);
+            ServerModule.Current.Client.SendExplodeAsteroidMine(Client, explosion);
         }
     }
 
-    public void SwitchOut(uint @object, uint gate)
+    public void SwitchOut(ObjectId @object, ObjectId gate)
     {
         bool created = false;
         for (int index = 0; index < Remotes.Count; index++)
@@ -489,11 +490,11 @@ public class Observer
             SystemSwitchOutPacket packet = new SystemSwitchOutPacket();
             packet.Ship = @object;
             packet.Gate = gate;
-            ServerModule.Current._client.SendSystemSwitchOut(Client, packet);
+            ServerModule.Current.Client.SendSystemSwitchOut(Client, packet);
         }
     }
 
-    public void Land(uint ship, uint host, uint target)
+    public void Land(ObjectId ship, ObjectId host, BaseId target)
     {
         bool created = false;
         for (int index = 0; index < Remotes.Count; index++)
@@ -518,28 +519,27 @@ public class Observer
             {
                 ServerModule.Current.Players[Client].Save();
             }
-            ServerModule.Current._client.SendLand(Client, packet);
+            ServerModule.Current.Client.SendLand(Client, packet);
         }
     }
 
-    public void ShipGroupChanged(uint ship)
+    public void ShipGroupChanged(ObjectId ship)
     {
         ServerObject? @object = ServerSpace.FindGameObject(ship);
         if (@object != null && Knows(@object))
         {
-            Ship? commonShip = ObjectCast.To<Ship>(@object.GetCommonObject());
+            Ship? commonShip = @object.GetCommonObject() as Ship;
             if (commonShip != null)
             {
-                ServerModule.Current._client.SendShipGroup(Client, ship, commonShip.PlayerGroupId);
+                ServerModule.Current.Client.SendShipGroup(Client, ship, commonShip.PlayerGroupId);
             }
         }
     }
 
-    public RemoteObject? AddObject(ServerObject? @object)
+    public RemoteObject AddObject(ServerObject @object)
     {
-        RemoteObject remote = new RemoteObject();
+        RemoteObject remote = new RemoteObject { Object = @object };
         Remotes.Add(remote);
-        remote.Object = @object;
         remote.Created = GameMode.IsSinglePlayer();
 
         if (!GameMode.IsSinglePlayer())
@@ -557,14 +557,14 @@ public class Observer
             return true;
         }
 
-        uint owner = @object.CommonSimpleObject().GetOwnerPlayer();
+        ClientId owner = @object.CommonSimpleObject().GetOwnerPlayer();
         if (owner == Client)
         {
             return true;
         }
 
         float distanceSquared = (@object.GetPosition() - Position).MagnitudeSquared();
-        if (owner != 0)
+        if (owner != ClientId.None)
         {
             PlayerGroup? group = ServerModule.Current.Players[Client].Group;
             if (group != null && group == ServerModule.Current.Players[owner].Group && distanceSquared <= GroupRangeSquared)
@@ -576,7 +576,7 @@ public class Observer
         return distanceSquared <= RangeSquared;
     }
 
-    public bool Knows(uint id)
+    public bool Knows(ObjectId id)
     {
         if (GameMode.IsSinglePlayer())
         {
@@ -607,7 +607,7 @@ public class Observer
         return InRange(@object);
     }
 
-    public void GetKnownPlayers(SortedSet<uint> players)
+    public void GetKnownPlayers(SortedSet<ClientId> players)
     {
         foreach (var remote in Remotes)
         {
@@ -616,8 +616,8 @@ public class Observer
                 continue;
             }
 
-            uint owner = remote.Object.CommonSimpleObject().GetOwnerPlayer();
-            if (owner != 0 && remote.Created)
+            ClientId owner = remote.Object.CommonSimpleObject().GetOwnerPlayer();
+            if (owner != ClientId.None && remote.Created)
             {
                 players.Add(owner);
             }
@@ -632,23 +632,23 @@ public class Observer
 
     internal const float GroupRangeSquared = 100000000.0f;
 
-    internal static void SendTarget(uint client, uint @object, ushort slot, SimpleObject? target, ushort subObject)
+    internal static void SendTarget(ClientId client, ObjectId @object, ushort slot, SimpleObject target, ushort subObject)
     {
         SetTargetRequest set = new SetTargetRequest();
         set.Ship = @object;
         set.Slot = slot;
         set.Target = target.GetId();
         set.SubObjectId = subObject;
-        ServerModule.Current._client.SendSetTarget(client, set);
+        ServerModule.Current.Client.SendSetTarget(client, set);
     }
 
-    internal static void SendTarget(uint client, uint @object, SpaceObject? target, ushort subObject)
+    internal static void SendTarget(ClientId client, ObjectId @object, SpaceObject target, ushort subObject)
     {
         SetTargetRequest set = new SetTargetRequest();
         set.Ship = @object;
         set.Slot = SubObjectIds.None;
         set.Target = target.GetId();
         set.SubObjectId = subObject;
-        ServerModule.Current._client.SendSetTarget(client, set);
+        ServerModule.Current.Client.SendSetTarget(client, set);
     }
 }

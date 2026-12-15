@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
@@ -7,7 +8,7 @@ public static class QuadCache
 {
     public class BatchList
     {
-        public QuadCache.Batch? GetBatch(QuadImage image, int blend, bool search)
+        public QuadCache.Batch GetBatch(QuadImage image, QuadBlend blend, bool search)
         {
             Image.CopyFrom(image);
             if (Current != null && (Current.Texture != Image.Texture || Current.Blend != blend))
@@ -59,6 +60,7 @@ public static class QuadCache
         public List<QuadCache.Batch> Spare = [];
         public List<QuadCache.Batch> Active = [];
         public QuadCache.Batch? Current;
+        public QuadCache.Batch RequiredCurrent => Current ?? throw new InvalidOperationException("No batch is current in the quad group.");
         public QuadImage Image = new();
     }
 
@@ -78,12 +80,12 @@ public static class QuadCache
         s_currentList = null;
     }
 
-    public static QuadCache.Batch? GetBatch(QuadImage image, int blend, bool search)
+    public static QuadCache.Batch GetBatch(QuadImage image, QuadBlend blend, bool search)
     {
         return GetList().GetBatch(image, blend, search);
     }
 
-    public static void AddBillboard(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector position, uint color, float size, float angle)
+    public static void AddBillboard(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector position, uint color, float size, float angle)
     {
         float screenX = 0.0f, screenY = 0.0f, halfWidth = 0.0f, halfHeight = 0.0f, rhw = 0.0f;
         if (!Project(camera, position, size, ref screenX, ref screenY, ref halfWidth, ref halfHeight, ref rhw))
@@ -91,7 +93,7 @@ public static class QuadCache
             return;
         }
 
-        QuadCache.BatchList? list = GetList();
+        QuadCache.BatchList list = GetList();
         global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
         float depth = 1.0f - camera.ZNear * rhw;
 
@@ -104,13 +106,13 @@ public static class QuadCache
             rect.Y0 = (float)(screenY - halfHeight + 0.5);
             rect.Y1 = (float)(screenY + halfHeight + 0.5);
 
-            if (Clip(ref rect.X0, ref rect.X1, ref uv.X0, ref uv.X1, (float)pane.Left, (float)pane.Right, halfWidth + halfWidth) == 0 ||
-                Clip(ref rect.Y0, ref rect.Y1, ref uv.Y0, ref uv.Y1, (float)pane.Top, (float)pane.Bottom, halfHeight + halfHeight) == 0)
+            if (!Clip(ref rect.X0, ref rect.X1, ref uv.X0, ref uv.X1, (float)pane.Left, (float)pane.Right, halfWidth + halfWidth) ||
+                !Clip(ref rect.Y0, ref rect.Y1, ref uv.Y0, ref uv.Y1, (float)pane.Top, (float)pane.Bottom, halfHeight + halfHeight))
             {
                 return;
             }
 
-            Quad? quad = list.Current.AddQuad();
+            Quad quad = list.RequiredCurrent.AddQuad();
             quad.Rect = rect;
             quad.Z = depth;
             quad.Rhw = rhw;
@@ -146,7 +148,7 @@ public static class QuadCache
             }
 
             ref QuadRect uv = ref list.Image.Uv;
-            global::System.Span<QuadCache.Vertex> vertices = list.Current.AddVertices(4);
+            global::System.Span<QuadCache.Vertex> vertices = list.RequiredCurrent.AddVertices(4);
             vertices[0].Set(cornerX[0], cornerY[0], depth, rhw, color, uv.X0, uv.Y0);
             vertices[1].Set(cornerX[1], cornerY[1], depth, rhw, color, uv.X0, uv.Y1);
             vertices[2].Set(cornerX[2], cornerY[2], depth, rhw, color, uv.X1, uv.Y1);
@@ -154,8 +156,9 @@ public static class QuadCache
         }
     }
 
-    public static void AddFlare(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector position, global::System.ReadOnlySpan<float> firstColor, global::System.ReadOnlySpan<float> secondColor, float firstSize, float secondSize)
+    public static void AddFlare(global::Liberty.Engine.Cameras.IRenderCamera? view, in Vector position, global::System.ReadOnlySpan<float> firstColor, global::System.ReadOnlySpan<float> secondColor, float firstSize, float secondSize)
     {
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(view);
         Vector viewPoint = camera.InverseTransform.RotateTranslate(position);
         viewPoint.Z = (float)(viewPoint.Z - viewPoint.Z * 0.001);
         if (viewPoint.Z - camera.ZNear >= 0.0f)
@@ -183,7 +186,7 @@ public static class QuadCache
         float screenY = height * 0.5f + viewPoint.Y * pixelsPerUnitY * rhw + pane.Top;
         float depth = 1.0f - camera.ZNear * rhw;
 
-        QuadCache.BatchList? list = GetList();
+        QuadCache.BatchList list = GetList();
         if (firstHalfWidth > 1.0f)
         {
             AddFlareQuad(list, pane, firstColor, screenX, screenY, depth, rhw, firstHalfWidth, firstHalfHeight);
@@ -194,11 +197,11 @@ public static class QuadCache
         }
     }
 
-    public static void Flush(global::Liberty.Graphics.RenderPipeline? pipeline, QuadGroup group)
+    public static void Flush(global::Liberty.Graphics.RenderPipeline pipeline, QuadGroup group)
     {
-        using ScopedRenderState clipping = new(pipeline, global::Liberty.Graphics.RenderState.Clipping, 0u);
-        using ScopedRenderState ambient = new(pipeline, global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
-        using ScopedRenderState cullModeState = new(pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        using global::Liberty.Graphics.ScopedRenderState clipping = global::Liberty.Graphics.ScopedRenderState.SetClipping(pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState ambient = global::Liberty.Graphics.ScopedRenderState.SetAmbient(pipeline, 0xFFFFFFFF);
+        using global::Liberty.Graphics.ScopedRenderState cullModeState = global::Liberty.Graphics.ScopedRenderState.SetCullMode(pipeline, global::Liberty.Graphics.CullMode.None);
         Set2DStates(pipeline);
 
         if (group == CurrentGroupKey)
@@ -217,21 +220,19 @@ public static class QuadCache
         SetGroup(NoGroup);
     }
 
-    public static int Clip(ref float low, ref float high, ref float textureLow, ref float textureHigh, float min, float max, float size)
+    public static bool Clip(ref float low, ref float high, ref float textureLow, ref float textureHigh, float min, float max, float size)
     {
         if (high < min || low >= max)
         {
-            return 0;
+            return false;
         }
 
-        int result = 1;
         float range = textureHigh - textureLow;
         float overshoot = min - low;
         if (overshoot > 0.0f)
         {
             low = low + overshoot;
             textureLow = textureLow + range * (overshoot / size);
-            result = -1;
         }
 
         overshoot = max - high;
@@ -239,32 +240,31 @@ public static class QuadCache
         {
             high = high + overshoot;
             textureHigh = textureHigh + range * (overshoot / size);
-            result = -1;
         }
-        return result;
+        return true;
     }
 
-    public static void DrawImage(uint texture, uint color, global::Liberty.Client.Images.BigImageRectangle? rect, global::System.Span<global::Liberty.Client.Images.BigImageUv> tileUvs)
+    public static void DrawImage(uint texture, uint color, global::Liberty.Client.Images.BigImageRectangle rect, global::System.Span<global::Liberty.Client.Images.BigImageUv> tileUvs)
     {
-        global::Liberty.Graphics.RenderPipeline? pipeline = RenderHost.Pipeline;
+        global::Liberty.Graphics.RenderPipeline pipeline = RenderHost.Pipeline;
 
         OpenGl.PushProjection();
         OpenGl.OrthoScreen();
 
-        using ScopedRenderState clipping = new(pipeline, global::Liberty.Graphics.RenderState.Clipping, 0u);
-        using ScopedRenderState ambient = new(pipeline, global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFF);
-        using ScopedRenderState cullModeState = new(pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+        using global::Liberty.Graphics.ScopedRenderState clipping = global::Liberty.Graphics.ScopedRenderState.SetClipping(pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState ambient = global::Liberty.Graphics.ScopedRenderState.SetAmbient(pipeline, 0xFFFFFFFF);
+        using global::Liberty.Graphics.ScopedRenderState cullModeState = global::Liberty.Graphics.ScopedRenderState.SetCullMode(pipeline, global::Liberty.Graphics.CullMode.None);
         Set2DStates(pipeline);
 
-        uint magnificationFilter;
-        uint minificationFilter;
+        global::Liberty.Graphics.StateValue magnificationFilter;
+        global::Liberty.Graphics.StateValue minificationFilter;
         pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, out magnificationFilter);
         pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, out minificationFilter);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
+        pipeline.SetMagnificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
+        pipeline.SetMinificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
 
-        using ScopedRenderState depthFunctionState = new(pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState depthWriteState = new(pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+        using global::Liberty.Graphics.ScopedRenderState depthFunctionState = global::Liberty.Graphics.ScopedRenderState.SetZFunction(pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        using global::Liberty.Graphics.ScopedRenderState depthWriteState = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(pipeline, false);
 
         SetGroup(new QuadGroup("image"));
 
@@ -274,11 +274,11 @@ public static class QuadCache
         image.Uv.Y0 = tileUvs[3].V;
         image.Uv.Y1 = tileUvs[0].V;
         image.Uv.X1 = tileUvs[3].U;
-        QuadCache.Batch? batch = GetBatch(image, 2, false);
+        QuadCache.Batch batch = GetBatch(image, QuadBlend.Alpha, false);
 
         QuadRect screenRect = new QuadRect { X0 = rect.Left, Y0 = rect.Bottom, X1 = rect.Right, Y1 = rect.Top };
-        if (Clip(ref screenRect.X0, ref screenRect.X1, ref image.Uv.X0, ref image.Uv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), screenRect.X1 - screenRect.X0) != 0 &&
-            Clip(ref screenRect.Y0, ref screenRect.Y1, ref image.Uv.Y0, ref image.Uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), screenRect.Y1 - screenRect.Y0) != 0)
+        if (Clip(ref screenRect.X0, ref screenRect.X1, ref image.Uv.X0, ref image.Uv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), screenRect.X1 - screenRect.X0) &&
+            Clip(ref screenRect.Y0, ref screenRect.Y1, ref image.Uv.Y0, ref image.Uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), screenRect.Y1 - screenRect.Y0))
         {
             batch.AddQuad(screenRect, image.Uv, color);
             Flush(pipeline, CurrentGroupKey);
@@ -290,12 +290,12 @@ public static class QuadCache
         OpenGl.PopProjection();
     }
 
-    internal const global::Liberty.Graphics.VertexFormat VertexFormat = global::Liberty.Graphics.VertexFormat.XyzRhw | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Specular | global::Liberty.Graphics.VertexFormat.Texture1;
+    internal const global::Liberty.Platform.VertexFormat VertexFormat = global::Liberty.Platform.VertexFormat.XyzRhw | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Specular | global::Liberty.Platform.VertexFormat.Texture1;
     internal static Dictionary<QuadGroup, QuadCache.BatchList> s_lists = [];
     internal static QuadGroup s_currentGroup = QuadCache.NoGroup;
     internal static QuadCache.BatchList? s_currentList;
 
-    internal static QuadCache.BatchList? GetList()
+    internal static QuadCache.BatchList GetList()
     {
         if (s_currentList == null)
         {
@@ -303,13 +303,13 @@ public static class QuadCache
             {
                 s_currentList = new QuadCache.BatchList();
                 s_lists.Add(s_currentGroup, s_currentList);
-                s_currentList.GetBatch(QuadCache.DefaultImage, 0, true);
+                s_currentList.GetBatch(QuadCache.DefaultImage, QuadBlend.None, true);
             }
         }
         return s_currentList;
     }
 
-    internal static bool Project(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector position, float radius, ref float screenX, ref float screenY, ref float halfWidth, ref float halfHeight, ref float rhw)
+    internal static bool Project(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector position, float radius, ref float screenX, ref float screenY, ref float halfWidth, ref float halfHeight, ref float rhw)
     {
         Vector viewPoint = camera.InverseTransform.RotateTranslate(position);
         if (viewPoint.Z - camera.ZNear >= 0.0f)
@@ -339,7 +339,7 @@ public static class QuadCache
         return true;
     }
 
-    internal static void AddFlareQuad(QuadCache.BatchList? list, in global::Liberty.Engine.Cameras.ViewPane pane, global::System.ReadOnlySpan<float> color, float screenX, float screenY, float depth, float rhw, float halfWidth, float halfHeight)
+    internal static void AddFlareQuad(QuadCache.BatchList list, in global::Liberty.Engine.Cameras.ViewPane pane, global::System.ReadOnlySpan<float> color, float screenX, float screenY, float depth, float rhw, float halfWidth, float halfHeight)
     {
         uint red = (uint)FloatToInt(color[0] * 255.0f);
         uint green = (uint)FloatToInt(color[1] * 255.0f);
@@ -356,10 +356,10 @@ public static class QuadCache
         rect.Y1 = screenY + halfHeight;
         QuadRect uv = list.Image.Uv;
 
-        if (QuadCache.Clip(ref rect.X0, ref rect.X1, ref uv.X0, ref uv.X1, (float)pane.Left, (float)pane.Right, halfWidth + halfWidth) != 0 &&
-            QuadCache.Clip(ref rect.Y0, ref rect.Y1, ref uv.Y0, ref uv.Y1, (float)pane.Top, (float)pane.Bottom, halfHeight + halfHeight) != 0)
+        if (QuadCache.Clip(ref rect.X0, ref rect.X1, ref uv.X0, ref uv.X1, (float)pane.Left, (float)pane.Right, halfWidth + halfWidth) &&
+            QuadCache.Clip(ref rect.Y0, ref rect.Y1, ref uv.Y0, ref uv.Y1, (float)pane.Top, (float)pane.Bottom, halfHeight + halfHeight))
         {
-            Quad? quad = list.Current.AddQuad();
+            Quad quad = list.RequiredCurrent.AddQuad();
             quad.Rect = rect;
             quad.Z = depth;
             quad.Rhw = rhw;
@@ -368,42 +368,42 @@ public static class QuadCache
         }
     }
 
-    internal static void Set2DStates(global::Liberty.Graphics.RenderPipeline? pipeline)
+    internal static void Set2DStates(global::Liberty.Graphics.RenderPipeline pipeline)
     {
         RenderStateLists.Apply(pipeline, RenderStateLists.UnlitOpaque);
         RenderStateLists.Apply(pipeline, RenderStateLists.VertexColor);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+        pipeline.SetTextureCoordinateIndex(0, 0);
         RenderStateLists.ApplyToStage(pipeline, 0, RenderStateLists.ModulateStage);
         RenderStateLists.ApplyToStage(pipeline, 1, RenderStateLists.DisabledStage);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureTransformFlags, global::Liberty.Graphics.D3D8Values.TextureTransformDisable);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressClamp);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressClamp);
+        pipeline.SetTextureTransformFlags(0, global::Liberty.Graphics.TextureTransformFlags.Disable);
+        pipeline.SetTextureAddressU(0, global::Liberty.Graphics.TextureAddress.Clamp);
+        pipeline.SetTextureAddressV(0, global::Liberty.Graphics.TextureAddress.Clamp);
     }
 
-    internal static void Reset2DStates(global::Liberty.Graphics.RenderPipeline? pipeline)
+    internal static void Reset2DStates(global::Liberty.Graphics.RenderPipeline pipeline)
     {
         RenderStateLists.Apply(pipeline, RenderStateLists.NoVertexColor);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressU, global::Liberty.Graphics.D3D8Values.AddressWrap);
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.AddressV, global::Liberty.Graphics.D3D8Values.AddressWrap);
+        pipeline.SetTextureAddressU(0, global::Liberty.Graphics.TextureAddress.Wrap);
+        pipeline.SetTextureAddressV(0, global::Liberty.Graphics.TextureAddress.Wrap);
     }
 
     public class Batch
     {
-        public void Render(global::Liberty.Graphics.RenderPipeline? pipeline, global::Liberty.Graphics.RenderPipeline? vertexBuffers, global::Liberty.Graphics.RenderPipeline? indexBuffer, global::Liberty.Graphics.RenderPipeline? drawer)
+        public void Render(global::Liberty.Graphics.RenderPipeline pipeline, global::Liberty.Graphics.RenderPipeline vertexBuffers, global::Liberty.Graphics.RenderPipeline indexBuffer, global::Liberty.Graphics.RenderPipeline drawer)
         {
             pipeline.SetTexture(0, Texture);
             switch (Blend)
             {
-                case 1:
-                    pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendOne);
-                    pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendOne);
+                case QuadBlend.Additive:
+                    pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.One);
+                    pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.One);
                     break;
-                case 2:
-                    pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendSourceAlpha);
-                    pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+                case QuadBlend.Alpha:
+                    pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.SourceAlpha);
+                    pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
                     break;
             }
-            pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, Blend != 0 ? 1u : 0u);
+            pipeline.SetAlphaBlendEnable(Blend != QuadBlend.None);
 
             uint count = (uint)VertexCount();
             global::Liberty.Graphics.VertexAcquire vertexBuffer;
@@ -442,12 +442,12 @@ public static class QuadCache
                     indexBuffer.UnlockIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId);
                     if (indexBuffer.SelectIndexBuffer(global::Liberty.Graphics.RenderPipeline.SpecialId, vertexBuffer.Offset) >= global::Liberty.Graphics.GraphicsResult.Ok)
                     {
-                        drawer.DrawSelected(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, start, indexCount);
+                        drawer.DrawSelected(global::Liberty.Files.PrimitiveType.TriangleList, start, indexCount);
                     }
                 }
             }
 
-            pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
+            pipeline.SetAlphaBlendEnable(false);
         }
 
         public void Reset()
@@ -456,7 +456,7 @@ public static class QuadCache
             Vertices.Clear();
         }
 
-        public void Init(uint texture, int blend)
+        public void Init(uint texture, QuadBlend blend)
         {
             this.Texture = texture;
             this.Blend = blend;
@@ -468,7 +468,7 @@ public static class QuadCache
             return Vertices.Count + Quads.Count * 4;
         }
 
-        public Quad? AddQuad()
+        public Quad AddQuad()
         {
             Quad quad = new();
             Quads.Add(quad);
@@ -477,7 +477,7 @@ public static class QuadCache
 
         public void AddQuad(in QuadRect rect, in QuadRect uv, uint color)
         {
-            Quad? quad = AddQuad();
+            Quad quad = AddQuad();
             quad.Rect = rect;
             quad.Z = 1.0f;
             quad.Rhw = 1.0f;
@@ -497,7 +497,7 @@ public static class QuadCache
         public List<Quad> Quads = [];
         public List<QuadCache.Vertex> Vertices = [];
         public uint Texture = 0;
-        public int Blend = 0;
+        public QuadBlend Blend = QuadBlend.None;
     }
 
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]

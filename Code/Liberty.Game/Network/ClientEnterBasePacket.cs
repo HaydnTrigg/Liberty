@@ -4,6 +4,6 @@ public class ClientEnterBasePacket : ValuePacket
 {
     public ClientEnterBasePacket()
     {
-        SetType(ClientPacketType.EnterBase);
+        SetType(PacketType.EnterBase);
     }
 }

@@ -1,12 +1,16 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class LaunchBehavior : Behavior
 {
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
-    public int LaunchState;
+    private const int GiveUpPort = -2;
+
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
+    public LaunchStep LaunchState;
     public Watcher<SpaceObject> LaunchObject = new();
-    public uint SystemId;
+    public SystemId SystemId;
     public int Port;
     public bool Aligned;
     public float WaitTime;
@@ -29,40 +33,31 @@ public class LaunchBehavior : Behavior
         base.Destruct();
     }
 
-    public LaunchBehavior() : base()
+    public LaunchBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        LaunchState = 0;
+        LaunchState = LaunchStep.None;
         HalfThrottleOut = false;
         TurnAround = false;
         Port = 0;
         ElapsedTime = 0.0f;
         WaitTime = 3.5f;
         FirstLegSpeedLimit = 15.0f;
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Move.Initialize(Owner, Pilot, manager);
-            Move.SetEngineMode(0);
-            Face.Initialize(Owner, Pilot, manager);
-            MaxTime = Pilot.OwnShip.IsPlayer() ? 15.0f : 60.0f;
-        }
-        return initialized;
+        Move = new(owner, pilot, manager);
+        Move.SetEngineMode(MoveEngine.Main);
+        Face = new(owner, pilot, manager);
+        MaxTime = Pilot.OwnShip.IsPlayer() ? 15.0f : 60.0f;
     }
 
     public override void Activate()
     {
         base.Activate();
-        SystemId = Database.GetSystem().GetId();
+        SystemId = Manager.RequiredDatabase.RequiredSystem.GetId();
         Pilot.Weapons.EnableShield(false);
-        LaunchState = 1;
+        LaunchState = LaunchStep.Wait;
         Aligned = false;
         WaitTimer = 0.0f;
         ElapsedTime = 0.0f;
-        SetAvoidance(false, 3);
+        SetAvoidance(false);
     }
 
     public override void Deactivate()
@@ -71,54 +66,54 @@ public class LaunchBehavior : Behavior
         Face.Stop();
         base.Deactivate();
         Pilot.Weapons.EnableShield(true);
-        SetAvoidance(true, 3);
+        SetAvoidance(true);
         Finished = true;
         Directed = false;
-        Manager.SetBehaviorResult(8);
+        Manager.SetBehaviorResult(BehaviorType.Launch);
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        int status = Directed ? 0 : 2;
-        if (Result == 2 || Result == 3)
+        EvaluateResult status = Directed ? EvaluateResult.Required : EvaluateResult.Refused;
+        if (Result == BehaviorStatus.Finished || Result == BehaviorStatus.Failed)
         {
-            status = 2;
+            status = EvaluateResult.Refused;
         }
         return status;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null || LaunchObject.Get() == null)
+        if (LaunchObject.Get() is not { } launchObject)
         {
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
-        if (SystemId != Database.GetSystem().GetId())
+        if (SystemId != Manager.RequiredDatabase.RequiredSystem.GetId())
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
         if (ElapsedTime > MaxTime)
         {
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
 
         ElapsedTime += DeltaTime;
         switch (LaunchState)
         {
-            case 1:
+            case LaunchStep.Wait:
                 if (WaitTimer > WaitTime)
                 {
-                    LaunchState = 2;
+                    LaunchState = LaunchStep.ReadPath;
                 }
                 WaitTimer += DeltaTime;
                 break;
 
-            case 2:
+            case LaunchStep.ReadPath:
             {
                 Transform first = Transform.Identity, second = Transform.Identity, third = Transform.Identity;
                 TerminalType type = TerminalType.None;
                 float radius = 0.0f;
-                LaunchObject.Get().GetDockHardpoints(Port, ref type, ref first, ref second, ref third, ref radius);
+                launchObject.GetDockHardpoints(Port, ref type, ref first, ref second, ref third, ref radius);
                 Inner.Position = first.Translation;
                 Inner.Orientation = first.Orientation;
                 Middle.Position = second.Translation;
@@ -128,32 +123,32 @@ public class LaunchBehavior : Behavior
 
                 Vector mountPosition = default;
                 Matrix3 mountOrientation = new Matrix3();
-                if (Owner.GetHardpoint("hpmount", ref mountPosition, ref mountOrientation) == 0)
+                if (Owner.GetHardpoint("hpmount", ref mountPosition, ref mountOrientation) == ObjectResult.Ok)
                 {
                     MountOffset = Matrix3.TransposeMultiply(Pilot.OwnShip.GetOrientation(), mountPosition - Pilot.OwnShip.GetCenter());
                     Move.SetApproach(MountOffset);
                 }
-                LaunchState = 3;
+                LaunchState = LaunchStep.FollowPort;
                 if (!FollowPort())
                 {
-                    return Result = 3;
+                    return Result = BehaviorStatus.Failed;
                 }
                 break;
             }
 
-            case 3:
+            case LaunchStep.FollowPort:
                 if (!FollowPort())
                 {
-                    return Result = 3;
+                    return Result = BehaviorStatus.Failed;
                 }
                 break;
 
-            case 4:
+            case LaunchStep.FirstLeg:
                 if (Aligned)
                 {
                     Move.SetArriveDistance(25.0f);
-                    Move.SetEngineMode(0);
-                    LaunchState = 5;
+                    Move.SetEngineMode(MoveEngine.Main);
+                    LaunchState = LaunchStep.SecondLeg;
                 }
                 else
                 {
@@ -161,59 +156,59 @@ public class LaunchBehavior : Behavior
                     Face.Update(DeltaTime);
                     Move.SetTargetPosition(Middle.Position);
                     Move.SetArriveDistance(5.0f);
-                    Move.SetEngineMode(1);
+                    Move.SetEngineMode(MoveEngine.Nudge);
                     Move.SetSpeedLimit(FirstLegSpeedLimit);
-                    Move.SetArrivalStyle(2);
-                    if (Move.Update(DeltaTime) == 1)
+                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    if (Move.Update(DeltaTime) == IdeaStatus.Done)
                     {
                         Move.SetArriveDistance(15.0f);
-                        LaunchState = 5;
+                        LaunchState = LaunchStep.SecondLeg;
                     }
                 }
                 break;
 
-            case 5:
+            case LaunchStep.SecondLeg:
             {
                 Face.FaceOrientation(Outer.Orientation);
                 Face.Update(DeltaTime);
                 Move.SetTargetPosition(Outer.Position);
-                Move.SetArrivalStyle(2);
-                int result = Move.Update(DeltaTime);
+                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                IdeaStatus result = Move.Update(DeltaTime);
                 Vector secondLeg = Outer.Position - Middle.Position;
                 Vector pastOuter = Pilot.OwnShip.GetCenter() - Outer.Position;
-                if (result == 1 || Vector.Dot(pastOuter, secondLeg) > 0.0f)
+                if (result == IdeaStatus.Done || Vector.Dot(pastOuter, secondLeg) > 0.0f)
                 {
                     Move.Stop();
                     Pilot.Weapons.EnableShield(true);
                     if (HalfThrottleOut)
                     {
-                        Pilot.Thrust.SetThrottle(0.5f, ThrustManager.EngineThrottle);
+                        Pilot.Thrust.SetThrottle(0.5f, ThrottleType.Engine);
                     }
                     if (TurnAround)
                     {
                         Outer.Orientation.YRotateRight(MathConstants.Pi);
-                        LaunchState = 6;
+                        LaunchState = LaunchStep.TurnAround;
                         break;
                     }
                     Finished = true;
                     Directed = false;
-                    return Result = 2;
+                    return Result = BehaviorStatus.Finished;
                 }
                 break;
             }
 
-            case 6:
+            case LaunchStep.TurnAround:
                 Face.SetTolerance(MathConstants.Pi / 8.0f);
                 Face.FaceOrientation(Outer.Orientation);
-                if (Face.Update(DeltaTime) == 1)
+                if (Face.Update(DeltaTime) == IdeaStatus.Done)
                 {
                     Finished = true;
                     Directed = false;
-                    return Result = 2;
+                    return Result = BehaviorStatus.Finished;
                 }
                 break;
         }
-        return Result = 0;
+        return Result = BehaviorStatus.Committed;
     }
 
     private bool FollowPort()
@@ -221,13 +216,13 @@ public class LaunchBehavior : Behavior
         if (Port >= 0)
         {
             ReadDockPath();
-            LaunchState = 4;
+            LaunchState = LaunchStep.FirstLeg;
         }
         else if (Port == -1)
         {
-            LaunchState = 2;
+            LaunchState = LaunchStep.ReadPath;
         }
-        else if (Port == -2)
+        else if (Port == GiveUpPort)
         {
             Deactivate();
             return false;
@@ -235,7 +230,7 @@ public class LaunchBehavior : Behavior
         return true;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         ShipAi.LaunchDirective launch = (ShipAi.LaunchDirective)directive;
         LaunchObject.Set(Pilot.Surroundings.Find(launch.Target));
@@ -243,7 +238,7 @@ public class LaunchBehavior : Behavior
         if (LaunchObject.Get() != null)
         {
             Directed = true;
-            Result = 1;
+            Result = BehaviorStatus.Running;
             return true;
         }
         Directed = false;
@@ -252,7 +247,7 @@ public class LaunchBehavior : Behavior
 
     public void ReadDockPath()
     {
-        if (LaunchObject.Get() == null)
+        if (LaunchObject.Get() is not { } launchObject)
         {
             return;
         }
@@ -260,7 +255,7 @@ public class LaunchBehavior : Behavior
         TerminalType type = TerminalType.None;
         Transform first = Transform.Identity, second = Transform.Identity, third = Transform.Identity;
         float radius = 0.0f;
-        LaunchObject.Get().GetDockHardpoints(Port, ref type, ref first, ref second, ref third, ref radius);
+        launchObject.GetDockHardpoints(Port, ref type, ref first, ref second, ref third, ref radius);
         Inner.Position = first.Translation;
         Inner.Orientation = first.Orientation;
         Middle.Position = second.Translation;

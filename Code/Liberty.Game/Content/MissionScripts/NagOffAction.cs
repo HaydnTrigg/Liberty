@@ -4,7 +4,7 @@ public class NagOffAction : TriggerAction
 {
     public IdString Nag = new();
 
-    public NagOffAction(MissionBase? mission) : base(mission)
+    public NagOffAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -15,7 +15,7 @@ public class NagOffAction : TriggerAction
 
     public override void Execute()
     {
-        if (Mission!.Nags.Objects.TryGetValue(Nag.Id, out MissionNag? found))
+        if (Mission.Nags.Objects.TryGetValue(Nag.Id, out MissionNag? found))
         {
             found?.Delete();
             Mission.Nags.Objects.Remove(Nag.Id);

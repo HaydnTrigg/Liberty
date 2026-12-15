@@ -4,17 +4,17 @@ public class TradeLaneRing
 {
     public TradeLaneRing()
     {
-        Ring = 0;
+        Ring = ObjectId.None;
     }
 
-    public TradeLaneRing(uint id, in Vector position, in Transform orientation)
+    public TradeLaneRing(ObjectId id, in Vector position, in Transform orientation)
     {
         Ring = id;
         Position = position;
         Transform = orientation;
     }
 
-    public uint Ring;
+    public ObjectId Ring;
     public Vector Position;
     public Transform Transform = Transform.Identity;
 

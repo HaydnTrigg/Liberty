@@ -4,7 +4,7 @@ namespace Liberty.Client.Interface;
 
 public class TextWindow : Window3D
 {
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         WindowManager.SetParent(this, parent);
         WindowManager.Open(this);
@@ -42,6 +42,8 @@ public class TextWindow : Window3D
         return Height;
     }
 
+    internal const float PopupTextSize = 0.0011f;
+
     public TextBlock Text = new();
 
     public float Size;
@@ -56,7 +58,7 @@ public class TextWindow : Window3D
 
     public Rgba BackColor = new();
 
-    public int HorizontalAlign;
+    public TextAlignment HorizontalAlign;
 
     protected override void Destruct()
     {
@@ -74,7 +76,7 @@ public class TextWindow : Window3D
 
     public void Initialize()
     {
-        HorizontalAlign = 0;
+        HorizontalAlign = TextAlignment.Near;
         Size = DefaultTextSize;
         Color = InterfaceColors.LightBlue;
         BlinkColor = InterfaceColors.Yellow;
@@ -111,7 +113,7 @@ public class TextWindow : Window3D
         box.Width = extent.X;
         box.Height = extent.Y;
         box.HorizontalAlign = HorizontalAlign;
-        box.VerticalAlign = 0;
+        box.VerticalAlign = TextAlignment.Near;
         box.Draw(Text, 0.0f, 0.0f);
     }
 

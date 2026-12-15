@@ -35,7 +35,7 @@ public class TurretCamera : HudCamera
         ButtonHeldSeconds = 0.0f;
     }
 
-    public void Load(string? file)
+    public void Load(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -76,7 +76,7 @@ public class TurretCamera : HudCamera
         }
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
         ((Event.IHandler)this).Add(UserCommand.LookRotateCameraLeft);
         ((Event.IHandler)this).Add(UserCommand.LookRotateCameraRight);
@@ -115,15 +115,15 @@ public class TurretCamera : HudCamera
     public void ComputeView(ref Transform view, float deltaTime)
     {
         SpaceObject? ship = Target.Get();
-        if (TargetShip(ship) == null)
+        if (ship == null || TargetShip(ship) == null)
         {
             return;
         }
 
-        ref readonly Matrix3 frame = ref ship!.GetOrientation();
+        ref readonly Matrix3 frame = ref ship.GetOrientation();
         float yawStep = 0.0f;
         float pitchStep = 0.0f;
-        if ((Mouse.Buttons & 1) == 1 || Hud.IsHidden())
+        if (Mouse.LeftDown || Hud.IsHidden())
         {
             ButtonHeldSeconds += (float)FrameTiming.GetDelta();
             if (ButtonHeldSeconds >= 0.25f)
@@ -193,7 +193,7 @@ public class TurretCamera : HudCamera
         view = new Transform(orientation, place);
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable())
         {
@@ -204,7 +204,7 @@ public class TurretCamera : HudCamera
             return true;
         }
 
-        bool down = KeyMap.GetState()!.Down;
+        bool down = KeyMap.GetState().Down;
         switch (@event)
         {
             case UserCommand.LookRotateCameraLeft:
@@ -241,16 +241,16 @@ public class TurretCamera : HudCamera
         base.FilterKeyCommand();
     }
 
-    public override void Render(SceneParts parts)
+    public override void Render()
     {
         if (Target.Get() != null)
         {
-            RenderOwn(parts);
+            RenderOwn();
             if (ClientConfig.IsOptionOn(ConfigOption.Hud))
             {
-                OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
+                OpenGl.Clear(color: false, depth: true);
             }
-            base.Render(parts);
+            base.Render();
         }
     }
 }

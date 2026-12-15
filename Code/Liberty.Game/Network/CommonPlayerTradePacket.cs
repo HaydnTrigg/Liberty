@@ -1,23 +1,25 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class CommonPlayerTradePacket : Packet
 {
     public PlayerTradeEvent Event = 0;
-    public uint Reason = 0;
+    public TradeResult Reason = TradeResult.Stopped;
     public uint Target = 0;
     public uint Money = 0;
     public bool Accept = false;
-    public uint ArchetypeId = 0xFFFFFFFF;
+    public ArchetypeId ArchetypeId = new ArchetypeId(0xFFFFFFFF);
     public uint Count = 0;
     public float Status = 0.0f;
     public ushort Id = 0;
 
     public CommonPlayerTradePacket()
     {
-        SetType(CommonPacketType.PlayerTrade);
+        SetType(PacketType.PlayerTrade);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteByte((byte)Event))
@@ -45,7 +47,7 @@ public class CommonPlayerTradePacket : Packet
                 break;
 
             case PlayerTradeEvent.AddEquipment:
-                done = WriteUInt32(ArchetypeId) &&
+                done = WriteId(ArchetypeId) &&
                     WriteUInt32(Count) &&
                     WriteSingle(Status) &&
                     WriteUInt16(Id) &&
@@ -53,7 +55,7 @@ public class CommonPlayerTradePacket : Packet
                 break;
 
             case PlayerTradeEvent.RemoveEquipment:
-                done = WriteUInt32(ArchetypeId) &&
+                done = WriteId(ArchetypeId) &&
                     WriteUInt32(Count) &&
                     WriteUInt16(Id) &&
                     (!isServer || WriteUInt32(Target));
@@ -71,7 +73,7 @@ public class CommonPlayerTradePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte eventByte = 0;
@@ -92,7 +94,9 @@ public class CommonPlayerTradePacket : Packet
                 break;
 
             case PlayerTradeEvent.Terminate:
-                done = ReadSByte(ref Reason);
+                uint reason = 0;
+                done = ReadSByte(ref reason);
+                Reason = (TradeResult)reason;
                 break;
 
             case PlayerTradeEvent.SetMoney:
@@ -101,7 +105,7 @@ public class CommonPlayerTradePacket : Packet
                 break;
 
             case PlayerTradeEvent.AddEquipment:
-                done = ReadUInt32(ref ArchetypeId) &&
+                done = ReadId(ref ArchetypeId) &&
                     ReadUInt32(ref Count) &&
                     ReadSingle(ref Status) &&
                     ReadUInt16(ref Id) &&
@@ -109,7 +113,7 @@ public class CommonPlayerTradePacket : Packet
                 break;
 
             case PlayerTradeEvent.RemoveEquipment:
-                done = ReadUInt32(ref ArchetypeId) &&
+                done = ReadId(ref ArchetypeId) &&
                     ReadUInt32(ref Count) &&
                     ReadUInt16(ref Id) &&
                     (!isClient || ReadUInt32(ref Target));

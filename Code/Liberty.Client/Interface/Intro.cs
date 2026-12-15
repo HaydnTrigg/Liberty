@@ -1,12 +1,13 @@
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
 public static class Intro
 {
-    internal static void CloseChildren(Window3D? window)
+    internal static void CloseChildren(Window3D window)
     {
         Window3D? next;
         for (Window3D? child = window.Child; child != null; child = next)
@@ -116,7 +117,7 @@ public static class Intro
         bool result = false;
         using RegistryKeyStack keys = new();
         keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
-        if (keys.Open(ClientConfig.RegistryKey, RegistryKeyStack.KeyRead) != null && keys.Open(name, RegistryKeyStack.KeyRead) != null)
+        if (keys.Open(ClientConfig.RegistryKey) != null && keys.Open(name) != null)
         {
             result = state.Load(keys);
             keys.CloseTop();
@@ -125,13 +126,7 @@ public static class Intro
         return result;
     }
 
-    public const int PageButtonCancelled = 0xF003;
-
-    public const int PageButtonDelete = 0x3002;
-
-    public const int PageButtonLoad = 0x3003;
-
-    internal static void ReadInfocard(uint ids, RenderDisplayList list)
+    internal static void ReadInfocard(StringId ids, RenderDisplayList list)
     {
         if (RichText.ReadInfocard(ids, list))
         {
@@ -150,12 +145,12 @@ public static class Intro
         }
     }
 
-    internal static void SetOffset(WindowControl? control, in Vector offset)
+    internal static void SetOffset(WindowControl control, in Vector offset)
     {
         control.SetModelOffset(offset);
     }
 
-    internal static void SetTableCell(UIFastTable? table, uint row, uint column, RenderDisplayList? list, bool active, bool selected, uint sortColumn, bool ascending, TextRenderContext.Image? sortImage, TextRenderContext.Image? sortImageAscending)
+    internal static void SetTableCell(UIFastTable table, uint row, uint column, RenderDisplayList list, bool active, bool selected, uint sortColumn, bool ascending, TextRenderContext.Image? sortImage, TextRenderContext.Image? sortImageAscending)
     {
         RenderDisplayList? cell = null;
         if (!table.GetCell(row, column, ref cell))
@@ -169,12 +164,12 @@ public static class Intro
         {
             if (column == sortColumn)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.ColumnSorted)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.ColumnSorted)));
                 sorted = true;
             }
             else
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Column)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Column)));
             }
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
         }
@@ -182,15 +177,15 @@ public static class Intro
         {
             if (!active)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.RowInactive)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.RowInactive)));
             }
             else if (selected)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.RowSelected)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.RowSelected)));
             }
             else
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Row)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Row)));
             }
             cell.Nodes.Add(new RdlEntry(new JustifyNode(column == 0 ? TextJustify.Left : TextJustify.Center)));
         }
@@ -217,7 +212,7 @@ public static class Intro
         time += deltaTime * speed;
     }
 
-    internal static RenderDisplayList TextList(string? text)
+    internal static RenderDisplayList TextList(string text)
     {
         RenderDisplayList list = new();
         list.Nodes.Add(new RdlEntry(new TextNode(text, -1)));
@@ -248,55 +243,11 @@ public static class Intro
 
     internal static readonly CharacterId s_noCharacter = new();
 
-    internal static int s_returnMode;
+    internal static IntroReturnMode s_returnMode;
 
     internal static string s_screenLogo = "";
 
     internal static bool s_serverSelectOpen;
-
-    public const int StartingGame = 12;
-
-    public const int Account = 6;
-
-    public const int CharacterMade = 8;
-
-    public const int Characters = 9;
-
-    public const int Exit = 11;
-
-    public const int Game = 20;
-
-    public const int LoadGame = 3;
-
-    public const int Login = 2;
-
-    public const int Menu = 1;
-
-    public const int Multiplayer = 4;
-
-    public const int NewCharacter = 14;
-
-    public const int NewGame = 16;
-
-    public const int None = 0;
-
-    public const int Options = 10;
-
-    public const int Quit = 13;
-
-    public const int Return = 19;
-
-    public const int ReturnCharacters = 2;
-
-    public const int ReturnNone = 0;
-
-    public const int ReturnRespawn = 4;
-
-    public const int ReturnServerList = 3;
-
-    public const int Servers = 5;
-
-    public const int SingleCharacters = 18;
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -317,9 +268,9 @@ public static class Intro
         Chat.CreateMessageWindow();
     }
 
-    public static void ChooseMenuButton(int state)
+    public static void ChooseMenuButton(IntroState state)
     {
-        GetTypeSelect().HandleCommand(ControlNotification.TextMessageButtonClicked, null, state);
+        GetTypeSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)state);
     }
 
     public static void ChooseScene(int scene)
@@ -330,24 +281,24 @@ public static class Intro
     public static void ClearScreen(in Rgba color)
     {
         OpenGl.ClearColor(color.R / 255.0f, color.G / 255.0f, color.B / 255.0f, color.A / 255.0f);
-        OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+        OpenGl.Clear(color: true, depth: true);
     }
 
-    public static void ClickCharacterSelect(int button)
+    public static void ClickCharacterSelect(CharacterPageButton button)
     {
-        GetPageCharacterSelect().HandleCommand(ControlNotification.TextMessageButtonClicked, null, button);
+        GetPageCharacterSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)button);
     }
 
-    public static void ClickPilotSelect(int button)
+    public static void ClickPilotSelect(PilotPageButton button)
     {
-        GetPagePilotSelect().HandleCommand(ControlNotification.TextMessageButtonClicked, null, button);
+        GetPagePilotSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)button);
     }
 
     public static void ClosePage()
     {
         IntroFocus intro = GetIntroFocus();
         intro.CloseWindow();
-        intro.State = CharacterMade;
+        intro.State = IntroState.CharacterMade;
     }
 
     public static ImageBase? CreateImage()
@@ -355,17 +306,17 @@ public static class Intro
         return new Image();
     }
 
-    public static GameEnvironment? Get()
+    public static GameEnvironment Get()
     {
         return GetIntroFocus();
     }
 
-    public static bool GetMenuButtonCenter(int state, ref global::Liberty.Platform.Interop.Point center)
+    public static bool GetMenuButtonCenter(IntroState state, ref global::Liberty.Platform.Interop.Point center)
     {
         TypeSelect menu = GetTypeSelect();
         foreach (TextMessageButton button in menu.Buttons)
         {
-            if (button.Message == state)
+            if (button.Message == (int)state)
             {
                 ref readonly Vector corner = ref button.Transform.Translation;
                 return MouseRay.WorldToPixel(new Vector(corner.X + button.GetWidth() * 0.5f, corner.Y - button.GetHeight() * 0.5f, corner.Z),
@@ -384,7 +335,7 @@ public static class Intro
     {
         IntroFocus intro = GetIntroFocus();
         PagePilotSelect page = GetPagePilotSelect();
-        bool shown = intro.State == NewCharacter && intro.PreviousState == NewCharacter && intro.OpenPage == page &&
+        bool shown = intro.State == IntroState.NewCharacter && intro.PreviousState == IntroState.NewCharacter && intro.OpenPage == page &&
             !page.Closing && page.Time >= 2.0;
         return shown ? page : null;
     }
@@ -398,7 +349,7 @@ public static class Intro
     {
         IntroFocus intro = GetIntroFocus();
         PageCharacterSelect page = GetPageCharacterSelect();
-        return ClientMain.CurrentEnvironment == intro && intro.State == Characters && intro.PreviousState == Characters &&
+        return ClientMain.CurrentEnvironment == intro && intro.State == IntroState.Characters && intro.PreviousState == IntroState.Characters &&
             intro.OpenPage == page && !page.Closing && page.Time >= 2.0;
     }
 
@@ -406,13 +357,13 @@ public static class Intro
     {
         IntroFocus intro = GetIntroFocus();
         TypeSelect menu = GetTypeSelect();
-        return ClientMain.CurrentEnvironment == intro && intro.State == Menu && intro.PreviousState == Menu &&
-            menu.Selection == 0 && !menu.Closing && menu.Time > 1.0;
+        return ClientMain.CurrentEnvironment == intro && intro.State == IntroState.Menu && intro.PreviousState == IntroState.Menu &&
+            menu.Selection == IntroState.None && !menu.Closing && menu.Time > 1.0;
     }
 
     public static bool IsReturnPending()
     {
-        return s_returnMode != ReturnNone;
+        return s_returnMode != IntroReturnMode.None;
     }
 
     public static void LoadIni(string? file)
@@ -434,14 +385,14 @@ public static class Intro
         return page;
     }
 
-    public static void SetReturnMode(int mode)
+    public static void SetReturnMode(IntroReturnMode mode)
     {
         s_returnMode = mode;
     }
 
     public static void ShowCharacters()
     {
-        GetIntroFocus().State = Characters;
+        GetIntroFocus().State = IntroState.Characters;
     }
 
     public static void StartGame(in CharacterId id)
@@ -449,6 +400,6 @@ public static class Intro
         IntroFocus intro = GetIntroFocus();
         intro.Character = id;
         intro.CharacterSet = true;
-        intro.State = StartingGame;
+        intro.State = IntroState.StartingGame;
     }
 }

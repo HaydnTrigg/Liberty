@@ -1,34 +1,38 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ServerDestroyObjectPacket : Packet
 {
-    public uint Object = 0;
-    public byte DestroyType = 0;
+    public ObjectId Object = ObjectId.None;
+    public DestroyType DestroyType = DestroyType.Vanish;
 
     public ServerDestroyObjectPacket()
     {
-        SetType(ServerPacketType.DestroyObject);
+        SetType(PacketType.DestroyObject);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object) ||
-            !WriteByte(DestroyType))
+            !WriteId(Object) ||
+            !WriteByte((byte)DestroyType))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Object) ||
-            !ReadByte(ref DestroyType))
+        byte destroyType = 0;
+        if (!ReadId(ref Object) ||
+            !ReadByte(ref destroyType))
         {
             return Cursor.Error;
         }
+        DestroyType = (DestroyType)destroyType;
         return EndRead(ref read);
     }
 }

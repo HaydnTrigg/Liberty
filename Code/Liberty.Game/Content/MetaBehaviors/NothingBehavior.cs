@@ -9,7 +9,7 @@ public class NothingBehavior : RouteBehavior
         Apply();
     }
 
-    public NpcDirective? Directive;
+    public NpcDirective Directive;
 
     protected NothingBehavior(NothingBehavior other) : base(other)
     {
@@ -21,9 +21,9 @@ public class NothingBehavior : RouteBehavior
         return new NothingBehavior(this);
     }
 
-    public NothingBehavior(MetaBehaviorParameters? parameters) : base(parameters)
+    public NothingBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, 1);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, ShipAi.DirectivePriority.MayFight);
         delay.SetDelay(10000.0f);
         Directive = delay;
     }
@@ -35,8 +35,8 @@ public class NothingBehavior : RouteBehavior
 
     public override void Apply()
     {
-        Owner.CancelDirectives();
-        Owner.AddDirective(Directive);
-        Owner.RestartDirectives();
+        RequiredOwner.CancelDirectives();
+        RequiredOwner.AddDirective(Directive);
+        RequiredOwner.RestartDirectives();
     }
 }

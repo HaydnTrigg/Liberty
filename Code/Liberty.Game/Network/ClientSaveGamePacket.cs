@@ -7,7 +7,7 @@ public class ClientSaveGamePacket : Packet
 
     public ClientSaveGamePacket()
     {
-        SetType(ClientPacketType.SaveGame);
+        SetType(PacketType.SaveGame);
     }
 
     public void SetDescription(string? text)
@@ -18,7 +18,7 @@ public class ClientSaveGamePacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         string terminated = Description != null ? Description + '\0' : "";
         uint length = (uint)terminated.Length;
@@ -31,7 +31,7 @@ public class ClientSaveGamePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint length = 0;

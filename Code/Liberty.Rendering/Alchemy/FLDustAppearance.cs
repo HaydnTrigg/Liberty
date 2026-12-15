@@ -1,6 +1,7 @@
 using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 
@@ -28,9 +29,9 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
 
     internal FLDustAppearanceProperties DustProperties => (FLDustAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(Renderer.Textures);
 
-    internal override FxPool<DustParticle> Pool => _renderer.DustPool;
+    internal override FxPool<DustParticle> Pool => Renderer.DustPool;
 
     internal override int VertexCount => 4 * _particleCount;
 
@@ -39,10 +40,6 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
     internal override FxNodeProperties CreateProperties() => new FLDustAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FLDustAppearance());
-
-    internal override FxPooledAppearance<DustParticle> OwnerOf(DustParticle particle) => particle.Owner;
-
-    internal override void SetOwner(DustParticle particle) => particle.Owner = this;
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan)
     {
@@ -68,7 +65,7 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
         _frameSeconds = seconds;
         StartUpdate(seconds, _particles.Head != null);
         FLDustAppearanceProperties properties = DustProperties;
-        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) != 0, properties.CommonTextureFrame, _parameter, _age, seconds);
+        Texture.UpdateFrame(properties.TextureCrc, properties.UseCommonTextureFrame, properties.CommonTextureFrame, _parameter, _age, seconds);
         ApplyFields(_particles.Head);
         AdvanceParticles(seconds);
     }
@@ -103,7 +100,7 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
     {
         FLDustAppearanceProperties properties = DustProperties;
         TextureFrame frame = Texture.Frame;
-        FlipFrame(ref frame, properties.Flags);
+        FlipFrame(ref frame, properties);
         for (DustParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
             Vector position = _viewWorld.RotateTranslate(particle.Motion.Position);
@@ -149,15 +146,15 @@ internal sealed class FLDustAppearance : FxPooledAppearance<DustParticle>
         {
             return;
         }
-        IFxCamera camera = _renderer.Camera!;
+        IFxCamera camera = Renderer.Camera;
         Transform view = camera.InverseTransform;
         _viewWorld = view * _world;
         Vector position = camera.Position;
         Vector travel = view.Orientation * (position - _previousCamera);
         float travelLength = travel.Magnitude();
         float fade = TravelFade(travelLength);
-        FxDrawBatch batch = _renderer.DustBatch;
-        if (batch.Begin(D3D8Values.PrimitiveTriangleList, VertexCount, IndexCount))
+        FxDrawBatch batch = Renderer.DustBatch;
+        if (batch.Begin(PrimitiveType.TriangleList, VertexCount, IndexCount))
         {
             FillGeometry(batch, fade);
             if (batch.End() != 0)

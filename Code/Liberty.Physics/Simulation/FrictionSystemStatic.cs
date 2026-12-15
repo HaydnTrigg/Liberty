@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
@@ -6,13 +7,16 @@ namespace Liberty.Physics.Simulation;
 
 internal class FrictionSystemStatic : IIndependentController
 {
-	public FrictionSystem OwnerSystem;
+	public readonly FrictionSystem OwnerSystem;
+
+	public FrictionSystemStatic(FrictionSystem ownerSystem) { OwnerSystem = ownerSystem; }
 
 	public virtual ControllerPriority GetControllerPriority() { return ControllerPriority.StaticFriction; }
 
 	private void DoSimulationSingleFriction(SimulationEvent simulationEvent)
 	{
-		ContactPoint contactPoint = OwnerSystem.GetFirstContactPoint();
+		ContactPoint? contactPoint = OwnerSystem.GetFirstContactPoint();
+		Debug.Assert(contactPoint != null);
 
 		contactPoint.StaticFrictionSingle(simulationEvent, MinDistanceSettings.Instance.FrictionDistance, 1.0f);
 
@@ -36,16 +40,14 @@ internal class FrictionSystemStatic : IIndependentController
 
 		if (OwnerSystem._contactPointCount == 0)
 		{
-			FrictionSystem deletedSystem = OwnerSystem;
-			OwnerSystem = null;
-			deletedSystem.Delete();
+			OwnerSystem.Delete();
 			simulationEvent.SimulatedUnit.UnionFindNeeded = true;
 			return;
 		}
 		if (OwnerSystem.UnionFindNecessary)
 		{
 			OwnerSystem.UnionFindNecessary = false;
-			Core splitFather = OwnerSystem.UnionFindFrictionSystem();
+			Core? splitFather = OwnerSystem.UnionFindFrictionSystem();
 			if (splitFather != null)
 			{
 				OwnerSystem.SplitFrictionSystem(splitFather);

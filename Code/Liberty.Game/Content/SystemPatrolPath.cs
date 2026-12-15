@@ -11,13 +11,13 @@ public class SystemPatrolPath
     public List<Vector> Points = new();
     public SortedDictionary<uint, List<uint>> Zones = new();
     public bool Loop;
-    public PathUsage Usage;
+    public bool IsTradeRoute;
 
-    public SystemPatrolPath(List<SystemPathLabel> labels, int first, int last, SystemInfo? system)
+    public SystemPatrolPath(List<SystemPathLabel> labels, int first, int last, SystemInfo system)
     {
         Loop = false;
 
-        Usage = labels[first].Usage;
+        IsTradeRoute = labels[first].IsTradeRoute;
 
         int count = 0;
         for (int labelIndex = first; labelIndex != last; ++labelIndex)
@@ -25,7 +25,7 @@ public class SystemPatrolPath
             count += labels[labelIndex].Indices.Count;
         }
 
-        List<SystemPathLabel?> pathZones = new();
+        List<SystemPathLabel> pathZones = new();
         for (int pathIndex = 1; pathIndex <= count; pathIndex++)
         {
             int labelIndex = first;
@@ -39,7 +39,7 @@ public class SystemPatrolPath
                 continue;
             }
 
-            SystemZone? systemZone = system.FindZone(labels[labelIndex].Zone);
+            SystemZone systemZone = system.RequireZone(labels[labelIndex].Zone);
             systemZone.GetEnds(ref labels[labelIndex].AxisEnds.Start, ref labels[labelIndex].AxisEnds.End);
             pathZones.Add(labels[labelIndex]);
         }
@@ -51,8 +51,8 @@ public class SystemPatrolPath
 
         if (pathZones.Count > 1)
         {
-            SystemPathLabel firstZone = pathZones[0]!;
-            SystemPathLabel secondZone = pathZones[1]!;
+            SystemPathLabel firstZone = pathZones[0];
+            SystemPathLabel secondZone = pathZones[1];
             ref readonly Vector start = ref firstZone.AxisEnds.Start;
             ref readonly Vector end = ref firstZone.AxisEnds.End;
             Vector current = default;
@@ -74,7 +74,7 @@ public class SystemPatrolPath
 
             for (int zoneIndex = 1; zoneIndex < pathZones.Count; zoneIndex++)
             {
-                SystemPathLabel? zone = pathZones[zoneIndex];
+                SystemPathLabel zone = pathZones[zoneIndex];
                 Vector middle = default;
                 if ((current - zone.AxisEnds.Start).MagnitudeSquared() < (current - zone.AxisEnds.End).MagnitudeSquared())
                 {
@@ -105,14 +105,14 @@ public class SystemPatrolPath
         else
         {
             Loop = false;
-            SystemPathLabel? onlyZone = pathZones[0];
+            SystemPathLabel onlyZone = pathZones[0];
             Points.Add(onlyZone.AxisEnds.Start);
             Points.Add(onlyZone.AxisEnds.End);
         }
 
         for (int index = 0; index < pathZones.Count; index++)
         {
-            uint zone = pathZones[index]!.Zone;
+            uint zone = pathZones[index].Zone;
             if (!Zones.TryGetValue(zone, out List<uint>? segments))
             {
                 segments = new List<uint>();
@@ -122,7 +122,7 @@ public class SystemPatrolPath
         }
     }
 
-    public void AddObject(uint @object, in Vector position)
+    public void AddObject(ObjectId @object, in Vector position)
     {
         for (int pointIndex = 0; pointIndex < Points.Count; pointIndex++)
         {
@@ -143,7 +143,7 @@ public class SystemPatrolPath
         }
     }
 
-    public void Collect(VectorSet<PatrolPathObject> targets, int firstPoint, int lastPoint, ObjectType type)
+    public void Collect(VectorSet<PatrolPathObject> targets, int firstPoint, int lastPoint, ObjectTypeSet types)
     {
         targets.Clear();
 
@@ -158,12 +158,9 @@ public class SystemPatrolPath
 
         foreach (PatrolPathObject entry in Objects)
         {
-            ObjectType objectType = ObjectType.All;
-            if (type != 0)
-            {
-                SpaceObjects.GetType(entry.Object, ref objectType);
-            }
-            if ((objectType & type) == 0)
+            ObjectType objectType = ObjectType.None;
+            SpaceObjects.GetType(entry.Object, ref objectType);
+            if (!types.Contains(objectType))
             {
                 continue;
             }
@@ -180,7 +177,7 @@ public class SystemPatrolPath
         }
     }
 
-    public void GetObjectPoints(uint @object, List<int> indices)
+    public void GetObjectPoints(ObjectId @object, List<int> indices)
     {
         indices.Clear();
 

@@ -1,8 +1,11 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class SetpointInfo
 {
     public string? Name;
+
 
     public Csys Csys = new();
     public SetpointProperties Properties = new();

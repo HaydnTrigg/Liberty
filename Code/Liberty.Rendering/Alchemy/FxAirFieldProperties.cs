@@ -6,10 +6,10 @@ internal sealed class FxAirFieldProperties : FxNodeProperties
 
     public readonly FxAnimatedSingleRamp Magnitude = FxAnimatedSingleRamp.Constant(1.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.AirFieldApproach => Approach,
-        FxPropertyKeys.AirFieldMagnitude => Magnitude,
+        FxPropertyKey.AirFieldApproach => Approach,
+        FxPropertyKey.AirFieldMagnitude => Magnitude,
         _ => null,
     };
 }

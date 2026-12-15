@@ -9,16 +9,16 @@ internal class LinearConstraintSolver
 	internal float _gaussEpsilon;
 	internal float _testEpsilon;
 	internal float _maxStepLength;
-	internal float[] _fullMatrix;
-	internal float[] _fullDesiredVector;
-	internal float[] _residual;
-	internal float[] _fullResultVector;
-	internal float[] _deltaResult;
-	internal float[] _acceleration;
-	internal float[] _deltaAcceleration;
-	internal float[] _resetResult;
-	internal float[] _resetAcceleration;
-	internal int[] _activesInactivesIgnored;
+	internal float[] _fullMatrix = [];
+	internal float[] _fullDesiredVector = [];
+	internal float[] _residual = [];
+	internal float[] _fullResultVector = [];
+	internal float[] _deltaResult = [];
+	internal float[] _acceleration = [];
+	internal float[] _deltaAcceleration = [];
+	internal float[] _resetResult = [];
+	internal float[] _resetAcceleration = [];
+	internal int[] _activesInactivesIgnored = [];
 	internal int _variableCount;
 	internal int _alignedSize;
 	internal int _activeCount;
@@ -27,7 +27,7 @@ internal class LinearConstraintSolver
 	internal int _secondPermuteIndex;
 	internal int _firstPermuteIgnored;
 	internal int _secondPermuteIgnored;
-	internal int _subSolverStatus;
+	internal SubSolverStatus _subSolverStatus;
 	internal IncrementalLuMatrix _luSubSolver = new IncrementalLuMatrix();
 	internal GreatMatrixManyZero _subSolverMatrix = new GreatMatrixManyZero();
 	internal GreatMatrixManyZero _fullSolverMatrix = new GreatMatrixManyZero();
@@ -128,7 +128,7 @@ internal class LinearConstraintSolver
 		_solverEpsilon = 1E-7f;
 		_gaussEpsilon = _solverEpsilon;
 		_testEpsilon = _solverEpsilon * 1000.0f;
-		_subSolverStatus = 0;
+		_subSolverStatus = SubSolverStatus.Usable;
 		_maxStepLength = 10000;
 
 		_luSubSolver.AlignedRowLength = _alignedSize;
@@ -168,26 +168,16 @@ internal class LinearConstraintSolver
 		StartupSetup(initialActiveCount);
 		ResultCode result = Solve();
 
-		_fullSolverMatrix.ResultVector = null;
-		_fullSolverMatrix.DesiredVector = null;
-		_fullSolverMatrix.MatrixValues = null;
-		_subSolverMatrix.ResultVector = null;
-		_subSolverMatrix.DesiredVector = null;
-		_subSolverMatrix.MatrixValues = null;
-		_inverseMatrix.ResultVector = null;
-		_inverseMatrix.DesiredVector = null;
-		_inverseMatrix.MatrixValues = null;
-
 		return result;
 	}
 
 	private void DecrementSubSolver(int subIndex)
 	{
-		if (_subSolverStatus == 0)
+		if (_subSolverStatus == SubSolverStatus.Usable)
 		{
 			if (_luSubSolver.DecrementLU(subIndex) != ResultCode.Success)
 			{
-				_subSolverStatus = 2;
+				_subSolverStatus = SubSolverStatus.JustFailed;
 			}
 		}
 		else
@@ -200,7 +190,7 @@ internal class LinearConstraintSolver
 	{
 		int activeIndex;
 		int newVariableFullIndex = _activesInactivesIgnored[_activeCount - 1];
-		if (_subSolverStatus == 0)
+		if (_subSolverStatus == SubSolverStatus.Usable)
 		{
 			for (activeIndex = 0; activeIndex < _activeCount; activeIndex++)
 			{
@@ -212,7 +202,7 @@ internal class LinearConstraintSolver
 			}
 			if (_luSubSolver.IncrementLU() != ResultCode.Success)
 			{
-				_subSolverStatus = 2;
+				_subSolverStatus = SubSolverStatus.JustFailed;
 			}
 		}
 		else
@@ -355,19 +345,19 @@ internal class LinearConstraintSolver
 
 				int ignoredFullIndex = _activesInactivesIgnored[_firstIgnoredIndex];
 
-				if ((_subSolverStatus > 0))
+				if ((_subSolverStatus > SubSolverStatus.Usable))
 				{
-					if ((_subSolverStatus == 1) && didRealStep)
+					if ((_subSolverStatus == SubSolverStatus.Unusable) && didRealStep)
 					{
 						DoALittleRandomPermutation();
 						if (SetupLUSolver() == ResultCode.Success)
 						{
-							_subSolverStatus = 0;
+							_subSolverStatus = SubSolverStatus.Usable;
 						}
 					}
 					else
 					{
-						_subSolverStatus = 1;
+						_subSolverStatus = SubSolverStatus.Unusable;
 					}
 				}
 
@@ -608,7 +598,7 @@ internal class LinearConstraintSolver
 
 		ResultCode result = ResultCode.Fault;
 
-		if (_subSolverStatus == 0)
+		if (_subSolverStatus == SubSolverStatus.Usable)
 		{
 			int ignoredIndex = _activesInactivesIgnored[_firstIgnoredIndex];
 
@@ -740,7 +730,7 @@ internal class LinearConstraintSolver
 		}
 		if (SetupLUSolver() == ResultCode.Success)
 		{
-			_subSolverStatus = 0;
+			_subSolverStatus = SubSolverStatus.Usable;
 
 			bool fastSetupFailed = false;
 			bool repeatSolve = true;
@@ -766,7 +756,7 @@ internal class LinearConstraintSolver
 						_firstIgnoredIndex--;
 						SwapVariables(_activeCount, variableIndex);
 						DecrementSubSolver(variableIndex);
-						if (_subSolverStatus > 0)
+						if (_subSolverStatus > SubSolverStatus.Usable)
 						{
 							for (variableIndex = 0; variableIndex < _variableCount; variableIndex++)
 							{
@@ -811,7 +801,7 @@ internal class LinearConstraintSolver
 		DoALittleRandomPermutation();
 		if (SetupLUSolver() == ResultCode.Success)
 		{
-			_subSolverStatus = 0;
+			_subSolverStatus = SubSolverStatus.Usable;
 			_luSubSolver.SolveLinearEquation();
 			for (variableIndex = 0; variableIndex < _activeCount; variableIndex++)
 			{
@@ -821,7 +811,7 @@ internal class LinearConstraintSolver
 		}
 		else
 		{
-			_subSolverStatus = 2;
+			_subSolverStatus = SubSolverStatus.JustFailed;
 
 			SortActivesByResultDescending();
 			DoALittleRandomPermutation();
@@ -896,7 +886,7 @@ internal class LinearConstraintSolver
 				subIndex--;
 				_activeCount--;
 				_luSubSolver.SubSize--;
-				_subSolverStatus = 1;
+				_subSolverStatus = SubSolverStatus.Unusable;
 			}
 		}
 		for (subIndex = _activeCount; subIndex < _firstIgnoredIndex; subIndex++)

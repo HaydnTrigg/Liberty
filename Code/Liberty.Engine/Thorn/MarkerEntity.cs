@@ -15,7 +15,7 @@ internal sealed class MarkerEntity : ScriptEntity
 
     public override void SetData(ThornEntity entity) => SetCommonData(entity);
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
     }

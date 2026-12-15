@@ -166,17 +166,17 @@ public static class ScreenFade
         OpenGl.SetViewportToCamera(null);
         if (alpha >= CoveredAlpha)
         {
-            OpenGl.Disable(OpenGl.Blend);
+            OpenGl.Disable(GlCapability.Blend);
         }
         else
         {
-            OpenGl.Enable(OpenGl.Blend);
-            OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+            OpenGl.Enable(GlCapability.Blend);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         }
 
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.DepthMask(0u);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.DepthMask(false);
 
         int paneLeft, paneTop, paneRight, paneBottom;
         if (camera != null)
@@ -201,14 +201,14 @@ public static class ScreenFade
         float bottom = paneBottom + 0.5f;
 
         OpenGl.Color4f(s_color.X, s_color.Y, s_color.Z, alpha);
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(left, top, 0.0f);
         OpenGl.Vertex3f(right, top, 0.0f);
         OpenGl.Vertex3f(right, bottom, 0.0f);
         OpenGl.Vertex3f(left, bottom, 0.0f);
         OpenGl.End();
 
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1u);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
     }
 }

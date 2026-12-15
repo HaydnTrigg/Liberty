@@ -9,14 +9,12 @@ namespace Liberty.Game.Content.Docking;
 
 public static class DockPoints
 {
-    public const DockHostResponse DockHostile = (DockHostResponse)0;
-
-    public static VectorSet<uint> GetClassSet(NpcDirectives? ship)
+    public static VectorSet<uint> GetClassSet(NpcDirectives ship)
     {
-        return new VectorSet<uint>(ship!.Members);
+        return new VectorSet<uint>(ship.Members);
     }
 
-    public static bool IsInDockRange(uint system, uint ship, uint target, int index)
+    public static bool IsInDockRange(SystemId system, ObjectId ship, ObjectId target, int index)
     {
         SpaceObjects.TerminalInfo terminal = new();
         if (!SpaceObjects.GetTerminalInfo(target, index, terminal))
@@ -31,7 +29,7 @@ public static class DockPoints
             return false;
         }
 
-        if (SystemInfo.Get(system).FindShip(ship) == null)
+        if (SystemInfo.Require(system).FindShip(ship) == null)
         {
             return false;
         }
@@ -44,19 +42,19 @@ public static class DockPoints
 
         switch (terminal.Type)
         {
-            case (int)TerminalType.Berth:
-            case (int)TerminalType.MoorSmall:
-            case (int)TerminalType.MoorMedium:
-            case (int)TerminalType.MoorLarge:
+            case TerminalType.Berth:
+            case TerminalType.MoorSmall:
+            case TerminalType.MoorMedium:
+            case TerminalType.MoorLarge:
                 return (position - point).MagnitudeSquared() < 200.0f * 200.0f;
 
-            case (int)TerminalType.Jump:
+            case TerminalType.Jump:
                 return (position - point).MagnitudeSquared() < 2500.0f * 2500.0f;
 
-            case (int)TerminalType.Airlock:
+            case TerminalType.Airlock:
                 return (position - point).MagnitudeSquared() < 500.0f * 500.0f;
 
-            case (int)TerminalType.Ring:
+            case TerminalType.Ring:
             {
                 bool overLandingPad = global::System.MathF.Abs(point.X - position.X) < 10.0 && global::System.MathF.Abs(point.Z - position.Z) < 10.0;
                 if (overLandingPad)
@@ -83,7 +81,7 @@ public static class DockPoints
         }
     }
 
-    public static int PickDockPoint(VectorSet<uint> classes, uint target, Vector? position, ref int index)
+    public static DockHostResponse PickDockPoint(VectorSet<uint> classes, ObjectId target, Vector? position, ref int index)
     {
         bool pointExists = false;
         bool usablePointExists = false;
@@ -118,16 +116,16 @@ public static class DockPoints
             }
         }
 
-        int result = pointExists ? (int)DockHostResponse.DockDenied : (int)DockHostResponse.Dock;
+        DockHostResponse result = pointExists ? DockHostResponse.DockDenied : DockHostResponse.Dock;
         if (usablePointExists)
         {
             if (freePoints.Count == 0)
             {
-                result = (int)DockHostResponse.DockInUse;
+                result = DockHostResponse.DockInUse;
             }
             else
             {
-                result = (int)DockHostResponse.ProceedDock;
+                result = DockHostResponse.ProceedDock;
                 if (index != -1 || position is not Vector from)
                 {
                     index = freePoints[GameRandom.ElementIndex(freePoints)];
@@ -154,14 +152,14 @@ public static class DockPoints
             }
         }
 
-        if (result != (int)DockHostResponse.ProceedDock)
+        if (result != DockHostResponse.ProceedDock)
         {
             index = -1;
         }
         return result;
     }
 
-    public static int CheckDock(VectorSet<uint> classes, int reputation, uint ship, Vector? position, uint target, ref int index)
+    public static DockHostResponse CheckDock(VectorSet<uint> classes, int reputation, ObjectId ship, Vector? position, ObjectId target, ref int index)
     {
         ContentPlayer? player = ContentPlayer.FindByShip(ship);
         bool mayDock = true;
@@ -184,24 +182,24 @@ public static class DockPoints
                 }
             }
             index = -1;
-            return (int)DockHostResponse.AccessDenied;
+            return DockHostResponse.AccessDenied;
         }
 
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(target, ref type);
-        if ((type & ObjectType.Gates) == 0 && !(GetObjectAttitude(target, reputation) > ReputationScale.Hostile))
+        if (!type.IsGate && !(GetObjectAttitude(target, reputation) > ReputationScale.Hostile))
         {
             index = -1;
             if (player != null)
             {
                 Player.SendNeuralNetMessage(player.Client, GameApi.GetNicknameId("nnv_dock_denied_destination_hostile"));
             }
-            return (int)DockHostile;
+            return DockHostResponse.Hostile;
         }
 
         GateLocks.StopLockedFollowers(ship, target);
-        int result = PickDockPoint(classes, target, position, ref index);
-        if (result == (int)DockHostResponse.ProceedDock)
+        DockHostResponse result = PickDockPoint(classes, target, position, ref index);
+        if (result == DockHostResponse.ProceedDock)
         {
             SpaceObjects.TerminalInfo terminal = new();
             SpaceObjects.GetTerminalInfo(target, index, terminal);
@@ -211,17 +209,17 @@ public static class DockPoints
             if (SpaceObjects.GetMotion(target, ref velocity, ref angularVelocity) &&
                 (velocity.Magnitude() > 0.01 || angularVelocity.Magnitude() > 0.01))
             {
-                result = (int)DockHostResponse.DockInUse;
+                result = DockHostResponse.DockInUse;
             }
         }
         return result;
     }
 
-    public static bool IsDockedAtFactionBase(uint faction, uint objectId)
+    public static bool IsDockedAtFactionBase(ReputationGroupId faction, ObjectId objectId)
     {
-        uint @base = 0;
+        BaseId @base = BaseId.None;
         SpaceObjects.GetDockingTarget(objectId, ref @base);
-        if (@base == 0)
+        if (@base == BaseId.None)
         {
             return false;
         }
@@ -229,79 +227,78 @@ public static class DockPoints
         return info != null && info.FindFaction(faction) != null;
     }
 
-    public static bool BaseHasFaction(int reputation, uint @base)
+    public static bool BaseHasFaction(int reputation, BaseId @base)
     {
-        uint faction = 0;
+        ReputationGroupId faction = default;
         Reputations.GetAffiliation(reputation, ref faction);
         BaseInfo? info = BaseInfo.Find(@base);
         return info != null && info.FindFaction(faction) != null;
     }
 
-    public static bool CanDockWith(VectorSet<uint> classes, int reputation, uint affiliation, uint ship, uint objectId)
+    public static bool CanDockWith(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId ship, ObjectId objectId)
     {
         if (GateLocks.IsDockLocked(ship, objectId))
         {
             return false;
         }
 
-        float attitude = reputation != -1 ? GetObjectAttitude(objectId, reputation) : GetObjectReputation(objectId, affiliation);
-        return attitude > ReputationScale.Hostile && HasDockPointFor(classes, objectId);
+        return GetObjectReputation(objectId, affiliation) > ReputationScale.Hostile && HasDockPointFor(classes, objectId);
     }
 
-    public static int GetDockType(uint objectId, VectorSet<uint> classes)
+    public static TerminalType GetDockType(ObjectId objectId, VectorSet<uint> classes)
     {
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(objectId, ref type);
-        if ((type & (ObjectType.JumpGate | ObjectType.JumpHole)) != 0)
+        if (type is ObjectType.JumpGate or ObjectType.JumpHole)
         {
-            return (int)TerminalType.Jump;
+            return TerminalType.Jump;
         }
-        if ((type & ObjectType.AirlockGate) != 0)
+        if (type == ObjectType.AirlockGate)
         {
-            return (int)TerminalType.Airlock;
+            return TerminalType.Airlock;
         }
-        if ((type & ObjectType.DockingRing) != 0)
+        if (type == ObjectType.DockingRing)
         {
-            return classes.Contains(ShipClasses.CanUseBerths) ? (int)TerminalType.Ring : (int)TerminalType.None;
+            return classes.Contains(ShipClasses.CanUseBerths) ? TerminalType.Ring : TerminalType.None;
         }
         if (classes.Contains(ShipClasses.CanUseBerths))
         {
-            return (int)TerminalType.Berth;
+            return TerminalType.Berth;
         }
         if (classes.Contains(ShipClasses.CanUseSmallMoors))
         {
-            return (int)TerminalType.MoorSmall;
+            return TerminalType.MoorSmall;
         }
         if (classes.Contains(ShipClasses.CanUseMediumMoors))
         {
-            return (int)TerminalType.MoorMedium;
+            return TerminalType.MoorMedium;
         }
-        return classes.Contains(ShipClasses.CanUseLargeMoors) ? (int)TerminalType.MoorLarge : (int)TerminalType.None;
+        return classes.Contains(ShipClasses.CanUseLargeMoors) ? TerminalType.MoorLarge : TerminalType.None;
     }
 
-    internal static bool CanUseDockPoint(VectorSet<uint> classes, int type)
+    internal static bool CanUseDockPoint(VectorSet<uint> classes, TerminalType type)
     {
         switch (type)
         {
-            case (int)TerminalType.Berth:
-            case (int)TerminalType.Unnamed:
-            case (int)TerminalType.Ring:
+            case TerminalType.Berth:
+            case TerminalType.Unnamed:
+            case TerminalType.Ring:
                 return classes.Contains(ShipClasses.CanUseBerths);
-            case (int)TerminalType.MoorSmall:
+            case TerminalType.MoorSmall:
                 return classes.Contains(ShipClasses.CanUseSmallMoors);
-            case (int)TerminalType.MoorMedium:
+            case TerminalType.MoorMedium:
                 return classes.Contains(ShipClasses.CanUseMediumMoors);
-            case (int)TerminalType.MoorLarge:
+            case TerminalType.MoorLarge:
                 return classes.Contains(ShipClasses.CanUseLargeMoors);
-            case (int)TerminalType.Jump:
-            case (int)TerminalType.Airlock:
+            case TerminalType.Jump:
+            case TerminalType.Airlock:
                 return true;
             default:
                 return false;
         }
     }
 
-    internal static bool HasDockPointFor(VectorSet<uint> classes, uint objectId)
+    internal static bool HasDockPointFor(VectorSet<uint> classes, ObjectId objectId)
     {
         SpaceObjects.TerminalInfo terminal = new();
         for (int pointIndex = 0; SpaceObjects.GetTerminalInfo(objectId, pointIndex, terminal); pointIndex++)
@@ -314,7 +311,7 @@ public static class DockPoints
         return false;
     }
 
-    internal static bool IsDockPointReserved(uint target, int index)
+    internal static bool IsDockPointReserved(ObjectId target, int index)
     {
         foreach (DockReservation reservation in ContentModule.Current._dockRequests)
         {
@@ -326,7 +323,7 @@ public static class DockPoints
         return false;
     }
 
-    internal static float GetObjectAttitude(uint objectId, int reputation)
+    internal static float GetObjectAttitude(ObjectId objectId, int reputation)
     {
         float attitude = 1.0f;
         if (reputation != -1)
@@ -338,16 +335,16 @@ public static class DockPoints
         return attitude;
     }
 
-    internal static float GetObjectReputation(uint objectId, uint affiliation)
+    internal static float GetObjectReputation(ObjectId objectId, ReputationGroupId affiliation)
     {
         float reputation = 1.0f;
-        if (affiliation != unchecked((uint)-1))
+        if (affiliation != ReputationGroupId.None)
         {
             int objectReputation = 0;
-            uint faction = 0;
+            ReputationGroupId faction = default;
             SpaceObjects.GetReputation(objectId, ref objectReputation);
             Reputations.GetAffiliation(objectReputation, ref faction);
-            if (faction != unchecked((uint)-1))
+            if (faction != ReputationGroupId.None)
             {
                 Reputations.GetReputation(faction, affiliation, ref reputation);
             }

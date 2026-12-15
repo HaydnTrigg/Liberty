@@ -4,15 +4,15 @@ namespace Liberty.Client.RpcLocal;
 
 public class PacketQueue
 {
-    private readonly Queue<Packet?> _toServer = new();
-    private readonly Queue<Packet?> _toClient = new();
+    private readonly Queue<Packet> _toServer = new();
+    private readonly Queue<Packet> _toClient = new();
 
-    public void PushToClient(Packet? packet)
+    public void PushToClient(Packet packet)
     {
         _toClient.Enqueue(packet);
     }
 
-    public void PushToServer(Packet? packet)
+    public void PushToServer(Packet packet)
     {
         _toServer.Enqueue(packet);
     }
@@ -27,7 +27,7 @@ public class PacketQueue
         return Pop(_toServer);
     }
 
-    private static Packet? Pop(Queue<Packet?> queue)
+    private static Packet? Pop(Queue<Packet> queue)
     {
         return queue.TryDequeue(out Packet? packet) ? packet : null;
     }

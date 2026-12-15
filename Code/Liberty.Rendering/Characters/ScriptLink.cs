@@ -1,9 +1,11 @@
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Scene.Animation;
 
 namespace Liberty.Rendering.Characters;
 
 public sealed class ScriptLink
 {
+    [MemberNotNullWhen(true, nameof(Aim))]
     internal bool IsAim => Aim != null;
 
     internal int Instance { get; set; } = -1;

@@ -30,15 +30,15 @@ public static class KeyMap
             foreach (Key key in command.Keys)
             {
                 text.Append(CultureInfo.InvariantCulture, $"key = {key.Code}");
-                if ((key.Modifiers & KeyModifiers.Shift) != 0)
+                if (key.Modifiers.Shift)
                 {
                     text.Append(",SHIFT");
                 }
-                if ((key.Modifiers & KeyModifiers.Control) != 0)
+                if (key.Modifiers.Control)
                 {
                     text.Append(",CONTROL");
                 }
-                if ((key.Modifiers & KeyModifiers.Alt) != 0)
+                if (key.Modifiers.Alt)
                 {
                     text.Append(",ALT");
                 }
@@ -87,10 +87,10 @@ public static class KeyMap
         s_activeSets.Remove(set);
     }
 
-    public static bool MouseEvent(KeyMapState? @event)
+    public static bool MouseEvent(KeyMapState @event)
     {
-        int id = UserCommand.None;
-        switch (@event!.Key)
+        UserCommand id = UserCommand.None;
+        switch (@event.Key)
         {
             case KeyButton0:
                 id = UserCommand.Button0;
@@ -134,14 +134,14 @@ public static class KeyMap
 
     public static bool KeyMessage(uint message, long keyCode, long keyFlags)
     {
-        int @event;
+        UserCommand @event;
         s_state.Repeat = false;
         switch (message)
         {
             case WindowMessages.KeyDown:
             case WindowMessages.SystemKeyDown:
                 s_state.Key = (int)keyCode;
-                s_state.Repeat = (keyFlags & 0x40000000) != 0;
+                s_state.Repeat = (keyFlags & global::Liberty.Platform.Keyboard.PreviousStateFlag) != 0;
                 @event = UserCommand.Key;
                 s_state.Down = true;
                 break;
@@ -149,7 +149,7 @@ public static class KeyMap
             case WindowMessages.SystemKeyUp:
                 s_state.Key = (int)keyCode;
                 s_state.Down = false;
-                s_state.Repeat = (keyFlags & 0xF0000000) == 0x40000000;
+                s_state.Repeat = (keyFlags & 0xF0000000) == global::Liberty.Platform.Keyboard.PreviousStateFlag;
                 @event = UserCommand.Key;
                 break;
             case WindowMessages.Character:
@@ -212,7 +212,7 @@ public static class KeyMap
         return @event == UserCommand.Key && keyCode == VirtualKeys.Menu;
     }
 
-    public static void PushHandler(Event.IHandler? handler)
+    public static void PushHandler(Event.IHandler handler)
     {
         EventRegistry registry = Registry();
         if (registry.CurrentHandler != null)
@@ -222,7 +222,7 @@ public static class KeyMap
         registry.CurrentHandler = handler;
     }
 
-    public static void RemoveHandler(Event.IHandler? handler)
+    public static void RemoveHandler(Event.IHandler handler)
     {
         EventRegistry registry = Registry();
         if (registry.CurrentHandler == handler)
@@ -245,13 +245,13 @@ public static class KeyMap
         return Registry().CurrentHandler;
     }
 
-    public static bool FindBinding(int id, KeyBinding? binding)
+    public static bool FindBinding(UserCommand id, KeyBinding binding)
     {
-        foreach (KeySet? set in s_activeSets)
+        foreach (KeySet set in s_activeSets)
         {
-            foreach (KeyCommand? command in set!.Commands)
+            foreach (KeyCommand command in set.Commands)
             {
-                if (command!.Id == id && GetBinding(command, binding, 0))
+                if (command.Id == id && GetBinding(command, binding, 0))
                 {
                     return true;
                 }
@@ -260,17 +260,17 @@ public static class KeyMap
         return false;
     }
 
-    public static bool GetKey(int id, KeyBinding? binding)
+    public static bool GetKey(UserCommand id, KeyBinding binding)
     {
         return GetCommandBinding(id, binding, 0);
     }
 
-    public static bool GetAltKey(int id, KeyBinding? binding)
+    public static bool GetAltKey(UserCommand id, KeyBinding binding)
     {
         return GetCommandBinding(id, binding, 1);
     }
 
-    public static KeyCommand? FindCommand(int id)
+    public static KeyCommand? FindCommand(UserCommand id)
     {
         foreach (KeyCommand command in s_keyCommands)
         {
@@ -287,41 +287,53 @@ public static class KeyMap
         return FindCommand(FindEvent(name));
     }
 
-    public static void GetKeyName(KeyBinding? binding, ref string buffer, int size)
+    public static void GetKeyName(KeyBinding binding, ref string buffer, int size)
     {
-        const uint IdsUnknownKey = 942;
+        const StringId IdsUnknownKey = (StringId)942;
+        const StringId IdsMouseButton1 = (StringId)934;
+        const StringId IdsMouseButton2 = (StringId)935;
+        const StringId IdsMouseButton3 = (StringId)936;
+        const StringId IdsMouseButton4 = (StringId)937;
+        const StringId IdsMouseButton5 = (StringId)938;
+        const StringId IdsMouseButton6 = (StringId)939;
+        const StringId IdsMouseButton7 = (StringId)940;
+        const StringId IdsMouseButton8 = (StringId)941;
+        const StringId IdsMouseWheel = (StringId)1258;
+        const StringId IdsShiftPrefix = (StringId)1259;
+        const StringId IdsControlPrefix = (StringId)1260;
+        const StringId IdsAltPrefix = (StringId)1261;
 
-        if ((uint)binding!.Key > 256)
+        if ((uint)binding.Key > 256)
         {
-            uint ids;
+            StringId ids;
             switch (binding.Key)
             {
                 case KeyButton0:
-                    ids = 934;
+                    ids = IdsMouseButton1;
                     break;
                 case KeyButton1:
-                    ids = 935;
+                    ids = IdsMouseButton2;
                     break;
                 case KeyButton2:
-                    ids = 936;
+                    ids = IdsMouseButton3;
                     break;
                 case KeyButton3:
-                    ids = 937;
+                    ids = IdsMouseButton4;
                     break;
                 case KeyButton4:
-                    ids = 938;
+                    ids = IdsMouseButton5;
                     break;
                 case KeyButton5:
-                    ids = 939;
+                    ids = IdsMouseButton6;
                     break;
                 case KeyButton6:
-                    ids = 940;
+                    ids = IdsMouseButton7;
                     break;
                 case KeyButton7:
-                    ids = 941;
+                    ids = IdsMouseButton8;
                     break;
                 case KeyWheel:
-                    ids = 1258;
+                    ids = IdsMouseWheel;
                     break;
                 default:
                     ids = IdsUnknownKey;
@@ -338,7 +350,7 @@ public static class KeyMap
                 binding.Key == VirtualKeys.Next;
             if (scan != 0 && (extended || (buffer = global::Liberty.Platform.Keyboard.GetKeyNameText((int)scan, size)).Length == 0))
             {
-                scan |= 0x1000000;
+                scan |= global::Liberty.Platform.Keyboard.ExtendedKeyFlag;
                 if ((buffer = global::Liberty.Platform.Keyboard.GetKeyNameText((int)scan, size)).Length == 0)
                 {
                     scan = 0;
@@ -350,24 +362,24 @@ public static class KeyMap
             }
         }
 
-        if (binding.Modifiers == KeyModifiers.None)
+        if (binding.Modifiers == default)
         {
             return;
         }
 
         string name = buffer;
         buffer = "";
-        if ((binding.Modifiers & KeyModifiers.Shift) != 0)
+        if (binding.Modifiers.Shift)
         {
-            AddModifierName(ref buffer, size, VirtualKeys.Shift, 1259);
+            AddModifierName(ref buffer, size, VirtualKeys.Shift, IdsShiftPrefix);
         }
-        if ((binding.Modifiers & KeyModifiers.Control) != 0)
+        if (binding.Modifiers.Control)
         {
-            AddModifierName(ref buffer, size, VirtualKeys.Control, 1260);
+            AddModifierName(ref buffer, size, VirtualKeys.Control, IdsControlPrefix);
         }
-        if ((binding.Modifiers & KeyModifiers.Alt) != 0)
+        if (binding.Modifiers.Alt)
         {
-            AddModifierName(ref buffer, size, VirtualKeys.Menu, 1261);
+            AddModifierName(ref buffer, size, VirtualKeys.Menu, IdsAltPrefix);
         }
 
         if ((uint)(buffer.Length + name.Length) < (uint)size)
@@ -380,7 +392,7 @@ public static class KeyMap
         }
     }
 
-    public static void SetKey(int id, int key, KeyModifiers modifiers, int oldKey, KeyModifiers oldModifiers)
+    public static void SetKey(UserCommand id, int key, KeyModifiers modifiers, int oldKey, KeyModifiers oldModifiers)
     {
         KeyCommand? command = FindCommand(id);
         if (command == null)
@@ -409,7 +421,7 @@ public static class KeyMap
         }
     }
 
-    public static bool IsCommandKeyDown(int id)
+    public static bool IsCommandKeyDown(UserCommand id)
     {
         KeyCommand? command = FindCommand(id);
         if (command == null)
@@ -419,7 +431,7 @@ public static class KeyMap
 
         foreach (Key key in command.Keys)
         {
-            if ((GetModifiers() & key.Modifiers) == key.Modifiers && IsKeyDown(key.Code))
+            if (GetModifiers().Includes(key.Modifiers) && IsKeyDown(key.Code))
             {
                 return true;
             }
@@ -442,13 +454,14 @@ public static class KeyMap
             census.Text("nickname", GetEventName((uint)command.Id));
             census.Integer("ids_name", command.IdsName);
             census.Integer("ids_info", command.IdsInfo);
-            census.Hex("state", (uint)command.State);
+            census.Hex("state", (command.OnKeyDown ? 1u : 0) + (command.OnKeyUp ? 2u : 0) + (command.OnRepeat ? 4u : 0) +
+                (command.IgnoresModifiers ? 8u : 0));
             census.Integer("key.count", command.Keys.Count);
             for (int keyIndex = 0; keyIndex < command.Keys.Count; keyIndex++)
             {
                 using CensusScope key = new CensusScope(census, $"key[{(uint)keyIndex}]");
                 census.Integer("key", command.Keys[keyIndex].Code);
-                census.Hex("modifiers", (uint)command.Keys[keyIndex].Modifiers);
+                census.Hex("modifiers", command.Keys[keyIndex].Modifiers.CensusValue);
             }
         }
         {
@@ -463,9 +476,9 @@ public static class KeyMap
             census.Text("nickname", set.Name);
             census.Integer("key.count", set.Commands.Count);
             int key = 0;
-            foreach (KeyCommand? command in set.Commands)
+            foreach (KeyCommand command in set.Commands)
             {
-                census.Text($"key[{key++}]", GetEventName((uint)command!.Id));
+                census.Text($"key[{key++}]", GetEventName((uint)command.Id));
             }
         }
         {
@@ -474,9 +487,9 @@ public static class KeyMap
         }
 
         index = 0;
-        foreach (KeySet? set in s_activeSets)
+        foreach (KeySet set in s_activeSets)
         {
-            census.Text($"active[{index++}]", set!.Name);
+            census.Text($"active[{index++}]", set.Name);
         }
         census.Integer("active.count", index);
     }
@@ -498,28 +511,18 @@ public static class KeyMap
 
     public static KeyModifiers GetModifiers()
     {
-        KeyModifiers modifiers = KeyModifiers.None;
-        if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & 0x8000) != 0)
-        {
-            modifiers |= KeyModifiers.Shift;
-        }
-        if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Control) & 0x8000) != 0)
-        {
-            modifiers |= KeyModifiers.Control;
-        }
-        if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Menu) & 0x8000) != 0)
-        {
-            modifiers |= KeyModifiers.Alt;
-        }
-        return modifiers;
+        return new KeyModifiers(
+            Shift: (global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & global::Liberty.Platform.Keyboard.KeyDownState) != 0,
+            Control: (global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Control) & global::Liberty.Platform.Keyboard.KeyDownState) != 0,
+            Alt: (global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Menu) & global::Liberty.Platform.Keyboard.KeyDownState) != 0);
     }
 
-    public static KeyMapState? GetState()
+    public static KeyMapState GetState()
     {
         return s_state;
     }
 
-    public static bool SendEvent(int @event, bool keepState)
+    public static bool SendEvent(UserCommand @event, bool keepState)
     {
         if (!keepState)
         {
@@ -589,16 +592,9 @@ public static class KeyMap
 
     internal static EventRegistry? s_registry;
 
-    internal static bool s_registryCreated;
-
     internal static EventRegistry Registry()
     {
-        if (!s_registryCreated)
-        {
-            s_registry = new EventRegistry();
-            s_registryCreated = true;
-        }
-        return s_registry!;
+        return s_registry ??= new EventRegistry();
     }
 
     internal static bool s_loaded = false;
@@ -613,15 +609,15 @@ public static class KeyMap
 
     internal static List<KeySet> s_keySets = [];
 
-    internal static LinkedList<KeySet?> s_activeSets = [];
+    internal static LinkedList<KeySet> s_activeSets = [];
 
-    internal static int FindEvent(string? name)
+    internal static UserCommand FindEvent(string? name)
     {
         for (uint eventIndex = 0; eventIndex < EventCount; eventIndex++)
         {
             if (string.Equals(name, s_eventNames[eventIndex], StringComparison.OrdinalIgnoreCase))
             {
-                return (int)eventIndex;
+                return (UserCommand)eventIndex;
             }
         }
         return UserCommand.None;
@@ -636,25 +632,18 @@ public static class KeyMap
     {
         if (key < 0)
         {
-            int mask = 0;
-            switch (key)
+            return key switch
             {
-                case KeyButton0:
-                    mask = 1;
-                    break;
-                case KeyButton1:
-                    mask = 2;
-                    break;
-                case KeyButton2:
-                    mask = 4;
-                    break;
-            }
-            return (Mouse.Buttons & mask) != 0;
+                KeyButton0 => Mouse.LeftDown,
+                KeyButton1 => Mouse.RightDown,
+                KeyButton2 => Mouse.MiddleDown,
+                _ => false,
+            };
         }
-        return (global::Liberty.Platform.Keyboard.GetKeyState(key) & 0x8000) != 0;
+        return (global::Liberty.Platform.Keyboard.GetKeyState(key) & global::Liberty.Platform.Keyboard.KeyDownState) != 0;
     }
 
-    internal static bool Dispatch(int @event, int type)
+    internal static bool Dispatch(UserCommand @event, int type)
     {
         EventRegistry registry = Registry();
         if (registry.Handlers.Count == 0)
@@ -662,10 +651,10 @@ public static class KeyMap
             return false;
         }
 
-        List<Event.IHandler?> found = [];
-        if (registry.Handlers.TryGetValue(@event, out List<Event.IHandler?>? registered))
+        List<Event.IHandler> found = [];
+        if (registry.Handlers.TryGetValue(@event, out List<Event.IHandler>? registered))
         {
-            foreach (Event.IHandler? handler in registered)
+            foreach (Event.IHandler handler in registered)
             {
                 if (type != 1 || registry.CurrentHandler == null || registry.CurrentHandler == handler)
                 {
@@ -676,7 +665,7 @@ public static class KeyMap
 
         for (int handlerIndex = found.Count - 1; handlerIndex >= 0; handlerIndex--)
         {
-            if (found[handlerIndex]!.Handle(@event))
+            if (found[handlerIndex].Handle(@event))
             {
                 return true;
             }
@@ -686,7 +675,7 @@ public static class KeyMap
         {
             Event.IHandler? handler = registry.CancelStack[^1];
             registry.CancelStack.RemoveAt(registry.CancelStack.Count - 1);
-            handler!.Handle(UserCommand.StackableCancel);
+            handler.Handle(UserCommand.StackableCancel);
             return true;
         }
         return false;
@@ -765,7 +754,7 @@ public static class KeyMap
         }
         else
         {
-            ClientMain.FatalError(200, path);
+            ClientMain.FatalError(ClientMain.FileOpenFailedTextId, path);
         }
         return count;
     }
@@ -790,13 +779,13 @@ public static class KeyMap
             return false;
         }
 
-        for (LinkedListNode<KeySet?>? node = s_activeSets.First; node != null; node = node.Next)
+        for (LinkedListNode<KeySet>? node = s_activeSets.First; node != null; node = node.Next)
         {
-            KeySet? set = node.Value;
-            for (int commandIndex = 0; commandIndex < set!.Commands.Count; commandIndex++)
+            KeySet set = node.Value;
+            for (int commandIndex = 0; commandIndex < set.Commands.Count; commandIndex++)
             {
-                KeyCommand? command = set.Commands[commandIndex];
-                foreach (Key key in command!.Keys)
+                KeyCommand command = set.Commands[commandIndex];
+                foreach (Key key in command.Keys)
                 {
                     if (key.Code == s_state.Key && command.Match(key, s_state) && Dispatch(command.Id, type))
                     {
@@ -808,7 +797,7 @@ public static class KeyMap
         return false;
     }
 
-    internal static bool GetBinding(KeyCommand command, KeyBinding? binding, uint index)
+    internal static bool GetBinding(KeyCommand command, KeyBinding binding, uint index)
     {
         if (index >= (uint)command.Keys.Count)
         {
@@ -819,7 +808,7 @@ public static class KeyMap
         return true;
     }
 
-    internal static bool GetCommandBinding(int id, KeyBinding? binding, uint index)
+    internal static bool GetCommandBinding(UserCommand id, KeyBinding binding, uint index)
     {
         foreach (KeyCommand command in s_keyCommands)
         {
@@ -831,7 +820,7 @@ public static class KeyMap
         return false;
     }
 
-    internal static void AddModifierName(ref string buffer, int size, int virtualKey, uint ids)
+    internal static void AddModifierName(ref string buffer, int size, int virtualKey, StringId ids)
     {
         int length = buffer.Length;
         uint scan = global::Liberty.Platform.Keyboard.MapVirtualKey((uint)virtualKey, 0) << 16;

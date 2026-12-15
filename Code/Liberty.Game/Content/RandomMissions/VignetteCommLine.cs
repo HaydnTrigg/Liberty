@@ -1,3 +1,4 @@
+using Liberty.Game.Common;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
 
@@ -7,26 +8,26 @@ public class VignetteCommLine
 {
     public VignetteCommLine()
     {
-        Event = 0;
+        Event = EncounterCommEvent.None;
         Audience = EncounterCommReceiver.Base;
         MinDelay = 0.0f;
         MaxDelay = 0.0f;
     }
 
-    public int Event;
+    public EncounterCommEvent Event;
 
-    public int Audience;
+    public EncounterCommReceiver Audience;
 
     public float MinDelay;
 
     public float MaxDelay;
 
-    public List<SceneString> Lines = new();
+    public List<(EncounterCommReceiver Speaker, string Text)> Lines = new();
 
     public void Read(IniFileReader ini)
     {
-        NamedValue.Find(EncounterCommEvent.Names, 17, ini.GetValueString(0), ref Event);
-        NamedValue.Find(EncounterCommReceiver.Names, 12, ini.GetValueString(1), ref Audience);
+        Archetype.FindName(EncounterCommEventNames.s_all.AsSpan(), ini.GetValueString(0), ref Event);
+        Archetype.FindName(EncounterCommReceiverNames.s_all.AsSpan(), ini.GetValueString(1), ref Audience);
         MinDelay = ini.GetValueFloat(3);
         MaxDelay = ini.GetValueFloat(4);
         if ((Event == EncounterCommEvent.GlobalSuccess || Event == EncounterCommEvent.GlobalFailCombatRange ||
@@ -38,10 +39,9 @@ public class VignetteCommLine
         uint valueIndex = 5;
         while (!ini.IsValueEmpty(valueIndex))
         {
-            SceneString line = new(EncounterCommReceiver.Base);
-            Lines.Add(line);
-            NamedValue.Find(EncounterCommReceiver.Names, 12, ini.GetValueString(valueIndex++), ref line.Id);
-            line.Text = ini.GetValueString(valueIndex++)!;
+            EncounterCommReceiver receiver = EncounterCommReceiver.Base;
+            Archetype.FindName(EncounterCommReceiverNames.s_all.AsSpan(), ini.GetValueString(valueIndex++), ref receiver);
+            Lines.Add((receiver, NameLimits.Cut(ini.GetValueString(valueIndex++), NameLimits.LongName)));
         }
     }
 }

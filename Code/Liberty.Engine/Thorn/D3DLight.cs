@@ -1,10 +1,11 @@
 using Liberty.Engine.Mathematics;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Thorn;
 
 public struct D3DLight
 {
-    public D3DLightType Type;
+    public LightType Type;
 
     public D3DColorValue Diffuse;
 

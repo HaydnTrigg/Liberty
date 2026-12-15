@@ -46,12 +46,12 @@ public class EquipmentItemVector
         }
     }
 
-    public int AddEquipmentItem(EquipmentItem item, bool combine)
+    public bool AddEquipmentItem(EquipmentItem item, bool combine)
     {
         return EquipmentItem.AddToList(Equip, item, combine);
     }
 
-    public EquipmentItem? NextOfArchetype(uint archetypeId, EquipmentItem? previous)
+    public EquipmentItem? NextOfArchetype(ArchetypeId archetypeId, EquipmentItem? previous)
     {
         return EquipmentItem.NextOfArchetype(Equip, archetypeId, previous);
     }

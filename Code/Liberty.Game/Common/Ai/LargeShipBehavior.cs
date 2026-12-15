@@ -4,8 +4,8 @@ namespace Liberty.Game.Common.Ai;
 
 public class LargeShipBehavior : Behavior
 {
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
     public float MoveTimer;
     public float HoldTimer;
     public Vector Goal;
@@ -17,45 +17,39 @@ public class LargeShipBehavior : Behavior
         base.Destruct();
     }
 
-    public LargeShipBehavior() : base()
+    public LargeShipBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         MoveTimer = 0.0f;
         HoldTimer = 0.0f;
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        Move.Initialize(Owner, Pilot, manager);
-        Face.Initialize(Owner, Pilot, manager);
-        return initialized;
+        Move = new(owner, pilot, manager);
+        Face = new(owner, pilot, manager);
     }
 
     public override void Activate()
     {
         base.Activate();
         Move.SetThrustAngle(MathConstants.Pi);
-        SetAvoidance(false, 3);
+        SetAvoidance(false);
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        int status = 2;
+        EvaluateResult status = EvaluateResult.Refused;
         ObjectType type = ObjectType.None;
         Owner.QueryObjectType(ref type);
-        if ((type & ObjectType.Cruiser) != 0 && Pilot.Targets.GetTarget() != null)
+        if (type == ObjectType.Cruiser && Pilot.Targets.GetTarget() != null)
         {
-            status = 1;
+            status = EvaluateResult.Allowed;
         }
         return status;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         SpaceObject? target = Pilot.Targets.GetTarget();
         if (target == null)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
         ShipInfo targetInfo = new ShipInfo(Owner, target);
@@ -67,24 +61,24 @@ public class LargeShipBehavior : Behavior
             holdOver = true;
         }
 
-        if ((targetInfo.GetObjectType() & (ObjectType.Capital | ObjectType.Cruiser | ObjectType.Station)) != 0)
+        if (targetInfo.GetObjectType() is ObjectType.Capital or ObjectType.Cruiser or ObjectType.Station)
         {
             Vector center = targetInfo.GetCenter();
             Move.SetArriveDistance(TargetDistance);
-            Move.SetEngineMode(0);
+            Move.SetEngineMode(MoveEngine.Main);
             Move.SetThrottle(Throttle);
             Face.FacePosition(center);
             Move.SetTargetPosition(center);
             HoldTimer = HoldTime;
-            return Result = 1;
+            return Result = BehaviorStatus.Running;
         }
 
         MoveTimer -= DeltaTime;
         if (MoveTimer < 0.0f)
         {
             MoveTimer = MoveInterval;
-            Vector shipPosition = Pilot.Ship.Get().GetPosition();
-            uint ownId = Pilot.Ship.Get().GetId();
+            Vector shipPosition = Pilot.RequiredShip.GetPosition();
+            ObjectId ownId = Pilot.RequiredShip.GetId();
             Vector hostileCenter;
             hostileCenter = default;
             int count = 0;
@@ -147,7 +141,7 @@ public class LargeShipBehavior : Behavior
                     Vector goalDirection = Goal - shipPosition;
                     foreach (ShipInfo ship in ships)
                     {
-                        if (ship.GetId() != ownId && ((ship.GetObjectType() & ObjectType.Solars) != 0 || ship.GetObjectType() == ObjectType.Capital))
+                        if (ship.GetId() != ownId && (ship.GetObjectType().IsSolar || ship.GetObjectType() == ObjectType.Capital))
                         {
                             goalDirection.Normalize();
                             float radius = ship.GetRadius() + 500.0f;
@@ -171,7 +165,7 @@ public class LargeShipBehavior : Behavior
                     if (!stop)
                     {
                         Move.SetArriveDistance(ArriveDistance);
-                        Move.SetEngineMode(0);
+                        Move.SetEngineMode(MoveEngine.Main);
                         Move.SetThrottle(Throttle);
                         Face.FacePosition(Goal);
                         Move.SetTargetPosition(Goal);
@@ -187,7 +181,7 @@ public class LargeShipBehavior : Behavior
         }
         Face.Update(DeltaTime);
         Move.Update(DeltaTime);
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
     public override void Deactivate()

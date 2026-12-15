@@ -12,9 +12,9 @@ public static class MissionBoard
         return true;
     }
 
-    public static void LoadPendingSystem(uint system)
+    public static void LoadPendingSystem(SystemId system)
     {
-        foreach (uint loaded in ContentModule.Current._loadedSystems)
+        foreach (SystemId loaded in ContentModule.Current._loadedSystems)
         {
             if (loaded == system)
             {
@@ -23,22 +23,22 @@ public static class MissionBoard
         }
 
         ContentModule.Current._loadedSystems.Add(system);
-        SystemInfo.Get(system)!.Load(false);
+        SystemInfo.Require(system).Load(false);
     }
 
     public static void UnloadPendingSystems()
     {
         while (ContentModule.Current._loadedSystems.Count != 0)
         {
-            SystemInfo.Get(ContentModule.Current._loadedSystems[0])!.Unload();
+            SystemInfo.Require(ContentModule.Current._loadedSystems[0]).Unload();
             ContentModule.Current._loadedSystems.RemoveAt(0);
         }
     }
 
     internal const float RandomMissionTime = 360.0f;
 
-    internal static void WriteFloat(TextWriter? file, string? name, float value)
+    internal static void WriteFloat(TextWriter file, string? name, float value)
     {
-        file!.WriteLine($"{name} = {Numbers.FormatG(value)}");
+        file.WriteLine($"{name} = {Numbers.FormatG(value)}");
     }
 }

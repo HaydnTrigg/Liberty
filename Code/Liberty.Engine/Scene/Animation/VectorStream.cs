@@ -5,17 +5,17 @@ namespace Liberty.Engine.Scene.Animation;
 
 public sealed class VectorStream : ChannelObject
 {
-    private readonly float[] _lastResult = new float[3];
+    private readonly float[] _lastResult = new float[Vector.FloatCount];
 
-    internal VectorStream(SceneEngine? engine, ChannelArchetype? archetype) : base(engine, archetype)
+    internal VectorStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
     {
     }
 
-    internal VectorStream(SceneEngine? engine, IVirtualChannel control) : base(engine, control)
+    internal VectorStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
     {
     }
 
-    internal override uint DataType => ChannelArchetype.VectorType;
+    internal override ChannelDataType DataType => ChannelDataType.Vector;
 
     internal override Span<float> Result => _lastResult;
 

@@ -1,23 +1,25 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerCounterMeasureDropper : ServerLauncher
 {
-    public ServerCounterMeasureDropper(Equip? equipment, ServerEquippedObject? owner) : base(equipment, owner)
+    public ServerCounterMeasureDropper(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        if (@event != INotify.Event.CountermeasureAutoFire)
+        if (notification is not CountermeasureAutoFireNotification)
         {
-            base.Notify(@event, data);
+            base.Notify(notification);
             return;
         }
 
-        if (Owner.CommonSimpleObject().GetOwnerPlayer() == 0)
+        if (Owner.CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
-            ushort id = Equipment.GetId();
-            Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, -1);
+            ushort id = RequiredEquipment.GetId();
+            Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, ClientId.Local);
         }
     }
 
@@ -28,7 +30,7 @@ public class ServerCounterMeasureDropper : ServerLauncher
             return false;
         }
 
-        CounterMeasureDropperEquip dropper = (CounterMeasureDropperEquip)Equipment;
+        CounterMeasureDropperEquip dropper = (CounterMeasureDropperEquip)RequiredEquipment;
         if (dropper.Fire(target) != FireResult.Success)
         {
             return false;
@@ -50,17 +52,16 @@ public class ServerCounterMeasureDropper : ServerLauncher
 
     public void Launch(in Vector target)
     {
-        CounterMeasureDropperEquip dropper = (CounterMeasureDropperEquip)Equipment;
+        CounterMeasureDropperEquip dropper = (CounterMeasureDropperEquip)RequiredEquipment;
 
-        CounterMeasureLaunch counterMeasure = new CounterMeasureLaunch();
+        CounterMeasureLaunch counterMeasure = new CounterMeasureLaunch { CounterMeasure = (Archetype.CounterMeasure)dropper.RequiredProjectile };
         counterMeasure.OwnerId = Owner.GetId();
-        counterMeasure.CounterMeasure = dropper.CounterMeasureArchetype();
-        counterMeasure.LauncherId = Equipment.GetId();
+        counterMeasure.LauncherId = RequiredEquipment.GetId();
 
         foreach (ProjectileLaunchInfo launch in LaunchInfo(dropper, target))
         {
             FillLaunch(counterMeasure, launch);
-            Owner.StarSystem.LaunchCountermeasure(counterMeasure);
+            Owner.RequiredSystem.LaunchCountermeasure(counterMeasure);
         }
     }
 }

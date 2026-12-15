@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
@@ -9,12 +11,12 @@ public abstract class EquippedObject : SimpleObject
     {
         public CreateParameters()
         {
-            Base = 0;
+            Base = BaseId.None;
             Vibe = -1;
             VoiceId = 0;
         }
 
-        public uint Base;
+        public BaseId Base;
         public int Vibe;
         public Costume Costume = new();
         public uint VoiceId;
@@ -51,42 +53,22 @@ public abstract class EquippedObject : SimpleObject
         public float Time;
     }
 
-    public struct BehaviorId
+    public Archetype.EquippedObject EquippedArchetype()
     {
-        public BehaviorId()
-        {
-            Id = -1;
-        }
-
-        public BehaviorId(int value)
-        {
-            Id = value;
-        }
-
-        public readonly int ToInt()
-        {
-            return Id;
-        }
-
-        public int Id;
-    }
-
-    public Archetype.EquippedObject? EquippedArchetype()
-    {
-        return (Archetype.EquippedObject?)archetype;
+        return (Archetype.EquippedObject)GetArchetype();
     }
 
     public bool IsBase()
     {
-        return Base != 0;
+        return Base != BaseId.None;
     }
 
-    public uint GetBase()
+    public BaseId GetBase()
     {
         return Base;
     }
 
-    public ref readonly uint GetDockTarget()
+    public ref readonly BaseId GetDockTarget()
     {
         return ref DockTarget;
     }
@@ -122,7 +104,7 @@ public abstract class EquippedObject : SimpleObject
 
     public new static EquippedObject? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.EquippedObjectMask) == GameObject.Class.EquippedObjectMask ? (EquippedObject)@object : null;
+        return @object as EquippedObject;
     }
 
     public new static EquippedObject? Cast(ICommonObjectLink? @base)
@@ -135,10 +117,10 @@ public abstract class EquippedObject : SimpleObject
     public Costume CommCostume = new();
     public uint VoiceId;
     public float CloakPercentage;
-    public CollisionGroupManager CollisionGroupManager = new();
+    public CollisionGroupManager CollisionGroupManager;
     public bool Recovers;
-    public uint Base;
-    public uint DockTarget;
+    public BaseId Base;
+    public BaseId DockTarget;
     public INotify? Notifier;
     public bool ExplosionSphereValid;
     public float ExplosionRadius;
@@ -148,16 +130,16 @@ public abstract class EquippedObject : SimpleObject
     public BehaviorManager? BehaviorManager;
     public float Power;
     public float MaxPower;
-    public EquippedObject.BehaviorId OwnBehavior = new();
+    public BehaviorType OwnBehavior = BehaviorType.None;
 
-    protected EquippedObject(GameObject.Class objectClass = GameObject.Class.EquippedObjectMask) : base(objectClass)
+    protected EquippedObject(GameObject.Class objectClass) : base(objectClass)
     {
         Vibe = -1;
         VoiceId = 0;
         CloakPercentage = 0.0f;
         Recovers = false;
-        Base = 0;
-        DockTarget = 0;
+        Base = BaseId.None;
+        DockTarget = BaseId.None;
         Notifier = null;
         ExplosionSphereValid = false;
         ExplosionRadius = 0.0f;
@@ -168,7 +150,7 @@ public abstract class EquippedObject : SimpleObject
         MaxPower = 0.0f;
 
         EquipManager.Initialize(this);
-        CollisionGroupManager.Initialize(this);
+        CollisionGroupManager = new(this);
     }
 
     protected override void Destruct()
@@ -201,11 +183,11 @@ public abstract class EquippedObject : SimpleObject
         Notifier = null;
     }
 
-    public virtual void Notify(INotify.Event @event, object? data)
+    public virtual void Notify(Notification notification)
     {
         if (Notifier != null)
         {
-            Notifier.Notify(@event, data);
+            Notifier.Notify(notification);
         }
     }
 
@@ -236,7 +218,8 @@ public abstract class EquippedObject : SimpleObject
     {
         foreach (ref var state in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
         {
-            Archetype.CollisionGroup? archetypeGroup = EquippedArchetype().GetGroupById(state.Id);
+            Archetype.CollisionGroup archetypeGroup = EquippedArchetype().GetGroupById(state.Id) ??
+                throw new InvalidOperationException("The archetype has no collision group of the id.");
             CollisionGroupInstance group = new(archetypeGroup, this);
             group.SetRelativeHealth(state.Health);
             if (state.Health == 0.0)
@@ -366,36 +349,36 @@ public abstract class EquippedObject : SimpleObject
         }
     }
 
-    protected virtual Equip? AllocEquip(ushort id, Archetype.Equipment? equipmentArchetype, bool temporary)
+    protected virtual Equip? AllocEquip(ushort id, Archetype.Equipment equipmentArchetype, bool temporary)
     {
         switch (equipmentArchetype.GetClassType())
         {
             case Archetype.ClassType.Light:
-                return new LightEquip(this, id, (Archetype.Light?)equipmentArchetype, temporary);
+                return new LightEquip(this, id, (Archetype.Light)equipmentArchetype, temporary);
             case Archetype.ClassType.AttachedFxEquip:
-                return new AttachedFxEquip(this, id, (Archetype.AttachedFxEquip?)equipmentArchetype, temporary);
+                return new AttachedFxEquip(this, id, (Archetype.AttachedFxEquip)equipmentArchetype, temporary);
             case Archetype.ClassType.InternalFxEquip:
-                return new InternalFxEquip(this, id, (Archetype.InternalFxEquip?)equipmentArchetype, temporary);
+                return new InternalFxEquip(this, id, (Archetype.InternalFxEquip)equipmentArchetype, temporary);
             case Archetype.ClassType.Gun:
-                return new GunEquip(this, id, (Archetype.Gun?)equipmentArchetype, temporary);
+                return new GunEquip(this, id, (Archetype.Gun)equipmentArchetype, temporary);
             case Archetype.ClassType.MineDropper:
-                return new MineDropperEquip(this, id, (Archetype.MineDropper?)equipmentArchetype, temporary);
+                return new MineDropperEquip(this, id, (Archetype.MineDropper)equipmentArchetype, temporary);
             case Archetype.ClassType.CounterMeasureDropper:
-                return new CounterMeasureDropperEquip(this, id, (Archetype.CounterMeasureDropper?)equipmentArchetype, temporary);
+                return new CounterMeasureDropperEquip(this, id, (Archetype.CounterMeasureDropper)equipmentArchetype, temporary);
             case Archetype.ClassType.ShieldGenerator:
-                return new ShieldGeneratorEquip(this, id, (Archetype.ShieldGenerator?)equipmentArchetype, temporary);
+                return new ShieldGeneratorEquip(this, id, (Archetype.ShieldGenerator)equipmentArchetype, temporary);
             case Archetype.ClassType.CargoPod:
-                return new CargoPodEquip(this, id, (Archetype.CargoPod?)equipmentArchetype, temporary);
+                return new CargoPodEquip(this, id, (Archetype.CargoPod)equipmentArchetype, temporary);
             case Archetype.ClassType.Power:
-                return new PowerEquip(this, id, (Archetype.Power?)equipmentArchetype, temporary);
+                return new PowerEquip(this, id, (Archetype.Power)equipmentArchetype, temporary);
             case Archetype.ClassType.Scanner:
-                return new ScannerEquip(this, id, (Archetype.Scanner?)equipmentArchetype, temporary);
+                return new ScannerEquip(this, id, (Archetype.Scanner)equipmentArchetype, temporary);
             case Archetype.ClassType.RepairDroid:
-                return new RepairDroidEquip(this, id, (Archetype.RepairDroid?)equipmentArchetype, temporary);
+                return new RepairDroidEquip(this, id, (Archetype.RepairDroid)equipmentArchetype, temporary);
             case Archetype.ClassType.CloakingDevice:
-                return new CloakingDeviceEquip(this, id, (Archetype.CloakingDevice?)equipmentArchetype, temporary);
+                return new CloakingDeviceEquip(this, id, (Archetype.CloakingDevice)equipmentArchetype, temporary);
             case Archetype.ClassType.Armor:
-                return new ArmorEquip(this, id, (Archetype.Armor?)equipmentArchetype, temporary);
+                return new ArmorEquip(this, id, (Archetype.Armor)equipmentArchetype, temporary);
             default:
                 GameLog.Warning($"AllocEquip: Archetype[{equipmentArchetype.Nickname.GetString()}] not supported/equippable!");
                 return null;
@@ -474,7 +457,7 @@ public abstract class EquippedObject : SimpleObject
         }
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
         FormattedText name = new();
         FormattedText secondName = new();
@@ -483,18 +466,18 @@ public abstract class EquippedObject : SimpleObject
         return name.StringId;
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        base.Update(delta, flags);
+        base.Update(delta, level);
 
         bool dead = Recovers && GetRelativeHealth() <= 0.0;
         EquipTraverser traverser = new(~EquipType.Passive);
         Equip? equip;
         while ((equip = EquipManager.Traverse(traverser)) != null)
         {
-            equip.Update(delta, flags);
+            equip.Update(delta, level);
         }
-        if (BehaviorManager != null && !dead && (flags & UpdateFlags.NoBehavior) == 0 && (ControlExclusion & ControlExclusion.Behavior) == 0)
+        if (BehaviorManager != null && !dead && level != UpdateLevel.Dumb && !ControlExclusion.Behavior)
         {
             BehaviorManager.Update(delta);
         }
@@ -502,19 +485,19 @@ public abstract class EquippedObject : SimpleObject
         return 0;
     }
 
-    public void AttitudeTowardsSymmetrical(ref float attitude, EquippedObject? other, ref float otherAttitude)
+    public void AttitudeTowardsSymmetrical(ref float attitude, EquippedObject other, ref float otherAttitude)
     {
-        if (Reputation.Vibe.AttitudeTowardsSymmetrical(Vibe, other.Vibe, ref attitude, ref otherAttitude) != 0)
+        if (!Reputation.Vibe.AttitudeTowardsSymmetrical(Vibe, other.Vibe, ref attitude, ref otherAttitude))
         {
             attitude = 0.0f;
             otherAttitude = 0.0f;
         }
     }
 
-    public float AttitudeTowards(EquippedObject? other)
+    public float AttitudeTowards(EquippedObject other)
     {
         float attitude = default;
-        if (Reputation.Vibe.AttitudeTowards(Vibe, other.Vibe, ref attitude) != 0)
+        if (!Reputation.Vibe.AttitudeTowards(Vibe, other.Vibe, ref attitude))
         {
             return 0.0f;
         }
@@ -551,15 +534,14 @@ public abstract class EquippedObject : SimpleObject
                 {
                     if (time == 0.0f)
                     {
-                        bool opening = true;
-                        Notify(INotify.Event.DockAnimation, opening);
-                        EngineHost.Animation.ScriptStart(animation.Index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
+                        Notify(new DockAnimationNotification(opening: true));
+                        EngineHost.Animation.ScriptStart(animation.Index, default,
                             global::Liberty.Engine.Scene.Animation.AnimationTime.Begin, 1.0f, 0.0f, 1.0f, 1.0f, null);
                         AnimationDatabase.Add(animation.Index);
                     }
                     else if (time <= animation.Time)
                     {
-                        EngineHost.Animation.ScriptStart(animation.Index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward,
+                        EngineHost.Animation.ScriptStart(animation.Index, default,
                             global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                     }
                 }
@@ -568,15 +550,14 @@ public abstract class EquippedObject : SimpleObject
             {
                 if (time >= duration)
                 {
-                    bool opening = false;
-                    Notify(INotify.Event.DockAnimation, opening);
-                    EngineHost.Animation.ScriptStart(animation.Index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
+                    Notify(new DockAnimationNotification(opening: false));
+                    EngineHost.Animation.ScriptStart(animation.Index, new() { Backwards = true },
                         global::Liberty.Engine.Scene.Animation.AnimationTime.End, 1.0f, 0.0f, 1.0f, 1.0f, null);
                     AnimationDatabase.Add(animation.Index);
                 }
                 else if (time >= animation.Time)
                 {
-                    EngineHost.Animation.ScriptStart(animation.Index, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards,
+                    EngineHost.Animation.ScriptStart(animation.Index, new() { Backwards = true },
                         global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                 }
             }
@@ -597,7 +578,7 @@ public abstract class EquippedObject : SimpleObject
         DockAnimations.Clear();
     }
 
-    protected void InitializeDockingPoints(uint target)
+    protected void InitializeDockingPoints(BaseId target)
     {
         DockTarget = target;
         List<Archetype.DockHardpointInfo> docks = EquippedArchetype().DockInfo;
@@ -609,7 +590,7 @@ public abstract class EquippedObject : SimpleObject
                 animation.Index = EngineHost.Animation.CreateScriptInstance(EquippedArchetype().GetScriptSet(), GetIndex(), dock.Animation.GetString());
                 if (animation.Index == -1)
                 {
-                    GameLog.Error($"failed to find animation ({dock.Animation.GetString()}) in object ({archetype.Nickname.GetString()})");
+                    GameLog.Error($"failed to find animation ({dock.Animation.GetString()}) in object ({GetArchetype().Nickname.GetString()})");
                 }
             }
             else
@@ -884,8 +865,7 @@ public abstract class EquippedObject : SimpleObject
                 }
                 if (damage.GetCause() == DamageCause.Decay)
                 {
-                    object id = (long)entry.SubObjectId;
-                    Notify(equip.GetType() == EquipType.Cargo ? INotify.Event.CargoDecayed : INotify.Event.EquipDecayed, id);
+                    Notify(equip.GetType() == EquipType.Cargo ? new CargoDecayedNotification() : new EquipDecayedNotification());
                 }
                 AttachedEquip? attached = AttachedEquip.Cast(equip);
                 if (attached != null)
@@ -957,7 +937,7 @@ public abstract class EquippedObject : SimpleObject
     protected void ComputeExplosionDamageBoundingSphere(ref float radius, ref Vector center)
     {
         int root = GetIndex();
-        EngineHost.Engine.GetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float rootRadius, out Vector rootCenter);
+        EngineHost.Engine.GetInstanceBoundingSphere(root, out float rootRadius, out Vector rootCenter, recurse: false);
         rootCenter = GetTransform() * rootCenter;
 
         float minX = rootCenter.X - rootRadius;
@@ -968,14 +948,14 @@ public abstract class EquippedObject : SimpleObject
         float maxZ = rootCenter.Z + rootRadius;
         List<Geometry.Sphere> spheres = [];
 
-        for (int instance = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, -1); instance != -1;
-            instance = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, instance))
+        for (int instance = EngineHost.Engine.GetInstanceChildNext(root, -1); instance != -1;
+            instance = EngineHost.Engine.GetInstanceChildNext(root, instance))
         {
             if (InstanceToSubObjectId(instance) != SubObjectIds.Root)
             {
                 continue;
             }
-            EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out float partRadius, out Vector partCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(instance, out float partRadius, out Vector partCenter, recurse: false);
             Geometry.Sphere sphere = new(EngineHost.Engine.GetTransform(instance) * partCenter, partRadius);
             spheres.Add(sphere);
             minX = global::System.Math.Min(minX, sphere.Center.X - sphere.Radius);
@@ -1004,12 +984,14 @@ public abstract class EquippedObject : SimpleObject
         center = GetTransform().InverseRotateTranslate(center);
     }
 
+    public BehaviorManager RequiredBehaviorInterface => BehaviorManager ?? throw new InvalidOperationException("The object has no behavior manager.");
+
     public BehaviorManager? GetBehaviorInterface()
     {
         return BehaviorManager;
     }
 
-    public BehaviorManager? CreateBehaviorInterface(SpaceObject? @object, int stateGraph)
+    public BehaviorManager? CreateBehaviorInterface(SpaceObject @object, int stateGraph)
     {
         if (BehaviorManager == null)
         {
@@ -1020,14 +1002,9 @@ public abstract class EquippedObject : SimpleObject
         return BehaviorManager;
     }
 
-    public void SetControlExclusion(ControlExclusion flags)
+    public void SetControlExclusion(ControlExclusion exclusion)
     {
-        ControlExclusion = flags;
-    }
-
-    public bool IsControlExcluded(ControlExclusion flags)
-    {
-        return (ControlExclusion & flags) != 0;
+        ControlExclusion = exclusion;
     }
 
     internal const EquipType HealthEquipTypes = EquipType.Attached & ~EquipType.Shield;

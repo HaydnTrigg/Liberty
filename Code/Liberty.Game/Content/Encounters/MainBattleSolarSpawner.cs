@@ -17,13 +17,13 @@ public class MainBattleSolarSpawner : EncounterSpawner
         base.Destruct();
     }
 
-    public override bool TestRule(bool forSpeaker, EncounterCommLine? rule, EncounterGroup? group, ContentPlayer? player)
+    public override bool TestRule(bool forSpeaker, EncounterCommLine rule, EncounterGroup group, ContentPlayer? player)
     {
         if (forSpeaker)
         {
             return base.TestRule(true, rule, group, player);
         }
-        if (rule!.Audience != EncounterCommReceiver.PlayersInRange && rule.Audience != EncounterCommReceiver.PlayersOutOfRange)
+        if (rule.Audience != EncounterCommReceiver.PlayersInRange && rule.Audience != EncounterCommReceiver.PlayersOutOfRange)
         {
             return base.TestRule(false, rule, group, player);
         }
@@ -33,17 +33,17 @@ public class MainBattleSolarSpawner : EncounterSpawner
         }
 
         bool inRange = rule.Audience == EncounterCommReceiver.PlayersInRange;
-        List<ContentPlayer?> players = group!.Mission!.GetPlayers();
+        List<ContentPlayer> players = group.Mission.GetPlayers();
         rule.Clients.EnsureCapacity(players.Count);
 
-        Vector position = player.GetShip()!.GetPosition();
-        foreach (ContentPlayer? otherPlayer in players)
+        Vector position = player.RequiredShip.GetPosition();
+        foreach (ContentPlayer otherPlayer in players)
         {
-            if (otherPlayer!.GetShip() == null)
+            if (otherPlayer.GetShip() == null)
             {
                 continue;
             }
-            float distance = (otherPlayer.GetShip()!.GetPosition() - position).MagnitudeSquared();
+            float distance = (otherPlayer.RequiredShip.GetPosition() - position).MagnitudeSquared();
             if (inRange ? distance <= BattleEncounter.CommRangeSquared : distance > BattleEncounter.CommRangeSquared)
             {
                 rule.Clients.Add(otherPlayer.GetClient());

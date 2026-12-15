@@ -2,8 +2,8 @@ namespace Liberty.Game.Server;
 
 public class GoTradelaneRequest
 {
-    public uint Ship;
-    public uint FirstRing;
-    public uint SecondRing;
+    public ObjectId Ship;
+    public ObjectId FirstRing;
+    public ObjectId SecondRing;
     public bool Instant;
 }

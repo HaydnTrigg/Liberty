@@ -4,19 +4,18 @@ public class MunitionLaunch
 {
     public MunitionLaunch()
     {
-        OwnerId = 0;
+        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
-        Munition = null;
-        TargetId = 0;
+        TargetId = ObjectId.None;
         TargetSubObject = SubObjectIds.None;
     }
 
-    public uint OwnerId;
+    public ObjectId OwnerId;
     public ushort LauncherId;
-    public Archetype.Munition? Munition;
+    public required Archetype.Munition Munition;
     public Vector Position;
     public Matrix3 Orientation;
     public Vector Velocity;
-    public uint TargetId;
+    public ObjectId TargetId;
     public ushort TargetSubObject;
 }

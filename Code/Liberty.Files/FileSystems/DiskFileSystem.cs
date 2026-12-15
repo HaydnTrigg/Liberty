@@ -9,6 +9,8 @@ public sealed class DiskFileSystem : FileSystem
 {
     private const uint FileFlagsKept = 0x80000000 | 0x10000000 | 0x08000000 | 0x04000000;
 
+    private const uint ShareModesKept = (uint)(FileShare.ReadWrite | FileShare.Delete);
+
     private readonly int _rootIndex;
     private readonly FileSystem? _parent;
     private readonly nint _file;
@@ -343,7 +345,7 @@ public sealed class DiskFileSystem : FileSystem
         try
         {
             SafeFileHandle handle = File.OpenHandle(path, (FileMode)description.CreationDistribution, fileAccess,
-                (FileShare)(description.ShareMode & 7), (FileOptions)(description.FlagsAndAttributes & FileFlagsKept));
+                (FileShare)(description.ShareMode & ShareModesKept), (FileOptions)(description.FlagsAndAttributes & FileFlagsKept));
             return DiskHandles.Add(new DiskFile(handle));
         }
         catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)

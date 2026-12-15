@@ -2,24 +2,15 @@ namespace Liberty.Game.Common.Ai;
 
 public class DelayBehavior : Behavior
 {
-    public IdleIdea Idle = new();
+    public readonly IdleIdea Idle;
     public float Delay;
     public float Elapsed;
 
-    public DelayBehavior() : base()
+    public DelayBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Idle.Initialize(Owner, Pilot, manager);
-            Delay = 0.0f;
-            Elapsed = 0.0f;
-        }
-        return initialized;
+        Idle = new(owner, pilot, manager);
+        Delay = 0.0f;
+        Elapsed = 0.0f;
     }
 
     public override void Activate()
@@ -34,28 +25,24 @@ public class DelayBehavior : Behavior
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
         Idle.Update(DeltaTime);
         Elapsed += DeltaTime;
         if (Elapsed > Delay)
         {
             Elapsed = -100000000.0f;
-            Manager.SetBehaviorResult(20);
+            Manager.SetBehaviorResult(BehaviorType.Delay);
         }
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         ShipAi.DelayDirective delayDirective = (ShipAi.DelayDirective)directive;
         Elapsed = Delay = delayDirective.Time;

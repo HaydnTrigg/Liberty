@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Bases;
 
 public class SequenceScript
@@ -18,7 +20,11 @@ public class SequenceScript
 
     public Csys SceneFrame = new();
 
-    public int Type;
+    public SequenceScriptType Type;
+
+    public ThornScript RequiredScript => Script ?? throw new InvalidOperationException("The script is not loaded.");
+
+    public global::Liberty.Engine.Thorn.ThornPlayer RequiredEngine => Engine ?? throw new InvalidOperationException("The script file was not loaded.");
 
     public SequenceScript()
     {
@@ -42,7 +48,7 @@ public class SequenceScript
 
     public void Delete() => Destruct();
 
-    public void Load(RoomObject? room, ScriptSequence? sequence)
+    public void Load(RoomObject room, ScriptSequence sequence)
     {
         if (Script != null)
         {
@@ -51,8 +57,7 @@ public class SequenceScript
             Script = null;
             Engine = ThornScripts.Load(Name);
         }
-        Script = new ThornScript();
-        Script.SetOwner(room, sequence);
+        Script = new ThornScript(room, sequence);
         Script.SceneFrame.CopyFrom(SceneFrame);
     }
 }

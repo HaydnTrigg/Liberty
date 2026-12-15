@@ -8,13 +8,12 @@ public sealed class InstanceJoint
     private const int FirstVariable = 0;
     private const int SecondVariable = 1;
     private const int ThirdVariable = 2;
-    private const int QuaternionStart = 3;
 
-    private readonly float[] _state = new float[7];
+    private readonly float[] _state = new float[Pose.FloatCount];
 
     public InstanceJoint()
     {
-        _state[QuaternionStart] = 1.0f;
+        _state[Pose.OrientationOffset] = 1.0f;
         Dirty = true;
     }
 
@@ -86,13 +85,13 @@ public sealed class InstanceJoint
                 _state[SecondVariable] = values[1];
                 break;
             case JointType.Spherical:
-                values[..4].CopyTo(_state.AsSpan(QuaternionStart));
+                values[..Quaternion.FloatCount].CopyTo(_state.AsSpan(Pose.OrientationOffset));
                 break;
             case JointType.Translational:
-                values[..3].CopyTo(_state);
+                values[..Vector.FloatCount].CopyTo(_state);
                 break;
             case JointType.Loose:
-                values[..7].CopyTo(_state);
+                values[..Pose.FloatCount].CopyTo(_state);
                 break;
             default:
                 break;
@@ -112,10 +111,10 @@ public sealed class InstanceJoint
                 values[1] = _state[SecondVariable];
                 break;
             case JointType.Spherical:
-                _state.AsSpan(QuaternionStart, 4).CopyTo(values);
+                _state.AsSpan(Pose.OrientationOffset, Quaternion.FloatCount).CopyTo(values);
                 break;
             case JointType.Translational:
-                _state.AsSpan(0, 3).CopyTo(values);
+                _state.AsSpan(0, Vector.FloatCount).CopyTo(values);
                 break;
             case JointType.Loose:
                 _state.AsSpan().CopyTo(values);
@@ -125,7 +124,7 @@ public sealed class InstanceJoint
         }
     }
 
-    private Quaternion Rotation => new(_state[QuaternionStart], _state[QuaternionStart + 1], _state[QuaternionStart + 2], _state[QuaternionStart + 3]);
+    private Quaternion Rotation => new(_state[Pose.OrientationOffset], _state[Pose.OrientationOffset + 1], _state[Pose.OrientationOffset + 2], _state[Pose.OrientationOffset + 3]);
 
     private Vector Position => new(_state[FirstVariable], _state[SecondVariable], _state[ThirdVariable]);
 }

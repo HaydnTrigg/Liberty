@@ -42,7 +42,7 @@ public static class VoiceProperties
                 }
                 else if (ini.IsValue("gender"))
                 {
-                    string? gender = ini.GetValueString();
+                    string gender = ini.GetValueString();
                     if (string.Equals(gender, "male", StringComparison.OrdinalIgnoreCase))
                     {
                         info.Flags |= VoiceFlags.Male;
@@ -56,7 +56,7 @@ public static class VoiceProperties
                 {
                     for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                     {
-                        string? role = ini.GetValueString(valueIndex);
+                        string role = ini.GetValueString(valueIndex);
                         foreach (VoiceRole entry in s_roles)
                         {
                             if (string.CompareOrdinal(role, entry.Name) == 0)

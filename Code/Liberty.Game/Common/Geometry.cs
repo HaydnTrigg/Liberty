@@ -26,18 +26,18 @@ public static class Geometry
             Offset = 0.0f;
         }
 
-        public int Classify(in Vector point, float sphereRadius)
+        public PlaneSide Classify(in Vector point, float sphereRadius)
         {
             float distance = Distance(point);
             if (distance > sphereRadius)
             {
-                return 1;
+                return PlaneSide.Front;
             }
             if (distance < -sphereRadius)
             {
-                return 2;
+                return PlaneSide.Behind;
             }
-            return 0;
+            return PlaneSide.Touching;
         }
 
         public void Set(in Vector point, in Vector normal)
@@ -309,15 +309,15 @@ public static class Geometry
             return distance - GetRadius(offset);
         }
 
-        public int Classify(Geometry.Plane plane)
+        public PlaneSide Classify(Geometry.Plane plane)
         {
             Vector reach = Scaled.Transpose() * plane.Normal;
             float distance = Vector.Dot(Transform.Translation, plane.Normal) - plane.Offset;
             if (distance * distance >= Vector.Dot(reach, plane.Normal))
             {
-                return distance < 0.0f ? 2 : 1;
+                return distance < 0.0f ? PlaneSide.Behind : PlaneSide.Front;
             }
-            return 0;
+            return PlaneSide.Touching;
         }
 
         public Transform Transform = Transform.Identity;
@@ -575,7 +575,7 @@ public static class Geometry
     {
         for (int side = 0; side < 6; side++)
         {
-            if (frustum.GetPlane(side).Classify(sphere.Center, sphere.Radius) == 2)
+            if (frustum.GetPlane(side).Classify(sphere.Center, sphere.Radius) == PlaneSide.Behind)
             {
                 return true;
             }
@@ -585,31 +585,34 @@ public static class Geometry
 
     internal static bool FrustumCullEllipsoid(Geometry.Frustum frustum, Geometry.ScaledEllipsoid ellipsoid)
     {
-        global::System.Span<int> sides = stackalloc int[6];
+        global::System.Span<PlaneSide> sides = stackalloc PlaneSide[6];
         for (int side = 0; side < 6; side++)
         {
             sides[side] = ellipsoid.Classify(frustum.GetPlane(side));
-            if (sides[side] == 2)
+            if (sides[side] == PlaneSide.Behind)
             {
                 return true;
             }
         }
-        if (sides[1] != 0)
+        if (sides[1] != PlaneSide.Touching)
         {
             return false;
         }
 
-        int cut = (sides[2] == 0 ? 1 : 0) + ((sides[3] == 0 ? 1 : 0) + ((sides[4] == 0 ? 1 : 0) + (sides[5] == 0 ? 1 : 0) * 2) * 2) * 2;
+        bool cutsLeft = sides[2] == PlaneSide.Touching;
+        bool cutsRight = sides[3] == PlaneSide.Touching;
+        bool cutsTop = sides[4] == PlaneSide.Touching;
+        bool cutsBottom = sides[5] == PlaneSide.Touching;
         float depth = frustum.FarDistance;
         Vector back = -frustum.Transform.Orientation.GetK();
         Geometry.Plane plane = new();
 
-        if ((cut & 3) == 1 || (cut & 3) == 2)
+        if (cutsLeft != cutsRight)
         {
             float half = (float)(global::System.Math.Tan(frustum.HorizontalFov * 0.5) * frustum.FarDistance);
             Vector edge = frustum.Transform.Translation + back * depth;
             float angle;
-            if ((cut & 1) != 0)
+            if (cutsLeft)
             {
                 edge += frustum.Transform.Orientation.GetI() * -half;
                 angle = (float)((frustum.HorizontalFov + MathConstants.Pi) * -0.5);
@@ -623,19 +626,19 @@ public static class Geometry
             {
                 float turn = step * angle / EdgeSteps;
                 plane.Set(edge, new Vector(global::System.MathF.Sin(turn), 0.0f, -global::System.MathF.Cos(turn)));
-                if (ellipsoid.Classify(plane) == 1)
+                if (ellipsoid.Classify(plane) == PlaneSide.Front)
                 {
                     return true;
                 }
             }
         }
 
-        if ((cut & 12) == 4 || (cut & 12) == 8)
+        if (cutsTop != cutsBottom)
         {
             float half = (float)(global::System.Math.Tan(frustum.VerticalFov * 0.5) * frustum.FarDistance);
             Vector edge = frustum.Transform.Translation + back * depth;
             float angle;
-            if ((cut & 4) != 0)
+            if (cutsTop)
             {
                 edge += frustum.Transform.Orientation.GetJ() * half;
                 angle = (float)((frustum.VerticalFov + MathConstants.Pi) * 0.5);
@@ -649,7 +652,7 @@ public static class Geometry
             {
                 float turn = step * angle / EdgeSteps;
                 plane.Set(edge, new Vector(0.0f, global::System.MathF.Sin(turn), -global::System.MathF.Cos(turn)));
-                if (ellipsoid.Classify(plane) == 1)
+                if (ellipsoid.Classify(plane) == PlaneSide.Front)
                 {
                     return true;
                 }

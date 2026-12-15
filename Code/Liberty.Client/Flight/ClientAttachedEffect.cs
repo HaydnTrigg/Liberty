@@ -1,14 +1,12 @@
+using System;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientAttachedEffect : ClientEquip
 {
-    public ArchetypeClient.AttachedEffect? ClientArchetype()
-    {
-        return Equipment != null ? (ArchetypeClient.AttachedEffect?)Equipment.GetArchetype()!.ClientObject : null;
-    }
-
     public EffectInstance Effect = new();
 
     protected override void Destruct()
@@ -17,36 +15,38 @@ public class ClientAttachedEffect : ClientEquip
         base.Destruct();
     }
 
-    public ClientAttachedEffect(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientAttachedEffect(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        if (!ClientArchetype()!.Particles.IsEmpty())
+        if (!RequiredClientArchetype.Particles.IsEmpty())
         {
-            AttachedFxEquip? effectEquipment = (AttachedFxEquip?)this.Equipment;
+            AttachedFxEquip effectEquipment = (AttachedFxEquip)this.RequiredEquipment;
             global::Liberty.Engine.Scene.HardpointInfo placement = default;
-            if (effectEquipment!.GetHardpointInfo(ref placement))
+            if (effectEquipment.GetHardpointInfo(ref placement))
             {
-                CreateEffectFactory.Basic.Create(ClientArchetype()!.Particles, this.Owner, effectEquipment.GetParentConnector(false),
+                CreateEffectFactory.Basic.Create(RequiredClientArchetype.Particles, this.Owner, effectEquipment.GetParentConnector(false),
                     new Transform(placement.Orientation, placement.Point), Effect);
             }
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        if (@event == INotify.Event.EquipDisconnecting)
+        if (notification is EquipDisconnectingNotification)
         {
-            Owner!.Effects.Remove(Effect);
+            Owner.Effects.Remove(Effect);
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     public override bool Update(float deltaTime)
     {
-        if (Equipment != null && !Equipment.IsDestroyed() && Effect.Effect != null && ClientArchetype()!.UseThrottle && Ship.Cast(Owner) != null)
+        if (Equipment != null && !RequiredEquipment.IsDestroyed() && Effect.Effect != null && RequiredClientArchetype.UseThrottle && Ship.Cast(Owner) != null)
         {
-            Effect.Effect.SetStrength(Ship.Cast(Owner)!.GetThrottle());
+            Effect.Effect.SetStrength(((Ship)Owner.RequiredCommonObject).GetThrottle());
         }
         return base.Update(deltaTime);
     }
+
+    public ArchetypeClient.AttachedEffect RequiredClientArchetype => RequiredEquipment.GetArchetype().RequireClientObject<ArchetypeClient.AttachedEffect>();
 }

@@ -1,8 +1,12 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class PhysicalAttachment : EquipmentAttachment
 {
     public GameObject? Object;
+
+    private GameObject RequiredObject => Object ?? throw new InvalidOperationException("The piece is not attached.");
 
     public PhysicalAttachment()
     {
@@ -40,20 +44,20 @@ public class PhysicalAttachment : EquipmentAttachment
         }
     }
 
-    public override bool Connect(AttachedEquip? equipment)
+    public override bool Connect(AttachedEquip equipment)
     {
-        EquippedObject? owner = equipment!.GetOwner();
+        EquippedObject? owner = equipment.GetOwner();
         Object = GameObject.Alloc(GameObject.Class.EquipmentObject);
-        Object!.Open(equipment.GetArchetype());
-        equipment.GetArchetype()!.CreateInstance(Object);
-        EngineHost.Engine.UpdateInstance(Object.GetIndex(), global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        Object.Open(equipment.GetArchetype());
+        equipment.GetArchetype().CreateInstance(Object);
+        EngineHost.Engine.UpdateInstance(Object.GetIndex(), 0.0f);
 
         bool connected = false;
         if (AttachedEquip.ConnectHardpoints(equipment.GetParentConnector(false), equipment.GetParentHardpointName().GetString(), Object.GetIndex(),
-            equipment.AttachedEquipmentArchetype()!.ChildHardpoint.GetString()) != null)
+            equipment.AttachedEquipmentArchetype().ChildHardpoint.GetString()) != null)
         {
             PhysicsSystem.CreateParameters parameters = new();
-            parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(owner!.Id);
+            parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(owner.Id);
             parameters.Unmovable = false;
             parameters.AnimTechnique = GameObject.AnimAttached;
             parameters.System = owner.System;
@@ -87,17 +91,17 @@ public class PhysicalAttachment : EquipmentAttachment
         return connected;
     }
 
-    public override GameObject? Disconnect(AttachedEquip? equipment, bool explode)
+    public override GameObject? Disconnect(AttachedEquip equipment, bool explode)
     {
         GameObject? debris = null;
         if (explode)
         {
             PhysicsSystem.DetachParameters parameters = new();
-            parameters.Mass = equipment!.GetArchetype()!.Mass;
-            if (equipment.GetArchetype()!.HasRotationInertia)
+            parameters.Mass = equipment.GetArchetype().Mass;
+            if (equipment.GetArchetype().HasRotationInertia)
             {
                 parameters.HasInertia = true;
-                parameters.Inertia = equipment.GetArchetype()!.RotationInertia;
+                parameters.Inertia = equipment.GetArchetype().RotationInertia;
             }
             debris = PhysicsSystem.DetachPart(GetRootIndex(), parameters);
         }
@@ -105,7 +109,7 @@ public class PhysicalAttachment : EquipmentAttachment
         {
             PhysicsSystem.DestroyPart(GetRootIndex());
         }
-        Object!.Release();
+        RequiredObject.Release();
         Object = null;
         return debris;
     }

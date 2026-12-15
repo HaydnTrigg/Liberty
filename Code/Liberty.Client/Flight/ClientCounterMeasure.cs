@@ -2,7 +2,7 @@ namespace Liberty.Client.Flight;
 
 public class ClientCounterMeasure : ClientProjectile
 {
-    public ClientCounterMeasure() : base((uint)ObjectKind.Countermeasure)
+    public ClientCounterMeasure() : base(ObjectKind.Countermeasure)
     {
     }
 
@@ -10,13 +10,13 @@ public class ClientCounterMeasure : ClientProjectile
     {
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Countermeasure, archetype);
-        CounterMeasure.Cast(((ICommonObjectLink)this).GetCommonObject())!.Open(archetype);
+        ((CounterMeasure)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         ((ICommonObjectLink)this).SetCommonObject(GameObject.Find(id, GameObject.Class.Countermeasure));
         return ((ICommonObjectLink)this).GetCommonObject() != null;

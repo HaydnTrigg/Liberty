@@ -1,5 +1,6 @@
 using Liberty.Client.Common;
 
+using Liberty.Client.Interface;
 namespace Liberty.Client.Screens;
 
 public class ToolTipInfo : global::System.IDisposable
@@ -11,22 +12,22 @@ public class ToolTipInfo : global::System.IDisposable
 
     public void Clear()
     {
-        TextId = 0;
+        TextId = StringId.None;
         Id = -1;
-        Command = 0;
+        Command = UserCommand.None;
         Text.Assign(null);
         HasPosition = false;
     }
 
     public int Id;
 
-    public uint TextId;
+    public StringId TextId;
 
     public WString Text = new();
 
     public TextBlock Block = new();
 
-    public int Command;
+    public UserCommand Command;
 
     public Vector Position;
 

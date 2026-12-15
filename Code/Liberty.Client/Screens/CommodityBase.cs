@@ -2,7 +2,7 @@ namespace Liberty.Client.Screens;
 
 public struct CommodityBase
 {
-    public uint SpaceObjectId;
+    public ObjectId SpaceObjectId;
 
     public int Price;
 

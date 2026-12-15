@@ -15,10 +15,10 @@ public class SessionHost : IDisposable
     public SessionHost()
     {
         SetSessionName("DPServer Generic");
-        SetMaxPlayers(16);
+        SetMaxPlayers(HostSession.DefaultMaxPlayers);
     }
 
-    public virtual ClientConnection CreateClientConnection() => new();
+    public virtual ClientConnection CreateClientConnection(uint connection) => new(this, connection);
 
     public void DispatchMessages()
     {
@@ -26,9 +26,7 @@ public class SessionHost : IDisposable
         {
             if (networkEvent.Type == NetworkEventType.Connected)
             {
-                ClientConnection proxy = CreateClientConnection();
-                proxy.Server = this;
-                proxy.Connection = networkEvent.Connection;
+                ClientConnection proxy = CreateClientConnection(networkEvent.Connection);
                 _connections[networkEvent.Connection] = proxy;
                 proxy.OnConnect();
                 continue;
@@ -52,11 +50,11 @@ public class SessionHost : IDisposable
         }
     }
 
-    public void SetSessionName(string? name) => _session.Name = name ?? "";
+    public void SetSessionName(string name) => _session.Name = name;
 
     public void SetMaxPlayers(int maxPlayers) => _session.MaxPlayers = (uint)maxPlayers;
 
-    public void SetPassword(string? password) => _session.Password = password ?? "";
+    public void SetPassword(string password) => _session.Password = password;
 
     public void SetEnumerationResponse(ReadOnlySpan<byte> data) => _session.SetEnumerationResponse(data.ToArray());
 

@@ -16,18 +16,13 @@ public class NewsBroadcastRecord : BroadcastRecord, IBroadcastRecord
 
     public void Delete() => Destruct();
 
-    public void Send(uint recipient)
+    public void Send(ClientId recipient)
     {
-        ServerModule.Current._client.SendUpdateNewsBroadcast(recipient, Properties);
+        ServerModule.Current.Client.SendUpdateNewsBroadcast(recipient, Properties);
     }
 
-    public void Unsend(uint recipient)
+    public void Unsend(ClientId recipient)
     {
-        ServerModule.Current._client.SendDestroyNewsBroadcast(recipient, Properties.Base, Properties.Id);
-    }
-
-    public static void SendComplete(uint recipient, uint @base)
-    {
-        ServerModule.Current._client.SendCompleteNewsBroadcastList(recipient, @base);
+        ServerModule.Current.Client.SendDestroyNewsBroadcast(recipient, Properties.Base, Properties.Id);
     }
 }

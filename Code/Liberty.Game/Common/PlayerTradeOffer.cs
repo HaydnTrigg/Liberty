@@ -7,7 +7,7 @@ public class PlayerTradeOffer
         return Accepted;
     }
 
-    public uint TargetPlayer;
+    public ClientId TargetPlayer;
     public PlayerTradeOffer? TargetOffer;
     public EquipmentItemList Equipment = new();
     public uint Money;
@@ -15,7 +15,7 @@ public class PlayerTradeOffer
 
     public PlayerTradeOffer()
     {
-        TargetPlayer = 0;
+        TargetPlayer = ClientId.None;
         TargetOffer = null;
         Money = 0;
         Accepted = false;
@@ -43,12 +43,12 @@ public class PlayerTradeOffer
         return TargetOffer;
     }
 
-    public uint GetTargetPlayerId()
+    public ClientId GetTargetPlayerId()
     {
         return TargetPlayer;
     }
 
-    public void SetTargetPlayerId(uint id)
+    public void SetTargetPlayerId(ClientId id)
     {
         TargetPlayer = id;
     }

@@ -6,20 +6,20 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class PlayerManeuverCondition : TriggerCondition
 {
-    public PlayerManeuverCondition(MissionBase? mission) : base(mission)
+    public PlayerManeuverCondition(MissionBase mission) : base(mission)
     {
         Target = "";
         Inverse = false;
-        TargetId = 0;
+        TargetId = ObjectId.None;
     }
 
-    public int Maneuver;
+    public BehaviorType Maneuver;
 
     public string Target { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public bool Inverse;
 
-    public uint TargetId;
+    public ObjectId TargetId;
 
     public override void Read(IniFileReader ini)
     {
@@ -43,22 +43,22 @@ public class PlayerManeuverCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         bool result = false;
 
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            uint ship = Mission.OwnerPlayer.GetShipId();
-            int behavior = ShipAi.GetBehaviorId(ship);
-            uint targeted = 0;
+            ObjectId ship = Mission.RequiredOwnerPlayer.GetShipId();
+            BehaviorType behavior = ShipAi.GetBehaviorId(ship);
+            ObjectId targeted = ObjectId.None;
 
             SpaceObjects.GetTarget(ship, ref targeted);
             if (behavior == Maneuver)
             {
-                if (behavior == BehaviorTypes.Formation)
+                if (behavior == BehaviorType.Formation)
                 {
-                    PlayerShip? player = Mission.OwnerPlayer.Ship;
+                    PlayerShip? player = Mission.RequiredOwnerPlayer.Ship;
                     NpcShip? targetShip = Mission.FindShip(targeted);
 
                     if (targetShip != null && player != null && targetShip.Leader == player.Leader)
@@ -66,7 +66,7 @@ public class PlayerManeuverCondition : TriggerCondition
                         result = true;
                     }
                 }
-                else if (TargetId == 0 || targeted == TargetId)
+                else if (TargetId == ObjectId.None || targeted == TargetId)
                 {
                     result = true;
                 }

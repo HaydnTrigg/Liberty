@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class JumpGateEffect
@@ -11,7 +13,7 @@ public class JumpGateEffect
     public ClientSolar? Solar;
     public float TimeOpen;
     public bool Closed;
-    public JumpGateGlow[] Glows = Arrays.New<JumpGateGlow>(5);
+    public JumpGateGlow[] Glows = Arrays.New<JumpGateGlow>(JumpGateEffectDescriptor.MaxGlows);
 
     public JumpGateEffect(ClientSolar? gate)
     {
@@ -62,7 +64,7 @@ public class JumpGateEffect
         {
             for (int glowIndex = 0; glowIndex < Descriptor.GlowCount; glowIndex++)
             {
-                Solar!.Effects.Remove(Glows[glowIndex].Effect);
+                Require(Solar).Effects.Remove(Glows[glowIndex].Effect);
             }
         }
         for (int glowIndex = Glows.Length - 1; glowIndex >= 0; glowIndex--)
@@ -85,7 +87,7 @@ public class JumpGateEffect
             if (!Glows[glowIndex].Created && TimeOpen > Glows[glowIndex].CreateTime)
             {
                 Glows[glowIndex].Created = true;
-                if (!CreateEffectFactory.Basic.Create(Descriptor.Glows[glowIndex].Effect, Solar, Solar!.GetIndex(), new Transform(Glows[glowIndex].Position), Glows[glowIndex].Effect))
+                if (!CreateEffectFactory.Basic.Create(Descriptor.Glows[glowIndex].Effect, Solar, Require(Solar).GetIndex(), new Transform(Glows[glowIndex].Position), Glows[glowIndex].Effect))
                 {
                     GameLog.Warning($"jump gate effect number ({glowIndex}) named ({Descriptor.Glows[glowIndex].Effect.GetString()}) did not create.");
                 }

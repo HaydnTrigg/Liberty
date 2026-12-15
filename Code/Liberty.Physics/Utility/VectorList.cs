@@ -18,7 +18,7 @@ internal class VectorList<T> : VectorListBase<T>
 	{
 		if (!ElementsPreallocated)
 		{
-			Elements = null;
+			Elements = [];
 			Capacity = 0;
 		}
 		ElementCount = 0;

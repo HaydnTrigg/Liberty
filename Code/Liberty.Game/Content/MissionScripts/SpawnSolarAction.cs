@@ -10,7 +10,7 @@ public class SpawnSolarAction : TriggerAction
 
     public bool HasOrientation;
 
-    public SpawnSolarAction(MissionBase? mission) : base(mission)
+    public SpawnSolarAction(MissionBase mission) : base(mission)
     {
         Name = "";
         HasPosition = false;

@@ -1,11 +1,15 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerEquipment : INotify
 {
     public Equip? Equipment;
-    public ServerEquippedObject? Owner;
+    public readonly ServerEquippedObject Owner;
 
-    public ServerEquipment(Equip? equipment, ServerEquippedObject? owner)
+    public Equip RequiredEquipment => Equipment ?? throw new System.InvalidOperationException("The server equipment lost its equipment.");
+
+    public ServerEquipment(Equip equipment, ServerEquippedObject owner)
     {
         this.Equipment = equipment;
         this.Owner = owner;
@@ -26,11 +30,11 @@ public class ServerEquipment : INotify
     {
     }
 
-    public virtual void Notify(INotify.Event @event, object? data)
+    public virtual void Notify(Notification notification)
     {
-        if (@event == INotify.Event.EquipDisconnecting)
+        if (notification is EquipDisconnectingNotification)
         {
-            Equipment.NotifyDisconnecting(this);
+            RequiredEquipment.NotifyDisconnecting(this);
             Equipment = null;
         }
     }

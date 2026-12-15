@@ -6,22 +6,22 @@ public class MissionSolar
 {
     public MissionSolar()
     {
-        Id = 0;
-        State = 0;
+        Id = ObjectId.None;
+        State = MissionSolarState.NotMade;
         HasPilot = false;
         Radius = 150.0f;
-        Archetype = 0;
-        System = 0;
+        Archetype = ArchetypeId.None;
+        System = SystemId.None;
         Loadout = 0;
-        Faction = unchecked((uint)-1);
-        Base = 0;
+        Faction = ReputationGroupId.None;
+        Base = BaseId.None;
         Voice = 0;
-        Visit = 0;
+        Visit = default;
     }
 
-    public uint Id;
+    public ObjectId Id;
 
-    public int State;
+    public MissionSolarState State;
 
     public ShipAi.Personality Personality = new();
 
@@ -33,15 +33,15 @@ public class MissionSolar
 
     public Transform Transform = Transform.Identity;
 
-    public uint Archetype;
+    public ArchetypeId Archetype;
 
-    public uint System;
+    public SystemId System;
 
     public uint Loadout;
 
-    public uint Faction;
+    public ReputationGroupId Faction;
 
-    public uint Base;
+    public BaseId Base;
 
     public uint Voice;
 
@@ -51,7 +51,7 @@ public class MissionSolar
 
     public FormattedText Text = new();
 
-    public VisitFlags Visit;
+    public VisitState Visit;
 
     protected virtual void Destruct()
     {

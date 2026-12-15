@@ -7,15 +7,15 @@ public sealed class QuaternionStream : ChannelObject
 {
     private readonly float[] _lastResult = [1.0f, 0.0f, 0.0f, 0.0f];
 
-    internal QuaternionStream(SceneEngine? engine, ChannelArchetype? archetype) : base(engine, archetype)
+    internal QuaternionStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
     {
     }
 
-    internal QuaternionStream(SceneEngine? engine, IVirtualChannel control) : base(engine, control)
+    internal QuaternionStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
     {
     }
 
-    internal override uint DataType => ChannelArchetype.QuaternionType;
+    internal override ChannelDataType DataType => ChannelDataType.Quaternion;
 
     internal override Span<float> Result => _lastResult;
 

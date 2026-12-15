@@ -28,6 +28,7 @@ internal sealed class MotionEvent() : TypedEvent<ThornMotionEvent>(ThornEventTyp
         EventData.Weight = motion.Weight;
         EventData.ScriptName = motion.ScriptName;
         EventData.LockedBone = motion.LockedBone;
+        EventData.Loop = motion.Loop;
     }
 
     protected override void ClearProperties()
@@ -40,5 +41,6 @@ internal sealed class MotionEvent() : TypedEvent<ThornMotionEvent>(ThornEventTyp
         EventData.Weight = 1.0f;
         EventData.ScriptName = null;
         EventData.LockedBone = null;
+        EventData.Loop = false;
     }
 }

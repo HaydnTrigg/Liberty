@@ -18,8 +18,6 @@ public sealed class AppearanceComponent(AppearanceRenderer appearance) : IEngine
     {
     }
 
-    public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
-
     public void CreateInstance(int instance, int archetype)
     {
     }

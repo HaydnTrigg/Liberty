@@ -54,6 +54,9 @@ public static unsafe partial class User32
 
     private static WindowProcedure? s_windowProcedure;
 
+    private static WindowProcedure RegisteredProcedure =>
+        s_windowProcedure ?? throw new InvalidOperationException("No window class is registered.");
+
     private static WindowProcedure? s_dialogProcedure;
 
     public static ushort RegisterWindowClass(string name, uint style, nint instance, nint icon, nint cursor, nint background,
@@ -79,7 +82,7 @@ public static unsafe partial class User32
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static nint WindowClassProcedure(nint window, uint message, nuint wParam, nint lParam) =>
-        s_windowProcedure!(window, message, wParam, lParam);
+        RegisteredProcedure(window, message, wParam, lParam);
 
     public static nint RunDialog(nint instance, byte[] template, nint owner, WindowProcedure procedure)
     {
@@ -235,7 +238,7 @@ public static unsafe partial class User32
     public static partial bool SetWindowTextW(nint window, string text);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial int MessageBoxW(nint owner, string text, string caption, uint type);
+    public static partial int MessageBoxW(nint owner, string? text, string? caption, uint type);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -260,7 +263,7 @@ public static unsafe partial class User32
 
     public static bool GetKeyboardState(Span<byte> keys)
     {
-        if (keys.Length < 256)
+        if (keys.Length < VirtualKeyCount)
         {
             throw new ArgumentException("256 bytes", nameof(keys));
         }
@@ -278,7 +281,7 @@ public static unsafe partial class User32
 
     public static int ToUnicode(uint virtualKey, uint scanCode, ReadOnlySpan<byte> keyState, Span<char> buffer, uint flags)
     {
-        if (keyState.Length < 256)
+        if (keyState.Length < VirtualKeyCount)
         {
             throw new ArgumentException("256 bytes", nameof(keyState));
         }
@@ -307,6 +310,8 @@ public static unsafe partial class User32
     private static partial int GetKeyNameTextW(int lParam, char* buffer, int size);
 
     public const uint QueueAllInput = 0x04FF;
+
+    public const int VirtualKeyCount = 256;
 
     [LibraryImport("user32.dll")]
     public static partial uint MsgWaitForMultipleObjects(uint count, in nint handles, int waitAll, uint milliseconds, uint wakeMask);

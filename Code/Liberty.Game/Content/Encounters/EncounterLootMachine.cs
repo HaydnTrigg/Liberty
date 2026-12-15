@@ -10,10 +10,12 @@ public class EncounterLootMachine : EncounterObjectMachine
     {
     }
 
-    public EncounterObject? Find(uint objectId)
+    public EncounterObject? Find(ObjectId objectId)
     {
         return Loot.Find(objectId);
     }
+
+    public EncounterObject Get(ObjectId objectId) => Loot.Require(objectId);
 
     public EncounterObjectList Loot = new();
 
@@ -27,36 +29,35 @@ public class EncounterLootMachine : EncounterObjectMachine
     {
         Loot.Add(record.Clone());
 
-        LootStateMessage created = new(EncounterMessageId.LootCreated, record.Object, 0);
+        EncounterLootCreatedMessage created = new() { Object = record.Object };
         SendImmediateMessage(created, Owner);
     }
 
-    public override bool HandleEvent(StateMachineEvent? @event, int state)
+    public override bool HandleEvent(StateMachineEvent @event, int state)
     {
         if (state != 0)
         {
             return false;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.DropLoot);
-        if (message != null)
+        EncounterDropLootMessage? drop = StateMachineEvents.GetStateMessage<EncounterDropLootMessage>(@event, GetState());
+        if (drop != null)
         {
-            LootStateMessage drop = (LootStateMessage)message;
-            uint ship = drop.Value;
-            ContentPlayer? player = ContentPlayer.FindByShip(ship);
-            EncounterLoot? loot = (EncounterLoot?)Find(drop.Object);
+            ObjectId ship = drop.Ship;
+            ContentPlayer player = ContentPlayer.RequireByShip(ship);
+            EncounterLoot loot = (EncounterLoot)Get(drop.Object);
 
-            Player.RemoveCargo(loot!.CarrierClient, loot.CargoId, 1);
+            Player.RemoveCargo(loot.CarrierClient, loot.CargoId, 1);
 
             SpaceObjects.LootInfo info = new();
-            info.System = player!.GetSystem()!.GetId();
+            info.System = player.RequiredSystem.GetId();
             info.ArchetypeId = GoodList.GetArchetypeId(loot.Good);
             info.Owner = player.GetShipId();
 
             Vector velocity = default;
             Vector spin = default;
             SpaceObjects.GetMotion(info.Owner, ref velocity, ref spin);
-            info.Position = player.GetShip()!.GetPosition() + new Vector(0.0f, 10.0f, 0.0f);
+            info.Position = player.RequiredShip.GetPosition() + new Vector(0.0f, 10.0f, 0.0f);
             info.Velocity = velocity + new Vector(0.0f, 10.0f, 0.0f);
             info.AngularVelocity = spin;
             info.Count = 1;
@@ -67,44 +68,44 @@ public class EncounterLootMachine : EncounterObjectMachine
 
             loot.State = EncounterObjectState.Alive;
             loot.Count = (int)info.Count;
-            loot.CarrierClient = 0;
+            loot.CarrierClient = ClientId.None;
             loot.CargoId = SubObjectIds.None;
 
-            LootStateMessage dropped = new(EncounterMessageId.LootDropped, loot.Object, ship);
+            EncounterLootDroppedMessage dropped = new() { Object = loot.Object, Ship = ship };
             SendImmediateMessage(dropped, Owner);
             return true;
         }
 
         ObjectDestroyedMessage? destroyedMessage =
-            (ObjectDestroyedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.ObjectDestroyed);
+            StateMachineEvents.GetControllerMessage<ObjectDestroyedMessage>(@event);
         if (destroyedMessage != null)
         {
             EncounterLoot? loot = (EncounterLoot?)Find(destroyedMessage.Object);
             if (loot != null)
             {
-                loot.State = destroyedMessage.Type == (uint)DestroyType.Fuse || destroyedMessage.Type == (uint)DestroyType.Vanish ? EncounterObjectState.Destroyed : EncounterObjectState.Carried;
+                loot.State = destroyedMessage.Type == DestroyType.Fuse || destroyedMessage.Type == DestroyType.Vanish ? EncounterObjectState.Destroyed : EncounterObjectState.Carried;
 
-                if (destroyedMessage.Type == (uint)DestroyType.Fuse)
+                if (destroyedMessage.Type == DestroyType.Fuse)
                 {
-                    LootStateMessage destroyed = new(EncounterMessageId.LootDestroyed, loot.Object, 0);
+                    EncounterLootDestroyedMessage destroyed = new() { Object = loot.Object };
                     SendImmediateMessage(destroyed, Owner);
                 }
-                else if (destroyedMessage.Type == (uint)DestroyType.Vanish)
+                else if (destroyedMessage.Type == DestroyType.Vanish)
                 {
-                    LootStateMessage vanished = new(EncounterMessageId.LootVanished, loot.Object, 0);
+                    EncounterLootVanishedMessage vanished = new() { Object = loot.Object };
                     SendImmediateMessage(vanished, Owner);
                 }
 
-                if (loot.Kind == EncounterPartKind.CriticalLoot && Find(0, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Alive, 0).Count == 0)
+                if (loot.Kind == EncounterPartKind.CriticalLoot && Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All).Count == 0)
                 {
-                    LootStateMessage gone = new(EncounterMessageId.LootAllGone, loot.Object, destroyedMessage.Killer);
+                    EncounterLootAllGoneMessage gone = new() { Object = loot.Object, Ship = destroyedMessage.Killer };
                     SendImmediateMessage(gone, Owner);
                 }
             }
             return true;
         }
 
-        TractoredMessage? tractoredMessage = (TractoredMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Tractored);
+        TractoredMessage? tractoredMessage = StateMachineEvents.GetControllerMessage<TractoredMessage>(@event);
         if (tractoredMessage != null)
         {
             EncounterLoot? loot = (EncounterLoot?)Find(tractoredMessage.Loot);
@@ -113,15 +114,15 @@ public class EncounterLootMachine : EncounterObjectMachine
                 loot.Count -= (int)tractoredMessage.Count;
                 loot.Good = tractoredMessage.Good;
                 loot.CargoId = tractoredMessage.CargoId;
-                loot.CarrierClient = ContentPlayer.FindByShip(tractoredMessage.Ship)!.GetClient();
+                loot.CarrierClient = ContentPlayer.RequireByShip(tractoredMessage.Ship).GetClient();
                 if (loot.Count == 0)
                 {
-                    LootStateMessage tractored = new(EncounterMessageId.LootTractored, loot.Object, tractoredMessage.Ship);
+                    EncounterLootTractoredMessage tractored = new() { Object = loot.Object, Ship = tractoredMessage.Ship };
                     SendImmediateMessage(tractored, Owner);
 
-                    if (loot.Kind == EncounterPartKind.CriticalLoot && Find(0, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Alive, 0).Count == 0)
+                    if (loot.Kind == EncounterPartKind.CriticalLoot && Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All).Count == 0)
                     {
-                        LootStateMessage gone = new(EncounterMessageId.LootAllGone, loot.Object, tractoredMessage.Ship);
+                        EncounterLootAllGoneMessage gone = new() { Object = loot.Object, Ship = tractoredMessage.Ship };
                         SendImmediateMessage(gone, Owner);
                     }
                 }
@@ -129,33 +130,32 @@ public class EncounterLootMachine : EncounterObjectMachine
             return true;
         }
 
-        DockedMessage? dockedMessage = (DockedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Docked);
+        DockedMessage? dockedMessage = StateMachineEvents.GetControllerMessage<DockedMessage>(@event);
         if (dockedMessage != null)
         {
             ContentPlayer? player = ContentPlayer.FindByShip(dockedMessage.Ship);
             if (player != null)
             {
-                EncounterObjectList carried = Find(0, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Carried, player.Client);
+                EncounterObjectList carried = Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Carried, player.Client);
                 foreach (EncounterObject? encounterObject in carried)
                 {
-                    LootPlayerMessage docked = new(EncounterMessageId.LootDocked, encounterObject!.Object, dockedMessage.Ship, dockedMessage.Target);
+                    EncounterLootDockedMessage docked = new() { Object = encounterObject.Object, Ship = dockedMessage.Ship, Target = dockedMessage.Target };
                     SendImmediateMessage(docked, Owner);
                 }
             }
             return true;
         }
 
-        object? systemData = StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.SystemUnloaded);
-        if (systemData != null)
+        SystemUnloadedMessage? unloaded = StateMachineEvents.GetControllerMessage<SystemUnloadedMessage>(@event);
+        if (unloaded != null)
         {
-            uint unloadedSystem = (uint)systemData;
-            EncounterObjectList criticalLootLeft = Find(0, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Alive, 0);
+            EncounterObjectList criticalLootLeft = Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
             if (criticalLootLeft.Count > 0)
             {
-                uint objectId = criticalLootLeft[0]!.Object;
-                uint system = 0;
+                ObjectId objectId = criticalLootLeft[0].Object;
+                SystemId system = SystemId.None;
                 SpaceObjects.GetSystem(objectId, ref system);
-                if (system == unloadedSystem)
+                if (system == unloaded.System)
                 {
                     SpaceObjects.Destroy(objectId, DestroyType.Vanish);
                 }
@@ -166,15 +166,15 @@ public class EncounterLootMachine : EncounterObjectMachine
         return false;
     }
 
-    public EncounterObjectList Find(int goal, int kind, uint owner, int state, uint client)
+    public EncounterObjectList Find(LootGoal? goal, EncounterPartKind? kind, ObjectId owner, EncounterObjectState? state, ClientId client)
     {
         EncounterObjectList result = new();
         foreach (EncounterObject? encounterObject in Loot)
         {
-            EncounterLoot loot = (EncounterLoot)encounterObject!;
-            if ((owner == 0 || loot.Owner == owner) && (client == 0 || loot.CarrierClient == client) &&
-                (goal == 0 || loot.Goal == goal) && (kind == 0 || loot.Kind == kind) &&
-                (state == 0 || loot.State == state))
+            EncounterLoot loot = (EncounterLoot)encounterObject;
+            if ((owner == ObjectId.None || loot.Owner == owner) && (client == ClientId.All || loot.CarrierClient == client) &&
+                (goal == null || loot.Goal == goal) && (kind == null || loot.Kind == kind) &&
+                (state == null || loot.State == state))
             {
                 result.Add(encounterObject);
             }

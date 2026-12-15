@@ -1,6 +1,7 @@
 using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Client.Flight;
 
 namespace Liberty.Client.Interface;
 
@@ -15,7 +16,7 @@ public class ButtonControl : WindowControl
         base.Destruct();
     }
 
-    public int SecondToolTip;
+    public StringId SecondToolTip;
 
     public bool Hover;
 
@@ -55,7 +56,7 @@ public class ButtonControl : WindowControl
 
     public uint WireColor;
 
-    public int Event;
+    public UserCommand Event;
 
     public string SecondMesh = "";
 
@@ -63,7 +64,7 @@ public class ButtonControl : WindowControl
 
     public Rgba CustomColor = new();
 
-    public int SoundId;
+    public InterfaceSoundId SoundId;
 
     public ButtonControl()
     {
@@ -75,9 +76,9 @@ public class ButtonControl : WindowControl
         Selected = false;
         NoMeshRender = false;
         DrawDisabled = false;
-        SecondToolTip = 0;
-        Event = 0;
-        SoundId = 0;
+        SecondToolTip = StringId.None;
+        Event = UserCommand.None;
+        SoundId = InterfaceSoundId.SelectItem;
         UseCustomColor = false;
         Enabled = true;
         PressHighlight = true;
@@ -91,7 +92,7 @@ public class ButtonControl : WindowControl
 
     public virtual void Click()
     {
-        if (Event != 0)
+        if (Event != UserCommand.None)
         {
             KeyMap.SendEvent(Event, false);
         }
@@ -120,9 +121,9 @@ public class ButtonControl : WindowControl
         Icon = ButtonIcons.Find(ModelFile);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = (IniFileReader?)argument;
+        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -136,12 +137,12 @@ public class ButtonControl : WindowControl
                 }
                 else if (ini.IsValue("mesh2"))
                 {
-                    SecondMesh = ini.GetValueString()!;
+                    SecondMesh = ini.GetValueString();
                 }
                 else if (ini.IsValue("button_sound"))
                 {
                     string? name = ini.GetValueString();
-                    if (name!.Length != 0)
+                    if (name.Length != 0)
                     {
                         SoundName = name;
                         SoundId = InterfaceSound.Find(SoundName);
@@ -150,10 +151,10 @@ public class ButtonControl : WindowControl
                 else if (ini.IsValue("event"))
                 {
                     string? name = ini.GetValueString();
-                    if (name!.Length != 0)
+                    if (name.Length != 0)
                     {
                         GetEventCommand(name, ref Event, ref ToolTip);
-                        if (Event != 0 || ToolTip != 0)
+                        if (Event != UserCommand.None || ToolTip != StringId.None)
                         {
                             UpdateHardpoint();
                         }
@@ -188,11 +189,11 @@ public class ButtonControl : WindowControl
                 }
                 else if (ini.IsValue("tooltip"))
                 {
-                    ToolTip = DoubleToInt(ini.GetValueNumber(0));
+                    ToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
                 }
                 else if (ini.IsValue("tooltip2"))
                 {
-                    SecondToolTip = DoubleToInt(ini.GetValueNumber(0));
+                    SecondToolTip = (StringId)DoubleToInt(ini.GetValueNumber(0));
                 }
             }
             FindIcon();
@@ -205,7 +206,7 @@ public class ButtonControl : WindowControl
         return true;
     }
 
-    public void Initialize(string? model, string? toggledModel, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, int toolTip, int toggledToolTip, int @event)
+    public void Initialize(string? model, string? toggledModel, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, StringId toolTip, StringId toggledToolTip, UserCommand @event)
     {
         if (model != null)
         {
@@ -231,7 +232,7 @@ public class ButtonControl : WindowControl
         if (eventName != null && eventName.Length != 0)
         {
             GetEventCommand(eventName, ref this.Event, ref this.ToolTip);
-            if (this.Event != 0 || this.ToolTip != 0)
+            if (this.Event != UserCommand.None || this.ToolTip != StringId.None)
             {
                 UpdateHardpoint();
             }
@@ -306,7 +307,7 @@ public class ButtonControl : WindowControl
             }
 
             EngineHost.Engine.SetOrientation(Object.GetInstance(), OrientationMatrices.FromYawPitchRoll(new Vector(0.0f, Angle, 0.0f)));
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
         }
 
         Rgba color;
@@ -346,7 +347,7 @@ public class ButtonControl : WindowControl
                 if (Object.GetInstance() != -1)
                 {
                     Object.SetColor(color);
-                    Object.Draw(WindowManager.Camera, false, 1.0f, 0);
+                    Object.Draw(WindowManager.Camera, false, 1.0f);
                 }
             }
             else
@@ -354,14 +355,14 @@ public class ButtonControl : WindowControl
                 DrawButton(this, color);
             }
         }
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
 
         if ((NoMeshRender || DrawWire) && Object.GetInstance() != -1)
         {
             WireColor = Rgba.ToArgb(wire);
-            Wireframe.Draw(WindowManager.Camera, Object.GetInstance(), true, wire, true, 1.0f, 0);
+            Wireframe.Draw(WindowManager.Camera, Object.GetInstance(), true, wire, true, 1.0f);
         }
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
 
         Selected = wasSelected;
     }
@@ -373,7 +374,7 @@ public class ButtonControl : WindowControl
         if (Object.GetInstance() != -1)
         {
             EngineHost.Engine.SetPosition(Object.GetInstance(), Offset + Transform.Translation);
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
         }
     }
 
@@ -384,7 +385,7 @@ public class ButtonControl : WindowControl
         if (Object.GetInstance() != -1)
         {
             EngineHost.Engine.SetOrientation(Object.GetInstance(), Transform.Orientation);
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
         }
     }
 
@@ -424,7 +425,7 @@ public class ButtonControl : WindowControl
 
     public override void OnMouseLeave(in Vector mouse)
     {
-        if (ToolTip != 0)
+        if (ToolTip != StringId.None)
         {
             Liberty.Client.Screens.ToolTip.HideWindow();
         }
@@ -432,7 +433,7 @@ public class ButtonControl : WindowControl
         Hover = false;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (!Enabled)
         {
@@ -450,7 +451,7 @@ public class ButtonControl : WindowControl
 
         if (Pressed)
         {
-            if (mouseEvent!.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEvent.Released)
+            if (mouseEvent.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEventType.Released)
             {
                 return false;
             }
@@ -463,7 +464,7 @@ public class ButtonControl : WindowControl
             MouseRay.Direction(ref direction);
             if (HitTest(direction))
             {
-                if (SoundId != -1)
+                if (SoundId != InterfaceSoundId.None)
                 {
                     InterfaceSound.PlayOrRestart(SoundId);
                 }
@@ -489,9 +490,9 @@ public class ButtonControl : WindowControl
             return true;
         }
 
-        if (mouseEvent!.Key == KeyMap.KeyButton0 && (mouseEvent.Type == WindowEvent.Pressed || mouseEvent.Type == WindowEvent.DoubleClicked))
+        if (mouseEvent.Key == KeyMap.KeyButton0 && (mouseEvent.Type == WindowEventType.Pressed || mouseEvent.Type == WindowEventType.DoubleClicked))
         {
-            DoubleClick = mouseEvent.Type == WindowEvent.DoubleClicked;
+            DoubleClick = mouseEvent.Type == WindowEventType.DoubleClicked;
             Pressed = true;
             Inside = true;
             NotifyEnter();
@@ -532,7 +533,7 @@ public class ButtonControl : WindowControl
         this.Selected = selected;
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
@@ -551,7 +552,8 @@ public class ButtonControl : WindowControl
     public override void ShowToolTip()
     {
         using ToolTipInfo tip = new();
-        tip.TextId = (uint)(tip.Id = ToolTip);
+        tip.TextId = ToolTip;
+        tip.Id = (int)ToolTip;
         tip.Command = Event;
         if (Object.GetInstance() != -1)
         {
@@ -566,16 +568,16 @@ public class ButtonControl : WindowControl
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 
-    internal static void DrawButton(ButtonControl? button, in Rgba color)
+    internal static void DrawButton(ButtonControl button, in Rgba color)
     {
         float radius = 0.022f;
-        if (button!.Icon != null)
+        if (button.Icon != null)
         {
             radius = button.Icon.Scale;
             if (radius == 0.0f)
             {
                 EngineHost.Engine.GetInstanceBoundingSphere(button.Object.GetInstance(),
-                    global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out _);
+                    out radius, out _, recurse: false);
             }
         }
         float size = radius * 1.4142135f;
@@ -586,74 +588,79 @@ public class ButtonControl : WindowControl
         if (!ButtonIcons.Draw(button.Icon, position, color, size, 0, 0.0f) && button.Object.GetInstance() != -1)
         {
             button.Object.SetColor(color);
-            button.Object.Draw(WindowManager.Camera, false, 1.0f, 0);
+            button.Object.Draw(WindowManager.Camera, false, 1.0f);
         }
     }
 
-    internal static void GetEventCommand(string? name, ref int @event, ref int toolTip)
+    internal static void GetEventCommand(string? name, ref UserCommand @event, ref StringId toolTip)
     {
-        @event = 0;
-        toolTip = 0;
+        @event = UserCommand.None;
+        toolTip = StringId.None;
         if (string.Equals(name, "tractor", StringComparison.OrdinalIgnoreCase))
         {
             @event = UserCommand.TractorBeam;
-            toolTip = 3010;
+            toolTip = HudTarget.IdsToggleTractorBeam;
         }
         else if (string.Equals(name, "next", StringComparison.OrdinalIgnoreCase))
         {
             @event = UserCommand.NextTarget;
-            toolTip = 3001;
+            toolTip = IdsNextTargetTip;
         }
         else if (string.Equals(name, "prev", StringComparison.OrdinalIgnoreCase))
         {
             @event = UserCommand.PreviousTarget;
-            toolTip = 3002;
+            toolTip = IdsPreviousTargetTip;
         }
         else if (string.Equals(name, "next_subtarget", StringComparison.OrdinalIgnoreCase))
         {
             @event = UserCommand.NextSubtarget;
-            toolTip = 1055;
+            toolTip = HudTarget.IdsNextSubTarget;
         }
         else if (string.Equals(name, "prev_subtarget", StringComparison.OrdinalIgnoreCase))
         {
             @event = UserCommand.PreviousSubtarget;
-            toolTip = 1056;
+            toolTip = HudTarget.IdsPreviousSubTarget;
         }
     }
 
-    internal static void PlaceModel(WindowControl? control)
+    internal static void PlaceModel(WindowControl control)
     {
-        if (control!.Object.GetInstance() != -1)
+        if (control.Object.GetInstance() != -1)
         {
             EngineHost.Engine.SetPosition(control.Object.GetInstance(), control.Offset + control.Transform.Translation);
-            EngineHost.Engine.UpdateInstance(control.Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(control.Object.GetInstance(), 0);
         }
     }
 
-    internal static void PlaceSecondModel(ToggleButtonControl? button)
+    internal static void PlaceSecondModel(ToggleButtonControl button)
     {
-        int instance = button!.SecondModel.GetInstance();
+        int instance = button.SecondModel.GetInstance();
         if (instance != -1)
         {
             EngineHost.Engine.SetPosition(instance, button.Offset + button.Transform.Translation);
-            EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(instance, 0);
             if (button.Object.GetInstance() != -1)
             {
                 EngineHost.Engine.SetOrientation(instance,
                     EngineHost.Engine.GetTransform(button.Object.GetInstance()).Orientation);
-                EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.UpdateInstance(instance, 0);
             }
         }
         button.UpdateHardpoint();
     }
 
-    internal static void RequestToolTip(ToggleButtonControl? button, int toolTip)
+    internal static void RequestToolTip(ToggleButtonControl button, StringId toolTip)
     {
         using ToolTipInfo tip = new();
-        tip.TextId = (uint)(tip.Id = toolTip);
-        tip.Position = EngineHost.Engine.GetTransform(button!.Object.Instance).Translation;
+        tip.TextId = toolTip;
+        tip.Id = (int)toolTip;
+        tip.Position = EngineHost.Engine.GetTransform(button.Object.Instance).Translation;
         tip.Offset = button.Size;
         tip.HasPosition = true;
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
+
+    private const StringId IdsNextTargetTip = (StringId)3001;
+
+    private const StringId IdsPreviousTargetTip = (StringId)3002;
 }

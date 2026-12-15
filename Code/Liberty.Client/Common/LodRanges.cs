@@ -47,7 +47,7 @@ public class LodRanges
         return s_lodScale;
     }
 
-    public static float ApplyList(int archetype, LodRanges? lods, LodRanges? source)
+    public static float ApplyList(int archetype, LodRanges lods, LodRanges? source)
     {
         return lods.Apply(archetype, source);
     }
@@ -147,7 +147,7 @@ public class LodRanges
 
     internal static bool s_tooManyLodsReported = false;
 
-    internal static bool ApplyToPart(int parent, int part, object? callbackData)
+    internal static bool ApplyToPart(int parent, int part, LodCallbackData lodData)
     {
         int count = 0;
         RenderHost.Renderer.GetArchetypeLodCount(part, out count);
@@ -174,7 +174,6 @@ public class LodRanges
         }
 
         uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(name);
-        LodCallbackData lodData = (LodCallbackData)callbackData;
         LodRanges? lod;
         for (lod = lodData.Lods; lod != null; lod = lod.Next)
         {

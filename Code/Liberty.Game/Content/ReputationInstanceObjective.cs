@@ -11,12 +11,12 @@ public class ReputationInstanceObjective : MissionObjective
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 4;
+        return MissionObjectiveType.ReputationInstance;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }
@@ -44,19 +44,19 @@ public class ReputationInstanceObjective : MissionObjective
         Object = ini.GetValueString(7);
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
         MissionObjective.WriteNavMarker(file, Marker, TextId);
-        file!.Write(", ");
-        file!.Write(Invariant($"{Object}"));
+        file.Write(", ");
+        file.Write(Invariant($"{Object}"));
     }
 
     public override bool UpdateText()
     {
-        uint id = Mission!.FindObjectId(Object);
+        ObjectId id = RequiredMission.FindObjectId(Object);
 
         int reputation = -1;
-        if (!NicknameId.IsNull(id) && !SpaceObjects.GetReputation(id, ref reputation))
+        if (id.IsValid && !SpaceObjects.GetReputation(id, ref reputation))
         {
             reputation = -1;
         }
@@ -67,4 +67,5 @@ public class ReputationInstanceObjective : MissionObjective
         Objective.Text.AppendNavigationMarker(Marker);
         return true;
     }
+
 }

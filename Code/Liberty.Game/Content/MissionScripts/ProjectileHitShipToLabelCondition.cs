@@ -6,10 +6,10 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class ProjectileHitShipToLabelCondition : TriggerCondition
 {
-    public ProjectileHitShipToLabelCondition(MissionBase? mission) : base(mission)
+    public ProjectileHitShipToLabelCondition(MissionBase mission) : base(mission)
     {
         RequiredHits = 1;
-        SourceId = 0;
+        SourceId = ObjectId.None;
         HitCount = 0;
     }
 
@@ -19,7 +19,7 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
 
     public int RequiredHits;
 
-    public uint SourceId;
+    public ObjectId SourceId;
 
     public int HitCount;
 
@@ -42,14 +42,12 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
         HitCount = 0;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not DamageMessage hit)
         {
             return false;
         }
-
-        DamageMessage hit = (DamageMessage)data;
 
         if (Source.Length != 0)
         {
@@ -64,9 +62,9 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
         return TriggerCondition.Matches(hit.Inflictor, SourceId) && ++HitCount >= RequiredHits;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_ProjHitShipToLbl = {HitCount}"));
+        file.WriteLine(Invariant($"Cnd_ProjHitShipToLbl = {HitCount}"));
     }
 
     public override void Load(IniFileReader ini)

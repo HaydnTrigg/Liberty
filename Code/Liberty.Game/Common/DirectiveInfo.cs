@@ -1,17 +1,21 @@
+using Liberty.Game.Server;
+
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Game.Common;
 
 public class DirectiveInfo
 {
     public DirectiveInfo()
     {
-        Kind = 0;
-        FireWeapons = 0;
-        Behavior = -1;
+        Kind = DirectiveInfoKind.None;
+        FireWeapons = ShipAi.DirectivePriority.HoldFire;
+        Behavior = BehaviorType.None;
     }
 
-    public int Kind;
-    public int FireWeapons;
-    public int Behavior;
+    public DirectiveInfoKind Kind;
+    public ShipAi.DirectivePriority FireWeapons;
+    public BehaviorType Behavior;
 
     public void CopyFrom(DirectiveInfo other)
     {

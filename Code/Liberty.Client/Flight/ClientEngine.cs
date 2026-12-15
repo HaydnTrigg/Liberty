@@ -1,43 +1,36 @@
+using System;
 using System.Collections.Generic;
+using Liberty.Client.Bases;
 using Liberty.Client.Audio;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientEngine : ClientEquip
 {
-    public ArchetypeClient.Engine? ClientArchetype()
-    {
-        return Equipment != null ? (ArchetypeClient.Engine?)Equipment.GetArchetype()!.ClientObject : null;
-    }
-
     public void RemoveEffects()
     {
         foreach (EngineNozzle nozzle in Nozzles)
         {
-            if (nozzle.Flame.ToEffect() != null)
+            if (nozzle.Flame.ToEffect() is { } flame)
             {
-                nozzle.Flame.Get()!.Stop();
+                flame.Stop();
                 nozzle.Flame.Release();
             }
-            if (nozzle.Trail.ToEffect() != null)
+            if (nozzle.Trail.ToEffect() is { } trail)
             {
-                nozzle.Trail.Get()!.Stop();
+                trail.Stop();
                 nozzle.Trail.Release();
             }
         }
         Nozzles.Clear();
     }
 
-    public EngineEquip? Engine()
+    public Archetype.Engine EngineArchetype()
     {
-        return (EngineEquip?)Equipment;
-    }
-
-    public Archetype.Engine? EngineArchetype()
-    {
-        return (Archetype.Engine?)Equipment!.GetArchetype();
+        return (Archetype.Engine)RequiredEquipment.GetArchetype();
     }
 
     public List<EngineNozzle> Nozzles = [];
@@ -52,7 +45,7 @@ public class ClientEngine : ClientEquip
 
     public float MaxSpeed;
 
-    public int CruiseState;
+    public EngineEquip.CruiseState CruiseState;
 
     public EngineSource? Rumble;
 
@@ -119,35 +112,27 @@ public class ClientEngine : ClientEquip
         }
     }
 
-    internal static float TargetThrottle(ClientEngine? engine)
+    internal static float TargetThrottle(ClientEngine engine)
     {
-        if (!engine!.Equipment!.IsActive())
+        if (!engine.RequiredEquipment.IsActive())
         {
             return 0.0f;
         }
-        if (engine.Engine()!.IsCruiseEngaged())
+        if (engine.RequiredEngine.IsCruiseEngaged())
         {
             return 1.0f;
         }
-        return Ship.Cast(engine.Owner)!.GetThrottle();
+        return ((Ship)engine.Owner.RequiredCommonObject).GetThrottle();
     }
 
-    public const int CruiseOff = 0;
-
-    public const int CruiseDisrupted = 1;
-
-    public const int CruiseCharging = 2;
-
-    public const int CruiseOn = 3;
-
-    public ClientEngine(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientEngine(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
         EffectThrottle = 0.0f;
         SteadyTime = 0.0f;
         CruiseTime = 0.0f;
         CharacterLoopAttenuation = 0.0f;
         MaxSpeed = 0.0f;
-        CruiseState = CruiseOff;
+        CruiseState = EngineEquip.CruiseState.Off;
         Rumble = null;
         CharacterStart = null;
         CharacterLoop = null;
@@ -159,16 +144,16 @@ public class ClientEngine : ClientEquip
         CruiseBackfire = null;
         DisruptEffect = null;
 
-        MaxSpeed = Ship.Cast(this.Owner)!.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
+        MaxSpeed = ((Ship)this.Owner.RequiredCommonObject).GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
         if (ClientConfig.GetOption(ConfigOption.Audio) == AudioThrusterSpeed)
         {
-            MaxSpeed = Ship.Cast(this.Owner)!.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Thruster);
+            MaxSpeed = ((Ship)this.Owner.RequiredCommonObject).GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Thruster);
         }
 
-        if (!ClientArchetype()!.CruiseDisruptEffect.IsEmpty())
+        if (!RequiredClientArchetype.CruiseDisruptEffect.IsEmpty())
         {
-            DisruptEffect = EffectArchetype.Find(ClientArchetype()!.CruiseDisruptEffect.Id);
-            DisruptEffect!.AddRef();
+            DisruptEffect = Require(EffectArchetype.Find(RequiredClientArchetype.CruiseDisruptEffect.Id));
+            DisruptEffect.AddRef();
         }
 
         CreateEffects();
@@ -186,19 +171,19 @@ public class ClientEngine : ClientEquip
         base.Destruct();
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipDeactivated:
+            case EquipDeactivatedNotification:
                 SetKilled(true);
                 break;
 
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 SetKilled(false);
                 break;
 
-            case INotify.Event.EquipDisconnecting:
+            case EquipDisconnectingNotification:
                 RemoveEffects();
                 ReleaseSounds();
                 if (OwnerIsLivingPlayer())
@@ -207,38 +192,35 @@ public class ClientEngine : ClientEquip
                 }
                 break;
 
-            case INotify.Event.CollisionGroupDestroyed:
-            {
-                ushort group = (ushort)(long)data!;
+            case CollisionGroupDestroyedNotification destroyed:
                 foreach (EngineNozzle nozzle in Nozzles)
                 {
-                    if (nozzle.ArchetypeGroup == group)
+                    if (nozzle.ArchetypeGroup == destroyed.Group)
                     {
-                        if (nozzle.Flame.ToEffect() != null)
+                        if (nozzle.Flame.ToEffect() is { } flame)
                         {
-                            nozzle.Flame.Get()!.Stop();
+                            flame.Stop();
                             nozzle.Flame.Release();
                         }
-                        if (nozzle.Trail.ToEffect() != null)
+                        if (nozzle.Trail.ToEffect() is { } trail)
                         {
-                            nozzle.Trail.Get()!.Stop();
+                            trail.Stop();
                             nozzle.Trail.Release();
                         }
                     }
                 }
                 UpdateSoundOffsets();
                 break;
-            }
 
-            case INotify.Event.CruiseState:
-                SetCruiseState((int)data!);
+            case CruiseStateNotification cruise:
+                SetCruiseState(cruise.State);
                 break;
 
             default:
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     public float NextThrottle(float target, float deltaTime)
@@ -272,12 +254,12 @@ public class ClientEngine : ClientEquip
             }
 
             float strength = throttle * EngineConstants.MaxEngineFxThrottle;
-            if (Engine()!.IsCruiseEngaged())
+            if (RequiredEngine.IsCruiseEngaged())
             {
-                float elapsed = Engine()!.CruiseChargeTimeElapsed;
+                float elapsed = RequiredEngine.CruiseChargeTimeElapsed;
                 if (elapsed > 0.0f)
                 {
-                    float chargeTime = Engine()!.EngineArchetype()!.CruiseChargeTime;
+                    float chargeTime = RequiredEngine.EngineArchetype().CruiseChargeTime;
                     if (chargeTime > 0.0f)
                     {
                         strength = (1.0f - EngineConstants.MaxEngineFxThrottle) * (elapsed / chargeTime) +
@@ -292,13 +274,13 @@ public class ClientEngine : ClientEquip
 
             foreach (EngineNozzle nozzle in Nozzles)
             {
-                if (nozzle.Flame.ToEffect() != null)
+                if (nozzle.Flame.ToEffect() is { } flame)
                 {
-                    nozzle.Flame.Get()!.SetStrength(strength < 0.0f ? 0.0f : strength);
+                    flame.SetStrength(strength < 0.0f ? 0.0f : strength);
                 }
-                if (nozzle.Trail.ToEffect() != null)
+                if (nozzle.Trail.ToEffect() is { } trail)
                 {
-                    nozzle.Trail.Get()!.SetStrength(strength < 0.0f ? 0.0f : strength);
+                    trail.SetStrength(strength < 0.0f ? 0.0f : strength);
                 }
             }
 
@@ -311,18 +293,18 @@ public class ClientEngine : ClientEquip
 
     public void UpdateSounds(float throttle, float deltaTime)
     {
-        if (!Equipment!.IsActive())
+        if (!RequiredEquipment.IsActive())
         {
             return;
         }
 
-        ArchetypeClient.Engine? clientArchetype = ClientArchetype();
-        if (!Engine()!.IsCruiseEngaged())
+        ArchetypeClient.Engine clientArchetype = RequiredClientArchetype;
+        if (!RequiredEngine.IsCruiseEngaged())
         {
             if (Rumble != null)
             {
                 bool inLane = false;
-                Owner!.IsUsingTradelane(ref inLane);
+                Owner.IsUsingTradelane(ref inLane);
                 float speed = Owner.GetVelocity().Magnitude();
                 if (speed > 0.001 && !inLane)
                 {
@@ -333,7 +315,7 @@ public class ClientEngine : ClientEquip
                     {
                         speed = 1.0f < speed ? 1.0f : speed;
                     }
-                    double pitchRange = clientArchetype!.RumblePitchMax - clientArchetype.RumblePitchMin;
+                    double pitchRange = clientArchetype.RumblePitchMax - clientArchetype.RumblePitchMin;
                     Rumble.SetPitch((float)(pitchRange * speed) + clientArchetype.RumblePitchMin);
                     double attenuationRange = clientArchetype.RumbleAttenuationMax - clientArchetype.RumbleAttenuationMin;
                     Rumble.SetVolume((float)(attenuationRange * speed) + clientArchetype.RumbleAttenuationMin);
@@ -349,7 +331,7 @@ public class ClientEngine : ClientEquip
                 EnsurePlaying(CharacterLoop);
                 if (CharacterLoop.IsOn())
                 {
-                    double pitchRange = clientArchetype!.CharacterPitchMax - clientArchetype.CharacterPitchMin;
+                    double pitchRange = clientArchetype.CharacterPitchMax - clientArchetype.CharacterPitchMin;
                     CharacterLoop.SetPitch((float)(pitchRange * throttle) + clientArchetype.CharacterPitchMin);
                 }
                 if (SteadyTime < EngineConstants.ThrottleSteadyTime)
@@ -383,14 +365,14 @@ public class ClientEngine : ClientEquip
         }
     }
 
-    public void SetCruiseState(int state)
+    public void SetCruiseState(EngineEquip.CruiseState state)
     {
         switch (state)
         {
-            case CruiseOff:
-                if (CruiseState == CruiseOn || CruiseState == CruiseCharging)
+            case EngineEquip.CruiseState.Off:
+                if (CruiseState == EngineEquip.CruiseState.Charged || CruiseState == EngineEquip.CruiseState.Charging)
                 {
-                    if (CruiseState == CruiseOn)
+                    if (CruiseState == EngineEquip.CruiseState.Charged)
                     {
                         RestartSound(CruiseStop);
                         StopSound(CruiseLoop);
@@ -404,8 +386,8 @@ public class ClientEngine : ClientEquip
                 }
                 break;
 
-            case CruiseDisrupted:
-                if (CruiseState == CruiseOn)
+            case EngineEquip.CruiseState.Disrupted:
+                if (CruiseState == EngineEquip.CruiseState.Charged)
                 {
                     StopSound(CruiseLoop);
                     RestartSound(CruiseDisrupt);
@@ -421,7 +403,7 @@ public class ClientEngine : ClientEquip
                 if (DisruptEffect != null)
                 {
                     Transform offset = Transform.Identity;
-                    foreach (ExhaustNozzleInfo nozzle in Engine()!.Nozzles)
+                    foreach (ExhaustNozzleInfo nozzle in RequiredEngine.Nozzles)
                     {
                         if (nozzle.GetObjectSpaceFrame(ref offset))
                         {
@@ -431,7 +413,7 @@ public class ClientEngine : ClientEquip
                 }
                 break;
 
-            case CruiseCharging:
+            case EngineEquip.CruiseState.Charging:
                 StopSound(Rumble);
                 StopSound(CharacterStart);
                 StopSound(CharacterLoop);
@@ -439,7 +421,7 @@ public class ClientEngine : ClientEquip
                 RestartSound(CruiseStart);
                 break;
 
-            case CruiseOn:
+            case EngineEquip.CruiseState.Charged:
                 StopSound(Rumble);
                 StopSound(CharacterStart);
                 StopSound(CharacterLoop);
@@ -454,7 +436,7 @@ public class ClientEngine : ClientEquip
                 break;
         }
 
-        if (state != CruiseOn)
+        if (state != EngineEquip.CruiseState.Charged)
         {
             CruiseTime = 0.0f;
         }
@@ -491,17 +473,17 @@ public class ClientEngine : ClientEquip
 
     public void CreateEffects()
     {
-        ArchetypeClient.Engine? clientArchetype = ClientArchetype();
+        ArchetypeClient.Engine clientArchetype = RequiredClientArchetype;
 
         EffectArchetype? flameArchetype = null;
-        if (!clientArchetype!.FlameEffect.IsEmpty())
+        if (!clientArchetype.FlameEffect.IsEmpty())
         {
             flameArchetype = EffectArchetype.Find(clientArchetype.FlameEffect.Id);
         }
 
         EffectArchetype? trailArchetype = null;
         EffectArchetype? playerTrailArchetype = null;
-        if (Owner!.GetId() != Player.ShipId)
+        if (Owner.GetId() != Player.ShipId)
         {
             if (!clientArchetype.TrailEffect.IsEmpty())
             {
@@ -529,7 +511,7 @@ public class ClientEngine : ClientEquip
         }
 
         Transform offset = Transform.Identity;
-        foreach (ExhaustNozzleInfo exhaustNozzle in Engine()!.Nozzles)
+        foreach (ExhaustNozzleInfo exhaustNozzle in RequiredEngine.Nozzles)
         {
             if (!exhaustNozzle.GetObjectSpaceFrame(ref offset))
             {
@@ -541,7 +523,7 @@ public class ClientEngine : ClientEquip
 
             if (flameArchetype != null)
             {
-                StartEffect(new ParticleEffect(0), flameArchetype, exhaustNozzle, offset, nozzle.Flame);
+                StartEffect(new ParticleEffect(EffectType.None), flameArchetype, exhaustNozzle, offset, nozzle.Flame);
             }
             if (trailArchetype != null)
             {
@@ -549,15 +531,15 @@ public class ClientEngine : ClientEquip
             }
             else if (playerTrailArchetype != null)
             {
-                StartEffect(new ParticleEffect(0), playerTrailArchetype, exhaustNozzle, offset, nozzle.Trail);
+                StartEffect(new ParticleEffect(EffectType.None), playerTrailArchetype, exhaustNozzle, offset, nozzle.Trail);
             }
         }
     }
 
     public int GetNozzleCenter(ref Vector center)
     {
-        EngineEquip? engine = Engine();
-        if (engine!.Nozzles.Count == 0)
+        EngineEquip engine = RequiredEngine;
+        if (engine.Nozzles.Count == 0)
         {
             return 0;
         }
@@ -569,7 +551,7 @@ public class ClientEngine : ClientEquip
             if (exhaustNozzle.GetObjectSpaceFrame(ref offset))
             {
                 Transform world = EngineHost.Engine.GetTransform(exhaustNozzle.Hardpoint) * offset;
-                Transform local = Owner!.GetTransform().Inverse() * world;
+                Transform local = Owner.GetTransform().Inverse() * world;
                 center += local.Translation;
                 count++;
             }
@@ -585,11 +567,11 @@ public class ClientEngine : ClientEquip
     public void CreateSounds()
     {
         Vector center = new Vector(0.0f, 0.0f, 0.0f);
-        if (GetNozzleCenter(ref center) == 0 && !EngineArchetype()!.Indestructible)
+        if (GetNozzleCenter(ref center) == 0 && !EngineArchetype().Indestructible)
         {
             return;
         }
-        if (ClientSoundManager.Current == null)
+        if (!ClientSoundManager.IsAvailable)
         {
             return;
         }
@@ -598,8 +580,8 @@ public class ClientEngine : ClientEquip
         offset = Transform.Identity;
         offset.Translation = center;
 
-        ArchetypeClient.Engine? clientArchetype = ClientArchetype();
-        float inner = (float)clientArchetype!.InsideSoundCone;
+        ArchetypeClient.Engine clientArchetype = RequiredClientArchetype;
+        float inner = (float)clientArchetype.InsideSoundCone;
         float outer = (float)clientArchetype.OutsideSoundCone;
         float coneAttenuation = clientArchetype.OutsideConeAttenuation;
 
@@ -613,7 +595,7 @@ public class ClientEngine : ClientEquip
                     sound.SetConeAngles(inner, outer);
                     sound.SetConeOutsideVolume(coneAttenuation);
                 }
-                sound.Attach(Owner!.GetIndex(), offset);
+                sound.Attach(Owner.GetIndex(), offset);
                 sound.SetLoop(loop);
             }
             return sound;
@@ -629,7 +611,7 @@ public class ClientEngine : ClientEquip
         CruiseDisrupt = CreateSound(clientArchetype.CruiseDisruptSound, false, false);
         CruiseBackfire = CreateSound(clientArchetype.CruiseBackfireSound, false, false);
 
-        if (Engine()!.IsCruiseEngaged())
+        if (RequiredEngine.IsCruiseEngaged())
         {
             if (CruiseLoop != null)
             {
@@ -669,7 +651,7 @@ public class ClientEngine : ClientEquip
     public void UpdateSoundOffsets()
     {
         Vector center = new Vector(0.0f, 0.0f, 0.0f);
-        if (GetNozzleCenter(ref center) == 0 && !EngineArchetype()!.Indestructible)
+        if (GetNozzleCenter(ref center) == 0 && !EngineArchetype().Indestructible)
         {
             ReleaseSounds();
         }
@@ -680,8 +662,12 @@ public class ClientEngine : ClientEquip
         {
             if (sound != null)
             {
-                sound.Attach(Owner!.GetIndex(), offset);
+                sound.Attach(Owner.GetIndex(), offset);
             }
         }
     }
+
+    public EngineEquip RequiredEngine => (EngineEquip)RequiredEquipment;
+
+    public ArchetypeClient.Engine RequiredClientArchetype => RequiredEquipment.GetArchetype().RequireClientObject<ArchetypeClient.Engine>();
 }

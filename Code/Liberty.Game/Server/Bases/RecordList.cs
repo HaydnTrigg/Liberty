@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Bases;
 
 public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
 {
-    public void Add(T record, uint client, global::System.Collections.Generic.List<uint> clients)
+    public void Add(T record, ClientId client, global::System.Collections.Generic.List<ClientId> clients)
     {
         record.Client = client;
         _records.Add(record);
@@ -21,14 +21,14 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         return null;
     }
 
-    public void Remove(uint id, global::System.Collections.Generic.List<uint> clients)
+    public void Remove(uint id, global::System.Collections.Generic.List<ClientId> clients)
     {
         for (int index = 0; index < _records.Count; index++)
         {
             T record = _records[index];
             if (record.GetId() == id)
             {
-                foreach (uint recipient in clients)
+                foreach (ClientId recipient in clients)
                 {
                     if (record.IsFor(recipient))
                     {
@@ -42,7 +42,7 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    public void Update(global::System.Collections.Generic.List<uint> clients)
+    public void Update(global::System.Collections.Generic.List<ClientId> clients)
     {
         foreach (T record in _records)
         {
@@ -54,7 +54,7 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    public void SendAll(uint recipient, uint place)
+    public void SendAll(ClientId recipient)
     {
         foreach (T record in _records)
         {
@@ -63,7 +63,6 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
                 record.Send(recipient);
             }
         }
-        T.SendComplete(recipient, place);
     }
 
     public global::System.Collections.Generic.List<T> GetRecords()
@@ -71,9 +70,9 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         return _records;
     }
 
-    private void Send(T record, global::System.Collections.Generic.List<uint> clients)
+    private void Send(T record, global::System.Collections.Generic.List<ClientId> clients)
     {
-        foreach (uint recipient in clients)
+        foreach (ClientId recipient in clients)
         {
             if (record.IsFor(recipient))
             {

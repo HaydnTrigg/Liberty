@@ -14,13 +14,13 @@ public class StarPart
 
     public bool TextureAlpha = false;
 
-    internal static void FindShape(StarPart? part)
+    internal static void FindShape(StarPart part)
     {
         part.Shape = StarEffects.Star.Shapes.FindShape(part.ShapeName);
         part.TextureAlpha = StarEffects.HasTextureAlpha(part.Shape);
     }
 
-    public int Load(string? file, string? nickname)
+    public SectionLoadResult Load(string file, string? nickname)
     {
         return StarEffects.ReadSection(file, "star_glow", nickname, (IniFileReader ini) =>
         {
@@ -49,14 +49,14 @@ public class StarPart
         {
             return;
         }
-        OpenGl.Enable(OpenGl.Blend);
+        OpenGl.Enable(GlCapability.Blend);
         if (TextureAlpha)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceAlpha, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         }
         else
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendOne, global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
         }
         OpenGl.BindTexture(Shape.GetPipelineHandle(0));
 
@@ -79,7 +79,7 @@ public class StarPart
         float vBottom = Shape.V1;
         float vMiddle = (vTop + vBottom) * 0.5f;
 
-        OpenGl.Begin(OpenGl.TriangleFan);
+        OpenGl.Begin(PrimitiveMode.TriangleFan);
         OpenGl.Color4f(InnerColor.X, InnerColor.Y, InnerColor.Z, alpha);
         OpenGl.TexCoord2f(uMiddle, vMiddle);
         OpenGl.Vertex3fv(middle);

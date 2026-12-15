@@ -11,13 +11,13 @@ public class WireButtonControl : WireStaticControl
 
     public bool Enabled;
 
-    public int Command;
+    public UserCommand Command;
 
     public WireButtonControl()
     {
         Pressed = false;
         Enabled = true;
-        Command = 0;
+        Command = UserCommand.None;
     }
 
     protected override void Destruct()
@@ -31,7 +31,7 @@ public class WireButtonControl : WireStaticControl
 
     public virtual void Click()
     {
-        if (Command != 0)
+        if (Command != UserCommand.None)
         {
             KeyMap.SendEvent(Command, false);
             return;
@@ -39,7 +39,7 @@ public class WireButtonControl : WireStaticControl
         NotifyParent(ControlNotification.Clicked, 0);
     }
 
-    public void Initialize(string? sound, in Vector position, in Vector size, bool white, int toolTip, int command, int sides)
+    public void Initialize(string? sound, in Vector position, in Vector size, bool white, StringId toolTip, UserCommand command, FrameSides? sides = null)
     {
         base.Initialize(position, size, white, toolTip, sides);
         this.Command = command;
@@ -106,7 +106,7 @@ public class WireButtonControl : WireStaticControl
 
     public override void OnMouseLeave(in Vector mouse)
     {
-        if (ToolTip != 0)
+        if (ToolTip != StringId.None)
         {
             Liberty.Client.Screens.ToolTip.HideWindow();
         }
@@ -114,7 +114,7 @@ public class WireButtonControl : WireStaticControl
         MouseOver = false;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (!Enabled)
         {
@@ -132,7 +132,7 @@ public class WireButtonControl : WireStaticControl
 
         if (Pressed)
         {
-            if (mouseEvent!.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEvent.Released)
+            if (mouseEvent.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEventType.Released)
             {
                 return false;
             }
@@ -145,7 +145,7 @@ public class WireButtonControl : WireStaticControl
             MouseRay.Direction(ref direction);
             if (HitTest(direction))
             {
-                if (InterfaceSoundId != -1)
+                if (InterfaceSoundId != InterfaceSoundId.None)
                 {
                     InterfaceSound.PlayOrRestart(InterfaceSoundId);
                 }
@@ -176,9 +176,9 @@ public class WireButtonControl : WireStaticControl
             return true;
         }
 
-        if (mouseEvent!.Key == KeyMap.KeyButton0 && (mouseEvent.Type == WindowEvent.Pressed || mouseEvent.Type == WindowEvent.DoubleClicked))
+        if (mouseEvent.Key == KeyMap.KeyButton0 && (mouseEvent.Type == WindowEventType.Pressed || mouseEvent.Type == WindowEventType.DoubleClicked))
         {
-            DoubleClick = mouseEvent.Type == WindowEvent.DoubleClicked;
+            DoubleClick = mouseEvent.Type == WindowEventType.DoubleClicked;
             Down = true;
             Pressed = true;
             NotifyEnter();
@@ -191,7 +191,8 @@ public class WireButtonControl : WireStaticControl
     public override void ShowToolTip()
     {
         using ToolTipInfo tip = new();
-        tip.TextId = (uint)(tip.Id = ToolTip);
+        tip.TextId = ToolTip;
+        tip.Id = (int)ToolTip;
         tip.Command = Command;
         tip.Position = Center.Translation;
         tip.Offset = Size;

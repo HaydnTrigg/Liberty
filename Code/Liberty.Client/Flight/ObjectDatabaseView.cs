@@ -1,10 +1,12 @@
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Client.Flight;
 
 public class ObjectDatabaseView : SpaceObjectDatabase
 {
-    public override SpaceObject? FindObject(uint id)
+    public override SpaceObject? FindObject(ObjectId id)
     {
-        return ObjectDatabase.FindById(id, (int)ObjectKind.Any);
+        return ObjectDatabase.FindById(id, ObjectKind.Any);
     }
 
     public override Universe.StarSystem? GetSystem()
@@ -12,12 +14,12 @@ public class ObjectDatabaseView : SpaceObjectDatabase
         return CurrentSystem.GetSystem();
     }
 
-    public override SpatialPartition? GetSpatial(ObjectType types)
+    public override SpatialPartition<SpaceObject>? GetSpatial(ObjectTypeSet types)
     {
-        return (types & ObjectDatabase.SpatialTypes) != 0 ? ObjectDatabase.s_spatialIndex : null;
+        return types.Overlaps(ObjectTypeSet.Solars) ? ObjectDatabase.s_spatialIndex : null;
     }
 
-    public static SpaceObject? NextIn(ObjectType types, ObjectList objects, ref object? node, ref object? list)
+    public static SpaceObject? NextIn(ObjectTypeSet types, ObjectList objects, ref object? node, ref object? list)
     {
         if (list != null && list != (object)objects)
         {
@@ -28,7 +30,7 @@ public class ObjectDatabaseView : SpaceObjectDatabase
         ClientGameObject? @object;
         while ((@object = objects.Next(ref cursor)) != null)
         {
-            if ((SimpleObject.Cast(@object.Link.CommonObject)!.Type & types) != 0)
+            if (types.Contains(@object.RequireCommonObject<SimpleObject>().Type))
             {
                 break;
             }
@@ -51,9 +53,9 @@ public class ObjectDatabaseView : SpaceObjectDatabase
         SpaceObject? @object = null;
         foreach (ObjectDatabase.TraversedKind entry in ObjectDatabase.s_traverseOrder)
         {
-            if ((iterator.Types & entry.Types) != 0 && @object == null)
+            if (iterator.Types.Overlaps(entry.Types) && @object == null)
             {
-                @object = NextIn(iterator.Types, ObjectDatabase.s_lists[entry.Kind], ref iterator.Node, ref iterator.List);
+                @object = NextIn(iterator.Types, ObjectDatabase.s_lists[(int)entry.Kind], ref iterator.Node, ref iterator.List);
             }
         }
         return @object;

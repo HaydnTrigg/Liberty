@@ -6,11 +6,11 @@ public class MissionBaseRoom
 {
     public MissionBaseRoom()
     {
-        Room = 0;
+        Room = RoomId.None;
         CharacterDensity = 0;
     }
 
-    public uint Room;
+    public RoomId Room;
 
     public int CharacterDensity;
 

@@ -20,36 +20,37 @@ public abstract class TriggerGroup : IStateMachineGroup
 
     public StateMachineState StateMachineState { get; } = new();
 
-    public MessageHandlerState MessageHandlerState { get; } = new();
+    public MessageHandlerState MessageHandlerState { get; }
 
-    public abstract bool HandleEvent(StateMachineEvent? @event, int state);
+    public abstract bool HandleEvent(StateMachineEvent @event, int state);
 
-    public virtual void Process(StateMachineEvent? @event) => IStateMachineGroup.Process(this, @event);
+    public virtual void Process(StateMachineEvent @event) => IStateMachineGroup.Process(this, @event);
     public int GetState() => IStateMachine.GetState(this);
     public int GetNextState() => IStateMachine.GetNextState(this);
     public void Start() => IStateMachine.Start(this);
     public void SetState(int state) => IStateMachine.SetState(this, state);
     public bool IsStateChangePending() => IStateMachine.IsStateChangePending(this);
     public void CompleteStateChange() => IStateMachine.CompleteStateChange(this);
-    public virtual void SendImmediateMessage(StateMachineMessage? message, uint receiver) =>
+    public virtual void SendImmediateMessage(StateMachineMessage message, uint receiver) =>
         IMessageHandler.SendImmediateMessage(this, message, receiver);
-    public virtual void SendDelayedMessage(StateMachineMessage? message, float delay, uint receiver) =>
+    public virtual void SendDelayedMessage(StateMachineMessage message, float delay, uint receiver) =>
         IMessageHandler.SendDelayedMessage(this, message, delay, receiver);
     public uint GetId() => IMessageHandler.GetId(this);
     public virtual void ReceiveMessage(StateMachineMessage? message) =>
         IStateMachineMessageHandler.ReceiveMessage(this, message);
-    public void SendDelayedMessageToSelf(StateMachineMessage? message, float delay, SmMessageScope scope, int state) =>
+    public void SendDelayedMessageToSelf(StateMachineMessage message, float delay, SmMessageScope scope, int state) =>
         IStateMachineMessageHandler.SendDelayedMessageToMe(this, message, delay, scope, state);
-    public virtual void AddStateMachine(IStateMachineMessageHandler? machine) =>
+    public virtual void AddStateMachine(IStateMachineMessageHandler machine) =>
         IStateMachineGroup.AddStateMachine(this, machine);
     public virtual void RemoveStateMachine(IStateMachineMessageHandler? machine) =>
         IStateMachineGroup.RemoveStateMachine(this, machine);
     public virtual void RemoveStateMachineById(uint id) => IStateMachineGroup.RemoveStateMachine(this, id);
     public void RemoveDyingMachines() => IStateMachineGroup.RemoveDyingMachines(this);
 
-    public TriggerGroup(MessageRouter? router)
+    public TriggerGroup(MessageRouter router)
     {
-        IStateMachineGroup.Construct(this, router);
+        MessageHandlerState = new(router);
+        IStateMachineGroup.Construct(this);
     }
 
     protected virtual void Destruct()
@@ -87,15 +88,15 @@ public abstract class TriggerGroup : IStateMachineGroup
         Triggers.RemoveAll(trigger => trigger == id);
     }
 
-    public void AddStateTrigger(IStateMachineMessageHandler? machine)
+    public void AddStateTrigger(IStateMachineMessageHandler machine)
     {
         AddStateMachine(machine);
-        StateTriggers.Add(machine!.GetId());
+        StateTriggers.Add(machine.GetId());
     }
 
-    public void AddTrigger(IStateMachineMessageHandler? machine)
+    public void AddTrigger(IStateMachineMessageHandler machine)
     {
         AddStateMachine(machine);
-        Triggers.Add(machine!.GetId());
+        Triggers.Add(machine.GetId());
     }
 }

@@ -10,9 +10,9 @@ public class Packet
         Type = 0;
     }
 
-    public uint Type;
+    public PacketType Type;
 
-    protected void SetType(uint packetType)
+    protected void SetType(PacketType packetType)
     {
         Type = packetType;
     }
@@ -60,6 +60,11 @@ public class Packet
         }
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
         return true;
+    }
+
+    protected bool WriteId<T>(T id) where T : struct, IGameId<T>
+    {
+        return WriteUInt32(id.Value);
     }
 
     protected bool WriteInt32(int value)
@@ -235,6 +240,17 @@ public class Packet
         return true;
     }
 
+    protected bool ReadId<T>(ref T id) where T : struct, IGameId<T>
+    {
+        uint raw = 0;
+        if (!ReadUInt32(ref raw))
+        {
+            return false;
+        }
+        id = T.Create(raw);
+        return true;
+    }
+
     protected bool ReadInt32(ref int value)
     {
         uint raw = 0;
@@ -243,6 +259,17 @@ public class Packet
             return false;
         }
         value = (int)raw;
+        return true;
+    }
+
+    protected bool ReadEnum<T>(ref T value) where T : unmanaged, System.Enum
+    {
+        uint raw = 0;
+        if (!ReadUInt32(ref raw))
+        {
+            return false;
+        }
+        value = System.Runtime.CompilerServices.Unsafe.BitCast<uint, T>(raw);
         return true;
     }
 
@@ -308,9 +335,8 @@ public class Packet
         return true;
     }
 
-    protected bool ReadUInt32Array(ref uint[]? array, uint count)
+    protected bool ReadUInt32Array(ref uint[] array, uint count)
     {
-        array = null;
         if (!CanRead((ulong)count * sizeof(uint)))
         {
             return false;
@@ -400,12 +426,12 @@ public class Packet
         public uint MaxSize = 0;
         public global::System.Memory<byte> Buffer;
         public int Position = 0;
-        public int Error = PacketResult.Ok;
+        public PacketResult Error = PacketResult.Ok;
     }
 
     protected Packet.BufferCursor Cursor = new();
 
-    public virtual int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public virtual PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -414,13 +440,13 @@ public class Packet
         return EndWrite(ref written);
     }
 
-    public virtual int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public virtual PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         return EndRead(ref read);
     }
 
-    private bool Claim(ulong count, int errorCode)
+    private bool Claim(ulong count, PacketResult errorCode)
     {
         if (Cursor.Error != PacketResult.Ok)
         {
@@ -435,7 +461,7 @@ public class Packet
         return true;
     }
 
-    private bool Take(ulong count, int errorCode, out global::System.Span<byte> bytes)
+    private bool Take(ulong count, PacketResult errorCode, out global::System.Span<byte> bytes)
     {
         if (!Claim(count, errorCode))
         {
@@ -447,6 +473,10 @@ public class Packet
         return true;
     }
 
+    internal const int DirectionShift = 16;
+
+    private const uint MessageMask = 0xFFF;
+
     protected bool BeginWrite(global::System.Memory<byte> buffer, uint maxSize)
     {
         Cursor = new Packet.BufferCursor();
@@ -454,12 +484,12 @@ public class Packet
         Cursor.Position = 0;
         Cursor.MaxSize = maxSize;
 
-        ushort message = (ushort)(Type & 0xFFF);
-        ushort direction = (ushort)((Type >> 16) & 0xFF);
+        ushort message = (ushort)((uint)Type & MessageMask);
+        ushort direction = (ushort)(((uint)Type >> DirectionShift) & 0xFF);
         return WriteUInt16((ushort)(message | (direction << 8)));
     }
 
-    protected int EndWrite(ref uint written)
+    protected PacketResult EndWrite(ref uint written)
     {
         written = Cursor.Size;
         return PacketResult.Ok;
@@ -494,7 +524,7 @@ public class Packet
         Cursor.MaxSize = maxSize;
     }
 
-    protected int EndRead(ref uint read)
+    protected PacketResult EndRead(ref uint read)
     {
         read = Cursor.Size;
         return PacketResult.Ok;
@@ -510,7 +540,7 @@ public class Packet
         return true;
     }
 
-    protected bool Skip(uint count, int errorCode)
+    protected bool Skip(uint count, PacketResult errorCode)
     {
         return Take(count, errorCode, out _);
     }
@@ -650,14 +680,14 @@ public class Packet
         byte[] bytes = new byte[text.Length];
         for (int characterIndex = 0; characterIndex < text.Length; characterIndex++)
         {
-            bytes[characterIndex] = text[characterIndex] <= 0xFF ? (byte)text[characterIndex] : (byte)'?';
+            bytes[characterIndex] = text[characterIndex] <= byte.MaxValue ? (byte)text[characterIndex] : (byte)'?';
         }
         return bytes;
     }
 
-    public static uint MakeType(uint direction, uint message)
+    public static PacketType MakeType(PacketDirection direction, uint message)
     {
-        return (direction << 16) | message;
+        return (PacketType)(((uint)direction << DirectionShift) | message);
     }
 
     public static long Truncate(double value)
@@ -684,7 +714,7 @@ public class Packet
         byte[] hardpoint = TerminatedAnsi(item.Hardpoint);
         return WriteInt32(item.Count) &&
             WriteSingle(item.Status) &&
-            WriteUInt32(item.ArchetypeId) &&
+            WriteId(item.ArchetypeId) &&
             WriteUInt16(item.SubObjectId) &&
             WriteBool(item.Equipped) &&
             WriteBool(item.Temporary) &&
@@ -697,7 +727,7 @@ public class Packet
         ushort hardpointLength = 0;
         return ReadInt32(ref item.Count) &&
             ReadSingle(ref item.Status) &&
-            ReadUInt32(ref item.ArchetypeId) &&
+            ReadId(ref item.ArchetypeId) &&
             ReadUInt16(ref item.SubObjectId) &&
             ReadBool(ref item.Equipped) &&
             ReadBool(ref item.Temporary) &&

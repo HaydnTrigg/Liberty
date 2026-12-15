@@ -2,13 +2,8 @@ namespace Liberty.Game.Common.Ai;
 
 public class NullBehavior : Behavior
 {
-    public NullBehavior() : base()
+    public NullBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        return true;
     }
 
     public override void Activate()
@@ -19,13 +14,13 @@ public class NullBehavior : Behavior
     {
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        return 2;
+        return BehaviorStatus.Finished;
     }
 }

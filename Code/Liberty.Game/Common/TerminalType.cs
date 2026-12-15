@@ -2,21 +2,21 @@ namespace Liberty.Game.Common;
 
 public enum TerminalType
 {
-    None = 0,
+    None,
 
-    Berth = 1,
+    Berth,
 
-    Unnamed = 2,
+    Unnamed,
 
-    MoorSmall = 3,
+    MoorSmall,
 
-    MoorMedium = 4,
+    MoorMedium,
 
-    MoorLarge = 5,
+    MoorLarge,
 
-    Ring = 6,
+    Ring,
 
-    Jump = 7,
+    Jump,
 
-    Airlock = 8,
+    Airlock,
 }

@@ -1,18 +1,20 @@
 using System.Collections.Generic;
 
+using Liberty.Game.Content.Encounters;
+
 namespace Liberty.Game.Content.RandomMissions;
 
 public class VignetteOfferLine
 {
     public VignetteOfferLine()
     {
-        StringId = 0;
-        GrammaticalNumber = 3;
+        StringId = StringId.None;
+        GrammaticalNumber = GrammaticalNumber.Any;
     }
 
-    public bool HasParameter(int parameter)
+    public bool HasParameter(EncounterTextParameter parameter)
     {
-        foreach (int value in Parameters)
+        foreach (EncounterTextParameter value in Parameters)
         {
             if (value == parameter)
             {
@@ -22,9 +24,9 @@ public class VignetteOfferLine
         return false;
     }
 
-    public uint StringId;
+    public StringId StringId;
 
-    public int GrammaticalNumber;
+    public GrammaticalNumber GrammaticalNumber;
 
-    public List<int> Parameters = new();
+    public List<EncounterTextParameter> Parameters = new();
 }

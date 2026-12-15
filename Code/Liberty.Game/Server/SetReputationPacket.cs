@@ -6,15 +6,14 @@ public class SetReputationPacket
 
     public SetReputationPacket()
     {
-        Relations = null;
         RelationCount = 0;
     }
 
     public int Vibe;
     public float Attitude;
-    public uint Affiliation;
+    public ReputationGroupId Affiliation;
     public uint Rank;
-    public ReputationRelation[]? Relations;
+    public ReputationRelation[] Relations = [];
     public byte RelationCount;
     public FormattedText FirstName = new();
     public FormattedText SecondName = new();

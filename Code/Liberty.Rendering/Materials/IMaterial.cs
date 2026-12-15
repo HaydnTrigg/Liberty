@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Files.Utf;
 
 namespace Liberty.Rendering.Materials;
@@ -16,7 +17,7 @@ public interface IMaterial
 
     bool Unapply(MaterialContext? context);
 
-    bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags);
+    bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options);
 
     string Name { get; }
 
@@ -26,7 +27,13 @@ public interface IMaterial
 
     uint PassCount { get; }
 
-    MaterialFlags Flags { get; }
+    bool IsTranslucent { get; }
+
+    bool DrawsOpacityPass { get; }
+
+    bool IsTwoSided { get; }
+
+    bool AppliesPerPrimitive { get; }
 
     int OptionCount { get; }
 

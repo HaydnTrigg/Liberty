@@ -5,10 +5,8 @@ namespace Liberty.Physics.Collisions;
 
 internal class ObjectPairSynapse : HullListener
 {
-	internal RealObject _realObject;
-	internal ObjectPairWatcher _watcher;
-
-	internal ObjectPairSynapse() {; }
+	internal readonly RealObject _realObject;
+	internal readonly ObjectPairWatcher _watcher;
 
 	public void Delete() => Destruct();
 
@@ -29,7 +27,7 @@ internal class ObjectPairSynapse : HullListener
 		_realObject.GetHullManager().RemoveSynapse(this);
 	}
 
-	internal void InitializeObjectPairSynapse(ObjectPairWatcher watcher, RealObject realObject)
+	internal ObjectPairSynapse(ObjectPairWatcher watcher, RealObject realObject)
 	{
 		HullManager hullManager = realObject.GetHullManager();
 		_realObject = realObject;

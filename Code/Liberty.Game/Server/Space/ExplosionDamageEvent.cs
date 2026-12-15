@@ -4,19 +4,18 @@ public class ExplosionDamageEvent
 {
     public ExplosionDamageEvent()
     {
-        SourceId = 0;
-        AttackerId = 0;
+        SourceId = ObjectId.None;
+        AttackerId = ObjectId.None;
         Cause = DamageCause.Explosion;
-        Explosion = null;
         CollisionGroup = null;
     }
 
-    public uint SourceId;
+    public ObjectId SourceId;
 
-    public uint AttackerId;
+    public ObjectId AttackerId;
     public DamageCause Cause;
     public Vector Position;
-    public Archetype.Explosion? Explosion;
+    public required Archetype.Explosion Explosion;
 
     public string? CollisionGroup;
 }

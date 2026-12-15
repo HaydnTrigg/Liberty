@@ -2,7 +2,7 @@ namespace Liberty.Client.Bases;
 
 public abstract class GameEnvironment
 {
-    public abstract int GetKind();
+    public abstract GameEnvironmentKind GetKind();
 
     public abstract void Init();
 
@@ -14,5 +14,5 @@ public abstract class GameEnvironment
 
     public abstract void Leave();
 
-    public abstract int Update(float deltaTime);
+    public abstract GameState Update(float deltaTime);
 }

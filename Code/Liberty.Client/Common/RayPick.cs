@@ -55,8 +55,8 @@ public class RayPick
     public bool Pick(int instance, float maxDistance)
     {
         bool hit = false;
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
         {
             if (Pick(child, maxDistance))
             {
@@ -66,7 +66,7 @@ public class RayPick
 
         float radius;
         Vector center;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, out radius, out center, recurse: false);
 
         Vector onRay = default;
         Vector onSphere = default;

@@ -1,14 +1,19 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common.Ai;
 
 public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
 {
-    public PilotState? Pilot;
-    public int Mode;
+    public const int MaxCandidates = 16;
+
+    public const int MaxForcedTargets = 8;
+
+    public readonly PilotState Pilot;
+    public CombatState Mode;
     public float Threat;
     public int ForcedTargetCount;
-    public uint[] ForcedTargets = new uint[8];
+    public ObjectId[] ForcedTargets = new ObjectId[MaxForcedTargets];
     public Vector CombatPosition;
     public bool Drifting;
     public float DriftTime;
@@ -59,25 +64,22 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         };
     }
 
-    public TargetManager()
+    public TargetManager(PilotState pilot)
     {
+        Pilot = pilot;
     }
 
     public SpaceObject? GetTarget()
     {
         SpaceObject? target = null;
-        Pilot.Ship.Get().GetTarget(ref target);
+        Pilot.RequiredShip.GetTarget(ref target);
         return target;
     }
 
-    public void Initialize(PilotState? state)
+
+    public void Initialize()
     {
-        if (state == null || state.Ship.Get() == null)
-        {
-            return;
-        }
-        Pilot = state;
-        Mode = 2;
+        Mode = CombatState.NoTarget;
         ForcedTargetCount = 0;
         Threat = 0.5f;
         CombatPosition = default;
@@ -85,9 +87,9 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         Drifting = false;
     }
 
-    public bool GetZoneDensity(SpaceObject? gameObject, TargetManager.ZoneDensity density)
+    public bool GetZoneDensity(SpaceObject gameObject, TargetManager.ZoneDensity density)
     {
-        Universe.StarSystem? system = Pilot.Database.GetSystem();
+        Universe.StarSystem system = Pilot.Manager.RequiredDatabase.RequiredSystem;
         ZoneProperties properties = system.GetZoneProperties(new Geometry.Sphere(gameObject.GetPosition(), 20.0f));
         if ((properties & ZoneProperties.Damage) != 0)
         {
@@ -126,14 +128,14 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         return true;
     }
 
-    public bool InFieldRange(SpaceObject? gameObject, int fieldTargeting)
+    public bool InFieldRange(SpaceObject gameObject, FieldTargeting fieldTargeting)
     {
         TargetManager.ZoneDensity density = new TargetManager.ZoneDensity();
         if (!GetZoneDensity(gameObject, density))
         {
             return false;
         }
-        return density.GetLevel() <= fieldTargeting;
+        return density.GetLevel() <= (int)fieldTargeting;
     }
 
     public void Update(float deltaTime)
@@ -152,7 +154,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
 
     public void ChooseTarget()
     {
-        PathfindManager? pathfinder = Pilot.Manager.PathfindManager;
+        PathfindManager pathfinder = Pilot.Manager.PathfindManager;
 
         SpaceObject? leader = Pilot.Formation.GetFormationLeader();
         SpaceObject? leaderTarget = null;
@@ -173,10 +175,10 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         }
         else
         {
-            DirectiveInfo? directive = Pilot.Manager.GetCurrentDirective();
-            bool holdsFire = directive.Kind == 1 && directive.FireWeapons == 0;
-            int behavior = directive.Behavior;
-            if (behavior != BehaviorTypes.Delay && behavior != BehaviorTypes.Idle && holdsFire)
+            DirectiveInfo directive = Pilot.Manager.GetCurrentDirective();
+            bool holdsFire = directive.Kind == DirectiveInfoKind.Behavior && directive.FireWeapons == ShipAi.DirectivePriority.HoldFire;
+            BehaviorType behavior = directive.Behavior;
+            if (behavior != BehaviorType.Delay && behavior != BehaviorType.Idle && holdsFire)
             {
                 return;
             }
@@ -187,8 +189,8 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
             return;
         }
 
-        Vector position = Pilot.Ship.Get().GetPosition();
-        if (Mode == 0 && FastMath.Length(CombatPosition - position) >= Pilot.Personality.Job.CombatDriftDistance)
+        Vector position = Pilot.RequiredShip.GetPosition();
+        if (Mode == CombatState.Attacking && FastMath.Length(CombatPosition - position) >= Pilot.Personality.Job.CombatDriftDistance)
         {
             ShipAi.IContentCallback? callback = Pilot.Manager.ContentCallback;
             if (callback != null)
@@ -196,7 +198,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
                 callback.CombatDriftEvent();
             }
             Drifting = true;
-            SetMode(2);
+            SetMode(CombatState.NoTarget);
             SetTarget(null, SubObjectIds.None);
             return;
         }
@@ -225,26 +227,26 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         Threat = GetThreat();
         if (Threat != 0.0f && Threat > ratio)
         {
-            SetMode(1);
+            SetMode(CombatState.TooHostile);
             return;
         }
 
         Vector zoneDirection = default;
-        bool anywhere = pathfinder.GetUserZoneDirection(ref zoneDirection) == 0;
+        bool anywhere = pathfinder.GetUserZoneDirection(ref zoneDirection);
 
         int count = 0;
-        ShipInfo?[] candidates = new ShipInfo?[16];
+        ShipInfo[] candidates = new ShipInfo[MaxCandidates];
         foreach (ShipInfo ship in ships)
         {
             for (int forcedIndex = 0; forcedIndex < ForcedTargetCount; forcedIndex++)
             {
-                if (ship.Ship.GetId() == ForcedTargets[forcedIndex] && count < 16)
+                if (ship.Ship.GetId() == ForcedTargets[forcedIndex] && count < MaxCandidates)
                 {
                     candidates[count++] = ship;
                 }
             }
 
-            if ((ship.GetObjectType() & ObjectType.Solars) != 0)
+            if (ship.GetObjectType().IsSolar)
             {
                 float hitPoints = 1.0f;
                 ship.Ship.GetStatus(ref hitPoints);
@@ -280,7 +282,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
             }
             if (anywhere || pathfinder.InUserZone(ship.GetCenter()))
             {
-                if (count < 16)
+                if (count < MaxCandidates)
                 {
                     candidates[count++] = ship;
                 }
@@ -295,7 +297,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
             {
                 Weapons = attackWeapons;
                 SetTarget(chosen.Ship, SubObjectIds.None);
-                SetMode(0);
+                SetMode(CombatState.Attacking);
 
                 if (Pilot.Personality.Job.ForceAttackFormation)
                 {
@@ -308,14 +310,14 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
                     }
                     else
                     {
-                        SpaceObject?[] followers = new SpaceObject?[32];
-                        Ship? self = Ship.Cast(Pilot.Ship.Get().GetCommonObject());
-                        uint followerCount = (uint)self.GetFormationFollowers(followers, 32);
+                        SpaceObject?[] followers = new SpaceObject?[Formation.MaxFollowers];
+                        Ship self = Pilot.RequiredShip.RequireCommonObject<Ship>();
+                        uint followerCount = (uint)self.GetFormationFollowers(followers, Formation.MaxFollowers);
                         for (uint followerIndex = 0; followerIndex < followerCount; followerIndex++)
                         {
-                            if (followers[followerIndex] != null && !followers[followerIndex].IsPlayer())
+                            if (followers[followerIndex] is SpaceObject wingman && !wingman.IsPlayer())
                             {
-                                followers[followerIndex].SetTarget(chosen.Ship, SubObjectIds.None, -1);
+                                wingman.SetTarget(chosen.Ship, SubObjectIds.None, ClientId.Local);
                             }
                         }
                     }
@@ -325,10 +327,10 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         }
 
         SetTarget(null, SubObjectIds.None);
-        SetMode(2);
+        SetMode(CombatState.NoTarget);
     }
 
-    public void SetMode(int newMode)
+    public void SetMode(CombatState newMode)
     {
         if (Mode == newMode)
         {
@@ -336,48 +338,23 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         }
 
         Mode = newMode;
-        ShipAi.IContentCallback? callback = Pilot.Manager.ContentCallback;
-        switch (newMode)
+        Pilot.Manager.ContentCallback?.CombatStateNotification(newMode, Pilot.RequiredShip.GetId(),
+            newMode == CombatState.Attacking ? GetTarget()?.GetId() ?? ObjectId.None : ObjectId.None);
+        if (newMode == CombatState.Attacking)
         {
-            case 0:
-                if (callback != null)
-                {
-                    uint targetId = 0;
-                    SpaceObject? target = GetTarget();
-                    if (target != null)
-                    {
-                        targetId = target.GetId();
-                    }
-                    callback.CombatStateNotification((ShipAi.IContentCallback.CombatState)0, Pilot.Ship.Get().GetId(),
-                        targetId);
-                }
-                CombatPosition = Pilot.OwnShip.GetTransform().Translation;
-                break;
-
-            case 1:
-                if (callback != null)
-                {
-                    callback.CombatStateNotification((ShipAi.IContentCallback.CombatState)2, Pilot.Ship.Get().GetId(), 0);
-                }
-                break;
-
-            case 2:
-                if (callback != null)
-                {
-                    callback.CombatStateNotification((ShipAi.IContentCallback.CombatState)4, Pilot.Ship.Get().GetId(), 0);
-                }
-                break;
+            CombatPosition = Pilot.OwnShip.GetTransform().Translation;
         }
     }
 
     public float GetThreat()
     {
         float hostile = 0.0f;
-        float friendly = (float)Pilot.Ship.Get().GetToughness();
+        float friendly = (float)Pilot.RequiredShip.GetToughness();
 
         foreach (ShipInfo ship in Pilot.Surroundings.GetShips())
         {
-            if ((ship.GetObjectType() & (ObjectType.Ships | ObjectType.Satellite | ObjectType.Station | ObjectType.MissionSatellite)) != 0)
+            ObjectType type = ship.GetObjectType();
+            if (type.IsShip || type is ObjectType.Satellite or ObjectType.Station or ObjectType.MissionSatellite)
             {
                 if (ship.GetTheirAttitude() <= Reputation.HostileReputation ||
                     ship.GetMyAttitude() <= Reputation.HostileReputation)
@@ -399,12 +376,12 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         return 0.0f;
     }
 
-    public bool InAttackOrder(ShipInfo? ship)
+    public bool InAttackOrder(ShipInfo ship)
     {
         int orders = CountAttackOrders(Pilot.Personality);
         for (int orderIndex = 0; orderIndex < orders; orderIndex++)
         {
-            if ((ship.GetObjectType() & s_attackTypeMasks[Pilot.Personality.Job.AttackOrders[orderIndex].Type]) != 0)
+            if (s_attackTypeMasks[(int)Pilot.Personality.Job.AttackOrders[orderIndex].Type].Contains(ship.GetObjectType()))
             {
                 return true;
             }
@@ -418,26 +395,26 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         s_playerEnemyClampMaximum = maximum;
     }
 
-    public ShipInfo? PickTarget(global::System.Span<ShipInfo?> candidates, int count, SpaceObject? current, ref AttackWeapons targetWeapons)
+    public ShipInfo? PickTarget(global::System.Span<ShipInfo> candidates, int count, SpaceObject? current, ref AttackWeapons targetWeapons)
     {
         int matchCount = 0;
         targetWeapons = AttackWeapons.All;
 
         int orders = CountAttackOrders(Pilot.Personality);
-        ShipInfo?[] matches = new ShipInfo?[16];
+        ShipInfo[] matches = new ShipInfo[MaxCandidates];
         for (int orderIndex = 0; orderIndex < orders && matchCount == 0; orderIndex++)
         {
             ref readonly ShipAi.Personality.JobSettings.AttackOrder order = ref Pilot.Personality.Job.AttackOrders[orderIndex];
-            ObjectType types = s_attackTypeMasks[order.Type];
+            ObjectTypeSet types = s_attackTypeMasks[(int)order.Type];
             for (int candidateIndex = 0; candidateIndex < count; candidateIndex++)
             {
-                ShipInfo? candidate = candidates[candidateIndex];
-                bool match = (candidate.GetObjectType() & types) != 0;
+                ShipInfo candidate = candidates[candidateIndex];
+                bool match = types.Contains(candidate.GetObjectType());
                 if (candidate.Ship.IsPlayer())
                 {
-                    match = (types & (ObjectType.Fighter | ObjectType.Freighter)) != 0;
+                    match = types.Overlaps([ObjectType.Fighter, ObjectType.Freighter]);
                 }
-                if (match && FastMath.Length(candidate.GetCenter() - Pilot.Ship.Get().GetPosition()) <= order.Distance)
+                if (match && FastMath.Length(candidate.GetCenter() - Pilot.RequiredShip.GetPosition()) <= order.Distance)
                 {
                     matches[matchCount++] = candidate;
                     targetWeapons = order.Weapons;
@@ -505,7 +482,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         {
             if (current == null || target == null || current.GetId() != target.GetId())
             {
-                Pilot.Ship.Get().SetTarget(target, subtargetId, -1);
+                Pilot.RequiredShip.SetTarget(target, subtargetId, ClientId.Local);
             }
             return;
         }
@@ -516,14 +493,14 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
         Pilot.Surroundings.Invalidate();
         if (GetThreat() >= Pilot.Personality.GetToughnessRatio(Pilot.Personality.Job.LootFleeThreshold))
         {
-            return (ShipAi.ScanResponse)0;
+            return ShipAi.ScanResponse.Comply;
         }
-        return (ShipAi.ScanResponse)1;
+        return ShipAi.ScanResponse.Refuse;
     }
 
-    public bool SubmitForcedTarget(uint target)
+    public bool SubmitForcedTarget(ObjectId target)
     {
-        if (ForcedTargetCount >= 8)
+        if (ForcedTargetCount >= MaxForcedTargets)
         {
             return false;
         }
@@ -540,13 +517,11 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
 
     internal const float CombatDriftTime = 10.0f;
 
-    internal static readonly ObjectType[] s_attackTypeMasks =
-    {
-        ObjectType.Fighter, ObjectType.Freighter, ObjectType.Transport, ObjectType.Gunboat, ObjectType.Cruiser, ObjectType.Capital, ObjectType.TradelaneRing, ObjectType.JumpGate, ObjectType.WeaponsPlatform, ObjectType.DestroyableDepot,
-        (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun | ObjectType.BlackHole | ObjectType.Satellite | ObjectType.DockingRing | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.NonTargetable | ObjectType.MissionSatellite), ObjectType.All, ObjectType.None
-    };
-
-    internal const int AttackOrderEnd = 12;
+    internal static readonly ObjectTypeSet[] s_attackTypeMasks =
+    [
+        [ObjectType.Fighter], [ObjectType.Freighter], [ObjectType.Transport], [ObjectType.Gunboat], [ObjectType.Cruiser], [ObjectType.Capital], [ObjectType.TradelaneRing], [ObjectType.JumpGate], [ObjectType.WeaponsPlatform], [ObjectType.DestroyableDepot],
+        [ObjectType.Moon, ObjectType.Planet, ObjectType.Sun, ObjectType.BlackHole, ObjectType.Satellite, ObjectType.DockingRing, ObjectType.Station, ObjectType.AirlockGate, ObjectType.JumpHole, ObjectType.NonTargetable, ObjectType.MissionSatellite], ObjectTypeSet.All, []
+    ];
 
     internal static int s_playerEnemyClampMinimum = 2;
 
@@ -555,7 +530,7 @@ public class TargetManager : ReadOnlySpaceObject.SubtargetEnumerator
     internal static int CountAttackOrders(ShipAi.Personality personality)
     {
         int orders = 0;
-        while (personality.Job.AttackOrders[orders].Type != TargetManager.AttackOrderEnd)
+        while (personality.Job.AttackOrders[orders].Type != AttackTarget.End)
         {
             orders++;
         }

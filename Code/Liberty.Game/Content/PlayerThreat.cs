@@ -2,7 +2,7 @@ namespace Liberty.Game.Content;
 
 public class PlayerThreat
 {
-    public PlayerThreat(ControlledObject? npc)
+    public PlayerThreat(ControlledObject npc)
     {
         this.Npc = npc;
         TimeUnseen = 0.0f;

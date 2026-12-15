@@ -1,14 +1,11 @@
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientRunningLight : ClientEquip
 {
-    public ArchetypeClient.Light? ClientArchetype()
-    {
-        return Equipment != null ? (ArchetypeClient.Light?)Equipment.GetArchetype()!.ClientObject : null;
-    }
-
     public EffectInstance Light = new();
 
     protected override void Destruct()
@@ -17,57 +14,57 @@ public class ClientRunningLight : ClientEquip
         base.Destruct();
     }
 
-    public ClientRunningLight(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientRunningLight(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        if (equipment!.IsActive())
+        if (equipment.IsActive())
         {
             CreateLight();
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipDeactivated:
+            case EquipDeactivatedNotification:
                 if (Light.Alive())
                 {
-                    Owner!.Effects.Remove(Light);
+                    Owner.Effects.Remove(Light);
                 }
                 break;
 
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 if (!Light.Alive())
                 {
                     CreateLight();
                 }
                 break;
 
-            case INotify.Event.EquipDisconnecting:
-                Owner!.Effects.Remove(Light);
+            case EquipDisconnectingNotification:
+                Owner.Effects.Remove(Light);
                 break;
 
             default:
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     public void CreateLight()
     {
-        LightEquip? lightEquipment = (LightEquip?)Equipment;
+        LightEquip lightEquipment = (LightEquip)RequiredEquipment;
         FlashLight flash = new FlashLight(Owner == Space.GetPlayer());
         global::Liberty.Engine.Scene.HardpointInfo placement = default;
-        if (lightEquipment!.GetHardpointInfo(ref placement))
+        if (lightEquipment.GetHardpointInfo(ref placement))
         {
             flash.Attach(Owner, lightEquipment.GetParentConnector(false), new Transform(placement.Orientation, placement.Point));
-            if (flash.Init(ClientArchetype()))
+            if (flash.Init(lightEquipment.GetArchetype().RequireClientObject<ArchetypeClient.Light>()))
             {
                 EffectInstance temporary = new EffectInstance(flash);
                 Light.CopyFrom(temporary);
                 temporary.Delete();
-                Owner!.Effects.Add(Light);
+                Owner.Effects.Add(Light);
             }
         }
         flash.Release();

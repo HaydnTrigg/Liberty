@@ -2,12 +2,12 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class SpaceExitCondition : TriggerCondition
 {
-    public SpaceExitCondition(MissionBase? mission) : base(mission)
+    public SpaceExitCondition(MissionBase mission) : base(mission)
     {
-        System = 0;
+        System = SystemId.None;
     }
 
-    public uint System;
+    public SystemId System;
 
     public override void Read(IniFileReader ini)
     {
@@ -19,8 +19,8 @@ public class SpaceExitCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return data != null && TriggerCondition.Matches(((ShipDestroyedMessage)data).System, System);
+        return message is ShipDestroyedMessage destroyed && TriggerCondition.Matches(destroyed.System, System);
     }
 }

@@ -9,7 +9,7 @@ public class LinkTree<T> where T : LinkTree<T>
         Child = null;
     }
 
-    public void Link(T? item)
+    public void Link(T item)
     {
         T? last = null;
         T? node = Child;
@@ -21,11 +21,11 @@ public class LinkTree<T> where T : LinkTree<T>
         if (last != null)
         {
             last.Next = item;
-            item!.Next = node;
+            item.Next = node;
         }
         else
         {
-            item!.Next = Child;
+            item.Next = Child;
             Child = item;
         }
     }

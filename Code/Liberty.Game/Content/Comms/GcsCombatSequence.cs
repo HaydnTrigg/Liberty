@@ -16,51 +16,52 @@ public class GcsCombatSequence : GcsSequence
 
     public SystemInfo? System;
 
-    public GcsCombatSequence(GcsCombatEvent? @event)
+    public GcsCombatSequence(GcsCombatEvent @event)
     {
-        System = @event.System;
+        SystemInfo system = @event.RequiredSystem;
+        System = system;
 
         switch (@event.GetEventType())
         {
-            case 6:
+            case GcsEventKind.Damage:
             {
                 ObjectType targetType = ObjectType.None, shipType = ObjectType.None;
                 if (!SpaceObjects.GetType(@event.Receiver, ref targetType))
                 {
-                    targetType = 0;
+                    targetType = ObjectType.None;
                 }
                 if (!SpaceObjects.GetType(@event.Sender, ref shipType))
                 {
-                    shipType = 0;
+                    shipType = ObjectType.None;
                 }
 
-                if ((targetType & ObjectType.Ships) == 0)
+                if (!targetType.IsShip)
                 {
                     return;
                 }
 
-                if ((shipType & ObjectType.Ships) != 0)
+                if (shipType.IsShip)
                 {
                     if (GameRandom.Index(2) != 0)
                     {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatInflictingDamage(System, @event.Sender, 0, @event.Health));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatInflictingDamage(system, @event.Sender, ObjectId.None, @event.Health));
                     }
                     else
                     {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingDamage(System, @event.Receiver, 0, @event.Health));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingDamage(system, @event.Receiver, ObjectId.None, @event.Health));
                     }
                 }
-                else if ((shipType & ObjectType.Solars) != 0)
+                else if (shipType.IsSolar)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingDamage(System, @event.Receiver, 0, @event.Health));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingDamage(system, @event.Receiver, ObjectId.None, @event.Health));
                 }
             }
             break;
 
-            case 7:
+            case GcsEventKind.Kill:
             {
-                NpcDirectives? killer = System.FindShip(@event.Sender);
-                NpcDirectives? victim = System.FindShip(@event.Receiver);
+                NpcDirectives? killer = system.FindShip(@event.Sender);
+                NpcDirectives? victim = system.FindShip(@event.Receiver);
 
                 int choice = -1;
                 if (victim != null)
@@ -74,25 +75,25 @@ public class GcsCombatSequence : GcsSequence
 
                 if (choice == 1)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatBrag(System, @event.Sender, 0));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatBrag(system, @event.Sender, ObjectId.None));
                 }
-                else if (choice == 0)
+                else if (victim != null)
                 {
                     GcsLine line;
                     if (GameRandom.Index(2) != 0)
                     {
-                        line = new GcsCombatScream(System, @event.Receiver, 0);
+                        line = new GcsCombatScream(system, @event.Receiver, ObjectId.None);
                     }
                     else
                     {
-                        NpcDirectives? leader = victim.GetLeader();
+                        NpcDirectives leader = victim.GetLeader();
                         if (leader.GetId() != @event.Receiver)
                         {
-                            line = new GcsCombatDeathSympathy(System, leader.GetId());
+                            line = new GcsCombatDeathSympathy(system, leader.GetId());
                         }
                         else
                         {
-                            line = new GcsCombatScream(System, @event.Receiver, 0);
+                            line = new GcsCombatScream(system, @event.Receiver, ObjectId.None);
                         }
                     }
                     GcsSequence.AddSequenceLine(this, ref System, line);
@@ -104,36 +105,36 @@ public class GcsCombatSequence : GcsSequence
             }
             break;
 
-            case 8:
+            case GcsEventKind.Insights:
             {
-                NpcShip? ship = System.FindNpcShip(@event.Sender);
-                NpcShip? other = System.FindNpcShip(@event.Receiver);
+                NpcShip? ship = system.FindNpcShip(@event.Sender);
+                NpcShip? other = system.FindNpcShip(@event.Receiver);
 
                 GcsLine line;
                 if (ship == null)
                 {
-                    line = new GcsCombatInsights(System, @event.Receiver, 0);
+                    line = new GcsCombatInsights(system, @event.Receiver, ObjectId.None);
                 }
                 else if (other == null || GameRandom.Index(2) != 0)
                 {
-                    line = new GcsCombatHasInsights(System, @event.Sender, 0);
+                    line = new GcsCombatHasInsights(system, @event.Sender, ObjectId.None);
                 }
                 else
                 {
-                    line = new GcsCombatInsights(System, @event.Receiver, 0);
+                    line = new GcsCombatInsights(system, @event.Receiver, ObjectId.None);
                 }
                 GcsSequence.AddSequenceLine(this, ref System, line);
             }
             break;
 
-            case 9:
+            case GcsEventKind.Engage:
             {
-                NpcShip? npc = System.FindNpcShip(@event.Sender);
+                NpcShip? npc = system.FindNpcShip(@event.Sender);
                 if (npc == null)
                 {
                     if (GcsLineParts.GetDestinationLine(@event.Sender).Length != 0)
                     {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsStationEngage(System, @event.Sender, 0));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsStationEngage(system, @event.Sender, ObjectId.None));
                     }
                     else
                     {
@@ -151,28 +152,28 @@ public class GcsCombatSequence : GcsSequence
                 {
                     if (!GcsSpeakers.IsTalker(npc.GetLeader()))
                     {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngaging(System, npc.GetId(), @event.Receiver));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngaging(system, npc.GetId(), @event.Receiver));
                     }
                     return;
                 }
 
                 if (!GcsSpeakers.IsTalker(npc))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngaging(System, npc.GetId(), @event.Receiver));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngaging(system, npc.GetId(), @event.Receiver));
                     return;
                 }
 
-                if (AddEnemySighted(this, ref System, npc) &&
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngage(System, npc.GetId(), 0)) && GameRandom.Index(2) != 0)
+                if (AddEnemySighted(this, system, ref System, npc) &&
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEngage(system, npc.GetId(), ObjectId.None)) && GameRandom.Index(2) != 0)
                 {
-                    AddAcknowledgements(this, ref System, npc);
+                    AddAcknowledgements(this, system, ref System, npc);
                 }
             }
             break;
 
-            case 11:
+            case GcsEventKind.NoEngagement:
             {
-                NpcShip? npc = System.FindNpcShip(@event.Sender);
+                NpcShip? npc = system.FindNpcShip(@event.Sender);
                 if (npc == null || !GcsSpeakers.InGroup(npc))
                 {
                     return;
@@ -185,30 +186,30 @@ public class GcsCombatSequence : GcsSequence
 
                 if (!NpcDirectives.IsFollower(npc) && GcsSpeakers.IsTalker(npc))
                 {
-                    if (AddEnemySighted(this, ref System, npc) &&
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatNoEngage(System, npc.GetId(), 0, @event.Detail)) &&
+                    if (AddEnemySighted(this, system, ref System, npc) &&
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatNoEngage(system, npc.GetId(), ObjectId.None, @event.CombatState)) &&
                         GameRandom.Index(2) != 0)
                     {
-                        AddAcknowledgements(this, ref System, npc);
+                        AddAcknowledgements(this, system, ref System, npc);
                     }
                     return;
                 }
 
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEnemySighted(System, npc.GetId(), 0)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatEnemySighted(system, npc.GetId(), ObjectId.None)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatNoEngaging(System, npc.GetId(), 0, @event.Detail));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatNoEngaging(system, npc.GetId(), ObjectId.None, @event.CombatState));
                 }
             }
             break;
 
-            case 10:
+            case GcsEventKind.AllClear:
             {
-                NpcShip? npc = System.FindNpcShip(@event.Sender);
+                NpcShip? npc = system.FindNpcShip(@event.Sender);
                 if (npc == null)
                 {
                     if (GcsLineParts.GetDestinationLine(@event.Sender).Length != 0)
                     {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsStationAllClear(System, @event.Sender, 0));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsStationAllClear(system, @event.Sender, ObjectId.None));
                     }
                     else
                     {
@@ -219,34 +220,26 @@ public class GcsCombatSequence : GcsSequence
 
                 if (!GcsSpeakers.InGroup(npc))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(System, npc.GetId(), 0));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(system, npc.GetId(), ObjectId.None));
                     return;
                 }
 
                 if (NpcDirectives.IsFollower(npc))
                 {
-                    if (GcsSpeakers.IsTalker(npc.GetLeader()))
+                    if (!GcsSpeakers.IsTalker(npc.GetLeader()))
                     {
-                        return;
-                    }
-                    if (@event.Detail == 3)
-                    {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatRejoiningForm(System, npc.GetId(), 0));
-                    }
-                    else
-                    {
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(System, npc.GetId(), 0));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(system, npc.GetId(), ObjectId.None));
                     }
                     return;
                 }
 
                 if (!npc.IsSpacePop() || !GcsSpeakers.IsTalker(npc))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(System, npc.GetId(), 0));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAllClear(system, npc.GetId(), ObjectId.None));
                     return;
                 }
 
-                if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatDisengage(System, npc.GetId(), 0)))
+                if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatDisengage(system, npc.GetId(), ObjectId.None)))
                 {
                     return;
                 }
@@ -254,7 +247,7 @@ public class GcsCombatSequence : GcsSequence
                 switch (npc.GetBehaviorType())
                 {
                     case MetaBehaviorType.Trade:
-                        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatResumeTrade(System, npc.GetId(), 0)))
+                        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatResumeTrade(system, npc.GetId(), ObjectId.None)))
                         {
                             return;
                         }
@@ -262,7 +255,7 @@ public class GcsCombatSequence : GcsSequence
 
                     case MetaBehaviorType.PatrolPath:
                     case MetaBehaviorType.Wander:
-                        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatResumePatrol(System, npc.GetId(), 0)))
+                        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsCombatResumePatrol(system, npc.GetId(), ObjectId.None)))
                         {
                             return;
                         }
@@ -271,20 +264,20 @@ public class GcsCombatSequence : GcsSequence
 
                 if (GameRandom.Index(2) != 0)
                 {
-                    AddAcknowledgements(this, ref System, npc);
+                    AddAcknowledgements(this, system, ref System, npc);
                 }
             }
             break;
 
-            case 12:
+            case GcsEventKind.Help:
             {
-                NpcShip? npc = System.FindNpcShip(@event.Sender);
+                NpcShip? npc = system.FindNpcShip(@event.Sender);
                 if (npc == null || !npc.IsNpcShip() || NpcDirectives.IsFollower(npc))
                 {
                     return;
                 }
 
-                NpcShip? other = System.FindNpcShip(@event.Receiver);
+                NpcShip? other = system.FindNpcShip(@event.Receiver);
                 if (other == null || !other.IsNpcShip())
                 {
                     return;
@@ -292,26 +285,26 @@ public class GcsCombatSequence : GcsSequence
 
                 if (GameRandom.Index(2) != 0)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatOfferHelp(System, @event.Sender, @event.Receiver));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatOfferHelp(system, @event.Sender, @event.Receiver));
                 }
-                else if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAskForHelp(System, @event.Receiver, @event.Sender)))
+                else if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatAskForHelp(system, @event.Receiver, @event.Sender)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatComingIn(System, @event.Sender, @event.Receiver));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatComingIn(system, @event.Sender, @event.Receiver));
                 }
             }
             break;
 
-            case 13:
-                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatDrift(System, @event.Sender, 0));
+            case GcsEventKind.CombatDrift:
+                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatDrift(system, @event.Sender, ObjectId.None));
                 break;
 
-            case 16:
-                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingLead(System, @event.Sender));
+            case GcsEventKind.NewLeader:
+                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatTakingLead(system, @event.Sender));
                 break;
 
-            case 14:
+            case GcsEventKind.Flight:
             {
-                NpcShip? npc = System.FindNpcShip(@event.Sender);
+                NpcShip? npc = system.FindNpcShip(@event.Sender);
                 if (npc == null)
                 {
                     System = null;
@@ -329,30 +322,30 @@ public class GcsCombatSequence : GcsSequence
                     }
                     else if (npc.IsSpacePop() && GcsSpeakers.IsTalker(npc))
                     {
-                        if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatRetreat(System, npc.GetId(), 0, @event.Detail)) &&
+                        if (GcsSequence.AddSequenceLine(this, ref System, new GcsCombatRetreat(system, npc.GetId(), ObjectId.None, @event.FleeReason)) &&
                             GameRandom.Index(2) != 0)
                         {
-                            AddAcknowledgements(this, ref System, npc);
+                            AddAcknowledgements(this, system, ref System, npc);
                         }
                         return;
                     }
                 }
-                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatFlee(System, npc.GetId(), 0, @event.Detail));
+                GcsSequence.AddSequenceLine(this, ref System, new GcsCombatFlee(system, npc.GetId(), ObjectId.None, @event.FleeReason));
             }
             break;
 
-            case 15:
-                if (System.FindNpcShip(@event.Receiver) != null)
+            case GcsEventKind.FriendlyFire:
+                if (system.FindNpcShip(@event.Receiver) != null)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatFriendlyFire(System, @event.Receiver, @event.Sender));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsCombatFriendlyFire(system, @event.Receiver, @event.Sender));
                 }
                 break;
         }
     }
 
-    internal static NpcDirectives? FindFreeWingman(NpcShip? npc)
+    internal static NpcDirectives? FindFreeWingman(NpcShip npc)
     {
-        List<NpcDirectives?> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
+        List<NpcDirectives> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
 
         for (int index = 1; index < group.Count; index++)
         {
@@ -364,30 +357,30 @@ public class GcsCombatSequence : GcsSequence
         return null;
     }
 
-    internal static void AddAcknowledgements(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc)
+    internal static void AddAcknowledgements(GcsSequence sequence, SystemInfo lineSystem, ref SystemInfo? system, NpcShip npc)
     {
-        List<NpcDirectives?> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
+        List<NpcDirectives> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
 
         for (int index = 1; index < group.Count; index++)
         {
             if (ContentPlayer.FindByShip(group[index].GetId()) == null &&
-                !GcsSequence.AddSequenceLine(sequence, ref system, new GcsAcknowledge(system, group[index].GetId(), npc.GetId())))
+                !GcsSequence.AddSequenceLine(sequence, ref system, new GcsAcknowledge(lineSystem, group[index].GetId(), npc.GetId())))
             {
                 return;
             }
         }
     }
 
-    internal static bool AddEnemySighted(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc)
+    internal static bool AddEnemySighted(GcsSequence sequence, SystemInfo lineSystem, ref SystemInfo? system, NpcShip npc)
     {
         if (GameRandom.Index(2) != 0)
         {
             NpcDirectives? wingman = FindFreeWingman(npc);
             if (wingman != null)
             {
-                return GcsSequence.AddSequenceLine(sequence, ref system, new GcsCombatAskEngage(system, wingman.GetId(), 0));
+                return GcsSequence.AddSequenceLine(sequence, ref system, new GcsCombatAskEngage(lineSystem, wingman.GetId(), ObjectId.None));
             }
         }
-        return GcsSequence.AddSequenceLine(sequence, ref system, new GcsCombatEnemySighted(system, npc.GetId(), 0));
+        return GcsSequence.AddSequenceLine(sequence, ref system, new GcsCombatEnemySighted(lineSystem, npc.GetId(), ObjectId.None));
     }
 }

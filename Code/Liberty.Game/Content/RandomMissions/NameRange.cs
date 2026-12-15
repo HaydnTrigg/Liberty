@@ -9,31 +9,31 @@ public class NameRange
         Count = 0;
     }
 
-    public void Add(uint first, int last)
+    public void Add(StringId first, StringId last)
     {
         Ranges.Add((first, last));
-        Count += (int)((uint)last - first + 1);
+        Count += (int)(last - first + 1);
     }
 
     public int Count;
 
-    public List<(uint First, int Last)> Ranges = new();
+    public List<(StringId First, StringId Last)> Ranges = new();
 
-    public uint Get(uint index)
+    public StringId Get(uint index)
     {
         if (index >= (uint)Count)
         {
-            return 0;
+            return StringId.None;
         }
 
         int range = 0;
-        uint size = (uint)Ranges[range].Last - Ranges[range].First + 1;
+        uint size = Ranges[range].Last - Ranges[range].First + 1;
 
         while (size <= index)
         {
             ++range;
             index -= size;
-            size = (uint)Ranges[range].Last - Ranges[range].First + 1;
+            size = Ranges[range].Last - Ranges[range].First + 1;
         }
 
         return Ranges[range].First + index;

@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common;
 
-public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePhysicsSimulation
+public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePhysicsSimulation, global::Liberty.Physics.World.IPhysicsGolemUser
 {
     protected override void Destruct()
     {
@@ -10,9 +10,9 @@ public class RemotePhysicsController : PhysicsSystem.ObjectController, IRemotePh
 
     public RemotePhysicsSimulationState SimulationState { get; } = new();
 
-    public RemotePhysicsController(global::Liberty.Physics.World.PhysicsBody? body, in global::Liberty.Physics.World.PhysicsGolemParameters parameters, in Vector position, in Vector velocity, in Quaternion orientation)
+    public RemotePhysicsController(global::Liberty.Physics.World.PhysicsBody body, in global::Liberty.Physics.World.PhysicsGolemParameters parameters, in Vector position, in Vector velocity, in Quaternion orientation)
+        : base(body, parameters)
     {
-        Golem = global::Liberty.Physics.World.PhysicsGolem.Create(body, parameters, this);
         ApplyRemoteUpdate(position, orientation, 0.0);
         SimulationState.PredictedVelocity = velocity;
         SimulationState.SampleCount = 0;

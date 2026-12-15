@@ -32,7 +32,7 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         UpdateY();
     }
 
-    public virtual global::Liberty.Engine.Cameras.ViewPane? GetPane()
+    public virtual global::Liberty.Engine.Cameras.ViewPane GetPane()
     {
         return PaneRectangle;
     }
@@ -271,7 +271,7 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
 
     public Vector Top;
 
-    public virtual global::Liberty.Engine.Cameras.ViewPane Pane { get => GetPane()!.Value; }
+    public virtual global::Liberty.Engine.Cameras.ViewPane Pane { get => GetPane(); }
 
     public virtual float FovX { get => GetFovx(); }
 

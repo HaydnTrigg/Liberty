@@ -17,7 +17,7 @@ public static class RandomPoints
         }
 
         float phi = (float)global::System.Math.Acos(cosPhi);
-        float theta = (float)(turnFraction * TwoPi);
+        float theta = (float)(turnFraction * MathConstants.TwoPi);
 
         Vector point = default;
         point.X = (float)(global::System.Math.Sin(theta) * global::System.Math.Sin(phi));
@@ -31,7 +31,7 @@ public static class RandomPoints
         float centerDistance = (float)(global::System.Math.Pow(GameRandom.NextSingle(), 1.0 / 3.0) * radius);
         float cosPhi = (float)(RandomUpTo(2.0) - 1.0);
         float axisDistance = (float)(global::System.Math.Sin(global::System.Math.Acos(cosPhi)) * centerDistance);
-        float theta = (float)RandomUpTo(TwoPi);
+        float theta = (float)RandomUpTo(MathConstants.TwoPi);
 
         Vector point = default;
         point.X = (float)(global::System.Math.Sin(theta) * axisDistance);
@@ -45,7 +45,7 @@ public static class RandomPoints
         float axisDistance = (float)(global::System.Math.Sqrt(GameRandom.NextSingle()) * radius);
         float bottom = -height;
         double heightFraction = GameRandom.NextSingle();
-        float theta = (float)RandomUpTo(TwoPi);
+        float theta = (float)RandomUpTo(MathConstants.TwoPi);
 
         Vector point = default;
         point.X = (float)(global::System.Math.Sin(theta) * axisDistance);
@@ -59,7 +59,7 @@ public static class RandomPoints
         float axisDistance = (float)(innerRadius + (outerRadius - innerRadius) * global::System.Math.Sqrt(GameRandom.NextSingle()));
         float bottom = -height;
         double heightFraction = GameRandom.NextSingle();
-        float theta = (float)RandomUpTo(TwoPi);
+        float theta = (float)RandomUpTo(MathConstants.TwoPi);
 
         Vector point = default;
         point.X = (float)(global::System.Math.Sin(theta) * axisDistance);
@@ -75,7 +75,7 @@ public static class RandomPoints
 
         double spinFraction = GameRandom.NextSingle();
         Matrix3 spin = new Matrix3();
-        spin.SetZRotation((float)(spinFraction * TwoPi));
+        spin.SetZRotation((float)(spinFraction * MathConstants.TwoPi));
         point = spin * point;
 
         Vector zAxis = new Vector(0.0f, 0.0f, 1.0f);
@@ -92,8 +92,6 @@ public static class RandomPoints
     {
         return GameRandom.NextSingle() * scale;
     }
-
-    internal const double TwoPi = 2.0 * MathConstants.Pi;
 
     public static Vector VectorOfLength(float length)
     {

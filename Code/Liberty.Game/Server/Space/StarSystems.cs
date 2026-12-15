@@ -2,11 +2,13 @@ namespace Liberty.Game.Server.Space;
 
 public static class StarSystems
 {
+    private const int MaximumNicknameLength = 31;
+
     public class SystemObject
     {
         public string Nickname = "";
         public Vector Position;
-        public uint DockWith;
+        public BaseId DockWith;
     }
 
     public abstract class SystemObjectEnumerator
@@ -21,18 +23,20 @@ public static class StarSystems
 
     public class ConnectionEnumerator
     {
+        public const int Capacity = 10;
+
         public ConnectionEnumerator()
         {
             Count = 0;
         }
 
-        public uint[] DestinationSystems = new uint[10];
-        public uint[] Gates = new uint[10];
-        public Vector[] Position = new Vector[10];
+        public SystemId[] DestinationSystems = new SystemId[Capacity];
+        public ObjectId[] Gates = new ObjectId[Capacity];
+        public Vector[] Position = new Vector[Capacity];
         public uint Count;
     }
 
-    public static void ScanObjects(uint system, global::System.Span<uint> objects, uint maxObjects, in Vector position, float radius, ObjectType types, ref uint count)
+    public static void ScanObjects(SystemId system, global::System.Span<ObjectId> objects, uint maxObjects, in Vector position, float radius, ObjectTypeSet types, ref uint count)
     {
         count = 0;
         StarSystem? starSystem = ServerSpace.FindStarSystem(system);
@@ -43,7 +47,7 @@ public static class StarSystems
         count = starSystem.FindObjects(objects, maxObjects, position, radius, types);
     }
 
-    public static void EnumerateZones(uint system, StarSystems.ZoneEnumerator enumerator)
+    public static void EnumerateZones(SystemId system, StarSystems.ZoneEnumerator enumerator)
     {
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
@@ -66,7 +70,7 @@ public static class StarSystems
         }
     }
 
-    public static bool EnumerateConnections(uint system, StarSystems.ConnectionEnumerator enumerator, ConnectionType type)
+    public static bool EnumerateConnections(SystemId system, StarSystems.ConnectionEnumerator enumerator, ConnectionType type)
     {
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
@@ -79,7 +83,7 @@ public static class StarSystems
         {
             Universe.StarSystem.Connection connection = new();
             universeSystem.GetConnection(connectionIndex, connection);
-            if (type != 0 && ((int)type > 2 || connection.Type != (int)type))
+            if (type != ConnectionType.Any && (type > ConnectionType.JumpHole || (int)connection.Type != (int)type))
             {
                 continue;
             }
@@ -96,7 +100,7 @@ public static class StarSystems
         return true;
     }
 
-    public static bool EnumerateObjects(uint system, StarSystems.SystemObjectEnumerator enumerator)
+    public static bool EnumerateObjects(SystemId system, StarSystems.SystemObjectEnumerator enumerator)
     {
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
@@ -111,7 +115,7 @@ public static class StarSystems
             universeSystem.GetObject(objectIndex, systemObject);
 
             StarSystems.SystemObject enumerated = new();
-            enumerated.Nickname = systemObject.Nickname.Length > 31 ? systemObject.Nickname[..31] : systemObject.Nickname;
+            enumerated.Nickname = systemObject.Nickname.Length > MaximumNicknameLength ? systemObject.Nickname[..MaximumNicknameLength] : systemObject.Nickname;
             enumerated.Position = systemObject.Position;
             enumerated.DockWith = systemObject.DockWith;
             if (!enumerator.Invoke(enumerated))
@@ -122,7 +126,7 @@ public static class StarSystems
         return true;
     }
 
-    public static void InZones(uint system, in Vector position, float radius, global::System.Span<uint> zones, uint maxZones, ref uint count)
+    public static void InZones(SystemId system, in Vector position, float radius, global::System.Span<uint> zones, uint maxZones, ref uint count)
     {
         count = 0;
         if (radius < 0.0f)
@@ -137,11 +141,11 @@ public static class StarSystems
         }
 
         Geometry.Sphere sphere = new(position, radius);
-        SpatialPartition.QueryResult found = new();
+        SpatialPartition<Universe.Zone>.QueryResult found = new();
         universeSystem.GetZoneTree().Query(sphere, found);
         for (uint zoneIndex = 0; zoneIndex < found.Count && count < maxZones; zoneIndex++)
         {
-            Universe.Zone? zone = (Universe.Zone?)found[zoneIndex];
+            Universe.Zone zone = found.Require(zoneIndex);
             if (!Geometry.SphereCull(sphere, zone))
             {
                 zones[(int)count++] = zone.GetId();
@@ -149,7 +153,7 @@ public static class StarSystems
         }
     }
 
-    public static void InZones(uint system, in Transform eye, float fov, float nearPlane, float farPlane, global::System.Span<uint> zones, uint maxZones, ref uint count)
+    public static void InZones(SystemId system, in Transform eye, float fov, float nearPlane, float farPlane, global::System.Span<uint> zones, uint maxZones, ref uint count)
     {
         count = 0;
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
@@ -159,11 +163,11 @@ public static class StarSystems
         }
 
         Geometry.Frustum frustum = new(eye, fov, nearPlane, farPlane);
-        SpatialPartition.QueryResult found = new();
+        SpatialPartition<Universe.Zone>.QueryResult found = new();
         universeSystem.GetZoneTree().Query(frustum, found);
         for (uint zoneIndex = 0; zoneIndex < found.Count && count < maxZones; zoneIndex++)
         {
-            Universe.Zone? zone = (Universe.Zone?)found[zoneIndex];
+            Universe.Zone zone = found.Require(zoneIndex);
             if (!Geometry.FrustumCull(frustum, zone))
             {
                 zones[(int)count++] = zone.GetId();
@@ -171,7 +175,7 @@ public static class StarSystems
         }
     }
 
-    public static void GetNestedProperties(uint system, in Vector position, ref ZoneProperties properties)
+    public static void GetNestedProperties(SystemId system, in Vector position, ref ZoneProperties properties)
     {
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
@@ -181,9 +185,9 @@ public static class StarSystems
         properties = universeSystem.GetNestedProperties(new Geometry.Sphere(position, 0.0f));
     }
 
-    public static void GetName(uint system, ref uint name)
+    public static void GetName(SystemId system, ref StringId name)
     {
-        name = 0;
+        name = StringId.None;
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
         {

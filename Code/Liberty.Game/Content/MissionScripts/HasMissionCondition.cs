@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class HasMissionCondition : TriggerCondition
 {
-    public HasMissionCondition(MissionBase? mission) : base(mission)
+    public HasMissionCondition(MissionBase mission) : base(mission)
     {
         ExpectsMission = true;
     }
@@ -25,11 +25,11 @@ public class HasMissionCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            if (NicknameId.IsNull(Mission.OwnerPlayer.GetMission()))
+            if (NicknameId.IsNull(Mission.RequiredOwnerPlayer.GetMission()))
             {
                 return !ExpectsMission;
             }

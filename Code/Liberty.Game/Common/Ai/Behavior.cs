@@ -2,38 +2,20 @@ namespace Liberty.Game.Common.Ai;
 
 public abstract class Behavior
 {
-    public virtual bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        if (ship == null || pilotState == null)
-        {
-            return false;
-        }
+    public abstract EvaluateResult Evaluate();
 
-        Owner = ship;
-        Pilot = pilotState;
-        Manager = manager;
-        return true;
-    }
-
-    public virtual void SetDatabase(SpaceObjectDatabase? database)
-    {
-        Database = database;
-    }
-
-    public abstract int Evaluate();
-
-    public abstract int Update();
+    public abstract BehaviorStatus Update();
 
     public virtual void FrameUpdate()
     {
     }
 
-    public virtual int GetUpdateResult()
+    public virtual BehaviorStatus GetUpdateResult()
     {
         return Result;
     }
 
-    public virtual bool SetDirective(ShipAi.Operation? directive)
+    public virtual bool SetDirective(ShipAi.Operation directive)
     {
         return true;
     }
@@ -63,7 +45,7 @@ public abstract class Behavior
     {
     }
 
-    public virtual void ObjectDestroyed(uint id)
+    public virtual void ObjectDestroyed(ObjectId id)
     {
     }
 
@@ -86,17 +68,13 @@ public abstract class Behavior
         DeltaTime = deltaTime;
     }
 
-    public int Result;
-    public SpaceObject? Owner;
-    public SpaceObjectDatabase? Database;
+    public BehaviorStatus Result;
+    public readonly SpaceObject Owner;
     public float DeltaTime;
-    public BehaviorManager? Manager;
-    public PilotState? Pilot;
-    private byte _flags;
-    public bool Finished { get => ((_flags >> 0) & 0x1) != 0; set => _flags = (byte)((_flags & ~(0x1 << 0)) | ((value ? 1 : 0) << 0)); }
-    public bool Directed { get => ((_flags >> 1) & 0x1) != 0; set => _flags = (byte)((_flags & ~(0x1 << 1)) | ((value ? 1 : 0) << 1)); }
-
-    public const ObjectType DockableTypes = ObjectType.DockingRing | ObjectType.JumpGate | ObjectType.TradelaneRing | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.Capital | ObjectType.Mining;
+    public readonly BehaviorManager Manager;
+    public readonly PilotState Pilot;
+    public bool Finished { get; set; }
+    public bool Directed { get; set; }
 
     public static void CopyDirective(ShipAi.DockDirective destination, ShipAi.DockDirective source)
     {
@@ -142,12 +120,12 @@ public abstract class Behavior
         destination.NoAvoidance = source.NoAvoidance;
     }
 
-    public Behavior()
+    protected Behavior(SpaceObject owner, BehaviorManager manager, PilotState pilot)
     {
-        Result = 1;
-        Owner = null;
-        Pilot = null;
-        Database = null;
+        Result = BehaviorStatus.Running;
+        Owner = owner;
+        Manager = manager;
+        Pilot = pilot;
         DeltaTime = 0.0f;
         Finished = false;
         Directed = false;
@@ -166,7 +144,7 @@ public abstract class Behavior
 
     protected void ResetUpdateState()
     {
-        Result = 1;
+        Result = BehaviorStatus.Running;
         Finished = false;
         DeltaTime = 0.0f;
     }
@@ -178,10 +156,7 @@ public abstract class Behavior
 
     protected void ClearPathfindTarget()
     {
-        if (Manager.PathfindManager is PathfindManager pathfind)
-        {
-            pathfind.Target = 0;
-        }
+        Manager.PathfindManager.Target = ObjectId.None;
     }
 
     public virtual void UpdateAfterburner(bool engaged)
@@ -189,13 +164,13 @@ public abstract class Behavior
         bool cruise = false;
         bool charging = false;
 
-        Pilot.Ship.Get().IsCruiseActive(ref cruise, ref charging);
+        Pilot.RequiredShip.IsCruiseActive(ref cruise, ref charging);
         if (!cruise || charging)
         {
             if (engaged)
             {
                 Pilot.Thrust.EngageAfterburner(true);
-                Pilot.Thrust.SetThrottle(1.0f, charging ? ThrustManager.CruiseThrottle : ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(1.0f, charging ? ThrottleType.Cruise : ThrottleType.Engine);
             }
             else
             {
@@ -204,9 +179,9 @@ public abstract class Behavior
         }
     }
 
-    public virtual int EvaluateForPlayer()
+    public virtual EvaluateResult EvaluateForPlayer()
     {
-        return 2;
+        return EvaluateResult.Refused;
     }
 
     public virtual void UpdateSlideStrafeBurst(StrafeDirection direction)
@@ -220,9 +195,9 @@ public abstract class Behavior
         Directed = false;
     }
 
-    public void SetAvoidance(bool enable, int switches)
+    public void SetAvoidance(bool enable)
     {
-        Manager.PathfindManager.SetAvoidance(enable, switches);
+        Manager.PathfindManager.SetAvoidance(enable);
     }
 
     public static bool PlayerTrailAvailable = false;

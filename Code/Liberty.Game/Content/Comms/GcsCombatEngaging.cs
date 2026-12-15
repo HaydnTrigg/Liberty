@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatEngaging : GcsLine
 {
-    public GcsCombatEngaging(SystemInfo? system, uint sender, uint targetId) : base(system, sender, 0)
+    public GcsCombatEngaging(SystemInfo system, ObjectId sender, ObjectId targetId) : base(system, sender, ObjectId.None)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatLevel2))
         {

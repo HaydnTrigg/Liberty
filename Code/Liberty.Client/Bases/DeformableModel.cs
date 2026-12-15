@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Bases;
@@ -5,9 +6,9 @@ namespace Liberty.Client.Bases;
 public class DeformableModel
 {
     public global::Liberty.Rendering.Characters.DeformableObject? Deformable;
-    public int[] Lods = new int[4];
-    public float[][] Distances = Arrays.Jagged<float>(4, 16);
-    public DetailSwitchTable?[] Tables = new DetailSwitchTable?[4];
+    public int[] Lods = new int[PartCount];
+    public float[][] Distances = Arrays.Jagged<float>(PartCount, LodCount);
+    public DetailSwitchTable?[] Tables = new DetailSwitchTable?[PartCount];
 
     public void CopyFrom(DeformableModel other)
     {
@@ -40,10 +41,10 @@ public class DeformableModel
     public void Load(Bodypart?[] parts)
     {
         int dynamicLods = 2;
-        global::Liberty.Rendering.Characters.DeformPartFlags flags = 0;
+        bool skipFirstLod = false;
         if (RtcSlider.IsEnabled("low_character_lod"))
         {
-            flags = global::Liberty.Rendering.Characters.DeformPartFlags.SkipFirstLod;
+            skipFirstLod = true;
             dynamicLods = 3;
         }
 
@@ -53,7 +54,8 @@ public class DeformableModel
             partDescription.MeshCount = 0;
             partDescription.Meshes = [];
             partDescription.FileName = null;
-            partDescription.Flags = 0;
+            partDescription.SkipFirstLod = false;
+            partDescription.SkipHighLods = false;
             partDescription.DynamicLodCount = uint.MaxValue;
         }
 
@@ -69,12 +71,13 @@ public class DeformableModel
         int count = 0;
         for (int partIndex = 0; partIndex < PartCount; partIndex++)
         {
-            if (parts[partIndex] == null || parts[partIndex].Mesh.Length == 0)
+            Bodypart? part = parts[partIndex];
+            if (part == null || part.Mesh.Length == 0)
             {
                 continue;
             }
 
-            files[count] = GamePaths.GetFullFileName(parts[partIndex].GetMesh());
+            files[count] = GamePaths.GetFullFileName(part.GetMesh());
             foreach (global::Liberty.Rendering.Characters.DeformPartMeshDescription mesh in meshes[count])
             {
                 mesh.MeshParent = null;
@@ -84,7 +87,7 @@ public class DeformableModel
             partDescription.MeshCount = LodCount;
             partDescription.Meshes = meshes[count];
             partDescription.FileName = files[count];
-            partDescription.Flags = flags;
+            partDescription.SkipFirstLod = skipFirstLod;
             partDescription.DynamicLodCount = partIndex == 0 ? uint.MaxValue : (uint)dynamicLods;
             count++;
         }
@@ -97,9 +100,9 @@ public class DeformableModel
         ModelLibraries?[] materialLibraries = new ModelLibraries?[PartCount];
         for (int partIndex = 0; partIndex < PartCount; partIndex++)
         {
-            if (parts[partIndex] != null && parts[partIndex].Mesh.Length != 0)
+            if (parts[partIndex] is Bodypart part && part.Mesh.Length != 0)
             {
-                materialLibraries[partIndex] = ModelLibraryRegister.Load(parts[partIndex].GetMesh(), true, -1);
+                materialLibraries[partIndex] = ModelLibraryRegister.Load(part.GetMesh(), true, -1);
             }
         }
         LoadingProgress.Refresh();
@@ -109,7 +112,7 @@ public class DeformableModel
 
         for (int partIndex = 0; partIndex < PartCount; partIndex++)
         {
-            if (parts[partIndex] != null && parts[partIndex].Mesh.Length != 0)
+            if (parts[partIndex] is Bodypart part && part.Mesh.Length != 0)
             {
                 ModelLibraryRegister.Release(ref materialLibraries[partIndex]);
             }
@@ -119,23 +122,24 @@ public class DeformableModel
         int index = 0;
         for (int partIndex = 0; partIndex < PartCount; partIndex++)
         {
-            if (parts[partIndex] == null || parts[partIndex].Mesh.Length == 0)
+            Bodypart? part = parts[partIndex];
+            if (part == null || part.Mesh.Length == 0)
             {
                 Lods[partIndex] = 0;
                 Tables[partIndex] = null;
                 continue;
             }
 
-            DetailSwitchTable? table = parts[partIndex].GetSwitchTable();
             Lods[partIndex] = deformDescription.Parts[index].MeshCount;
             for (int lodIndex = 0; lodIndex < Lods[partIndex]; lodIndex++)
             {
+                DetailSwitchTable table = part.RequiredSwitchTable;
                 Distances[partIndex][lodIndex] = table.GetSwitchDistance(deformDescription.Parts[index].Meshes[lodIndex].LodFraction * 100.0f);
                 Tables[partIndex] = table;
             }
             if (Lods[partIndex] > 0)
             {
-                Distances[partIndex][Lods[partIndex] - 1] = table.GetSwitchDistance(0.0f);
+                Distances[partIndex][Lods[partIndex] - 1] = part.RequiredSwitchTable.GetSwitchDistance(0.0f);
             }
             index++;
         }

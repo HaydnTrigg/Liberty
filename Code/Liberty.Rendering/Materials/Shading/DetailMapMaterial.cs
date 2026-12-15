@@ -12,13 +12,11 @@ public sealed class DetailMapMaterial : DetailMapMaterialBase
 
     public override string TypeName => "DetailMapMaterial";
 
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
-
     protected override MaterialOption[] Options => s_optionTable;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
-        _detailEnabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
+        _detailEnabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
         VerifyTextures();
         _useDetailStage = true;
         Apply(null);
@@ -46,7 +44,7 @@ public sealed class DetailMapMaterial : DetailMapMaterialBase
         {
             SetStageTexture(1, Textures[DetailTexture]);
             SetStageStates(1, MaterialStates.StageDetail);
-            Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+            Pipeline.SetTextureCoordinateIndex(1, 0);
             SetStageTileRate(1, TileRate);
             nextStage = 2;
         }

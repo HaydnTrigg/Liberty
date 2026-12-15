@@ -1,3 +1,4 @@
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Personalities;
 
@@ -25,7 +26,7 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
         {
             if (info.Base == null)
             {
-                uint @base = 0;
+                BaseId @base = BaseId.None;
                 GameApi.GetBaseId(ref @base, ini.GetValueString());
                 info.Base = BaseInfo.Find(@base);
             }
@@ -46,7 +47,7 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
         }
         else if (ini.IsValue("behavior"))
         {
-            info.StateGraph = StateGraphs.GetStateGraph(ini.GetValueString(), (StateGraphs.GraphType)0);
+            info.StateGraph = StateGraphs.GetStateGraph(ini.GetValueString(), StateGraphs.GraphType.Leader);
         }
         else
         {
@@ -54,10 +55,10 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
         }
     }
 
-    public NpcPersonality(NpcPersonalityInfo? info) : base(info)
+    public NpcPersonality(NpcPersonalityInfo info) : base(info)
     {
         InCombat = false;
-        StateGraph = info!.StateGraph;
+        StateGraph = info.StateGraph;
 
         HasPersonality = info.HasPersonality;
         if (HasPersonality)
@@ -65,10 +66,10 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
             Personality.CopyFrom(info.Personality);
         }
 
-        Id = GameApi.GetNicknameId(Nickname);
+        Id = ObjectId.FromNickname(Nickname);
         CommReferrableState.MessageIdPrefix = NameLimits.Cut(info.CommReferrableState.MessageIdPrefix, NameLimits.LongName);
 
-        if ((Id & 0x3FFFFFFF) != 0 && info.ReputationGroup != unchecked((uint)-1))
+        if (Id.IsValid && info.ReputationGroup != ReputationGroupId.None)
         {
             Reputation = new NpcPersonalityReputation(Nickname, info.ReputationGroup);
         }
@@ -106,21 +107,21 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
         return InCombat;
     }
 
-    public virtual void CombatStateNotification(ShipAi.IContentCallback.CombatState type, uint sender, uint receiver)
+    public virtual void CombatStateNotification(CombatState type, ObjectId sender, ObjectId receiver)
     {
         CombatStateMessage message = new();
         message.Type = type;
         message.Sender = sender;
         message.Receiver = receiver;
-        message.System = GetSystem()!.GetId();
+        message.System = RequiredSystem.GetId();
 
-        InCombat = (int)type == 0;
-        ContentMessage.Send(ObjectIds.All, ContentMessage.CombatState, message);
+        InCombat = type == CombatState.Attacking;
+        Controllers.SendMessage(ObjectIds.All, message);
     }
 
     public class NpcPersonalityReputation : ReputationInstance
     {
-        public NpcPersonalityReputation(string? nickname, uint group)
+        public NpcPersonalityReputation(string nickname, ReputationGroupId group)
         {
             Reputations.GetReputation(ref Reputation, nickname);
             Reputations.SetAffiliation(Reputation, group);

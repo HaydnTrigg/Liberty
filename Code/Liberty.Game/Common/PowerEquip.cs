@@ -4,25 +4,25 @@ public class PowerEquip : InternalEquip
 {
     public float GetChargeRate()
     {
-        return IsDestroyed() ? 0.0f : PowerArchetype()!.ChargeRate;
+        return IsDestroyed() ? 0.0f : PowerArchetype().ChargeRate;
     }
 
     public float GetCapacity()
     {
-        return IsDestroyed() ? 0.0f : PowerArchetype()!.Capacity;
+        return IsDestroyed() ? 0.0f : PowerArchetype().Capacity;
     }
 
     public float GetThrustChargeRate()
     {
-        return IsDestroyed() ? 0.0f : PowerArchetype()!.ThrustChargeRate;
+        return IsDestroyed() ? 0.0f : PowerArchetype().ThrustChargeRate;
     }
 
-    protected Archetype.Power? PowerArchetype()
+    protected Archetype.Power PowerArchetype()
     {
-        return (Archetype.Power?)archetype;
+        return (Archetype.Power)archetype;
     }
 
-    public PowerEquip(EquippedObject? owner, ushort id, Archetype.Power? archetype, bool temporary) : base(EquipType.Power, owner, id, archetype, temporary)
+    public PowerEquip(EquippedObject owner, ushort id, Archetype.Power archetype, bool temporary) : base(EquipType.Power, owner, id, archetype, temporary)
     {
         base.Activate(true);
     }
@@ -33,11 +33,11 @@ public class PowerEquip : InternalEquip
         base.Destruct();
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (IsFunctioning())
         {
-            float power = GetChargeRate() * delta + Owner!.GetPower();
+            float power = GetChargeRate() * delta + Owner.GetPower();
             Owner.SetPower(power < Owner.GetMaxPower() ? power : Owner.GetMaxPower());
 
             Ship? ship = Ship.Cast(Owner);
@@ -47,6 +47,6 @@ public class PowerEquip : InternalEquip
                 ship.SetThrustPower(thrust < ship.GetMaxThrustPower() ? thrust : ship.GetMaxThrustPower());
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 }

@@ -4,7 +4,7 @@ public class RandomPopulationAction : TriggerAction
 {
     public bool Enabled;
 
-    public RandomPopulationAction(MissionBase? mission) : base(mission)
+    public RandomPopulationAction(MissionBase mission) : base(mission)
     {
     }
 

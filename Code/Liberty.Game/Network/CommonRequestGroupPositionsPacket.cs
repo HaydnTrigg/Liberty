@@ -8,10 +8,10 @@ public class CommonRequestGroupPositionsPacket : Packet
 
     public CommonRequestGroupPositionsPacket()
     {
-        SetType(CommonPacketType.RequestGroupPositions);
+        SetType(PacketType.RequestGroupPositions);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)Positions.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -25,8 +25,8 @@ public class CommonRequestGroupPositionsPacket : Packet
             if (!WriteSingle(position.Position.X) ||
                 !WriteSingle(position.Position.Y) ||
                 !WriteSingle(position.Position.Z) ||
-                !WriteUInt32(position.Base) ||
-                !WriteUInt32(position.System) ||
+                !WriteId(position.Base) ||
+                !WriteId(position.System) ||
                 !WriteInt32(position.Reputation))
             {
                 return PacketResult.WriteFailed;
@@ -35,7 +35,7 @@ public class CommonRequestGroupPositionsPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -60,8 +60,8 @@ public class CommonRequestGroupPositionsPacket : Packet
             if (!ReadSingle(ref position.Position.X) ||
                 !ReadSingle(ref position.Position.Y) ||
                 !ReadSingle(ref position.Position.Z) ||
-                !ReadUInt32(ref position.Base) ||
-                !ReadUInt32(ref position.System) ||
+                !ReadId(ref position.Base) ||
+                !ReadId(ref position.System) ||
                 !ReadInt32(ref position.Reputation))
             {
                 return Cursor.Error;

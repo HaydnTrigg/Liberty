@@ -1,10 +1,12 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class BreakAwayIdea : BaseIdea, IDirectionPicker
 {
     public Watcher<SpaceObject> Target = new();
     public bool IsThreat;
-    public int Style;
+    public BreakAwayStyle Style;
     public float BreakDistance;
     public float Throttle;
     public float TimeTryingToReverse;
@@ -30,7 +32,7 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
 
     public void Delete() => Destruct();
 
-    public BreakAwayIdea()
+    public BreakAwayIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         Target.Set(null);
         Throttle = 1.0f;
@@ -38,7 +40,7 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
         RollThrottle = 1.0f;
         IntervalTime = 100000.0f;
         TimeSinceDirectionChange = 100000.0f;
-        Style = 0;
+        Style = BreakAwayStyle.Sideways;
         TimeTryingToReverse = 0.0f;
         TimeReversed = 0.0f;
         Reversing = false;
@@ -51,20 +53,12 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
         ReverseDistance = 100.0f;
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
-    {
-        return base.Initialize(ship, pilotState, manager);
-    }
+    private SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The break away has no target.");
 
-    public override int Update(float deltaTime)
+    public override IdeaStatus Update(float deltaTime)
     {
-        if (Owner == null)
-        {
-            return 3;
-        }
-
         Vector zoneDirection = default;
-        if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection) == 0)
+        if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection))
         {
             Matrix3 towardZone = TurnHelper.GetOrientation(Pilot.OwnShip.GetOrientation(), zoneDirection,
                 null);
@@ -80,8 +74,8 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
             {
                 Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
             }
-            Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
-            return 0;
+            Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
+            return IdeaStatus.Running;
         }
 
         TimeSinceDirectionChange += deltaTime;
@@ -92,19 +86,19 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
                 worldUp);
             switch (((IDirectionPicker)this).PickDirection())
             {
-                case 1:
+                case PickedDirection.Left:
                     BreakOrientation.YRotateRight(2.0f * MathConstants.Pi / 3.0f);
                     break;
 
-                case 2:
+                case PickedDirection.Right:
                     BreakOrientation.YRotateRight(-(2.0f * MathConstants.Pi / 3.0f));
                     break;
 
-                case 3:
+                case PickedDirection.Up:
                     BreakOrientation.XRotateRight(2.0f * MathConstants.Pi / 3.0f);
                     break;
 
-                case 4:
+                case PickedDirection.Down:
                     BreakOrientation.XRotateRight(-2.0f * MathConstants.Pi / 3.0f);
                     break;
             }
@@ -113,10 +107,10 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
 
         switch (Style)
         {
-            case 0:
+            case BreakAwayStyle.Sideways:
             {
                 Pilot.Thrust.SetAxisThrottle(TurnHelper.Rotate(Pilot.OwnShip.GetOrientation(), 0.0f, 0.0f, RollThrottle));
-                Pilot.Thrust.SetThrottle(Throttle, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(Throttle, ThrottleType.Engine);
                 AfterburnerTimer += deltaTime;
                 if (AfterburnerTimer >= AfterburnerDelay)
                 {
@@ -124,22 +118,22 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
                 }
                 if (Target.Get() == null)
                 {
-                    return 0;
+                    return IdeaStatus.Running;
                 }
-                if (!TurnHelper.IsReachable(Pilot.OwnShip, Target.Get(), BreakDistance))
+                if (!TurnHelper.IsReachable(Pilot.OwnShip, RequiredTarget, BreakDistance))
                 {
-                    return 1;
+                    return IdeaStatus.Done;
                 }
                 break;
             }
 
-            case 1:
+            case BreakAwayStyle.Outrun:
             {
-                Pilot.Thrust.SetThrottle(Throttle, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(Throttle, ThrottleType.Engine);
                 Vector away = -Owner.GetOrientation().GetK();
                 if (Target.Get() != null)
                 {
-                    away = IsThreat ? -Target.Get().GetOrientation().GetK() : Target.Get().GetOrientation().GetK();
+                    away = IsThreat ? -RequiredTarget.GetOrientation().GetK() : RequiredTarget.GetOrientation().GetK();
                 }
                 if (Vector.Dot(Pilot.OwnShip.GetHeading(), away) > 0.0f)
                 {
@@ -149,7 +143,7 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
                     turn = TurnHelper.GetTurnThrottle(Owner, turn, BreakOrientation, 0.0f, 1.0f, true);
                     TurnHelper.AddRoll(Pilot.OwnShip, Manager.GetShipUpDirection(), ref BreakOrientation, ref turn, false);
                     Pilot.Thrust.SetAxisThrottle(turn);
-                    return 0;
+                    return IdeaStatus.Running;
                 }
                 Pilot.Thrust.SetAxisThrottle(TurnHelper.Rotate(Pilot.OwnShip.GetOrientation(), 0.0f, 0.0f, RollThrottle));
                 AfterburnerTimer += deltaTime;
@@ -157,33 +151,33 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
                 {
                     Pilot.Thrust.EngageAfterburner(true);
                 }
-                if (!TurnHelper.IsReachable(Pilot.OwnShip, Target.Get(), BreakDistance))
+                if (!TurnHelper.IsReachable(Pilot.OwnShip, RequiredTarget, BreakDistance))
                 {
-                    return 1;
+                    return IdeaStatus.Done;
                 }
                 break;
             }
 
-            case 2:
+            case BreakAwayStyle.Reverse:
                 if (TimeTryingToReverse < AttemptReverseTime)
                 {
                     switch (Reverse())
                     {
-                        case 0:
+                        case IdeaStatus.Running:
                             TimeReversed += deltaTime;
                             if (TimeReversed > MaxReverseTime)
                             {
                                 TimeReversed = 0.0f;
-                                return 1;
+                                return IdeaStatus.Done;
                             }
                             break;
 
-                        case 1:
+                        case IdeaStatus.Done:
                             TimeTryingToReverse = 0.0f;
                             TimeReversed = 0.0f;
-                            return 1;
+                            return IdeaStatus.Done;
 
-                        case 2:
+                        case IdeaStatus.Blocked:
                             Reversing = false;
                             TimeTryingToReverse += deltaTime;
                             break;
@@ -197,19 +191,19 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
                 }
                 break;
         }
-        return 0;
+        return IdeaStatus.Running;
     }
 
-    public int Reverse()
+    public IdeaStatus Reverse()
     {
         if (Target.Get() == null)
         {
-            return 2;
+            return IdeaStatus.Blocked;
         }
         bool clear = false;
         if (!Reversing)
         {
-            clear = TurnHelper.IsClear(Target.Get().GetPosition(), Owner, -0.9999f);
+            clear = TurnHelper.IsClear(RequiredTarget.GetPosition(), Owner, -0.9999f);
             if (clear)
             {
                 Pilot.Thrust.SetNudgeVector(new Vector(1.0f, 0.0f, 0.0f));
@@ -220,21 +214,21 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
             }
         }
         Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
-        float targetDistance = TurnHelper.GetDistance(Pilot.OwnShip, Target.Get());
+        float targetDistance = TurnHelper.GetDistance(Pilot.OwnShip, RequiredTarget);
         if (Reversing ||
-            (targetDistance < ReverseDistance && TurnHelper.IsClear(Target.Get().GetPosition(), Owner, -0.707f) && !clear))
+            (targetDistance < ReverseDistance && TurnHelper.IsClear(RequiredTarget.GetPosition(), Owner, -0.707f) && !clear))
         {
             Reversing = true;
-            Pilot.Thrust.SetThrottle(-1.0f, ThrustManager.EngineThrottle);
+            Pilot.Thrust.SetThrottle(-1.0f, ThrottleType.Engine);
             if (Target.Get() != null && TurnHelper.IsFacing(Pilot.OwnShip, Target.Get(), 0.0f))
             {
                 Reversing = false;
-                return 1;
+                return IdeaStatus.Done;
             }
-            return 0;
+            return IdeaStatus.Running;
         }
         Reversing = false;
-        return 2;
+        return IdeaStatus.Blocked;
     }
 
     public void SetReverseDistance(float distance)
@@ -285,7 +279,7 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
         RollThrottle = throttle;
     }
 
-    public void SetStyle(int style)
+    public void SetStyle(BreakAwayStyle style)
     {
         Style = style;
     }

@@ -8,6 +8,16 @@ internal static class Targa
 {
     public const int HeaderSize = 18;
 
+    public const int IndexedType = 1;
+
+    public const int TrueColorType = 2;
+
+    public const int GrayType = 3;
+
+    public const int RunLengthBit = 8;
+
+    private const int TypeMask = 7;
+
     public readonly struct Header
     {
         public Header(ReadOnlySpan<byte> file)
@@ -37,7 +47,7 @@ internal static class Targa
         public int BitsPerPixel { get; }
         public int Descriptor { get; }
 
-        public bool IsValid => Palette <= 1 && (ImageType & ~8) <= 3 && BitsPerPixel is 8 or 15 or 16 or 24 or 32;
+        public bool IsValid => Palette <= 1 && (ImageType & ~RunLengthBit) <= GrayType && BitsPerPixel is 8 or 15 or 16 or 24 or 32;
 
         public bool TopOrigin => (Descriptor & 0x20) != 0;
 
@@ -45,9 +55,9 @@ internal static class Targa
 
         public bool HasPalette => Palette == 1;
 
-        public bool IsIndexed => (ImageType & 7) == 1;
+        public bool IsIndexed => (ImageType & TypeMask) == IndexedType;
 
-        public bool IsGray => (ImageType & 7) == 3;
+        public bool IsGray => (ImageType & TypeMask) == GrayType;
 
         public bool HasAlpha => IsIndexed ? BitsPerColor == 32 : BitsPerPixel == 32;
 

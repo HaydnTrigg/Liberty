@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 
@@ -5,7 +6,7 @@ namespace Liberty.Client.Bases;
 
 public class HardpointLights
 {
-    public List<HardpointLight?> Lights = new();
+    public List<HardpointLight> Lights = new();
 
     internal const int MaxHardpointBulbs = 32;
 
@@ -21,7 +22,7 @@ public class HardpointLights
         Lights.Clear();
     }
 
-    public void Add(ArchetypeClient.Light? light, int hardpoint)
+    public void Add(ArchetypeClient.Light light, int hardpoint)
     {
         Lights.Add(new HardpointLight(light, hardpoint));
     }
@@ -30,8 +31,8 @@ public class HardpointLights
     {
         foreach (var light in Lights)
         {
-            Csys instance = Csys.FromEngineInstance(hardpoints!.GetInstance(light!.Hardpoint));
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = hardpoints.GetInfo(light.Hardpoint);
+            Csys instance = Csys.FromEngineInstance(Require(hardpoints).GetInstance(light.Hardpoint));
+            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = Require(hardpoints).GetInfo(light.Hardpoint);
             Csys local = new();
             local.Position = hardpointInfo.Point;
             local.Orientation = hardpointInfo.Orientation;
@@ -40,21 +41,13 @@ public class HardpointLights
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        LightBulb?[] bulbs = new LightBulb?[MaxHardpointBulbs];
-        int count = 0;
-        foreach (var light in Lights)
+        LightBulb[] bulbs = new LightBulb[Math.Min(Lights.Count, MaxHardpointBulbs)];
+        for (int bulbIndex = 0; bulbIndex < bulbs.Length; bulbIndex++)
         {
-            if (count >= MaxHardpointBulbs)
-            {
-                break;
-            }
-            bulbs[count++] = light!.Light;
+            bulbs[bulbIndex] = Lights[bulbIndex].Light;
         }
-        if (count > 0)
-        {
-            LightBulb.DrawAll(bulbs, count, camera);
-        }
+        LightBulb.DrawAll(bulbs, camera);
     }
 }

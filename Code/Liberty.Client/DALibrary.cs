@@ -7,7 +7,7 @@ namespace Liberty.Client;
 
 internal static class DALibrary
 {
-    private const uint WarningSoundInitFailed = 211;
+    private const StringId WarningSoundInitFailed = (StringId)211;
 
     private const float DefaultStreamerBufferTime = 0.0f;
 
@@ -33,10 +33,9 @@ internal static class DALibrary
     {
         bool started = true;
 
-        if (ClientSoundManager.Current != null)
+        if (ClientSoundManager.IsAvailable)
         {
-            if (!ClientSoundManager.Current.Startup(ClientSoundManager.Use2DHardware | ClientSoundManager.Use3DHardware |
-                ClientSoundManager.UseRightHandedSystem | ClientSoundManager.Use3DSoftwareLight))
+            if (!ClientSoundManager.Current.Startup())
             {
                 started = false;
                 ClientSoundManager.Current.Shutdown();
@@ -71,7 +70,7 @@ internal static class DALibrary
         RenderHost.Textures = new global::Liberty.Graphics.Textures.TextureLibrary(ProfileLines("TextureLibrary"), ProfileLines("TextureFormatMaps"), RenderHost.Pipeline);
         _ = RenderHost.Animations;
         _ = RenderHost.Batcher;
-        RenderHost.Alchemy = AlchemyEntryPoints.Create(() => RenderHost.Textures);
+        RenderHost.Alchemy = AlchemyEntryPoints.Create(RenderHost.FindTextures);
 
         if (!StartSound())
         {
@@ -80,8 +79,8 @@ internal static class DALibrary
 
         global::Liberty.Engine.Scene.SceneEngine engine = new();
         EngineHost.Engine = engine;
-        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent());
-        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints());
+        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent(engine));
+        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints(engine));
         engine.AddComponent("Deformable", RenderHost.Deformables);
         engine.AddComponent("RenderManager", new global::Liberty.Rendering.RenderManagerComponent(RenderHost.Renderer));
         engine.AddComponent("FLAppearance", new global::Liberty.Rendering.AppearanceComponent(RenderHost.Appearance));
@@ -121,7 +120,7 @@ internal static class DALibrary
             ClientStreamer.Started = false;
         }
 
-        if (ClientSoundManager.Current != null)
+        if (ClientSoundManager.IsAvailable)
         {
             ClientSoundManager.Current.Shutdown();
             ClientSoundManager.Current = null;

@@ -1,3 +1,4 @@
+using Liberty.Game.Server.Space;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
@@ -20,36 +21,17 @@ public static class Controllers
 
     public enum Priority
     {
-        PriorityAboveNormal = 1,
-        PriorityNormal = 2,
+        PriorityHighest,
+        PriorityAboveNormal,
+        PriorityNormal,
+        PriorityBelowNormal,
+        PriorityLowest,
     }
 
-    public class TimerExpired
+    public static uint Create(string dll, string? name, Controllers.CreateParameters? parameters, Controllers.Priority priority)
     {
-        public TimerExpired()
-        {
-        }
-
-        public TimerExpired(uint id)
-        {
-            this.Id = id;
-            Data = null;
-        }
-
-        public uint Id;
-        public object? Data;
-
-        public void CopyFrom(TimerExpired other)
-        {
-            Id = other.Id;
-            Data = other.Data;
-        }
-    }
-
-    public static uint Create(string? dll, string? name, Controllers.CreateParameters? parameters, Controllers.Priority priority)
-    {
-        uint id = IdMaker.GetInstance()!.AllocateObjectId();
-        if ((id & 0x3FFFFFFF) == 0)
+        uint id = IdMaker.GetInstance().AllocateObjectId().Value;
+        if (NicknameId.IsNull(id))
         {
             return id;
         }
@@ -118,16 +100,16 @@ public static class Controllers
         entry.TimeSinceHeartbeat = interval * GameRandom.NextSingle();
     }
 
-    public static bool SendMessage(uint controller, int message, object? data)
+    public static bool SendMessage(uint controller, ControllerMessage message)
     {
         LoadingProgress.Refresh();
 
-        if ((controller & 0x3FFFFFFF) == 0)
+        if (NicknameId.IsNull(controller))
         {
             ServerModule.Current._sendingDepth++;
             foreach (ControllerEntry listener in ServerModule.Current._controllers)
             {
-                listener.Instance!.HandleMessage(message, data);
+                listener.RequiredInstance.HandleMessage(message);
             }
             EndSending();
             return true;
@@ -138,14 +120,14 @@ public static class Controllers
         {
             return false;
         }
-        entry.Instance!.HandleMessage(message, data);
+        entry.RequiredInstance.HandleMessage(message);
         return true;
     }
 
-    public static void SendToAll(int message, object? data)
+    public static void SendToAll(ControllerMessage message)
     {
         const uint All = 0;
-        Controllers.SendMessage(All, message, data);
+        Controllers.SendMessage(All, message);
     }
 
     public static void Update(float delta)
@@ -168,7 +150,7 @@ public static class Controllers
                 {
                     double beats = global::System.Math.Floor(controller.TimeSinceHeartbeat / controller.HeartbeatInterval);
                     float time = (float)(beats * controller.HeartbeatInterval);
-                    controller.Instance!.HandleMessage((int)ControllerMessage.Heartbeat, time);
+                    controller.RequiredInstance.HandleMessage(new HeartbeatMessage { Seconds = time });
                     controller.TimeSinceHeartbeat -= time;
                 }
             }
@@ -182,7 +164,7 @@ public static class Controllers
         return FindController(id) != null;
     }
 
-    public static void Load(string? iniFile)
+    public static void Load(string iniFile)
     {
         IniFileReader ini = new();
         if (!ini.Open(iniFile))
@@ -207,11 +189,11 @@ public static class Controllers
                 }
                 else if (ini.IsValue("DLL"))
                 {
-                    string? dll = ini.GetValueString(0);
+                    string dll = ini.GetValueString(0);
                     string? name = ini.GetValueString(1);
                     string? order = ini.GetValueString(2);
 
-                    Controllers.Priority priority = (Controllers.Priority)2;
+                    Controllers.Priority priority = Controllers.Priority.PriorityNormal;
                     foreach (PriorityName entry in s_priorityNames)
                     {
                         if (string.Equals(entry.Name, order, global::System.StringComparison.OrdinalIgnoreCase))
@@ -256,11 +238,11 @@ public static class Controllers
 
     internal static readonly ImmutableArray<PriorityName> s_priorityNames =
     [
-        new() { Name = "HIGHEST", Priority = (Controllers.Priority)0 },
-        new() { Name = "ABOVE_NORMAL", Priority = (Controllers.Priority)1 },
-        new() { Name = "NORMAL", Priority = (Controllers.Priority)2 },
-        new() { Name = "BELOW_NORMAL", Priority = (Controllers.Priority)3 },
-        new() { Name = "LOWEST", Priority = (Controllers.Priority)4 },
+        new() { Name = "HIGHEST", Priority = Controllers.Priority.PriorityHighest },
+        new() { Name = "ABOVE_NORMAL", Priority = Controllers.Priority.PriorityAboveNormal },
+        new() { Name = "NORMAL", Priority = Controllers.Priority.PriorityNormal },
+        new() { Name = "BELOW_NORMAL", Priority = Controllers.Priority.PriorityBelowNormal },
+        new() { Name = "LOWEST", Priority = Controllers.Priority.PriorityLowest },
     ];
 
     internal static ControllerEntry? FindController(uint id)

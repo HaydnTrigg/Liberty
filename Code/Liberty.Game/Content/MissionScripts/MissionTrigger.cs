@@ -7,30 +7,26 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class MissionTrigger
 {
-    public const int Active = 0;
-
-    public const int Inactive = 1;
-
-    public const int Complete = 2;
-
-    public MissionTrigger(MissionBase? mission, in IdString id)
+    public MissionTrigger(MissionBase mission, in IdString id)
     {
-        State = Inactive;
+        State = MissionTriggerState.Inactive;
         Condition = null;
         this.Mission = mission;
         Repeatable = false;
         this.Id = id;
     }
 
-    public int State;
+    public MissionTriggerState State;
 
     public TriggerCondition? Condition;
 
-    public List<TriggerAction?> Actions = new();
+    public TriggerCondition RequiredCondition => Condition ?? throw new InvalidOperationException("The trigger has no condition.");
 
-    public MissionBase? Mission;
+    public List<TriggerAction> Actions = new();
 
-    public List<int> Events = new();
+    public readonly MissionBase Mission;
+
+    public List<Type> Events = new();
 
     public bool Repeatable;
 
@@ -48,15 +44,9 @@ public class MissionTrigger
                 {
                     Condition?.Delete();
                     Events.Clear();
-                    Condition = type.Create!(Mission);
-                    Condition!.Read(ini);
-                    foreach (int @event in type.Events)
-                    {
-                        if (@event != 0)
-                        {
-                            Events.Add(@event);
-                        }
-                    }
+                    Condition = type.Create(Mission);
+                    Condition.Read(ini);
+                    Events.AddRange(type.Events);
                     known = true;
                     break;
                 }
@@ -70,9 +60,9 @@ public class MissionTrigger
             {
                 if (ini.IsValue(type.Name))
                 {
-                    TriggerAction? action = type.Create!(Mission);
+                    TriggerAction action = type.Create(Mission);
 
-                    action!.Read(ini);
+                    action.Read(ini);
                     Actions.Add(action);
                     action.SetTrigger(Id);
                     known = true;
@@ -86,19 +76,19 @@ public class MissionTrigger
 
             if (ini.IsValue("InitState"))
             {
-                string? value = ini.GetValueString(0);
+                string value = ini.GetValueString(0);
 
                 if (string.Equals("ACTIVE", value, StringComparison.OrdinalIgnoreCase))
                 {
-                    State = Active;
+                    State = MissionTriggerState.Active;
                 }
                 else if (string.Equals("INACTIVE", value, StringComparison.OrdinalIgnoreCase))
                 {
-                    State = Inactive;
+                    State = MissionTriggerState.Inactive;
                 }
                 else if (string.Equals("COMPLETE", value, StringComparison.OrdinalIgnoreCase))
                 {
-                    State = Complete;
+                    State = MissionTriggerState.Complete;
                 }
             }
             else if (ini.IsValue("repeatable"))
@@ -111,14 +101,14 @@ public class MissionTrigger
         }
     }
 
-    public void Fire(int @event, object? data)
+    public void Fire(ControllerMessage message)
     {
-        if (State == Active && Condition!.Test(@event, data))
+        if (State == MissionTriggerState.Active && RequiredCondition.Test(message))
         {
-            State = Complete;
-            foreach (TriggerAction? action in Actions)
+            State = MissionTriggerState.Complete;
+            foreach (TriggerAction action in Actions)
             {
-                action!.Execute();
+                action.Execute();
             }
 
             if (Repeatable)
@@ -128,16 +118,16 @@ public class MissionTrigger
         }
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
-        Condition!.Save(file);
+        RequiredCondition.Save(file);
     }
 
     public void DeleteParts()
     {
         Condition?.Delete();
 
-        foreach (TriggerAction? action in Actions)
+        foreach (TriggerAction action in Actions)
         {
             action?.Delete();
         }
@@ -145,7 +135,7 @@ public class MissionTrigger
 
     public void Activate()
     {
-        State = Active;
+        State = MissionTriggerState.Active;
         if (Condition != null)
         {
             Condition.Activate();
@@ -154,50 +144,50 @@ public class MissionTrigger
 
     internal static readonly ImmutableArray<ConditionType> s_conditionTypes =
     [
-        new() { Name = "Cnd_BaseEnter", Create = static mission => new BaseEnterCondition(mission), Events = [(int)ControllerMessage.BaseEnter, 0, 0] },
-        new() { Name = "Cnd_BaseExit", Create = static mission => new BaseExitCondition(mission), Events = [(int)ControllerMessage.BaseExit, 0, 0] },
-        new() { Name = "Cnd_CargoScanned", Create = static mission => new CargoScannedCondition(mission), Events = [(int)ControllerMessage.ScanCargo, 0, 0] },
-        new() { Name = "Cnd_CharSelect", Create = static mission => new CharacterSelectCondition(mission), Events = [(int)ControllerMessage.GameflowObjectSelected, 0, 0] },
-        new() { Name = "Cnd_CommComplete", Create = static mission => new CommCompleteCondition(mission), Events = [(int)ControllerMessage.CommComplete, 0, 0] },
-        new() { Name = "Cnd_CmpToPlane", Create = static mission => new CompareToPlaneCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_Destroyed", Create = static mission => new DestroyedCondition(mission), Events = [(int)ControllerMessage.ObjectDestroyed, 0, 0] },
-        new() { Name = "Cnd_DistCircle", Create = static mission => new DistanceCircleCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_DistShip", Create = static mission => new DistanceToShipCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_DistVec", Create = static mission => new DistanceToPositionCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_DistVecLbl", Create = static mission => new DistanceToPositionLabelCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_EncLaunched", Create = static mission => new EncounterLaunchedCondition(mission), Events = [ContentMessage.EncounterLaunched, 0, 0] },
-        new() { Name = "Cnd_HasMsn", Create = static mission => new HasMissionCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_HealthDec", Create = static mission => new HealthDecreasedCondition(mission), Events = [(int)ControllerMessage.Damage, 0, 0] },
-        new() { Name = "Cnd_InSpace", Create = static mission => new InSpaceCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_InTradelane", Create = static mission => new InTradelaneCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_InZone", Create = static mission => new InZoneCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_JumpgateAct", Create = static mission => new JumpgateActivatedCondition(mission), Events = [ContentMessage.JumpgateActivated, 0, 0] },
-        new() { Name = "Cnd_JumpInComplete", Create = static mission => new JumpInCompleteCondition(mission), Events = [(int)ControllerMessage.JumpInComplete, 0, 0] },
-        new() { Name = "Cnd_LaunchComplete", Create = static mission => new LaunchCompleteCondition(mission), Events = [(int)ControllerMessage.LaunchComplete, 0, 0] },
-        new() { Name = "Cnd_LocEnter", Create = static mission => new LocationEnterCondition(mission), Events = [(int)ControllerMessage.LocationEnter, 0, 0] },
-        new() { Name = "Cnd_LocExit", Create = static mission => new LocationExitCondition(mission), Events = [(int)ControllerMessage.LocationExit, 0, 0] },
-        new() { Name = "Cnd_LootAcquired", Create = static mission => new LootAcquiredCondition(mission), Events = [(int)ControllerMessage.Tractored, 0, 0] },
-        new() { Name = "Cnd_MsnResponse", Create = static mission => new MissionResponseCondition(mission), Events = [(int)ControllerMessage.MissionResponse, 0, 0] },
-        new() { Name = "Cnd_NPCSystemEnter", Create = static mission => new NpcSystemEnterCondition(mission), Events = [ContentMessage.ShipSystemEnter, (int)ControllerMessage.Heartbeat, ContentMessage.NpcCreated] },
-        new() { Name = "Cnd_NPCSystemExit", Create = static mission => new NpcSystemExitCondition(mission), Events = [ContentMessage.NpcSystemExit, 0, 0] },
-        new() { Name = "Cnd_PlayerLaunch", Create = static mission => new PlayerLaunchCondition(mission), Events = [(int)ControllerMessage.PlayerLaunch, 0, 0] },
-        new() { Name = "Cnd_PlayerManeuver", Create = static mission => new PlayerManeuverCondition(mission), Events = [(int)ControllerMessage.Maneuver, 0, 0] },
-        new() { Name = "Cnd_PopUpDialog", Create = static mission => new PopUpDialogCondition(mission), Events = [(int)ControllerMessage.PopupDialog, 0, 0] },
-        new() { Name = "Cnd_ProjHit", Create = static mission => new ProjectileHitCondition(mission), Events = [(int)ControllerMessage.Damage, 0, 0] },
-        new() { Name = "Cnd_ProjHitShipToLbl", Create = static mission => new ProjectileHitShipToLabelCondition(mission), Events = [(int)ControllerMessage.Damage, 0, 0] },
-        new() { Name = "Cnd_RTCDone", Create = static mission => new CutsceneDoneCondition(mission), Events = [(int)ControllerMessage.RtcDone, 0, 0] },
-        new() { Name = "Cnd_RumorHeard", Create = static mission => new RumorHeardCondition(mission), Events = [ContentMessage.RumorHeard, 0, 0] },
-        new() { Name = "Cnd_SpaceEnter", Create = static mission => new SpaceEnterCondition(mission), Events = [(int)ControllerMessage.PlayerLaunched, 0, 0] },
-        new() { Name = "Cnd_SpaceExit", Create = static mission => new SpaceExitCondition(mission), Events = [(int)ControllerMessage.PlayerShipDestroyed, 0, 0] },
-        new() { Name = "Cnd_SystemEnter", Create = static mission => new SystemEnterCondition(mission), Events = [(int)ControllerMessage.SystemEnter, 0, 0] },
-        new() { Name = "Cnd_SystemExit", Create = static mission => new SystemExitCondition(mission), Events = [(int)ControllerMessage.SystemExit, 0, 0] },
-        new() { Name = "Cnd_TetherBroke", Create = static mission => new TetherBrokeCondition(mission), Events = [ContentMessage.ShipTether, 0, 0] },
-        new() { Name = "Cnd_Timer", Create = static mission => new TimerCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_TLEntered", Create = static mission => new TradelaneEnteredCondition(mission), Events = [(int)ControllerMessage.TradelaneEnter, 0, 0] },
-        new() { Name = "Cnd_TLExited", Create = static mission => new TradelaneExitedCondition(mission), Events = [(int)ControllerMessage.TradelaneLeave, 0, 0] },
-        new() { Name = "Cnd_True", Create = static mission => new TrueCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_WatchTrigger", Create = static mission => new WatchTriggerCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
-        new() { Name = "Cnd_WatchVibe", Create = static mission => new WatchVibeCondition(mission), Events = [(int)ControllerMessage.Heartbeat, 0, 0] },
+        new() { Name = "Cnd_BaseEnter", Create = static mission => new BaseEnterCondition(mission), Events = [typeof(BaseEnterMessage)] },
+        new() { Name = "Cnd_BaseExit", Create = static mission => new BaseExitCondition(mission), Events = [typeof(BaseExitMessage)] },
+        new() { Name = "Cnd_CargoScanned", Create = static mission => new CargoScannedCondition(mission), Events = [typeof(ScanCargoMessage)] },
+        new() { Name = "Cnd_CharSelect", Create = static mission => new CharacterSelectCondition(mission), Events = [typeof(GameflowObjectSelectedMessage)] },
+        new() { Name = "Cnd_CommComplete", Create = static mission => new CommCompleteCondition(mission), Events = [typeof(CommCompleteMessage)] },
+        new() { Name = "Cnd_CmpToPlane", Create = static mission => new CompareToPlaneCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_Destroyed", Create = static mission => new DestroyedCondition(mission), Events = [typeof(ObjectDestroyedMessage)] },
+        new() { Name = "Cnd_DistCircle", Create = static mission => new DistanceCircleCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_DistShip", Create = static mission => new DistanceToShipCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_DistVec", Create = static mission => new DistanceToPositionCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_DistVecLbl", Create = static mission => new DistanceToPositionLabelCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_EncLaunched", Create = static mission => new EncounterLaunchedCondition(mission), Events = [typeof(EncounterLaunchedMessage)] },
+        new() { Name = "Cnd_HasMsn", Create = static mission => new HasMissionCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_HealthDec", Create = static mission => new HealthDecreasedCondition(mission), Events = [typeof(DamageMessage)] },
+        new() { Name = "Cnd_InSpace", Create = static mission => new InSpaceCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_InTradelane", Create = static mission => new InTradelaneCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_InZone", Create = static mission => new InZoneCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_JumpgateAct", Create = static mission => new JumpgateActivatedCondition(mission), Events = [typeof(JumpgateActivatedMessage)] },
+        new() { Name = "Cnd_JumpInComplete", Create = static mission => new JumpInCompleteCondition(mission), Events = [typeof(JumpInCompleteMessage)] },
+        new() { Name = "Cnd_LaunchComplete", Create = static mission => new LaunchCompleteCondition(mission), Events = [typeof(LaunchCompleteMessage)] },
+        new() { Name = "Cnd_LocEnter", Create = static mission => new LocationEnterCondition(mission), Events = [typeof(LocationEnterMessage)] },
+        new() { Name = "Cnd_LocExit", Create = static mission => new LocationExitCondition(mission), Events = [typeof(LocationExitMessage)] },
+        new() { Name = "Cnd_LootAcquired", Create = static mission => new LootAcquiredCondition(mission), Events = [typeof(TractoredMessage)] },
+        new() { Name = "Cnd_MsnResponse", Create = static mission => new MissionResponseCondition(mission), Events = [typeof(MissionResponseMessage)] },
+        new() { Name = "Cnd_NPCSystemEnter", Create = static mission => new NpcSystemEnterCondition(mission), Events = [typeof(ShipSystemEnterMessage), typeof(HeartbeatMessage), typeof(NpcCreatedMessage)] },
+        new() { Name = "Cnd_NPCSystemExit", Create = static mission => new NpcSystemExitCondition(mission), Events = [typeof(NpcSystemExitMessage)] },
+        new() { Name = "Cnd_PlayerLaunch", Create = static mission => new PlayerLaunchCondition(mission), Events = [typeof(PlayerLaunchMessage)] },
+        new() { Name = "Cnd_PlayerManeuver", Create = static mission => new PlayerManeuverCondition(mission), Events = [typeof(ManeuverMessage)] },
+        new() { Name = "Cnd_PopUpDialog", Create = static mission => new PopUpDialogCondition(mission), Events = [typeof(PopUpDialogMessage)] },
+        new() { Name = "Cnd_ProjHit", Create = static mission => new ProjectileHitCondition(mission), Events = [typeof(DamageMessage)] },
+        new() { Name = "Cnd_ProjHitShipToLbl", Create = static mission => new ProjectileHitShipToLabelCondition(mission), Events = [typeof(DamageMessage)] },
+        new() { Name = "Cnd_RTCDone", Create = static mission => new CutsceneDoneCondition(mission), Events = [typeof(RtcDoneMessage)] },
+        new() { Name = "Cnd_RumorHeard", Create = static mission => new RumorHeardCondition(mission), Events = [typeof(RumorHeardMessage)] },
+        new() { Name = "Cnd_SpaceEnter", Create = static mission => new SpaceEnterCondition(mission), Events = [typeof(PlayerLaunchedMessage)] },
+        new() { Name = "Cnd_SpaceExit", Create = static mission => new SpaceExitCondition(mission), Events = [typeof(ShipDestroyedMessage)] },
+        new() { Name = "Cnd_SystemEnter", Create = static mission => new SystemEnterCondition(mission), Events = [typeof(SystemEnterMessage)] },
+        new() { Name = "Cnd_SystemExit", Create = static mission => new SystemExitCondition(mission), Events = [typeof(SystemExitMessage)] },
+        new() { Name = "Cnd_TetherBroke", Create = static mission => new TetherBrokeCondition(mission), Events = [typeof(ShipTetherMessage)] },
+        new() { Name = "Cnd_Timer", Create = static mission => new TimerCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_TLEntered", Create = static mission => new TradelaneEnteredCondition(mission), Events = [typeof(TradelaneEnterMessage)] },
+        new() { Name = "Cnd_TLExited", Create = static mission => new TradelaneExitedCondition(mission), Events = [typeof(TradelaneLeaveMessage)] },
+        new() { Name = "Cnd_True", Create = static mission => new TrueCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_WatchTrigger", Create = static mission => new WatchTriggerCondition(mission), Events = [typeof(HeartbeatMessage)] },
+        new() { Name = "Cnd_WatchVibe", Create = static mission => new WatchVibeCondition(mission), Events = [typeof(HeartbeatMessage)] },
     ];
 
     internal static readonly ImmutableArray<ActionType> s_actionTypes =

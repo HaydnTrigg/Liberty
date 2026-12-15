@@ -14,6 +14,8 @@ public sealed class MaterialContext
 
     public VertexBufferDescription? Vertices;
 
+    public VertexBufferDescription RequiredVertices => Vertices ?? throw new InvalidOperationException("The draw has no vertices.");
+
     public ReadOnlyMemory<ushort> Indices;
 
     public MaterialVertexBuffer? VertexBuffer;
@@ -21,6 +23,8 @@ public sealed class MaterialContext
     public MaterialIndexBuffer? IndexBuffer;
 
     public IMaterial? Material;
+
+    public IMaterial RequiredMaterial => Material ?? throw new InvalidOperationException("The face group has no material.");
 
     public object? ComponentContext;
 }

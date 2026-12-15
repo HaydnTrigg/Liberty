@@ -7,45 +7,35 @@ namespace Liberty.Game.Server.Players;
 
 public class SaveGameWriter : ISave, global::System.IDisposable
 {
-    public void Dispose() => Delete();
-
-    public TextWriter? File()
-    {
-        return _stream;
-    }
-
-    private StreamWriter? _stream;
+    private readonly StreamWriter _stream;
+    private bool _closed;
     private bool _flushFailed;
 
     private const int SaveBufferSize = 1 << 20;
 
-    protected virtual void Destruct()
-    {
-        Close();
-    }
+    private SaveGameWriter(StreamWriter stream) => _stream = stream;
 
-    public void Delete() => Destruct();
+    public TextWriter File => _stream;
 
-    public bool Open(string? path)
+    public static SaveGameWriter? Open(string path)
     {
-        Close();
         try
         {
-            FileStream file = new(path!, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
-            _stream = new StreamWriter(file, Encoding.Latin1, SaveBufferSize) { NewLine = "\r\n" };
+            FileStream file = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite);
+            return new SaveGameWriter(new StreamWriter(file, Encoding.Latin1, SaveBufferSize) { NewLine = "\r\n" });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or
             NotSupportedException)
         {
-            return false;
+            return null;
         }
-        _flushFailed = false;
-        return true;
     }
+
+    public void Dispose() => Close();
 
     public void Close()
     {
-        if (_stream != null)
+        if (!_closed)
         {
             Failed();
             try
@@ -55,13 +45,13 @@ public class SaveGameWriter : ISave, global::System.IDisposable
             catch (IOException)
             {
             }
-            _stream = null;
+            _closed = true;
         }
     }
 
     public bool Failed()
     {
-        if (_stream == null)
+        if (_closed)
         {
             return false;
         }
@@ -78,42 +68,37 @@ public class SaveGameWriter : ISave, global::System.IDisposable
 
     public void WriteData(global::System.ReadOnlySpan<byte> data, int size)
     {
-        _stream!.Write(Encoding.Latin1.GetString(data[..size]).Replace("\n", "\r\n"));
-    }
-
-    public object? GetHandle()
-    {
-        return _stream;
+        _stream.Write(Encoding.Latin1.GetString(data[..size]).Replace("\n", "\r\n"));
     }
 
     public void WriteHeader(string? name)
     {
-        _stream!.WriteLine();
+        _stream.WriteLine();
         _stream.WriteLine($"[{name}]");
     }
 
     public void WriteFloat(string? key, float value)
     {
-        _stream!.WriteLine($"{key} = {PlayerFiles.SaveNumber(value)}");
+        _stream.WriteLine($"{key} = {PlayerFiles.SaveNumber(value)}");
     }
 
     public void WriteUint(string? key, uint value)
     {
-        _stream!.WriteLine($"{key} = {value}");
+        _stream.WriteLine($"{key} = {value}");
     }
 
     public void WriteInt(string? key, int value)
     {
-        _stream!.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{key} = {value}"));
+        _stream.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{key} = {value}"));
     }
 
     public void WriteString(string? key, string? value)
     {
-        _stream!.WriteLine($"{key} = {value}");
+        _stream.WriteLine($"{key} = {value}");
     }
 
     public void WriteLine(string? text)
     {
-        _stream!.WriteLine(text?.Replace("\n", "\r\n"));
+        _stream.WriteLine(text?.Replace("\n", "\r\n"));
     }
 }

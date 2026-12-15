@@ -228,9 +228,9 @@ public static class GameConstants
         }
     }
 
-    internal static void WriteBlockCensus(CensusWriter census, string? block, GameConstants.Constant[] table)
+    internal static void WriteBlockCensus(CensusWriter census, string block, GameConstants.Constant[] table)
     {
-        using CensusScope scope = new CensusScope(census, block!);
+        using CensusScope scope = new CensusScope(census, block);
         foreach (GameConstants.Constant entry in table)
         {
             entry.Census(census);
@@ -265,5 +265,5 @@ public static class GameConstants
 
     public static IdString DeathCommFuse = new("death_comm");
 
-    public static IdString SpaceflightLocationId = new("Spaceflight");
+    public static RoomId SpaceflightLocationId = new(NicknameId.Create("Spaceflight"));
 }

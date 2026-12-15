@@ -2,7 +2,7 @@ namespace Liberty.Client.Bases;
 
 public class LocationRoomEntry
 {
-    public RoomData? RoomData;
+    public required RoomData RoomData;
 
     public LocationRoomState? State;
 

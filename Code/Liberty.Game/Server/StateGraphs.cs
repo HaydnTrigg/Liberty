@@ -9,13 +9,15 @@ public static class StateGraphs
 
     public enum GraphType
     {
+        Leader,
+        Escort,
     }
 
     public static int GetStateGraph(string? name, StateGraphs.GraphType type)
     {
         for (int graphIndex = 0; graphIndex < StateGraphList.s_loaded.Count; graphIndex++)
         {
-            if (string.Equals(StateGraphList.s_loaded.Graphs![graphIndex].Name, name, StringComparison.OrdinalIgnoreCase) && StateGraphList.s_loaded.Graphs[graphIndex].Escort == (int)type)
+            if (string.Equals(StateGraphList.s_loaded.Graphs[graphIndex].Name, name, StringComparison.OrdinalIgnoreCase) && StateGraphList.s_loaded.Graphs[graphIndex].Kind == type)
             {
                 return StateGraphList.s_loaded.Graphs[graphIndex].Id;
             }
@@ -23,24 +25,17 @@ public static class StateGraphs
         return -1;
     }
 
-    public static int GetStateGraph(int index, StateGraphs.GraphType type)
+    public static int GetStateGraph(int id, StateGraphs.GraphType type)
     {
-        for (int graphIndex = 0; graphIndex < StateGraphList.s_loaded.Count; graphIndex++)
-        {
-            if (string.Equals(StateGraphList.s_loaded.Graphs![graphIndex].Name, StateGraphList.s_loaded.Graphs[index].Name, StringComparison.OrdinalIgnoreCase) &&
-                StateGraphList.s_loaded.Graphs[graphIndex].Escort == (int)type)
-            {
-                return StateGraphList.s_loaded.Graphs[graphIndex].Id;
-            }
-        }
-        return -1;
+        BehaviorStateGraph? graph = FindStateGraph(id);
+        return graph == null ? -1 : GetStateGraph(graph.Name, type);
     }
 
     public static BehaviorStateGraph? FindStateGraph(int id)
     {
         for (int graphIndex = 0; graphIndex < StateGraphList.s_loaded.Count; graphIndex++)
         {
-            if (StateGraphList.s_loaded.Graphs![graphIndex].Id == id)
+            if (StateGraphList.s_loaded.Graphs[graphIndex].Id == id)
             {
                 return StateGraphList.s_loaded.Graphs[graphIndex];
             }
@@ -66,7 +61,7 @@ public static class StateGraphs
         int graphCount = LeadingNumber.Integer(NextWord());
         NextWord();
         int behaviorCount = LeadingNumber.Integer(NextWord());
-        if (behaviorCount != 21)
+        if (behaviorCount != BehaviorTypes.Count)
         {
             GameLog.Error("StateGraphs: state graph definitions don't sync with current behavior list, need to re-save state_graph.ini");
             return;
@@ -75,12 +70,12 @@ public static class StateGraphs
         StateGraphList.s_loaded.Allocate(graphCount);
         for (int graphIndex = 0; graphIndex < graphCount; graphIndex++)
         {
-            BehaviorStateGraph graph = StateGraphList.s_loaded.Graphs![graphIndex];
+            BehaviorStateGraph graph = StateGraphList.s_loaded.Graphs[graphIndex];
             graph.Name = NextWord();
-            graph.Escort = NextWord().Contains("ESCORT", StringComparison.Ordinal) ? 1 : 0;
-            for (int currentBehavior = 0; currentBehavior < 21; currentBehavior++)
+            graph.Kind = NextWord().Contains("ESCORT", StringComparison.Ordinal) ? GraphType.Escort : GraphType.Leader;
+            for (int currentBehavior = 0; currentBehavior < BehaviorTypes.Count; currentBehavior++)
             {
-                for (int nextBehavior = 0; nextBehavior < 21; nextBehavior++)
+                for (int nextBehavior = 0; nextBehavior < BehaviorTypes.Count; nextBehavior++)
                 {
                     graph.Weights[currentBehavior][nextBehavior] = (float)LeadingNumber.Real(NextWord());
                 }

@@ -8,7 +8,7 @@ public class AddCutsceneAction : TriggerAction
 
     public bool Repeatable;
 
-    public AddCutsceneAction(MissionBase? mission) : base(mission)
+    public AddCutsceneAction(MissionBase mission) : base(mission)
     {
         File = "";
         Repeatable = false;

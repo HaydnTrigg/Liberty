@@ -8,7 +8,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DistanceToPositionLabelCondition : TriggerCondition
 {
-    public DistanceToPositionLabelCondition(MissionBase? mission) : base(mission)
+    public DistanceToPositionLabelCondition(MissionBase mission) : base(mission)
     {
         Inside = false;
         Duration = 0.0f;
@@ -57,7 +57,7 @@ public class DistanceToPositionLabelCondition : TriggerCondition
 
     public bool TestAny(float time)
     {
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
         {
             Vector location = default;
             Matrix3 orientation = default;
@@ -86,7 +86,7 @@ public class DistanceToPositionLabelCondition : TriggerCondition
     public bool TestAll(float time)
     {
         int count = 0;
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
         {
             Vector location = default;
             Matrix3 orientation = default;
@@ -112,20 +112,20 @@ public class DistanceToPositionLabelCondition : TriggerCondition
         return false;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null || !TriggerCondition.IsInSpace(Mission))
+        if (message is not HeartbeatMessage heartbeat || !TriggerCondition.IsInSpace(Mission))
         {
             return false;
         }
 
-        float time = (float)data!;
+        float time = heartbeat.Seconds;
         return AnyShip ? TestAny(time) : TestAll(time);
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_DistVecLbl = {TimeLeft:F6}"));
+        file.WriteLine(Invariant($"Cnd_DistVecLbl = {TimeLeft:F6}"));
     }
 
     public override void Load(IniFileReader ini)

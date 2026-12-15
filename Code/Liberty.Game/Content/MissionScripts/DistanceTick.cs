@@ -2,9 +2,9 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public enum DistanceTick
 {
-    TickAlways = 0,
+    TickAlways,
 
-    TickTowards = 1,
+    TickTowards,
 
-    TickAway = 2,
+    TickAway,
 }

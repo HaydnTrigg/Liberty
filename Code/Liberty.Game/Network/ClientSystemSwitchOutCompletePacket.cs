@@ -4,6 +4,6 @@ public class ClientSystemSwitchOutCompletePacket : ValuePacket
 {
     public ClientSystemSwitchOutCompletePacket()
     {
-        SetType(ClientPacketType.SystemSwitchOutComplete);
+        SetType(PacketType.SystemSwitchOutComplete);
     }
 }

@@ -23,7 +23,7 @@ internal sealed class PathAnimationEvent() : TypedEvent<ThornPathAnimationEvent>
             Vector position = entity.GetPosition();
             Matrix3 orientation = entity.GetOrientation();
 
-            if ((EventData.Flags & ThornEventFlags.UpdatePosition) != 0)
+            if (EventData.UpdatePosition)
             {
                 Vector pathPosition = default;
                 if (path.MotionPath.GetPosition(percent, ref pathPosition))
@@ -35,9 +35,9 @@ internal sealed class PathAnimationEvent() : TypedEvent<ThornPathAnimationEvent>
                 }
             }
 
-            if ((EventData.Flags & ThornEventFlags.UpdateOrientation) != 0)
+            if (EventData.UpdateOrientation)
             {
-                if ((EventData.Flags & ThornEventFlags.LookAtEntity) != 0)
+                if (EventData.LookAtEntity)
                 {
                     Vector direction = default;
                     if (path.MotionPath.GetTangent(percent, ref direction))
@@ -45,7 +45,7 @@ internal sealed class PathAnimationEvent() : TypedEvent<ThornPathAnimationEvent>
                         Transform pathTransform = Transform.Identity;
                         pathTransform.Orientation = path.GetOrientation();
                         direction = pathTransform.Rotate(direction);
-                        ThornUtilities.ComputeOrientation(ref orientation, direction, (uint)EventData.FrontAxis, (uint)EventData.UpAxis, Scene);
+                        ThornUtilities.ComputeOrientation(ref orientation, direction, EventData.FrontAxis, EventData.UpAxis, Scene);
                     }
                 }
                 else
@@ -72,6 +72,9 @@ internal sealed class PathAnimationEvent() : TypedEvent<ThornPathAnimationEvent>
         EventData.Offset = path.Offset;
         EventData.UpAxis = path.UpAxis;
         EventData.FrontAxis = path.FrontAxis;
+        EventData.UpdatePosition = path.UpdatePosition;
+        EventData.UpdateOrientation = path.UpdateOrientation;
+        EventData.LookAtEntity = path.LookAtEntity;
     }
 
     protected override void ClearProperties()
@@ -82,6 +85,9 @@ internal sealed class PathAnimationEvent() : TypedEvent<ThornPathAnimationEvent>
         EventData.Offset = default;
         EventData.UpAxis = Axis.Y;
         EventData.FrontAxis = Axis.NegativeZ;
+        EventData.UpdatePosition = false;
+        EventData.UpdateOrientation = false;
+        EventData.LookAtEntity = false;
     }
 
     private float GetPathPercent(uint now)

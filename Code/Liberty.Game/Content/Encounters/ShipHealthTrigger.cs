@@ -4,20 +4,20 @@ namespace Liberty.Game.Content.Encounters;
 
 public class ShipHealthTrigger : StateTrigger
 {
-    public ShipHealthTrigger(uint id, uint receiver, EncounterObjectList? ships, int percent, int role) : base(id, receiver, true, 1.0f)
+    public ShipHealthTrigger(BattleTrigger id, uint receiver, EncounterObjectList ships, int percent, EncounterShipRole role) : base(id, receiver, true, 1.0f)
     {
         this.Ships = ships;
         this.Percent = percent;
         this.Role = role;
     }
 
-    public EncounterObjectList? Ships;
+    public EncounterObjectList Ships;
     public int Percent;
-    public int Role;
+    public EncounterShipRole Role;
 
-    public override void OnWait(StateMachineEvent? @event, int state)
+    public override void OnWait(StateMachineEvent @event, TriggerState state)
     {
-        if (state != 1)
+        if (state != TriggerState.TriggerWait)
         {
             return;
         }
@@ -27,17 +27,17 @@ public class ShipHealthTrigger : StateTrigger
             int health = LowestHealth();
             if (health != -1 && health <= Percent)
             {
-                SetState(2);
+                SetState(TriggerState.TriggerFire);
             }
             return;
         }
 
-        DamageMessage? hit = (DamageMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Damage);
+        DamageMessage? hit = StateMachineEvents.GetControllerMessage<DamageMessage>(@event);
         if (hit != null)
         {
-            foreach (EncounterObject? ship in Ships!)
+            foreach (EncounterObject? ship in Ships)
             {
-                if (ship!.Object == hit.Object)
+                if (ship.Object == hit.Object)
                 {
                     if (((EncounterShip)ship).Role == Role)
                     {
@@ -47,8 +47,8 @@ public class ShipHealthTrigger : StateTrigger
                         if (FloatToInt(hit.RelativeDamage * -100.0f) - FloatToInt(health / maxHealth * -100.0f) <
                             Percent)
                         {
-                            SetObject(ship.Object);
-                            SetState(2);
+                            Ship = ship.Object;
+                            SetState(TriggerState.TriggerFire);
                         }
                     }
                     break;
@@ -61,9 +61,9 @@ public class ShipHealthTrigger : StateTrigger
     public int LowestHealth()
     {
         int lowest = -1;
-        foreach (EncounterObject? ship in Ships!)
+        foreach (EncounterObject? ship in Ships)
         {
-            if (ship!.Hostile && ship.State == EncounterObjectState.Alive && ((EncounterShip)ship).Role == Role)
+            if (ship.Hostile && ship.State == EncounterObjectState.Alive && ((EncounterShip)ship).Role == Role)
             {
                 float health = 0.0f;
                 float maxHealth = 0.0f;

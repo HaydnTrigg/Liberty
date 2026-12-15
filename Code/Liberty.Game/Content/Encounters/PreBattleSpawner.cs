@@ -4,10 +4,10 @@ public class PreBattleSpawner : BattleShipSpawner
 {
     public PreBattleSpawner()
     {
-        EndKind = 0;
+        EndKind = PreBattleEnd.None;
         EndValue = -1;
     }
 
-    public int EndKind;
+    public PreBattleEnd EndKind;
     public int EndValue;
 }

@@ -10,7 +10,7 @@ public class SetVibeLabelAction : TriggerAction
 
     public float Max;
 
-    public SetVibeLabelAction(MissionBase? mission) : base(mission)
+    public SetVibeLabelAction(MissionBase mission) : base(mission)
     {
         Min = 0.0f;
         Max = 0.0f;
@@ -31,17 +31,17 @@ public class SetVibeLabelAction : TriggerAction
 
     public override void Execute()
     {
-        foreach (NpcShip? ship in Mission!.NpcShips.Values)
+        foreach (NpcShip ship in Mission.NpcShips.Values)
         {
-            if (!ship!.HasLabel(FirstLabel.Id))
+            if (!ship.HasLabel(FirstLabel.Id))
             {
                 continue;
             }
 
-            foreach (NpcShip? target in Mission.NpcShips.Values)
+            foreach (NpcShip target in Mission.NpcShips.Values)
             {
-                if (target != null && target.HasLabel(SecondLabel.Id) && !NicknameId.IsNull(ship.GetId()) &&
-                    !NicknameId.IsNull(target.GetId()))
+                if (target != null && target.HasLabel(SecondLabel.Id) && ship.GetId().IsValid &&
+                    target.GetId().IsValid)
                 {
                     Mission.SetVibe(ship.GetId(), target.GetId(), Min, Max);
                 }
@@ -49,7 +49,7 @@ public class SetVibeLabelAction : TriggerAction
 
             foreach (MissionSolar solar in Mission.Solars)
             {
-                if (solar.HasLabel(SecondLabel.Id) && !NicknameId.IsNull(ship.GetId()) && !NicknameId.IsNull(solar.Id))
+                if (solar.HasLabel(SecondLabel.Id) && ship.GetId().IsValid && solar.Id.IsValid)
                 {
                     Mission.SetVibe(ship.GetId(), solar.Id, Min, Max);
                 }
@@ -63,9 +63,9 @@ public class SetVibeLabelAction : TriggerAction
                 continue;
             }
 
-            foreach (NpcShip? target in Mission.NpcShips.Values)
+            foreach (NpcShip target in Mission.NpcShips.Values)
             {
-                if (target!.HasLabel(SecondLabel.Id) && !NicknameId.IsNull(solar.Id) && !NicknameId.IsNull(target.GetId()))
+                if (target.HasLabel(SecondLabel.Id) && solar.Id.IsValid && target.GetId().IsValid)
                 {
                     Mission.SetVibe(solar.Id, target.GetId(), Min, Max);
                 }

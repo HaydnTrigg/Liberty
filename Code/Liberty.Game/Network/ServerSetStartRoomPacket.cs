@@ -4,6 +4,6 @@ public class ServerSetStartRoomPacket : ValuePairPacket
 {
     public ServerSetStartRoomPacket()
     {
-        SetType(ServerPacketType.SetStartRoom);
+        SetType(PacketType.SetStartRoom);
     }
 }

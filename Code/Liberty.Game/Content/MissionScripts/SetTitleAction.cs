@@ -2,16 +2,16 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class SetTitleAction : TriggerAction
 {
-    public uint Text;
+    public StringId Text;
 
-    public SetTitleAction(MissionBase? mission) : base(mission)
+    public SetTitleAction(MissionBase mission) : base(mission)
     {
-        Text = 0;
+        Text = StringId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Text = (uint)ini.GetValueInt(0);
+        Text = (StringId)ini.GetValueInt(0);
     }
 
     public override void Execute()

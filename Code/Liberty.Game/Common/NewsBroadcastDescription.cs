@@ -9,10 +9,10 @@ public class NewsBroadcastDescription
 
     public void Clear()
     {
-        Base = 0;
+        Base = BaseId.None;
         Breaking = false;
         Autoselect = false;
-        Icon = 0;
+        Icon = NewsIcon.None;
         Category.Clear();
         Headline.Clear();
         Text.Clear();
@@ -20,10 +20,10 @@ public class NewsBroadcastDescription
         Audio = null;
     }
 
-    public uint Base;
+    public BaseId Base;
     public bool Breaking;
     public bool Autoselect;
-    public int Icon;
+    public NewsIcon Icon;
     public FormattedText Category = new();
     public FormattedText Headline = new();
     public FormattedText Text = new();

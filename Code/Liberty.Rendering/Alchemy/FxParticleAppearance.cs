@@ -9,53 +9,42 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
 
     public override int ParticleCount => 0;
 
-    internal override FxPool<EffectParticle> Pool => _renderer.EffectParticlePool;
+    internal override FxPool<EffectParticle> Pool => Renderer.EffectParticlePool;
 
     internal override FxNodeProperties CreateProperties() => new FxParticleAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FxParticleAppearance());
 
-    internal override FxPooledAppearance<EffectParticle> OwnerOf(EffectParticle particle) => particle.Owner;
-
-    internal override void SetOwner(EffectParticle particle) => particle.Owner = this;
-
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan)
     {
-        FxPool<EffectParticle> pool = Pool;
-        if (pool.FreeCount == 0)
+        if (!MakeRoom())
         {
-            EffectParticle? oldest = pool.Oldest;
-            if (oldest == null)
-            {
-                return;
-            }
-            oldest.Owner.EraseParticle(oldest);
+            return;
         }
         string? lifeName = ParticleProperties.LifeName;
-        FxRuntime runtime = _renderer.Runtime;
-        if (string.IsNullOrEmpty(lifeName) || runtime.EffectLibrary == null || runtime.NodeLibrary == null)
+        FxRuntime runtime = Renderer.Runtime;
+        if (string.IsNullOrEmpty(lifeName))
         {
             return;
         }
         uint id = runtime.NodeLibrary.NameHash(lifeName);
-        bool created = runtime.EffectLibrary.CreateEffect(this, id, out FxEffect? effect);
-        if (!created)
+        if (!runtime.EffectLibrary.CreateEffect(this, id, out FxEffect? effect))
         {
             effect?.Release();
             return;
         }
-        EffectParticle particle = NewParticle(motion, particleAge, particleLifeSpan)!;
+        EffectParticle particle = AddParticle(motion, particleAge, particleLifeSpan);
         particle.Rotation = Quaternion.Identity;
-        particle.LifeEffect = effect!;
+        particle.LifeEffect = effect;
         particle.DeathEffect = null;
         PlaceParticle(particle, 0.0f);
         if (_parameter != 0.0f)
         {
-            effect!.SetParameter(_parameter);
+            effect.SetParameter(_parameter);
         }
         if (_intensity != 1.0f)
         {
-            effect!.SetLod(_intensity);
+            effect.SetLod(_intensity);
         }
     }
 
@@ -63,12 +52,12 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
     {
         EffectParticle? following = _particles.Unlink(particle);
         _particleCount--;
-        particle.LifeEffect.RemoveNodes(FxNodeKinds.All);
-        particle.DeathEffect?.RemoveNodes(FxNodeKinds.All);
+        particle.LifeEffect.RemoveNodes();
+        particle.DeathEffect?.RemoveNodes();
         particle.DeathEffect?.Release();
         particle.LifeEffect.Release();
         particle.DeathEffect = null;
-        particle.LifeEffect = null!;
+        particle.LifeEffect = null;
         Pool.Free(particle);
         return following;
     }
@@ -124,17 +113,17 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
         string? deathName = ParticleProperties.DeathName;
         if (!string.IsNullOrEmpty(deathName))
         {
-            FxRuntime runtime = _renderer.Runtime;
+            FxRuntime runtime = Renderer.Runtime;
             for (EffectParticle? particle = _particles.Head; particle != null; particle = particle.Next)
             {
-                if (particle.DeathEffect != null || !(particle.Age > particle.LifeSpan) || runtime.EffectLibrary == null || runtime.NodeLibrary == null)
+                if (particle.DeathEffect != null || !(particle.Age > particle.LifeSpan))
                 {
                     continue;
                 }
                 uint id = runtime.NodeLibrary.NameHash(deathName);
                 if (runtime.EffectLibrary.CreateEffect(this, id, out particle.DeathEffect))
                 {
-                    particle.DeathEffect!.SetTransform(FxTransformSelector.Local, new Transform(particle.Motion.Position));
+                    particle.DeathEffect.SetTransform(FxTransformSelector.Local, new Transform(particle.Motion.Position));
                     if (_parameter != 0.0f)
                     {
                         particle.DeathEffect.SetParameter(_parameter);
@@ -209,9 +198,9 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
                 particle.Age += seconds;
                 if (particle.Age > particle.LifeSpan)
                 {
-                    if (!particle.LifeEffect.LacksNodes(FxNodeKinds.All))
+                    if (particle.LifeEffect.HasNodes())
                     {
-                        particle.LifeEffect.RemoveNodes(FxNodeKinds.Emitter);
+                        particle.LifeEffect.RemoveEmitters();
                     }
                 }
                 else
@@ -219,7 +208,7 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
                     PlaceParticle(particle, seconds);
                 }
             }
-            else if (particle.LifeEffect.LacksNodes(FxNodeKinds.All) && (particle.DeathEffect == null || particle.DeathEffect.LacksNodes(FxNodeKinds.All)))
+            else if (!particle.LifeEffect.HasNodes() && (particle.DeathEffect == null || !particle.DeathEffect.HasNodes()))
             {
                 particle = EraseParticle(particle);
                 continue;

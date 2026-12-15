@@ -8,7 +8,7 @@ public class ThornEvent
 
     public uint EventTime;
 
-    public ThornEventFlags Flags;
+    public bool UseScriptDuration;
 
     public uint EventFlags;
 
@@ -28,7 +28,7 @@ public class ThornEvent
     {
         EventType = other.EventType;
         EventTime = other.EventTime;
-        Flags = other.Flags;
+        UseScriptDuration = other.UseScriptDuration;
         EventFlags = other.EventFlags;
         EventId = other.EventId;
         Duration = other.Duration;

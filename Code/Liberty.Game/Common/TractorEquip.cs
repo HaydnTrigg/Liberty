@@ -1,25 +1,28 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
 public class TractorEquip : InternalEquip
 {
-    public Archetype.Tractor? TractorArchetype()
+    private Ship OwningShip => (Ship)Owner;
+
+    public Archetype.Tractor TractorArchetype()
     {
-        return (Archetype.Tractor?)archetype;
+        return (Archetype.Tractor)archetype;
     }
 
     public Transform Source = Transform.Identity;
 
     public List<TractorArm> Arms = [];
 
-    public TractorEquip(Ship? ship, ushort id, Archetype.Tractor? archetype, bool temporary) : base(EquipType.Tractor, ship, id, archetype, temporary)
+    public TractorEquip(Ship ship, ushort id, Archetype.Tractor archetype, bool temporary) : base(EquipType.Tractor, ship, id, archetype, temporary)
     {
         if (Ship.Cast(ship) != null)
         {
             int hardpoint = default;
             global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
-            if (Hierarchy.FindHardpointInParentSpace(ship!.GetIndex(), ship.ShipArchetype()!.TractorSourceHardpoint.Value, ref hardpoint, ref hardpointInfo))
+            if (Hierarchy.FindHardpointInParentSpace(ship.GetIndex(), ship.ShipArchetype().TractorSourceHardpoint.Value, ref hardpoint, ref hardpointInfo))
             {
                 Source.Orientation = hardpointInfo.Orientation;
                 Source.Translation = hardpointInfo.Point;
@@ -68,7 +71,7 @@ public class TractorEquip : InternalEquip
         TractorFailureCode code = VerifyTarget(loot);
         if (code != TractorFailureCode.Ok)
         {
-            Notify(INotify.Event.TractorRefused, code);
+            Notify(new TractorRefusedNotification(code));
             return code;
         }
 
@@ -95,7 +98,7 @@ public class TractorEquip : InternalEquip
         return code;
     }
 
-    public void RemoveTarget(uint id)
+    public void RemoveTarget(ObjectId id)
     {
         int count = 0;
         foreach (var arm in Arms)
@@ -119,7 +122,7 @@ public class TractorEquip : InternalEquip
         }
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (IsFunctioning())
         {
@@ -137,7 +140,7 @@ public class TractorEquip : InternalEquip
                 Activate(false);
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public TractorFailureCode VerifyTarget(Loot? loot)
@@ -151,23 +154,23 @@ public class TractorEquip : InternalEquip
             return TractorFailureCode.OutOfRange;
         }
 
-        Ship? ship = Ship.Cast(Owner);
-        float volume = loot.ContentsArchetype()!.Volume;
-        if (volume > 0.0f && ship!.GetCargoHoldRemaining() < volume)
+        Ship ship = OwningShip;
+        float volume = loot.RequiredContents.Volume;
+        if (volume > 0.0f && ship.GetCargoHoldRemaining() < volume)
         {
             return TractorFailureCode.NoCargoRoom;
         }
 
-        switch (loot.ContentsArchetype()!.GetClassType())
+        switch (loot.RequiredContents.GetClassType())
         {
             case Archetype.ClassType.RepairKit:
-                if (ship!.GetRepairKitCapacityRemaining() == 0)
+                if (ship.GetRepairKitCapacityRemaining() == 0)
                 {
                     return TractorFailureCode.NoRepairKitRoom;
                 }
                 break;
             case Archetype.ClassType.ShieldBattery:
-                if (ship!.GetShieldBatteryCapacityRemaining() == 0)
+                if (ship.GetShieldBatteryCapacityRemaining() == 0)
                 {
                     return TractorFailureCode.NoBatteryRoom;
                 }
@@ -175,7 +178,7 @@ public class TractorEquip : InternalEquip
             case Archetype.ClassType.Munition:
             case Archetype.ClassType.Mine:
             case Archetype.ClassType.CounterMeasure:
-                if (ship!.GetAmmoCapacityRemaining(loot.ContentsArchetype()) == 0)
+                if (ship.GetAmmoCapacityRemaining(loot.RequiredContents) == 0)
                 {
                     return TractorFailureCode.NoAmmoRoom;
                 }
@@ -186,24 +189,24 @@ public class TractorEquip : InternalEquip
         return TractorFailureCode.Ok;
     }
 
-    protected bool CanSeeTarget(Loot? loot)
+    protected bool CanSeeTarget(Loot loot)
     {
-        Vector reach = loot!.GetPosition() - GetSourcePosition();
-        float maxLength = TractorArchetype()!.MaxLength;
+        Vector reach = loot.GetPosition() - GetSourcePosition();
+        float maxLength = TractorArchetype().MaxLength;
         return !(maxLength != 0.0f && reach.MagnitudeSquared() > maxLength * maxLength);
     }
 
     public Vector GetSourcePosition()
     {
-        return (Owner!.GetTransform() * Source).Translation;
+        return (Owner.GetTransform() * Source).Translation;
     }
 
     public float GetRange()
     {
-        return TractorArchetype()!.MaxLength;
+        return TractorArchetype().MaxLength;
     }
 
-    public TractorArm? GetTractorArm(uint id)
+    public TractorArm? GetTractorArm(ObjectId id)
     {
         foreach (var arm in Arms)
         {

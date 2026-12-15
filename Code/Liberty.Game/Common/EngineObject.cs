@@ -29,10 +29,6 @@ public class EngineObject : global::Liberty.Engine.Scene.IInstanceHandler
 
     void global::Liberty.Engine.Scene.IInstanceHandler.SetCenteredRadius(int instance, float radius, in Vector center) => SetCenteredRadius(radius, center);
 
-    void global::Liberty.Engine.Scene.IInstanceHandler.SetInstanceFlags(int instance, uint flags) => SetInstanceFlags(flags);
-
-    uint global::Liberty.Engine.Scene.IInstanceHandler.GetInstanceFlags(int instance) => GetInstanceFlags();
-
     bool global::Liberty.Engine.Scene.IInstanceHandler.JointChanged(int instance) => JointChanged();
 
     protected virtual void Destruct()
@@ -55,7 +51,6 @@ public class EngineObject : global::Liberty.Engine.Scene.IInstanceHandler
     public Transform Transform = Transform.Identity;
     public float Radius;
     public Vector Center;
-    public uint Flags;
 
     public EngineObject()
     {
@@ -63,7 +58,6 @@ public class EngineObject : global::Liberty.Engine.Scene.IInstanceHandler
         Transform = Transform.Identity;
         Radius = 0.0f;
         Center = new Vector(0.0f, 0.0f, 0.0f);
-        Flags = 0;
     }
 
     protected virtual void InitializeInstance(int instance)
@@ -120,16 +114,6 @@ public class EngineObject : global::Liberty.Engine.Scene.IInstanceHandler
     {
         Radius = newRadius;
         Center = newCenter;
-    }
-
-    protected virtual void SetInstanceFlags(uint newFlags)
-    {
-        Flags = newFlags;
-    }
-
-    protected virtual uint GetInstanceFlags()
-    {
-        return Flags;
     }
 
     protected virtual bool JointChanged()

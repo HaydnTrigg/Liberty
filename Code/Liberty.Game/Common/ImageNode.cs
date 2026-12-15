@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class ImageNode : RdlNode
@@ -7,7 +10,7 @@ public class ImageNode : RdlNode
         position = 0;
     }
 
-    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
         second = null;
         first = null;
@@ -30,6 +33,8 @@ public class ImageNode : RdlNode
         _image = newImage;
     }
 
+    private TextRenderContext.Image Image => _image ?? throw new InvalidOperationException("The node has no image.");
+
     protected override void Destruct()
     {
         _image = null;
@@ -37,7 +42,7 @@ public class ImageNode : RdlNode
 
     public override void Execute(TextRenderContext context, bool render)
     {
-        context.ExecuteImage(_image, render);
+        context.ExecuteImage(Image, render);
     }
 
     public override void GetVisualSize(TextRenderContext context, VisualSize size)

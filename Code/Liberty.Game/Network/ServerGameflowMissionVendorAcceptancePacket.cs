@@ -6,10 +6,10 @@ public class ServerGameflowMissionVendorAcceptancePacket : Packet
 
     public ServerGameflowMissionVendorAcceptancePacket()
     {
-        SetType(ServerPacketType.GameflowMissionVendorAcceptance);
+        SetType(PacketType.GameflowMissionVendorAcceptance);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -19,7 +19,7 @@ public class ServerGameflowMissionVendorAcceptancePacket : Packet
         int sizeAt = Cursor.Position;
         if (!WriteUInt32(0) ||
             !WriteUInt32(Acceptance.Mission) ||
-            !WriteUInt32(Acceptance.Base) ||
+            !WriteId(Acceptance.Base) ||
             !WriteBool(Acceptance.Accepted) ||
             !WriteFormattedText(Acceptance.Text))
         {
@@ -29,7 +29,7 @@ public class ServerGameflowMissionVendorAcceptancePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -42,7 +42,7 @@ public class ServerGameflowMissionVendorAcceptancePacket : Packet
         uint end = Cursor.Size + size;
         byte accepted = 0;
         if (!ReadUInt32(ref Acceptance.Mission) ||
-            !ReadUInt32(ref Acceptance.Base) ||
+            !ReadId(ref Acceptance.Base) ||
             !ReadByte(ref accepted) ||
             !ReadFormattedText(Acceptance.Text))
         {

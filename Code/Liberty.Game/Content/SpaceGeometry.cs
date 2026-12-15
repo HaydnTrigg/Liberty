@@ -4,7 +4,7 @@ namespace Liberty.Game.Content;
 
 public static class SpaceGeometry
 {
-    public static float GetDistanceSquared(uint firstObject, uint secondObject)
+    public static float GetDistanceSquared(ObjectId firstObject, ObjectId secondObject)
     {
         Vector firstPosition = default;
         Vector secondPosition = default;
@@ -21,7 +21,7 @@ public static class SpaceGeometry
         return (firstPosition - secondPosition).MagnitudeSquared();
     }
 
-    public static float GetDistanceSquared(uint @object, Vector position)
+    public static float GetDistanceSquared(ObjectId @object, Vector position)
     {
         Vector location = default;
         Matrix3 orientation = default;

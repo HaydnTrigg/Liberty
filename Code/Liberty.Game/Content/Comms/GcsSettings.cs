@@ -22,34 +22,34 @@ public static class GcsSettings
         ContentModule.Current._gcsDefaultInterval = interval;
     }
 
-    public static void SetInterval(int kind, float interval)
+    public static void SetInterval(GcsEventKind kind, float interval)
     {
         ContentModule.Current._gcsIntervals.TryAdd(kind, interval);
     }
 
-    public static void SetChance(int kind, float chance)
+    public static void SetChance(GcsEventKind kind, float chance)
     {
         ContentModule.Current._gcsChances.TryAdd(kind, chance);
     }
 
-    public static void AddSenderKind(int kind)
+    public static void AddSenderKind(GcsEventKind kind)
     {
         ContentModule.Current._senderKinds.Add(kind);
     }
 
-    public static void AddReceiverKind(int kind)
+    public static void AddReceiverKind(GcsEventKind kind)
     {
         ContentModule.Current._receiverKinds.Add(kind);
     }
 
-    public static void AddHistory(int kind, uint sender, uint receiver)
+    public static void AddHistory(GcsEventKind kind, ObjectId sender, ObjectId receiver)
     {
         GcsHistoryEntry entry = new();
         entry.Time = (float)GameSupport.GetGameTime();
         entry.Position = new Vector(-0.1f, -0.1f, -0.1f);
 
         Matrix3 orientation = default;
-        SpaceObjects.GetLocation(sender != 0 ? sender : receiver, ref entry.Position, ref orientation);
+        SpaceObjects.GetLocation((sender != ObjectId.None ? sender : receiver), ref entry.Position, ref orientation);
 
         List<GcsHistoryEntry> entries = GetHistory(kind);
         if (entries.Count == HistoryLength)
@@ -59,7 +59,7 @@ public static class GcsSettings
         entries.Insert(0, entry);
     }
 
-    public static bool CanSendLine(int kind, SystemInfo? system, uint sender, uint receiver)
+    public static bool CanSendLine(GcsEventKind kind, SystemInfo? system, ObjectId sender, ObjectId receiver)
     {
         ContentModule module = ContentModule.Current;
         if (!module._gcsEnabled)
@@ -67,21 +67,22 @@ public static class GcsSettings
             return false;
         }
 
-        NpcShip? ship = system.FindNpcShip(sender);
+        SystemInfo scene = system ?? throw new global::System.InvalidOperationException("The comm line has no system.");
+        NpcShip? ship = scene.FindNpcShip(sender);
         if (ship != null && !ship.IsSpacePop() && !module._senderKinds.Contains(kind))
         {
             return false;
         }
 
-        ship = system.FindNpcShip(receiver);
+        ship = scene.FindNpcShip(receiver);
         if (ship != null && !ship.IsSpacePop() && !module._receiverKinds.Contains(kind))
         {
             return false;
         }
 
-        if (kind > 0 && kind <= 4)
+        if (kind is >= GcsEventKind.StationHail and <= GcsEventKind.Launch)
         {
-            ControlledObject? senderObject = system.FindObject(sender);
+            ControlledObject? senderObject = scene.FindObject(sender);
             if (senderObject == null || (senderObject is NpcDirectives npc ? npc.IsNpcShip() : ((NpcPersonality)senderObject).IsInCombat()))
             {
                 return false;
@@ -95,7 +96,7 @@ public static class GcsSettings
         double now = GameSupport.GetGameTime();
         Vector position = default;
         Matrix3 orientation = default;
-        if (!SpaceObjects.GetLocation(sender != 0 ? sender : receiver, ref position, ref orientation))
+        if (!SpaceObjects.GetLocation((sender != ObjectId.None ? sender : receiver), ref position, ref orientation))
         {
             return false;
         }
@@ -118,9 +119,9 @@ public static class GcsSettings
 
     internal const float HistoryRangeSquared = 1.0e8f;
 
-    internal static List<GcsHistoryEntry> GetHistory(int kind)
+    internal static List<GcsHistoryEntry> GetHistory(GcsEventKind kind)
     {
-        Dictionary<int, List<GcsHistoryEntry>> history = ContentModule.Current._gcsHistory;
+        Dictionary<GcsEventKind, List<GcsHistoryEntry>> history = ContentModule.Current._gcsHistory;
         if (!history.TryGetValue(kind, out List<GcsHistoryEntry>? entries))
         {
             entries = new List<GcsHistoryEntry>();
@@ -129,13 +130,13 @@ public static class GcsSettings
         return entries;
     }
 
-    internal static float GetInterval(int kind)
+    internal static float GetInterval(GcsEventKind kind)
     {
         ContentModule module = ContentModule.Current;
         return module._gcsIntervals.TryGetValue(kind, out float interval) ? interval : (float)module._gcsDefaultInterval;
     }
 
-    internal static float GetChance(int kind)
+    internal static float GetChance(GcsEventKind kind)
     {
         return ContentModule.Current._gcsChances.GetValueOrDefault(kind, 1.0f);
     }

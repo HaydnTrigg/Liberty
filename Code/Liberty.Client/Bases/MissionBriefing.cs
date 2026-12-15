@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -6,9 +7,9 @@ namespace Liberty.Client.Bases;
 
 public class MissionBriefing : GameEnvironment
 {
-    public override int GetKind()
+    public override GameEnvironmentKind GetKind()
     {
-        return 3;
+        return GameEnvironmentKind.MissionBriefing;
     }
 
     public override void RefreshView(uint width, uint height)
@@ -23,11 +24,11 @@ public class MissionBriefing : GameEnvironment
 
     public bool Done = false;
 
-    public uint Base = 0;
+    public BaseId Base = BaseId.None;
 
     public bool Inactive = false;
 
-    public static GameEnvironment? Get()
+    public static GameEnvironment Get()
     {
         return s_instance;
     }
@@ -42,7 +43,7 @@ public class MissionBriefing : GameEnvironment
         s_instance.Done = true;
     }
 
-    public static void SetBase(uint baseId)
+    public static void SetBase(BaseId baseId)
     {
         s_instance.Base = baseId;
     }
@@ -54,7 +55,7 @@ public class MissionBriefing : GameEnvironment
         MapPending = true;
         OpeningMap = false;
         Done = false;
-        Base = 0;
+        Base = BaseId.None;
         Inactive = true;
         ParentWindow = (StaticControl?)
             WindowManager.CreateWindow("BriefingParentWindow", "StaticControl", null, null);
@@ -87,8 +88,8 @@ public class MissionBriefing : GameEnvironment
         Inactive = true;
         Done = false;
         MapPending = true;
-        ParentWindow!.Hide();
-        Player.SetBase(0);
+        Require(ParentWindow).Hide();
+        Player.SetBase(BaseId.None);
         NeuroNet.Destroy();
         NeuroNetStoryStar.ClearObjectives();
     }
@@ -118,7 +119,7 @@ public class MissionBriefing : GameEnvironment
         }
     }
 
-    public override int Update(float deltaTime)
+    public override GameState Update(float deltaTime)
     {
         if (deltaTime == 0.0f || Done)
         {
@@ -136,13 +137,13 @@ public class MissionBriefing : GameEnvironment
 
         if (MapPending)
         {
-            if (ParentWindow == null || Player.GetObjectiveCount() == 0 || Player.MissionObjectivesById.Count == 0)
+            if (ParentWindow == null || Player.GetObjectiveCount() == 0 || Player.GetObjectives() is not MissionObjectives objectives)
             {
                 NeuroNetStoryStar.ClearObjectives();
                 return GameState.Space;
             }
-            uint stringId = Player.GetObjectives()!.Text.StringId;
-            if (stringId == 2 || stringId == 1)
+            StringId stringId = objectives.Text.StringId;
+            if (stringId == FormattedStringIds.IdsNone || stringId == FormattedStringIds.IdsSpace)
             {
                 NeuroNetStoryStar.ClearObjectives();
                 return GameState.Space;

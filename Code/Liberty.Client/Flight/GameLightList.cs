@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Flight;
 
 public class GameLightList
@@ -11,9 +13,9 @@ public class GameLightList
         Tail = null;
     }
 
-    public void Add(GameLight? light)
+    public void Add(GameLight light)
     {
-        light!.Previous = Tail;
+        light.Previous = Tail;
         if (Tail != null)
         {
             Tail.Next = light;
@@ -26,9 +28,9 @@ public class GameLightList
         light.Next = null;
     }
 
-    public void Remove(GameLight? light)
+    public void Remove(GameLight light)
     {
-        if (light!.Previous == null)
+        if (light.Previous == null)
         {
             Head = light.Next;
             if (Head != null)
@@ -57,7 +59,7 @@ public class GameLightList
         light.Previous = null;
     }
 
-    public bool Traverse(ref GameLight? light)
+    public bool Traverse([NotNullWhen(true)] ref GameLight? light)
     {
         light = light != null ? light.Next : Head;
         return light != null;

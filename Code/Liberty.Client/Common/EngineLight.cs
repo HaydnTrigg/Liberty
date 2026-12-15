@@ -1,4 +1,5 @@
 using System;
+using Liberty.Platform;
 
 namespace Liberty.Client.Common;
 
@@ -6,12 +7,6 @@ public class EngineLight
 {
     public nuint LightKey;
     private static nuint s_lastLightKey;
-
-    public const int Ambient = -2;
-    public const int Invalid = -1;
-    public const int Point = 1;
-    public const int Spot = 2;
-    public const int Directional = 3;
 
     public float GetRange()
     {
@@ -23,7 +18,7 @@ public class EngineLight
     public global::Liberty.Engine.Thorn.D3DLight Light;
     public Transform Transform = Transform.Identity;
     public Vector Color;
-    public int Type;
+    public LightType Type;
     public bool EffectOwned = false;
     public bool Animated = false;
     public bool AddedToPipeline = false;
@@ -48,18 +43,18 @@ public class EngineLight
 
     public static void SetAmbient(global::Liberty.Client.Common.Rgb color)
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFF000000u | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B);
+        RenderHost.Pipeline.SetAmbient(0xFF000000u | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B);
     }
 
     public static void GetAmbient(byte[] color)
     {
         if (color != null)
         {
-            uint ambient;
+            global::Liberty.Graphics.StateValue ambient;
             RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out ambient);
-            color[0] = (byte)(ambient >> 16);
-            color[1] = (byte)(ambient >> 8);
-            color[2] = (byte)ambient;
+            color[0] = (byte)(ambient.Number >> 16);
+            color[1] = (byte)(ambient.Number >> 8);
+            color[2] = (byte)ambient.Number;
         }
     }
 
@@ -68,7 +63,7 @@ public class EngineLight
         if (!ClientConfig.IsOptionOn(ConfigOption.Lighting))
         {
             DisableAll();
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
+            RenderHost.Pipeline.SetLighting(false);
             return;
         }
 
@@ -79,7 +74,7 @@ public class EngineLight
         DisableAll();
         for (uint lightIndex = 0; lightIndex < count; lightIndex++)
         {
-            lights[(int)lightIndex].UpdateForView(camera, viewer, ref ambient);
+            Require(lights[(int)lightIndex]).UpdateForView(camera, viewer, ref ambient);
         }
 
         Rgba color = new();
@@ -155,7 +150,7 @@ public class EngineLight
             {
                 float distance = -1.0f;
                 direction = GetDirection(viewer, ref distance);
-                if (Animated && (Type == Directional || Type == Spot))
+                if (Animated && (Type == LightType.Directional || Type == LightType.Spot))
                 {
                     SetDirection(direction);
                 }
@@ -169,7 +164,7 @@ public class EngineLight
                     Light.Diffuse.A = 1.0f;
                     UpdateLight();
                 }
-                if (Type == Ambient)
+                if (Type == LightType.Ambient)
                 {
                     AddAmbientShare(ref ambient, color, distance);
                 }
@@ -178,13 +173,13 @@ public class EngineLight
 
             if (s_viewSpaceLights != false)
             {
-                if (Type != Directional)
+                if (Type != LightType.Directional)
                 {
-                    SetPipelineVector(ref Light.Position, camera.InverseTransform.RotateTranslate(Transform.Translation));
+                    SetPipelineVector(ref Light.Position, Require(camera).InverseTransform.RotateTranslate(Transform.Translation));
                 }
-                if (Type != Point)
+                if (Type != LightType.Point)
                 {
-                    SetPipelineVector(ref Light.Direction, camera.InverseTransform.Rotate(direction));
+                    SetPipelineVector(ref Light.Direction, Require(camera).InverseTransform.Rotate(direction));
                 }
                 global::Liberty.Rendering.PipelineExtensions.SetLight(RenderHost.Pipeline, LightKey, Light);
             }
@@ -233,7 +228,7 @@ public class EngineLight
         float distance = 0.0f;
         direction = GetDirection(point, ref distance);
         GetColor(distance, ref color);
-        if (Type == Ambient)
+        if (Type == LightType.Ambient)
         {
             AddAmbientShare(ref ambient, color, distance);
         }
@@ -245,7 +240,7 @@ public class EngineLight
         {
             return false;
         }
-        if (Type == Directional && !Animated)
+        if (Type == LightType.Directional && !Animated)
         {
             return true;
         }
@@ -277,7 +272,7 @@ public class EngineLight
 
     public void Delete() => Destruct();
 
-    public EngineLight(int lightType)
+    public EngineLight(LightType lightType)
     {
         LightKey = ++s_lastLightKey;
         Light = default;
@@ -332,7 +327,7 @@ public class EngineLight
     public void SetPosition(in Vector position)
     {
         Transform.Translation = position;
-        if (Type != Directional)
+        if (Type != LightType.Directional)
         {
             SetPipelineVector(ref Light.Position, Transform.Translation);
         }
@@ -342,7 +337,7 @@ public class EngineLight
     public void SetOrientation(in Matrix3 orientation)
     {
         Transform.Orientation = orientation;
-        if (Type != Point)
+        if (Type != LightType.Point)
         {
             SetPipelineVector(ref Light.Direction, GetDirection());
         }
@@ -355,22 +350,22 @@ public class EngineLight
         SetOrientation(transform.Orientation);
     }
 
-    public void SetType(int lightType, bool effectOwned)
+    public void SetType(LightType lightType, bool effectOwned)
     {
         EffectOwned = effectOwned;
         switch (lightType)
         {
-            case Point:
-            case Spot:
-            case Directional:
-                Light.Type = (global::Liberty.Engine.Thorn.D3DLightType)lightType;
+            case LightType.Point:
+            case LightType.Spot:
+            case LightType.Directional:
+                Light.Type = lightType;
                 Type = lightType;
                 break;
-            case Ambient:
+            case LightType.Ambient:
                 Type = lightType;
                 break;
             default:
-                Type = Invalid;
+                Type = LightType.Invalid;
                 break;
         }
     }
@@ -380,7 +375,7 @@ public class EngineLight
         HasFixedValues = true;
         if (!AddedToPipeline)
         {
-            SetType((int)values.Type, false);
+            SetType(values.Type, false);
         }
         Light.Diffuse = values.Diffuse;
         Light.Specular = values.Specular;
@@ -395,7 +390,7 @@ public class EngineLight
         Color.X = Light.Diffuse.R;
         Color.Y = Light.Diffuse.G;
         Color.Z = Light.Diffuse.B;
-        if (Light.Type != global::Liberty.Engine.Thorn.D3DLightType.Directional)
+        if (Light.Type != LightType.Directional)
         {
             if (Light.Phi > MathConstants.Pi)
             {
@@ -434,7 +429,7 @@ public class EngineLight
 
     public Vector GetDirection(Vector? point, ref float distance)
     {
-        bool positional = Type == Point || (Animated && (Type == Directional || Type == Spot));
+        bool positional = Type == LightType.Point || (Animated && (Type == LightType.Directional || Type == LightType.Spot));
 
         if (point is Vector position)
         {
@@ -456,7 +451,7 @@ public class EngineLight
 
     public void SetDirection(in Vector direction)
     {
-        if (Type != Point)
+        if (Type != LightType.Point)
         {
             SetPipelineVector(ref Light.Direction, direction);
         }
@@ -486,7 +481,7 @@ public class EngineLight
         Light.Theta = Light.Phi * 0.5f;
     }
 
-    public void ReadValue(string? name, string? value)
+    public void ReadValue(string name, string value)
     {
         if (string.Equals(name, "pos", StringComparison.OrdinalIgnoreCase))
         {
@@ -530,31 +525,31 @@ public class EngineLight
         }
         else if (string.Equals(name, "color_curve", StringComparison.OrdinalIgnoreCase))
         {
-            string curve = IniText.Field(value, 0);
+            string? curve = IniText.Field(value, 0);
             SetColorCurve(curve, (float)IniText.FieldNumber(value, 1));
         }
     }
 
-    public static int TypeFromName(string? name)
+    public static LightType TypeFromName(string? name)
     {
         if (string.Equals(name, "AMBIENT", StringComparison.OrdinalIgnoreCase))
         {
-            return Ambient;
+            return LightType.Ambient;
         }
         if (string.Equals(name, "POINT", StringComparison.OrdinalIgnoreCase))
         {
-            return Point;
+            return LightType.Point;
         }
         if (string.Equals(name, "CONE", StringComparison.OrdinalIgnoreCase))
         {
-            return Spot;
+            return LightType.Spot;
         }
         if (string.Equals(name, "DIRECTIONAL", StringComparison.OrdinalIgnoreCase))
         {
-            return Directional;
+            return LightType.Directional;
         }
         GameLog.Error($"invalid [LightSource] type = '{name}'");
-        return Invalid;
+        return LightType.Invalid;
     }
 
     public void SetAmbientCurve(string? name)
@@ -572,7 +567,7 @@ public class EngineLight
         Graph? graph = FindCurve(ref AttenuationCurve, name);
         if (graph != null)
         {
-            if (Type != Point && Type != Spot && Type != Directional)
+            if (Type != LightType.Point && Type != LightType.Spot && Type != LightType.Directional)
             {
                 GameLog.Error($"Invalid dynamic light type ({name})");
             }
@@ -583,7 +578,7 @@ public class EngineLight
 
     public void SetCurve(string? name)
     {
-        if (Type == Ambient)
+        if (Type == LightType.Ambient)
         {
             SetAmbientCurve(name);
         }
@@ -619,7 +614,7 @@ public class EngineLight
         destination.Z = -source.Z;
     }
 
-    internal static Vector ParseVector(string? value)
+    internal static Vector ParseVector(string value)
     {
         return new Vector((float)IniText.FieldNumber(value, 0), (float)IniText.FieldNumber(value, 1), (float)IniText.FieldNumber(value, 2));
     }

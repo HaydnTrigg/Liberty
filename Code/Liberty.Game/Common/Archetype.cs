@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 
@@ -9,41 +10,41 @@ public static class Archetype
 {
     public enum ClassType
     {
-        Root = 0,
-        EquippedObject = 1,
-        Solar = 2,
-        Ship = 3,
-        Asteroid = 4,
-        DynamicAsteroid = 5,
-        Equipment = 6,
-        AttachedEquipment = 7,
-        LootCrate = 8,
-        CargoPod = 9,
-        Commodity = 10,
-        Power = 11,
-        Engine = 12,
-        Shield = 13,
-        ShieldGenerator = 14,
-        Thruster = 15,
-        Launcher = 16,
-        Gun = 17,
-        MineDropper = 18,
-        CounterMeasureDropper = 19,
-        Scanner = 20,
-        Light = 21,
-        Tractor = 22,
-        AttachedFxEquip = 23,
-        InternalFxEquip = 24,
-        RepairDroid = 25,
-        RepairKit = 26,
-        ShieldBattery = 27,
-        CloakingDevice = 28,
-        TradeLaneEquip = 29,
-        Projectile = 30,
-        Munition = 31,
-        Mine = 32,
-        CounterMeasure = 33,
-        Armor = 34,
+        Root,
+        EquippedObject,
+        Solar,
+        Ship,
+        Asteroid,
+        DynamicAsteroid,
+        Equipment,
+        AttachedEquipment,
+        LootCrate,
+        CargoPod,
+        Commodity,
+        Power,
+        Engine,
+        Shield,
+        ShieldGenerator,
+        Thruster,
+        Launcher,
+        Gun,
+        MineDropper,
+        CounterMeasureDropper,
+        Scanner,
+        Light,
+        Tractor,
+        AttachedFxEquip,
+        InternalFxEquip,
+        RepairDroid,
+        RepairKit,
+        ShieldBattery,
+        CloakingDevice,
+        TradeLaneEquip,
+        Projectile,
+        Munition,
+        Mine,
+        CounterMeasure,
+        Armor,
     }
 
     public interface IClientObject
@@ -74,7 +75,7 @@ public static class Archetype
 
     public interface IArchetypeEnumerator
     {
-        bool Enumerate(Archetype.Root? archetype);
+        bool Enumerate(Archetype.Root archetype);
     }
 
     public class Root
@@ -89,9 +90,9 @@ public static class Archetype
             return ReferenceCount;
         }
 
-        public uint GetId()
+        public ArchetypeId GetId()
         {
-            return Nickname.Id;
+            return new ArchetypeId(Nickname.Id);
         }
 
         public Liberty.Engine.Scene.Animation.ScriptSet? GetScriptSet()
@@ -99,12 +100,13 @@ public static class Archetype
             return ScriptSet;
         }
 
+        public Archetype.IClientObject RequiredClientObject => ClientObject ?? throw new InvalidOperationException($"Archetype '{Nickname.GetString()}' has no client object.");
         public Archetype.IClientObject? ClientObject;
         public IdString Nickname = new();
         public CacheString ArchetypeFile = new();
         public ObjectType Type;
-        public uint IdsName;
-        public uint IdsInfo;
+        public StringId IdsName;
+        public StringId IdsInfo;
         public float HitPoints;
         public float Mass;
         public IdString ExplosionArchetype = new();
@@ -161,9 +163,9 @@ public static class Archetype
         public Root(Archetype.IClientObject? clientObject = null)
         {
             ClientObject = clientObject;
-            Type = 0;
-            IdsName = 0;
-            IdsInfo = 0;
+            Type = ObjectType.None;
+            IdsName = StringId.None;
+            IdsInfo = StringId.None;
             HitPoints = 100.0f;
             Mass = 1.0f;
             ExplosionResistance = 1.0f;
@@ -222,11 +224,11 @@ public static class Archetype
             }
             else if (ini.IsValue("ids_name"))
             {
-                IdsName = (uint)ini.GetValueInt(0);
+                IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info"))
             {
-                IdsInfo = (uint)ini.GetValueInt(0);
+                IdsInfo = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("explosion_arch"))
             {
@@ -395,7 +397,7 @@ public static class Archetype
         public float Radius;
         public CacheString Hardpoint = new();
         public CacheString Animation = new();
-        public int Type;
+        public TerminalType Type;
 
         public DockHardpointInfo Clone()
         {
@@ -540,9 +542,9 @@ public static class Archetype
             else if (ini.IsValue("docking_sphere"))
             {
                 Archetype.DockHardpointInfo dock = new();
-                int type = default;
-                dock.Type = FindName(s_dockTypes, ini.GetValueString(0), ref type) ? type : 0;
-                dock.Hardpoint = new CacheString(ini.GetValueString(1)!.ToLowerInvariant());
+                TerminalType type = default;
+                dock.Type = FindName(s_dockTypes, ini.GetValueString(0), ref type) ? type : TerminalType.None;
+                dock.Hardpoint = new CacheString(ini.GetValueString(1).ToLowerInvariant());
                 dock.Radius = ini.GetValueFloat(2);
                 if (!ini.IsValueEmpty(3))
                 {
@@ -586,7 +588,7 @@ public static class Archetype
             base.Redefine(other);
         }
 
-        public bool TraverseGroups(ref Archetype.CollisionGroup? group)
+        public bool TraverseGroups([NotNullWhen(true)] ref Archetype.CollisionGroup? group)
         {
             group = group != null ? group.Next : CollisionGroups;
             return group != null;
@@ -597,7 +599,7 @@ public static class Archetype
             Archetype.CollisionGroup? group = null;
             while (TraverseGroups(ref group))
             {
-                if (group!.Id == id)
+                if (group.Id == id)
                 {
                     return group;
                 }
@@ -610,7 +612,7 @@ public static class Archetype
             Archetype.CollisionGroup? group = null;
             while (TraverseGroups(ref group))
             {
-                if (group!.Part.Value == name.Value)
+                if (group.Part.Value == name.Value)
                 {
                     return group;
                 }
@@ -626,7 +628,7 @@ public static class Archetype
             while (TraverseGroups(ref group))
             {
                 CollisionGroupState state = default;
-                state.Id = group!.Id;
+                state.Id = group.Id;
                 state.Health = 1.0f;
                 groups.Add(state);
             }
@@ -656,9 +658,9 @@ public static class Archetype
         public CacheString BaySurfaceHardpoint = new();
         public CacheString BayExternalHardpoint = new();
         public CacheString TractorSourceHardpoint = new();
-        public uint IdsInfo1;
-        public uint IdsInfo2;
-        public uint IdsInfo3;
+        public StringId IdsInfo1;
+        public StringId IdsInfo2;
+        public StringId IdsInfo3;
         public uint ShipClass;
         public int ExhaustNozzleCount;
         public float HoldSize;
@@ -712,9 +714,9 @@ public static class Archetype
         public Ship(Archetype.IClientObject? clientObject = null) : base(clientObject)
         {
             TractorSourceHardpoint = new CacheString("HpHeadlight");
-            IdsInfo1 = 0;
-            IdsInfo2 = 0;
-            IdsInfo3 = 0;
+            IdsInfo1 = StringId.None;
+            IdsInfo2 = StringId.None;
+            IdsInfo3 = StringId.None;
             ShipClass = 0;
             ExhaustNozzleCount = MaxExhaustNozzles;
             HoldSize = 0.0f;
@@ -784,15 +786,15 @@ public static class Archetype
             }
             else if (ini.IsValue("ids_info1"))
             {
-                IdsInfo1 = (uint)ini.GetValueInt(0);
+                IdsInfo1 = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info2"))
             {
-                IdsInfo2 = (uint)ini.GetValueInt(0);
+                IdsInfo2 = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info3"))
             {
-                IdsInfo3 = (uint)ini.GetValueInt(0);
+                IdsInfo3 = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ship_class"))
             {
@@ -1003,7 +1005,7 @@ public static class Archetype
             }
             else if (ini.IsValue("inherit"))
             {
-                Archetype.Equipment? @base = s_equipment.Get(NicknameId.Create(ini.GetValueString()));
+                Archetype.Equipment? @base = s_equipment.Get(ArchetypeId.FromNickname(ini.GetValueString()));
                 if (@base != null)
                 {
                     InheritEquipment(this, @base);
@@ -2307,7 +2309,7 @@ public static class Archetype
             }
             if (!ProjectileArchetype.IsEmpty())
             {
-                Archetype.Equipment? projectile = s_equipment.Get(ProjectileArchetype.Id);
+                Archetype.Equipment? projectile = s_equipment.Get(new ArchetypeId(ProjectileArchetype.Id));
                 if (projectile != null && projectile.GetClassType() == ClassType.Munition)
                 {
                     return ((Archetype.Munition)projectile).HardpointType;
@@ -2348,7 +2350,7 @@ public static class Archetype
 
             MunitionRange = 0.0f;
 
-            Archetype.Equipment? projectile = s_equipment.Get(ProjectileArchetype.Id);
+            Archetype.Equipment? projectile = s_equipment.Get(new ArchetypeId(ProjectileArchetype.Id));
             if (projectile == null || projectile.GetClassType() != ClassType.Munition)
             {
                 GameLog.Error($"Gun.GetMunitionRange failed: Couldn't find [Munition] {ProjectileArchetype.GetString()} for [Gun] {Nickname.GetString()}");
@@ -2363,7 +2365,7 @@ public static class Archetype
                 return MunitionRange;
             }
 
-            Archetype.MotorData? motor = s_motors.Get(munition.MotorId.Id);
+            Archetype.MotorData? motor = s_motors.Get(new ArchetypeId(munition.MotorId.Id));
             if (motor == null)
             {
                 GameLog.Error($"Gun.GetMunitionRange failed: Couldn't find [Motor] {munition.MotorId.GetString()} for [Munition] {ProjectileArchetype.GetString()} for [Gun] {Nickname.GetString()}");
@@ -2530,9 +2532,9 @@ public static class Archetype
     {
         public enum SeekerType
         {
-            None = 0,
-            Dumb = 1,
-            Lock = 2,
+            None,
+            Dumb,
+            Lock,
         }
 
         public override Archetype.ClassType GetClassType()
@@ -2910,7 +2912,7 @@ public static class Archetype
         {
             foreach (Archetype.DamageObjectInfo entry in this)
             {
-                if (entry.Hardpoint.Value.Length == 0 || (entry.ArchetypeNickname.Id & 0x3FFFFFFF) == 0)
+                if (entry.Hardpoint.Value.Length == 0 || NicknameId.IsNull(entry.ArchetypeNickname.Id))
                 {
                     return false;
                 }
@@ -2946,7 +2948,7 @@ public static class Archetype
         public Archetype.CollisionGroup? Next;
         public ushort Id;
         public CacheString Part = new();
-        public uint Type;
+        public CollisionGroupType Type;
         public int HitPoints;
         public bool Separable;
         public bool DestroyParent;
@@ -2962,7 +2964,7 @@ public static class Archetype
         public Archetype.DamageObjectInfoList ParentDamageObjects = new();
         public Archetype.DamageObjectInfoList GroupDamageObjects = new();
         public Archetype.FuseIgnitionList Fuses = new();
-        public uint LinkedEquipmentType;
+        public EquipType LinkedEquipmentType;
         public float LinkedEquipmentDamage;
 
         public CollisionGroup Clone()
@@ -3001,7 +3003,7 @@ public static class Archetype
         {
             Next = null;
             Id = SubObjectIds.None;
-            Type = 1;
+            Type = CollisionGroupType.Component;
             HitPoints = 0;
             Separable = false;
             DestroyParent = false;
@@ -3012,7 +3014,7 @@ public static class Archetype
             HasRotationInertia = false;
             RotationInertia = new Vector(0.0f, 0.0f, 0.0f);
             ExplosionResistance = 1.0f;
-            LinkedEquipmentType = 0;
+            LinkedEquipmentType = EquipType.None;
             LinkedEquipmentDamage = 0.0f;
         }
 
@@ -3187,7 +3189,7 @@ public static class Archetype
         public float Impulse;
         public float HullDamage;
         public float EnergyDamage;
-        public int Process;
+        public ExplosionProcess Process;
         public float LifetimeMin;
         public float LifetimeMax;
         public List<Archetype.Explosion.Effect> Effects = [];
@@ -3206,7 +3208,7 @@ public static class Archetype
             Impulse = 0;
             HullDamage = 0;
             EnergyDamage = 0;
-            Process = 1;
+            Process = ExplosionProcess.Disappear;
             LifetimeMin = 0;
             LifetimeMax = 10000.0f;
             ChildPieceCount = 0;
@@ -3249,15 +3251,7 @@ public static class Archetype
             }
             else if (ini.IsValue("process"))
             {
-                string? name = ini.GetValueString();
-                foreach (ProcessName entry in s_processNames)
-                {
-                    if (string.Equals(name, entry.Name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Process = entry.Process;
-                        break;
-                    }
-                }
+                FindName(s_processNames, ini.GetValueString(), ref Process);
             }
             else if (ini.IsValue("debris_type"))
             {
@@ -3302,7 +3296,7 @@ public static class Archetype
             EnergyDamage = 0;
             LifetimeMin = 0;
             LifetimeMax = 10000.0f;
-            Process = 1;
+            Process = ExplosionProcess.Disappear;
             DebrisImpulse = 5.0f;
             ChildPieceCount = 0;
             InnardsDebrisStartTime = -1.0f;
@@ -3313,35 +3307,29 @@ public static class Archetype
             DebrisTypes.Clear();
         }
 
-        internal class ProcessName
-        {
-            public string? Name;
-            public int Process;
-        }
-
-        internal static readonly Archetype.Explosion.ProcessName[] s_processNames =
+        internal static readonly Archetype.NameValue<ExplosionProcess>[] s_processNames =
         [
-            new Archetype.Explosion.ProcessName { Name = "none", Process = 2 },
-            new Archetype.Explosion.ProcessName { Name = "shatter", Process = 0 },
-            new Archetype.Explosion.ProcessName { Name = "disappear", Process = 1 },
+            new() { Name = "none", Value = ExplosionProcess.None },
+            new() { Name = "shatter", Value = ExplosionProcess.Shatter },
+            new() { Name = "disappear", Value = ExplosionProcess.Disappear },
         ];
     }
 
-    public static ushort LargeIdToSmallId(uint id)
+    public static ushort LargeIdToSmallId(ArchetypeId id)
     {
         return s_largeToSmall.GetValueOrDefault(id);
     }
 
-    public static uint SmallIdToLargeId(ushort id)
+    public static ArchetypeId SmallIdToLargeId(ushort id)
     {
         if (id != 0 && id <= s_smallToLarge.Count)
         {
             return s_smallToLarge[id - 1];
         }
-        return 0;
+        return ArchetypeId.None;
     }
 
-    public static int GetMaxHitPoints(uint id)
+    public static int GetMaxHitPoints(ArchetypeId id)
     {
         Archetype.Root? archetype;
         if ((archetype = s_ships.Get(id, false)) != null)
@@ -3359,18 +3347,18 @@ public static class Archetype
         return 1;
     }
 
-    public static bool Load(global::Liberty.Files.FileSystems.FileSystem? fileSystem, ref int archetype, ref Liberty.Engine.Scene.Animation.ScriptSet? script)
+    public static bool Load(global::Liberty.Files.FileSystems.FileSystem fileSystem, ref int archetype, ref Liberty.Engine.Scene.Animation.ScriptSet? script)
     {
-        if (EngineHost.Animation != null && script == null)
+        if (EngineHost.HasAnimation && script == null)
         {
-            script = EngineHost.Animation.CreateScriptSetArchetype(fileSystem!);
+            script = EngineHost.Animation.CreateScriptSetArchetype(fileSystem);
         }
         return Load(fileSystem, ref archetype);
     }
 
-    public static bool Load(global::Liberty.Files.FileSystems.FileSystem? fileSystem, ref int archetype)
+    public static bool Load(global::Liberty.Files.FileSystems.FileSystem fileSystem, ref int archetype)
     {
-        string name = fileSystem!.GetFileName();
+        string name = fileSystem.GetFileName();
         archetype = EngineHost.Engine.GetArchetypeByName(global::Liberty.Engine.Scene.PartName.FromName(name));
         if (archetype == -1)
         {
@@ -3381,10 +3369,10 @@ public static class Archetype
 
     public static bool Load(string? file, ref int archetype, ref Liberty.Engine.Scene.Animation.ScriptSet? script)
     {
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
+        global::Liberty.Files.FileSystems.FileSystem? fileSystem = OpenFileSystem(file);
         try
         {
-            return OpenFileSystem(file, out fileSystem) && Load(fileSystem, ref archetype, ref script);
+            return fileSystem != null && Load(fileSystem, ref archetype, ref script);
         }
         finally
         {
@@ -3400,10 +3388,10 @@ public static class Archetype
             return true;
         }
 
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
+        global::Liberty.Files.FileSystems.FileSystem? fileSystem = OpenFileSystem(file);
         try
         {
-            return OpenFileSystem(file, out fileSystem) && Load(fileSystem, ref archetype);
+            return fileSystem != null && Load(fileSystem, ref archetype);
         }
         finally
         {
@@ -3411,24 +3399,24 @@ public static class Archetype
         }
     }
 
-    private static bool OpenFileSystem(string? file, out global::Liberty.Files.FileSystems.FileSystem? fileSystem)
+    private static global::Liberty.Files.FileSystems.FileSystem? OpenFileSystem(string? file)
     {
         var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
-        if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out fileSystem) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+        global::Liberty.Files.FileSystems.FileSystem? fileSystem = GamePaths.CreateDataFileSystem(description);
+        if (fileSystem == null)
         {
             GameLog.Warning($"failed to open archetype ({file}) file system");
-            return false;
         }
-        return true;
+        return fileSystem;
     }
 
-    internal class NameValue<T>
+    internal sealed class NameValue<T>
     {
-        public string? Name;
-        public T Value;
+        public string? Name { get; init; }
+        public required T Value { get; init; }
     }
 
-    internal static bool FindName<T>(Archetype.NameValue<T>[] table, string? name, ref T value)
+    internal static bool FindName<T>(ReadOnlySpan<Archetype.NameValue<T>> table, string? name, ref T value)
     {
         foreach (Archetype.NameValue<T> entry in table)
         {
@@ -3474,57 +3462,57 @@ public static class Archetype
         new() { Name = "BULLET", Value = ObjectType.Bullet },
     ];
 
-    internal static readonly Archetype.NameValue<uint>[] s_equipmentTypes =
+    internal static readonly Archetype.NameValue<EquipType>[] s_equipmentTypes =
     [
-        new() { Name = "scanner", Value = 0x80000 },
-        new() { Name = "engine", Value = 0x20000 },
-        new() { Name = "weapon", Value = 0x80 },
-        new() { Name = "shield", Value = 0x100 },
-        new() { Name = "thruster", Value = 0x400 },
-        new() { Name = "power", Value = 0x40000 },
-        new() { Name = "light", Value = 0x1 },
-        new() { Name = "tractor", Value = 0x100000 },
-        new() { Name = "attached_fx", Value = 0x2 },
-        new() { Name = "internal_fx", Value = 0x400000 },
-        new() { Name = "tradelane", Value = 0x800000 },
-        new() { Name = "repairdroid", Value = 0x200000 },
-        new() { Name = "cloaking_device", Value = 0x1000 },
-        new() { Name = "armor", Value = 0x1000000 },
+        new() { Name = "scanner", Value = EquipType.Scanner },
+        new() { Name = "engine", Value = EquipType.Engine },
+        new() { Name = "weapon", Value = EquipType.Gun },
+        new() { Name = "shield", Value = EquipType.Shield },
+        new() { Name = "thruster", Value = EquipType.Thruster },
+        new() { Name = "power", Value = EquipType.Power },
+        new() { Name = "light", Value = EquipType.Light },
+        new() { Name = "tractor", Value = EquipType.Tractor },
+        new() { Name = "attached_fx", Value = EquipType.AttachedFx },
+        new() { Name = "internal_fx", Value = EquipType.InternalFx },
+        new() { Name = "tradelane", Value = EquipType.TradeLaneEquip },
+        new() { Name = "repairdroid", Value = EquipType.RepairDroid },
+        new() { Name = "cloaking_device", Value = EquipType.CloakingDevice },
+        new() { Name = "armor", Value = EquipType.Armor },
     ];
 
-    internal static readonly Archetype.NameValue<uint>[] s_partTypes =
+    internal static readonly Archetype.NameValue<CollisionGroupType>[] s_collisionGroupTypes =
     [
-        new() { Name = "Fin", Value = 0x2 },
-        new() { Name = "Top_Fin", Value = 0x4 },
-        new() { Name = "Port_Fin", Value = 0x8 },
-        new() { Name = "Starboard_Fin", Value = 0x10 },
-        new() { Name = "Port_Wing", Value = 0x20 },
-        new() { Name = "Starboard_Wing", Value = 0x40 },
-        new() { Name = "Middle_Wing", Value = 0x80 },
-        new() { Name = "Engine", Value = 0x100 },
-        new() { Name = "Port_Engine", Value = 0x200 },
-        new() { Name = "Middle_Engine", Value = 0x400 },
-        new() { Name = "Starboard_Engine", Value = 0x800 },
-        new() { Name = "Top_Engine", Value = 0x1000 },
-        new() { Name = "Bottom_Engine", Value = 0x2000 },
-        new() { Name = "Spoiler", Value = 0x4000 },
-        new() { Name = "Tail", Value = 0x8000 },
-        new() { Name = "Port_Side_Panel", Value = 0x10000 },
-        new() { Name = "Starboard_Side_Panel", Value = 0x20000 },
-        new() { Name = "Port_Arm", Value = 0x40000 },
-        new() { Name = "Starboard_Arm", Value = 0x80000 },
+        new() { Name = "Fin", Value = CollisionGroupType.Fin },
+        new() { Name = "Top_Fin", Value = CollisionGroupType.TopFin },
+        new() { Name = "Port_Fin", Value = CollisionGroupType.PortFin },
+        new() { Name = "Starboard_Fin", Value = CollisionGroupType.StarboardFin },
+        new() { Name = "Port_Wing", Value = CollisionGroupType.PortWing },
+        new() { Name = "Starboard_Wing", Value = CollisionGroupType.StarboardWing },
+        new() { Name = "Middle_Wing", Value = CollisionGroupType.MiddleWing },
+        new() { Name = "Engine", Value = CollisionGroupType.Engine },
+        new() { Name = "Port_Engine", Value = CollisionGroupType.PortEngine },
+        new() { Name = "Middle_Engine", Value = CollisionGroupType.MiddleEngine },
+        new() { Name = "Starboard_Engine", Value = CollisionGroupType.StarboardEngine },
+        new() { Name = "Top_Engine", Value = CollisionGroupType.TopEngine },
+        new() { Name = "Bottom_Engine", Value = CollisionGroupType.BottomEngine },
+        new() { Name = "Spoiler", Value = CollisionGroupType.Spoiler },
+        new() { Name = "Tail", Value = CollisionGroupType.Tail },
+        new() { Name = "Port_Side_Panel", Value = CollisionGroupType.PortSidePanel },
+        new() { Name = "Starboard_Side_Panel", Value = CollisionGroupType.StarboardSidePanel },
+        new() { Name = "Port_Arm", Value = CollisionGroupType.PortArm },
+        new() { Name = "Starboard_Arm", Value = CollisionGroupType.StarboardArm },
     ];
 
-    internal static readonly Archetype.NameValue<int>[] s_dockTypes =
+    internal static readonly Archetype.NameValue<TerminalType>[] s_dockTypes =
     [
-        new() { Name = "berth", Value = (int)TerminalType.Berth },
-        new() { Name = "moor_small", Value = (int)TerminalType.MoorSmall },
-        new() { Name = "moor_medium", Value = (int)TerminalType.MoorMedium },
-        new() { Name = "moor_large", Value = (int)TerminalType.MoorLarge },
-        new() { Name = "ring", Value = (int)TerminalType.Ring },
-        new() { Name = "pad", Value = (int)TerminalType.Ring },
-        new() { Name = "jump", Value = (int)TerminalType.Jump },
-        new() { Name = "airlock", Value = (int)TerminalType.Airlock },
+        new() { Name = "berth", Value = TerminalType.Berth },
+        new() { Name = "moor_small", Value = TerminalType.MoorSmall },
+        new() { Name = "moor_medium", Value = TerminalType.MoorMedium },
+        new() { Name = "moor_large", Value = TerminalType.MoorLarge },
+        new() { Name = "ring", Value = TerminalType.Ring },
+        new() { Name = "pad", Value = TerminalType.Ring },
+        new() { Name = "jump", Value = TerminalType.Jump },
+        new() { Name = "airlock", Value = TerminalType.Airlock },
     ];
 
     internal static readonly Archetype.NameValue<HardpointType>[] s_hardpointTypes =
@@ -3637,13 +3625,13 @@ public static class Archetype
 
     internal const float ShipSteeringTorque = 2000.0f;
 
-    internal static Dictionary<uint, ushort> s_largeToSmall = [];
+    internal static Dictionary<ArchetypeId, ushort> s_largeToSmall = [];
 
-    internal static List<uint> s_smallToLarge = [];
+    internal static List<ArchetypeId> s_smallToLarge = [];
 
-    internal class ArchetypeDatabase<T>
+    internal class ArchetypeDatabase<T> where T : class
     {
-        public T? Get(uint id, bool report = true)
+        public T? Get(ArchetypeId id, bool report = true)
         {
             if (!Map.TryGetValue(id, out T? archetype))
             {
@@ -3658,7 +3646,7 @@ public static class Archetype
 
         public T? Get(in IdString name)
         {
-            uint id = name.GetId();
+            ArchetypeId id = new ArchetypeId(name.GetId());
             if (!Map.TryGetValue(id, out T? archetype))
             {
                 GameLog.Error($"ArchetypeDatabase.Get({name.GetString()}) failed. ID={id}");
@@ -3667,15 +3655,20 @@ public static class Archetype
             return archetype;
         }
 
+        public T Require(in IdString name)
+        {
+            return Get(name) ?? throw new InvalidOperationException("The database has no archetype of the name.");
+        }
+
         public uint Count()
         {
             return (uint)Map.Count;
         }
 
-        public bool Add(T? archetype, in IdString name, string? kind)
+        public bool Add(T archetype, in IdString name, string? kind)
         {
-            uint id = name.Id;
-            if (id == 0)
+            ArchetypeId id = new ArchetypeId(name.Id);
+            if (id == ArchetypeId.None)
             {
                 GameLog.Error($"Loaded '{kind}' has no nickname .. not adding to database.");
                 return false;
@@ -3692,18 +3685,18 @@ public static class Archetype
             return true;
         }
 
-        public void Enumerate(Archetype.IArchetypeEnumerator? enumerator)
+        public void Enumerate(Archetype.IArchetypeEnumerator enumerator)
         {
-            foreach (T? archetype in Map.Values)
+            foreach (T archetype in Map.Values)
             {
-                if (!enumerator!.Enumerate((Archetype.Root?)(object?)archetype))
+                if (!enumerator.Enumerate((Archetype.Root)(object)archetype))
                 {
                     break;
                 }
             }
         }
 
-        public SortedDictionary<uint, T?> Map = [];
+        public SortedDictionary<ArchetypeId, T> Map = [];
     }
 
     internal static Archetype.ArchetypeDatabase<Archetype.Root> s_simples = new();
@@ -3779,7 +3772,7 @@ public static class Archetype
         }
         else if (redefine)
         {
-            Archetype.s_simples.Get(simple.Nickname)!.Redefine(simple);
+            Archetype.s_simples.Require(simple.Nickname).Redefine(simple);
         }
         else
         {
@@ -3841,7 +3834,7 @@ public static class Archetype
         return true;
     }
 
-    internal static void ReadCollisionGroup(IniFileReader ini, Archetype.EquippedObject? archetype, ushort id)
+    internal static void ReadCollisionGroup(IniFileReader ini, Archetype.EquippedObject archetype, ushort id)
     {
         Archetype.CollisionGroup group = new Archetype.CollisionGroup();
         group.Id = id;
@@ -3854,8 +3847,8 @@ public static class Archetype
             }
             else if (ini.IsValue("type"))
             {
-                uint type = 0;
-                group.Type = Archetype.FindName(Archetype.s_partTypes, ini.GetValueString(), ref type) ? type : 1;
+                CollisionGroupType type = CollisionGroupType.None;
+                group.Type = Archetype.FindName(Archetype.s_collisionGroupTypes, ini.GetValueString(), ref type) ? type : CollisionGroupType.Component;
             }
             else if (ini.IsValue("hit_pts"))
             {
@@ -3915,8 +3908,8 @@ public static class Archetype
             }
             else if (ini.IsValue("linked_equip"))
             {
-                uint type = 0;
-                group.LinkedEquipmentType = Archetype.FindName(Archetype.s_equipmentTypes, ini.GetValueString(0), ref type) ? type : 0;
+                EquipType type = EquipType.None;
+                group.LinkedEquipmentType = Archetype.FindName(Archetype.s_equipmentTypes, ini.GetValueString(0), ref type) ? type : EquipType.None;
                 group.LinkedEquipmentDamage = ini.GetValueFloat(1);
             }
         }
@@ -3932,7 +3925,7 @@ public static class Archetype
             group.GroupDamageObjects.Clear();
         }
 
-        Archetype.CollisionGroup? link = archetype!.CollisionGroups;
+        Archetype.CollisionGroup? link = archetype.CollisionGroups;
         if (link == null)
         {
             archetype.CollisionGroups = group;
@@ -4060,7 +4053,7 @@ public static class Archetype
     {
         public string? Header;
         public Archetype.ClassType Type;
-        public global::System.Func<Archetype.IClientObject?, Archetype.Equipment?>? Create;
+        public required global::System.Func<Archetype.IClientObject?, Archetype.Equipment> Create;
     }
 
     internal static readonly Archetype.EquipmentSection[] s_equipmentSections =
@@ -4100,10 +4093,10 @@ public static class Archetype
             return type;
         }
         GameLog.Warning($"unknown OBJECT_TYPE = '{name}'");
-        return 0;
+        return ObjectType.None;
     }
 
-    public static int LoadSimples(string? fileName, bool redefine, Archetype.IClientObjectFactory? factory)
+    public static int LoadSimples(string fileName, bool redefine, Archetype.IClientObjectFactory? factory)
     {
         uint count = s_simples.Count();
 
@@ -4125,14 +4118,14 @@ public static class Archetype
         return (int)(s_simples.Count() - count);
     }
 
-    public static Archetype.Root? GetSimple(uint id)
+    public static Archetype.Root? GetSimple(ArchetypeId id)
     {
         return s_simples.Get(id);
     }
 
-    public static uint GetSimpleId(in IdString nickname)
+    public static ArchetypeId GetSimpleId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
     public static Archetype.Root? GetSimpleByName(in IdString nickname)
@@ -4140,12 +4133,12 @@ public static class Archetype
         return s_simples.Get(nickname);
     }
 
-    public static void EnumerateSimples(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateSimples(Archetype.IArchetypeEnumerator enumerator)
     {
         s_simples.Enumerate(enumerator);
     }
 
-    public static int LoadShips(string? fileName, bool redefine, Archetype.IClientObjectFactory? factory)
+    public static int LoadShips(string fileName, bool redefine, Archetype.IClientObjectFactory? factory)
     {
         int count = s_ships.Map.Count;
 
@@ -4173,7 +4166,7 @@ public static class Archetype
                         if (ini.IsValue("inherit"))
                         {
                             IdString id = ini.GetValueString();
-                            Archetype.Ship? @base = GetShip(id.Id);
+                            Archetype.Ship? @base = GetShip(new ArchetypeId(id.Id));
                             if (@base != null)
                             {
                                 IdString nickname = ship.Nickname;
@@ -4214,7 +4207,7 @@ public static class Archetype
                         }
                         else if (redefine)
                         {
-                            s_ships.Get(ship.Nickname)!.Redefine(ship);
+                            s_ships.Require(ship.Nickname).Redefine(ship);
                         }
                         else
                         {
@@ -4259,9 +4252,14 @@ public static class Archetype
         return s_ships.Map.Count - count;
     }
 
-    public static Archetype.Ship? GetShip(uint id)
+    public static Archetype.Ship? GetShip(ArchetypeId id)
     {
         return s_ships.Get(id);
+    }
+
+    public static Archetype.Ship RequireShip(ArchetypeId id)
+    {
+        return GetShip(id) ?? throw new global::System.InvalidOperationException("There is no such ship archetype.");
     }
 
     public static Archetype.Ship? GetShipByName(in IdString nickname)
@@ -4269,17 +4267,17 @@ public static class Archetype
         return s_ships.Get(nickname);
     }
 
-    public static uint GetShipId(in IdString nickname)
+    public static ArchetypeId GetShipId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
-    public static void EnumerateShips(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateShips(Archetype.IArchetypeEnumerator enumerator)
     {
         s_ships.Enumerate(enumerator);
     }
 
-    public static int LoadSolar(string? fileName, bool redefine, Archetype.IClientObjectFactory? factory)
+    public static int LoadSolar(string fileName, bool redefine, Archetype.IClientObjectFactory? factory)
     {
         int count = s_solars.Map.Count;
 
@@ -4344,7 +4342,7 @@ public static class Archetype
                     {
                         if (solar.Nickname.Id != 0)
                         {
-                            s_solars.Get(solar.Nickname)!.Redefine(solar);
+                            s_solars.Require(solar.Nickname).Redefine(solar);
                         }
                         solar.Delete();
                         solar = null;
@@ -4385,9 +4383,14 @@ public static class Archetype
         return s_solars.Map.Count - count;
     }
 
-    public static Archetype.Solar? GetSolar(uint id)
+    public static Archetype.Solar? GetSolar(ArchetypeId id)
     {
         return s_solars.Get(id);
+    }
+
+    public static Archetype.Solar RequireSolar(ArchetypeId id)
+    {
+        return GetSolar(id) ?? throw new InvalidOperationException("There is no such solar archetype.");
     }
 
     public static Archetype.Solar? GetSolarByName(in IdString nickname)
@@ -4395,17 +4398,17 @@ public static class Archetype
         return s_solars.Get(nickname);
     }
 
-    public static uint GetSolarId(in IdString nickname)
+    public static ArchetypeId GetSolarId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
-    public static void EnumerateSolars(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateSolars(Archetype.IArchetypeEnumerator enumerator)
     {
         s_solars.Enumerate(enumerator);
     }
 
-    public static int LoadEquipment(string? fileName, bool redefine, Archetype.IClientObjectFactory? factory)
+    public static int LoadEquipment(string fileName, bool redefine, Archetype.IClientObjectFactory? factory)
     {
         int count = s_equipment.Map.Count + s_motors.Map.Count;
 
@@ -4429,7 +4432,7 @@ public static class Archetype
                     {
                         if (motor.Nickname.Id != 0)
                         {
-                            s_motors.Get(motor.Nickname)!.Redefine(motor);
+                            s_motors.Require(motor.Nickname).Redefine(motor);
                         }
                     }
                     continue;
@@ -4466,7 +4469,7 @@ public static class Archetype
                     factory.Create(section.Type, ref clientObject);
                 }
 
-                Archetype.Equipment equipment = section.Create!(clientObject)!;
+                Archetype.Equipment equipment = section.Create(clientObject);
                 while (ini.ReadValue())
                 {
                     equipment.Read(ini);
@@ -4480,7 +4483,7 @@ public static class Archetype
                 {
                     if (redefine && equipment.Nickname.Id != 0)
                     {
-                        s_equipment.Get(equipment.Nickname)!.Redefine(equipment);
+                        s_equipment.Require(equipment.Nickname).Redefine(equipment);
                     }
                     equipment.Delete();
                     current = null;
@@ -4492,9 +4495,14 @@ public static class Archetype
         return s_equipment.Map.Count + s_motors.Map.Count - count;
     }
 
-    public static Archetype.Equipment? GetEquipment(uint id)
+    public static Archetype.Equipment? GetEquipment(ArchetypeId id)
     {
         return s_equipment.Get(id);
+    }
+
+    public static Archetype.Equipment RequireEquipment(ArchetypeId id)
+    {
+        return GetEquipment(id) ?? throw new global::System.InvalidOperationException("There is no such equipment archetype.");
     }
 
     public static Archetype.Equipment? GetEquipmentByName(in IdString nickname)
@@ -4502,22 +4510,22 @@ public static class Archetype
         return s_equipment.Get(nickname);
     }
 
-    public static uint GetEquipmentId(in IdString nickname)
+    public static ArchetypeId GetEquipmentId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
-    public static void EnumerateEquipment(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateEquipment(Archetype.IArchetypeEnumerator enumerator)
     {
         s_equipment.Enumerate(enumerator);
     }
 
-    public static Archetype.MotorData? GetMotor(uint id)
+    public static Archetype.MotorData? GetMotor(ArchetypeId id)
     {
         return s_motors.Get(id);
     }
 
-    public static int LoadAsteroids(string? fileName, Archetype.IClientObjectFactory? factory)
+    public static int LoadAsteroids(string fileName, Archetype.IClientObjectFactory? factory)
     {
         int asteroidCount = s_asteroids.Map.Count;
         int dynamicCount = s_dynamicAsteroids.Map.Count;
@@ -4541,7 +4549,7 @@ public static class Archetype
                         if (ini.IsValue("inherit"))
                         {
                             IdString id = ini.GetValueString();
-                            Archetype.Asteroid? @base = GetAsteroid(id.Id);
+                            Archetype.Asteroid? @base = GetAsteroid(new ArchetypeId(id.Id));
                             if (@base != null)
                             {
                                 IdString nickname = asteroid.Nickname;
@@ -4598,7 +4606,7 @@ public static class Archetype
         return s_asteroids.Map.Count - asteroidCount + s_dynamicAsteroids.Map.Count - dynamicCount;
     }
 
-    public static Archetype.Asteroid? GetAsteroid(uint id)
+    public static Archetype.Asteroid? GetAsteroid(ArchetypeId id)
     {
         return s_asteroids.Get(id);
     }
@@ -4608,27 +4616,27 @@ public static class Archetype
         return s_asteroids.Get(nickname);
     }
 
-    public static uint GetAsteroidId(in IdString nickname)
+    public static ArchetypeId GetAsteroidId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
-    public static Archetype.DynamicAsteroid? GetDynamicAsteroid(uint id)
+    public static Archetype.DynamicAsteroid? GetDynamicAsteroid(ArchetypeId id)
     {
         return s_dynamicAsteroids.Get(id);
     }
 
-    public static uint GetDynamicAsteroidId(in IdString nickname)
+    public static ArchetypeId GetDynamicAsteroidId(in IdString nickname)
     {
-        return nickname.Id;
+        return new ArchetypeId(nickname.Id);
     }
 
-    public static void EnumerateAsteroids(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateAsteroids(Archetype.IArchetypeEnumerator enumerator)
     {
         s_asteroids.Enumerate(enumerator);
     }
 
-    public static void EnumerateDynamicAsteroids(Archetype.IArchetypeEnumerator? enumerator)
+    public static void EnumerateDynamicAsteroids(Archetype.IArchetypeEnumerator enumerator)
     {
         s_dynamicAsteroids.Enumerate(enumerator);
     }

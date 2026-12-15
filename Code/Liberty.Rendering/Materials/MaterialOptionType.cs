@@ -2,21 +2,21 @@ namespace Liberty.Rendering.Materials;
 
 public enum MaterialOptionType : uint
 {
-    UInt32 = 1,
+    UInt32,
 
-    Float = 2,
+    Float,
 
-    Float3 = 3,
+    Float3,
 
-    Float4 = 4,
+    Float4,
 
-    String = 5,
+    String,
 
-    TextureName = 7,
+    TextureName,
 
-    WrapMode = 8,
+    WrapMode,
 
-    AddressMode = 9,
+    AddressMode,
 
-    UInt32Ex = 10,
+    UInt32Ex,
 }

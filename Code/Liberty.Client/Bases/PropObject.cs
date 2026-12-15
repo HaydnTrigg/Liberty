@@ -28,8 +28,8 @@ public class PropObject : SupportObject
     }
 
     public int Instance = -1;
-    public int Category;
-    public string Name = "";
+    public PetalCategory Category;
+    public string? Name = "";
     public bool Connected = false;
     public bool RoomSet = false;
     public ModelAnimations Animations = new();
@@ -53,26 +53,18 @@ public class PropObject : SupportObject
     public const string DynamicTerrain1 = "$terrain_dyna_01";
     public const string DynamicTerrain2 = "$terrain_dyna_02";
 
-    internal static bool IsCategoryDrawn(int category)
+    internal static bool IsCategoryDrawn(PetalCategory category)
     {
         switch (category)
         {
-            case CategoryRoom:
+            case PetalCategory.Room:
                 return ClientConfig.GetOption(ConfigOption.Background) >= 1;
-            case CategoryShip:
+            case PetalCategory.Ship:
                 return ClientConfig.IsOptionOn(ConfigOption.Objects) && ClientConfig.IsOptionOn(ConfigOption.Ships);
             default:
                 return ClientConfig.IsOptionOn(ConfigOption.Objects);
         }
     }
-
-    public const int CategoryRoom = 0;
-    public const int CategoryShip = 1;
-    public const int CategorySolar = 2;
-    public const int CategoryAsteroid = 3;
-    public const int CategoryEquipment = 4;
-    public const int CategoryEquipmentCart = 5;
-    public const int CategoryProp = 6;
 
     public PropObject(RoomObject? room, PropDescription description) : base(room)
     {
@@ -107,7 +99,7 @@ public class PropObject : SupportObject
             return;
         }
 
-        ArchetypeClient.Root? root = (ArchetypeClient.Root?)archetype.ClientObject;
+        ArchetypeClient.Root root = archetype.RequireClientObject<ArchetypeClient.Root>();
         int engineArchetype = -1;
         Envmap = root.EnvmapMaterial.Value.Length != 0;
         Instance = ModelLoader.LoadInstance(archetype.ArchetypeFile, Animations, root.MaterialLibraries, Materials, ref engineArchetype);
@@ -130,14 +122,14 @@ public class PropObject : SupportObject
         Instance = ModelLoader.LoadInstance(record.Name, Animations, materialLibraries, Materials);
     }
 
-    public uint GetArchetypeId(string? name)
+    public ArchetypeId GetArchetypeId(string name)
     {
-        if (!name!.StartsWith('$'))
+        if (!name.StartsWith('$'))
         {
-            return NicknameId.Create(name);
+            return ArchetypeId.FromNickname(name);
         }
 
-        Universe.Base? @base = Universe.GetBase(OwnerRoom.Base);
+        Universe.Base @base = RequiredOwnerRoom.UniverseBase;
         if (string.Equals(name, SmallShip1, StringComparison.OrdinalIgnoreCase))
         {
             return @base.GetSmallShip1();
@@ -200,36 +192,36 @@ public class PropObject : SupportObject
         }
 
         GameLog.Error($"Invalid indirection template name {name} in prop");
-        return 0;
+        return ArchetypeId.None;
     }
 
     public void Init(PropDescription description)
     {
         Name = description.Name;
         Category = description.Category;
-        string archetype = description.Archetype;
+        string? archetype = description.Archetype;
         switch (description.Category)
         {
-            case CategoryRoom:
-            case CategoryEquipmentCart:
-            case CategoryProp:
-                LoadPetal(PetalDatabase.Get().FindRecord(description.Category, GetArchetypeId(archetype)), archetype);
+            case PetalCategory.Room:
+            case PetalCategory.EquipmentCart:
+            case PetalCategory.Prop:
+                LoadPetal(PetalDatabase.Get().FindRecord(description.Category, GetArchetypeId(description.RequiredArchetype).Value), archetype);
                 break;
-            case CategoryShip:
-                LoadModel(Archetype.GetShip(GetArchetypeId(archetype)), archetype);
+            case PetalCategory.Ship:
+                LoadModel(Archetype.GetShip(GetArchetypeId(description.RequiredArchetype)), archetype);
                 break;
-            case CategorySolar:
-                LoadModel(Archetype.GetSolar(GetArchetypeId(archetype)), archetype);
+            case PetalCategory.Solar:
+                LoadModel(Archetype.GetSolar(GetArchetypeId(description.RequiredArchetype)), archetype);
                 break;
-            case CategoryAsteroid:
-                LoadModel(Archetype.GetAsteroid(GetArchetypeId(archetype)), archetype);
+            case PetalCategory.Asteroid:
+                LoadModel(Archetype.GetAsteroid(GetArchetypeId(description.RequiredArchetype)), archetype);
                 break;
-            case CategoryEquipment:
-                LoadModel(Archetype.GetEquipment(GetArchetypeId(archetype)), archetype);
+            case PetalCategory.Equipment:
+                LoadModel(Archetype.GetEquipment(GetArchetypeId(description.RequiredArchetype)), archetype);
                 break;
         }
 
-        if (description.Category == CategoryShip && description.Loadout.Length != 0 && RtcSlider.IsEnabled("ship_loadouts"))
+        if (description.Category == PetalCategory.Ship && description.Loadout.Length != 0 && RtcSlider.IsEnabled("ship_loadouts"))
         {
             LoadLoadout(description.Loadout);
         }
@@ -237,7 +229,7 @@ public class PropObject : SupportObject
         if (Instance != -1)
         {
             EngineHost.Engine.SetTransform(Instance, description.Csys.GetTransform());
-            EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.UpdateInstance(Instance, 0.0f);
         }
     }
 
@@ -258,10 +250,9 @@ public class PropObject : SupportObject
         }
     }
 
-    public void LoadEquipment(EquipmentItem item, HardpointSummary? hardpoints)
+    public void LoadEquipment(EquipmentItem item, HardpointSummary hardpoints)
     {
-        Archetype.Equipment? equipment = Archetype.GetEquipment(item.GetArchetypeId());
-        ArchetypeClient.Root? root = (ArchetypeClient.Root?)equipment.ClientObject;
+        Archetype.Equipment equipment = Archetype.RequireEquipment(item.GetArchetypeId());
         if (equipment.GetClassType() == Archetype.ClassType.Light)
         {
             if (((Archetype.Light)equipment).AlwaysOn)
@@ -269,12 +260,13 @@ public class PropObject : SupportObject
                 int hardpoint = hardpoints.FindName(item.GetHardpoint());
                 if (hardpoint != -1)
                 {
-                    Lights.Add((ArchetypeClient.Light?)root, hardpoint);
+                    Lights.Add(equipment.RequireClientObject<ArchetypeClient.Light>(), hardpoint);
                 }
             }
         }
         else if (equipment.IsAttached())
         {
+            ArchetypeClient.Root root = equipment.RequireClientObject<ArchetypeClient.Root>();
             int part = ModelLoader.LoadInstance(equipment.ArchetypeFile, null, root.MaterialLibraries, Materials);
             Parts.Add(part);
             int engineArchetype = EngineHost.Engine.GetInstanceArchetype(part);
@@ -301,24 +293,24 @@ public class PropObject : SupportObject
             Lights.Update(Hardpoints, (float)deltaTime);
         }
         EngineHost.Animation.UpdateInstance(Instance, (float)deltaTime);
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.UpdateComponents, (float)deltaTime);
+        EngineHost.Engine.UpdateInstance(Instance, (float)deltaTime, updateComponents: true);
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (!IsCategoryDrawn(Category) || Connected)
         {
             return;
         }
 
-        if (Category == CategoryEquipmentCart)
+        if (Category == PetalCategory.EquipmentCart)
         {
-            OwnerRoom.DrawShadow(GetInstance(), 0.0f, false);
+            RequiredOwnerRoom.DrawShadow(GetInstance(), 0.0f, false);
         }
-        OwnerRoom.DrawObject(this);
+        RequiredOwnerRoom.DrawObject(this);
     }
 
-    public override void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (!IsCategoryDrawn(Category))
         {

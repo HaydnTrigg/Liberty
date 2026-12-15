@@ -157,7 +157,7 @@ public sealed class UtfFileSystem : FileSystem
                 }
                 return true;
             }
-            Child child = _state.Children[(int)handle]!;
+            Child child = _state.RequireChild(handle);
             uint count = (uint)Math.Min(buffer.Length, Math.Max(child.Entry.Size - (long)child.Position, 0));
             int result = source.ReadAt(Archive.DataOffset(child.Entry) + child.Position, buffer[..(int)count]);
             if (result < 0)
@@ -187,7 +187,7 @@ public sealed class UtfFileSystem : FileSystem
         }
         lock (_state.Source.Sync)
         {
-            Child child = _state.Children[(int)handle]!;
+            Child child = _state.RequireChild(handle);
             uint size = child.Entry.Size;
             uint position = method switch
             {
@@ -210,7 +210,7 @@ public sealed class UtfFileSystem : FileSystem
         }
         lock (_state.Source.Sync)
         {
-            return _state.Children[(int)handle]!.Entry.Size;
+            return _state.RequireChild(handle).Entry.Size;
         }
     }
 
@@ -313,7 +313,7 @@ public sealed class UtfFileSystem : FileSystem
         UtfEntry entry;
         lock (source.Sync)
         {
-            entry = _state.Children[(int)handle]!.Entry;
+            entry = _state.RequireChild(handle).Entry;
         }
         count = count == 0 ? entry.Size : Math.Min(count, entry.Size);
         return source.Parent.MapView(source.Handle, offset + (uint)Archive.DataOffset(entry), count);
@@ -422,6 +422,9 @@ public sealed class UtfFileSystem : FileSystem
         private List<Find?> Finds { get; } = [];
 
         public bool IsOpen(nint handle) => handle >= 0 && handle < Children.Count && Children[(int)handle] != null;
+
+        public Child RequireChild(nint handle) =>
+            Children[(int)handle] ?? throw new InvalidOperationException("The handle is not open.");
 
         public nint OpenChild(UtfEntry entry)
         {

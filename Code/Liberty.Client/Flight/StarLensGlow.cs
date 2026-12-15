@@ -56,20 +56,20 @@ public class StarLensGlow
 
     internal static PhysicsSystem.RayHit[] s_rayHits = Arrays.New<PhysicsSystem.RayHit>(6);
 
-    internal static bool IsBlocked(StarEffects.Star? star, in Vector start, in Vector end, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    internal static bool IsBlocked(StarEffects.Star star, in Vector start, in Vector end, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         Solar? solar = Solar.Cast((ClientGameObject?)star.SolarObject);
         GameObject? player = null;
         if (Space.IsInside())
         {
-            player = GameObject.Cast(Space.GetPlayer());
+            player = Space.GetPlayer()?.GetCommonObject();
         }
 
         int count = PhysicsSystem.FindRayCollisions(CurrentSystem.GetId(), start, end, s_rayHits);
         float limit = star.ScreenRadius * 0.65f;
         for (int hitIndex = 0; hitIndex < count; hitIndex++)
         {
-            GameObject? @object = s_rayHits[hitIndex].Object;
+            GameObject @object = s_rayHits[hitIndex].RequiredObject;
             if (@object.IsShieldPart(s_rayHits[hitIndex].Part))
             {
                 continue;
@@ -92,7 +92,7 @@ public class StarLensGlow
         return false;
     }
 
-    internal static float HiddenAt(StarEffects.Star? star, global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector from, float distance, in Vector point)
+    internal static float HiddenAt(StarEffects.Star star, global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector from, float distance, in Vector point)
     {
         Vector direction = default;
         camera.ScreenToPoint(ref direction, point.X, point.Y);
@@ -171,9 +171,9 @@ public class StarLensGlow
         DetailFlareSizes[4] = 60;
     }
 
-    public int Load(string? file, string? nickname)
+    public SectionLoadResult Load(string file, string? nickname)
     {
-        int result = StarEffects.ReadSection(file, "lens_glow", nickname, (IniFileReader ini) =>
+        SectionLoadResult result = StarEffects.ReadSection(file, "lens_glow", nickname, (IniFileReader ini) =>
         {
             if (ini.IsValue("shape"))
             {
@@ -244,7 +244,7 @@ public class StarLensGlow
         }
     }
 
-    public void UpdateVisibility(global::Liberty.Engine.Cameras.IRenderCamera? camera, StarEffects.Star? star, float seconds)
+    public void UpdateVisibility(global::Liberty.Engine.Cameras.IRenderCamera camera, StarEffects.Star star, float seconds)
     {
         float rise = seconds / FadeInSeconds;
         float fall = seconds / FadeOutSeconds;
@@ -418,7 +418,7 @@ public class StarLensGlow
         }
     }
 
-    public void Draw(StarEffects.Star? star, float alpha)
+    public void Draw(StarEffects.Star star, float alpha)
     {
         if (Shape == null)
         {
@@ -432,15 +432,15 @@ public class StarLensGlow
 
         if (TextureAlpha)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendSourceAlpha, global::Liberty.Graphics.D3D8Values.BlendOne);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
         }
         else
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendOne, global::Liberty.Graphics.D3D8Values.BlendOne);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
         }
         if (s_drawWithoutBlending)
         {
-            OpenGl.Disable(OpenGl.Blend);
+            OpenGl.Disable(GlCapability.Blend);
         }
 
         Vector point = star.ScreenPoint;
@@ -448,7 +448,7 @@ public class StarLensGlow
         OpenGl.BindTexture(Shape.GetPipelineHandle(0));
         if (Detail < 3)
         {
-            OpenGl.Begin(OpenGl.TriangleFan);
+            OpenGl.Begin(PrimitiveMode.TriangleFan);
             Ring[0].Draw(point, size, InnerColor, alpha);
             for (int keyIndex = 1; keyIndex < s_ringEntries; keyIndex++)
             {
@@ -459,7 +459,7 @@ public class StarLensGlow
         }
         else
         {
-            OpenGl.Begin(OpenGl.Triangles);
+            OpenGl.Begin(PrimitiveMode.Triangles);
             for (int segmentIndex = s_firstSegment; segmentIndex < s_segments; segmentIndex++)
             {
                 int next = segmentIndex + 1;
@@ -501,7 +501,7 @@ public class StarLensGlow
             if (s_drawCore)
             {
                 OpenGl.BindTexture(Shape.GetPipelineHandle(0));
-                OpenGl.Begin(OpenGl.TriangleFan);
+                OpenGl.Begin(PrimitiveMode.TriangleFan);
                 Ring[0].Draw(point, size, InnerColor, alpha);
                 for (int keyIndex = 0; keyIndex < s_coreEntries; keyIndex++)
                 {
@@ -513,7 +513,7 @@ public class StarLensGlow
         }
         if (s_drawWithoutBlending)
         {
-            OpenGl.Enable(OpenGl.Blend);
+            OpenGl.Enable(GlCapability.Blend);
         }
     }
 

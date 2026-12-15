@@ -1,3 +1,4 @@
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.Space;
@@ -7,9 +8,9 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public abstract class RouteBehavior : MetaBehavior
 {
-    public RouteBehavior(MetaBehaviorParameters? parameters) : base(parameters)
+    public RouteBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
-        parameters!.GetRoute(ref Home, ref Destination, ref HomeBase, ref DestinationBase);
+        parameters.GetRoute(ref Home, ref Destination, ref HomeBase, ref DestinationBase);
     }
 
     public override void Reset()
@@ -29,8 +30,8 @@ public abstract class RouteBehavior : MetaBehavior
         DestinationBase = other.DestinationBase;
     }
 
-    public uint Home;
-    public uint Destination;
+    public ObjectId Home;
+    public ObjectId Destination;
     public BaseInfo? HomeBase;
     public BaseInfo? DestinationBase;
 
@@ -40,7 +41,7 @@ public abstract class RouteBehavior : MetaBehavior
         (HomeBase, DestinationBase) = (DestinationBase, HomeBase);
     }
 
-    public override void GetRoute(ref uint home, ref uint destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
+    public override void GetRoute(ref ObjectId home, ref ObjectId destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
     {
         home = this.Home;
         destination = this.Destination;
@@ -50,34 +51,34 @@ public abstract class RouteBehavior : MetaBehavior
 
     public virtual void Dock()
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.Dock, out NpcDockDirective directive, 1);
-        directive.SetTarget(Destination, ObjectIds.All);
-        Owner.CancelDirectives();
-        Owner.AddDirective(directive);
-        Owner.RestartDirectives();
+        NpcDirective.CreateWithPriority(NpcDirectiveType.Dock, out NpcDockDirective directive, ShipAi.DirectivePriority.MayFight);
+        directive.SetTarget(Destination, ObjectId.None);
+        RequiredOwner.CancelDirectives();
+        RequiredOwner.AddDirective(directive);
+        RequiredOwner.RestartDirectives();
     }
 
     public virtual void Launch()
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.Launch, out NpcLaunchDirective directive, 1);
-        Owner.CancelDirectives();
-        Owner.AddDirective(directive);
-        Owner.RestartDirectives();
+        NpcDirective.CreateWithPriority(NpcDirectiveType.Launch, out NpcLaunchDirective directive, ShipAi.DirectivePriority.MayFight);
+        RequiredOwner.CancelDirectives();
+        RequiredOwner.AddDirective(directive);
+        RequiredOwner.RestartDirectives();
     }
 
     public virtual void Wait()
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective directive, 1);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective directive, ShipAi.DirectivePriority.MayFight);
         uint seconds = (uint)GameRandom.Next(20, 31);
         directive.SetDelay((float)seconds);
-        Owner.CancelDirectives();
-        Owner.AddDirective(directive);
-        Owner.RestartDirectives();
+        RequiredOwner.CancelDirectives();
+        RequiredOwner.AddDirective(directive);
+        RequiredOwner.RestartDirectives();
     }
 
-    public override bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public override bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
-        if (Home == 0 || Destination == 0)
+        if (Home == ObjectId.None || Destination == ObjectId.None)
         {
             return false;
         }
@@ -85,22 +86,22 @@ public abstract class RouteBehavior : MetaBehavior
         Vector homePosition = default;
         Matrix3 orientation = default;
         SpaceObjects.GetLocation(Home, ref homePosition, ref orientation);
-        float homeDistance = (Owner.GetPosition() - homePosition).MagnitudeSquared();
+        float homeDistance = (RequiredOwner.GetPosition() - homePosition).MagnitudeSquared();
 
         Vector destinationPosition = default;
         SpaceObjects.GetLocation(Destination, ref destinationPosition, ref orientation);
-        float destinationDistance = (Owner.GetPosition() - destinationPosition).MagnitudeSquared();
+        float destinationDistance = (RequiredOwner.GetPosition() - destinationPosition).MagnitudeSquared();
 
         DirectiveList directives = new();
         const float Range = 2500.0f;
         if (homeDistance < destinationDistance)
         {
-            RoutePlanning.PlanRoute(Owner.GetSystem(), Owner.GetPosition(), homePosition, directives, Range);
+            RoutePlanning.PlanRoute(RequiredOwner.RequiredSystem, RequiredOwner.GetPosition(), homePosition, directives, Range);
             ReverseRoute();
         }
         else
         {
-            RoutePlanning.PlanRoute(Owner.GetSystem(), Owner.GetPosition(), destinationPosition, directives, Range);
+            RoutePlanning.PlanRoute(RequiredOwner.RequiredSystem, RequiredOwner.GetPosition(), destinationPosition, directives, Range);
         }
 
         if (directives.Count == 0)
@@ -108,16 +109,16 @@ public abstract class RouteBehavior : MetaBehavior
             return false;
         }
 
-        NpcDirective? first = directives[0];
+        NpcDirective first = directives[0];
         switch (first.GetDirectiveType())
         {
             case NpcDirectiveType.Dock when first is NpcDockDirective dock:
-                kind = 2;
+                kind = FleeDestinationType.Dock;
                 objectId = dock.Operation.Target;
                 return true;
 
             case NpcDirectiveType.GotoPosition:
-                kind = 3;
+                kind = FleeDestinationType.Position;
                 position = ((NpcGotoDirective)first).Operation.Position;
                 radius = 2000.0f;
                 return true;

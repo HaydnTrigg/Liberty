@@ -4,6 +4,6 @@ public class ClientSetManeuverPacket : ValueTripletPacket
 {
     public ClientSetManeuverPacket()
     {
-        SetType(ClientPacketType.SetManeuver);
+        SetType(PacketType.SetManeuver);
     }
 }

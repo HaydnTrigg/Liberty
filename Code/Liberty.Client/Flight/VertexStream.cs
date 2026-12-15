@@ -35,7 +35,7 @@ public class VertexStream
     public int Offset;
     public uint Stride;
 
-    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream textureCoordinates, global::Liberty.Graphics.VertexAcquire acquired, global::Liberty.Graphics.VertexFormat format)
+    internal static void SetStreams(VertexStream positions, VertexStream colors, VertexStream textureCoordinates, global::Liberty.Graphics.VertexAcquire acquired, global::Liberty.Platform.VertexFormat format)
     {
         uint stride = VertexFormatSize.Of(format);
         positions.Acquired = acquired;

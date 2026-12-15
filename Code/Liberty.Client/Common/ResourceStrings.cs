@@ -4,13 +4,13 @@ namespace Liberty.Client.Common;
 
 public static class ResourceStrings
 {
-    public static void Append(char[] chars, ref int position, int end, uint id)
+    public static void Append(char[] chars, ref int position, int end, StringId id)
     {
         string text = "";
         int length = Load(id, ref text, end - position);
         if (length == 0)
         {
-            GameLog.Warning($"Failed to load ids: {id}");
+            GameLog.Warning($"Failed to load ids: {id:d}");
         }
 
         if (end - position >= 1)
@@ -29,18 +29,18 @@ public static class ResourceStrings
         }
     }
 
-    public static void LoadCopy(ref string? copy, uint id)
+    public static void LoadCopy(ref string? copy, StringId id)
     {
         string buffer = "";
         if (Load(id, ref buffer, 1024) == 0)
         {
-            GameLog.Error($"Failed to find string resource {id}");
+            GameLog.Error($"Failed to find string resource {id:d}");
         }
 
         HeapStrings.CopyWide(ref copy, buffer);
     }
 
-    public static int Load(uint id, ref string buffer, int count)
+    public static int Load(StringId id, ref string buffer, int count)
     {
         if (count < 1)
         {
@@ -59,39 +59,75 @@ public static class ResourceStrings
                 {
                     copyLength = (uint)(count - 1);
                 }
-                uint available = text != null && text.Length > 0 ? (uint)(text.Length - 1) : 0;
+                uint available = text.Length > 0 ? (uint)(text.Length - 1) : 0;
                 if (copyLength > available)
                 {
                     copyLength = available;
                 }
-                buffer = copyLength == 0 ? "" : text!.Substring(1, (int)copyLength);
+                buffer = copyLength == 0 ? "" : text.Substring(1, (int)copyLength);
                 return (int)copyLength;
             }
         }
         return length;
     }
 
-    public const uint IdsClose = 0x409;
+    public const StringId IdsLoadGame = (StringId)1269;
 
-    public const uint IdsOk = 0x411;
+    public const StringId IdsVersionFormat = (StringId)1271;
 
-    public const uint IdsWaypoint = 0x442;
+    public const StringId IdsCharacterDestroyFailed = (StringId)1851;
 
-    public const uint IdsCreditsPrefix = 0x476;
+    public const StringId IdsCharacterListFailed = (StringId)1852;
 
-    public const uint IdsYes = 0x4DC;
+    public const StringId IdsServerDescription = (StringId)1860;
 
-    public const uint IdsNo = 0x4DD;
+    public const StringId IdsNoNewAccounts = (StringId)1871;
 
-    public const uint IdsReturnToGame = 0x58B;
+    public const StringId IdsPasswordRequired = (StringId)1872;
 
-    public const uint IdsYouAreDead = 0x723;
+    public const StringId IdsBackToMainMenuTip = (StringId)2758;
 
-    public const uint IdsQuitToMainMenu = 0x75B;
+    public const StringId IdsServerDescriptionTip = (StringId)2760;
 
-    public const uint IdsCancel = 0x2148;
+    public const StringId IdsOtherInformation = (StringId)0x6007C;
 
-    internal static int LoadTableEntry(uint id, ref string buffer, int count)
+    public const StringId IdsClose = (StringId)0x409;
+
+    public const StringId IdsOk = (StringId)0x411;
+
+    public const StringId IdsWaypoint = (StringId)0x442;
+
+    public const StringId IdsCreditsPrefix = (StringId)0x476;
+
+    public const StringId IdsCloseButton = (StringId)0x3A1;
+
+    public const StringId IdsAcceptButton = (StringId)0x4AD;
+
+    public const StringId IdsYes = (StringId)0x4DC;
+
+    public const StringId IdsNo = (StringId)0x4DD;
+
+    public const StringId IdsShipLabel = (StringId)0x591;
+
+    public const StringId IdsLocationLabel = (StringId)0x593;
+
+    public const StringId IdsCreditsLabel = (StringId)0x594;
+
+    public const StringId IdsLevelLabel = (StringId)0x5EC;
+
+    public const StringId IdsYesAnswer = (StringId)0x727;
+
+    public const StringId IdsNoAnswer = (StringId)0x728;
+
+    public const StringId IdsReturnToGame = (StringId)0x58B;
+
+    public const StringId IdsYouAreDead = (StringId)0x723;
+
+    public const StringId IdsQuitToMainMenu = (StringId)0x75B;
+
+    public const StringId IdsCancel = (StringId)0x2148;
+
+    internal static int LoadTableEntry(StringId id, ref string buffer, int count)
     {
         string? text = null;
         uint length = 0;
@@ -106,7 +142,7 @@ public static class ResourceStrings
         {
             copyLength = length;
         }
-        buffer = text!.Substring(0, (int)copyLength);
+        buffer = text.Substring(0, (int)copyLength);
         return (int)copyLength;
     }
 }

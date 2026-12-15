@@ -52,7 +52,7 @@ public class EditControl : TextControl
                 {
                     HideCursor();
                     CursorTime = 0.0f;
-                    TellParent(Block!.Text.Value);
+                    TellParent(Block.Text.Value);
                 }
                 return true;
             }
@@ -71,10 +71,10 @@ public class EditControl : TextControl
             int length = (int)text.Length();
             if (length > 0)
             {
-                text.Value = text.Value!.Substring(0, length - 1);
+                text.Value = text.RequiredText.Substring(0, length - 1);
                 SetText(text.Value);
             }
-            TellParent(length - 1 > 0 ? Block!.Text.Value : null);
+            TellParent(length - 1 > 0 ? Block.Text.Value : null);
             return true;
         }
 
@@ -107,7 +107,7 @@ public class EditControl : TextControl
         if (MaxLength > 0)
         {
             WString text = new(GetText());
-            if (text.Value!.Length + 1 > MaxLength)
+            if (text.RequiredText.Length + 1 > MaxLength)
             {
                 return true;
             }
@@ -118,7 +118,7 @@ public class EditControl : TextControl
             HideCursor();
             CursorTime = 0.0f;
             AppendCharacter(character);
-            TellParent(Block!.Text.Value);
+            TellParent(Block.Text.Value);
         }
         return true;
     }
@@ -135,7 +135,7 @@ public class EditControl : TextControl
         uint length = text.Length();
         if (length > 0)
         {
-            text.Value = text.Value!.Substring(0, (int)length - 1);
+            text.Value = text.RequiredText.Substring(0, (int)length - 1);
             SetText(text.Value);
         }
         CursorShown = false;

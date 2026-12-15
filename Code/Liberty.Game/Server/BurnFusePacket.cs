@@ -4,8 +4,8 @@ public class BurnFusePacket
 {
     public BurnFusePacket()
     {
-        Inflictor = 0;
-        Object = 0;
+        Inflictor = ObjectId.None;
+        Object = ObjectId.None;
         FuseId = 0;
         SubObject = SubObjectIds.None;
         Time = 0.0f;
@@ -13,8 +13,8 @@ public class BurnFusePacket
         Ignite = true;
     }
 
-    public uint Inflictor;
-    public uint Object;
+    public ObjectId Inflictor;
+    public ObjectId Object;
     public uint FuseId;
     public ushort SubObject;
     public float Time;

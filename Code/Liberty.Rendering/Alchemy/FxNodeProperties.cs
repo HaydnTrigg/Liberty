@@ -14,46 +14,46 @@ internal class FxNodeProperties
 
     public void SetName(string? name) => Name = name;
 
-    public virtual void SetBool(uint key, bool value)
+    public virtual void SetBool(FxPropertyKey key, bool value)
     {
     }
 
-    public virtual void SetInt(uint key, int value)
+    public virtual void SetInt(FxPropertyKey key, int value)
     {
     }
 
-    public virtual void SetFloat(uint key, float value)
+    public virtual void SetFloat(FxPropertyKey key, float value)
     {
-        if (key != FxPropertyKeys.NodeLifeSpan)
+        if (key != FxPropertyKey.NodeLifeSpan)
         {
             return;
         }
         LifeSpan = value;
     }
 
-    public virtual void SetBlend(uint key, FxBlendPair value)
+    public virtual void SetBlend(FxPropertyKey key, FxBlendPair value)
     {
     }
 
-    public virtual bool SetString(uint key, string? value)
+    public virtual bool SetString(FxPropertyKey key, string? value)
     {
-        if (key == FxPropertyKeys.NodeName)
+        if (key == FxPropertyKey.NodeName)
         {
             SetName(value);
             return true;
         }
-        if (key == FxPropertyKeys.NodeClassName)
+        if (key == FxPropertyKey.NodeClassName)
         {
             Log.Warning("You can't set class name!!\n");
         }
         return false;
     }
 
-    public virtual FxRampSingleRamp? GetRampSingleRamp(uint key) => null;
+    public virtual FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => null;
 
-    public virtual FxRampColorRamp? GetRampColorRamp(uint key) => null;
+    public virtual FxRampColorRamp? GetRampColorRamp(FxPropertyKey key) => null;
 
-    public virtual FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => null;
+    public virtual FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => null;
 
-    public virtual FxAnimatedTransform? GetTransform(uint key) => key == FxPropertyKeys.NodeTransform ? Transform : null;
+    public virtual FxAnimatedTransform? GetTransform(FxPropertyKey key) => key == FxPropertyKey.NodeTransform ? Transform : null;
 }

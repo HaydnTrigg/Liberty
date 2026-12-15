@@ -51,24 +51,24 @@ public abstract class TwoPassDetailMapMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Diffuse Texture Name"),
         WrapModeOption("Dt_flags", "Diffuse Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Diffuse Texture U Address Mode", AddressClamp),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Diffuse Texture V Address Mode", AddressClamp),
-        UIntOption(MaterialOptionType.UInt32, 0, "flip u", "Flip U ", 0, 0, 1),
-        UIntOption(MaterialOptionType.UInt32, 0, "flip v", "Flip V ", 0, 0, 1),
+        AddressUOption("Dt_flags", "Diffuse Texture U Address Mode", TextureAddress.Clamp),
+        AddressVOption("Dt_flags", "Diffuse Texture V Address Mode", TextureAddress.Clamp),
+        UIntOption(MaterialOptionType.UInt32, "flip u", "Flip U ", 0, 0, 1),
+        UIntOption(MaterialOptionType.UInt32, "flip v", "Flip V ", 0, 0, 1),
         TextureNameOption("Dm0_name", "Detail Texture Alpha0 Name"),
         WrapModeOption("Dm0_flags", "Detail Texture Alpha0 Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dm0_flags", "Detail Texture Alpha0 U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dm0_flags", "Detail Texture Alpha0 V Address Mode"),
-        FloatOption(MaterialOptionType.Float, 0, "TileRate0", "Tile Rate Alpha0", TileRateDefault, float.MinValue, float.MaxValue),
+        AddressUOption("Dm0_flags", "Detail Texture Alpha0 U Address Mode"),
+        AddressVOption("Dm0_flags", "Detail Texture Alpha0 V Address Mode"),
+        FloatOption(MaterialOptionType.Float, "TileRate0", "Tile Rate Alpha0", TileRateDefault, float.MinValue, float.MaxValue),
         TextureNameOption("Dm1_name", "Detail Texture Alpha1 Name"),
         WrapModeOption("Dm1_flags", "Detail Texture Alpha1 Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dm1_flags", "Detail Texture Alpha1 U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dm1_flags", "Detail Texture Alpha1 V Address Mode"),
-        FloatOption(MaterialOptionType.Float, 0, "TileRate1", "Tile Rate Alpha1", TileRateDefault, float.MinValue, float.MaxValue),
+        AddressUOption("Dm1_flags", "Detail Texture Alpha1 U Address Mode"),
+        AddressVOption("Dm1_flags", "Detail Texture Alpha1 V Address Mode"),
+        FloatOption(MaterialOptionType.Float, "TileRate1", "Tile Rate Alpha1", TileRateDefault, float.MinValue, float.MaxValue),
     ];
 
     protected float TileRate0;
@@ -87,7 +87,7 @@ public abstract class TwoPassDetailMapMaterial : MaterialBase
 
     public override uint PassCount => CurrentPassCount;
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -136,5 +136,5 @@ public abstract class TwoPassDetailMapMaterial : MaterialBase
         return true;
     }
 
-    protected void UpdateUseDetailMaps() => UseDetailMaps = Services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
+    protected void UpdateUseDetailMaps() => UseDetailMaps = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
 }

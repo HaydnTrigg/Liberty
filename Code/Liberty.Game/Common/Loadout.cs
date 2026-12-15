@@ -25,7 +25,7 @@ public static class Loadout
         return NicknameId.Create(nickname);
     }
 
-    public static int Load(string? file)
+    public static int Load(string file)
     {
         int count = s_loadouts.Count;
 
@@ -64,19 +64,19 @@ public static class Loadout
                             loadout.Nickname.Id = id;
                         }
                     }
-                    else if (ini.IsValue("equip"))
+                    else if (loadout != null && ini.IsValue("equip"))
                     {
                         loadout.Equipment.Equip.Add(new EquipmentItem());
                         ReadEquipLine(ini, loadout.Equipment.Equip[^1]);
                         loadout.Equipment.Equip[^1].SetId(loadout.Maker.CreateEquipmentId());
                     }
-                    else if (ini.IsValue("cargo"))
+                    else if (loadout != null && ini.IsValue("cargo"))
                     {
                         EquipmentItem cargo = new EquipmentItem();
                         ReadCargoLine(ini, cargo);
 
                         bool combine = GoodList.IsCombinable(cargo.ArchetypeId) && cargo.IsInternal();
-                        if (loadout.Equipment.AddEquipmentItem(cargo, combine) == 0)
+                        if (!loadout.Equipment.AddEquipmentItem(cargo, combine))
                         {
                             loadout.Equipment.Equip[^1].SetId(loadout.Maker.CreateEquipmentId());
                         }
@@ -153,10 +153,10 @@ public static class Loadout
 
     internal static SortedDictionary<uint, Loadout.Map> s_loadouts = [];
 
-    internal static uint ReadArchetype(IniFileReader ini)
+    internal static ArchetypeId ReadArchetype(IniFileReader ini)
     {
-        uint id = (uint)LeadingNumber.WrappingInteger(ini.GetValueString(0));
-        if (id != 0)
+        ArchetypeId id = new ArchetypeId((uint)LeadingNumber.WrappingInteger(ini.GetValueString(0)));
+        if (id != ArchetypeId.None)
         {
             return id;
         }

@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Interface;
 
 namespace Liberty.Client.Bases;
@@ -6,12 +8,16 @@ public class NavBarEntry
 {
     public bool Disabled = false;
     public bool IsRoom = true;
-    public string Name = "";
+    [AllowNull]
+    public string Name { get => field ?? throw new InvalidOperationException("The hotspot has no name."); set; } = "";
     public string? HotspotName;
-    public WindowControl? Button;
+    public required WindowControl Button;
     public RoomButtonInfo? Target;
+
+    public RoomButtonInfo RequiredTarget => Target ?? throw new InvalidOperationException("The entry has no hotspot.");
+    public bool TargetShown;
     public bool Lowered = false;
     public Vector Offset;
-    public int Kind = 0;
-    public uint Location { get => (uint)Kind; set => Kind = (int)value; }
+    public HotspotBehavior Behavior = HotspotBehavior.None;
+    public RoomId Location;
 }

@@ -4,11 +4,11 @@ public class EncounterSolar : EncounterObject
 {
     public EncounterSolar()
     {
-        Kind = -1;
+        Kind = SolarKind.None;
         Reputation = -1;
     }
 
-    public int Kind;
+    public SolarKind Kind;
     public int Reputation;
 
     public EncounterSolar Clone()

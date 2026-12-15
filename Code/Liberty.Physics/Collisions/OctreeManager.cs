@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Utility;
 using Liberty.Platform;
@@ -10,9 +11,10 @@ internal class OctreeManager
 
 	internal float[] _powersOfTwo = new float[2 * MaxExponent + 1];
 	internal OctreeNode _searchNode = new OctreeNode();
-	internal VectorList<OctreeElement> _collisionPartners;
+	internal VectorList<OctreeElement>? _collisionPartners;
 	internal OctreeHash _hashTable;
-	internal OctreeNode _root;
+	internal OctreeNode? _root;
+	internal OctreeNode Root => _root ?? throw new InvalidOperationException("The octree is empty.");
 
 	internal float Power2(int exponent)
 	{
@@ -255,6 +257,7 @@ internal class OctreeManager
 
 	internal void ExpandTree(OctreeNode newNode)
 	{
+		Debug.Assert(_root != null);
 		if (_root.Data.SizeLevel > MaxExponent) PhysicsLog.Error($"*** ERROR *** Excessive sizelevel ({_root.Data.SizeLevel}) for element\n");
 
 		OctreeNode oldRoot = _root;
@@ -326,6 +329,7 @@ internal class OctreeManager
 
 				float minimalDistance = element.Radius + otherElement.Radius;
 				if (squaredDistance > minimalDistance * minimalDistance) continue;
+				Debug.Assert(_collisionPartners != null);
 				_collisionPartners.Add(otherElement);
 			}
 		}
@@ -348,6 +352,7 @@ internal class OctreeManager
 
 				float minimalDistance = element.Radius + otherElement.Radius;
 				if (squaredDistance > minimalDistance * minimalDistance) continue;
+				Debug.Assert(_collisionPartners != null);
 				_collisionPartners.Add(otherElement);
 			}
 		}
@@ -393,7 +398,7 @@ internal class OctreeManager
 		return;
 	}
 
-	public float InsertOctreeElement(OctreeElement element, float minRadius, float maxRadius,
+	public float InsertOctreeElement(OctreeElement? element, float minRadius, float maxRadius,
 		VectorList<OctreeElement> collidingBalls)
 	{
 		if (element == null)
@@ -406,7 +411,7 @@ internal class OctreeManager
 		usedRadius = CalculateOptimalBox(element, minRadius, maxRadius);
 		element.Radius = (float)usedRadius;
 
-		OctreeNode newNode = null;
+		OctreeNode? newNode = null;
 		newNode = _hashTable.FindNode(_searchNode);
 
 		if (newNode != null)
@@ -473,13 +478,14 @@ internal class OctreeManager
 		_collisionPartners = collidingBalls;
 		if (_collisionPartners != null)
 		{
+			Debug.Assert(_root != null);
 			CollectCollisionPartners(element, _root, newNode);
 		}
 
 		return (usedRadius);
 	}
 
-	internal OctreeNode CleanupNode(OctreeNode node)
+	internal OctreeNode? CleanupNode(OctreeNode node)
 	{
 		if (node.Elements.ElementCount != 0) return (null);
 		if (node.Children.ElementCount != 0) return (null);
@@ -491,7 +497,7 @@ internal class OctreeManager
 
 		_hashTable.RemoveNode(node);
 
-		OctreeNode parent = node.Parent;
+		OctreeNode? parent = node.Parent;
 		node.Delete();
 
 		return (parent);
@@ -499,7 +505,7 @@ internal class OctreeManager
 
 	public void RemoveOctreeElement(OctreeElement element)
 	{
-		OctreeNode node = element.Node;
+		OctreeNode? node = element.Node;
 		if (node == null) return;
 
 		element.Node = null;

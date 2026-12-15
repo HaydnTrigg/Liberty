@@ -4,7 +4,7 @@ public class DeactivateTriggerAction : TriggerAction
 {
     public IdString Target = new();
 
-    public DeactivateTriggerAction(MissionBase? mission) : base(mission)
+    public DeactivateTriggerAction(MissionBase mission) : base(mission)
     {
         Target = new("");
     }

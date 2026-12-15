@@ -19,17 +19,16 @@ public sealed class DeformableSweep
     private const float StepTime = 0.1f;
 
     private readonly SceneEngine _engine = new();
-    private readonly DeformableComponent _deformables;
+    private readonly DeformableComponent _deformables = new(null);
     private readonly AnimationComponent _animation;
     private readonly Dictionary<string, (ScriptSet? Set, List<string> Names)> _scriptSets = [];
 
     public DeformableSweep()
     {
-        _engine.AddComponent("Animation", new AnimationComponent());
-        _engine.AddComponent("Hardpoint", new Hardpoints());
-        _engine.AddComponent("Deformable", new DeformableComponent(null));
-        _deformables = _engine.GetComponent<DeformableComponent>()!;
-        _animation = _engine.GetComponent<AnimationComponent>()!;
+        _animation = new(_engine);
+        _engine.AddComponent("Animation", _animation);
+        _engine.AddComponent("Hardpoint", new Hardpoints(_engine));
+        _engine.AddComponent("Deformable", _deformables);
     }
 
     public int Skin(string path, string animations, Span<uint> numbers)
@@ -76,10 +75,10 @@ public sealed class DeformableSweep
         int root = deformable.Root;
         _engine.SetTransform(root, new Transform(new Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0), new Vector(1, 2, 3)));
 
-        Span<float> state = new float[7];
+        Span<float> state = new float[Pose.FloatCount];
         int bone = 0;
-        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, child))
         {
             bone++;
             for (int valueIndex = 0; valueIndex < state.Length; valueIndex++)
@@ -90,7 +89,7 @@ public sealed class DeformableSweep
         }
         numbers.Add((uint)bone);
 
-        _engine.UpdateInstance(root, EngineFlags.None, 0.0f);
+        _engine.UpdateInstance(root, 0.0f);
 
         bool sphere = deformable.GetBoundingSphere(out float radius, out Vector center);
         numbers.Add(sphere ? 1u : 0u);
@@ -100,7 +99,7 @@ public sealed class DeformableSweep
         numbers.Add(Bits(center.Z));
 
         DeformablePart deformablePart = deformable.Parts[0];
-        SkeletonInstance skeleton = deformablePart.Skeleton!;
+        SkeletonInstance skeleton = deformablePart.Skeleton;
         numbers.Add((uint)skeleton.NextBone);
 
         AddVertices(numbers, deformablePart, deformablePart.MeshCount);
@@ -114,7 +113,7 @@ public sealed class DeformableSweep
 
     private static void AddVertices(List<uint> numbers, DeformablePart deformablePart, int levels)
     {
-        SkeletonInstance skeleton = deformablePart.Skeleton!;
+        SkeletonInstance skeleton = deformablePart.Skeleton;
         for (int level = 0; level < levels; level++)
         {
             DeformableMesh mesh = deformablePart.GetMesh(level);
@@ -169,7 +168,7 @@ public sealed class DeformableSweep
         for (int step = 0; step < steps; step++)
         {
             _animation.UpdateInstance(root, StepTime);
-            _engine.UpdateInstance(root, EngineFlags.None, StepTime);
+            _engine.UpdateInstance(root, StepTime);
             deformable.Deform([0], StepTime);
             AddRoot(numbers, root);
         }
@@ -177,11 +176,11 @@ public sealed class DeformableSweep
 
     private bool IsSpherical(int bone) => _engine.GetJointInfo(bone) is JointInfo info && info.Type == JointType.Spherical;
 
-    private static (AnimationFlags Flags, float Time, float Heading) StartOf(int index) => index switch
+    private static (AnimationOptions Options, float Time, float Heading) StartOf(int index) => index switch
     {
-        0 => (AnimationFlags.Loop, 0.0f, -1.0f),
-        1 => (AnimationFlags.Forward, 0.25f, -1.0f),
-        _ => (AnimationFlags.Forward, 0.0f, 1.0f),
+        0 => (new() { Loop = true }, 0.0f, -1.0f),
+        1 => (default, 0.25f, -1.0f),
+        _ => (default, 0.0f, 1.0f),
     };
 
     private void Play(List<uint> numbers, DeformableObject deformable, int root, string animations)
@@ -195,8 +194,8 @@ public sealed class DeformableSweep
         int first = -1;
         for (int index = 0; index < names.Count && index < MaximumScripts; index++)
         {
-            (AnimationFlags flags, float time, float heading) = StartOf(index);
-            int instance = deformable.StartMotion(set, names[index], time, index > 0 ? 0.2f : 0.0f, 1.0f, 1.0f, flags, heading);
+            (AnimationOptions options, float time, float heading) = StartOf(index);
+            int instance = deformable.StartMotion(set, names[index], time, index > 0 ? 0.2f : 0.0f, 1.0f, 1.0f, options, heading);
             if (index == 0)
             {
                 first = instance;
@@ -207,8 +206,8 @@ public sealed class DeformableSweep
         }
 
         List<int> tree = [];
-        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, child))
         {
             tree.Add(child);
         }
@@ -229,7 +228,8 @@ public sealed class DeformableSweep
             {
                 Root = grandparent,
                 EndEffector = end,
-                Flags = AimFlags.EndEffectorPosition | AimFlags.EndEffectorOrientation,
+                PlacesEndEffector = true,
+                OrientsEndEffector = true,
                 Target = () => new Vector(0.5f, 1.5f, 0.3f),
                 Orientation = () => Matrix3.Identity,
             };
@@ -243,7 +243,8 @@ public sealed class DeformableSweep
             {
                 Root = parent,
                 EndEffector = end,
-                Flags = AimFlags.Point | AimFlags.AimK,
+                AimsAtPoint = true,
+                Axis = AimAxis.K,
                 Target = () => new Vector(2, 1, 0),
                 Orientation = () => Matrix3.Identity,
             };

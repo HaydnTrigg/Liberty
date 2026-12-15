@@ -7,7 +7,7 @@ public class Key
     public Key()
     {
         Code = 0;
-        Modifiers = KeyModifiers.None;
+        Modifiers = default;
     }
 
     public Key(int key, KeyModifiers modifiers)
@@ -34,10 +34,10 @@ public class Key
     public bool Read(IniFileReader reader)
     {
         Code = 0;
-        Modifiers = 0;
+        Modifiers = default;
 
         string? value = reader.GetValueString(0);
-        if (value!.StartsWith('"'))
+        if (value.StartsWith('"'))
         {
             Code = value.Length > 1 ? (sbyte)value[1] : 0;
         }
@@ -59,21 +59,21 @@ public class Key
         for (int valueIndex = 1; !reader.IsValueEmpty((uint)valueIndex); valueIndex++)
         {
             value = reader.GetValueString((uint)valueIndex);
-            if (value!.Length == 0)
+            if (value.Length == 0)
             {
                 break;
             }
             if (value.StartsWith("shift", StringComparison.OrdinalIgnoreCase))
             {
-                Modifiers |= KeyModifiers.Shift;
+                Modifiers.Shift = true;
             }
             else if (value.StartsWith("control", StringComparison.OrdinalIgnoreCase))
             {
-                Modifiers |= KeyModifiers.Control;
+                Modifiers.Control = true;
             }
             else if (value.StartsWith("alt", StringComparison.OrdinalIgnoreCase))
             {
-                Modifiers |= KeyModifiers.Alt;
+                Modifiers.Alt = true;
             }
             else
             {

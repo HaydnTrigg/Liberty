@@ -11,17 +11,17 @@ public class Story : ContentObject, IMissionOwner
     public const string Name = "Story";
 
     public uint Id;
-    public uint Client;
-    public int State;
+    public ClientId Client;
+    public StoryState State;
     public float NextWorth;
     public bool ShipBought;
     public string Mission { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
-    public Story(uint id, Controllers.CreateParameters? parameters)
+    public Story(uint id, Controllers.CreateParameters parameters)
     {
         this.Id = id;
-        Client = ((MissionCreateParameters)parameters!).Client;
-        SetState(0, false);
+        Client = ((MissionCreateParameters)parameters).Client;
+        SetState(StoryState.Base0Rank, false);
         NextWorth = NoWorth;
         ShipBought = false;
         Mission = NoMission;
@@ -39,59 +39,58 @@ public class Story : ContentObject, IMissionOwner
 
         switch (State)
         {
-            case 5:
-                StartMission(7, "Mission_02");
+            case StoryState.Freetime0102:
+                StartMission(StoryState.Mission02Loaded, "Mission_02");
                 break;
-            case 9:
-                StartMission(10, "Mission_03");
+            case StoryState.Freetime0203:
+                StartMission(StoryState.Mission03Loaded, "Mission_03");
                 break;
-            case 12:
-                StartMission(13, "Mission_04");
+            case StoryState.Freetime0304:
+                StartMission(StoryState.Mission04Loaded, "Mission_04");
                 break;
-            case 15:
-                StartMission(16, "Mission_05");
+            case StoryState.Freetime0405:
+                StartMission(StoryState.Mission05Loaded, "Mission_05");
                 break;
-            case 18:
-                StartMission(19, "Mission_06");
+            case StoryState.Freetime0506:
+                StartMission(StoryState.Mission06Loaded, "Mission_06");
                 break;
-            case 21:
-                StartMission(22, "Mission_07");
+            case StoryState.Freetime0607:
+                StartMission(StoryState.Mission07Loaded, "Mission_07");
                 break;
-            case 24:
-                StartMission(25, "Mission_08");
+            case StoryState.Freetime0708:
+                StartMission(StoryState.Mission08Loaded, "Mission_08");
                 break;
-            case 27:
-                StartMission(28, "Mission_09");
+            case StoryState.Freetime0809:
+                StartMission(StoryState.Mission09Loaded, "Mission_09");
                 break;
-            case 30:
-                StartMission(31, "Mission_10");
+            case StoryState.Freetime0910:
+                StartMission(StoryState.Mission10Loaded, "Mission_10");
                 break;
-            case 33:
-                StartMission(34, "Mission_11");
+            case StoryState.Freetime1011:
+                StartMission(StoryState.Mission11Loaded, "Mission_11");
                 break;
-            case 36:
-                StartMission(37, "Mission_12");
+            case StoryState.Freetime1112:
+                StartMission(StoryState.Mission12Loaded, "Mission_12");
                 break;
-            case 39:
-                StartMission(40, "Mission_13");
+            case StoryState.Freetime1213:
+                StartMission(StoryState.Mission13Loaded, "Mission_13");
                 break;
         }
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
         switch (message)
         {
-            case (int)ControllerMessage.PlayerChanged:
-                if (NextWorth != NoWorth && State != StoryStates.End && Client == (uint)data!)
+            case PlayerChangedMessage changed:
+                if (NextWorth != NoWorth && State != StoryState.End && Client == changed.Client)
                 {
                     CheckNextMission();
                 }
                 break;
 
-            case (int)ControllerMessage.WriteSave:
+            case WriteSaveMessage saveData:
             {
-                ContentSaveData saveData = (ContentSaveData)data!;
                 if (saveData.Client == Client)
                 {
                     Save(saveData.File);
@@ -99,28 +98,26 @@ public class Story : ContentObject, IMissionOwner
                 break;
             }
 
-            case (int)ControllerMessage.CharacterLoaded:
+            case CharacterLoadedMessage loadData:
             {
-                ContentLoadData loadData = (ContentLoadData)data!;
                 if (loadData.Client == Client)
                 {
-                    Load(loadData.Ini!);
+                    Load(loadData.Ini);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.ShipChanged:
-                if (ContentPlayer.Find(Client) != null && State >= 15 && State < 23 && Client == (uint)data!
+            case ShipChangedMessage ship:
+                if (ContentPlayer.Find(Client) != null && State >= StoryState.Freetime0405 && State < StoryState.Mission07Accepted && Client == ship.Client
                     && !ShipBought)
                 {
                     SetShipBought();
                 }
                 break;
 
-            case ContentMessage.MissionStarted:
+            case MissionStartedMessage arguments:
             {
-                ControllerArguments arguments = (ControllerArguments)data!;
-                if (NextWorth != NoWorth && State != StoryStates.End && arguments.Client == Client && NicknameId.IsNull(arguments.Id))
+                if (NextWorth != NoWorth && State != StoryState.End && arguments.Client == Client && NicknameId.IsNull(arguments.Mission))
                 {
                     CheckNextMission();
                 }
@@ -129,13 +126,13 @@ public class Story : ContentObject, IMissionOwner
         }
     }
 
-    public virtual void MissionEvent(int @event, int state, uint mission)
+    public virtual void MissionEvent(MissionOwnerEvent @event, StoryState state, uint mission)
     {
         switch (@event)
         {
             case MissionOwnerEvent.State:
                 SetState(state, true);
-                if (state == 23)
+                if (state == StoryState.Mission07Accepted)
                 {
                     SetShipBought();
                 }
@@ -144,79 +141,79 @@ public class Story : ContentObject, IMissionOwner
             case MissionOwnerEvent.End:
                 switch (state)
                 {
-                    case 2:
+                    case StoryState.Mission01aAccepted:
                     {
                         Controllers.Destroy(mission);
-                        SetState(3, true);
-                        SetState(4, true);
+                        SetState(StoryState.Mission01bLoaded, true);
+                        SetState(StoryState.Mission01bAccepted, true);
                         this.Mission = "Mission_01b";
 
                         MissionCreateParameters parameters = new();
                         parameters.Owner = this;
                         parameters.Client = Client;
                         ContentModule.Current._mission = CreateMission(this.Mission, parameters, Controllers.Priority.PriorityAboveNormal);
-                        ContentMessage.Send(ContentModule.Current._mission, ContentMessage.MissionStart, null);
+                        Controllers.SendMessage(ContentModule.Current._mission, new MissionStartMessage());
                         break;
                     }
-                    case 4:
-                        EndMission(mission, 5);
+                    case StoryState.Mission01bAccepted:
+                        EndMission(mission, StoryState.Freetime0102);
                         break;
-                    case 8:
-                        EndMission(mission, 9);
+                    case StoryState.Mission02Accepted:
+                        EndMission(mission, StoryState.Freetime0203);
                         break;
-                    case 11:
-                        EndMission(mission, 12);
+                    case StoryState.Mission03Accepted:
+                        EndMission(mission, StoryState.Freetime0304);
                         break;
-                    case 14:
-                        EndMission(mission, 15);
+                    case StoryState.Mission04Accepted:
+                        EndMission(mission, StoryState.Freetime0405);
                         break;
-                    case 17:
-                        EndMission(mission, 18);
+                    case StoryState.Mission05Accepted:
+                        EndMission(mission, StoryState.Freetime0506);
                         break;
-                    case 20:
-                        EndMission(mission, 21);
-                        StartMission(22, "Mission_07");
+                    case StoryState.Mission06Accepted:
+                        EndMission(mission, StoryState.Freetime0607);
+                        StartMission(StoryState.Mission07Loaded, "Mission_07");
                         break;
-                    case 23:
-                        EndMission(mission, 24);
+                    case StoryState.Mission07Accepted:
+                        EndMission(mission, StoryState.Freetime0708);
                         break;
-                    case 26:
-                        EndMission(mission, 27);
+                    case StoryState.Mission08Accepted:
+                        EndMission(mission, StoryState.Freetime0809);
                         break;
-                    case 29:
-                        EndMission(mission, 30);
-                        StartMission(31, "Mission_10");
+                    case StoryState.Mission09Accepted:
+                        EndMission(mission, StoryState.Freetime0910);
+                        StartMission(StoryState.Mission10Loaded, "Mission_10");
                         break;
-                    case 32:
-                        EndMission(mission, 33);
-                        StartMission(34, "Mission_11");
+                    case StoryState.Mission10Accepted:
+                        EndMission(mission, StoryState.Freetime1011);
+                        StartMission(StoryState.Mission11Loaded, "Mission_11");
                         break;
-                    case 35:
-                        EndMission(mission, 36);
-                        StartMission(37, "Mission_12");
+                    case StoryState.Mission11Accepted:
+                        EndMission(mission, StoryState.Freetime1112);
+                        StartMission(StoryState.Mission12Loaded, "Mission_12");
                         break;
-                    case 38:
-                        EndMission(mission, 39);
-                        StartMission(40, "Mission_13");
+                    case StoryState.Mission12Accepted:
+                        EndMission(mission, StoryState.Freetime1213);
+                        StartMission(StoryState.Mission13Loaded, "Mission_13");
                         break;
-                    case 41:
-                        EndMission(mission, StoryStates.End);
+                    case StoryState.Mission13Accepted:
+                        EndMission(mission, StoryState.End);
                         break;
                 }
                 break;
         }
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"[{Story.KeyStoryInfo}]"));
-        file!.WriteLine(Invariant($"{Story.KeyShipBought} = {(ShipBought ? "true" : "false")}"));
+        file.WriteLine(Invariant($"[{Story.KeyStoryInfo}]"));
+        file.WriteLine(Invariant($"{Story.KeyShipBought} = {(ShipBought ? "true" : "false")}"));
 
-        if (State != 0 || !string.Equals(Mission, NoMission, StringComparison.OrdinalIgnoreCase))
+        if (State != StoryState.Base0Rank || !string.Equals(Mission, NoMission, StringComparison.OrdinalIgnoreCase))
         {
-            file!.WriteLine(Invariant($"{Story.KeyMission} = {Mission}"));
-            file!.WriteLine(Invariant($"{Story.KeyMissionNumber} = {State}"));
-            file!.WriteLine(Invariant($"{Story.KeyDeltaWorth} = {NextWorth:F6}"));
+            file.WriteLine(Invariant($"{Story.KeyMission} = {Mission}"));
+            file.WriteLine(Invariant($"{Story.KeyMissionNumber} = {(int)State}"));
+            file.WriteLine(Invariant($"{Story.KeyDeltaWorth} = {NextWorth:F6}"));
         }
     }
 
@@ -226,7 +223,7 @@ public class Story : ContentObject, IMissionOwner
         ini.GetState(position);
         ini.Reset();
 
-        SetState(0, false);
+        SetState(StoryState.Base0Rank, false);
 
         while (ini.ReadHeader())
         {
@@ -254,15 +251,13 @@ public class Story : ContentObject, IMissionOwner
                 }
                 else if (ini.IsValue(KeyMissionNumber))
                 {
-                    SetState(ini.GetValueInt(0), false);
+                    SetState((StoryState)ini.GetValueInt(0), false);
 
                     if (!NicknameId.IsNull(ContentModule.Current._mission))
                     {
-                        ContentLoadData message = new();
-                        message.Client = Client;
-                        message.Ini = ini;
-                        Controllers.SendMessage(ContentModule.Current._mission, (int)ControllerMessage.CharacterLoaded, message);
-                        ContentMessage.Send(ContentModule.Current._mission, ContentMessage.MissionStart, null);
+                        CharacterLoadedMessage message = new() { Client = Client, Ini = ini };
+                        Controllers.SendMessage(ContentModule.Current._mission, message);
+                        Controllers.SendMessage(ContentModule.Current._mission, new MissionStartMessage());
                     }
                 }
                 else if (ini.IsValue(KeyDeltaWorth))
@@ -280,7 +275,7 @@ public class Story : ContentObject, IMissionOwner
         ini.SetState(position);
     }
 
-    public void StartMission(int state, string? name)
+    public void StartMission(StoryState state, string name)
     {
         Mission = name;
         NextWorth = NoWorth;
@@ -291,10 +286,10 @@ public class Story : ContentObject, IMissionOwner
         parameters.Owner = this;
         parameters.Client = Client;
         ContentModule.Current._mission = CreateMission(Mission, parameters, Controllers.Priority.PriorityAboveNormal);
-        ContentMessage.Send(ContentModule.Current._mission, ContentMessage.MissionStart, null);
+        Controllers.SendMessage(ContentModule.Current._mission, new MissionStartMessage());
     }
 
-    public void EndMission(uint mission, int state)
+    public void EndMission(uint mission, StoryState state)
     {
         this.Mission = NoMission;
         Controllers.Destroy(mission);
@@ -306,7 +301,7 @@ public class Story : ContentObject, IMissionOwner
             return;
         }
 
-        if (state != StoryStates.End)
+        if (state != StoryState.End)
         {
             NextWorth = player.GetWorth() + GetWorthDelta(state);
             Player.SetMoneyNeededToNextRank(Client, FloatToInt(NextWorth));
@@ -317,7 +312,7 @@ public class Story : ContentObject, IMissionOwner
         }
     }
 
-    public void SetState(int state, bool advance)
+    public void SetState(StoryState state, bool advance)
     {
         this.State = state;
 
@@ -334,7 +329,7 @@ public class Story : ContentObject, IMissionOwner
 
         int reputation = -1;
         Player.GetReputation(Client, ref reputation);
-        uint group = unchecked((uint)-1);
+        ReputationGroupId group = ReputationGroupId.None;
         Reputations.GetReputationGroup(ref group, "gd_bh_grp");
         Reputations.SetReputation(reputation, group, BountyHunterPenalty);
     }
@@ -348,30 +343,30 @@ public class Story : ContentObject, IMissionOwner
     private const float NoWorth = -1.0f;
     private const float BountyHunterPenalty = -0.2f;
 
-    private static float GetWorthDelta(int state)
+    private static float GetWorthDelta(StoryState state)
     {
         switch (state)
         {
-            case 5:
+            case StoryState.Freetime0102:
                 return 3500.0f;
-            case 9:
+            case StoryState.Freetime0203:
                 return 5200.0f;
-            case 12:
+            case StoryState.Freetime0304:
                 return 7000.0f;
-            case 15:
+            case StoryState.Freetime0405:
                 return 10000.0f;
-            case 18:
+            case StoryState.Freetime0506:
                 return 16000.0f;
-            case 24:
+            case StoryState.Freetime0708:
                 return 36000.0f;
-            case 27:
+            case StoryState.Freetime0809:
                 return 30000.0f;
             default:
                 return 0.0f;
         }
     }
 
-    private static uint CreateMission(string? name, MissionCreateParameters parameters, Controllers.Priority priority)
+    private static uint CreateMission(string name, MissionCreateParameters parameters, Controllers.Priority priority)
     {
         return Controllers.Create("Content.dll", name, parameters, priority);
     }

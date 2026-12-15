@@ -7,26 +7,24 @@ public class EncounterObjectiveBase : EncounterText
 {
     public EncounterObjectiveBase()
     {
-        ObjectiveState = 58;
-        ObjectiveKind = 0;
+        ObjectiveState = new() { Kind = Server.ObjectiveKind.Step, Queued = true, Logged = true };
+        ObjectiveKind = EncounterObjectiveKind.None;
     }
 
-    public int GetObjectiveKind()
+    public EncounterObjectiveKind GetObjectiveKind()
     {
         return ObjectiveKind;
     }
 
-    public int ObjectiveState;
-    public int ObjectiveKind;
+    public ObjectiveState ObjectiveState;
+    public EncounterObjectiveKind ObjectiveKind;
 
-    public virtual MissionObjective? Create(RandomMission? mission, EncounterGroup? group)
+    public virtual MissionObjective Create(RandomMission mission, EncounterGroup group)
     {
-        MissionObjective? objective = null;
-        MissionObjective.Create(7, mission, ref objective);
-        objective!.SetState(ObjectiveState);
+        TextObjective text = new(mission);
+        text.SetState(ObjectiveState);
 
-        TextObjective text = (TextObjective)objective;
-        text.Text.CopyFrom(GetText(group)!);
+        text.Text.CopyFrom(GetText(group));
         text.Hidden = false;
         return text;
     }

@@ -1,10 +1,12 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Comms;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.RandomMissions;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Content.MetaBehaviors;
@@ -13,12 +15,12 @@ public class ScanTask : BehaviorTask
 {
     public ScanTask(NpcShip? owner) : base(owner)
     {
-        State = 0;
+        State = ScanState.Off;
         ScanRange = -1;
         CargoCount = -1;
-        Target = 0;
-        Scanner = 0;
-        Good = 0;
+        Target = ObjectId.None;
+        Scanner = ObjectId.None;
+        Good = GoodId.None;
         Cargo = null;
         Elapsed = 0.0f;
         LootTimer = -1.0f;
@@ -29,34 +31,34 @@ public class ScanTask : BehaviorTask
 
     public void ReleaseTarget()
     {
-        if (Target != 0)
+        if (Target != ObjectId.None)
         {
-            NpcDirectives? ship = Owner.GetSystem().FindShip(Target);
+            NpcDirectives? ship = RequiredOwner.RequiredSystem.FindShip(Target);
             if (ship != null)
             {
                 ship.BeingScanned = false;
             }
-            Target = 0;
+            Target = ObjectId.None;
         }
     }
 
-    public void SendScanEvent(int kind, uint other)
+    public void SendScanEvent(GcsEventKind kind, ObjectId other)
     {
-        GcsScanEvent @event = new GcsScanEvent(Owner.GetSystem(), kind, Owner.GetId(), Target, other);
-        Scanner = Owner.GetId();
+        GcsScanEvent @event = new GcsScanEvent(RequiredOwner.GetSystem(), kind, RequiredOwner.GetId(), Target, other);
+        Scanner = RequiredOwner.GetId();
         ContentModule.Current._gcsManager.Handle(@event);
     }
 
     public DirectiveList Directives = new();
-    public int State;
+    public ScanState State;
     public int ScanRange;
     public int CargoCount;
-    public uint Target;
-    public uint Scanner;
-    public uint Good;
+    public ObjectId Target;
+    public ObjectId Scanner;
+    public GoodId Good;
     public EquipmentItem? Cargo;
-    public VectorSet<uint> CheckedShips = new();
-    public VectorSet<uint> Loot = new();
+    public VectorSet<ObjectId> CheckedShips = new();
+    public VectorSet<ObjectId> Loot = new();
     public float Elapsed;
     public float ScanChance;
     public float LootTimer;
@@ -92,22 +94,22 @@ public class ScanTask : BehaviorTask
         base.Destruct();
     }
 
-    public override BehaviorTask? CloneTask()
+    public override BehaviorTask CloneTask()
     {
         return Clone();
     }
 
-    public int GetStatus()
+    public BehaviorTaskStatus GetStatus()
     {
         switch (State)
         {
-            case 0:
-                return 2;
+            case ScanState.Off:
+                return BehaviorTaskStatus.Unavailable;
 
-            case 1:
-                return 0;
+            case ScanState.Searching:
+                return BehaviorTaskStatus.Idle;
         }
-        return 1;
+        return BehaviorTaskStatus.Running;
     }
 
     public void SetEnabled(bool enabled)
@@ -120,16 +122,16 @@ public class ScanTask : BehaviorTask
         ReleaseTarget();
         Loot.Clear();
         Directives.Clear();
-        if (State != 0)
+        if (State != ScanState.Off)
         {
-            State = 1;
+            State = ScanState.Searching;
         }
         LootTimer = -1.0f;
     }
 
     public bool CheckTargetLost()
     {
-        NpcDirectives? ship = Owner.GetSystem().FindShip(Target);
+        NpcDirectives? ship = RequiredOwner.RequiredSystem.FindShip(Target);
         if (ship == null || ship.InTradeLane())
         {
             Cancel();
@@ -153,18 +155,18 @@ public class ScanTask : BehaviorTask
         this.Owner = owner;
         if (owner == null)
         {
-            State = 0;
+            State = ScanState.Off;
             return;
         }
 
-        FactionProperties? properties = FactionProperties.Find(owner.Reputation.GetAffiliation());
+        FactionProperties properties = FactionProperties.Require(owner.RequiredReputation.GetAffiliation());
         if (properties.Scan.Cargo.Count != 0 && SpaceObjects.GetScannerRange(owner.GetId(), ref ScanRange) &&
-            ScanRange > 500)
+            ScanRange > MaxScanRange)
         {
-            ScanRange = 500;
+            ScanRange = MaxScanRange;
             Announce = properties.Scan.Announce;
 
-            ShipAi.Personality? personality = owner.GetPersonality();
+            ShipAi.Personality personality = owner.GetPersonality();
             if (personality.Job.ScanChance != ShipAi.Personality.ScanChanceDefault)
             {
                 ScanChance = personality.Job.ScanChance;
@@ -174,18 +176,18 @@ public class ScanTask : BehaviorTask
                 ScanChance = properties.Scan.Chance;
             }
 
-            if (State == 0)
+            if (State == ScanState.Off)
             {
-                State = 1;
+                State = ScanState.Searching;
             }
         }
         else
         {
-            if (State != 0)
+            if (State != ScanState.Off)
             {
                 Cancel();
             }
-            State = 0;
+            State = ScanState.Off;
         }
     }
 
@@ -197,14 +199,15 @@ public class ScanTask : BehaviorTask
         }
 
         uint count = 0;
-        SystemInfo? system = Owner.GetSystem();
-        global::System.Span<uint> ships = stackalloc uint[16];
+        SystemInfo system = RequiredOwner.RequiredSystem;
+        const int MaxObjects = 16;
+        global::System.Span<ObjectId> ships = stackalloc ObjectId[MaxObjects];
 
-        StarSystems.ScanObjects(system.GetId(), ships, 16, Owner.GetPosition(), 2500.0f, ObjectType.Ships, ref count);
+        StarSystems.ScanObjects(system.GetId(), ships, MaxObjects, RequiredOwner.GetPosition(), 2500.0f, ObjectTypeSet.Ships, ref count);
         for (uint shipIndex = 0; shipIndex < count; shipIndex++)
         {
-            uint ship = ships[(int)shipIndex];
-            if (CheckedShips.Contains(ship) || Owner.GetId() == ship)
+            ObjectId ship = ships[(int)shipIndex];
+            if (CheckedShips.Contains(ship) || RequiredOwner.GetId() == ship)
             {
                 continue;
             }
@@ -215,7 +218,7 @@ public class ScanTask : BehaviorTask
                 continue;
             }
 
-            List<NpcDirectives?> group = NpcGroups.CollectFollowers(npc.Leader);
+            List<NpcDirectives> group = NpcGroups.CollectFollowers(npc.Leader);
             if (group.Count == 0)
             {
                 group.Add(npc);
@@ -228,7 +231,7 @@ public class ScanTask : BehaviorTask
             }
 
             ship = npc.Id;
-            foreach (NpcDirectives? member in group)
+            foreach (NpcDirectives member in group)
             {
                 CheckedShips.AddUnique(member.Id);
             }
@@ -240,13 +243,13 @@ public class ScanTask : BehaviorTask
             }
 
             float attitude = 0;
-            Reputations.GetAttitude(Owner.Reputation.GetReputation(), reputation, ref attitude);
+            Reputations.GetAttitude(RequiredOwner.RequiredReputation.GetReputation(), reputation, ref attitude);
 
             float minimumAttitude = ReputationScale.Hostile;
             float maximumAttitude = ReputationScale.Friendly;
             if (ContentPlayer.FindByShip(ship) != null)
             {
-                maximumAttitude = FactionProperties.Find(Owner.Reputation.GetAffiliation()).Legality == 2 ? ReputationScale.NeutralMaximum : ReputationScale.FriendlyMaximum;
+                maximumAttitude = FactionProperties.Require(RequiredOwner.RequiredReputation.GetAffiliation()).Legality == FactionLegality.Unlawful ? ReputationScale.NeutralMaximum : ReputationScale.FriendlyMaximum;
             }
 
             if (attitude >= minimumAttitude && attitude <= maximumAttitude && GameRandom.Chance(ScanChance))
@@ -257,54 +260,53 @@ public class ScanTask : BehaviorTask
             }
         }
 
-        return Target != 0;
+        return Target != ObjectId.None;
     }
 
-    public void Follow(uint ship, DirectiveList directives)
+    public void Follow(ObjectId ship, DirectiveList directives)
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.TractorBeam, out NpcTractorBeamDirective tractor, 0);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.TractorBeam, out NpcTractorBeamDirective tractor, ShipAi.DirectivePriority.HoldFire);
         tractor.SetTarget(ship);
         directives.Add(tractor);
     }
 
-    public void Attack(uint ship, DirectiveList directives)
+    public void Attack(ObjectId ship, DirectiveList directives)
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoShip, out NpcGotoDirective gotoDirective, 0);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoShip, out NpcGotoDirective gotoDirective, ShipAi.DirectivePriority.HoldFire);
         gotoDirective.SetTarget(ship, 50.0f, AttackRange);
         directives.Add(gotoDirective);
-        ShipAi.SubmitForcedTarget(Owner.GetId(), ship);
+        ShipAi.SubmitForcedTarget(RequiredOwner.GetId(), ship);
     }
 
-    public int HandleEvent(int @event, object? data)
+    public BehaviorTaskStatus HandleEvent(ControllerMessage message)
     {
-        switch (@event)
+        switch (message)
         {
-            case (int)ControllerMessage.CommComplete:
+            case CommCompleteMessage comm:
             {
-                CommCompleteMessage comm = (CommCompleteMessage)data;
                 if (comm.Sender == Scanner && comm.Receiver == Target)
                 {
-                    if (State == 7)
+                    if (State == ScanState.ReportingCargo)
                     {
-                        ShipAi.GetScanResponse(Owner.Id, Target, Good);
-                        State = 8;
+                        ShipAi.GetScanResponse(RequiredOwner.Id, Target, Good);
+                        State = ScanState.AwaitingResponse;
                     }
-                    else if (State == 5)
+                    else if (State == ScanState.Announcing)
                     {
-                        State = 4;
+                        State = ScanState.Reapproaching;
                     }
                 }
                 break;
             }
 
-            case (int)ControllerMessage.Heartbeat:
+            case HeartbeatMessage heartbeat:
             {
                 bool stop = true;
                 for (;;)
                 {
                     switch (State)
                     {
-                        case 1:
+                        case ScanState.Searching:
                             if (!Enabled)
                             {
                                 break;
@@ -312,8 +314,8 @@ public class ScanTask : BehaviorTask
 
                             if (CheckedShips.Count == 0)
                             {
-                                List<NpcDirectives?> group = NpcGroups.CollectFollowers(Owner.Leader);
-                                foreach (NpcDirectives? member in group)
+                                List<NpcDirectives> group = NpcGroups.CollectFollowers(RequiredOwner.Leader);
+                                foreach (NpcDirectives member in group)
                                 {
                                     CheckedShips.AddUnique(member.Id);
                                 }
@@ -321,10 +323,10 @@ public class ScanTask : BehaviorTask
 
                             if (FindTarget())
                             {
-                                State = 2;
+                                State = ScanState.Approaching;
                                 stop = false;
 
-                                NpcDirective.CreateWithPriority(NpcDirectiveType.Trail, out NpcTrailDirective trail, 1);
+                                NpcDirective.CreateWithPriority(NpcDirectiveType.Trail, out NpcTrailDirective trail, ShipAi.DirectivePriority.MayFight);
                                 trail.SetTarget(Target, (float)ScanRange);
                                 Directives.Add(trail);
                                 continue;
@@ -332,18 +334,18 @@ public class ScanTask : BehaviorTask
                             stop = true;
                             break;
 
-                        case 2:
-                        case 4:
+                        case ScanState.Approaching:
+                        case ScanState.Reapproaching:
                         {
                             Vector position = default;
                             Matrix3 orientation = default;
                             SpaceObjects.GetLocation(Target, ref position, ref orientation);
 
-                            Vector delta = Owner.GetPosition() - position;
+                            Vector delta = RequiredOwner.GetPosition() - position;
                             float distance = (float)global::System.Math.Sqrt(delta.Y * delta.Y + delta.Z * delta.Z + delta.X * delta.X);
                             if (distance < ScanRange)
                             {
-                                State = State == 2 ? 3 : 6;
+                                State = State == ScanState.Approaching ? ScanState.InRange : ScanState.Scanning;
                                 stop = false;
                                 continue;
                             }
@@ -351,19 +353,19 @@ public class ScanTask : BehaviorTask
                             break;
                         }
 
-                        case 3:
+                        case ScanState.InRange:
                             if (!Announce)
                             {
-                                State = 4;
+                                State = ScanState.Reapproaching;
                                 stop = false;
                                 continue;
                             }
-                            SendScanEvent(17, 0);
-                            State = 5;
+                            SendScanEvent(GcsEventKind.ScanAnnounced, ObjectId.None);
+                            State = ScanState.Announcing;
                             stop = true;
                             break;
 
-                        case 6:
+                        case ScanState.Scanning:
                         {
                             if (CheckTargetLost())
                             {
@@ -373,11 +375,11 @@ public class ScanTask : BehaviorTask
 
                             SpaceObjects.EquipmentScanInfo info = new();
                             info.Target = Target;
-                            info.Type = 1;
+                            info.Type = EquipmentRequest.EquipmentScan;
                             info.Activate = true;
-                            SpaceObjects.ActivateEquipment(Owner.GetId(), info);
+                            SpaceObjects.ActivateEquipment(RequiredOwner.GetId(), info);
 
-                            FactionProperties? properties = FactionProperties.Find(Owner.Reputation.GetAffiliation());
+                            FactionProperties properties = FactionProperties.Require(RequiredOwner.RequiredReputation.GetAffiliation());
                             Cargo = null;
                             int level = 0;
                             float space = -1.0f;
@@ -400,7 +402,7 @@ public class ScanTask : BehaviorTask
                             {
                                 if (Announce)
                                 {
-                                    SendScanEvent(18, 0);
+                                    SendScanEvent(GcsEventKind.ScanNothingFound, ObjectId.None);
                                 }
                                 Cancel();
                                 stop = true;
@@ -413,32 +415,32 @@ public class ScanTask : BehaviorTask
 
                             if (ContentPlayer.FindByShip(Target) == null)
                             {
-                                int response = 3;
+                                ShipAi.ScanResponse response = ShipAi.ScanResponse.PlayerTold;
                                 if (!Cargo.Temporary)
                                 {
-                                    GcsScanEvent found = new GcsScanEvent(Owner.GetSystem(), 19, Owner.GetId());
+                                    GcsScanEvent found = new GcsScanEvent(RequiredOwner.GetSystem(), GcsEventKind.ScanCargoFound, RequiredOwner.GetId());
                                     found.Target = Target;
-                                    Scanner = Owner.GetId();
+                                    Scanner = RequiredOwner.GetId();
                                     ContentModule.Current._gcsManager.Handle(found);
-                                    response = (int)ShipAi.GetScanResponse(Owner.GetId(), Target, Good);
+                                    response = ShipAi.GetScanResponse(RequiredOwner.GetId(), Target, Good);
                                 }
 
                                 stop = false;
-                                if (response == 0)
+                                if (response == ShipAi.ScanResponse.Comply)
                                 {
                                     SpaceObjects.JettisonEquipment(Target, Cargo.GetId(), CargoCount);
-                                    State = 10;
+                                    State = ScanState.CargoDropped;
                                 }
-                                else if (response > 0 && response <= 2)
+                                else if (response > ShipAi.ScanResponse.Comply && response < ShipAi.ScanResponse.PlayerTold)
                                 {
-                                    SendScanEvent(21, 0);
-                                    State = 13;
+                                    SendScanEvent(GcsEventKind.ScanRefused, ObjectId.None);
+                                    State = ScanState.Angry;
                                 }
                                 else
                                 {
                                     if (Announce)
                                     {
-                                        SendScanEvent(18, 0);
+                                        SendScanEvent(GcsEventKind.ScanNothingFound, ObjectId.None);
                                     }
                                     Cancel();
                                     stop = true;
@@ -446,55 +448,55 @@ public class ScanTask : BehaviorTask
                             }
                             else if (Cargo.Temporary)
                             {
-                                State = 13;
+                                State = ScanState.Angry;
                             }
                             else
                             {
                                 Elapsed = 0.0f;
-                                GcsScanEvent found = new GcsScanEvent(Owner.GetSystem(), 19, Owner.GetId());
+                                GcsScanEvent found = new GcsScanEvent(RequiredOwner.GetSystem(), GcsEventKind.ScanCargoFound, RequiredOwner.GetId());
                                 found.Target = Target;
-                                Scanner = Owner.GetId();
+                                Scanner = RequiredOwner.GetId();
                                 ContentModule.Current._gcsManager.Handle(found);
-                                State = 7;
+                                State = ScanState.ReportingCargo;
                                 stop = true;
                             }
                             info.Delete();
                             break;
                         }
 
-                        case 8:
-                            Elapsed += (float)data;
+                        case ScanState.AwaitingResponse:
+                            Elapsed += heartbeat.Seconds;
                             if (FloatToInt(Elapsed) >= ScanResponseTime)
                             {
-                                State = 13;
+                                State = ScanState.Angry;
                                 stop = false;
                                 continue;
                             }
                             stop = true;
                             break;
 
-                        case 10:
+                        case ScanState.CargoDropped:
                             if (CheckTargetLost())
                             {
                                 stop = true;
                                 break;
                             }
-                            SendScanEvent(20, 0);
-                            State = 11;
+                            SendScanEvent(GcsEventKind.ScanCargoDropped, ObjectId.None);
+                            State = ScanState.Collecting;
                             stop = true;
                             break;
 
-                        case 11:
-                        case 12:
+                        case ScanState.Collecting:
+                        case ScanState.CargoHoldFull:
                             if (LootTimer > 0.0f)
                             {
-                                LootTimer -= (float)data;
+                                LootTimer -= heartbeat.Seconds;
                                 if (LootTimer <= 0.0f)
                                 {
                                     LootTimer = -1.0f;
                                     if (Loot.Count != 0)
                                     {
-                                        if (State == 11)
+                                        if (State == ScanState.Collecting)
                                         {
                                             Follow(Loot[0], Directives);
                                         }
@@ -507,14 +509,14 @@ public class ScanTask : BehaviorTask
                             }
                             break;
 
-                        case 13:
+                        case ScanState.Angry:
                             if (CheckTargetLost())
                             {
                                 stop = true;
                                 break;
                             }
-                            SendScanEvent(22, 0);
-                            ShipAttitudes.SetShipAttitude(Owner.GetSystem(), Owner.GetId(), Target, true, true, ReputationScale.HostileMaximum);
+                            SendScanEvent(GcsEventKind.ScanAngry, ObjectId.None);
+                            ShipAttitudes.SetShipAttitude(RequiredOwner.RequiredSystem, RequiredOwner.GetId(), Target, true, true, ReputationScale.HostileMaximum);
                             Cancel();
                             stop = true;
                             break;
@@ -528,37 +530,34 @@ public class ScanTask : BehaviorTask
                 break;
             }
 
-            case (int)ControllerMessage.Jettison:
+            case JettisonMessage jettison:
             {
-                if (State == 1 || State == 0 || CheckTargetLost())
+                if (State == ScanState.Searching || State == ScanState.Off || CheckTargetLost())
                 {
                     break;
                 }
 
-                JettisonMessage jettison = (JettisonMessage)data;
-                if (Target != 0 && jettison.Ship == Target && ContentPlayer.FindByShip(Target) != null && Good == jettison.Good &&
+                if (Target != ObjectId.None && jettison.Ship == Target && ContentPlayer.FindByShip(Target) != null && Good == jettison.Good &&
                     jettison.Count == (uint)CargoCount)
                 {
-                    State = 10;
-                    HandleEvent((int)ControllerMessage.Heartbeat, null);
+                    State = ScanState.CargoDropped;
+                    HandleEvent(new HeartbeatMessage());
                 }
                 break;
             }
 
-            case ContentMessage.CombatState:
+            case CombatStateMessage combat:
             {
-                CombatStateMessage combat = (CombatStateMessage)data;
-                if (combat.Sender == Owner.Id && (int)combat.Type == 0 && State >= 2 && State <= 7)
+                if (combat.Sender == RequiredOwner.Id && combat.Type == CombatState.Attacking && State >= ScanState.Approaching && State <= ScanState.ReportingCargo)
                 {
                     Cancel();
                 }
                 break;
             }
 
-            case (int)ControllerMessage.SystemExit:
-                if (State != 1 && State != 0)
+            case SystemExitMessage exit:
+                if (State != ScanState.Searching && State != ScanState.Off)
                 {
-                    SystemExitMessage exit = (SystemExitMessage)data;
                     ContentPlayer? player = ContentPlayer.Find(exit.Client);
                     if (player != null && player.Ship != null && player.GetShipId() == Target)
                     {
@@ -567,14 +566,13 @@ public class ScanTask : BehaviorTask
                 }
                 break;
 
-            case (int)ControllerMessage.ObjectDestroyed:
+            case ObjectDestroyedMessage destroyed:
             {
-                if (State == 1 || State == 0)
+                if (State == ScanState.Searching || State == ScanState.Off)
                 {
                     break;
                 }
 
-                ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data;
                 if (destroyed.Object == Target)
                 {
                     Cancel();
@@ -586,62 +584,60 @@ public class ScanTask : BehaviorTask
                     {
                         Cancel();
                     }
-                    else if ((State == 11 || State == 12) && LootTimer < 0.0f)
+                    else if ((State == ScanState.Collecting || State == ScanState.CargoHoldFull) && LootTimer < 0.0f)
                     {
                         LootTimer = ScanLootDelay;
                     }
 
-                    if (destroyed.Killer != 0 && !ShipAttitudes.IsInGroup(Owner, destroyed.Killer))
+                    if (destroyed.Killer != ObjectId.None && !ShipAttitudes.IsInGroup(RequiredOwner, destroyed.Killer))
                     {
-                        int type = (int)destroyed.Type;
-                        if (type >= 0 && type <= 2)
+                        DestroyType type = destroyed.Type;
+                        if (type >= DestroyType.Vanish && type <= DestroyType.Tractored)
                         {
-                            SendScanEvent(24, destroyed.Killer);
+                            SendScanEvent(GcsEventKind.ScanCargoLost, destroyed.Killer);
                         }
-                        ShipAttitudes.SetShipAttitude(Owner.GetSystem(), Owner.GetId(), destroyed.Killer, true, true, ReputationScale.HostileMaximum);
+                        ShipAttitudes.SetShipAttitude(RequiredOwner.RequiredSystem, RequiredOwner.GetId(), destroyed.Killer, true, true, ReputationScale.HostileMaximum);
                     }
                 }
                 break;
             }
 
-            case (int)ControllerMessage.Tractored:
+            case TractoredMessage tractored:
             {
-                TractoredMessage tractored = (TractoredMessage)data;
-                if ((State != 11 && State != 12) || !Loot.Contains(tractored.Loot))
+                if ((State != ScanState.Collecting && State != ScanState.CargoHoldFull) || !Loot.Contains(tractored.Loot))
                 {
                     break;
                 }
 
-                if (tractored.Ship == Owner.Id)
+                if (tractored.Ship == RequiredOwner.Id)
                 {
-                    if (State == 11 &&
-                        (float)Owner.GetCargoOccupied() / Owner.GetCargoHoldSize() > ScanCargoFull)
+                    if (State == ScanState.Collecting &&
+                        (float)RequiredOwner.GetCargoOccupied() / RequiredOwner.GetCargoHoldSize() > ScanCargoFull)
                     {
-                        State = 12;
+                        State = ScanState.CargoHoldFull;
                     }
                     break;
                 }
 
-                if (!ShipAttitudes.IsInGroup(Owner, tractored.Ship))
+                if (!ShipAttitudes.IsInGroup(RequiredOwner, tractored.Ship))
                 {
-                    SendScanEvent(24, tractored.Ship);
-                    ShipAttitudes.SetShipAttitude(Owner.GetSystem(), Owner.GetId(), tractored.Ship, true, true, ReputationScale.HostileMaximum);
+                    SendScanEvent(GcsEventKind.ScanCargoLost, tractored.Ship);
+                    ShipAttitudes.SetShipAttitude(RequiredOwner.RequiredSystem, RequiredOwner.GetId(), tractored.Ship, true, true, ReputationScale.HostileMaximum);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.LootCreated:
+            case LootCreatedMessage created:
             {
-                LootCreatedMessage created = (LootCreatedMessage)data;
-                if ((State == 11 || State == 12) && created.Owner == Target && created.Good == Good)
+                if ((State == ScanState.Collecting || State == ScanState.CargoHoldFull) && created.Owner == Target && created.Good == Good)
                 {
                     Loot.AddUnique(created.Id);
-                    if (State == 11)
+                    if (State == ScanState.Collecting)
                     {
-                        float occupied = (float)Owner.GetCargoOccupied();
-                        if (occupied / Owner.GetCargoHoldSize() > ScanCargoFull)
+                        float occupied = (float)RequiredOwner.GetCargoOccupied();
+                        if (occupied / RequiredOwner.GetCargoHoldSize() > ScanCargoFull)
                         {
-                            State = 12;
+                            State = ScanState.CargoHoldFull;
                             if (LootTimer < 0.0f)
                             {
                                 LootTimer = ScanLootDelay;
@@ -660,13 +656,14 @@ public class ScanTask : BehaviorTask
         return GetStatus();
     }
 
-    public override int Update(DirectiveList directives)
+    public override BehaviorTaskStatus Update(DirectiveList directives)
     {
         directives.CopyFrom(this.Directives);
         this.Directives.Clear();
         return GetStatus();
     }
 
+    internal const int MaxScanRange = 500;
     internal const float ScanLootDelay = 3.1f;
     internal const float ScanResponseTime = 20.0f;
     internal const float ScanCargoFull = 0.7f;

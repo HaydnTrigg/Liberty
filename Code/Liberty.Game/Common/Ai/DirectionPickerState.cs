@@ -4,13 +4,9 @@ public class DirectionPickerState
 {
     public DirectionPickerState()
     {
-        Weights[0] = 1.0f;
-        Weights[1] = 1.0f;
-        Weights[2] = 1.0f;
-        Weights[3] = 1.0f;
-        LastDirection = 0;
+        LastDirection = PickedDirection.None;
     }
 
-    public int LastDirection;
-    public float[] Weights = new float[4];
+    public PickedDirection LastDirection;
+    public DirectionWeights Weights = new(1.0f, 1.0f, 1.0f, 1.0f);
 }

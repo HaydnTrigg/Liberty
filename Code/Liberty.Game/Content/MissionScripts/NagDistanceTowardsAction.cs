@@ -14,7 +14,7 @@ public class NagDistanceTowardsAction : TriggerAction
 
     public float Distance;
 
-    public int Failure;
+    public StringId Failure;
 
     public Vector Position;
 
@@ -22,10 +22,10 @@ public class NagDistanceTowardsAction : TriggerAction
 
     public bool OutOfCombat;
 
-    public NagDistanceTowardsAction(MissionBase? mission) : base(mission)
+    public NagDistanceTowardsAction(MissionBase mission) : base(mission)
     {
         Distance = MissionNags.NagDistance;
-        Failure = 1;
+        Failure = MissionBase.DefaultResultText;
         Position = new Vector(0.0f, 0.0f, 0.0f);
         InCombat = false;
         OutOfCombat = true;
@@ -44,7 +44,7 @@ public class NagDistanceTowardsAction : TriggerAction
 
             if (!ini.IsValueEmpty(4))
             {
-                Failure = ini.GetValueInt(4);
+                Failure = (StringId)ini.GetValueInt(4);
             }
 
             if (!ini.IsValueEmpty(5))
@@ -67,7 +67,7 @@ public class NagDistanceTowardsAction : TriggerAction
 
             if (!ini.IsValueEmpty(6))
             {
-                Failure = ini.GetValueInt(6);
+                Failure = (StringId)ini.GetValueInt(6);
             }
 
             if (!ini.IsValueEmpty(7))
@@ -85,17 +85,16 @@ public class NagDistanceTowardsAction : TriggerAction
 
     public override void Execute()
     {
-        if (ContentPlayer.Find(Mission!.OwnerClient) == null)
+        if (ContentPlayer.Find(Mission.OwnerClient) == null)
         {
             return;
         }
 
         SpaceNpc? npc = MissionNags.FindNagNpc(Mission, Speaker);
 
-        MissionDistanceNag nagObject = new MissionDistanceNag();
-        nagObject.Speaker = !string.Equals(Speaker, "none", StringComparison.OrdinalIgnoreCase) ? Mission.FindObjectId(Speaker) : 0;
+        MissionDistanceNag nagObject = new MissionDistanceNag(Mission);
+        nagObject.Speaker = !string.Equals(Speaker, "none", StringComparison.OrdinalIgnoreCase) ? Mission.FindObjectId(Speaker) : ObjectId.None;
         MissionNags.SetNagSpeaker(nagObject, Mission, npc);
-        nagObject.Mission = Mission;
         nagObject.InCombat = InCombat;
         nagObject.OutOfCombat = OutOfCombat;
         nagObject.HasPosition = true;
@@ -109,7 +108,7 @@ public class NagDistanceTowardsAction : TriggerAction
         else
         {
             nagObject.TargetPosition = Position;
-            nagObject.Target = 0;
+            nagObject.Target = ObjectId.None;
         }
 
         nagObject.Distance = Distance;

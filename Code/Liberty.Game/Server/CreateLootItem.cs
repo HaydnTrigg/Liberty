@@ -4,24 +4,24 @@ public class CreateLootItem
 {
     public CreateLootItem()
     {
-        Id = 0;
-        ContentsArchetypeId = 0;
+        Id = ObjectId.None;
+        ContentsArchetypeId = ArchetypeId.None;
         ContentsHitPoints = 0;
         Units = 0;
-        ArchetypeId = 0;
+        ArchetypeId = ArchetypeId.None;
         HitPoints = 0;
-        Name = 0;
+        Name = StringId.None;
         Temporary = false;
         Flagged = false;
     }
 
-    public uint Id;
-    public uint ContentsArchetypeId;
+    public ObjectId Id;
+    public ArchetypeId ContentsArchetypeId;
     public float ContentsHitPoints;
     public uint Units;
-    public uint ArchetypeId;
+    public ArchetypeId ArchetypeId;
     public float HitPoints;
-    public uint Name;
+    public StringId Name;
     public Vector Position;
     public Quaternion Orientation;
     public Vector Velocity;

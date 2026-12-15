@@ -1,3 +1,5 @@
+using Liberty.Game.Common;
+
 namespace Liberty.Client.Flight;
 
 public interface IPlanetRing
@@ -8,9 +10,9 @@ public interface IPlanetRing
 
     void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds);
 
-    void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera? camera, int piece);
+    void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera camera, int piece);
 
-    void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+    void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
     int GetPieceCount();
 
@@ -24,4 +26,6 @@ public interface IPlanetRing
 
 
     void Delete();
+
+    Universe.Zone RequiredZone { get; }
 }

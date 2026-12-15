@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
@@ -47,14 +49,17 @@ internal class Core : CoreFast, ISerialNumbered
 	int ISerialNumbered.SerialNumber => SerialNumber;
 
 	public VectorList<IController> ControllersOfCore = new VectorList<IController>();
+	public PhysicsEnvironment Environment;
+
 	public SimulationUnit SimulationUnitOfCore;
 
 	public FixedArray2<PhysicsTime> TimeOfCalmReference;
 	public FixedArray2<FloatQuaternion> RotationWorldFromCoreCalmReference;
 	public FixedArray2<FloatPoint> PositionWorldFromCoreCalmReference;
 
-	public Core UnionFindParent;
-	public OldSyncRotation OldSyncInfo;
+	public Core? UnionFindParent;
+	public OldSyncRotation? OldSyncInfo;
+	public OldSyncRotation RequiredOldSyncInfo => OldSyncInfo ?? throw new InvalidOperationException("The core has no saved rotation state.");
 
 	public int MinDistanceEventTimestamp;
 
@@ -92,8 +97,7 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			RealObject realObject = core.Objects.ElementAt(objectIndex);
 			{
-				ObjectEvent eventRevived = new ObjectEvent();
-				eventRevived.RealObject = realObject;
+				ObjectEvent eventRevived = new ObjectEvent { RealObject = realObject };
 				core.Environment.FireEventObjectRevived(eventRevived);
 			}
 		}
@@ -108,8 +112,7 @@ internal class Core : CoreFast, ISerialNumbered
 			RealObject realObject = this.Objects.ElementAt(objectIndex);
 
 			{
-				ObjectEvent eventFrozen = new ObjectEvent();
-				eventFrozen.RealObject = realObject;
+				ObjectEvent eventFrozen = new ObjectEvent { RealObject = realObject };
 				this.Environment.FireEventObjectFrozen(eventFrozen);
 			}
 		}
@@ -207,8 +210,8 @@ internal class Core : CoreFast, ISerialNumbered
 		for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
 		{
 			RealObject realObject = this.Objects.ElementAt(objectIndex);
-			FrictionSynapse frictionSynapse, nextSynapse;
-			ContactPoint contactPoint;
+			FrictionSynapse? frictionSynapse, nextSynapse;
+			ContactPoint? contactPoint;
 			FrictionSystem frictionSystem;
 			frictionSynapse = realObject.GetFirstFrictionSynapse();
 			while (frictionSynapse != null)
@@ -216,7 +219,7 @@ internal class Core : CoreFast, ISerialNumbered
 				nextSynapse = frictionSynapse.GetNext();
 
 				contactPoint = frictionSynapse.GetContactPoint();
-				frictionSystem = contactPoint._frictionSystem;
+				frictionSystem = contactPoint.FrictionSystem;
 				frictionSystem.UnionFindNecessary = true;
 				Core otherCore;
 				otherCore = contactPoint.GetSynapse(0).OwnerObject.GetCore();
@@ -226,7 +229,7 @@ internal class Core : CoreFast, ISerialNumbered
 				}
 				if (otherCore.PhysicallyUnmovable)
 				{
-					contactPoint.Delete(); contactPoint = null;
+					contactPoint.Delete();
 				}
 				else
 				{
@@ -259,7 +262,7 @@ internal class Core : CoreFast, ISerialNumbered
 			{
 				this.MovementState = MovementType.NotSimulated;
 			}
-			objectMovementState = (MovementType)MovementState;
+			objectMovementState = MovementState;
 		}
 
 		for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
@@ -276,20 +279,17 @@ internal class Core : CoreFast, ISerialNumbered
 			{
 				RealObject realObject = this.Objects.ElementAt(objectIndex);
 
-				ContactPoint contactPoint;
-				FrictionSynapse frictionSynapse;
-				FrictionSystem frictionSystem = null;
-				frictionSynapse = realObject.GetFirstFrictionSynapse();
-				if (frictionSynapse != null)
+				FrictionSynapse? frictionSynapse = realObject.GetFirstFrictionSynapse();
+				if (frictionSynapse == null)
 				{
-					contactPoint = frictionSynapse.GetContactPoint();
-					frictionSystem = contactPoint._frictionSystem;
+					continue;
 				}
 
+				FrictionSystem frictionSystem = frictionSynapse.GetContactPoint().FrictionSystem;
 				for (; frictionSynapse != null; frictionSynapse = frictionSynapse.GetNext())
 				{
-					contactPoint = frictionSynapse.GetContactPoint();
-					FrictionSystem nextFrictionSystem = contactPoint._frictionSystem;
+					ContactPoint contactPoint = frictionSynapse.GetContactPoint();
+					FrictionSystem nextFrictionSystem = contactPoint.FrictionSystem;
 					if (nextFrictionSystem != frictionSystem)
 					{
 						frictionSystem.MergeFrictionSystem(nextFrictionSystem);
@@ -310,7 +310,7 @@ internal class Core : CoreFast, ISerialNumbered
 			for (objectIndex = this.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
 			{
 				RealObject realObject = this.Objects.ElementAt(objectIndex);
-				FrictionSynapse frictionSynapse, nextSynapse;
+				FrictionSynapse? frictionSynapse, nextSynapse;
 				ContactPoint contactPoint;
 				frictionSynapse = realObject.GetFirstFrictionSynapse();
 				while (frictionSynapse != null)
@@ -612,8 +612,8 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public void UndoSynchronizeRotationZ()
 	{
-		RotationSpeed.Set(in OldSyncInfo.RotationSpeed);
-		RotationWorldFromCoreNextPsi = OldSyncInfo.RotationWorldFromCoreNextPsi;
+		RotationSpeed.Set(in RequiredOldSyncInfo.RotationSpeed);
+		RotationWorldFromCoreNextPsi = RequiredOldSyncInfo.RotationWorldFromCoreNextPsi;
 		OldSyncInfo = null;
 	}
 
@@ -653,6 +653,7 @@ internal class Core : CoreFast, ISerialNumbered
 		RotationWorldFromCoreNextPsi = RotationWorldFromCoreLastPsi;
 	}
 
+	[MemberNotNull(nameof(Environment), nameof(SimulationUnitOfCore))]
 	protected void Initialize(RealObject realObject)
 	{
 		FastPilingAllowedFlag = false;
@@ -661,7 +662,6 @@ internal class Core : CoreFast, ISerialNumbered
 		RotationInertiasAreEqual = false;
 		UpperLimitRadius = 0.0f;
 		MaxSurfaceDeviation = 0.0f;
-		Environment = null;
 		_rotationInertia = default;
 		RotationSpeedDampFactor = default;
 		_inverseRotationInertia = default;
@@ -669,7 +669,7 @@ internal class Core : CoreFast, ISerialNumbered
 		InverseObjectDiameter = 0.0f;
 		Objects = new ObjectList();
 		FrictionInfo = default;
-		MovementState = 0;
+		MovementState = MovementType.None;
 		TemporarilyUnmovable = false;
 		ImpactsSinceLastPsi = 0;
 		TimeOfLastPsi = default;
@@ -689,7 +689,6 @@ internal class Core : CoreFast, ISerialNumbered
 		MaxSurfaceRotationSpeed = 0.0f;
 		SerialNumber = 0;
 		ControllersOfCore = new VectorList<IController>();
-		SimulationUnitOfCore = null;
 		TimeOfCalmReference = default;
 		RotationWorldFromCoreCalmReference = default;
 		PositionWorldFromCoreCalmReference = default;
@@ -819,16 +818,14 @@ internal class Core : CoreFast, ISerialNumbered
 		this.RecalculateDerivedValues();
 	}
 
-	public FrictionInfoForCore GetFrictionInfo(FrictionSystem frictionSystem)
+	public FrictionInfoForCore? GetFrictionInfo(FrictionSystem frictionSystem)
 	{
 		if (this.PhysicallyUnmovable)
 		{
-			FrictionHash frictionHash = this.FrictionInfo.FrictionInfoHash;
+			FrictionHash? frictionHash = this.FrictionInfo.FrictionInfoHash;
 			if (frictionHash != null)
 			{
-				FrictionInfoForCore frictionInfo;
-				frictionInfo = frictionHash.FindFrictionInfo(frictionSystem);
-				return frictionInfo;
+				return frictionHash.FindFrictionInfo(frictionSystem);
 			}
 			else
 			{
@@ -837,7 +834,7 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 		else
 		{
-			FrictionInfoForCore frictionInfo = this.FrictionInfo.MovableCoreFrictionInfo;
+			FrictionInfoForCore? frictionInfo = this.FrictionInfo.MovableCoreFrictionInfo;
 			if (frictionInfo != null)
 			{
 				if (frictionInfo.OwnerSystem == frictionSystem)
@@ -849,7 +846,12 @@ internal class Core : CoreFast, ISerialNumbered
 		}
 	}
 
-	public FrictionInfoForCore GetMovableCoreFrictionInfo()
+	public FrictionInfoForCore RequireFrictionInfo(FrictionSystem frictionSystem)
+	{
+		return GetFrictionInfo(frictionSystem) ?? throw new InvalidOperationException("The core is not in the friction system.");
+	}
+
+	public FrictionInfoForCore? GetMovableCoreFrictionInfo()
 	{
 		return this.FrictionInfo.MovableCoreFrictionInfo;
 	}
@@ -874,7 +876,9 @@ internal class Core : CoreFast, ISerialNumbered
 	{
 		if (this.PhysicallyUnmovable)
 		{
-			this.FrictionInfo.FrictionInfoHash.RemoveFrictionInfo(frictionInfo);
+			FrictionHash? frictionHash = this.FrictionInfo.FrictionInfoHash;
+			Debug.Assert(frictionHash != null);
+			frictionHash.RemoveFrictionInfo(frictionInfo);
 		}
 		else
 		{
@@ -916,7 +920,7 @@ internal class Core : CoreFast, ISerialNumbered
 
 	public Core UnionFindGetFather()
 	{
-		Core current = this;
+		Core? current = this;
 		Core root = current;
 		while (current != null)
 		{
@@ -936,7 +940,7 @@ internal class Core : CoreFast, ISerialNumbered
 		{
 			RealObject realObject = this.Objects.ElementAt(objectIndex);
 
-			RealSynapse synapse, nextSynapse;
+			RealSynapse? synapse, nextSynapse;
 			for (synapse = realObject.GetFirstExactSynapse(); synapse != null; synapse = nextSynapse)
 			{
 				nextSynapse = synapse.GetNext();
@@ -963,7 +967,7 @@ internal class Core : CoreFast, ISerialNumbered
 					continue;
 				}
 
-				FrictionInfoForCore frictionInfo = otherCore.GetMovableCoreFrictionInfo();
+				FrictionInfoForCore? frictionInfo = otherCore.GetMovableCoreFrictionInfo();
 				if (frictionInfo != null)
 				{
 					continue;
@@ -979,7 +983,7 @@ internal class Core : CoreFast, ISerialNumbered
 
 				if (distance < MinDistanceSettings.Instance.MaxDistanceForFriction)
 				{
-					FrictionSystem affectedFrictionSystem = null;
+					FrictionSystem? affectedFrictionSystem = null;
 					bool hasNewContactPoint = false;
 					minDistance.TryToGenerateManagedFriction(ref affectedFrictionSystem, ref hasNewContactPoint, this.SimulationUnitOfCore, true);
 					if (hasNewContactPoint)

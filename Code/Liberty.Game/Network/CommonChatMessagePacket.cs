@@ -9,7 +9,7 @@ public class CommonChatMessagePacket : Packet
 
     public CommonChatMessagePacket()
     {
-        SetType(CommonPacketType.ChatMessage);
+        SetType(PacketType.ChatMessage);
     }
 
     public void SetMessage(byte[]? bytes, uint size)
@@ -27,7 +27,7 @@ public class CommonChatMessagePacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt32(MessageSize) ||
@@ -40,7 +40,7 @@ public class CommonChatMessagePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         Message = null;
@@ -59,6 +59,6 @@ public class CommonChatMessagePacket : Packet
 
     internal static ChatId ChatIdFromValue(uint value)
     {
-        return new ChatId((ushort)value, ((value >> 16) & 0xFF) != 0);
+        return new ChatId((ushort)value, ((value >> ChatId.ChannelShift) & 0xFF) != 0);
     }
 }

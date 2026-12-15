@@ -14,7 +14,7 @@ public class EncounterSpawner : IMessageHandler
     public List<EncounterCondition> Conditions = new();
     public EncounterRuleTable Table = new();
 
-    public MessageHandlerState MessageHandlerState { get; } = new();
+    public MessageHandlerState MessageHandlerState { get; }
 
     protected virtual void Destruct()
     {
@@ -28,17 +28,18 @@ public class EncounterSpawner : IMessageHandler
 
     public void Delete() => Destruct();
 
-    public virtual void SendDelayedMessage(StateMachineMessage? message, float delay, uint receiver) =>
+    public virtual void SendDelayedMessage(StateMachineMessage message, float delay, uint receiver) =>
         IMessageHandler.SendDelayedMessage(this, message, delay, receiver);
     public uint GetId() => IMessageHandler.GetId(this);
 
     public EncounterSpawner()
     {
-        IMessageHandler.Construct(this, ContentModule.Current._messageRouter);
+        MessageHandlerState = new(ContentModule.Current.RequiredMessageRouter);
+        IMessageHandler.Construct(this);
         Active = false;
     }
 
-    public void StartConditions(int @event, EncounterGroup? group, ContentPlayer? player)
+    public void StartConditions(EncounterCommEvent @event, EncounterGroup group, ContentPlayer? player)
     {
         foreach (EncounterCondition condition in Conditions)
         {
@@ -46,20 +47,20 @@ public class EncounterSpawner : IMessageHandler
             {
                 Prepare(condition, group, player);
 
-                EncounterRuleMessage message = new(EncounterMessageId.EncounterRule, condition);
-                SendDelayedMessage(message, condition.Delay, group!.GetId());
+                EncounterRuleMessage message = new(condition);
+                SendDelayedMessage(message, condition.Delay, group.GetId());
                 message.Delete();
             }
         }
     }
 
-    public void Prepare(EncounterCondition? condition, EncounterGroup? group, ContentPlayer? player)
+    public void Prepare(EncounterCondition condition, EncounterGroup group, ContentPlayer? player)
     {
-        condition!.Started = true;
+        condition.Started = true;
 
         foreach (GcsLine? gcsLine in condition.Lines)
         {
-            EncounterCommLine line = (EncounterCommLine)gcsLine!;
+            EncounterCommLine line = (EncounterCommLine)gcsLine;
             line.Lines.Clear();
             line.Clients.Clear();
             TestRule(true, line, group, player);
@@ -68,13 +69,13 @@ public class EncounterSpawner : IMessageHandler
             uint voice = line.GetVoice();
             string variant = GcsLineParts.GetLineVariant(line.Line, "-", voice);
             line.Lines.Add(GameApi.GetNicknameId(variant));
-            line.TextId = 19001;
+            line.TextId = GcsLine.TextBase + 1;
             line.Ready = true;
         }
     }
 
-    public virtual bool TestRule(bool forSpeaker, EncounterCommLine? rule, EncounterGroup? group, ContentPlayer? player)
+    public virtual bool TestRule(bool forSpeaker, EncounterCommLine rule, EncounterGroup group, ContentPlayer? player)
     {
-        return group!.TestRule(forSpeaker, rule, player);
+        return group.TestRule(forSpeaker, rule, player);
     }
 }

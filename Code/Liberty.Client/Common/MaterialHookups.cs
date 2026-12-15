@@ -26,8 +26,8 @@ public static class MaterialHookups
     public static void HookUpInstance(int instance)
     {
         HookUpInstanceLods(instance);
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
         {
             HookUpInstanceLods(child);
         }

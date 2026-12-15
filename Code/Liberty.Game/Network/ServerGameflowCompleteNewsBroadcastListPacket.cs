@@ -4,6 +4,6 @@ public class ServerGameflowCompleteNewsBroadcastListPacket : ValuePacket
 {
     public ServerGameflowCompleteNewsBroadcastListPacket()
     {
-        SetType(ServerPacketType.GameflowCompleteNewsBroadcastList);
+        SetType(PacketType.GameflowCompleteNewsBroadcastList);
     }
 }

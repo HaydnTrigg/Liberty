@@ -2,6 +2,6 @@ namespace Liberty.Game.Server;
 
 public class SystemSwitchOutPacket
 {
-    public uint Ship;
-    public uint Gate;
+    public ObjectId Ship;
+    public ObjectId Gate;
 }

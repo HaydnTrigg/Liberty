@@ -1,12 +1,12 @@
 namespace Liberty.Game.Content.Comms;
 
-public static class CallSignPart
+public enum CallSignPart
 {
-    public const int Kind = 0;
+    Kind,
 
-    public const int Designation = 1;
+    Designation,
 
-    public const int Wing = 2;
+    Wing,
 
-    public const int Number = 3;
+    Number,
 }

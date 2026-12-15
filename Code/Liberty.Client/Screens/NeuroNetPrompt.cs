@@ -1,5 +1,6 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Screens;
 
@@ -18,21 +19,21 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        if (!base.Setup(parent, 0))
+        if (!base.Setup(parent, null))
         {
             return false;
         }
 
         Mouse.SetCursor("Arrow", false);
-        Kind = (int)argument!;
+        Kind = RequireSetup<PromptSetup>(setup).Kind;
         CreateStatic("PromptFrame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f),
             null, GeneralDialogs.s_origin, false, false, false, true, true, false, 0);
         Text = CreateRichText("PromptText", GeneralDialogs.PromptTextWidth, GeneralDialogs.PromptTextHeight,
             new Vector(GeneralDialogs.PromptTextX, GeneralDialogs.PromptTextY, -1.0f), true);
 
-        if (Kind == GeneralDialogs.PromptTextEntry)
+        if (Kind == PromptKind.TextEntry)
         {
             EditBox = (RichTextEditWindow?)WindowManager.CreateWindow("PromptEdit", "RichTextEditWin", this, null);
         }
@@ -44,7 +45,7 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
             EditBox.SetPassword(true);
             EditBox.SetUseStyle(true);
             EditBox.SetIme(false);
-            EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+            EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
             RenderDisplayList prefix = EditBox.GetPrefix();
             prefix.Nodes.Clear();
             prefix.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
@@ -53,36 +54,36 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
             EditBox.Focus();
         }
 
-        uint firstTip = Kind == GeneralDialogs.PromptTextEntry ? GeneralDialogs.IdsOkTip : 0;
+        StringId firstTip = Kind == PromptKind.TextEntry ? GeneralDialogs.IdsOkTip : StringId.None;
 
         Vector buttonSize = new Vector(0.05f, 0.017f, 0.0f);
-        if (Kind == GeneralDialogs.PromptTextEntry)
+        if (Kind == PromptKind.TextEntry)
         {
             FirstButton = CreateRichTextButton("PromptOk", "ui_select_item", new Vector(0.0f, -0.065f, -1.0f), buttonSize,
-                false, (int)firstTip, ResourceStrings.IdsOk, 0, 0);
+                false, firstTip, ResourceStrings.IdsOk, UserCommand.None);
         }
-        else if (Kind == GeneralDialogs.PromptYesNo || Kind == GeneralDialogs.PromptChoice)
+        else if (Kind == PromptKind.YesNo || Kind == PromptKind.Choice)
         {
-            bool yesNo = Kind == GeneralDialogs.PromptYesNo;
+            bool yesNo = Kind == PromptKind.YesNo;
             FirstButton = CreateRichTextButton("PromptYes", "ui_select_item", new Vector(-0.07f, -0.065f, -1.0f),
-                buttonSize, false, (int)firstTip, yesNo ? ResourceStrings.IdsYes : 0, 0, 0);
+                buttonSize, false, firstTip, yesNo ? ResourceStrings.IdsYes : StringId.None, UserCommand.None);
             SecondButton = CreateRichTextButton("PromptNo", "ui_select_item", new Vector(0.07f, -0.065f, -1.0f),
-                buttonSize, false, 0, yesNo ? ResourceStrings.IdsNo : 0, 0, 0);
+                buttonSize, false, StringId.None, yesNo ? ResourceStrings.IdsNo : StringId.None, UserCommand.None);
         }
 
         CloseButton = CreateButtonControl("PromptExit", "Interface\\NeuroNet\\Inventory\\X.3db", null,
             "ui_select_item", null, new Vector(0.345f, 0.105f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false,
-            false, 0, 0, 0);
+            false, StringId.None, StringId.None, UserCommand.None);
         ZOrder = GeneralDialogs.DialogZOrder;
         Layer = GeneralDialogs.DialogLayer;
         switch (Kind)
         {
-            case GeneralDialogs.PromptYesNo:
+            case PromptKind.YesNo:
                 ((Event.IHandler)this).Add(UserCommand.Yes);
                 ((Event.IHandler)this).Add(UserCommand.No);
                 ((Event.IHandler)this).Add(UserCommand.Cancel);
                 break;
-            case GeneralDialogs.PromptChoice:
+            case PromptKind.Choice:
                 ((Event.IHandler)this).Add(UserCommand.Cancel);
                 break;
         }
@@ -96,15 +97,15 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         base.Draw();
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         switch (command)
         {
-            case ControlNotification.EditEntered:
-                Close(GeneralDialogs.AnswerYes);
+            case WindowCommand.EditEntered:
+                Close(PromptAnswer.Yes);
                 return true;
-            case ControlNotification.EditCancelled:
-                Close(GeneralDialogs.AnswerNo);
+            case WindowCommand.EditCancelled:
+                Close(PromptAnswer.No);
                 return true;
         }
         return base.HandleCommand(command, sender, value);
@@ -115,49 +116,49 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         GeneralDialogs.ShowDialogAt(this, offset);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
             case ControlNotification.Clicked:
                 if (sender == CloseButton)
                 {
-                    Close(GeneralDialogs.AnswerNo);
+                    Close(PromptAnswer.No);
                 }
                 else if (sender == SecondButton)
                 {
-                    Close(Kind == GeneralDialogs.PromptChoice ? GeneralDialogs.AnswerSecondChoice : GeneralDialogs.AnswerNo);
+                    Close(Kind == PromptKind.Choice ? PromptAnswer.SecondChoice : PromptAnswer.No);
                 }
                 else if (sender == FirstButton)
                 {
-                    Close(Kind == GeneralDialogs.PromptChoice ? GeneralDialogs.AnswerFirstChoice : GeneralDialogs.AnswerYes);
+                    Close(Kind == PromptKind.Choice ? PromptAnswer.FirstChoice : PromptAnswer.Yes);
                 }
                 break;
         }
         return false;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {
             case UserCommand.Yes:
-                Close(GeneralDialogs.AnswerYes);
+                Close(PromptAnswer.Yes);
                 return true;
             case UserCommand.Cancel:
             case UserCommand.No:
-                Close(GeneralDialogs.AnswerNo);
+                Close(PromptAnswer.No);
                 return true;
         }
         return false;
     }
 
-    public void SetText(uint ids, uint style)
+    public void SetText(StringId ids, TextStyle style)
     {
-        if (Text != null && ids != 0)
+        if (Text != null && ids != StringId.None)
         {
             RenderDisplayList list = new();
-            list.Nodes.Add(new RdlEntry(new StyleNode((ushort)style)));
+            list.Nodes.Add(new RdlEntry(new StyleNode(style)));
             if (RichText.ReadInfocard(ids, list))
             {
                 Text.Clear();
@@ -167,12 +168,12 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         }
     }
 
-    public void SetText(RenderDisplayList list, uint style)
+    public void SetText(RenderDisplayList list, TextStyle style)
     {
         if (Text != null)
         {
             Text.Clear();
-            Text.Append(new StyleNode((ushort)style));
+            Text.Append(new StyleNode(style));
             Text.Append(list);
         }
     }
@@ -184,20 +185,20 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         {
             return;
         }
-        RichTextWindow? buttonText = button.RichTextReference;
-        buttonText!.Clear();
-        buttonText.Append(new StyleNode(RichTextStyle.Button));
+        RichTextWindow buttonText = button.RequiredRichText;
+        buttonText.Clear();
+        buttonText.Append(new StyleNode(TextStyle.Button));
         buttonText.Append(new JustifyNode(TextJustify.Center));
         buttonText.Append(list);
     }
 
-    public void Close(int answer)
+    public void Close(PromptAnswer answer)
     {
         if (EditBox != null && EnteredText != null)
         {
             string enteredText = "";
             EditBox.GetText(ref enteredText, 1024);
-            EnteredText.Value = enteredText;
+            EnteredText.Clear().Append(enteredText);
         }
         if (Answer != null)
         {
@@ -207,11 +208,11 @@ public class NeuroNetPrompt : WindowControl, Event.IHandler
         WindowManager.Destroy(this);
     }
 
-    public global::System.Runtime.CompilerServices.StrongBox<int>? Answer = null;
+    public global::System.Runtime.CompilerServices.StrongBox<PromptAnswer>? Answer = null;
 
-    public global::System.Runtime.CompilerServices.StrongBox<string>? EnteredText = null;
+    public global::System.Text.StringBuilder? EnteredText = null;
 
-    public int Kind = GeneralDialogs.PromptTextEntry;
+    public PromptKind Kind = PromptKind.TextEntry;
 
     public RichTextWindow? Text;
 

@@ -1,7 +1,11 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class LightTree
 {
+    internal const int Capacity = 256;
+
     public class Entry
     {
         public LightTree.Entry? Next;
@@ -47,14 +51,14 @@ public class LightTree
         Root.HalfSide = RootSideLength / 2;
 
         FreeEntries = null;
-        for (int entryIndex = 0; entryIndex < 256; entryIndex++)
+        for (int entryIndex = 0; entryIndex < Capacity; entryIndex++)
         {
             Entries[entryIndex].Next = FreeEntries;
             FreeEntries = Entries[entryIndex];
         }
 
         FreeNodes = null;
-        for (int nodeIndex = 0; nodeIndex < 256; nodeIndex++)
+        for (int nodeIndex = 0; nodeIndex < Capacity; nodeIndex++)
         {
             Nodes[nodeIndex].Children[0] = FreeNodes;
             FreeNodes = Nodes[nodeIndex];
@@ -76,9 +80,9 @@ public class LightTree
         return node;
     }
 
-    public LightTree.Node? GetChild(LightTree.Node? node, int index, int sideX, int sideZ)
+    public LightTree.Node? GetChild(LightTree.Node node, int index, int sideX, int sideZ)
     {
-        LightTree.Node? child = node!.Children[index];
+        LightTree.Node? child = node.Children[index];
         if (child == null)
         {
             child = NewNode();
@@ -94,9 +98,9 @@ public class LightTree
         return child;
     }
 
-    public void Insert(LightTree.Node? node, LightTree.Entry entry)
+    public void Insert(LightTree.Node node, LightTree.Entry entry)
     {
-        if (node!.HalfSide >= entry.Radius)
+        if (node.HalfSide >= entry.Radius)
         {
             int radius = entry.Radius;
             int offsetX = entry.X - node.X;
@@ -153,7 +157,7 @@ public class LightTree
         }
     }
 
-    public int Collect(global::System.Span<LightTree.Node?> found, LightTree.Node? node, LightTree.Entry area)
+    public int Collect(global::System.Span<LightTree.Node> found, LightTree.Node? node, LightTree.Entry area)
     {
         if (node == null)
         {
@@ -194,9 +198,9 @@ public class LightTree
         return count;
     }
 
-    public LightTree.Entry[] Entries = Arrays.New<LightTree.Entry>(256);
+    public LightTree.Entry[] Entries = Arrays.New<LightTree.Entry>(Capacity);
     public LightTree.Entry? FreeEntries;
-    public LightTree.Node[] Nodes = Arrays.New<LightTree.Node>(256);
+    public LightTree.Node[] Nodes = Arrays.New<LightTree.Node>(Capacity);
     public LightTree.Node? FreeNodes;
     public LightTree.Node Root = new();
     public int RootSideLength;

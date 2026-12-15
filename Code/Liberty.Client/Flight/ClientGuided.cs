@@ -1,3 +1,5 @@
+using System;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -5,7 +7,7 @@ namespace Liberty.Client.Flight;
 
 public class ClientGuided : ClientMunition
 {
-    public ClientGuided() : base((uint)ObjectKind.Guided)
+    public ClientGuided() : base(ObjectKind.Guided)
     {
     }
 
@@ -14,23 +16,18 @@ public class ClientGuided : ClientMunition
         return ObjectType.Guided;
     }
 
-    public new ArchetypeClient.Munition? ClientArchetype()
-    {
-        return (ArchetypeClient.Munition?)Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.archetype!.ClientObject;
-    }
-
     public int EngineIndex()
     {
-        return ((ICommonObjectLink)this).GetCommonObject()!.GetArchetype()!.EngineIndex;
+        return RequiredCommonObject.GetArchetype().EngineIndex;
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Guided, archetype);
-        Guided.Cast(((ICommonObjectLink)this).GetCommonObject())!.Open(archetype);
+        ((Guided)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         ((ICommonObjectLink)this).SetCommonObject(GameObject.Find(id, GameObject.Class.Guided));
         return ((ICommonObjectLink)this).GetCommonObject() != null;
@@ -50,11 +47,11 @@ public class ClientGuided : ClientMunition
         }
     }
 
-    public override void HitObject(ClientGameObject? other, ushort otherSubObject)
+    public override void HitObject(ClientGameObject other, ushort otherSubObject)
     {
-        if (GameMode.IsSinglePlayer() || other!.OwnerPlayer() == Player.ClientId)
+        if (GameMode.IsSinglePlayer() || other.OwnerPlayer() == Player.ClientId)
         {
-            ReportHit(Projectile.Cast(((ICommonObjectLink)this).GetCommonObject()), other, otherSubObject);
+            ReportHit(((Projectile)RequiredCommonObject), other, otherSubObject);
         }
     }
 
@@ -76,11 +73,11 @@ public class ClientGuided : ClientMunition
     {
         Transform transform = Transform.Identity;
         bool found = false;
-        if (ClientArchetype()!.HardpointTrailParent.Value.Length != 0)
+        if (RequiredClientArchetype.HardpointTrailParent.Value.Length != 0)
         {
             int index = -1;
             global::Liberty.Engine.Scene.HardpointInfo placement = default;
-            if (Hierarchy.FindHardpointInParentSpace(GetIndex(), ClientArchetype()!.HardpointTrailParent, ref index, ref placement))
+            if (Hierarchy.FindHardpointInParentSpace(GetIndex(), RequiredClientArchetype.HardpointTrailParent, ref index, ref placement))
             {
                 transform.Translation = placement.Point;
                 transform.Orientation = placement.Orientation;
@@ -88,7 +85,7 @@ public class ClientGuided : ClientMunition
             }
             else
             {
-                GameLog.Error($"{((ICommonObjectLink)this).GetCommonObject()!.GetArchetype()!.Nickname.GetString()}: Missing HP_trail_parent({(string)ClientArchetype()!.HardpointTrailParent}).");
+                GameLog.Error($"{RequiredCommonObject.GetArchetype().Nickname.GetString()}: Missing HP_trail_parent({(string)RequiredClientArchetype.HardpointTrailParent}).");
             }
         }
         if (!found)
@@ -106,17 +103,17 @@ public class ClientGuided : ClientMunition
         return transform;
     }
 
-    public override void SetTarget(SpaceObject? target, ushort subObject, int client)
+    public override void SetTarget(SpaceObject? target, ushort subObject, ClientId client)
     {
-        Guided? guided = Guided.Cast(((ICommonObjectLink)this).GetCommonObject());
-        if (!guided!.MunitionArchetype()!.IsGuided())
+        Guided guided = (Guided)RequiredCommonObject;
+        if (!guided.MunitionArchetype().IsGuided())
         {
             return;
         }
 
         if (guided.GetTarget() != target || guided.GetSubTarget() != subObject)
         {
-            bool isOwnRequest = client == -1 || client == (int)Space.GetClientId();
+            bool isOwnRequest = client == ClientId.Local || client == Space.GetClientId();
             if (!GameMode.IsSinglePlayer() || isOwnRequest)
             {
                 guided.SetTarget(target);
@@ -127,10 +124,12 @@ public class ClientGuided : ClientMunition
                 SetTargetRequest packet = new SetTargetRequest();
                 packet.Ship = GetId();
                 packet.Slot = SubObjectIds.None;
-                packet.Target = target != null ? target.GetId() : 0;
+                packet.Target = target != null ? target.GetId() : ObjectId.None;
                 packet.SubObjectId = subObject;
-                ClientMain.Server!.SetTarget(Player.ClientId, packet);
+                ClientMain.Server.SetTarget(Player.ClientId, packet);
             }
         }
     }
+
+    public new ArchetypeClient.Munition RequiredClientArchetype => RequiredCommonObject.GetArchetype().RequireClientObject<ArchetypeClient.Munition>();
 }

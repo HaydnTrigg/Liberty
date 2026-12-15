@@ -6,10 +6,10 @@ public class ServerGameflowUpdateAmbientScriptPacket : Packet
 
     public ServerGameflowUpdateAmbientScriptPacket()
     {
-        SetType(ServerPacketType.GameflowUpdateAmbientScript);
+        SetType(PacketType.GameflowUpdateAmbientScript);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -19,8 +19,8 @@ public class ServerGameflowUpdateAmbientScriptPacket : Packet
         int sizeAt = Cursor.Position;
         if (!WriteUInt32(0) ||
             !WriteUInt32(Script.Id) ||
-            !WriteUInt32(Script.Room) ||
-            !WriteUInt32(Script.Type) ||
+            !WriteId(Script.Room) ||
+            !WriteUInt32((uint)Script.Type) ||
             !WriteBool(Script.Loop) ||
             !WriteAnsiText(Script.Name))
         {
@@ -30,7 +30,7 @@ public class ServerGameflowUpdateAmbientScriptPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -43,8 +43,8 @@ public class ServerGameflowUpdateAmbientScriptPacket : Packet
         uint end = Cursor.Size + size;
         byte loop = 0;
         if (!ReadUInt32(ref Script.Id) ||
-            !ReadUInt32(ref Script.Room) ||
-            !ReadUInt32(ref Script.Type) ||
+            !ReadId(ref Script.Room) ||
+            !ReadEnum(ref Script.Type) ||
             !ReadByte(ref loop) ||
             !ReadAnsiText(ref Script.Name))
         {

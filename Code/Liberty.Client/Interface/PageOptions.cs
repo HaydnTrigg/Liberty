@@ -6,31 +6,31 @@ public class PageOptions : UIPage.MasterWindow
 {
     public PageOptions() : base(null)
     {
-        NextState = Intro.None;
+        NextState = IntroState.None;
         Preferences = null;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, 0);
-        NextState = Intro.None;
-        Preferences = (NeuroNetPreferences?)WindowManager.CreateWindow("NN_Preferences", "NN_Preferences", null, 1).AsControl();
+        base.Setup(parent, null);
+        NextState = IntroState.None;
+        Preferences = WindowManager.RequireNewWindow<NeuroNetPreferences>("NN_Preferences", "NN_Preferences", null, new PreferencesSetup(InGame: false));
         return true;
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.TextMessageButtonClicked)
+        if (command == WindowCommand.TextMessageButtonClicked)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-            if (value != ControlNotification.TextMessageButtonBack)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+            if ((OptionsPageButton)value != OptionsPageButton.Back)
             {
                 return false;
             }
-            NextState = Intro.Menu;
+            NextState = IntroState.Menu;
             return true;
         }
-        return command == ControlNotification.ListBoxDoubleClicked;
+        return command == WindowCommand.ItemDoubleClicked;
     }
 
     public bool IsDone()
@@ -41,19 +41,19 @@ public class PageOptions : UIPage.MasterWindow
             Preferences = null;
             return true;
         }
-        return Preferences == null || NextState != Intro.None;
+        return Preferences == null || NextState != IntroState.None;
     }
 
-    public int GetNext()
+    public IntroState GetNext()
     {
         if (Preferences == null || Preferences.Closed)
         {
-            return Intro.Menu;
+            return IntroState.Menu;
         }
         return NextState;
     }
 
-    public int NextState;
+    public IntroState NextState;
 
     public NeuroNetPreferences? Preferences;
 }

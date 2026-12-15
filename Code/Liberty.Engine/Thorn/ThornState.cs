@@ -2,7 +2,7 @@ namespace Liberty.Engine.Thorn;
 
 public enum ThornState
 {
-    Invalid = 0,
+    Invalid,
 
     Ready,
 

@@ -20,10 +20,10 @@ public static class OpenGl
         RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.ClearColor, color);
     }
 
-    public static void Clear(global::Liberty.Graphics.ClearFlags flags)
+    public static void Clear(bool color, bool depth)
     {
         RenderHost.Pipeline.SetDepthRange(0.0f, 1.0f);
-        RenderHost.Pipeline.Clear(flags, null);
+        RenderHost.Pipeline.Clear(color, depth);
     }
 
     public static void SetViewport(int left, int bottom, int width, int height)
@@ -35,7 +35,7 @@ public static class OpenGl
         RenderHost.Pipeline.SetViewport(left, DisplayManager.ScreenHeight - bottom - height, width, height);
     }
 
-    public static void Begin(uint mode)
+    public static void Begin(PrimitiveMode mode)
     {
         s_state.Mode = mode;
         s_state.IndexCount = 0;
@@ -47,63 +47,63 @@ public static class OpenGl
 
     public static void End()
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Clipping, 1u);
+        RenderHost.Pipeline.SetClipping(true);
         ApplyTexture();
 
         if (s_state.VertexCount > 0)
         {
             RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.VertexColor);
 
-            uint lighting;
+            global::Liberty.Graphics.StateValue lighting;
             ushort[] indices = new ushort[LocalIndexCount];
             RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, s_state.Lighting ? 1u : 0u);
+            RenderHost.Pipeline.SetLighting(s_state.Lighting);
             global::Liberty.Rendering.PipelineExtensions.SetModelView(RenderHost.Pipeline, s_state.ModelView);
 
             switch (s_state.Mode)
             {
-                case Points:
-                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitivePointList, VertexLayout, s_state._vertices, s_state.VertexCount);
+                case PrimitiveMode.Points:
+                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.PointList, VertexLayout, s_state._vertices, s_state.VertexCount);
                     break;
 
-                case Lines:
+                case PrimitiveMode.Lines:
                     if (s_state.UsesCallerIndices)
                     {
-                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, VertexLayout, s_state._vertices, s_state.VertexCount, s_state.Indices, s_state.IndexCount);
+                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Files.PrimitiveType.LineList, VertexLayout, s_state._vertices, s_state.VertexCount, s_state.Indices, s_state.IndexCount);
                     }
                     else
                     {
-                        RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, VertexLayout, s_state._vertices, s_state.VertexCount);
+                        RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.LineList, VertexLayout, s_state._vertices, s_state.VertexCount);
                     }
                     break;
 
-                case LineStrip:
-                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
+                case PrimitiveMode.LineStrip:
+                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.LineStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
                     break;
 
-                case LineLoop:
-                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
+                case PrimitiveMode.LineLoop:
+                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.LineStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
                     indices[0] = (ushort)(s_state.VertexCount - 1);
                     indices[1] = 0;
-                    RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveLineList, VertexLayout, s_state._vertices, s_state.VertexCount, indices, 2);
+                    RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Files.PrimitiveType.LineList, VertexLayout, s_state._vertices, s_state.VertexCount, indices, 2);
                     break;
 
-                case Triangles:
+                case PrimitiveMode.Triangles:
                     if (s_state.UsesCallerIndices)
                     {
-                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, VertexLayout, s_state._vertices, s_state.VertexCount, s_state.Indices, s_state.IndexCount);
+                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Files.PrimitiveType.TriangleList, VertexLayout, s_state._vertices, s_state.VertexCount, s_state.Indices, s_state.IndexCount);
                     }
                     else
                     {
-                        RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, VertexLayout, s_state._vertices, s_state.VertexCount);
+                        RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.TriangleList, VertexLayout, s_state._vertices, s_state.VertexCount);
                     }
                     break;
 
-                case TriangleStrip:
-                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
+                case PrimitiveMode.TriangleStrip:
+                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.TriangleStrip, VertexLayout, s_state._vertices, s_state.VertexCount);
                     break;
 
-                case Quads:
+                case PrimitiveMode.Quads:
                     {
                         int count = (int)s_state.IndexCount;
                         if (count >= MaxQuadIndices)
@@ -122,17 +122,17 @@ public static class OpenGl
                             indices[triangleIndexCount + 5] = s_state.Indices[quadIndex + 3];
                         }
 
-                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, VertexLayout, s_state._vertices, s_state.VertexCount, indices, (uint)triangleIndexCount);
+                        RenderHost.Pipeline.DrawIndexed<Vertex>(global::Liberty.Files.PrimitiveType.TriangleList, VertexLayout, s_state._vertices, s_state.VertexCount, indices, (uint)triangleIndexCount);
                     }
                     break;
 
-                case TriangleFan:
-                case Polygon:
-                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleFan, VertexLayout, s_state._vertices, s_state.VertexCount);
+                case PrimitiveMode.TriangleFan:
+                case PrimitiveMode.Polygon:
+                    RenderHost.Pipeline.Draw<Vertex>(global::Liberty.Files.PrimitiveType.TriangleFan, VertexLayout, s_state._vertices, s_state.VertexCount);
                     break;
 
                 default:
-                    GameLog.Warning($"GL: End with an invalid vertex mode (0x{s_state.Mode:X})");
+                    GameLog.Warning($"GL: End with an invalid vertex mode ({s_state.Mode?.ToString() ?? "none"})");
                     break;
             }
 
@@ -140,7 +140,7 @@ public static class OpenGl
             RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
         }
 
-        s_state.Mode = unchecked((uint)-1);
+        s_state.Mode = null;
         s_state.VertexCount = 0;
         s_state.IndexCount = 0;
         s_state.UsesCallerIndices = false;
@@ -220,29 +220,29 @@ public static class OpenGl
         Vertex3f(point.X, point.Y, point.Z);
     }
 
-    public static void Enable(uint capability)
+    public static void Enable(GlCapability capability)
     {
         switch (capability)
         {
-            case CullFace:
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+            case GlCapability.CullFace:
+                RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
                 break;
 
-            case Lighting:
+            case GlCapability.Lighting:
                 s_state.Lighting = true;
                 break;
 
-            case DepthTest:
+            case GlCapability.DepthTest:
                 s_state.DepthTest = true;
                 ApplyDepth();
                 break;
 
-            case Blend:
-                s_state.BlendEnable = 1;
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1u);
+            case GlCapability.Blend:
+                s_state.BlendEnable = true;
+                RenderHost.Pipeline.SetAlphaBlendEnable(true);
                 break;
 
-            case Texture2D:
+            case GlCapability.Texture2D:
                 s_state.TextureEnabled = true;
                 break;
 
@@ -252,39 +252,39 @@ public static class OpenGl
         }
     }
 
-    public static void Disable(uint capability)
+    public static void Disable(GlCapability capability)
     {
         switch (capability)
         {
-            case CullFace:
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+            case GlCapability.CullFace:
+                RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
                 break;
 
-            case Lighting:
+            case GlCapability.Lighting:
                 s_state.Lighting = false;
                 break;
 
-            case Fog:
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, 0u);
+            case GlCapability.Fog:
+                RenderHost.Pipeline.SetFogEnable(false);
+                RenderHost.Pipeline.SetFogTableMode(global::Liberty.Files.FogMode.None);
+                RenderHost.Pipeline.SetFogVertexMode(global::Liberty.Files.FogMode.None);
+                RenderHost.Pipeline.SetFogColor(0u);
+                RenderHost.Pipeline.SetFogStart(0.0f);
+                RenderHost.Pipeline.SetFogEnd(0.0f);
+                RenderHost.Pipeline.SetFogDensity(0.0f);
                 break;
 
-            case DepthTest:
+            case GlCapability.DepthTest:
                 s_state.DepthTest = false;
                 ApplyDepth();
                 break;
 
-            case Blend:
-                s_state.BlendEnable = 0;
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
+            case GlCapability.Blend:
+                s_state.BlendEnable = false;
+                RenderHost.Pipeline.SetAlphaBlendEnable(false);
                 break;
 
-            case Texture2D:
+            case GlCapability.Texture2D:
                 s_state.TextureEnabled = false;
                 RenderHost.Pipeline.SetTexture(0, 0);
                 break;
@@ -301,22 +301,22 @@ public static class OpenGl
         s_state.TextureEnabled = true;
     }
 
-    public static void BlendFunction(uint source, uint destination)
+    public static void BlendFunction(global::Liberty.Graphics.BlendFactor source, global::Liberty.Graphics.BlendFactor destination)
     {
         s_state.SourceBlend = source;
         s_state.DestinationBlend = destination;
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, s_state.SourceBlend);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, s_state.DestinationBlend);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, s_state.BlendEnable);
+        RenderHost.Pipeline.SetSourceBlend(s_state.SourceBlend);
+        RenderHost.Pipeline.SetDestinationBlend(s_state.DestinationBlend);
+        RenderHost.Pipeline.SetAlphaBlendEnable(s_state.BlendEnable);
     }
 
-    public static void DepthFunction(uint function)
+    public static void DepthFunction(global::Liberty.Graphics.CompareFunction function)
     {
         s_state.DepthFunction = function;
         ApplyDepth();
     }
 
-    public static void DepthMask(uint write)
+    public static void DepthMask(bool write)
     {
         s_state.DepthWrite = write;
         ApplyDepth();
@@ -354,15 +354,12 @@ public static class OpenGl
         RenderHost.Pipeline.SetOrthographic(left, right, bottom, top, nearPlane, farPlane);
     }
 
-    public static void GetIntegerv(uint parameterName, global::System.Span<int> parameters)
+    public static void GetViewport(global::System.Span<int> viewport)
     {
-        if (parameterName == Viewport)
-        {
-            parameters[0] = s_viewportX;
-            parameters[1] = s_viewportY;
-            parameters[2] = s_viewportWidth;
-            parameters[3] = s_viewportHeight;
-        }
+        viewport[0] = s_viewportX;
+        viewport[1] = s_viewportY;
+        viewport[2] = s_viewportWidth;
+        viewport[3] = s_viewportHeight;
     }
 
     public static void SetFog(global::System.ReadOnlySpan<float> color, float start, float end)
@@ -375,20 +372,20 @@ public static class OpenGl
         RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out fogPerPixel);
         if (fogPerPixel == 0)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogNone);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogLinear);
+            RenderHost.Pipeline.SetFogTableMode(global::Liberty.Files.FogMode.None);
+            RenderHost.Pipeline.SetFogVertexMode(global::Liberty.Files.FogMode.Linear);
         }
         else
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, global::Liberty.Graphics.D3D8Values.FogLinear);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, global::Liberty.Graphics.D3D8Values.FogNone);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.RangeFogEnable, 0u);
+            RenderHost.Pipeline.SetFogTableMode(global::Liberty.Files.FogMode.Linear);
+            RenderHost.Pipeline.SetFogVertexMode(global::Liberty.Files.FogMode.None);
+            RenderHost.Pipeline.SetRangeFogEnable(false);
         }
 
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, (uint)((0xff << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff)));
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, FloatBits(start));
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, FloatBits(end));
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, 1u);
+        RenderHost.Pipeline.SetFogColor((uint)((0xff << 24) | ((red & 0xff) << 16) | ((green & 0xff) << 8) | (blue & 0xff)));
+        RenderHost.Pipeline.SetFogStart(start);
+        RenderHost.Pipeline.SetFogEnd(end);
+        RenderHost.Pipeline.SetFogEnable(true);
     }
 
     public static void OrthoScreen()
@@ -461,7 +458,7 @@ public static class OpenGl
 
     public static void OrthoCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+        global::Liberty.Engine.Cameras.ViewPane pane = Require(camera).Pane;
         Ortho(0.0f, (float)(pane.Right - pane.Left + 1), (float)(pane.Bottom - pane.Top + 1), 0.0f, -1.0f, 1.0f);
     }
 
@@ -481,13 +478,14 @@ public static class OpenGl
 
     public static void PerspectiveCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        Perspective(camera.FovY, camera.Aspect, camera.ZNear, camera.ZFar);
+        global::Liberty.Engine.Cameras.IRenderCamera drawn = Require(camera);
+        Perspective(drawn.FovY, drawn.Aspect, drawn.ZNear, drawn.ZFar);
     }
 
     public static void SetCamera(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
         PerspectiveCamera(camera);
-        WorldTransform(null, camera.InverseTransform);
+        WorldTransform(null, Require(camera).InverseTransform);
     }
 
     public static void PushProjection()
@@ -507,16 +505,16 @@ public static class OpenGl
     {
         if (s_cacheProjection)
         {
-            if (s_state.SavedProjection == (int)ProjectionType.Perspective)
+            if (s_state.SavedProjection == ProjectionType.Perspective)
             {
                 Perspective(s_state.SavedProjectionParameters[0], s_state.SavedProjectionParameters[1], s_state.SavedProjectionParameters[2], s_state.SavedProjectionParameters[3]);
             }
-            else if (s_state.SavedProjection == (int)ProjectionType.Ortho)
+            else if (s_state.SavedProjection == ProjectionType.Ortho)
             {
                 Ortho(s_state.SavedProjectionParameters[0], s_state.SavedProjectionParameters[1], s_state.SavedProjectionParameters[2], s_state.SavedProjectionParameters[3], s_state.SavedProjectionParameters[4], s_state.SavedProjectionParameters[5]);
             }
 
-            s_state.SavedProjection = (int)ProjectionType.None;
+            s_state.SavedProjection = ProjectionType.None;
         }
         else
         {
@@ -524,25 +522,6 @@ public static class OpenGl
         }
     }
 
-    public const uint Points = 1;
-    public const uint Lines = 2;
-    public const uint LineStrip = 3;
-    public const uint Triangles = 4;
-    public const uint TriangleStrip = 5;
-    public const uint TriangleFan = 6;
-    public const uint LineLoop = 7;
-    public const uint Quads = 8;
-    public const uint Polygon = 9;
-    public const uint One = 2;
-    public const uint SourceAlpha = 5;
-    public const uint OneMinusSourceAlpha = 6;
-    public const uint CullFace = 0x0B44;
-    public const uint Lighting = 0x0B50;
-    public const uint Fog = 0x0B60;
-    public const uint DepthTest = 0x0B71;
-    public const uint Viewport = 0x0BA2;
-    public const uint Blend = 0x0BE2;
-    public const uint Texture2D = 0x0DE1;
 
     [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
     public struct Vertex
@@ -555,16 +534,16 @@ public static class OpenGl
         public float V;
     }
 
-    internal const global::Liberty.Graphics.VertexFormat VertexLayout = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture1;
+    internal const global::Liberty.Platform.VertexFormat VertexLayout = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture1;
     internal const uint VertexCapacity = 0x3000;
     internal const int LocalIndexCount = 0x1000;
     internal const int MaxQuadIndices = 2730;
 
     public enum ProjectionType
     {
-        None = 0,
-        Perspective = 1,
-        Ortho = 2,
+        None,
+        Perspective,
+        Ortho,
     }
 
     public class LayerState
@@ -576,27 +555,27 @@ public static class OpenGl
 
         public void Reset()
         {
-            Mode = unchecked((uint)-1);
+            Mode = null;
             MaxVertices = VertexCapacity;
             VertexCount = 0;
             UsesCallerIndices = false;
             MaxIndices = VertexCapacity;
             IndexCount = 0;
             ModelView = Transform.Identity;
-            SourceBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
-            DestinationBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
-            BlendEnable = 0;
+            SourceBlend = global::Liberty.Graphics.BlendFactor.One;
+            DestinationBlend = global::Liberty.Graphics.BlendFactor.One;
+            BlendEnable = false;
             DepthTest = true;
-            DepthWrite = 1;
-            DepthFunction = global::Liberty.Graphics.D3D8Values.CompareLessEqual;
+            DepthWrite = true;
+            DepthFunction = global::Liberty.Graphics.CompareFunction.LessEqual;
             TextureEnabled = false;
             Texture = 0;
             Lighting = false;
-            CachedProjection = (int)ProjectionType.None;
-            SavedProjection = (int)ProjectionType.None;
+            CachedProjection = ProjectionType.None;
+            SavedProjection = ProjectionType.None;
         }
 
-        public uint Mode;
+        public PrimitiveMode? Mode;
         public uint Color;
         public float U = 0.0f;
         public float V = 0.0f;
@@ -607,19 +586,19 @@ public static class OpenGl
         public uint IndexCount;
         internal Vertex[] _vertices = new Vertex[12288];
         public ushort[] Indices = new ushort[12288];
-        public uint BlendEnable;
-        public uint SourceBlend;
-        public uint DestinationBlend;
+        public bool BlendEnable;
+        public global::Liberty.Graphics.BlendFactor SourceBlend;
+        public global::Liberty.Graphics.BlendFactor DestinationBlend;
         public bool DepthTest;
-        public uint DepthWrite;
-        public uint DepthFunction;
+        public bool DepthWrite;
+        public global::Liberty.Graphics.CompareFunction DepthFunction;
         public bool TextureEnabled;
         public uint Texture;
         public bool Lighting;
         public Transform ModelView = Transform.Identity;
-        public int CachedProjection;
+        public ProjectionType CachedProjection;
         public float[] CachedProjectionParameters = new float[6];
-        public int SavedProjection;
+        public ProjectionType SavedProjection;
         public float[] SavedProjectionParameters = new float[6];
     }
 
@@ -650,7 +629,7 @@ public static class OpenGl
             if (RenderHost.Pipeline.IsTexture(s_state.Texture) == global::Liberty.Graphics.GraphicsResult.Ok)
             {
                 RenderHost.Pipeline.SetTexture(0, s_state.Texture);
-                RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+                RenderHost.Pipeline.SetTextureCoordinateIndex(0, 0);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
                 RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
             }
@@ -670,14 +649,14 @@ public static class OpenGl
 
     internal static void ApplyDepth()
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, s_state.DepthFunction);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, s_state.DepthTest ? 1u : 0u);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, s_state.DepthWrite);
+        RenderHost.Pipeline.SetZFunction(s_state.DepthFunction);
+        RenderHost.Pipeline.SetZEnable(s_state.DepthTest);
+        RenderHost.Pipeline.SetZWriteEnable(s_state.DepthWrite);
     }
 
     internal static bool CacheProjection(ProjectionType type, global::System.ReadOnlySpan<float> parameters, int count)
     {
-        bool changed = s_state.CachedProjection != (int)type;
+        bool changed = s_state.CachedProjection != type;
         for (int parameterIndex = 0; parameterIndex < count; parameterIndex++)
         {
             changed = changed || s_state.CachedProjectionParameters[parameterIndex] != parameters[parameterIndex];
@@ -689,7 +668,7 @@ public static class OpenGl
             return false;
         }
 
-        s_state.CachedProjection = (int)type;
+        s_state.CachedProjection = type;
         return true;
     }
 }

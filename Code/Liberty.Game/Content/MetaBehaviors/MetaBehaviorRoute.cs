@@ -4,10 +4,10 @@ public class MetaBehaviorRoute
 {
     public MetaBehaviorRoute()
     {
-        Type = 0;
-        Ring = 0;
-        NextRing = 0;
-        Home = 0;
+        Type = ArrivalMethod.None;
+        Ring = ObjectId.None;
+        NextRing = ObjectId.None;
+        Home = ObjectId.None;
     }
 
     public class PatrolStretch
@@ -17,19 +17,19 @@ public class MetaBehaviorRoute
             Path = null;
             PathEnd = -1;
             PathStart = -1;
-            PathDirection = 0;
+            PathDirection = PathDirection.None;
         }
 
         public SystemPatrolPath? Path;
         public int PathEnd;
         public int PathStart;
-        public int PathDirection;
+        public PathDirection PathDirection;
     }
 
-    public int Type;
-    public uint Ring;
-    public uint NextRing;
-    public uint Home;
+    public ArrivalMethod Type;
+    public ObjectId Ring;
+    public ObjectId NextRing;
+    public ObjectId Home;
     public MetaBehaviorRoute.PatrolStretch Patrol = new();
 
     public void CopyFrom(MetaBehaviorRoute other)

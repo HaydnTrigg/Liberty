@@ -1,15 +1,13 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Game.Common.Ai;
 using static System.FormattableString;
 
 namespace Liberty.Client.Flight;
 
 public class ExplosionAction : ObjectAction
 {
-    internal const int ProcessShatter = 0;
-    internal const int ProcessNone = 2;
-
-    public ExplosionAction(Archetype.Explosion? explosion, ClientGameObject? @object, in Vector position)
+    public ExplosionAction(Archetype.Explosion explosion, ClientGameObject @object, in Vector position)
     {
         _explosion = explosion;
         _object = @object;
@@ -30,14 +28,14 @@ public class ExplosionAction : ObjectAction
         return _timeLeft <= 0.0f && (_lastElapsed == -1.0f || _elapsed - _lastElapsed + _timeLeft > 0.0f);
     }
 
-    private Archetype.Explosion? _explosion;
-    private ClientGameObject? _object;
+    private Archetype.Explosion _explosion;
+    private ClientGameObject _object;
     private Vector _position;
     private float _timeLeft;
     private float _elapsed;
     private float _lastElapsed;
 
-    public static ObjectAction? Create(Archetype.Explosion? explosion, ClientGameObject? @object, in Vector position)
+    public static ObjectAction Create(Archetype.Explosion explosion, ClientGameObject @object, in Vector position)
     {
         return new ExplosionAction(explosion, @object, position);
     }
@@ -89,11 +87,11 @@ public class ExplosionAction : ObjectAction
             Push(player);
         }
 
-        for (ClientGameObject? other = ObjectDatabase.First((int)ObjectKind.Object); other != null; other = other.Next)
+        for (ClientGameObject? other = ObjectDatabase.First(ObjectKind.Object); other != null; other = other.Next)
         {
             Push(other);
         }
-        for (ClientGameObject? other = ObjectDatabase.First((int)ObjectKind.DynamicAsteroid); other != null; other = other.Next)
+        for (ClientGameObject? other = ObjectDatabase.First(ObjectKind.DynamicAsteroid); other != null; other = other.Next)
         {
             Push(other);
         }
@@ -157,11 +155,11 @@ public class ExplosionAction : ObjectAction
 
         if (Due(-1.0f))
         {
-            if (_explosion.Process != ProcessNone)
+            if (_explosion.Process != ExplosionProcess.None)
             {
                 _object.SetVanished(true);
             }
-            if (_explosion.Process == ProcessShatter)
+            if (_explosion.Process == ExplosionProcess.Shatter)
             {
                 BreakUp();
             }
@@ -170,9 +168,9 @@ public class ExplosionAction : ObjectAction
         return _timeLeft > 0.0f;
     }
 
-    private void Push(ClientGameObject? target)
+    private void Push(ClientGameObject target)
     {
-        GameObject? targetObject = GameObject.Cast(target);
+        GameObject targetObject = target.RequireCommonObject<GameObject>();
         Vector center = targetObject.GetCenterOfMass();
 
         if ((center - _position).MagnitudeSquared() < _explosion.Radius * _explosion.Radius)
@@ -215,7 +213,7 @@ public class ExplosionAction : ObjectAction
                 PhysicsSystem.CreateParameters parameters = new PhysicsSystem.CreateParameters();
                 parameters.Mass = part.HierarchyRadius() * 200.0f;
                 parameters.System = CurrentSystem.GetId();
-                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(GameObject.Cast(_object));
+                parameters.CollisionGroup = PhysicsSystem.GetCollisionGroup(_object.RequireCommonObject<GameObject>());
                 PhysicsSystem.MakePhysicalBall(part, (float)(part.HierarchyRadius() * 0.65), parameters);
             }
             Debris.Create(part, type);
@@ -238,13 +236,13 @@ public class ExplosionAction : ObjectAction
 
     private void DetachParts(int index, uint maxParts, List<GameObject> parts)
     {
-        int child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+        int child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
         if (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             while (child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
             {
                 DetachParts(child, maxParts, parts);
-                child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+                child = EngineHost.Engine.GetInstanceChildNext(index, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
             }
             return;
         }
@@ -255,15 +253,15 @@ public class ExplosionAction : ObjectAction
             return;
         }
 
-        GameObject? part = (GameObject?)EngineHost.Engine.GetUserObject(index);
-        GameObject? parentObject = (GameObject?)EngineHost.Engine.GetUserObject(parent);
+        GameObject part = Hierarchy.RequireObject(index);
+        GameObject parentObject = Hierarchy.RequireObject(parent);
 
         EngineHost.Engine.DestroyJoint(parent, index);
         if (part == parentObject)
         {
             if ((uint)parts.Count < maxParts)
             {
-                part = GameObject.Alloc(GameObject.Class.ObjectMask);
+                part = GameObject.Alloc(GameObject.Class.Object);
                 EngineHost.Engine.SetInstanceHandler(index, part);
                 part.Open(parentObject.GetArchetype());
                 parts.Add(part);
@@ -296,7 +294,7 @@ public class ExplosionAction : ObjectAction
 
     private void ThrowInnards()
     {
-        float radius = GameObject.Cast(_object).HierarchyRadius();
+        float radius = _object.RequireCommonObject<GameObject>().HierarchyRadius();
         if (_explosion.InnardsDebrisRadius > 0.0f)
         {
             radius = _explosion.InnardsDebrisRadius;
@@ -322,8 +320,8 @@ public class ExplosionAction : ObjectAction
                 continue;
             }
 
-            GameObject? debris = GameObject.Cast(Debris.Create(archetype, type, position));
-            PhysicsSystem.SetCollisionGroup(debris, PhysicsSystem.GetCollisionGroup(GameObject.Cast(_object)));
+            GameObject debris = Debris.Create(archetype, type, position).RequireCommonObject<GameObject>();
+            PhysicsSystem.SetCollisionGroup(debris, PhysicsSystem.GetCollisionGroup(_object.RequireCommonObject<GameObject>()));
             MaterialHookups.HookUpInstance(debris.Index);
 
             Vector velocity = offset;

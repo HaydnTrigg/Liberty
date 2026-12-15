@@ -22,19 +22,19 @@ public class MessageWindow : RichTextWindow
 
     public override void Update()
     {
-        SortedDictionary<uint, uint>? changed = Reputation.GetChangedAffiliationClientMap();
+        SortedDictionary<ClientId, ReputationGroupId>? changed = Reputation.GetChangedAffiliationClientMap();
         if (changed != null)
         {
-            foreach ((uint client, uint faction) in changed)
+            foreach ((ClientId client, ReputationGroupId faction) in changed)
             {
                 if (client != Player.ClientId)
                 {
                     continue;
                 }
-                uint previousFaction = unchecked((uint)(-1));
+                ReputationGroupId previousFaction = ReputationGroupId.None;
                 Reputation.Vibe.GetAffiliation(Player.GetReputation(), ref previousFaction, false);
                 string name = "";
-                if (faction != unchecked((uint)(-1)))
+                if (faction != ReputationGroupId.None)
                 {
                     if (ResourceStrings.Load(Reputation.GetName(faction), ref name, 128) == 0)
                     {
@@ -42,7 +42,7 @@ public class MessageWindow : RichTextWindow
                     }
                     Chat.AddLogLine(Chat.Prefixes().NewAffiliation, name);
                 }
-                if (previousFaction != unchecked((uint)(-1)))
+                if (previousFaction != ReputationGroupId.None)
                 {
                     if (ResourceStrings.Load(Reputation.GetName(previousFaction), ref name, 128) == 0)
                     {

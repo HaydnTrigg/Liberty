@@ -2,16 +2,16 @@ using System;
 
 namespace Liberty.Client.Flight;
 
-public class NameValue
+public class NameValue<T>
+    where T : struct
 {
     public string? Name;
-    public uint Value;
+    public T Value = default;
 
-    public static bool Find(NameValue[] table, string? key, ref uint result, uint count)
+    public static bool Find(NameValue<T>[] table, string? key, ref T result)
     {
-        for (uint entryIndex = 0; entryIndex < count; entryIndex++)
+        foreach (NameValue<T> entry in table)
         {
-            NameValue entry = table[entryIndex];
             if (entry.Name != null && string.Equals(key, entry.Name, StringComparison.OrdinalIgnoreCase))
             {
                 result = entry.Value;

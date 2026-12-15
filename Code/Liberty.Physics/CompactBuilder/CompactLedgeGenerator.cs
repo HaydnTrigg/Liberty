@@ -6,22 +6,20 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class CompactLedgeGenerator
 {
-	private PointHash _pointHash;
-
 	private VectorList<PolygonPoint> _points = new VectorList<PolygonPoint>();
 	private int _pointCount;
 	private int _triangleCount;
-	private Dictionary<TriangleEdge, CompactEdge> _compactEdges;
 
-	private VectorList<Triangle> _originalTriangles;
+	private readonly VectorList<Triangle> _originalTriangles;
 
-	public CompactLedgeGenerator()
-	{
-	}
-
-	public CompactLedge GenerateCompactLedge(VectorList<Triangle> triangles)
+	public CompactLedgeGenerator(VectorList<Triangle> triangles)
 	{
 		_originalTriangles = triangles;
+	}
+
+	public CompactLedge GenerateCompactLedge()
+	{
+		VectorList<Triangle> triangles = _originalTriangles;
 		_triangleCount = triangles.Count();
 
 		int hashSize = 16;
@@ -29,7 +27,7 @@ internal class CompactLedgeGenerator
 		{
 			hashSize = hashSize << 1;
 		}
-		_pointHash = new PointHash(hashSize);
+		PointHash pointHash = new PointHash(hashSize);
 
 		{
 			int triangleIndex;
@@ -42,11 +40,11 @@ internal class CompactLedgeGenerator
 				TriangleEdge edge = triangle.Edges[0];
 				for (edgeIndex = 0; edgeIndex < 3; edge = edge.Next, edgeIndex++)
 				{
-					if (_pointHash.FindPoint(edge.StartPoint) == null)
+					if (pointHash.FindPoint(edge.StartPoint) == null)
 					{
 						edge.StartPoint.CompactIndex = _pointCount;
 						_pointCount++;
-						_pointHash.AddPoint(edge.StartPoint);
+						pointHash.AddPoint(edge.StartPoint);
 
 						_points.Add(edge.StartPoint);
 					}
@@ -63,7 +61,7 @@ internal class CompactLedgeGenerator
 		}
 		CompactLedge compactLedge = new CompactLedge(_triangleCount, points, 0);
 
-		_compactEdges = new Dictionary<TriangleEdge, CompactEdge>(hashSize * 4);
+		Dictionary<TriangleEdge, CompactEdge> compactEdges = new Dictionary<TriangleEdge, CompactEdge>(hashSize * 4);
 		{
 			int triangleIndex;
 			for (triangleIndex = 0; triangleIndex < _triangleCount; triangleIndex++)
@@ -91,7 +89,7 @@ internal class CompactLedgeGenerator
 						CompactEdge compactEdge = compactTriangle.GetEdge(edgeIndex);
 						compactEdge.SetStartPointIndex(edge.StartPoint.CompactIndex);
 
-						_compactEdges.Add(edge, compactEdge);
+						compactEdges.Add(edge, compactEdge);
 					}
 				}
 			}
@@ -108,8 +106,8 @@ internal class CompactLedgeGenerator
 				for (edgeIndex = 0; edgeIndex < 3; edge = edge.Next, edgeIndex++)
 				{
 					CompactEdge compactEdge = compactTriangle.GetEdge(edgeIndex);
-					TriangleEdge opposite = edge.Opposite;
-					compactEdge.SetOpposite(opposite != null ? _compactEdges.GetValueOrDefault(opposite) : null);
+					TriangleEdge? opposite = edge.Opposite;
+					compactEdge.SetOpposite(opposite != null ? compactEdges.GetValueOrDefault(opposite) : null);
 				}
 			}
 		}
@@ -130,8 +128,5 @@ internal class CompactLedgeGenerator
 		}
 
 		_points.Clear();
-		_pointHash = null;
-
-		_compactEdges = null;
 	}
 }

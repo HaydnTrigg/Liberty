@@ -2,27 +2,27 @@ namespace Liberty.Game.Common;
 
 public enum EquipmentValueType
 {
-    Power = 0,
+    Power,
 
-    HullDamage = 1,
+    HullDamage,
 
-    RefireDelay = 2,
+    RefireDelay,
 
-    AmmoCount = 3,
+    AmmoCount,
 
-    Capacity = 4,
+    Capacity,
 
-    Range = 5,
+    Range,
 
-    MunitionKind = 6,
+    MunitionKind,
 
-    CargoScanRange = 7,
+    CargoScanRange,
 
-    MuzzleVelocity = 8,
+    MuzzleVelocity,
 
-    AutoTurret = 9,
+    AutoTurret,
 
-    Seeking = 10,
+    Seeking,
 
-    TargetId = 11,
+    TargetId,
 }

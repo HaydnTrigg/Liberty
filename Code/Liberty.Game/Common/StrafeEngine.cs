@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class StrafeEngine : ISwitchableController
@@ -15,21 +17,17 @@ public class StrafeEngine : ISwitchableController
         return Direction;
     }
 
-    public void SetOwner(Ship? ship)
-    {
-        Owner = ship;
-    }
+    public readonly Ship Owner;
 
-    public Ship? Owner;
     public StrafeDirection Direction;
 
     public SwitchableControllerState SwitchableControllerState { get; } = new();
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    public StrafeEngine()
+    public StrafeEngine(Ship owner)
     {
-        Owner = null;
+        Owner = owner;
         Direction = StrafeDirection.None;
     }
 
@@ -56,8 +54,8 @@ public class StrafeEngine : ISwitchableController
         {
             return;
         }
-        Ship? ship = Owner;
-        float usage = ship!.ShipArchetype()!.StrafePowerUsage * delta;
+        Ship ship = Owner;
+        float usage = ship.ShipArchetype().StrafePowerUsage * delta;
         float power = ship.GetThrustPower();
         if (usage > power)
         {
@@ -70,22 +68,22 @@ public class StrafeEngine : ISwitchableController
         switch (Direction)
         {
             case StrafeDirection.Left:
-                force = -Owner!.GetOrientation().GetI();
+                force = -ship.GetOrientation().GetI();
                 break;
             case StrafeDirection.Right:
-                force = Owner!.GetOrientation().GetI();
+                force = ship.GetOrientation().GetI();
                 break;
             case StrafeDirection.Up:
-                force = Owner!.GetOrientation().GetJ();
+                force = ship.GetOrientation().GetJ();
                 break;
             case StrafeDirection.Down:
-                force = -Owner!.GetOrientation().GetJ();
+                force = -ship.GetOrientation().GetJ();
                 break;
             default:
                 GameLog.Error("No strafe direction!");
                 return;
         }
-        force *= Owner!.ShipArchetype()!.StrafeForce;
+        force *= ship.ShipArchetype().StrafeForce;
         ((PhysicsSystem.IController)this).Push(force, delta);
     }
 }

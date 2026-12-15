@@ -9,7 +9,17 @@ public sealed class AimDescription
 
     public int EndEffector { get; set; }
 
-    public AimFlags Flags { get; set; }
+    public bool AimsAtPoint { get; init; }
+
+    public AimAxis? Axis { get; init; }
+
+    public bool PlacesEndEffector { get; init; }
+
+    public bool OrientsEndEffector { get; init; }
+
+    public bool IgnoresLimits { get; init; }
+
+    public bool Overlay { get; init; }
 
     public required Func<Vector> Target { get; init; }
 

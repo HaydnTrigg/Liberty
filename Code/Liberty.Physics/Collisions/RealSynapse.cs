@@ -8,14 +8,14 @@ internal class RealSynapse : Synapse
 	public void UpdateSynapse(CompactEdge edge, SynapsePolygonStatus status)
 	{
 		Edge = edge;
-		Status = (short)status;
+		Status = status;
 	}
 
-	internal RealSynapse() { }
+	internal RealSynapse(MinDistanceBase ownerMinDistance) : base(ownerMinDistance) { }
 
-	protected internal void InitializeSynapse(MinDistance minDistance, RealObject objectToLink, CompactEdge edge, SynapsePolygonStatus status)
+	protected internal void InitializeSynapse(RealObject objectToLink, CompactEdge edge, SynapsePolygonStatus status)
 	{
-		base.InitializeSynapseReal((MinDistanceBase)minDistance, objectToLink);
+		base.InitializeSynapseReal(objectToLink);
 		UpdateSynapse(edge, status);
 	}
 
@@ -23,7 +23,7 @@ internal class RealSynapse : Synapse
 
 	public HullManager GetHullManager() { return GetObject().GetHullManager(); }
 
-	public RealSynapse GetNext() { return (RealSynapse)Next; }
+	public RealSynapse? GetNext() { return (RealSynapse?)Next; }
 
 	public MinDistance GetMinDistance() { return (MinDistance)GetOwnerMinDistance(); }
 

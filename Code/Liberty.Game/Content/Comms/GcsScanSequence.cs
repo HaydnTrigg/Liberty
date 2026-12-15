@@ -12,11 +12,11 @@ public class GcsScanSequence : GcsSequence
 
     public SystemInfo? System;
 
-    public uint Scanner;
+    public ObjectId Scanner;
 
-    public uint Target;
+    public ObjectId Target;
 
-    public GcsScanSequence(GcsScanEvent? @event)
+    public GcsScanSequence(GcsScanEvent @event)
     {
         System = @event.System;
         Scanner = @event.Scanner;
@@ -27,47 +27,47 @@ public class GcsScanSequence : GcsSequence
         GcsLine? line = null;
         switch (@event.GetEventType())
         {
-            case 17:
-                line = new GcsScanAnnounce(System, Scanner, Target);
+            case GcsEventKind.ScanAnnounced:
+                line = new GcsScanAnnounce(@event.RequiredSystem, Scanner, Target);
                 break;
 
-            case 18:
-                line = new GcsScanNothingFound(System, Scanner, Target);
+            case GcsEventKind.ScanNothingFound:
+                line = new GcsScanNothingFound(@event.RequiredSystem, Scanner, Target);
                 break;
 
-            case 19:
-                line = new GcsScanOrderDrop(System, Scanner, Target);
+            case GcsEventKind.ScanCargoFound:
+                line = new GcsScanOrderDrop(@event.RequiredSystem, Scanner, Target);
                 break;
 
-            case 20:
+            case GcsEventKind.ScanCargoDropped:
                 if (ContentPlayer.FindByShip(Target) != null)
                 {
-                    line = new GcsScanHappy(System, Scanner, Target);
+                    line = new GcsScanHappy(@event.RequiredSystem, Scanner, Target);
                 }
                 else
                 {
-                    line = new GcsScanComply(System, Target, Scanner);
+                    line = new GcsScanComply(@event.RequiredSystem, Target, Scanner);
                     if (line.CanSend())
                     {
                         Lines.Add(line);
-                        line = new GcsScanHappy(System, Scanner, Target);
+                        line = new GcsScanHappy(@event.RequiredSystem, Scanner, Target);
                     }
                 }
                 break;
 
-            case 21:
+            case GcsEventKind.ScanRefused:
                 if (ContentPlayer.FindByShip(Target) == null)
                 {
-                    line = new GcsScanRefuse(System, Target, Scanner);
+                    line = new GcsScanRefuse(@event.RequiredSystem, Target, Scanner);
                 }
                 break;
 
-            case 22:
-                line = new GcsScanAngry(System, Scanner, Target);
+            case GcsEventKind.ScanAngry:
+                line = new GcsScanAngry(@event.RequiredSystem, Scanner, Target);
                 break;
 
-            case 24:
-                line = new GcsScanLootDestroyed(System, Scanner, @event.LootTaker);
+            case GcsEventKind.ScanCargoLost:
+                line = new GcsScanLootDestroyed(@event.RequiredSystem, Scanner, @event.LootTaker);
                 break;
         }
 

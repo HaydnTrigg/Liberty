@@ -10,7 +10,7 @@ public class IgniteFuseAction : ServerFuseAction
     protected internal IdString Fuse = new();
     protected internal float FuseStartTime;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         IgniteFuseAction action = new IgniteFuseAction();
         action.CopyArchetypeProperties(this);
@@ -38,11 +38,11 @@ public class IgniteFuseAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
-            Owner.LightFuse(@object, Fuse, subObject, FuseStartTime, -1.0f);
+            RequiredOwner.LightFuse(@object, Fuse, subObject, FuseStartTime, -1.0f);
         }
         base.Trigger(@object, subObject);
     }
@@ -51,7 +51,7 @@ public class IgniteFuseAction : ServerFuseAction
     {
         base.Untrigger(subObject);
         Triggered = false;
-        Owner.UnlightFuse(Fuse, subObject, FuseStartTime);
+        RequiredOwner.UnlightFuse(Fuse, subObject, FuseStartTime);
     }
 
     protected internal void CopyArchetypeProperties(IgniteFuseAction other)

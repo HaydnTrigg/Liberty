@@ -1,3 +1,4 @@
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
@@ -6,15 +7,14 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatHandler : GcsHandler
 {
-    public override void Handle(int message, object? data)
+    public override void Handle(ControllerMessage message)
     {
         switch (message)
         {
-            case (int)ControllerMessage.Damage:
+            case DamageMessage damage:
             {
-                DamageMessage damage = (DamageMessage)data;
-                int cause = (int)damage.Cause;
-                if (!(damage.Damage > 0.0f) || cause < (int)DamageCause.Gun || (cause > (int)DamageCause.Missile && cause != (int)DamageCause.Mine))
+                DamageCause cause = damage.Cause;
+                if (!(damage.Damage > 0.0f) || cause < DamageCause.Gun || (cause > DamageCause.Missile && cause != DamageCause.Mine))
                 {
                     break;
                 }
@@ -22,7 +22,7 @@ public class GcsCombatHandler : GcsHandler
                 SystemInfo? system = SystemInfo.Get(damage.System);
                 ObjectType type = ObjectType.None;
                 if (!SpaceObjects.GetType(damage.Object, ref type) ||
-                    !GcsSettings.CanSendLine(6, system, damage.Inflictor, damage.Object))
+                    !GcsSettings.CanSendLine(GcsEventKind.Damage, system, damage.Inflictor, damage.Object))
                 {
                     break;
                 }
@@ -31,9 +31,9 @@ public class GcsCombatHandler : GcsHandler
                 SpaceObjects.GetRelativeHealth(damage.Object, ref health);
                 if (health < 1.0f)
                 {
-                    GcsSettings.AddHistory(6, damage.Inflictor, damage.Object);
+                    GcsSettings.AddHistory(GcsEventKind.Damage, damage.Inflictor, damage.Object);
 
-                    GcsCombatEvent @event = new(system, 6);
+                    GcsCombatEvent @event = new(system, GcsEventKind.Damage);
                     @event.Sender = damage.Inflictor;
                     @event.Receiver = damage.Object;
                     @event.Health = health;
@@ -42,29 +42,27 @@ public class GcsCombatHandler : GcsHandler
             }
             break;
 
-            case (int)ControllerMessage.DeathFuse:
+            case DeathFuseMessage fuse:
             {
-                DeathFuseMessage fuse = (DeathFuseMessage)data;
-                SystemInfo? system = SystemInfo.Get(fuse.System);
-                if (system.FindShip(fuse.Object) != null && GcsSettings.CanSendLine(7, system, 0, fuse.Object))
+                SystemInfo system = SystemInfo.Require(fuse.System);
+                if (system.FindShip(fuse.Object) != null && GcsSettings.CanSendLine(GcsEventKind.Kill, system, ObjectId.None, fuse.Object))
                 {
-                    GcsCombatEvent @event = new(system, 7);
+                    GcsCombatEvent @event = new(system, GcsEventKind.Kill);
                     @event.Receiver = fuse.Object;
                     fuse.Time = ContentModule.Current._gcsManager.Handle(@event);
-                    GcsSettings.AddHistory(7, 0, fuse.Object);
+                    GcsSettings.AddHistory(GcsEventKind.Kill, ObjectId.None, fuse.Object);
                 }
             }
             break;
 
-            case (int)ControllerMessage.ObjectDestroyed:
+            case ObjectDestroyedMessage destroyed:
             {
-                ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data;
-                if (destroyed.Type != (uint)DestroyType.Fuse)
+                if (destroyed.Type != DestroyType.Fuse)
                 {
                     break;
                 }
 
-                SystemInfo? system = SystemInfo.Get(destroyed.System);
+                SystemInfo system = SystemInfo.Require(destroyed.System);
                 NpcDirectives? killer = system.FindShip(destroyed.Killer);
                 NpcDirectives? victim = system.FindShip(destroyed.Object);
                 if (killer == null)
@@ -76,59 +74,56 @@ public class GcsCombatHandler : GcsHandler
                     ContentPlayer.FindByShip(victim.GetId()) == null)
                 {
                     float attitude = 0.0f;
-                    Reputations.GetGroupFeelingsTowards(killer.Reputation.GetReputation(), victim.Reputation.GetAffiliation(), ref attitude);
+                    Reputations.GetGroupFeelingsTowards(killer.RequiredReputation.GetReputation(), victim.RequiredReputation.GetAffiliation(), ref attitude);
                     if (attitude >= ReputationScale.NeutralMinimum)
                     {
                         break;
                     }
                 }
 
-                if (GcsSettings.CanSendLine(7, system, destroyed.Killer, destroyed.Object))
+                if (GcsSettings.CanSendLine(GcsEventKind.Kill, system, destroyed.Killer, destroyed.Object))
                 {
-                    GcsCombatEvent @event = new(system, 7);
+                    GcsCombatEvent @event = new(system, GcsEventKind.Kill);
                     @event.Sender = destroyed.Killer;
                     ContentModule.Current._gcsManager.Handle(@event);
-                    GcsSettings.AddHistory(7, destroyed.Killer, destroyed.Object);
+                    GcsSettings.AddHistory(GcsEventKind.Kill, destroyed.Killer, destroyed.Object);
                 }
             }
             break;
 
-            case ContentMessage.CombatDrift:
+            case CombatDriftMessage drift:
             {
-                ShipSystemMessage drift = (ShipSystemMessage)data;
                 SystemInfo? system = SystemInfo.Get(drift.System);
-                if (GcsSettings.CanSendLine(13, system, drift.Ship, 0))
+                if (GcsSettings.CanSendLine(GcsEventKind.CombatDrift, system, drift.Ship, ObjectId.None))
                 {
-                    GcsHandlers.HandleCombatEvent(system, 13, drift.Ship, 0);
+                    GcsHandlers.HandleCombatEvent(system, GcsEventKind.CombatDrift, drift.Ship, ObjectId.None);
                 }
             }
             break;
 
-            case ContentMessage.CombatState:
+            case CombatStateMessage state:
             {
-                CombatStateMessage state = (CombatStateMessage)data;
                 SystemInfo? system = SystemInfo.Get(state.System);
-                switch ((int)state.Type)
+                switch (state.Type)
                 {
-                    case 0:
-                        if (GcsSettings.CanSendLine(9, system, state.Sender, state.Receiver))
+                    case CombatState.Attacking:
+                        if (GcsSettings.CanSendLine(GcsEventKind.Engage, system, state.Sender, state.Receiver))
                         {
-                            GcsHandlers.HandleCombatEvent(system, 9, state.Sender, state.Receiver);
+                            GcsHandlers.HandleCombatEvent(system, GcsEventKind.Engage, state.Sender, state.Receiver);
                         }
                         break;
 
-                    case 1:
-                    case 2:
-                        if (GcsSettings.CanSendLine(11, system, state.Sender, state.Receiver))
+                    case CombatState.TooHostile:
+                        if (GcsSettings.CanSendLine(GcsEventKind.NoEngagement, system, state.Sender, state.Receiver))
                         {
                             ObjectType type = ObjectType.None;
                             SpaceObjects.GetType(state.Sender, ref type);
-                            if ((type & ObjectType.Ships) != 0)
+                            if (type.IsShip)
                             {
-                                GcsSettings.AddHistory(11, state.Sender, state.Receiver);
+                                GcsSettings.AddHistory(GcsEventKind.NoEngagement, state.Sender, state.Receiver);
 
-                                GcsCombatEvent @event = new(system, 11);
-                                @event.Detail = (int)state.Type;
+                                GcsCombatEvent @event = new(system, GcsEventKind.NoEngagement);
+                                @event.CombatState = state.Type;
                                 @event.Sender = state.Sender;
                                 @event.Receiver = state.Receiver;
                                 ContentModule.Current._gcsManager.Handle(@event);
@@ -136,14 +131,12 @@ public class GcsCombatHandler : GcsHandler
                         }
                         break;
 
-                    case 3:
-                    case 4:
-                        if (GcsSettings.CanSendLine(10, system, state.Sender, state.Receiver))
+                    case CombatState.NoTarget:
+                        if (GcsSettings.CanSendLine(GcsEventKind.AllClear, system, state.Sender, state.Receiver))
                         {
-                            GcsSettings.AddHistory(10, state.Sender, state.Receiver);
+                            GcsSettings.AddHistory(GcsEventKind.AllClear, state.Sender, state.Receiver);
 
-                            GcsCombatEvent @event = new(system, 10);
-                            @event.Detail = (int)state.Type;
+                            GcsCombatEvent @event = new(system, GcsEventKind.AllClear);
                             @event.Sender = state.Sender;
                             @event.Receiver = state.Receiver;
                             ContentModule.Current._gcsManager.Handle(@event);
@@ -153,11 +146,9 @@ public class GcsCombatHandler : GcsHandler
             }
             break;
 
-            case ContentMessage.Help:
-            case ContentMessage.Insights:
+            case ShipObjectMessage pair and (HelpMessage or InsightsMessage):
             {
-                int kind = message == ContentMessage.Help ? 12 : 8;
-                ShipObjectMessage pair = (ShipObjectMessage)data;
+                GcsEventKind kind = pair is HelpMessage ? GcsEventKind.Help : GcsEventKind.Insights;
                 SystemInfo? system = SystemInfo.Get(pair.System);
                 if (GcsSettings.CanSendLine(kind, system, pair.Ship, pair.Object))
                 {
@@ -166,45 +157,42 @@ public class GcsCombatHandler : GcsHandler
             }
             break;
 
-            case ContentMessage.Flee:
+            case FleeMessage flee:
             {
-                ShipObjectMessage flee = (ShipObjectMessage)data;
                 SystemInfo? system = SystemInfo.Get(flee.System);
-                if (GcsSettings.CanSendLine(14, system, flee.Ship, 0))
+                if (GcsSettings.CanSendLine(GcsEventKind.Flight, system, flee.Ship, ObjectId.None))
                 {
-                    GcsSettings.AddHistory(14, flee.Ship, 0);
+                    GcsSettings.AddHistory(GcsEventKind.Flight, flee.Ship, ObjectId.None);
 
-                    GcsCombatEvent @event = new(system, 14);
+                    GcsCombatEvent @event = new(system, GcsEventKind.Flight);
                     @event.Sender = flee.Ship;
-                    @event.Detail = (int)flee.Object;
+                    @event.FleeReason = flee.Reason;
                     ContentModule.Current._gcsManager.Handle(@event);
                 }
             }
             break;
 
-            case ContentMessage.FriendlyFire:
+            case AngerMessage fire:
             {
-                AngerMessage fire = (AngerMessage)data;
                 if (!fire.Hostile)
                 {
                     SystemInfo? system = SystemInfo.Get(fire.System);
-                    if (GcsSettings.CanSendLine(15, system, fire.PlayerShip, fire.Object))
+                    if (GcsSettings.CanSendLine(GcsEventKind.FriendlyFire, system, fire.PlayerShip, fire.Object))
                     {
-                        GcsHandlers.HandleCombatEvent(system, 15, fire.PlayerShip, fire.Object);
+                        GcsHandlers.HandleCombatEvent(system, GcsEventKind.FriendlyFire, fire.PlayerShip, fire.Object);
                     }
                 }
             }
             break;
 
-            case ContentMessage.NewLeader:
+            case NewLeaderMessage newLeader:
             {
-                NpcShip?[] ships = (NpcShip?[])data;
-                NpcShip? leader = ships[0];
-                SystemInfo? system = leader.GetSystem();
+                NpcShip[] ships = newLeader.Ships;
+                NpcShip leader = ships[0];
                 if (leader.IsSpacePop() && GcsSpeakers.InGroup(leader) &&
-                    GcsSettings.CanSendLine(16, system, leader.GetId(), ships[1].GetId()))
+                    GcsSettings.CanSendLine(GcsEventKind.NewLeader, leader.GetSystem(), leader.GetId(), ships[1].GetId()))
                 {
-                    GcsHandlers.HandleCombatEvent(system, 16, leader.GetId(), ships[1].GetId());
+                    GcsHandlers.HandleCombatEvent(leader.GetSystem(), GcsEventKind.NewLeader, leader.GetId(), ships[1].GetId());
                 }
             }
             break;

@@ -1,3 +1,4 @@
+using Liberty.Game.Common;
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
@@ -28,24 +29,23 @@ public class VignetteOfferText
         }
 
         bool newLine = true;
-        VignetteOfferLine? line = null;
         uint valueIndex = 1;
         while (!ini.IsValueEmpty(valueIndex))
         {
             if (newLine)
             {
                 newLine = false;
-                line = new VignetteOfferLine();
-                Lines.Add(line);
+                Lines.Add(new VignetteOfferLine());
             }
+            VignetteOfferLine line = Lines[^1];
 
             string? value = ini.GetValueString(valueIndex);
             if (LeadingNumber.WrappingInteger(value) != 0)
             {
-                line!.StringId = (uint)ini.GetValueInt(valueIndex++);
+                line.StringId = (StringId)ini.GetValueInt(valueIndex++);
 
-                int parameter = 0;
-                while (!ini.IsValueEmpty(valueIndex) && NamedValue.Find(EncounterTextParameter.Names, 15, ini.GetValueString(valueIndex), ref parameter))
+                EncounterTextParameter parameter = EncounterTextParameter.None;
+                while (!ini.IsValueEmpty(valueIndex) && Archetype.FindName(EncounterTextParameterNames.s_all.AsSpan(), ini.GetValueString(valueIndex), ref parameter))
                 {
                     line.Parameters.Add(parameter);
                     valueIndex++;
@@ -56,11 +56,11 @@ public class VignetteOfferText
             {
                 if (string.Equals(value, "singular", StringComparison.OrdinalIgnoreCase))
                 {
-                    line!.GrammaticalNumber = 1;
+                    line.GrammaticalNumber = GrammaticalNumber.Singular;
                 }
                 else if (string.Equals(value, "plural", StringComparison.OrdinalIgnoreCase))
                 {
-                    line!.GrammaticalNumber = 2;
+                    line.GrammaticalNumber = GrammaticalNumber.Plural;
                 }
                 valueIndex++;
             }
@@ -74,13 +74,13 @@ public class VignetteOfferText
             bool fits = false;
             switch (line.GrammaticalNumber)
             {
-                case 1:
-                    fits = (line.HasParameter(1) && offerSingular) || (line.HasParameter(2) && hostileSingular);
+                case GrammaticalNumber.Singular:
+                    fits = (line.HasParameter(EncounterTextParameter.OfferGroup) && offerSingular) || (line.HasParameter(EncounterTextParameter.HostileGroup) && hostileSingular);
                     break;
-                case 2:
-                    fits = (line.HasParameter(1) && !offerSingular) || (line.HasParameter(2) && !hostileSingular);
+                case GrammaticalNumber.Plural:
+                    fits = (line.HasParameter(EncounterTextParameter.OfferGroup) && !offerSingular) || (line.HasParameter(EncounterTextParameter.HostileGroup) && !hostileSingular);
                     break;
-                case 3:
+                case GrammaticalNumber.Any:
                     fits = true;
                     break;
             }
@@ -91,7 +91,7 @@ public class VignetteOfferText
 
             FormattedText part = new();
             part.BeginMadLib(line.StringId);
-            foreach (int parameter in line.Parameters)
+            foreach (EncounterTextParameter parameter in line.Parameters)
             {
                 textParameters.AppendParameter(parameter, part);
             }

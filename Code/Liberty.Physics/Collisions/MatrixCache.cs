@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
 
@@ -45,9 +46,10 @@ internal class MatrixCache
 		return ref GetWorldFromObject(0);
 	}
 
+	[MemberNotNull(nameof(Object), nameof(Core), nameof(_objectCache))]
 	private void Initialize(ObjectCache objectCache)
 	{
-		Object = objectCache._realObject;
+		Object = objectCache.RealObject;
 		Core = Object.GetCore();
 		_objectCache = objectCache;
 		if (!Object.GetMovementState().IsSimulated())

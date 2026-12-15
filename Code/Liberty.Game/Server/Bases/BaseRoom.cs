@@ -4,18 +4,18 @@ namespace Liberty.Game.Server.Bases;
 
 public class BaseRoom
 {
-    public BaseRoom(uint id, RoomData? data)
+    public BaseRoom(RoomId id, RoomData data)
     {
         _id = id;
         _data = data;
     }
 
-    public uint GetId()
+    public RoomId GetId()
     {
         return _id;
     }
 
-    public RoomData? GetData()
+    public RoomData GetData()
     {
         return _data;
     }
@@ -25,14 +25,14 @@ public class BaseRoom
         return _clients.Count != 0;
     }
 
-    internal uint _id;
-    internal RoomData? _data;
+    internal RoomId _id;
+    internal RoomData _data;
     internal RecordList<CharacterRecord> _characters = new();
     internal RecordList<BehaviorRecord> _behaviors = new();
     internal RecordList<AmbientScriptRecord> _ambients = new();
-    internal global::System.Collections.Generic.List<uint> _clients = new();
+    internal global::System.Collections.Generic.List<ClientId> _clients = new();
 
-    public void AddPlayer(uint client)
+    public void AddPlayer(ClientId client)
     {
         PlayerData player = ServerModule.Current.Players[client];
 
@@ -41,20 +41,20 @@ public class BaseRoom
         properties.Id = BaseDatabase.AllocateCharacterId();
         properties.Client = client;
         properties.Room = _id;
-        properties.IndividualName = 0;
-        properties.Affiliation = -1;
+        properties.IndividualName = StringId.None;
+        properties.Affiliation = ReputationGroupId.None;
         properties.Name = player.GetCharacterName();
         properties.Costume = player.GetCostume();
         properties.Script = BaseDatabase.PlayerFidgetScript;
         properties.Behavior = -1;
         properties.Voice = NicknameId.Create(player.Voice);
-        properties.Occupancy = 1;
-        properties.Posture = 0;
+        properties.Occupancy = Occupancy.Player;
+        properties.Posture = Posture.Stand;
 
-        _characters.Add(record, 0, _clients);
+        _characters.Add(record, ClientId.All, _clients);
     }
 
-    public void RemovePlayer(uint client)
+    public void RemovePlayer(ClientId client)
     {
         foreach (CharacterRecord record in _characters.GetRecords())
         {
@@ -67,14 +67,14 @@ public class BaseRoom
         }
     }
 
-    public uint AddCharacter(CharacterProperties properties, uint client)
+    public uint AddCharacter(CharacterProperties properties, ClientId client)
     {
         CharacterRecord record = new();
         record.Properties.CopyFrom(properties);
         uint character = BaseDatabase.AllocateCharacterId();
         record.Properties.Id = character;
 
-        int posture = -1;
+        Posture posture = Posture.None;
         if (properties.Placement.Length != 0)
         {
             CharacterPlacementInfo? placement = GetPlacement(FindPlacement(properties.Placement));
@@ -83,7 +83,7 @@ public class BaseRoom
                 posture = placement.Posture;
             }
         }
-        record.Properties.Occupancy = 0;
+        record.Properties.Occupancy = Occupancy.Npc;
         record.Properties.Posture = posture;
 
         _characters.Add(record, client, _clients);
@@ -101,7 +101,7 @@ public class BaseRoom
         return _characters.Find(character);
     }
 
-    public uint AddBehavior(ScriptBehavior behavior, uint client)
+    public uint AddBehavior(ScriptBehavior behavior, ClientId client)
     {
         BehaviorRecord record = new();
         record.Behavior.CopyFrom(behavior);
@@ -117,7 +117,7 @@ public class BaseRoom
         ServerModule.Current._behaviorIds.Free(behavior);
     }
 
-    public uint AddAmbient(AmbientScriptProperties properties, uint client)
+    public uint AddAmbient(AmbientScriptProperties properties, ClientId client)
     {
         AmbientScriptRecord record = new();
         record.Properties.CopyFrom(properties);
@@ -133,16 +133,16 @@ public class BaseRoom
         ServerModule.Current._ambientIds.Free(ambient);
     }
 
-    public uint GetStartRoom()
+    public RoomId GetStartRoom()
     {
         foreach (BehaviorRecord record in _behaviors.GetRecords())
         {
-            if (record.Behavior.StartRoom != 0)
+            if (record.Behavior.StartRoom != RoomId.None)
             {
                 return record.Behavior.StartRoom;
             }
         }
-        return 0;
+        return RoomId.None;
     }
 
     public int GetPlacementCount()
@@ -172,17 +172,20 @@ public class BaseRoom
         return _data.Placements[index];
     }
 
-    public void AddClient(uint client)
+    public void AddClient(ClientId client)
     {
         if (BaseDatabase.AddClientId(_clients, client))
         {
-            _characters.SendAll(client, _id);
-            _behaviors.SendAll(client, _id);
-            _ambients.SendAll(client, _id);
+            _characters.SendAll(client);
+            ServerModule.Current.Client.SendCompleteCharacterList(client, _id);
+            _behaviors.SendAll(client);
+            ServerModule.Current.Client.SendCompleteScriptBehaviorList(client, _id);
+            _ambients.SendAll(client);
+            ServerModule.Current.Client.SendCompleteAmbientScriptList(client, _id);
         }
     }
 
-    public void RemoveClient(uint client)
+    public void RemoveClient(ClientId client)
     {
         BaseDatabase.RemoveClientId(_clients, client);
     }

@@ -2,17 +2,16 @@ namespace Liberty.Game.Common.Ai;
 
 public class DrasticEvadeBehavior : Behavior
 {
-    public override bool Initialize(SpaceObject? owner, BehaviorManager? manager, PilotState? state)
+    public DrasticEvadeBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        return base.Initialize(owner, manager, state);
     }
 
     public float ElapsedTime;
     private const float Duration = 4.0f;
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        return Directed ? 0 : 2;
+        return Directed ? EvaluateResult.Required : EvaluateResult.Refused;
     }
 
     public override void Activate()
@@ -27,10 +26,10 @@ public class DrasticEvadeBehavior : Behavior
         Directed = true;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         ElapsedTime += DeltaTime;
         Owner.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
-        return Result = ElapsedTime < Duration ? 1 : 2;
+        return Result = ElapsedTime < Duration ? BehaviorStatus.Running : BehaviorStatus.Finished;
     }
 }

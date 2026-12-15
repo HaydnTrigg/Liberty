@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Engine.Meshes;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Rendering.Materials;
 
@@ -40,6 +41,6 @@ public sealed class VMeshWireframe : IWireframe
             _pipeline.UnlockIndexBuffer(RenderPipeline.SpecialId);
         }
         _pipeline.SelectIndexBuffer(RenderPipeline.SpecialId, baseVertex + Data.StartVertex);
-        _pipeline.DrawSelected(D3D8Values.PrimitiveLineList, startIndex, indexCount);
+        _pipeline.DrawSelected(PrimitiveType.LineList, startIndex, indexCount);
     }
 }

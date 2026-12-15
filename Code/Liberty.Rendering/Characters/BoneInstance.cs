@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 
@@ -7,7 +9,12 @@ public sealed class BoneInstance : IInstanceHandler
 {
     public int Index { get; set; } = SceneEngine.InvalidIndex;
 
-    public BoneArchetype? Archetype { get; set; }
+    [AllowNull]
+    public BoneArchetype Archetype
+    {
+        get => field ?? throw new InvalidOperationException("The bone instance is attached to no bone.");
+        set;
+    }
 
     public Transform Transform;
 
@@ -17,7 +24,7 @@ public sealed class BoneInstance : IInstanceHandler
 
     public Transform Skin;
 
-    public void Update(in Transform worldToRoot) => Skin = worldToRoot * (Transform * Archetype!.BoneToRoot);
+    public void Update(in Transform worldToRoot) => Skin = worldToRoot * (Transform * Archetype.BoneToRoot);
 
     public void InitializeInstance(int instance) => Index = instance;
 
@@ -71,12 +78,6 @@ public sealed class BoneInstance : IInstanceHandler
     public void SetCenteredRadius(int instance, float radius, in Vector center)
     {
     }
-
-    public void SetInstanceFlags(int instance, uint flags)
-    {
-    }
-
-    public uint GetInstanceFlags(int instance) => 0;
 
     public bool JointChanged(int instance)
     {

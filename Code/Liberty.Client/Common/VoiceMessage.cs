@@ -4,7 +4,7 @@ namespace Liberty.Client.Common;
 
 public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
 {
-    public VoiceMessage(ArchetypeClient.VoiceArchetype? voice)
+    public VoiceMessage(ArchetypeClient.VoiceArchetype voice)
     {
         Handle = -1;
         this.Voice = voice;
@@ -14,7 +14,7 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
     }
 
     public int Handle;
-    public ArchetypeClient.VoiceArchetype? Voice;
+    public ArchetypeClient.VoiceArchetype Voice;
     public sbyte Priority;
     public sbyte Attenuation;
     public short ReferenceCount;
@@ -29,35 +29,26 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
         ReferenceCount = other.ReferenceCount;
     }
 
-    public VoiceMessage()
-    {
-        Handle = -1;
-        Voice = null;
-        Priority = 0;
-        Attenuation = 0;
-        ReferenceCount = 0;
-    }
-
     public override int GetHandle()
     {
         return Handle;
     }
 
-    public override string? GetFile()
+    public override string GetFile()
     {
-        return Voice!.GetFile(Nickname.Id);
+        return Voice.GetFile(Nickname.Id);
     }
 
-    public override int GetSoundType()
+    public override SoundClass GetSoundType()
     {
-        return SoundType;
+        return SoundClass.Voice;
     }
 
     public override bool AddRef()
     {
         if (Handle == -1)
         {
-            global::Liberty.Files.FileSystems.FileSystem? utfFile = Voice!.Open();
+            global::Liberty.Files.FileSystems.FileSystem? utfFile = Voice.Open();
             Handle = CreateHandle(this, utfFile);
             if (utfFile != null)
             {
@@ -78,7 +69,7 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
 
         if (ReferenceCount <= 0 && Handle != -1)
         {
-            ClientSoundManager.Current!.DestroyArchetype(Handle);
+            ClientSoundManager.Current.DestroyArchetype(Handle);
             Handle = -1;
         }
 
@@ -129,6 +120,4 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
     {
         return Priority;
     }
-
-    internal const int SoundType = 2;
 }

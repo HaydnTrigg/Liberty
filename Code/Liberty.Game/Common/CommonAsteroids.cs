@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -7,10 +8,10 @@ public static class CommonAsteroids
 {
     public enum CubeState
     {
-        Unvisited = 0,
-        Created = 1,
-        Alive = 2,
-        Expired = 3,
+        Unvisited,
+        Created,
+        Alive,
+        Expired,
     }
 
     public class AxisRotations
@@ -52,6 +53,8 @@ public static class CommonAsteroids
         public void Delete() => Destruct();
 
         public Archetype.Asteroid? AsteroidArchetype;
+
+        public Archetype.Asteroid RequiredArchetype => AsteroidArchetype ?? throw new InvalidOperationException("The asteroid has no archetype.");
         public Vector Position;
         public Matrix3 Orientation;
         public bool Mine;
@@ -88,7 +91,7 @@ public static class CommonAsteroids
         {
             CubeId = 0;
             Id = 0;
-            ObjectId = 0;
+            ObjectId = ObjectId.None;
             Next = null;
             Active = false;
             Mine = false;
@@ -107,7 +110,7 @@ public static class CommonAsteroids
 
         public uint CubeId;
         public uint Id;
-        public uint ObjectId;
+        public ObjectId ObjectId;
         public bool Active;
         public bool Mine;
         public bool InstantKill;
@@ -132,7 +135,7 @@ public static class CommonAsteroids
 
     public class AsteroidCube
     {
-        public void SetSystem(uint cubeSystem)
+        public void SetSystem(SystemId cubeSystem)
         {
             System = cubeSystem;
         }
@@ -143,7 +146,7 @@ public static class CommonAsteroids
         public Matrix3 Orientation;
         public CommonAsteroids.CubeState State;
         public List<Asteroid> Asteroids = [];
-        public uint System;
+        public SystemId System;
         public bool Empty;
 
         public AsteroidCube(CommonAsteroids.AsteroidField? owner)
@@ -163,7 +166,7 @@ public static class CommonAsteroids
 
         public void Delete() => Destruct();
 
-        public void Initialize(in Vector center, uint cubeId, CommonAsteroids.CubeArrangement? arrangement, CommonAsteroids.AxisRotations rotations, float emptyFrequency)
+        public void Initialize(in Vector center, uint cubeId, CommonAsteroids.CubeArrangement arrangement, CommonAsteroids.AxisRotations rotations, float emptyFrequency)
         {
             Id = cubeId;
             Time = 0.0f;
@@ -173,8 +176,7 @@ public static class CommonAsteroids
             {
                 return;
             }
-            IdMaker? maker = IdMaker.GetInstance();
-            foreach (CommonAsteroids.CubeAsteroid cubeAsteroid in arrangement!.Asteroids)
+            foreach (CommonAsteroids.CubeAsteroid cubeAsteroid in arrangement.Asteroids)
             {
                 Asteroid.CreateParameters parameters = new();
                 parameters.CubeId = Id;
@@ -184,9 +186,9 @@ public static class CommonAsteroids
                     continue;
                 }
                 string name = string.Create(CultureInfo.InvariantCulture, $"{(int)parameters.CubeId}{(int)parameters.AsteroidId}");
-                parameters.Id = maker!.CreateStaticId(name);
+                parameters.Id = ObjectId.FromNickname(name);
                 parameters.ObjectDatabase = null;
-                parameters.OwnerPlayer = 0;
+                parameters.OwnerPlayer = ClientId.None;
                 parameters.Position = center + offset;
                 parameters.Orientation = Orientation * cubeAsteroid.Orientation;
                 parameters.Velocity = new Vector(0.0f, 0.0f, 0.0f);
@@ -194,10 +196,10 @@ public static class CommonAsteroids
                 parameters.Mine = cubeAsteroid.Mine;
                 parameters.InstantKill = cubeAsteroid.InstantKill;
 
-                Asteroid asteroid = (Asteroid)GameObject.Alloc(GameObject.Class.Asteroid)!;
+                Asteroid asteroid = (Asteroid)GameObject.Alloc(GameObject.Class.Asteroid);
                 asteroid.SetSystem(System);
-                asteroid.Open(cubeAsteroid.AsteroidArchetype);
-                cubeAsteroid.AsteroidArchetype!.CreateInstance(asteroid);
+                asteroid.Open(cubeAsteroid.RequiredArchetype);
+                cubeAsteroid.RequiredArchetype.CreateInstance(asteroid);
                 asteroid.Initialize(parameters);
                 Asteroids.Add(asteroid);
             }
@@ -215,18 +217,18 @@ public static class CommonAsteroids
             {
                 CommonAsteroids.AsteroidMarker marker = new();
                 marker.CubeId = Id;
-                marker.Id = asteroid!.GetAsteroidId();
+                marker.Id = asteroid.GetAsteroidId();
                 marker.ObjectId = asteroid.GetId();
                 marker.Active = State == CubeState.Created;
                 marker.Mine = asteroid.IsMine();
                 marker.InstantKill = asteroid.IsInstantKill();
-                if (first == null)
+                if (last == null)
                 {
                     first = marker;
                 }
                 else
                 {
-                    last!.Next = marker;
+                    last.Next = marker;
                 }
                 last = marker;
             }
@@ -305,7 +307,7 @@ public static class CommonAsteroids
             EmptyFrequency = frequency;
         }
 
-        public void SetSystem(uint fieldSystem)
+        public void SetSystem(SystemId fieldSystem)
         {
             System = fieldSystem;
         }
@@ -322,7 +324,7 @@ public static class CommonAsteroids
         public CommonAsteroids.AsteroidMarker? Changes;
         public Exclusion.AsteroidExclusionZoneManager? ExclusionManager;
         public List<Universe.Zone> LootZones = [];
-        public uint System;
+        public SystemId System;
         public int CubeSize;
         public int FillDistance;
         public float EmptyFrequency;
@@ -487,7 +489,7 @@ public static class CommonAsteroids
                         {
                             if (FloatToInt(ini.GetValueFloat(0)) > 0)
                             {
-                                ExclusionManager.Back()!.ExcludeBillboards = true;
+                                ExclusionManager.Back().ExcludeBillboards = true;
                             }
                         }
                         else if (ini.IsValue("billboard_count"))
@@ -495,16 +497,16 @@ public static class CommonAsteroids
                             int count = FloatToInt(ini.GetValueFloat(0));
                             if (count > 0)
                             {
-                                ExclusionManager.Back()!.BillboardCount = (float)count;
+                                ExclusionManager.Back().BillboardCount = (float)count;
                             }
                         }
                         else if (ini.IsValue("exclude_dynamic_asteroids"))
                         {
                             if (FloatToInt(ini.GetValueFloat(0)) > 0)
                             {
-                                Exclusion.AsteroidExclusionZone exclusion = ExclusionManager.Back()!;
-                                int shape = (int)exclusion.Zone!.GetShape();
-                                if (shape == ExclusionShapeSphere || shape == ExclusionShapeEllipsoid)
+                                Exclusion.AsteroidExclusionZone exclusion = ExclusionManager.Back();
+                                ZoneShape shape = exclusion.Zone.GetShape();
+                                if (shape == ZoneShape.Sphere || shape == ZoneShape.Ellipsoid)
                                 {
                                     exclusion.ExcludeDynamicAsteroids = true;
                                 }
@@ -515,7 +517,7 @@ public static class CommonAsteroids
                             float frequency = ini.GetValueFloat(0);
                             if (frequency >= 0.0f)
                             {
-                                ExclusionManager.Back()!.EmptyCubeFrequency = frequency;
+                                ExclusionManager.Back().EmptyCubeFrequency = frequency;
                             }
                         }
                     }
@@ -620,14 +622,14 @@ public static class CommonAsteroids
                 {
                     continue;
                 }
-                if (Changes == null)
+                if (last == null)
                 {
                     Changes = list;
                     last = list;
                 }
                 else
                 {
-                    while (last!.Next != null)
+                    while (last.Next != null)
                     {
                         last = last.Next;
                     }
@@ -830,25 +832,25 @@ public static class CommonAsteroids
 
     public class AsteroidSystem
     {
-        public void SetSystemId(uint id)
+        public void SetSystemId(SystemId id)
         {
             System = id;
         }
 
         public int ReferenceCount;
-        public uint System;
+        public SystemId System;
         public List<CommonAsteroids.AsteroidField> Fields = [];
         public int FindIndex;
 
         public AsteroidSystem()
         {
-            System = 0;
+            System = SystemId.None;
             ReferenceCount = 0;
         }
 
         protected virtual void Destruct()
         {
-            System = 0;
+            System = SystemId.None;
             foreach (CommonAsteroids.AsteroidField field in Fields)
             {
                 field.Release();
@@ -867,19 +869,19 @@ public static class CommonAsteroids
             return field;
         }
 
-        public void Update(SpaceObjectDatabase? database, float delta)
+        public void Update(SpaceObjectDatabase database, float delta)
         {
             foreach (CommonAsteroids.AsteroidField? field in Fields)
             {
-                field!.FlushChanges();
+                field.FlushChanges();
             }
 
             SpaceObjectDatabase.Iterator objects = new();
             objects.List = null;
             objects.Node = null;
-            objects.Types = PopulatingObjectTypes;
+            objects.Types = ObjectTypeSet.Ships;
             SpaceObject? @object;
-            while ((@object = database!.Traverse(objects)) != null)
+            while ((@object = database.Traverse(objects)) != null)
             {
                 bool inLane = false;
                 @object.IsUsingTradelane(ref inLane);
@@ -892,7 +894,7 @@ public static class CommonAsteroids
                 int count = 0;
                 foreach (CommonAsteroids.AsteroidField? field in Fields)
                 {
-                    if (field!.NearField(position))
+                    if (field.NearField(position))
                     {
                         count++;
                         field.PopulateAsteroids(position, direction);
@@ -906,7 +908,7 @@ public static class CommonAsteroids
 
             foreach (CommonAsteroids.AsteroidField? field in Fields)
             {
-                field!.Update(delta);
+                field.Update(delta);
             }
         }
 
@@ -946,7 +948,7 @@ public static class CommonAsteroids
         return coordinate / cubeSize * cubeSize - halfSize;
     }
 
-    public static void Load(uint system)
+    public static void Load(SystemId system)
     {
         if (s_asteroidSystems.TryGetValue(system, out CommonAsteroids.AsteroidSystem? loaded))
         {
@@ -959,7 +961,7 @@ public static class CommonAsteroids
         added.SetSystemId(system);
     }
 
-    public static void Unload(uint system)
+    public static void Unload(SystemId system)
     {
         if (!s_asteroidSystems.TryGetValue(system, out CommonAsteroids.AsteroidSystem? loaded))
         {
@@ -973,15 +975,15 @@ public static class CommonAsteroids
         }
     }
 
-    public static void Update(SpaceObjectDatabase? database, float delta)
+    public static void Update(SpaceObjectDatabase database, float delta)
     {
-        if (s_asteroidSystems.TryGetValue(database!.GetSystem()!.GetId(), out CommonAsteroids.AsteroidSystem? loaded))
+        if (s_asteroidSystems.TryGetValue(database.RequiredSystem.GetId(), out CommonAsteroids.AsteroidSystem? loaded))
         {
             loaded.Update(database, delta);
         }
     }
 
-    public static CommonAsteroids.AsteroidField? CreateAsteroidField(uint system)
+    public static CommonAsteroids.AsteroidField? CreateAsteroidField(SystemId system)
     {
         if (s_asteroidSystems.TryGetValue(system, out CommonAsteroids.AsteroidSystem? loaded))
         {
@@ -991,7 +993,7 @@ public static class CommonAsteroids
         return null;
     }
 
-    public static CommonAsteroids.AsteroidSystem? Find(uint system)
+    public static CommonAsteroids.AsteroidSystem? Find(SystemId system)
     {
         return s_asteroidSystems.GetValueOrDefault(system);
     }
@@ -1071,7 +1073,7 @@ public static class CommonAsteroids
         return (cubeX << 21) | (cubeZ << 10) | cubeY;
     }
 
-    internal static Dictionary<uint, CommonAsteroids.AsteroidSystem> s_asteroidSystems = [];
+    internal static Dictionary<SystemId, CommonAsteroids.AsteroidSystem> s_asteroidSystems = [];
 
     internal class CubeRandom
     {
@@ -1091,15 +1093,9 @@ public static class CommonAsteroids
 
     internal static CommonAsteroids.CubeRandom s_cubeRandom = new();
 
-    internal const ObjectType PopulatingObjectTypes = ObjectType.Ships;
-
     internal const float CubeExpiryTime = 3.0f;
 
     internal const Exclusion.ExcludeObjectType AsteroidExclusionTest = Exclusion.ExcludeObjectType.Asteroids;
-
-    internal const int ExclusionShapeSphere = 1;
-
-    internal const int ExclusionShapeEllipsoid = 2;
 
     internal static int ClampRotation(int index)
     {

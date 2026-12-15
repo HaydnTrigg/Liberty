@@ -4,7 +4,7 @@ public class FormationPositionLess
 {
     public bool Invoke(MissionShip left, MissionShip right)
     {
-        NpcShip? first = Mission!.FindShip(left.Nickname);
+        NpcShip? first = Mission.FindShip(left.Nickname);
         NpcShip? second = Mission.FindShip(right.Nickname);
         if (first == null || second == null)
         {
@@ -13,5 +13,5 @@ public class FormationPositionLess
         return first.GetFormationPosition() < second.GetFormationPosition();
     }
 
-    public Mission? Mission;
+    public required Mission Mission;
 }

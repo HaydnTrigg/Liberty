@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class PickResult
@@ -15,6 +17,7 @@ public class PickResult
 
     public static PickResult PickScreen(global::Liberty.Engine.Cameras.IRenderCamera? camera, float x, float y, GameObject? ignore, bool skipCloaked)
     {
+        ArgumentNullException.ThrowIfNull(camera);
         Vector direction = default;
         camera.ScreenToPoint(ref direction, x, y);
         direction *= PickResult.PickRange / direction.Magnitude();
@@ -24,7 +27,7 @@ public class PickResult
     internal const float PickRange = 10000000.0f;
     internal const int MaxHits = 8;
 
-    internal static PickResult PickRay(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector end, GameObject? ignore, bool skipCloaked)
+    internal static PickResult PickRay(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector end, GameObject? ignore, bool skipCloaked)
     {
         PickResult result = new();
         PhysicsSystem.RayHit[] hits = Arrays.New<PhysicsSystem.RayHit>(MaxHits);
@@ -36,12 +39,12 @@ public class PickResult
             {
                 continue;
             }
-            GameObject? root = Hierarchy.GetRoot(hit.Object);
+            GameObject? root = Hierarchy.GetRoot(hit.RequiredObject);
             if (root == ignore)
             {
                 continue;
             }
-            if (hit.Object.IsShieldPart(hit.Part))
+            if (hit.RequiredObject.IsShieldPart(hit.Part))
             {
                 continue;
             }
@@ -54,10 +57,10 @@ public class PickResult
                 }
             }
 
-            int instance = hit.Object.PartToInstance(hit.Part);
+            int instance = hit.RequiredObject.PartToInstance(hit.Part);
             if (instance == -1)
             {
-                instance = hit.Object.Index;
+                instance = hit.RequiredObject.Index;
             }
             result.Object = root;
             result.Instance = instance;

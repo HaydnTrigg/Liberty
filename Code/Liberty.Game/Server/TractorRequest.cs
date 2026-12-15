@@ -2,7 +2,7 @@ namespace Liberty.Game.Server;
 
 public class TractorRequest
 {
-    public uint Ship;
+    public ObjectId Ship;
     public ushort Tractor;
-    public global::System.Collections.Generic.List<uint> Objects = new();
+    public global::System.Collections.Generic.List<ObjectId> Objects = new();
 }

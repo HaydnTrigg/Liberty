@@ -45,19 +45,19 @@ public sealed class VMeshEntry
     {
         VertexBufferDescription description = new()
         {
-            Flags = VertexDescriptionFlags.ArrayOfStructures,
-            Format = (VertexFormat)Data.VertexFormat,
+            IsArrayOfStructures = true,
+            Format = Data.VertexFormat,
             VertexCount = count,
-            Positions = Item(MeshElements.Points, start, count),
-            Normals = Item(MeshElements.Normals, start, count),
-            Colors = Item(MeshElements.Color0, start, count),
+            Positions = Item(MeshElement.Points, start, count),
+            Normals = Item(MeshElement.Normals, start, count),
+            Colors = Item(MeshElement.Color0, start, count),
         };
-        description.MapCoordinates[0] = Item(MeshElements.Uv0, start, count);
-        description.MapCoordinates[1] = Item(MeshElements.Uv1, start, count);
+        description.MapCoordinates[0] = Item(MeshElement.Uv0, start, count);
+        description.MapCoordinates[1] = Item(MeshElement.Uv1, start, count);
         return description;
     }
 
-    private VertexItem Item(uint element, int start, int count) =>
+    private VertexItem Item(MeshElement element, int start, int count) =>
         Data.GetElement(element, start, out int offset, out int size, out int stride)
             ? new VertexItem(Data.Bytes.AsMemory(Math.Min(offset, Data.Bytes.Length)), size, stride, default, count)
             : default;

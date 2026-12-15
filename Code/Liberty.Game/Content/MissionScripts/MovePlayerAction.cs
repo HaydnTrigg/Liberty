@@ -6,7 +6,7 @@ public class MovePlayerAction : TriggerAction
 
     public float RangeSquared;
 
-    public MovePlayerAction(MissionBase? mission) : base(mission)
+    public MovePlayerAction(MissionBase mission) : base(mission)
     {
     }
 

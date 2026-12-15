@@ -8,11 +8,11 @@ public abstract class ClientProjectile : ClientSimple
     {
     }
 
-    public void StartConstantEffect(ArchetypeClient.Projectile? clientProjectile)
+    public void StartConstantEffect(ArchetypeClient.Projectile clientProjectile)
     {
         Transform transform = GetConstantEffectTransform();
         int index = GetIndex();
-        if (!clientProjectile!.ConstantEffect.IsEmpty())
+        if (!clientProjectile.ConstantEffect.IsEmpty())
         {
             CreateEffectFactory.Basic.Create(EffectArchetype.Find(clientProjectile.ConstantEffect.Id), this, index, transform, ConstantEffect);
         }
@@ -22,7 +22,7 @@ public abstract class ClientProjectile : ClientSimple
 
     public EffectInstance ConstantEffect = new();
 
-    public ClientProjectile(uint kind) : base(kind)
+    public ClientProjectile(ObjectKind kind) : base(kind)
     {
         ConstantEffectDelay = -1.0f;
     }
@@ -39,8 +39,8 @@ public abstract class ClientProjectile : ClientSimple
     {
         base.OnCreated();
 
-        ArchetypeClient.Projectile? clientProjectile = (ArchetypeClient.Projectile?)Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.archetype!.ClientObject;
-        if (!clientProjectile!.ConstantEffect.IsEmpty())
+        ArchetypeClient.Projectile clientProjectile = (ArchetypeClient.Projectile)((Projectile)RequiredCommonObject).GetArchetype().RequiredClientObject;
+        if (!clientProjectile.ConstantEffect.IsEmpty())
         {
             if (clientProjectile.ConstantEffectDelay == 0.0f)
             {
@@ -67,7 +67,7 @@ public abstract class ClientProjectile : ClientSimple
             if (ConstantEffectDelay <= 0.0f)
             {
                 ConstantEffectDelay = -1.0f;
-                StartConstantEffect((ArchetypeClient.Projectile?)Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.archetype!.ClientObject);
+                StartConstantEffect((ArchetypeClient.Projectile)((Projectile)RequiredCommonObject).GetArchetype().RequiredClientObject);
             }
         }
     }
@@ -87,11 +87,11 @@ public abstract class ClientProjectile : ClientSimple
     {
         if (OwnerPlayer() == Space.GetClientId())
         {
-            ((ICommonObjectLink)this).GetCommonObject()!.Update(deltaTime, UpdateFlags.Default);
+            RequiredCommonObject.Update(deltaTime, UpdateLevel.Full);
         }
         else if (!GameMode.IsSinglePlayer())
         {
-            ((ICommonObjectLink)this).GetCommonObject()!.Update(deltaTime, UpdateFlags.Dumb);
+            RequiredCommonObject.Update(deltaTime, UpdateLevel.Dumb);
         }
     }
 

@@ -4,9 +4,10 @@ public abstract class Graph
 {
     public enum ElementType
     {
-        Integer = 1,
-        Float = 2,
-        Color = 3,
+        None,
+        Integer,
+        Float,
+        Color,
     }
 
     public class Range
@@ -69,9 +70,11 @@ public abstract class Graph
         public Graph.ElementType Type;
         public uint Count;
         public Graph.Point[]? Points;
+
+        public Graph.Point[] RequiredPoints => Points ?? throw new global::System.InvalidOperationException("The curve has no points.");
     }
 
-    public abstract string? GetName();
+    public abstract string GetName();
 
     public abstract void SetCurve(Graph.CurveData curve);
 

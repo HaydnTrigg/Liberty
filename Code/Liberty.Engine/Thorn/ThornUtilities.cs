@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Thorn;
 
@@ -17,7 +18,7 @@ internal static class ThornUtilities
         new(0, 0, -1),
     ];
 
-    public static void ComputeOrientation(ref Matrix3 orientation, in Vector direction, uint frontAxis, uint upAxis, ThornScene? scene)
+    public static void ComputeOrientation(ref Matrix3 orientation, in Vector direction, Axis frontAxis, Axis upAxis, ThornScene? scene)
     {
         uint frontIndex = (uint)Axis.Z;
         uint upIndex = (uint)Axis.Y;
@@ -39,11 +40,11 @@ internal static class ThornUtilities
         Vector upDirection = s_axes[upIndex];
         Vector sideDirection;
 
-        if (frontAxis > (uint)Axis.Z)
+        if ((uint)frontAxis > (uint)Axis.Z)
         {
             frontDirection = -frontDirection;
         }
-        if (upAxis > (uint)Axis.Z)
+        if ((uint)upAxis > (uint)Axis.Z)
         {
             upDirection = -upDirection;
         }
@@ -69,7 +70,7 @@ internal static class ThornUtilities
         bool haveJ = false;
         bool haveK = false;
 
-        switch ((Axis)frontAxis)
+        switch (frontAxis)
         {
             case Axis.X:
             case Axis.NegativeX:
@@ -88,7 +89,7 @@ internal static class ThornUtilities
                 break;
         }
 
-        switch ((Axis)upAxis)
+        switch (upAxis)
         {
             case Axis.X:
             case Axis.NegativeX:
@@ -131,17 +132,17 @@ internal static class ThornUtilities
     {
         if (properties.Infinite)
         {
-            light.Type = D3DLightType.Directional;
+            light.Type = LightType.Directional;
         }
         else if (properties.Cutoff < 0.0f)
         {
-            light.Type = D3DLightType.Point;
+            light.Type = LightType.Point;
             light.Theta = MathConstants.Pi;
             light.Phi = MathConstants.Pi;
         }
         else
         {
-            light.Type = D3DLightType.Spot;
+            light.Type = LightType.Spot;
             light.Theta = MinPi(properties.Cutoff * MathConstants.DegreesToRadians);
             light.Phi = MinPi(light.Theta * 1.1f);
         }
@@ -183,7 +184,7 @@ internal static class ThornUtilities
 
         properties.D3DLight = default;
         ref D3DLight light = ref properties.D3DLight;
-        light.Type = D3DLightType.Spot;
+        light.Type = LightType.Spot;
         light.Diffuse = new D3DColorValue { R = 1.0f, G = 1.0f, B = 1.0f, A = 1.0f };
         light.Range = properties.Range;
         light.Falloff = 1.0f;

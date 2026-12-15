@@ -10,7 +10,7 @@ public static class DockRequests
 {
     public static void UpdateDockActivations()
     {
-        List<uint> opened = new();
+        List<ObjectId> opened = new();
         foreach (DockActivation pending in ContentModule.Current._pendingDockActivations)
         {
             DockActivation? current = ContentModule.Current._dockActivations.Find(activation =>
@@ -19,7 +19,7 @@ public static class DockRequests
             if (current != null)
             {
                 if (current.Active != pending.Active &&
-                    SpaceObjects.Activate(pending.Object, pending.Active, pending.DockPointIndex))
+                    SpaceObjects.ActivateDockPoint(pending.Object, pending.Active, pending.DockPointIndex))
                 {
                     current.Active = pending.Active;
                     if (pending.Active)
@@ -28,7 +28,7 @@ public static class DockRequests
                     }
                 }
             }
-            else if (SpaceObjects.Activate(pending.Object, pending.Active, pending.DockPointIndex))
+            else if (SpaceObjects.ActivateDockPoint(pending.Object, pending.Active, pending.DockPointIndex))
             {
                 ContentModule.Current._dockActivations.Add(pending.Clone());
                 if (pending.Active)
@@ -39,13 +39,13 @@ public static class DockRequests
         }
         ContentModule.Current._pendingDockActivations.Clear();
 
-        foreach (uint objectId in opened)
+        foreach (ObjectId objectId in opened)
         {
-            ContentMessage.Send(ObjectIds.All, ContentMessage.JumpgateActivated, objectId);
+            Controllers.SendMessage(ObjectIds.All, new JumpgateActivatedMessage { Gate = objectId });
         }
     }
 
-    public static void SetDockActivation(uint objectId, int index, bool active)
+    public static void SetDockActivation(ObjectId objectId, int index, bool active)
     {
         foreach (DockActivation pending in ContentModule.Current._pendingDockActivations)
         {
@@ -69,8 +69,8 @@ public static class DockRequests
     public class ExpiredReservationOrder
     {
         public NpcDirectives? Npc;
-        public uint Ship;
-        public uint Target;
+        public ObjectId Ship;
+        public ObjectId Target;
         public bool DockAgain;
     }
 
@@ -83,7 +83,7 @@ public static class DockRequests
             DockReservation reservation = node.Value;
             if (!reservation.Scripted && !reservation.AtPoint && GameSupport.GetTimeDifference(GameSupport.GetGameTime(), reservation.CreationTime) > 90.0)
             {
-                NpcDirectives? npc = SystemInfo.Get(reservation.System).FindShip(reservation.Ship);
+                NpcDirectives? npc = SystemInfo.Require(reservation.System).FindShip(reservation.Ship);
                 if (npc == null)
                 {
                     orders.Add(new ExpiredReservationOrder { Npc = null, Ship = reservation.Ship, Target = reservation.Target, DockAgain = false });
@@ -130,27 +130,27 @@ public static class DockRequests
         }
     }
 
-    public static int RequestDock(uint system, uint ship, uint target, ref int index, bool scripted)
+    public static DockHostResponse RequestDock(SystemId system, ObjectId ship, ObjectId target, ref int index, bool scripted)
     {
         SystemInfo? info = SystemInfo.Get(system);
         NpcDirectives? npc = info != null ? info.FindShip(ship) : null;
         if (npc == null)
         {
-            return (int)DockHostResponse.Dock;
+            return DockHostResponse.Dock;
         }
 
         Vector position = npc.GetPosition();
-        int reputation = npc.Reputation.GetReputation();
+        int reputation = npc.RequiredReputation.GetReputation();
         VectorSet<uint> classes = DockPoints.GetClassSet(npc);
-        int result = DockPoints.CheckDock(classes, reputation, ship, position, target, ref index);
-        if (result == (int)DockHostResponse.ProceedDock)
+        DockHostResponse result = DockPoints.CheckDock(classes, reputation, ship, position, target, ref index);
+        if (result == DockHostResponse.ProceedDock)
         {
             ContentModule.Current._dockRequests.AddLast(new DockReservation(system, npc.Id, target, index, scripted));
         }
         return result;
     }
 
-    public static void CancelDock(uint ship, bool wholeWing)
+    public static void CancelDock(ObjectId ship, bool wholeWing)
     {
         SystemInfo? system = null;
 
@@ -162,9 +162,9 @@ public static class DockRequests
             {
                 if (system == null)
                 {
-                    system = SystemInfo.Get(waiting.Value.System);
+                    system = SystemInfo.Require(waiting.Value.System);
                 }
-                WingDocking.SetShipLights(waiting.Value.Ship, false, true, system);
+                WingDocking.SetWingLights(waiting.Value.Ship, false, system);
                 ContentModule.Current._dockQueue.Remove(waiting);
             }
             waiting = next;
@@ -194,10 +194,10 @@ public static class DockRequests
         NpcDirectives? npc = system != null && wholeWing ? system.FindShip(ship) : null;
         if (npc != null)
         {
-            List<NpcDirectives?> wing = NpcGroups.CollectFollowers(npc.Leader);
-            foreach (NpcDirectives? member in wing)
+            List<NpcDirectives> wing = NpcGroups.CollectFollowers(npc.Leader);
+            foreach (NpcDirectives member in wing)
             {
-                uint id = member.GetId();
+                ObjectId id = member.GetId();
                 if (id != ship)
                 {
                     CancelDock(id, false);
@@ -219,11 +219,11 @@ public static class DockRequests
         while (waiting != null)
         {
             int index = -1;
-            int result = (int)DockHostResponse.Dock;
+            DockHostResponse result = DockHostResponse.Dock;
             ObjectType type = ObjectType.None;
             if (SpaceObjects.GetType(waiting.Value.Target, ref type))
             {
-                if ((type & ObjectType.DockingRing) != 0)
+                if (type == ObjectType.DockingRing)
                 {
                     index = waiting.Value.AtPoint ? 1 : 0;
                 }
@@ -232,7 +232,7 @@ public static class DockRequests
 
             switch (result)
             {
-                case (int)DockHostResponse.ProceedDock:
+                case DockHostResponse.ProceedDock:
                 {
                     SystemInfo? system = SystemInfo.Get(waiting.Value.System);
                     GcsDockEvent @event = new(system);
@@ -244,20 +244,20 @@ public static class DockRequests
                     }
                     else
                     {
-                        VectorSet<uint> classes = DockPoints.GetClassSet(system.FindShip(waiting.Value.Ship));
+                        VectorSet<uint> classes = DockPoints.GetClassSet(SystemInfo.Require(waiting.Value.System).RequireShip(waiting.Value.Ship));
                         @event.DockType = DockPoints.GetDockType(waiting.Value.Target, classes);
                     }
                     @event.Sender = waiting.Value.Target;
                     @event.Receiver = waiting.Value.Ship;
                     @event.DockIndex = index;
-                    @event.Response = (int)DockHostResponse.ProceedDock;
+                    @event.Response = DockHostResponse.ProceedDock;
                     @event.Cleared = true;
                     ContentModule.Current._gcsManager.Handle(@event);
 
                     ObjectType targetType = ObjectType.None;
                     SpaceObjects.GetType(waiting.Value.Target, ref targetType);
                     SpaceObjects.Dock(waiting.Value.Ship, waiting.Value.Target, index, DockHostResponse.ProceedDock);
-                    if ((targetType & ObjectType.Gates) == 0)
+                    if (!targetType.IsGate)
                     {
                         WingDocking.DockFollowers(waiting.Value.System, waiting.Value.Ship, false, true);
                     }
@@ -269,15 +269,15 @@ public static class DockRequests
                     break;
                 }
 
-                case (int)DockPoints.DockHostile:
-                case (int)DockHostResponse.AccessDenied:
-                case (int)DockHostResponse.DockDenied:
-                case (int)DockHostResponse.Dock:
-                    SpaceObjects.Dock(waiting.Value.Ship, waiting.Value.Target, -1, (DockHostResponse)result);
+                case DockHostResponse.Hostile:
+                case DockHostResponse.AccessDenied:
+                case DockHostResponse.DockDenied:
+                case DockHostResponse.Dock:
+                    SpaceObjects.Dock(waiting.Value.Ship, waiting.Value.Target, -1, result);
                     waiting = RemoveWaiting(waiting);
                     break;
 
-                case (int)DockHostResponse.DockInUse:
+                case DockHostResponse.DockInUse:
                     waiting = waiting.Next;
                     break;
             }
@@ -292,7 +292,7 @@ public static class DockRequests
         return next;
     }
 
-    public static bool FindDockReservation(uint ship, ref uint target, ref uint index)
+    public static bool FindDockReservation(ObjectId ship, ref ObjectId target, ref uint index)
     {
         foreach (DockReservation reservation in ContentModule.Current._dockRequests)
         {
@@ -306,7 +306,7 @@ public static class DockRequests
         return false;
     }
 
-    public static bool FindDockReservation(uint ship, ref uint target, ref uint index, ref uint terminalType)
+    public static bool FindDockReservation(ObjectId ship, ref ObjectId target, ref uint index, ref TerminalType terminalType)
     {
         if (!FindDockReservation(ship, ref target, ref index))
         {
@@ -315,7 +315,7 @@ public static class DockRequests
 
         SpaceObjects.TerminalInfo info = new();
         SpaceObjects.GetTerminalInfo(target, (int)index, info);
-        terminalType = (uint)info.Type;
+        terminalType = info.Type;
         return true;
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Engine.Components;
 using Liberty.Engine.Scene;
 using Liberty.Files.Profile;
@@ -15,6 +16,7 @@ namespace Liberty.Rendering.Interop;
 public static class RenderHost
 {
     private static RenderPipeline? s_pipeline;
+    private static TextureLibrary? s_textures;
     private static MaterialBatcher? s_batcher;
     private static MaterialAnimation? s_animations;
     private static VMeshLibrary? s_meshes;
@@ -37,11 +39,20 @@ public static class RenderHost
 
     public static RenderPipeline Pipeline => s_pipeline ?? throw new InvalidOperationException("The render host has not started.");
 
-    public static TextureLibrary? Textures { get; set; }
+    [AllowNull]
+    public static TextureLibrary Textures
+    {
+        get => s_textures ?? throw new InvalidOperationException("The render host has no texture library.");
+        set => s_textures = value;
+    }
+
+    public static TextureLibrary? FindTextures() => s_textures;
 
     public static AlchemyRenderer? Alchemy { get; set; }
 
-    public static IEngineServices Engine => EngineHost.Engine ?? throw new InvalidOperationException("The engine has not been made.");
+    public static AlchemyRenderer RequiredAlchemy => Alchemy ?? throw new InvalidOperationException("Alchemy is not running.");
+
+    public static IEngineServices Engine => EngineHost.Engine;
 
     public static MaterialBatcher Batcher
     {
@@ -49,7 +60,7 @@ public static class RenderHost
         {
             if (s_batcher == null)
             {
-                s_batcher = new MaterialBatcher(() => Pipeline, () => Textures);
+                s_batcher = new MaterialBatcher(() => Pipeline, FindTextures);
                 s_batcher.Initialize();
                 s_batcher.Services.Animations = Animations;
             }

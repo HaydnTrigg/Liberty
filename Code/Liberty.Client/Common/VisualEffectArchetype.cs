@@ -15,7 +15,7 @@ public class VisualEffectArchetype
 
     public void ReleaseTextures()
     {
-        foreach (ModelLibraries? loaded in TextureLibraries)
+        foreach (ModelLibraries loaded in TextureLibraries)
         {
             ModelLibraries? material = loaded;
             ModelLibraryRegister.Release(ref material);
@@ -42,7 +42,7 @@ public class VisualEffectArchetype
 
     public int AlchemyLibraryId;
 
-    public List<ModelLibraries?> TextureLibraries = [];
+    public List<ModelLibraries> TextureLibraries = [];
 
     public static void ReadSection(IniFileReader ini)
     {
@@ -87,7 +87,7 @@ public class VisualEffectArchetype
     public static void WriteCensus(CensusWriter census)
     {
         census.Section("client.effect_lod");
-        for (int type = EffectTypes.LodTrail; type < EffectTypes.LodTypeCount; type++)
+        for (int type = (int)EffectLodType.Trail; type <= (int)EffectLodType.SmallDistant; type++)
         {
             using CensusScope scope = new(census, $"effect_lod[{type}]");
             census.Real("max_lod_screen_size", EffectLods.s_screenSizes[type].MaxLodScreenSize);
@@ -117,9 +117,9 @@ public class VisualEffectArchetype
         foreach (BeamArchetype beam in BeamArchetype.s_beams.Values)
         {
             using CensusScope scope = new(census, $"vis_beam {beam.Nickname.Value}");
-            census.Integer("type", beam.Type);
-            census.Integer("head_texture", beam.HeadTexture);
-            census.Integer("trail_texture", beam.TrailTexture);
+            census.Integer("type", (int)beam.Type);
+            census.Integer("head_texture", (int)beam.HeadTexture);
+            census.Integer("trail_texture", (int)beam.TrailTexture);
             census.Vector("tip_color", beam.TipColor);
             census.Vector("tail_color", beam.TailColor);
             census.Vector("core_color", beam.CoreColor);

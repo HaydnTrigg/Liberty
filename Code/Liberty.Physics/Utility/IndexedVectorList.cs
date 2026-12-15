@@ -16,7 +16,7 @@ internal class IndexedVectorList<T> : VectorListBase<T> where T : class, IIndexe
 	{
 		if (!ElementsPreallocated)
 		{
-			Elements = null;
+			Elements = [];
 			Capacity = 0;
 		}
 		ElementCount = 0;

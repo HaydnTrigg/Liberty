@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class ArmorEquip : InternalEquip
 {
-    public ArmorEquip(EquippedObject? owner, ushort id, Archetype.Armor? archetype, bool temporary) : base(EquipType.Armor, owner, id, archetype, temporary)
+    public ArmorEquip(EquippedObject owner, ushort id, Archetype.Armor archetype, bool temporary) : base(EquipType.Armor, owner, id, archetype, temporary)
     {
         base.Activate(true);
     }
@@ -13,8 +13,8 @@ public class ArmorEquip : InternalEquip
         base.Destruct();
     }
 
-    public Archetype.Armor? ArmorArchetype()
+    public Archetype.Armor ArmorArchetype()
     {
-        return (Archetype.Armor?)archetype;
+        return (Archetype.Armor)archetype;
     }
 }

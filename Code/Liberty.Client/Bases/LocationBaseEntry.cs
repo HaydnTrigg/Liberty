@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Client.Bases;
 
 public class LocationBaseEntry
 {
-    public BaseData? BaseData;
+    public required BaseData BaseData;
 
     public LocationBaseState? State;
 

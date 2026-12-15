@@ -2,21 +2,21 @@ namespace Liberty.Game.Network;
 
 public class CommonSetTargetPacket : Packet
 {
-    public uint Ship = 0;
-    public uint Target = 0;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectId Target = ObjectId.None;
     public ushort Slot = 0;
     public ushort SubObjectId = 0;
 
     public CommonSetTargetPacket()
     {
-        SetType(CommonPacketType.SetTarget);
+        SetType(PacketType.SetTarget);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(Target) ||
+            !WriteId(Ship) ||
+            !WriteId(Target) ||
             !WriteUInt16(Slot) ||
             !WriteUInt16(SubObjectId))
         {
@@ -25,11 +25,11 @@ public class CommonSetTargetPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref Target) ||
+        if (!ReadId(ref Ship) ||
+            !ReadId(ref Target) ||
             !ReadUInt16(ref Slot) ||
             !ReadUInt16(ref SubObjectId))
         {

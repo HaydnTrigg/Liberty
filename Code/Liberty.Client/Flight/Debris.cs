@@ -2,7 +2,7 @@ namespace Liberty.Client.Flight;
 
 public class Debris : ClientGameObject
 {
-    public Debris() : base((uint)ObjectKind.Object)
+    public Debris() : base(ObjectKind.Object)
     {
         DebrisExplosion = null;
         LifetimeLeft = 0.0f;
@@ -18,27 +18,27 @@ public class Debris : ClientGameObject
         base.Destruct();
     }
 
-    public override int QueryObjectType(ref ObjectType type)
+    public override ObjectResult QueryObjectType(ref ObjectType type)
     {
         type = ObjectType.Debris;
-        return 0;
+        return ObjectResult.Ok;
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
-        CreateCommonObject(GameObject.Class.ObjectMask, archetype);
-        Link.CommonObject.Open(archetype);
+        CreateCommonObject(GameObject.Class.Object, archetype);
+        RequiredCommonObject.Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         return false;
     }
 
-    public override ObjectLod GetLod(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod? forced)
+    public override ObjectLod GetLod(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod? forced)
     {
         ObjectLod lod = base.GetLod(camera, forced);
-        if (lod.Visibility < (int)global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= 2)
+        if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
         {
             Visible = false;
         }
@@ -58,14 +58,14 @@ public class Debris : ClientGameObject
         }
     }
 
-    public int DeathMethod;
+    public DebrisDeath DeathMethod;
     public float LifetimeMin;
     public float LifetimeMax;
     public Archetype.Explosion? DebrisExplosion;
     public float LifetimeLeft;
     public bool Visible;
 
-    public static ClientGameObject? Create(GameObject? part, DebrisType? type)
+    public static ClientGameObject Create(GameObject? part, DebrisType type)
     {
         Debris debris = new Debris();
         ((ICommonObjectLink)debris).SetCommonObject(part);
@@ -74,15 +74,15 @@ public class Debris : ClientGameObject
         return debris;
     }
 
-    public static ClientGameObject? Create(Archetype.Root? archetype, DebrisType? type, in Vector position)
+    public static ClientGameObject Create(Archetype.Root archetype, DebrisType type, in Vector position)
     {
         Debris debris = new Debris();
         archetype.Load();
-        archetype.ClientObject.Load();
+        archetype.RequiredClientObject.Load();
         debris.MakeCommonObject(archetype);
         archetype.Release();
 
-        GameObject? commonObject = GameObject.Cast(debris);
+        GameObject commonObject = debris.RequiredCommonObject;
         commonObject.SetPosition(position);
 
         PhysicsSystem.CreateParameters parameters = new PhysicsSystem.CreateParameters();
@@ -95,7 +95,7 @@ public class Debris : ClientGameObject
         return debris;
     }
 
-    public void Initialize(DebrisType? type)
+    public void Initialize(DebrisType type)
     {
         base.OnCreated();
 
@@ -117,17 +117,17 @@ public class Debris : ClientGameObject
 
         if (!type.Trail.IsEmpty())
         {
-            Vector center = Link.CommonObject.Physical != null ? Link.CommonObject.GetCenterOfMass() : GetPosition();
+            Vector center = RequiredCommonObject.Physical != null ? RequiredCommonObject.GetCenterOfMass() : GetPosition();
             Transform transform = new Transform(OrientationMatrices.Look(GetVelocity()), center);
             transform = GetTransform().Inverse() * transform;
             CreateEffectFactory.Basic.Create(type.Trail, this, GetIndex(), transform, null);
         }
 
-        if (Link.CommonObject.Physical != null)
+        if (RequiredCommonObject.Physical != null)
         {
-            float linear = type.LinearDrag / Link.CommonObject.GetMass();
-            Vector inertia = Link.CommonObject.GetMomentOfInertia();
-            PhysicsSystem.SetDamping(Link.CommonObject, linear, new Vector(type.AngularDrag.X / inertia.X, type.AngularDrag.Y / inertia.Y,
+            float linear = type.LinearDrag / RequiredCommonObject.GetMass();
+            Vector inertia = RequiredCommonObject.GetMomentOfInertia();
+            PhysicsSystem.SetDamping(RequiredCommonObject, linear, new Vector(type.AngularDrag.X / inertia.X, type.AngularDrag.Y / inertia.Y,
                 type.AngularDrag.Z / inertia.Z));
         }
 
@@ -136,23 +136,23 @@ public class Debris : ClientGameObject
 
     public override void Update(float deltaTime)
     {
-        Link.CommonObject.Update(deltaTime, UpdateFlags.Default);
+        RequiredCommonObject.Update(deltaTime, UpdateLevel.Full);
         base.Update(deltaTime);
 
         if (LifetimeLeft > 0.0f)
         {
             LifetimeLeft -= deltaTime;
-            if (DeathMethod == DebrisType.Vanishing && !Visible && LifetimeMax - LifetimeLeft > LifetimeMin)
+            if (DeathMethod == DebrisDeath.Vanishing && !Visible && LifetimeMax - LifetimeLeft > LifetimeMin)
             {
                 LifetimeLeft = 0.0f;
             }
             if (LifetimeLeft <= 0.0f)
             {
-                if (DeathMethod == DebrisType.Exploding)
+                if (DeathMethod == DebrisDeath.Exploding)
                 {
                     Explode(null);
                 }
-                else if (DeathMethod == DebrisType.Vanishing)
+                else if (DeathMethod == DebrisDeath.Vanishing)
                 {
                     SetVanished(true);
                 }

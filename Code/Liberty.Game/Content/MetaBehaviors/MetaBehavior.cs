@@ -1,5 +1,6 @@
-using System;
 using System.Collections.Generic;
+using System;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
 
 namespace Liberty.Game.Content.MetaBehaviors;
@@ -14,7 +15,7 @@ public abstract class MetaBehavior : IReferenceCounted
 
     public abstract void DirectiveEvent();
 
-    public virtual void HandleEvent(int @event, object? data)
+    public virtual void HandleEvent(ControllerMessage message)
     {
     }
 
@@ -28,7 +29,7 @@ public abstract class MetaBehavior : IReferenceCounted
         return Done;
     }
 
-    public virtual int GetBehaviorType()
+    public virtual MetaBehaviorType GetBehaviorType()
     {
         return Type;
     }
@@ -37,15 +38,15 @@ public abstract class MetaBehavior : IReferenceCounted
     {
     }
 
-    public virtual bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public virtual bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
         return false;
     }
 
-    public virtual void GetRoute(ref uint home, ref uint destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
+    public virtual void GetRoute(ref ObjectId home, ref ObjectId destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
     {
-        destination = 0;
-        home = 0;
+        destination = ObjectId.None;
+        home = ObjectId.None;
         homeBase = null;
         destinationBase = null;
     }
@@ -65,19 +66,21 @@ public abstract class MetaBehavior : IReferenceCounted
     public void Delete() => Destruct();
 
     public NpcShip? Owner;
-    public int Type;
+    public MetaBehaviorType Type;
     public bool Done;
+
+    public NpcShip RequiredOwner => Owner ?? throw new InvalidOperationException("The behavior has no ship.");
 
     public int ReferenceCount { get; set; } = 1;
 
-    public MetaBehavior(MetaBehaviorInfo? info)
+    public MetaBehavior(MetaBehaviorInfo info)
     {
         Owner = info.Owner;
         Type = info.Type;
         Done = false;
     }
 
-    public static int GetTypeByName(string? name)
+    public static MetaBehaviorType GetTypeByName(string name)
     {
         if (string.CompareOrdinal(name, "trade") == 0)
         {
@@ -114,34 +117,34 @@ public abstract class MetaBehavior : IReferenceCounted
         return MetaBehaviorType.Nothing;
     }
 
-    public static void Create(MetaBehaviorInfo? info, CountedReference<MetaBehavior> behavior)
+    public static void Create(MetaBehaviorInfo info, CountedReference<MetaBehavior> behavior)
     {
         MetaBehavior? created = null;
 
         switch (info.Type)
         {
             case MetaBehaviorType.Nothing:
-                created = new NothingBehavior((MetaBehaviorParameters?)info);
+                created = new NothingBehavior((MetaBehaviorParameters)info);
                 break;
 
             case MetaBehaviorType.Trade:
-                created = new TradeBehavior((MetaBehaviorParameters?)info);
+                created = new TradeBehavior((MetaBehaviorParameters)info);
                 break;
 
             case MetaBehaviorType.PatrolPath:
-                created = new PatrolBehavior((MetaBehaviorParameters?)info);
+                created = new PatrolBehavior((MetaBehaviorParameters)info);
                 break;
 
             case MetaBehaviorType.Wander:
-                created = new WanderBehavior((MetaBehaviorParameters?)info);
+                created = new WanderBehavior((MetaBehaviorParameters)info);
                 break;
 
             case MetaBehaviorType.GotoGuide:
-                created = new GotoGuideBehavior((GotoGuideDefinition?)info);
+                created = new GotoGuideBehavior((GotoGuideDefinition)info);
                 break;
 
             case MetaBehaviorType.DockGuide:
-                created = new DockGuideBehavior((DockGuideDefinition?)info);
+                created = new DockGuideBehavior((DockGuideDefinition)info);
                 break;
         }
 

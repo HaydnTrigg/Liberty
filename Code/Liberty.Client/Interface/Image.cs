@@ -62,7 +62,7 @@ public class Image : ImageBase
             PixelFormatId destinationFormat = new(32, 8, 8, 8, 0);
             byte[] bits = new byte[dib.dsBm.bmWidthBytes * dib.dsBm.bmHeight];
             global::System.Runtime.InteropServices.Marshal.Copy(dib.dsBm.bmBits, bits, 0, bits.Length);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref destinationFormat.Format, bits, ref sourceFormat.Format, dib.dsBm.bmWidth,
+            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref destinationFormat.Format, bits, ref sourceFormat.Format, dib.dsBm.bmWidth,
                 dib.dsBm.bmHeight, dib.dsBm.bmWidthBytes, QuadCache.DrawImage);
             if ((Picture = global::Liberty.Client.Images.BigImage.Create(imageDescription)) != null)
             {
@@ -77,7 +77,7 @@ public class Image : ImageBase
         return result;
     }
 
-    public override bool Load(string? file)
+    public override bool Load(string file)
     {
         int dotIndex = file.LastIndexOf('.');
         if (dotIndex != -1 && string.Equals(file[(dotIndex + 1)..], "bmp", StringComparison.OrdinalIgnoreCase))
@@ -98,18 +98,18 @@ public class Image : ImageBase
         global::Liberty.Files.FileSystems.FileSystem? imagesFolder = null;
         try
         {
-            if (global::Liberty.Files.FileSystems.DataFolder.Files.CreateInstance(folderDescription, out imagesFolder) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(folderDescription, out imagesFolder) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 return false;
             }
 
-            using MappedFile map = new(imagesFolder);
+            using MappedFile map = new(Require(imagesFolder));
             if (map.Open(file) < 0)
             {
                 return false;
             }
 
-            if (map.View!.Length < TgaHeader.Size || TgaHeader.Read(map.View).Pixels() > map.View.Length)
+            if (map.RequiredView.Length < TgaHeader.Size || TgaHeader.Read(map.RequiredView).Pixels() > map.RequiredView.Length)
             {
                 return false;
             }
@@ -123,7 +123,7 @@ public class Image : ImageBase
 
             int stride = (int)(((sourceFormat.GetBits() + 7) >> 3) * (uint)header.Width);
             PixelFormatId destinationFormat = new(32, 8, 8, 8, 8);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref destinationFormat.Format, global::System.MemoryExtensions.AsSpan(map.View, header.Pixels()), ref sourceFormat.Format, header.Width,
+            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref destinationFormat.Format, global::System.MemoryExtensions.AsSpan(map.View, header.Pixels()), ref sourceFormat.Format, header.Width,
                 header.Height, stride, QuadCache.DrawImage);
             if ((Picture = global::Liberty.Client.Images.BigImage.Create(imageDescription)) == null)
             {
@@ -147,13 +147,13 @@ public class Image : ImageBase
 
         OpenGl.OrthoScreen();
 
-        using ScopedRenderState cull = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState zFunction = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zWrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zEnable = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState sourceBlend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendSourceAlpha);
-        using ScopedRenderState destinationBlend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha);
-        using ScopedRenderState blend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1);
+        using global::Liberty.Graphics.ScopedRenderState cull = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
+        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState zEnable = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState sourceBlend = global::Liberty.Graphics.ScopedRenderState.SetSourceBlend(RenderHost.Pipeline, global::Liberty.Graphics.BlendFactor.SourceAlpha);
+        using global::Liberty.Graphics.ScopedRenderState destinationBlend = global::Liberty.Graphics.ScopedRenderState.SetDestinationBlend(RenderHost.Pipeline, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+        using global::Liberty.Graphics.ScopedRenderState blend = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, true);
 
         RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
         RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);

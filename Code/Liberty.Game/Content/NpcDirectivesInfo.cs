@@ -8,8 +8,8 @@ public class NpcDirectivesInfo : NpcObjectInfo
         FormationPosition = unchecked((uint)-1);
         Leader = -1;
         Controller = 0;
-        Priority = (ShipAi.DirectivePriority)0;
-        ShipArchetype = 0;
+        Priority = ShipAi.DirectivePriority.HoldFire;
+        ShipArchetype = ArchetypeId.None;
     }
 
     public VectorSet<uint> GetMembers()
@@ -42,7 +42,7 @@ public class NpcDirectivesInfo : NpcObjectInfo
         return Priority;
     }
 
-    public uint GetShipArchetype()
+    public ArchetypeId GetShipArchetype()
     {
         return ShipArchetype;
     }
@@ -61,7 +61,7 @@ public class NpcDirectivesInfo : NpcObjectInfo
 
     public ShipAi.DirectivePriority Priority;
 
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
 
     protected override void Destruct()
     {

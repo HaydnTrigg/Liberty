@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
@@ -35,7 +38,7 @@ public class FirstPersonCamera : HudCamera
         CameraModePending = true;
     }
 
-    public void Load(string? file)
+    public void Load(string file)
     {
         IniFileReader ini = new();
         string mesh = "";
@@ -73,12 +76,12 @@ public class FirstPersonCamera : HudCamera
         CockpitModel.SetPosition(new Vector(0.0f, 0.0f, 0.0f));
         CockpitModel.UpdateInstance();
 
-        global::System.Runtime.CompilerServices.StrongBox<int> cameraPart = new(-1);
-        CompoundInstances.ForEach(CockpitModel.Instance, FindCameraPart, cameraPart);
-        if (cameraPart.Value != -1)
+        int cameraPart = CompoundInstances.SelfAndParts(CockpitModel.Instance).LastOrDefault(
+            part => EngineHost.Engine.GetInstancePartName(part).Name?.Contains("cam", StringComparison.Ordinal) == true, -1);
+        if (cameraPart != -1)
         {
-            CameraPartOrientation = EngineHost.Engine.GetOrientation(cameraPart.Value);
-            CameraPartPosition = EngineHost.Engine.GetPosition(cameraPart.Value);
+            CameraPartOrientation = EngineHost.Engine.GetOrientation(cameraPart);
+            CameraPartPosition = EngineHost.Engine.GetPosition(cameraPart);
         }
 
         CheckAspect(this);
@@ -103,7 +106,7 @@ public class FirstPersonCamera : HudCamera
         CameraModePending = true;
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
         return base.Activate(pane);
     }
@@ -122,8 +125,8 @@ public class FirstPersonCamera : HudCamera
     {
         if (TargetShip(Target.Get()) != null)
         {
-            SpaceObject? ship = Target.Get();
-            ref readonly Matrix3 orientation = ref ship!.GetOrientation();
+            SpaceObject ship = RequiredTarget;
+            ref readonly Matrix3 orientation = ref ship.GetOrientation();
             Matrix3 frame = orientation * CockpitOrientation;
             Vector position = ship.GetPosition();
             BehaviorManager? behavior = BehaviorManager.GetOrCreate(ship);
@@ -181,7 +184,7 @@ public class FirstPersonCamera : HudCamera
             Vector eye = roll * (pivot + new Vector(0.0f, 0.0f, -s_sway)) + offset;
             EyePosition = frame * eye + CockpitModel.GetPosition();
 
-            if (PerformanceOptions.FindCallback("cockpit")!.Applied < 0.999)
+            if (PerformanceOptions.RequireCallback("cockpit").Applied < 0.999)
             {
                 EyePosition = position;
                 frame = frame * CameraPartOrientation;
@@ -197,7 +200,7 @@ public class FirstPersonCamera : HudCamera
         CameraModePending = false;
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable())
         {
@@ -216,18 +219,18 @@ public class FirstPersonCamera : HudCamera
         base.FilterKeyCommand();
     }
 
-    public override void Render(SceneParts parts)
+    public override void Render()
     {
         if (Target.Get() == null)
         {
             return;
         }
 
-        RenderOwn(parts);
-        float shown = PerformanceOptions.FindCallback("cockpit")!.Applied;
+        RenderOwn();
+        float shown = PerformanceOptions.RequireCallback("cockpit").Applied;
         if (shown > 0.999 || ClientConfig.IsOptionOn(ConfigOption.Hud))
         {
-            OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
+            OpenGl.Clear(color: false, depth: true);
         }
         DrawStarsFirst();
         if (shown > 0.999)
@@ -261,12 +264,12 @@ public class FirstPersonCamera : HudCamera
             RenderHost.Pipeline.SetDepthRange(0.75f, 1.0f);
             if (CockpitModel.IsValid())
             {
-                CockpitModel.DrawInstance(this, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
+                CockpitModel.DrawInstance(this, skipCulling: true);
             }
             RenderHost.Pipeline.SetDepthRange(0.0f, 0.75f);
             SetClip(nearClip, farClip);
         }
-        base.Render(parts);
+        base.Render();
         DrawStarsSecond();
     }
 
@@ -275,16 +278,4 @@ public class FirstPersonCamera : HudCamera
     internal const float CockpitRollPerTurnRate = -4.0f;
     internal const float CockpitRollMax = 4.0f;
 
-    internal static void FindCameraPart(int part, object? found)
-    {
-        string? name = EngineHost.Engine.GetInstancePartName(part).Name;
-        if (name == null)
-        {
-            name = "";
-        }
-        if (name.IndexOf("cam", global::System.StringComparison.Ordinal) != -1)
-        {
-            ((global::System.Runtime.CompilerServices.StrongBox<int>)found!).Value = part;
-        }
-    }
 }

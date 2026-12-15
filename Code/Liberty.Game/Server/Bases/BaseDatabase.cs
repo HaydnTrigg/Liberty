@@ -1,3 +1,4 @@
+using Liberty.Game.Server.Space;
 using System.Collections.Generic;
 using Liberty.Game.Server.Players;
 
@@ -6,25 +7,25 @@ namespace Liberty.Game.Server.Bases;
 public class BaseDatabase
 {
     internal global::System.Collections.Generic.List<ServerBaseInfo> _bases = new();
-    internal global::System.Collections.Generic.SortedDictionary<uint, ServerBaseInfo> _baseMap = new();
-    internal global::System.Collections.Generic.SortedDictionary<uint, BaseRoom> _roomMap = new();
+    internal global::System.Collections.Generic.SortedDictionary<BaseId, ServerBaseInfo> _baseMap = new();
+    internal global::System.Collections.Generic.SortedDictionary<RoomId, BaseRoom> _roomMap = new();
     internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _characterRooms = new();
     internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _behaviorRooms = new();
     internal global::System.Collections.Generic.Dictionary<uint, ServerBaseInfo> _missionBases = new();
     internal global::System.Collections.Generic.Dictionary<uint, ServerBaseInfo> _newsBases = new();
     internal global::System.Collections.Generic.Dictionary<uint, BaseRoom> _ambientRooms = new();
 
-    public static BaseDatabase? Get()
+    public static BaseDatabase Get()
     {
         return ServerModule.Current._baseDatabase;
     }
 
     public void Load()
     {
-        BaseDataList? list = BaseDataList.Get();
+        BaseDataList list = BaseDataList.Required;
 
         _bases.Capacity = list.Bases.Count;
-        foreach (BaseData? data in list.Bases)
+        foreach (BaseData data in list.Bases)
         {
             _bases.Add(new ServerBaseInfo(data));
         }
@@ -62,7 +63,7 @@ public class BaseDatabase
         }
     }
 
-    public ServerBaseInfo? GetBase(uint @base)
+    public ServerBaseInfo? GetBase(BaseId @base)
     {
         if (!_baseMap.TryGetValue(@base, out ServerBaseInfo? baseInfo))
         {
@@ -72,7 +73,7 @@ public class BaseDatabase
         return baseInfo;
     }
 
-    public BaseRoom? GetRoom(uint room)
+    public BaseRoom? GetRoom(RoomId room)
     {
         if (!_roomMap.TryGetValue(room, out BaseRoom? location))
         {
@@ -82,7 +83,7 @@ public class BaseDatabase
         return location;
     }
 
-    public void EnterBase(uint @base)
+    public void EnterBase(BaseId @base)
     {
         ServerBaseInfo? baseInfo = GetBase(@base);
         if (baseInfo != null)
@@ -94,12 +95,12 @@ public class BaseDatabase
         }
     }
 
-    public void ExitBase(uint @base)
+    public void ExitBase(BaseId @base)
     {
         GetBase(@base);
     }
 
-    public void EnterLocation(uint client, uint room)
+    public void EnterLocation(ClientId client, RoomId room)
     {
         BaseRoom? location = GetRoom(room);
         if (location != null)
@@ -108,7 +109,7 @@ public class BaseDatabase
         }
     }
 
-    public void ExitLocation(uint client, uint room)
+    public void ExitLocation(ClientId client, RoomId room)
     {
         BaseRoom? location = GetRoom(room);
         if (location != null)
@@ -117,7 +118,7 @@ public class BaseDatabase
         }
     }
 
-    public void BaseInfoRequest(uint client, uint @base, bool enter)
+    public void BaseInfoRequest(ClientId client, BaseId @base, bool enter)
     {
         ServerBaseInfo? baseInfo = GetBase(@base);
         if (baseInfo == null)
@@ -135,7 +136,7 @@ public class BaseDatabase
         }
     }
 
-    public void LocationInfoRequest(uint client, uint room, bool enter)
+    public void LocationInfoRequest(ClientId client, RoomId room, bool enter)
     {
         BaseRoom? location = GetRoom(room);
         if (location == null)
@@ -153,7 +154,7 @@ public class BaseDatabase
         }
     }
 
-    public uint AddCharacter(CharacterProperties properties, uint client)
+    public uint AddCharacter(CharacterProperties properties, ClientId client)
     {
         BaseRoom? room = GetRoom(properties.Room);
         if (room == null)
@@ -192,7 +193,7 @@ public class BaseDatabase
         }
     }
 
-    public uint AddBehavior(ScriptBehavior behavior, uint client)
+    public uint AddBehavior(ScriptBehavior behavior, ClientId client)
     {
         BaseRoom? room = GetRoom(behavior.Room);
         if (room == null)
@@ -215,7 +216,7 @@ public class BaseDatabase
         ForgetPlace(_behaviorRooms, behavior, BehaviorKind);
     }
 
-    public uint AddMission(MissionVendorProperties properties, uint client)
+    public uint AddMission(MissionVendorProperties properties, ClientId client)
     {
         ServerBaseInfo? @base = GetBase(properties.Base);
         if (@base == null)
@@ -238,7 +239,7 @@ public class BaseDatabase
         ForgetPlace(_missionBases, mission, MissionKind);
     }
 
-    public void MissionAcceptance(uint mission, bool accepted, FormattedText text, uint client)
+    public void MissionAcceptance(uint mission, bool accepted, FormattedText text, ClientId client)
     {
         ServerBaseInfo? @base = FindPlace(_missionBases, mission, MissionKind);
         if (@base != null)
@@ -247,7 +248,7 @@ public class BaseDatabase
         }
     }
 
-    public uint AddNews(NewsBroadcastProperties properties, uint client)
+    public uint AddNews(NewsBroadcastProperties properties, ClientId client)
     {
         ServerBaseInfo? @base = GetBase(properties.Base);
         if (@base == null)
@@ -270,7 +271,7 @@ public class BaseDatabase
         ForgetPlace(_newsBases, item, NewsKind);
     }
 
-    public uint AddAmbient(AmbientScriptProperties properties, uint client)
+    public uint AddAmbient(AmbientScriptProperties properties, ClientId client)
     {
         BaseRoom? room = GetRoom(properties.Room);
         if (room == null)
@@ -308,26 +309,26 @@ public class BaseDatabase
         BaseDatabase.Get().Shutdown();
     }
 
-    public static void RemoveClientFromBase(uint client)
+    public static void RemoveClientFromBase(ClientId client)
     {
         PlayerData player = ServerModule.Current.Players[client];
-        uint location = player.Location;
-        uint @base = player.Base;
+        RoomId location = player.Location;
+        BaseId @base = player.Base;
 
-        if ((@base & 0x3FFFFFFF) != 0)
+        if (@base.IsValid)
         {
-            if ((location & 0x3FFFFFFF) != 0)
+            if (location.IsValid)
             {
                 BaseDatabase.Get().ExitLocation(client, location);
             }
             BaseDatabase.Get().ExitBase(@base);
         }
 
-        player.Base = 0;
-        player.Location = 0;
+        player.Base = BaseId.None;
+        player.Location = RoomId.None;
     }
 
-    internal static bool AddClientId(List<uint> clients, uint client)
+    internal static bool AddClientId(List<ClientId> clients, ClientId client)
     {
         if (clients.Contains(client))
         {
@@ -337,7 +338,7 @@ public class BaseDatabase
         return true;
     }
 
-    internal static void RemoveClientId(List<uint> clients, uint client)
+    internal static void RemoveClientId(List<ClientId> clients, ClientId client)
     {
         clients.Remove(client);
     }
@@ -367,7 +368,7 @@ public class BaseDatabase
         ServerModule.Current._characterIds.Free(id - 1);
     }
 
-    internal static int CountCommodities(BaseData? data, global::System.Func<MarketGoodInfo, bool> traded)
+    internal static int CountCommodities(BaseData data, global::System.Func<MarketGoodInfo, bool> traded)
     {
         int count = 0;
         foreach (MarketGoodInfo marketGood in data.Market.Values)
@@ -381,7 +382,7 @@ public class BaseDatabase
         return count;
     }
 
-    internal static void ListCommodities(BaseData? data, global::System.Func<MarketGoodInfo, bool> traded, global::System.Span<uint> goods, ref int count)
+    internal static void ListCommodities(BaseData data, global::System.Func<MarketGoodInfo, bool> traded, global::System.Span<GoodId> goods, ref int count)
     {
         int capacity = count;
         int listed = 0;

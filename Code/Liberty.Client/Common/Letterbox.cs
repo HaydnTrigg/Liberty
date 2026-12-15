@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Bases;
 
 namespace Liberty.Client.Common;
@@ -100,7 +101,7 @@ public static class Letterbox
         return new ScreenRectangle(0, barHeight, DisplayManager.ScreenWidth, DisplayManager.ScreenHeight - 2 * barHeight);
     }
 
-    internal static bool Advance(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
+    internal static bool Advance([NotNullWhen(true)] global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
     {
         bool changed = Step(seconds);
         if (camera == null)

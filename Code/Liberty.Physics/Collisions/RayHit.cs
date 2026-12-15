@@ -7,9 +7,9 @@ internal class RayHit
 {
 	public FloatPoint HitSurfaceDirectionObjectSpace;
 
-	public RealObject HitRealObject;
+	public required RealObject HitRealObject;
 
-	public CompactLedge HitCompactLedge;
+	public CompactLedge? HitCompactLedge;
 
 	public float HitDistance;
 }

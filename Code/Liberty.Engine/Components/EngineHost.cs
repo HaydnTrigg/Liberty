@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
 using Liberty.Platform;
@@ -8,11 +9,23 @@ public static class EngineHost
 {
     private static bool s_started;
 
-    public static SceneEngine Engine { get; set; } = null!;
+    private static SceneEngine? s_engine;
+    private static AnimationComponent? s_animation;
+    private static Hardpoints? s_hardpoint;
 
-    public static AnimationComponent Animation { get; private set; } = null!;
+    public static SceneEngine Engine
+    {
+        get => s_engine ?? throw new InvalidOperationException("The engine has not been made.");
+        set => s_engine = value;
+    }
 
-    public static Hardpoints Hardpoint { get; private set; } = null!;
+    public static AnimationComponent Animation => s_animation ?? throw new InvalidOperationException("The engine has no animation component.");
+
+    public static bool HasAnimation => s_animation != null;
+
+    public static Hardpoints Hardpoint => s_hardpoint ?? throw new InvalidOperationException("The engine has no hardpoint component.");
+
+    public static bool HasHardpoint => s_hardpoint != null;
 
     public static void Start(bool server)
     {
@@ -26,15 +39,15 @@ public static class EngineHost
 
     public static void FindComponents()
     {
-        Animation = Engine.GetComponent<AnimationComponent>()!;
-        Hardpoint = Engine.GetComponent<Hardpoints>()!;
+        s_animation = Engine.GetComponent<AnimationComponent>();
+        s_hardpoint = Engine.GetComponent<Hardpoints>();
     }
 
     public static void Release()
     {
-        Engine = null!;
-        Animation = null!;
-        Hardpoint = null!;
+        s_engine = null;
+        s_animation = null;
+        s_hardpoint = null;
     }
 
     public static void Stop()

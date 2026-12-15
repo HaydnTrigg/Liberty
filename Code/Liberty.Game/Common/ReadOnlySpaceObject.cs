@@ -1,10 +1,13 @@
+using System;
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Game.Common;
 
 public abstract class ReadOnlySpaceObject
 {
     public abstract class CargoEnumerator
     {
-        public abstract bool Cargo(ushort id, Archetype.Equipment? archetype, uint count);
+        public abstract bool Cargo(ushort id, Archetype.Equipment archetype, uint count);
     }
 
     public abstract class SubtargetEnumerator
@@ -23,17 +26,15 @@ public abstract class ReadOnlySpaceObject
 
     public abstract Vector GetCenterOfMass();
 
-    public abstract int GetSubObjectCenterOfMass(ushort subObjectId, ref Vector center);
+    public abstract ObjectResult GetSubObjectCenterOfMass(ushort subObjectId, ref Vector center);
 
     public abstract int GetIndex();
 
-    public abstract uint GetId();
+    public abstract ObjectId GetId();
 
-    public abstract int GetGoodId(ref uint good);
+    public abstract ObjectResult GetArchetypeExtents(ref Vector minimum, ref Vector maximum);
 
-    public abstract int GetArchetypeExtents(ref Vector minimum, ref Vector maximum);
-
-    public abstract int GetPhysicalRadius(ref float radius, ref Vector center);
+    public abstract ObjectResult GetPhysicalRadius(ref float radius, ref Vector center);
 
     public abstract float GetMass();
 
@@ -47,39 +48,39 @@ public abstract class ReadOnlySpaceObject
 
     public abstract void GetShieldStatus(ref float health);
 
-    public abstract int GetShieldStatus(ref float health, ref float maxHealth);
+    public abstract ObjectResult GetShieldStatus(ref float health, ref float maxHealth);
 
     public abstract void GetThrottle(ref float throttle);
 
-    public abstract int GetAxisThrottle(ref Vector throttle);
+    public abstract ObjectResult GetAxisThrottle(ref Vector throttle);
 
-    public abstract int GetNudgeVector(ref Vector nudge);
+    public abstract ObjectResult GetNudgeVector(ref Vector nudge);
 
-    public abstract int GetStrafeDirection(ref StrafeDirection direction);
+    public abstract ObjectResult GetStrafeDirection(ref StrafeDirection direction);
 
-    public abstract int IsCruiseActive(ref bool active);
+    public abstract ObjectResult IsCruiseActive(ref bool active);
 
     public abstract void IsCruiseActive(ref bool active, ref bool charging);
 
     public abstract void AreThrustersActive(ref bool active);
 
-    public abstract int GetAttitudeTowards(ref float attitude, ReadOnlySpaceObject? other);
+    public abstract ObjectResult GetAttitudeTowards(ref float attitude, ReadOnlySpaceObject? other);
 
-    public abstract int GetAttitudeTowardsSymmetrical(ref float attitude, ReadOnlySpaceObject? other, ref float otherAttitude);
+    public abstract ObjectResult GetAttitudeTowardsSymmetrical(ref float attitude, ReadOnlySpaceObject? other, ref float otherAttitude);
 
-    public abstract int GetTarget(ref SpaceObject? target);
+    public abstract ObjectResult GetTarget(ref SpaceObject? target);
 
     public abstract void GetSubtarget(ref ushort subObjectId);
 
-    public abstract int QueryObjectType(ref ObjectType type);
+    public abstract ObjectResult QueryObjectType(ref ObjectType type);
 
-    public abstract void GetBase(ref uint @base);
+    public abstract void GetBase(ref BaseId @base);
 
-    public abstract void GetDockTarget(ref uint target);
+    public abstract void GetDockTarget(ref BaseId target);
 
     public abstract float GetScannerInterference();
 
-    public abstract void EnumerateCargo(ReadOnlySpaceObject.CargoEnumerator? enumerator);
+    public abstract void EnumerateCargo(ReadOnlySpaceObject.CargoEnumerator enumerator);
 
     public abstract void GetFormationOffset(ref Vector offset);
 
@@ -91,9 +92,9 @@ public abstract class ReadOnlySpaceObject
 
     public abstract bool IsPlayer();
 
-    public abstract int GetHardpoint(string? name, ref Vector position, ref Matrix3 orientation);
+    public abstract ObjectResult GetHardpoint(string? name, ref Vector position, ref Matrix3 orientation);
 
-    public int GetHardpoint(string? name, ref Vector position)
+    public ObjectResult GetHardpoint(string? name, ref Vector position)
     {
         Matrix3 orientation = default;
         return GetHardpoint(name, ref position, ref orientation);
@@ -127,7 +128,7 @@ public abstract class ReadOnlySpaceObject
 
     public abstract float GetMaxBankAngle();
 
-    public abstract int GetScanlist(ref ScanList? list, ObjectType types, bool all);
+    public abstract ObjectResult GetScanlist(ref ScanList? list, ObjectTypeSet types, bool all);
 
     public abstract void GetTargetLeadFirePosition(ushort gun, ref Vector position);
 
@@ -135,23 +136,23 @@ public abstract class ReadOnlySpaceObject
 
     public abstract void CanPointAt(ref bool can, ushort gun, in Vector position, float tolerance);
 
-    public abstract int FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types);
+    public abstract ObjectResult FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types);
 
-    public abstract int GetEquipmentStatus(EquipStatus status, ushort id);
+    public abstract ObjectResult GetEquipmentStatus(EquipStatus status, ushort id);
 
-    public abstract int GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time);
+    public abstract ObjectResult GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time);
 
-    public abstract int ScanCargo(SpaceObject? scanner, EquipmentItemVector cargo);
+    public abstract ObjectResult ScanCargo(SpaceObject scanner, EquipmentItemVector cargo);
 
-    public abstract int GetLaneDirection(in Transform transform, ref bool forward);
+    public abstract ObjectResult GetLaneDirection(in Transform transform, ref bool forward);
 
     public abstract void GetRingSide(in Transform transform, ref bool side);
 
-    public abstract int TraverseRings(ref uint ring, bool forward);
+    public abstract ObjectResult TraverseRings(ref ObjectId ring, bool forward);
 
     public abstract void IsUsingTradelane(ref bool usingLane);
 
-    public abstract int GetLaneStart(ReadOnlySpaceObject? lane, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction);
+    public abstract ObjectResult GetLaneStart(ReadOnlySpaceObject? lane, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction);
 
     public abstract bool GenerateFollowOffset(ReadOnlySpaceObject? leader, ref Transform offset);
 
@@ -159,9 +160,11 @@ public abstract class ReadOnlySpaceObject
 
     public abstract int GetToughness();
 
-    public abstract int GetBehaviorId();
+    public abstract BehaviorType GetBehaviorId();
 
     public abstract int GetFormationFollowers(global::System.Span<SpaceObject?> followers, uint maxFollowers);
 
     public abstract GameObject? GetCommonObject();
+
+    public GameObject RequiredCommonObject => GetCommonObject() ?? throw new InvalidOperationException("The space object is linked to no game object.");
 }

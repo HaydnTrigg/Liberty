@@ -5,7 +5,7 @@ namespace Liberty.Game.Common;
 
 public class EquipmentItem
 {
-    public uint GetArchetypeId()
+    public ArchetypeId GetArchetypeId()
     {
         return ArchetypeId;
     }
@@ -53,7 +53,7 @@ public class EquipmentItem
     public static readonly CacheString CargoBayHardpointName = new("BAY");
     public bool Selected;
     public ushort Id;
-    public uint ArchetypeId;
+    public ArchetypeId ArchetypeId;
     public CacheString Hardpoint = new();
     public bool Equipped;
     public float Status;
@@ -85,7 +85,7 @@ public class EquipmentItem
     {
         Selected = false;
         Id = SubObjectIds.None;
-        ArchetypeId = 0;
+        ArchetypeId = ArchetypeId.None;
         Hardpoint = CargoBayHardpointName;
         Equipped = false;
         Status = 1.0f;
@@ -99,7 +99,7 @@ public class EquipmentItem
         Id = newId;
     }
 
-    public void SetArchetypeId(uint newArchetypeId)
+    public void SetArchetypeId(ArchetypeId newArchetypeId)
     {
         ArchetypeId = newArchetypeId;
     }
@@ -142,7 +142,7 @@ public class EquipmentItem
     public float GetCargoSpaceOccupied()
     {
         float space = 0.0f;
-        if (IsInternal() && ArchetypeId != 0)
+        if (IsInternal() && ArchetypeId != ArchetypeId.None)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(ArchetypeId);
             if (archetype != null)
@@ -153,7 +153,7 @@ public class EquipmentItem
         return space;
     }
 
-    internal static EquipmentItem? NextOfArchetype(List<EquipmentItem> items, uint archetypeId, EquipmentItem? previous)
+    internal static EquipmentItem? NextOfArchetype(List<EquipmentItem> items, ArchetypeId archetypeId, EquipmentItem? previous)
     {
         foreach (EquipmentItem item in items)
         {
@@ -172,7 +172,7 @@ public class EquipmentItem
         return null;
     }
 
-    internal static int AddToList(List<EquipmentItem> equipment, EquipmentItem item, bool combine)
+    internal static bool AddToList(List<EquipmentItem> equipment, EquipmentItem item, bool combine)
     {
         if (combine)
         {
@@ -209,11 +209,11 @@ public class EquipmentItem
                         existing.SetCount(existing.GetCount() + item.GetCount());
                         existing.SetStatus(item.GetStatus());
                     }
-                    return 1;
+                    return true;
                 }
             }
         }
         equipment.Add(item.Clone());
-        return 0;
+        return false;
     }
 }

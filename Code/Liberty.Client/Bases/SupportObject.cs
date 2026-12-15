@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Liberty.Client.Common;
@@ -28,15 +29,15 @@ public abstract class SupportObject
         return -1;
     }
 
-    public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
     }
 
-    public virtual void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public virtual void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
     }
 
-    public virtual void DrawEffects(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public virtual void DrawEffects(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
     }
 
@@ -67,7 +68,7 @@ public abstract class SupportObject
         Fog = value;
     }
 
-    public void SetRenderType(uint type)
+    public void SetRenderType(ThornRenderType type)
     {
         RenderType = type;
     }
@@ -92,7 +93,7 @@ public abstract class SupportObject
         RunningLights = value;
     }
 
-    public uint GetRenderType()
+    public ThornRenderType GetRenderType()
     {
         return RenderType;
     }
@@ -104,6 +105,7 @@ public abstract class SupportObject
 
     public bool SkipUpdate = false;
     public RoomObject? OwnerRoom;
+    public RoomObject RequiredOwnerRoom => OwnerRoom ?? throw new InvalidOperationException("The object belongs to no room.");
     public ThornScene? Scene;
     public bool AmbientLit = true;
     public bool Lit = true;
@@ -112,7 +114,7 @@ public abstract class SupportObject
     public bool RunningLights = false;
     public byte LightGroup = 0;
     public sbyte SortGroup = 0;
-    public uint RenderType = 0;
+    public ThornRenderType RenderType = ThornRenderType.Model;
     public float FloorHeight = 0.0f;
     public List<ModelLibraries?> Materials = [];
 
@@ -121,7 +123,7 @@ public abstract class SupportObject
         Objects().Clear();
     }
 
-    public static LinkedList<SupportObject?>? All()
+    public static LinkedList<SupportObject> All()
     {
         return Objects();
     }
@@ -149,19 +151,19 @@ public abstract class SupportObject
         return Scene?.Ambient;
     }
 
-    public static void ApplyLods(ArchetypeClient.Root? root, int archetype)
+    public static void ApplyLods(ArchetypeClient.Root root, int archetype)
     {
         if (archetype != -1)
         {
-            root!.ApplyLodsTo(archetype, null);
+            root.ApplyLodsTo(archetype, null);
         }
     }
 
-    internal static LinkedList<SupportObject?>? s_objects;
+    internal static LinkedList<SupportObject>? s_objects;
 
-    internal static LinkedList<SupportObject?> Objects()
+    internal static LinkedList<SupportObject> Objects()
     {
-        s_objects ??= new LinkedList<SupportObject?>();
+        s_objects ??= new LinkedList<SupportObject>();
         return s_objects;
     }
 }

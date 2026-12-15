@@ -4,7 +4,7 @@ public class RemoveCutsceneAction : TriggerAction
 {
     public string Rtc { get; set => field = NameLimits.Cut(value, NameLimits.FileName); } = "";
 
-    public RemoveCutsceneAction(MissionBase? mission) : base(mission)
+    public RemoveCutsceneAction(MissionBase mission) : base(mission)
     {
         Rtc = "";
     }

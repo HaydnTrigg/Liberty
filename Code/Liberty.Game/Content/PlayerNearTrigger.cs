@@ -1,5 +1,6 @@
-using System.Collections.Generic;
+using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Players;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Content;
 
@@ -9,11 +10,11 @@ public class PlayerNearTrigger : StateTrigger
 
     public float RadiusSquared;
 
-    public uint System;
+    public SystemId System;
 
-    public List<ContentPlayer?>? Players;
+    public List<ContentPlayer> Players;
 
-    public PlayerNearTrigger(uint id, uint receiver, uint system, in Vector position, float radius, List<ContentPlayer?>? players) : base(id, receiver, true, 1.0f)
+    public PlayerNearTrigger(BattleTrigger id, uint receiver, SystemId system, in Vector position, float radius, List<ContentPlayer> players) : base(id, receiver, true, 1.0f)
     {
         this.Position = position;
         RadiusSquared = radius * radius;
@@ -21,20 +22,20 @@ public class PlayerNearTrigger : StateTrigger
         this.Players = players;
     }
 
-    public override void OnWait(StateMachineEvent? @event, int state)
+    public override void OnWait(StateMachineEvent @event, TriggerState state)
     {
-        if (state != (int)TriggerState.TriggerWait || !IsHeartbeat(@event))
+        if (state != TriggerState.TriggerWait || !IsHeartbeat(@event))
         {
             return;
         }
 
-        foreach (ContentPlayer? player in Players!)
+        foreach (ContentPlayer player in Players)
         {
             float distanceSquared = 0.0f;
             if (GetPlayerDistance(player, System, Position, ref distanceSquared) && distanceSquared <= RadiusSquared)
             {
-                SetObject(player!.GetShipId());
-                SetState((int)TriggerState.TriggerFire);
+                Ship = player.GetShipId();
+                SetState(TriggerState.TriggerFire);
                 break;
             }
         }

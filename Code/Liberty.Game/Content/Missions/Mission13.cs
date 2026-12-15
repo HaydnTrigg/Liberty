@@ -9,12 +9,12 @@ public class Mission13 : MissionBase
 
     public Mission13(uint id, Controllers.CreateParameters? parameters) : base(id, parameters)
     {
-        StoryMissions.StartStoryMission(this, new StoryMissionInfo { StoryState = 41, SaveTextId = 33300, ScriptFile = "Missions\\M13\\m13.ini" });
+        StoryMissions.StartStoryMission(this, new StoryMissionInfo { StoryState = StoryState.Mission13Accepted, SaveTextId = (StringId)33300, ScriptFile = "Missions\\M13\\m13.ini" });
     }
 
     public override void Succeed()
     {
-        uint client = OwnerClient;
+        ClientId client = OwnerClient;
 
         base.Succeed();
 

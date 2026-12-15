@@ -2,7 +2,7 @@ namespace Liberty.Engine.Thorn;
 
 public enum ReverbPropertyIndex
 {
-    Environment = 0,
+    Environment,
 
     Volume,
 

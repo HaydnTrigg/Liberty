@@ -6,20 +6,20 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
 {
     public enum ScanResult
     {
-        OutOfRange = 0,
-        NoPower = 1,
-        Ok = 2,
-        NoTarget = 4,
+        OutOfRange,
+        NoPower,
+        Ok,
+        NoTarget,
     }
 
     public ScanList ScanList = new();
     public List<EquipmentItem> ScannedCargo = [];
 
-    public ObjectType ScannedTypes;
+    public ObjectTypeSet ScannedTypes;
 
-    public ScannerEquip(EquippedObject? owner, ushort id, Archetype.Scanner? archetype, bool temporary) : base(EquipType.Scanner, owner, id, archetype, temporary)
+    public ScannerEquip(EquippedObject owner, ushort id, Archetype.Scanner archetype, bool temporary) : base(EquipType.Scanner, owner, id, archetype, temporary)
     {
-        ScannedTypes = ObjectType.None;
+        ScannedTypes = [];
         base.Activate(true);
     }
 
@@ -30,9 +30,9 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         base.Destruct();
     }
 
-    public Archetype.Scanner? ScannerArchetype()
+    public Archetype.Scanner ScannerArchetype()
     {
-        return (Archetype.Scanner?)archetype;
+        return (Archetype.Scanner)archetype;
     }
 
     public new static ScannerEquip? Cast(Equip? equip)
@@ -44,40 +44,40 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         return null;
     }
 
-    public void ScanForTypes(ObjectType types)
+    public void ScanForTypes(ObjectTypeSet types)
     {
-        if (IsFunctioning() && Owner!.GetObjectDatabase() != null)
+        if (IsFunctioning() && Owner.GetObjectDatabase() != null)
         {
             Solar? solar = Solar.Cast(Owner);
             if (solar != null && !solar.Dynamic)
             {
-                types &= StaticSolarScannedTypes;
+                types = types.Intersect(s_staticSolarScannedTypes);
             }
-            types &= ~ScannedTypes;
-            ScanList.AddInRange(Owner.GetPosition(), GetRadarRange(), Owner.GetObjectDatabase(), types, this);
-            ScannedTypes |= types;
+            types = types.Except(ScannedTypes);
+            ScanList.AddInRange(Owner.GetPosition(), GetRadarRange(), Owner.RequiredObjectDatabase, types, this);
+            ScannedTypes = ScannedTypes.Union(types);
         }
     }
 
     public void ClearCache()
     {
         ScanList.Reset();
-        ScannedTypes = ObjectType.None;
+        ScannedTypes = [];
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         ClearCache();
-        if (IsFunctioning() && (flags & UpdateFlags.NoScanner) == 0)
+        if (IsFunctioning() && level == UpdateLevel.Full)
         {
-            ScanForTypes(TypesToScan);
+            ScanForTypes(s_typesToScan);
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
-    public virtual bool Accepts(SpaceObject? candidate)
+    public virtual bool Accepts(SpaceObject candidate)
     {
-        if (candidate!.GetId() == Owner!.GetId())
+        if (candidate.GetId() == Owner.GetId())
         {
             return false;
         }
@@ -88,7 +88,7 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         float interference = candidate.GetScannerInterference();
         if (Owner.GetScannerInterference() < interference)
         {
-            float range = (1.0f - interference) * ScannerArchetype()!.Range;
+            float range = (1.0f - interference) * ScannerArchetype().Range;
             if ((candidate.GetPosition() - Owner.GetPosition()).MagnitudeSquared() > range * range)
             {
                 return false;
@@ -99,12 +99,12 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
 
     public float GetRadarRange()
     {
-        return (1.0f - Owner!.GetScannerInterference()) * ScannerArchetype()!.Range;
+        return (1.0f - Owner.GetScannerInterference()) * ScannerArchetype().Range;
     }
 
     public float GetCargoScanRange()
     {
-        return (1.0f - Owner!.GetScannerInterference()) * ScannerArchetype()!.CargoScanRange;
+        return (1.0f - Owner.GetScannerInterference()) * ScannerArchetype().CargoScanRange;
     }
 
     public ScannerEquip.ScanResult ScanCargo(EquippedObject? target)
@@ -116,15 +116,15 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         }
 
         float targetInterference = target.GetScannerInterference();
-        float ownInterference = Owner!.GetScannerInterference();
+        float ownInterference = Owner.GetScannerInterference();
         float interference = targetInterference > ownInterference ? targetInterference : ownInterference;
-        float range = (1.0f - interference) * ScannerArchetype()!.CargoScanRange;
+        float range = (1.0f - interference) * ScannerArchetype().CargoScanRange;
         if ((target.GetPosition() - Owner.GetPosition()).MagnitudeSquared() > range * range)
         {
             return ScanResult.OutOfRange;
         }
 
-        float usage = ScannerArchetype()!.PowerUsage;
+        float usage = ScannerArchetype().PowerUsage;
         float power = Owner.GetPower();
         if (usage > power)
         {
@@ -145,7 +145,7 @@ public class ScannerEquip : InternalEquip, ScanList.IFilter
         return ScanResult.Ok;
     }
 
-    internal const ObjectType TypesToScan = ObjectType.Ships | ObjectType.Solars | ObjectType.Guided | ObjectType.Mine | ObjectType.Loot | ObjectType.Asteroid;
+    internal static readonly ObjectTypeSet s_typesToScan = [.. ObjectTypeSet.Ships, .. ObjectTypeSet.Solars, ObjectType.Guided, ObjectType.Mine, ObjectType.Loot, ObjectType.Asteroid];
 
-    internal const ObjectType StaticSolarScannedTypes = ObjectType.Ships | ObjectType.Waypoint | ObjectType.Guided | ObjectType.Bullet | ObjectType.Mine | ObjectType.Countermeasure | ObjectType.Loot | ObjectType.DynamicAsteroid | ObjectType.Debris;
+    internal static readonly ObjectTypeSet s_staticSolarScannedTypes = [.. ObjectTypeSet.Ships, ObjectType.Waypoint, ObjectType.Guided, ObjectType.Bullet, ObjectType.Mine, ObjectType.Countermeasure, ObjectType.Loot, ObjectType.DynamicAsteroid, ObjectType.Debris];
 }

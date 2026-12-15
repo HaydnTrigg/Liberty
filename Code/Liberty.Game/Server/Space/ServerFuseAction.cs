@@ -9,24 +9,26 @@ public abstract class ServerFuseAction : FuseAction
 
     public ServerEquippedObject? Owner;
 
-    protected internal ServerObject? FindInOwnerSystem(uint id)
+    protected internal ServerEquippedObject RequiredOwner => Owner ?? throw new System.InvalidOperationException("The fuse action acts on no object.");
+
+    protected internal ServerObject? FindInOwnerSystem(ObjectId id)
     {
         if (Owner == null || Owner.StarSystem == null)
         {
             return null;
         }
-        return Owner.StarSystem.Find(id, ObjectType.Ships);
+        return Owner.StarSystem.Find(id, ObjectTypeSet.Ships);
     }
 
-    protected internal uint GetInflictorPlayer(uint id)
+    protected internal ClientId GetInflictorPlayer(ObjectId id)
     {
         ServerObject? inflictor = FindInOwnerSystem(id);
-        return inflictor != null ? inflictor.CommonSimpleObject().GetOwnerPlayer() : 0;
+        return inflictor != null ? inflictor.CommonSimpleObject().GetOwnerPlayer() : ClientId.None;
     }
 
     internal static readonly CacheString s_randomName = new("random");
 
-    internal static DamageList FuseDamage(uint inflictor, uint inflictorPlayer)
+    internal static DamageList FuseDamage(ObjectId inflictor, ClientId inflictorPlayer)
     {
         DamageList damage = new DamageList();
         damage.SetCause(DamageCause.Fuse);

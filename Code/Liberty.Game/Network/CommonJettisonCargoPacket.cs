@@ -2,19 +2,19 @@ namespace Liberty.Game.Network;
 
 public class CommonJettisonCargoPacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public ushort Slot = 0;
     public uint Count = 0;
 
     public CommonJettisonCargoPacket()
     {
-        SetType(CommonPacketType.JettisonCargo);
+        SetType(PacketType.JettisonCargo);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteUInt16(Slot) ||
             !WriteUInt32(Count))
         {
@@ -23,10 +23,10 @@ public class CommonJettisonCargoPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadUInt16(ref Slot) ||
             !ReadUInt32(ref Count))
         {

@@ -4,6 +4,6 @@ public class ServerSetCollisionGroupsPacket : CollisionGroupListPacket
 {
     public ServerSetCollisionGroupsPacket()
     {
-        SetType(ServerPacketType.SetCollisionGroups);
+        SetType(PacketType.SetCollisionGroups);
     }
 }

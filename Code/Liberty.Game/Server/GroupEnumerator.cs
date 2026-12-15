@@ -7,7 +7,7 @@ public class GroupEnumerator : Reputation.GroupCallback
         Enumerator = target;
     }
 
-    public override bool Process(uint group)
+    public override bool Process(ReputationGroupId group)
     {
         return Enumerator.Process(group);
     }

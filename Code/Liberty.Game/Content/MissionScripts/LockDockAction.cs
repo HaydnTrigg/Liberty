@@ -12,7 +12,7 @@ public class LockDockAction : TriggerAction
 
     public bool? Lock;
 
-    public LockDockAction(MissionBase? mission) : base(mission)
+    public LockDockAction(MissionBase mission) : base(mission)
     {
         Object = "";
         Gate = "";
@@ -36,8 +36,8 @@ public class LockDockAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = GameApi.GetNicknameId(Gate);
-        uint client = Mission.OwnerClient;
+        ObjectId id = ObjectId.FromNickname(Gate);
+        ClientId client = Mission.OwnerClient;
 
         if (Object == PlayerShip.ScriptNickname)
         {
@@ -48,7 +48,7 @@ public class LockDockAction : TriggerAction
             else if (Lock == false)
             {
                 GateLocks.UnlockGate(client, id);
-                GateLocks.UnlockGate(ObjectIds.All, id);
+                GateLocks.UnlockGate(ClientId.All, id);
             }
         }
         else if (Object == "Everyone")
@@ -62,7 +62,7 @@ public class LockDockAction : TriggerAction
             {
                 GateLocks.UnlockGateForNpcs(id);
                 GateLocks.UnlockGate(client, id);
-                GateLocks.UnlockGate(ObjectIds.All, id);
+                GateLocks.UnlockGate(ClientId.All, id);
             }
         }
     }

@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-public interface IMotionPath
+public interface IMotionPath : IThornComponent
 {
     bool GetPosition(float progress, ref Vector position);
 

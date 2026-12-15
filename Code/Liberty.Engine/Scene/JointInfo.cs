@@ -44,9 +44,9 @@ public struct JointInfo
         JointType.Revolute => 1,
         JointType.Prismatic => 1,
         JointType.Cylindrical => 2,
-        JointType.Translational => 3,
-        JointType.Spherical => 4,
-        JointType.Loose => 7,
+        JointType.Translational => Vector.FloatCount,
+        JointType.Spherical => Quaternion.FloatCount,
+        JointType.Loose => Pose.FloatCount,
         _ => 0,
     };
 

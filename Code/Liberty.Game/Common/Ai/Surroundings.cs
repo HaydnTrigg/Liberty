@@ -1,11 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Common.Ai;
 
 public class Surroundings
 {
-    public SpaceObjectDatabase? Database;
-    public PilotState? Pilot;
+    public readonly PilotState Pilot;
     public ushort Scanner;
     public List<ShipInfo> Ships = [];
     public bool ShipsValid;
@@ -39,46 +40,31 @@ public class Surroundings
 
     public void Delete() => Destruct();
 
-    public Surroundings()
+    public Surroundings(PilotState pilot)
     {
         ScanListHeld = false;
-        Pilot = null;
-        Database = null;
+        Pilot = pilot;
         RecentDamage = 0.0f;
         MaxHitPoints = 0.0f;
         DamageFade = 0.5f;
         TimeUntilMissileHit = float.MaxValue;
     }
 
-    public void Initialize(PilotState? pilot)
+    public void Initialize()
     {
-        if (pilot == null || pilot.Ship.Get() == null)
-        {
-            return;
-        }
-        Pilot = pilot;
-        if (Pilot.Ship.Get().FindEquipment(new global::System.Span<ushort>(ref Scanner), 1, EquipType.Scanner) != 0)
+        if (Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref Scanner), 1, EquipType.Scanner) != ObjectResult.Ok)
         {
             return;
         }
 
         float currentLevel = 0.0f;
         float hullMaximum = 0.0f;
-        Pilot.Ship.Get().GetStatus(ref currentLevel, ref hullMaximum);
+        Pilot.RequiredShip.GetStatus(ref currentLevel, ref hullMaximum);
         float shieldMaximum = 0.0f;
-        Pilot.Ship.Get().GetShieldStatus(ref currentLevel, ref shieldMaximum);
+        Pilot.RequiredShip.GetShieldStatus(ref currentLevel, ref shieldMaximum);
         ShipsValid = false;
         ScanListHeld = false;
         MaxHitPoints = shieldMaximum + hullMaximum;
-    }
-
-    public void SetDatabase(SpaceObjectDatabase? database)
-    {
-        Database = database;
-        if (Pilot.Ship.Get() != null && database != null)
-        {
-            Invalidate();
-        }
     }
 
     public void UpdateMissiles()
@@ -154,46 +140,44 @@ public class Surroundings
 
     public void SetPersonality()
     {
-        if (Pilot != null)
-        {
-            ShipAi.Personality personality = Pilot.Personality;
-            EvadeBreak.Set(personality.DamageReaction.EvadeBreakDamageTriggerPercent * MaxHitPoints, 1.0f);
-            EvadeDodgeMore.Set(personality.DamageReaction.EvadeDodgeMoreDamageTriggerPercent * MaxHitPoints, 1.0f);
-            BrakeReverse.Set(personality.DamageReaction.BrakeReverseDamageTriggerPercent * MaxHitPoints, 1.0f);
-            EngineKillFace.Set(personality.DamageReaction.EngineKillFaceDamageTriggerPercent * MaxHitPoints,
-                personality.DamageReaction.EngineKillFaceDamageTriggerTime);
-            Afterburner.Set(personality.DamageReaction.AfterburnerDamageTriggerPercent * MaxHitPoints,
-                personality.DamageReaction.AfterburnerDamageTriggerTime);
-            Roll.Set(personality.DamageReaction.RollDamageTriggerPercent * MaxHitPoints, personality.DamageReaction.RollDamageTriggerTime);
-            FireGuns.Set(personality.DamageReaction.FireGunsDamageTriggerPercent * MaxHitPoints,
-                personality.DamageReaction.FireGunsDamageTriggerTime);
-            DropMines.Set(personality.DamageReaction.DropMinesDamageTriggerPercent * MaxHitPoints,
-                personality.DamageReaction.DropMinesDamageTriggerTime);
-            FireMissiles.Set(personality.DamageReaction.FireMissilesDamageTriggerPercent * MaxHitPoints,
-                personality.DamageReaction.FireMissilesDamageTriggerTime);
-            BreakFormation.Set(personality.Formation.BreakFormationDamageTriggerPercent * MaxHitPoints,
-                personality.Formation.BreakFormationDamageTriggerTime);
-            BreakApartFormation.Set(personality.Formation.BreakApartFormationDamageTriggerPercent * MaxHitPoints,
-                personality.Formation.BreakApartFormationDamageTriggerTime);
-        }
+        ShipAi.Personality personality = Pilot.Personality;
+        EvadeBreak.Set(personality.DamageReaction.EvadeBreakDamageTriggerPercent * MaxHitPoints, 1.0f);
+        EvadeDodgeMore.Set(personality.DamageReaction.EvadeDodgeMoreDamageTriggerPercent * MaxHitPoints, 1.0f);
+        BrakeReverse.Set(personality.DamageReaction.BrakeReverseDamageTriggerPercent * MaxHitPoints, 1.0f);
+        EngineKillFace.Set(personality.DamageReaction.EngineKillFaceDamageTriggerPercent * MaxHitPoints,
+            personality.DamageReaction.EngineKillFaceDamageTriggerTime);
+        Afterburner.Set(personality.DamageReaction.AfterburnerDamageTriggerPercent * MaxHitPoints,
+            personality.DamageReaction.AfterburnerDamageTriggerTime);
+        Roll.Set(personality.DamageReaction.RollDamageTriggerPercent * MaxHitPoints, personality.DamageReaction.RollDamageTriggerTime);
+        FireGuns.Set(personality.DamageReaction.FireGunsDamageTriggerPercent * MaxHitPoints,
+            personality.DamageReaction.FireGunsDamageTriggerTime);
+        DropMines.Set(personality.DamageReaction.DropMinesDamageTriggerPercent * MaxHitPoints,
+            personality.DamageReaction.DropMinesDamageTriggerTime);
+        FireMissiles.Set(personality.DamageReaction.FireMissilesDamageTriggerPercent * MaxHitPoints,
+            personality.DamageReaction.FireMissilesDamageTriggerTime);
+        BreakFormation.Set(personality.Formation.BreakFormationDamageTriggerPercent * MaxHitPoints,
+            personality.Formation.BreakFormationDamageTriggerTime);
+        BreakApartFormation.Set(personality.Formation.BreakApartFormationDamageTriggerPercent * MaxHitPoints,
+            personality.Formation.BreakApartFormationDamageTriggerTime);
     }
 
     public SpaceObject? GetDockParent(SpaceObject? planet)
     {
-        if (planet == null || (TurnHelper.GetObjectType(planet) & (ObjectType.Moon | ObjectType.Planet)) == 0)
+        if (planet == null || TurnHelper.GetObjectType(planet) is not (ObjectType.Moon or ObjectType.Planet))
         {
             return null;
         }
 
-        uint @base = 0;
+        BaseId @base = BaseId.None;
         planet.GetBase(ref @base);
         SpaceObjectDatabase.Iterator iterator = new SpaceObjectDatabase.Iterator();
         iterator.List = null;
         iterator.Node = null;
-        iterator.Types = ObjectType.DockingRing;
-        for (SpaceObject? parent = Database.Traverse(iterator); parent != null; parent = Database.Traverse(iterator))
+        iterator.Types = [ObjectType.DockingRing];
+        SpaceObjectDatabase database = Pilot.Manager.RequiredDatabase;
+        for (SpaceObject? parent = database.Traverse(iterator); parent != null; parent = database.Traverse(iterator))
         {
-            uint target = 0;
+            BaseId target = BaseId.None;
             parent.GetDockTarget(ref target);
             if (target == @base)
             {
@@ -203,11 +187,11 @@ public class Surroundings
         return null;
     }
 
-    public SpaceObject? Find(uint objectId)
+    public SpaceObject? Find(ObjectId objectId)
     {
-        if (objectId != 0 && Database != null)
+        if (objectId != ObjectId.None && Pilot.Manager.Database is SpaceObjectDatabase database)
         {
-            SpaceObject? found = Database.FindObject(objectId);
+            SpaceObject? found = database.FindObject(objectId);
             if (found != null && found.GetId() == objectId)
             {
                 return found;
@@ -216,19 +200,19 @@ public class Surroundings
         return null;
     }
 
-    public bool GetScanList(ref ScanList? list, ObjectType types)
+    public bool GetScanList([NotNullWhen(true)] ref ScanList? list, ObjectTypeSet types)
     {
         if (Pilot.Ship.Get() == null)
         {
             return false;
         }
         EquipStatus status = new EquipStatus();
-        Pilot.Ship.Get().GetEquipmentStatus(status, Scanner);
+        Pilot.RequiredShip.GetEquipmentStatus(status, Scanner);
         if (status.Destroyed)
         {
             return false;
         }
-        return Pilot.Ship.Get().GetScanlist(ref list, types, ScanListHeld) == 0;
+        return Pilot.RequiredShip.GetScanlist(ref list, types, ScanListHeld) == ObjectResult.Ok && list != null;
     }
 
     public List<ShipInfo> GetShips()
@@ -241,14 +225,14 @@ public class Surroundings
         {
             ShipsValid = true;
             ScanList? list = null;
-            if (GetScanList(ref list, ScanTypes))
+            if (GetScanList(ref list, s_scanTypes))
             {
                 for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
                 {
                     if (list.Objects[entryIndex].Get() is SpaceObject ship)
                     {
                         ShipInfo shipInfo = new ShipInfo(Pilot.Ship.Get(), ship);
-                        if ((shipInfo.GetObjectType() & ScanTypes) != 0)
+                        if (s_scanTypes.Contains(shipInfo.GetObjectType()))
                         {
                             Ships.Add(shipInfo);
                         }
@@ -270,7 +254,7 @@ public class Surroundings
         float closest = float.MaxValue;
         foreach (ShipInfo other in Pilot.Surroundings.GetShips())
         {
-            if ((other.GetObjectType() & ObjectType.Ships) == 0 || other.IsPlayer())
+            if (!other.GetObjectType().IsShip || other.IsPlayer())
             {
                 continue;
             }
@@ -287,7 +271,7 @@ public class Surroundings
         return closest;
     }
 
-    public SpaceObject? FindObstacle(uint ignoredId, ObjectType types)
+    public SpaceObject? FindObstacle(ObjectId ignoredId, ObjectTypeSet types)
     {
         float speed = Pilot.OwnShip.GetSpeed();
         if (speed < 5.0f)
@@ -301,18 +285,18 @@ public class Surroundings
         ref readonly Vector position = ref transform.Translation;
         float radius = Pilot.OwnShip.GetRadius();
         Vector forward = TurnHelper.GetHeading(Pilot.Ship.Get());
-        if (TurnHelper.GetSpeed(Pilot.Ship.Get(), 1.0f, (int)MotionEstimate.ThrustEquipType.Nudge) * 0.5f <= 1.0f)
+        if (TurnHelper.GetSpeed(Pilot.Ship.Get(), 1.0f, MotionEstimate.ThrustEquipType.Nudge) * 0.5f <= 1.0f)
         {
             return null;
         }
 
-        float time = TurnHelper.GetAccelerationDistance(Pilot.Ship.Get(), 0.0f, (int)MotionEstimate.ThrustEquipType.Nudge) / speed + 6.0f;
+        float time = TurnHelper.GetAccelerationDistance(Pilot.Ship.Get(), 0.0f, MotionEstimate.ThrustEquipType.Nudge) / speed + 6.0f;
         float range = time * speed;
         float rangeSquared = range * range;
 
         BoxExtents box = default;
         Vector boxMin = default, boxMax = default;
-        if (Pilot.Ship.Get().GetArchetypeExtents(ref boxMin, ref boxMax) == 0)
+        if (Pilot.RequiredShip.GetArchetypeExtents(ref boxMin, ref boxMax) == ObjectResult.Ok)
         {
             box.LowX = boxMin.X * 1.5f;
             box.LowY = boxMin.Y * 1.5f;
@@ -323,9 +307,9 @@ public class Surroundings
         }
 
         SpaceObject? leader = null;
-        Pilot.Ship.Get().GetFormationLeader(ref leader);
+        Pilot.RequiredShip.GetFormationLeader(ref leader);
         ScanList? list = null;
-        GetScanList(ref list, ObstacleTypes);
+        GetScanList(ref list, s_obstacleTypes);
         if (list == null)
         {
             return null;
@@ -333,13 +317,13 @@ public class Surroundings
 
         for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
         {
-            if (list.Objects[entryIndex].Get() == null)
+            if (list.Objects[entryIndex].Get() is not SpaceObject candidate)
             {
                 continue;
             }
 
-            ShipInfo other = new ShipInfo(Pilot.Ship.Get(), list.Objects[entryIndex].Get());
-            if ((other.GetObjectType() & types) == 0)
+            ShipInfo other = new ShipInfo(Pilot.Ship.Get(), candidate);
+            if (!types.Contains(other.GetObjectType()))
             {
                 continue;
             }
@@ -349,13 +333,13 @@ public class Surroundings
             {
                 continue;
             }
-            if ((other.GetObjectType() & ObstacleTypes) == 0 || other.GetRadius() > 1000.0f)
+            if (!s_obstacleTypes.Contains(other.GetObjectType()) || other.GetRadius() > 1000.0f)
             {
                 continue;
             }
 
             float lookAheadTime = time;
-            bool compareBoxes = (other.GetObjectType() & ObjectType.Asteroid) != 0;
+            bool compareBoxes = other.GetObjectType() == ObjectType.Asteroid;
             SpaceObject? otherLeader = null;
             other.GetShip().GetFormationLeader(ref otherLeader);
             if (otherLeader != null && leader != null && otherLeader.GetId() == leader.GetId())
@@ -371,7 +355,7 @@ public class Surroundings
             if (compareBoxes)
             {
                 Vector otherMin = default, otherMax = default;
-                if (other.GetShip().GetArchetypeExtents(ref otherMin, ref otherMax) != 0)
+                if (other.GetShip().GetArchetypeExtents(ref otherMin, ref otherMax) != ObjectResult.Ok)
                 {
                     continue;
                 }
@@ -415,7 +399,7 @@ public class Surroundings
         Vector position = TurnHelper.GetCenter(Pilot.Ship.Get());
         foreach (ShipInfo other in GetShips())
         {
-            if ((other.GetObjectType() & ObjectType.Ships) == 0)
+            if (!other.GetObjectType().IsShip)
             {
                 continue;
             }
@@ -437,7 +421,7 @@ public class Surroundings
     {
         foreach (ShipInfo other in GetShips())
         {
-            if ((other.GetObjectType() & ObjectType.Ships) == 0)
+            if (!other.GetObjectType().IsShip)
             {
                 continue;
             }
@@ -459,20 +443,17 @@ public class Surroundings
         return false;
     }
 
-    public void OnDamage(DamageEvent? damageEvent)
+    public void OnDamage(DamageEvent damageEvent)
     {
-        if (damageEvent != null && damageEvent.Ship == Pilot.OwnShip.GetId() && damageEvent.Cause >= 2 && damageEvent.Cause <= 7)
+        if (damageEvent.Ship == Pilot.OwnShip.GetId() && damageEvent.Cause >= DamageCause.Gun && damageEvent.Cause <= DamageCause.Mine)
         {
             RecentDamage += damageEvent.Amount;
         }
     }
 
-    public void AddMissile(MissileEvent? missileEvent)
+    public void AddMissile(MissileEvent missileEvent)
     {
-        if (missileEvent != null)
-        {
-            Missiles.Add(new Watcher<SpaceObject>(Database.FindObject(missileEvent.Missile)));
-        }
+        Missiles.Add(new Watcher<SpaceObject>(Pilot.Manager.RequiredDatabase.FindObject(missileEvent.Missile)));
     }
 
     public bool EvadeBreakActive()
@@ -537,7 +518,7 @@ public class Surroundings
 
     internal const float TrailingAttitude = -0.2f;
 
-    internal const ObjectType ScanTypes = ObjectType.Ships | ObjectType.Solars;
+    internal static readonly ObjectTypeSet s_scanTypes = [.. ObjectTypeSet.Ships, .. ObjectTypeSet.Solars];
 
-    internal const ObjectType ObstacleTypes = ObjectType.Ships | ObjectType.Satellite | ObjectType.MissionSatellite | ObjectType.Asteroid;
+    internal static readonly ObjectTypeSet s_obstacleTypes = [.. ObjectTypeSet.Ships, ObjectType.Satellite, ObjectType.MissionSatellite, ObjectType.Asteroid];
 }

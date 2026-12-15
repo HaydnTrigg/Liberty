@@ -16,27 +16,26 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
     public bool AttackWaiting;
     private const float RingRangeSquared = 10000.0f * 10000.0f;
 
-    public override bool HandleEvent(RandomEncounterParameters? parameters, int @event, object? data)
+    public override bool HandleEvent(RandomEncounterParameters parameters, ControllerMessage message)
     {
-        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters!;
+        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters;
         bool start = false;
 
-        if (@event == (int)ControllerMessage.PlayerShipDestroyed)
+        if (message is ShipDestroyedMessage)
         {
             Reset(parameters);
         }
-        else if (@event == (int)ControllerMessage.TradelaneEnter)
+        else if (message is TradelaneEnterMessage lane)
         {
-            TradelaneMessage message = (TradelaneMessage)data!;
-            PlayerShip? ship = parameters.Player!.Ship;
-            if (AttackWaiting || ship == null || message.Ship != ship.GetId())
+            PlayerShip? ship = parameters.RequiredPlayer.Ship;
+            if (AttackWaiting || ship == null || lane.Ship != ship.GetId())
             {
                 return false;
             }
 
             TradeLaneRings rings = new();
-            ref uint targetRing = ref tradeLaneAttack.TargetRing;
-            if (targetRing == 0)
+            ref ObjectId targetRing = ref tradeLaneAttack.TargetRing;
+            if (targetRing == ObjectId.None)
             {
                 int roll = GameRandom.Next(101);
                 if (roll > tradeLaneAttack.AttackChance)
@@ -45,10 +44,10 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
                     return false;
                 }
 
-                tradeLaneAttack.EntryRing = message.FirstRing;
-                tradeLaneAttack.NextRing = message.SecondRing;
-                parameters.System = SystemInfo.Get(message.System);
-                parameters.System!.GetTradeLane(tradeLaneAttack.EntryRing, rings);
+                tradeLaneAttack.EntryRing = lane.FirstRing;
+                tradeLaneAttack.NextRing = lane.SecondRing;
+                parameters.System = SystemInfo.Get(lane.System);
+                parameters.RequiredSystem.GetTradeLane(tradeLaneAttack.EntryRing, rings);
                 FindApproach(tradeLaneAttack, rings);
                 if (rings.Count == 0)
                 {
@@ -61,16 +60,16 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
             else
             {
                 parameters.TargetShip = targetRing;
-                tradeLaneAttack.EntryRing = message.FirstRing;
-                tradeLaneAttack.NextRing = message.SecondRing;
-                parameters.System = SystemInfo.Get(message.System);
-                parameters.System!.GetTradeLane(targetRing, rings);
+                tradeLaneAttack.EntryRing = lane.FirstRing;
+                tradeLaneAttack.NextRing = lane.SecondRing;
+                parameters.System = SystemInfo.Get(lane.System);
+                parameters.RequiredSystem.GetTradeLane(targetRing, rings);
                 FindApproach(tradeLaneAttack, rings);
             }
 
             if (parameters.Spawns.Count == 0)
             {
-                int direction = tradeLaneAttack.Direction;
+                int direction = (int)tradeLaneAttack.Direction;
                 parameters.Spawns.Add((new Vector(0.0f, 0.0f, (float)(3000 * direction)), 80.0f));
                 parameters.Spawns.Add((new Vector(1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
                 parameters.Spawns.Add((new Vector(-1250.0f, 0.0f, (float)(4000 * direction)), 2.5f));
@@ -100,21 +99,21 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
             Vector position = default;
             Matrix3 orientation = new Matrix3();
             SpaceObjects.GetLocation(targetRing, ref position, ref orientation);
-            tradeLaneAttack.Zone = parameters.System.FindSmallestZone(position);
+            tradeLaneAttack.Zone = parameters.RequiredSystem.FindSmallestZone(position);
             if (tradeLaneAttack.Zone == null)
             {
                 return false;
             }
 
-            if (parameters.Faction == -1)
+            if (parameters.Faction == ReputationGroupId.None)
             {
-                WeightedVector<uint>? population = tradeLaneAttack.Zone.GetPopulation();
+                WeightedVector<ReputationGroupId>? population = tradeLaneAttack.Zone.GetPopulation();
                 if (population == null)
                 {
                     return false;
                 }
 
-                VectorSet<uint> factions = new();
+                VectorSet<ReputationGroupId> factions = new();
                 for (int encounterIndex = 0; encounterIndex < parameters.Encounters; encounterIndex++)
                 {
                     int groupIndex = parameters.Groups.Pick();
@@ -124,36 +123,36 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
                     }
                     foreach ((VectorSet<uint> classes, float _) in parameters.Groups[groupIndex].Value.Choices)
                     {
-                        VectorSet<uint> fliers = new();
+                        VectorSet<ReputationGroupId> fliers = new();
                         Factions.FindWithClass(classes, fliers);
                         factions.AddUnique(fliers);
                     }
                 }
 
-                List<(uint faction, float weight)> candidates = new();
-                List<(uint faction, float weight)> hostile = new();
+                List<(ReputationGroupId faction, float weight)> candidates = new();
+                List<(ReputationGroupId faction, float weight)> hostile = new();
                 Factions.FindInZone(population, factions, candidates);
-                Factions.FindHostile(candidates, parameters.Player.GetReputation(), hostile);
+                Factions.FindHostile(candidates, parameters.RequiredPlayer.GetReputation(), hostile);
                 if (hostile.Count == 0)
                 {
-                    targetRing = 0;
+                    targetRing = ObjectId.None;
                     return false;
                 }
 
-                parameters.Faction = (int)hostile[GameRandom.ElementIndex(hostile)].faction;
+                parameters.Faction = hostile[GameRandom.ElementIndex(hostile)].faction;
                 foreach ((RandomEncounterParameters.ShipGroup group, float _) in parameters.Groups)
                 {
-                    group.Choices.RemoveAll(choice => !Factions.HasShipClass((uint)parameters.Faction, choice.Value));
+                    group.Choices.RemoveAll(choice => !Factions.HasShipClass(parameters.Faction, choice.Value));
                 }
             }
 
             AttackWaiting = true;
         }
-        else if (@event == (int)ControllerMessage.Heartbeat)
+        else if (message is HeartbeatMessage)
         {
             if (AttackWaiting)
             {
-                uint ship = parameters.Player!.GetShip()!.GetId();
+                ObjectId ship = parameters.RequiredPlayer.RequiredShip.GetId();
                 float distanceSquared = SpaceGeometry.GetDistanceSquared(tradeLaneAttack.TargetRing, ship);
                 if (distanceSquared >= 0.0f && distanceSquared <= RingRangeSquared)
                 {
@@ -161,21 +160,21 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
                 }
             }
 
-            if (NicknameId.IsNull(parameters.Target))
+            if (!parameters.Target.IsValid)
             {
-                uint target = 0;
+                ObjectId target = ObjectId.None;
                 if (parameters.TargetName.Length != 0)
                 {
-                    target = parameters.System!.FindObjectId(parameters.TargetName, parameters.Client);
+                    target = parameters.RequiredSystem.FindObjectId(parameters.TargetName, parameters.Controller);
                 }
-                if (target == 0)
+                if (target == ObjectId.None)
                 {
-                    target = parameters.Player!.GetShip()!.GetId();
+                    target = parameters.RequiredPlayer.RequiredShip.GetId();
                 }
                 parameters.Target = target;
             }
         }
-        else if (@event == (int)ControllerMessage.SystemEnter)
+        else if (message is SystemEnterMessage)
         {
             if (tradeLaneAttack.AttackChance <= 50)
             {
@@ -186,9 +185,9 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
         return start;
     }
 
-    public override void Read(RandomEncounterParameters? parameters, IniFileReader ini)
+    public override void Read(RandomEncounterParameters parameters, IniFileReader ini)
     {
-        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters!;
+        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters;
         IniFileReader.State state = new();
         ini.GetState(state);
 
@@ -198,11 +197,11 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
             {
                 if (ini.IsValue("target_tradelane_name"))
                 {
-                    tradeLaneAttack.TargetRing = GameApi.GetNicknameId(ini.GetValueString(0));
+                    tradeLaneAttack.TargetRing = ObjectId.FromNickname(ini.GetValueString(0));
                 }
                 else if (ini.IsValue("target_tradelane"))
                 {
-                    tradeLaneAttack.TargetRing = (uint)ini.GetValueInt(0);
+                    tradeLaneAttack.TargetRing = new ObjectId((uint)ini.GetValueInt(0));
                 }
                 else if (ini.IsValue("target_ship_name"))
                 {
@@ -210,13 +209,11 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("attacker_rep_name"))
                 {
-                    uint group = (uint)parameters.Faction;
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString(0));
-                    parameters.Faction = (int)group;
+                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetValueString(0));
                 }
                 else if (ini.IsValue("attacker_rep"))
                 {
-                    parameters.Faction = ini.GetValueInt(0);
+                    parameters.Faction = new ReputationGroupId((uint)ini.GetValueInt(0));
                 }
                 else if (ini.IsValue("pilot"))
                 {
@@ -292,30 +289,30 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
         ini.SetState(state);
     }
 
-    public override void Reset(RandomEncounterParameters? parameters)
+    public override void Reset(RandomEncounterParameters parameters)
     {
-        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters!;
+        TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters;
         AttackWaiting = false;
-        parameters.Target = 0;
+        parameters.Target = ObjectId.None;
         tradeLaneAttack.AttackChance = tradeLaneAttack.AttackChanceReadIn;
-        tradeLaneAttack.TargetRing = 0;
+        tradeLaneAttack.TargetRing = ObjectId.None;
     }
 
-    private static void FindApproach(TradeLaneAttackParameters? tradeLaneAttack, TradeLaneRings rings)
+    private static void FindApproach(TradeLaneAttackParameters tradeLaneAttack, TradeLaneRings rings)
     {
         for (int index = 0; index < rings.Count; index++)
         {
-            if (rings[index].Ring != tradeLaneAttack!.NextRing)
+            if (rings[index].Ring != tradeLaneAttack.NextRing)
             {
                 continue;
             }
 
-            uint next = 0;
-            uint previous = 0;
+            ObjectId next = ObjectId.None;
+            ObjectId previous = ObjectId.None;
             SpaceObjects.GetTradelaneNextAndPrevious(rings[index].Ring, ref next, ref previous);
             if (next == tradeLaneAttack.EntryRing)
             {
-                tradeLaneAttack.Direction = -1;
+                tradeLaneAttack.Direction = PathDirection.Backward;
                 rings.RemoveRange(index, rings.Count - index);
                 if (rings.Count > 0)
                 {
@@ -324,7 +321,7 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
             }
             else
             {
-                tradeLaneAttack.Direction = 1;
+                tradeLaneAttack.Direction = PathDirection.Forward;
                 rings.RemoveRange(0, index);
                 if (rings.Count > 0)
                 {

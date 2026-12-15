@@ -4,11 +4,11 @@ namespace Liberty.Client.Flight;
 
 public class ContactEntry
 {
-    public int Kind;
+    public ContactKind Kind;
 
     public Watcher<SpaceObject> Object = new();
     public float Distance;
-    public uint ObjectId;
+    public ObjectId ObjectId;
     public int WaypointOrObjectiveIndex;
 
     public bool Watched;
@@ -22,33 +22,33 @@ public class ContactEntry
 
     internal static Vector s_listPosition;
 
-    internal static uint s_listTargetId = 0;
+    internal static ObjectId s_listTargetId = ObjectId.None;
 
     internal static bool s_listTargetFound = false;
 
-    internal static bool Matches(ContactEntry entry, uint id, bool includeNamedObjects)
+    internal static bool Matches(ContactEntry entry, ObjectId id, bool includeNamedObjects)
     {
         if (entry.Object.Get() != null && entry.ObjectId == id)
             return true;
-        if (entry.Kind == HudContactList.ContactWaypoint)
+        if (entry.Kind == ContactKind.Waypoint)
         {
             if (entry.WaypointOrObjectiveIndex < Player.GetWaypointCount())
             {
-                PlayerWaypoint waypoint = Player.GetWaypoint(entry.WaypointOrObjectiveIndex)!;
-                if (HudWaypoint.Current!.IsAt(waypoint.Position))
+                PlayerWaypoint waypoint = Player.RequireWaypoint(entry.WaypointOrObjectiveIndex);
+                if (HudWaypoint.Required.IsAt(waypoint.Position))
                     return true;
-                if (includeNamedObjects && waypoint.ObjectId != 0 && waypoint.ObjectId == id)
+                if (includeNamedObjects && waypoint.ObjectId != ObjectId.None && waypoint.ObjectId == id)
                     return true;
             }
         }
-        else if (entry.Kind == HudContactList.ContactObjective)
+        else if (entry.Kind == ContactKind.Objective)
         {
             if (entry.WaypointOrObjectiveIndex < Player.GetObjectiveCount())
             {
-                MissionObjective objective = Player.GetObjective(entry.WaypointOrObjectiveIndex)!;
+                MissionObjective objective = Player.RequireObjective(entry.WaypointOrObjectiveIndex);
                 Vector position = default;
-                uint system = 0;
-                if (objective.GetLocation(ref position, ref system) && HudWaypoint.Current!.IsAt(position))
+                SystemId system = SystemId.None;
+                if (objective.GetLocation(ref position, ref system) && HudWaypoint.Required.IsAt(position))
                     return true;
                 ClientGameObject? @object = objective.GetObject();
                 if (includeNamedObjects && @object != null && @object.GetId() == id)
@@ -58,7 +58,7 @@ public class ContactEntry
         return false;
     }
 
-    public ContactEntry(int kind, SpaceObject? @object, float distance, uint id, int index)
+    public ContactEntry(ContactKind kind, SpaceObject? @object, float distance, ObjectId id, int index)
     {
         this.Kind = kind;
         this.Object.Set(@object);
@@ -66,32 +66,31 @@ public class ContactEntry
         this.ObjectId = id;
         this.WaypointOrObjectiveIndex = index;
         Watched = false;
-        if (this.Object.Get() != null)
+        if (this.Object.Get() is { } own)
         {
-            SpaceObject own = this.Object.Get()!;
             this.ObjectId = own.GetId();
             if (s_listTargetId == this.ObjectId)
                 s_listTargetFound = true;
             if (own != Space.GetPlayer())
             {
                 Vector center = default;
-                float radius = own.GetCommonObject()!.GetPhysicalRadius(ref center);
+                float radius = own.RequiredCommonObject.GetPhysicalRadius(ref center);
                 this.Distance = (center - s_listPosition).Magnitude() - radius;
             }
         }
-        else if (kind == HudContactList.ContactWaypoint)
+        else if (kind == ContactKind.Waypoint)
         {
             if (index < Player.GetWaypointCount())
             {
-                PlayerWaypoint waypoint = Player.GetWaypoint(index)!;
+                PlayerWaypoint waypoint = Player.RequireWaypoint(index);
                 this.Distance = (waypoint.Position - s_listPosition).Magnitude();
-                if (waypoint.ObjectId != 0)
+                if (waypoint.ObjectId != ObjectId.None)
                 {
-                    ClientGameObject? target = ObjectDatabase.FindById(waypoint.ObjectId, (int)ObjectKind.Any);
+                    ClientGameObject? target = ObjectDatabase.FindById(waypoint.ObjectId, ObjectKind.Any);
                     if (target != null)
                     {
                         Vector center = default;
-                        float radius = target.Link.CommonObject!.GetPhysicalRadius(ref center);
+                        float radius = target.RequiredCommonObject.GetPhysicalRadius(ref center);
                         this.Distance = (float)FloatToInt(this.Distance) - radius;
                     }
                 }
@@ -101,24 +100,24 @@ public class ContactEntry
             if (!s_listTargetFound && Matches(this, s_listTargetId, true))
                 s_listTargetFound = true;
         }
-        else if (kind == HudContactList.ContactObjective)
+        else if (kind == ContactKind.Objective)
         {
             if (!s_listTargetFound && Matches(this, s_listTargetId, true))
                 s_listTargetFound = true;
             if (index < Player.GetObjectiveCount())
             {
-                MissionObjective objective = Player.GetObjective(index)!;
+                MissionObjective objective = Player.RequireObjective(index);
                 Vector position = default;
-                uint system = 0;
+                SystemId system = SystemId.None;
                 if (objective.GetLocation(ref position, ref system) &&
-                    system == Universe.GetSystem(Player.GetSystem())!.GetId())
+                    system == Universe.RequireSystem(Player.GetSystem()).GetId())
                 {
                     this.Distance = (position - s_listPosition).Magnitude();
                     ClientGameObject? target = objective.GetObject();
                     if (target != null)
                     {
                         Vector center = default;
-                        float radius = target.Link.CommonObject!.GetPhysicalRadius(ref center);
+                        float radius = target.RequiredCommonObject.GetPhysicalRadius(ref center);
                         this.Distance = (float)FloatToInt(this.Distance) - radius;
                     }
                 }

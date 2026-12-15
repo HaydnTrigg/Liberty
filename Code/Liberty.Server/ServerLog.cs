@@ -3,9 +3,11 @@ namespace Liberty.Server;
 internal static class ServerLog
 {
     internal const string ErrorLogFile = "LibertyServer-errors.log";
-    internal static GameLog.Handler? s_previousHandler = null;
+    internal static GameLog.Handler s_previousHandler = GameLog.Sink;
 
     internal const int GeneralLogKind = 65536;
+
+    private const int ChatMarkerIndex = 5;
 
     internal static readonly object s_logLock = new();
 
@@ -24,7 +26,7 @@ internal static class ServerLog
         {
             if (GameLog.Sink == (GameLog.Handler)Write)
             {
-                GameLog.Sink = s_previousHandler!;
+                GameLog.Sink = s_previousHandler;
             }
         }
     }
@@ -45,17 +47,13 @@ internal static class ServerLog
     {
         lock (s_logLock)
         {
-            bool show = ServerApplication.Current != null && (int)severity <= ServerApplication.Current.Settings.LogLevel;
-            if (show && severity != global::Liberty.Platform.LogSeverity.Fatal)
+            ServerApplication? application = ServerApplication.Current;
+            if (application != null && severity <= application.Settings.LogLevel &&
+                (severity == global::Liberty.Platform.LogSeverity.Fatal || application.Settings.LogKinds.Contains(GeneralLogKind)))
             {
-                show = ServerApplication.Current!.Settings.LogKinds.Contains(GeneralLogKind);
-            }
-
-            if (show)
-            {
-                int style = message.Length > 5 && message[5] == '>' ? (int)global::Liberty.Platform.LogStyle.Chat : (int)global::Liberty.Platform.LogStyle.Normal;
+                global::Liberty.Platform.LogStyle style = message.Length > ChatMarkerIndex && message[ChatMarkerIndex] == '>' ? global::Liberty.Platform.LogStyle.Chat : global::Liberty.Platform.LogStyle.Normal;
                 global::Liberty.Platform.Log.Write(severity,
-                    message.TrimEnd(' ', '\t', '\n', '\v', '\f', '\r'), (global::Liberty.Platform.LogStyle)style);
+                    message.TrimEnd(' ', '\t', '\n', '\v', '\f', '\r'), style);
             }
         }
     }

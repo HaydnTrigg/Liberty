@@ -44,7 +44,7 @@ public sealed class TextureLibrary
         SetState(TextureLibraryState.LodLoadBias, BitConverter.SingleToUInt32Bits(profile.GetFloat("TEXTURE_LOD_LOAD_BIAS", 0)));
         SetState(TextureLibraryState.LodLoadScale, BitConverter.SingleToUInt32Bits(profile.GetFloat("TEXTURE_LOD_LOAD_SCALE", 1)));
         SetState(TextureLibraryState.LodLoadMin, profile.GetUnsigned("TEXTURE_LOD_LOAD_MIN", 0));
-        SetState(TextureLibraryState.SquareDimensions, profile.GetUnsigned("TEXTURE_DIM_SQUARE", 1));
+        SetState(TextureLibraryState.SquareDimensions, profile.GetUnsigned("TEXTURE_DIM_SQUARE", SquareWhenNeeded));
         SetState(TextureLibraryState.PowerOfTwoDimensions, profile.GetUnsigned("TEXTURE_DIM_POW2", 1));
         SetState(TextureLibraryState.LoadMode, profile.GetUnsigned("TEXTURE_LOAD_MODE", 0));
     }
@@ -341,6 +341,10 @@ public sealed class TextureLibrary
 
     private const int MaxTextureSize = 2048;
 
+    private const uint SquareWhenNeeded = 1;
+
+    private const uint AlwaysSquare = 2;
+
     private const bool PipelineNeedsSquare = false;
 
     private const uint DdsImageFileFormat = 4;
@@ -593,16 +597,16 @@ public sealed class TextureLibrary
         uint fileHeight = BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]);
         uint fileWidth = BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]);
         uint pitch = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
-        uint fourCC = BinaryPrimitives.ReadUInt32LittleEndian(bytes[84..]);
+        SurfaceFormat fourCC = (SurfaceFormat)BinaryPrimitives.ReadUInt32LittleEndian(bytes[84..]);
         uint bitCount = BinaryPrimitives.ReadUInt32LittleEndian(bytes[88..]);
-        PixelFormat source = PixelFormatOf((SurfaceFormat)info.Format);
+        PixelFormat source = PixelFormatOf(info.Format);
 
         bool compressed = (flags & DdsFlagsPitch) == 0;
         uint levelSize = compressed ? pitch : fileHeight * pitch;
         uint minimumSize = 1;
         if (compressed)
         {
-            minimumSize = (uint)SurfaceFormats.BlockSize((SurfaceFormat)fourCC);
+            minimumSize = (uint)SurfaceFormats.BlockSize(fourCC);
             if (minimumSize == 0)
             {
                 Log.Warning($"LoadDdsLevels: {name}: unknown dds format!");
@@ -649,7 +653,7 @@ public sealed class TextureLibrary
         for (uint level = 0; level < levels; level++)
         {
             uint stride = compressed ? ((levelWidth + 3) >> 2 == 0 ? 0 : levelSize / ((levelWidth + 3) >> 2)) : levelWidth * (bitCount >> 3);
-            long needed = compressed ? Math.Max(levelSize, SurfaceFormats.LevelSize((SurfaceFormat)fourCC, (int)levelWidth, (int)levelHeight)) :
+            long needed = compressed ? Math.Max(levelSize, SurfaceFormats.LevelSize(fourCC, (int)levelWidth, (int)levelHeight)) :
                 (long)stride * levelHeight;
             ReadOnlySpan<byte> levelBytes = offset <= size ? bytes[(int)offset..] : [];
             byte[]? padded = null;
@@ -676,7 +680,6 @@ public sealed class TextureLibrary
 
     private GraphicsResult LoadTarga(UtfEntry directory, string name, uint levelCount, ref uint id, bool addReference)
     {
-        RenderPipeline? renderPipeline = _pipeline;
         uint pipelineTexture = NoTexture;
         uint width = 0;
         uint height = 0;
@@ -731,13 +734,12 @@ public sealed class TextureLibrary
                         {
                             _formatMaps.Choose(image.Format, out PixelFormat format);
                             MassageDimensions(width, height, out uint textureWidth, out uint textureHeight);
-                            if (renderPipeline == null ||
-                                renderPipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)(levelCount - read), out pipelineTexture) != GraphicsResult.Ok)
+                            if (_pipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)(levelCount - read), out pipelineTexture) != GraphicsResult.Ok)
                             {
                                 return GraphicsResult.Failed;
                             }
                         }
-                        renderPipeline!.SetTextureLevel(pipelineTexture, set, (int)width, (int)height, image.Stride, image.Format, image.Pixels, default,
+                        _pipeline.SetTextureLevel(pipelineTexture, set, (int)width, (int)height, image.Stride, image.Format, image.Pixels, default,
                             image.Palette);
                         set++;
                     }
@@ -753,7 +755,7 @@ public sealed class TextureLibrary
 
         if (!BuildNormalTexture(pipelineTexture, name, out id, addReference))
         {
-            renderPipeline?.DestroyTexture(pipelineTexture);
+            _pipeline.DestroyTexture(pipelineTexture);
         }
         return GraphicsResult.Ok;
     }
@@ -835,7 +837,7 @@ public sealed class TextureLibrary
             textureHeight = BitOperations.RoundUpToPowerOf2(textureHeight);
         }
         uint square = _states[(int)TextureLibraryState.SquareDimensions];
-        if (square == 2 || (square == 1 && textureWidth != textureHeight && PipelineNeedsSquare))
+        if (square == AlwaysSquare || (square == SquareWhenNeeded && textureWidth != textureHeight && PipelineNeedsSquare))
         {
             textureWidth = textureHeight = Math.Max(textureWidth, textureHeight);
         }

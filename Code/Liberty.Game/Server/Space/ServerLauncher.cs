@@ -4,7 +4,7 @@ namespace Liberty.Game.Server.Space;
 
 public abstract class ServerLauncher : ServerEquipment
 {
-    public ServerLauncher(Equip? equipment, ServerEquippedObject? owner) : base(equipment, owner)
+    public ServerLauncher(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
         LastDamageTime = 0.0;
     }
@@ -15,9 +15,9 @@ public abstract class ServerLauncher : ServerEquipment
 
     public double LastDamageTime;
 
-    public virtual void FireForward(uint client)
+    public virtual void FireForward(ClientId client)
     {
-        Fire(ForwardTarget(Equipment));
+        Fire(ForwardTarget(RequiredEquipment));
     }
 
     public bool CanFireRemote()
@@ -38,11 +38,11 @@ public abstract class ServerLauncher : ServerEquipment
             launcher.ConsumeFireResources();
         }
 
-        uint client = Owner.CommonSimpleObject().GetOwnerPlayer();
-        uint ship = Owner.GetId();
+        ClientId client = Owner.CommonSimpleObject().GetOwnerPlayer();
+        ObjectId ship = Owner.GetId();
         if (ServerModule.Current.Players.IsLoggedInShipOwner(client, ship))
         {
-            Archetype.Projectile? projectile = launcher.ProjectileArchetype();
+            Archetype.Projectile projectile = launcher.RequiredProjectile;
             if (projectile.RequiresAmmo)
             {
                 uint count = launcher.GetProjectilesPerFire();
@@ -52,7 +52,7 @@ public abstract class ServerLauncher : ServerEquipment
         return true;
     }
 
-    internal static Vector ForwardTarget(Equip? equipment)
+    internal static Vector ForwardTarget(Equip equipment)
     {
         LauncherEquip launcher = (LauncherEquip)equipment;
         Vector direction = launcher.GetAverageBarrelWorldDirection();
@@ -60,9 +60,9 @@ public abstract class ServerLauncher : ServerEquipment
         return launcher.GetAverageBarrelWorldPosition() + direction;
     }
 
-    internal static List<ProjectileLaunchInfo> LaunchInfo(LauncherEquip? launcher, in Vector target)
+    internal static List<ProjectileLaunchInfo> LaunchInfo(LauncherEquip launcher, in Vector target)
     {
-        return launcher!.ComputeLaunchInfo(target);
+        return launcher.ComputeLaunchInfo(target);
     }
 
     internal static void FillLaunch(CounterMeasureLaunch launch, ProjectileLaunchInfo launchInfo)

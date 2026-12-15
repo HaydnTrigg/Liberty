@@ -1,8 +1,10 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class AttachedFxEquip : ExternalEquip
 {
-    public AttachedFxEquip(EquippedObject? owner, ushort id, Archetype.AttachedFxEquip? archetype, bool temporary) : base(EquipType.AttachedFx, owner, id, archetype, temporary)
+    public AttachedFxEquip(EquippedObject owner, ushort id, Archetype.AttachedFxEquip archetype, bool temporary) : base(EquipType.AttachedFx, owner, id, archetype, temporary)
     {
     }
 
@@ -17,7 +19,7 @@ public class AttachedFxEquip : ExternalEquip
         if (IsUnderCollisionGroup(this, Owner, ParentConnector, group))
         {
             Disconnect();
-            Notify(INotify.Event.EquipDisconnecting, (long)Id);
+            Notify(new EquipDisconnectingNotification());
         }
     }
 }

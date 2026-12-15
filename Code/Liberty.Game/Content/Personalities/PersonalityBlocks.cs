@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Immutable;
+using Liberty.Game.Common;
+using Liberty.Game.Common.Ai;
+using Liberty.Game.Server;
 
 namespace Liberty.Game.Content.Personalities;
 
@@ -71,11 +74,17 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("evade_dodge_direction_weight"))
             {
-                ReadWeight(ini, s_directions, block.EvadeDodgeDirectionWeight);
+                if (ReadWeight(ini, s_directions) is (PickedDirection direction, float weight))
+                {
+                    block.EvadeDodgeDirectionWeight[direction] = weight;
+                }
             }
             else if (ini.IsValue("evade_dodge_style_weight"))
             {
-                ReadWeight(ini, s_evadeDodgeStyles, block.EvadeDodgeStyleWeight);
+                if (ReadWeight(ini, s_evadeDodgeStyles) is (DodgeStyle style, float weight))
+                {
+                    block.EvadeDodgeStyleWeight[(int)style] = weight;
+                }
             }
         }
     }
@@ -106,7 +115,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("evade_break_direction_weight"))
             {
-                ReadWeight(ini, s_directions, block.EvadeBreakDirectionWeight);
+                if (ReadWeight(ini, s_directions) is (PickedDirection direction, float weight))
+                {
+                    block.EvadeBreakDirectionWeight[direction] = weight;
+                }
             }
             else if (ini.IsValue("evade_break_roll_throttle"))
             {
@@ -118,7 +130,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("evade_break_style_weight"))
             {
-                ReadWeight(ini, s_evadeBreakStyles, block.EvadeBreakStyleWeight);
+                if (ReadWeight(ini, s_evadeBreakStyles) is (BreakAwayStyle style, float weight))
+                {
+                    block.EvadeBreakStyleWeight[(int)style] = weight;
+                }
             }
             else if (ini.IsValue("evade_break_attempt_reverse_time"))
             {
@@ -141,7 +156,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("buzz_head_toward_style_weight"))
             {
-                ReadWeight(ini, s_buzzHeadTowardStyles, block.BuzzHeadTowardStyleWeight);
+                if (ReadWeight(ini, s_buzzHeadTowardStyles) is (HeadTowardStyle style, float weight))
+                {
+                    block.BuzzHeadTowardStyleWeight[(int)style] = weight;
+                }
             }
             else if (ini.IsValue("buzz_min_distance_to_head_toward"))
             {
@@ -185,7 +203,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("buzz_dodge_direction_weight"))
             {
-                ReadWeight(ini, s_directions, block.BuzzDodgeDirectionWeight);
+                if (ReadWeight(ini, s_directions) is (PickedDirection direction, float weight))
+                {
+                    block.BuzzDodgeDirectionWeight[direction] = weight;
+                }
             }
             else if (ini.IsValue("buzz_dodge_turn_throttle"))
             {
@@ -228,7 +249,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("buzz_pass_by_style_weight"))
             {
-                ReadWeight(ini, s_buzzPassByStyles, block.BuzzPassByStyleWeight);
+                if (ReadWeight(ini, s_buzzPassByStyles) is (PassByStyle style, float weight))
+                {
+                    block.BuzzPassByStyleWeight[(int)style] = weight;
+                }
             }
             else if (ini.IsValue("buzz_distance_to_pass_by"))
             {
@@ -240,7 +264,10 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("buzz_break_direction_weight"))
             {
-                ReadWeight(ini, s_directions, block.BuzzBreakDirectionWeight);
+                if (ReadWeight(ini, s_directions) is (PickedDirection direction, float weight))
+                {
+                    block.BuzzBreakDirectionWeight[direction] = weight;
+                }
             }
             else if (ini.IsValue("buzz_break_direction_cone_angle"))
             {
@@ -340,7 +367,7 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("engine_kill_use_afterburner"))
             {
-                block.EngineKillUseAfterburner = ReadBool(ini) ? 1.0f : 0.0f;
+                block.EngineKillUseAfterburner = ReadBool(ini);
             }
             else if (ini.IsValue("engine_kill_afterburner_time"))
             {
@@ -458,8 +485,8 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("fire_style"))
             {
-                int style = 1;
-                FindName(s_fireStyles, ini.GetValueString(), ref style);
+                FireStyle style = FireStyle.Single;
+                Archetype.FindName(s_fireStyles.AsSpan(), ini.GetValueString(), ref style);
                 block.FireStyle = style;
             }
         }
@@ -740,7 +767,7 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("formation_exit_mode"))
             {
-                FindName(s_formationExitModes, ini.GetValueString(), ref block.FormationExitMode);
+                Archetype.FindName(s_formationExitModes.AsSpan(), ini.GetValueString(), ref block.FormationExitMode);
             }
             else if (ini.IsValue("formation_exit_top_turn_break_away_throttle"))
             {
@@ -815,7 +842,7 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("attack_order"))
             {
-                ReadAttackOrder(block, ini.GetValueString()!);
+                ReadAttackOrder(block, ini.GetValueString());
             }
             else if (ini.IsValue("attack_preference"))
             {
@@ -824,12 +851,12 @@ public static class PersonalityBlocks
             }
             else if (ini.IsValue("attack_subtarget_order"))
             {
-                ReadAttackSubtargetOrder(block, ini.GetValueString()!);
+                ReadAttackSubtargetOrder(block, ini.GetValueString());
             }
             else if (ini.IsValue("field_targeting"))
             {
-                int targeting = 1;
-                FindName(s_fieldTargetings, ini.GetValueString(), ref targeting);
+                FieldTargeting targeting = FieldTargeting.LowDensity;
+                Archetype.FindName(s_fieldTargetings.AsSpan(), ini.GetValueString(), ref targeting);
                 block.FieldTargeting = targeting;
             }
             else if (ini.IsValue("force_attack_formation"))
@@ -844,100 +871,91 @@ public static class PersonalityBlocks
         }
     }
 
-    internal static readonly ImmutableArray<NamedValue> s_directions =
+    internal static readonly ImmutableArray<Archetype.NameValue<PickedDirection>> s_directions =
     [
-        new NamedValue { Name = "LEFT", Value = 0 },
-        new NamedValue { Name = "RIGHT", Value = 1 },
-        new NamedValue { Name = "UP", Value = 2 },
-        new NamedValue { Name = "DOWN", Value = 3 },
+        new() { Name = "LEFT", Value = PickedDirection.Left },
+        new() { Name = "RIGHT", Value = PickedDirection.Right },
+        new() { Name = "UP", Value = PickedDirection.Up },
+        new() { Name = "DOWN", Value = PickedDirection.Down },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_evadeDodgeStyles =
+    internal static readonly ImmutableArray<Archetype.NameValue<DodgeStyle>> s_evadeDodgeStyles =
     [
-        new NamedValue { Name = "WAGGLE", Value = 0 },
-        new NamedValue { Name = "WAGGLE_RANDOM", Value = 1 },
-        new NamedValue { Name = "SLIDE", Value = 2 },
-        new NamedValue { Name = "CORKSCREW", Value = 3 },
+        new() { Name = "WAGGLE", Value = DodgeStyle.Waggle },
+        new() { Name = "WAGGLE_RANDOM", Value = DodgeStyle.RandomTurn },
+        new() { Name = "SLIDE", Value = DodgeStyle.Slide },
+        new() { Name = "CORKSCREW", Value = DodgeStyle.Corkscrew },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_evadeBreakStyles =
+    internal static readonly ImmutableArray<Archetype.NameValue<BreakAwayStyle>> s_evadeBreakStyles =
     [
-        new NamedValue { Name = "SIDEWAYS", Value = 0 },
-        new NamedValue { Name = "OUTRUN", Value = 1 },
-        new NamedValue { Name = "REVERSE", Value = 2 },
+        new() { Name = "SIDEWAYS", Value = BreakAwayStyle.Sideways },
+        new() { Name = "OUTRUN", Value = BreakAwayStyle.Outrun },
+        new() { Name = "REVERSE", Value = BreakAwayStyle.Reverse },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_buzzHeadTowardStyles =
+    internal static readonly ImmutableArray<Archetype.NameValue<HeadTowardStyle>> s_buzzHeadTowardStyles =
     [
-        new NamedValue { Name = "STRAIGHT_TO", Value = 0 },
-        new NamedValue { Name = "SLIDE", Value = 1 },
-        new NamedValue { Name = "WAGGLE", Value = 2 },
+        new() { Name = "STRAIGHT_TO", Value = HeadTowardStyle.Straight },
+        new() { Name = "SLIDE", Value = HeadTowardStyle.Slide },
+        new() { Name = "WAGGLE", Value = HeadTowardStyle.Waggle },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_buzzPassByStyles =
+    internal static readonly ImmutableArray<Archetype.NameValue<PassByStyle>> s_buzzPassByStyles =
     [
-        new NamedValue { Name = "STRAIGHT_BY", Value = 0 },
-        new NamedValue { Name = "BREAK_AWAY", Value = 1 },
-        new NamedValue { Name = "ENGINE_KILL", Value = 2 },
+        new() { Name = "STRAIGHT_BY", Value = PassByStyle.FlyStraight },
+        new() { Name = "BREAK_AWAY", Value = PassByStyle.BreakAway },
+        new() { Name = "ENGINE_KILL", Value = PassByStyle.EngineKill },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_formationExitModes =
+    internal static readonly ImmutableArray<Archetype.NameValue<FormationExitMode>> s_formationExitModes =
     [
-        new NamedValue { Name = "BREAK_AWAY_FROM_CENTER", Value = 0 },
-        new NamedValue { Name = "BREAK_AWAY_FROM_CENTER_AFTERBURNER", Value = 1 },
-        new NamedValue { Name = "BRAKE_REVERSE", Value = 2 },
-        new NamedValue { Name = "OUTRUN", Value = 3 },
-        new NamedValue { Name = "NOTHING", Value = 5 },
+        new() { Name = "BREAK_AWAY_FROM_CENTER", Value = FormationExitMode.BreakAwayFromCenter },
+        new() { Name = "BREAK_AWAY_FROM_CENTER_AFTERBURNER", Value = FormationExitMode.BreakAwayFromCenterAfterburner },
+        new() { Name = "BRAKE_REVERSE", Value = FormationExitMode.BrakeReverse },
+        new() { Name = "OUTRUN", Value = FormationExitMode.Outrun },
+        new() { Name = "NOTHING", Value = FormationExitMode.Nothing },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_fireStyles =
+    internal static readonly ImmutableArray<Archetype.NameValue<FireStyle>> s_fireStyles =
     [
-        new NamedValue { Name = "MULTIPLE", Value = 0 },
-        new NamedValue { Name = "SINGLE", Value = 1 },
+        new() { Name = "MULTIPLE", Value = FireStyle.Multiple },
+        new() { Name = "SINGLE", Value = FireStyle.Single },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_toughnesses =
+    internal static readonly ImmutableArray<Archetype.NameValue<ShipAi.Personality.ToughnessType>> s_toughnesses =
     [
-        new NamedValue { Name = "EASIEST", Value = (int)ShipAi.Personality.ToughnessType.Easiest },
-        new NamedValue { Name = "EASY", Value = (int)ShipAi.Personality.ToughnessType.Easy },
-        new NamedValue { Name = "EQUAL", Value = (int)ShipAi.Personality.ToughnessType.Equal },
-        new NamedValue { Name = "HARD", Value = (int)ShipAi.Personality.ToughnessType.Hard },
-        new NamedValue { Name = "HARDEST", Value = (int)ShipAi.Personality.ToughnessType.Hardest },
+        new() { Name = "EASIEST", Value = ShipAi.Personality.ToughnessType.Easiest },
+        new() { Name = "EASY", Value = ShipAi.Personality.ToughnessType.Easy },
+        new() { Name = "EQUAL", Value = ShipAi.Personality.ToughnessType.Equal },
+        new() { Name = "HARD", Value = ShipAi.Personality.ToughnessType.Hard },
+        new() { Name = "HARDEST", Value = ShipAi.Personality.ToughnessType.Hardest },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_fieldTargetings =
+    internal static readonly ImmutableArray<Archetype.NameValue<FieldTargeting>> s_fieldTargetings =
     [
-        new NamedValue { Name = "NEVER", Value = 0 },
-        new NamedValue { Name = "LOW_DENSITY", Value = 1 },
-        new NamedValue { Name = "HIGH_DENSITY", Value = 2 },
-        new NamedValue { Name = "ALWAYS", Value = 3 },
+        new() { Name = "NEVER", Value = FieldTargeting.Never },
+        new() { Name = "LOW_DENSITY", Value = FieldTargeting.LowDensity },
+        new() { Name = "HIGH_DENSITY", Value = FieldTargeting.HighDensity },
+        new() { Name = "ALWAYS", Value = FieldTargeting.Always },
     ];
-    internal static readonly ImmutableArray<NamedValue> s_attackTargets =
+    internal static readonly ImmutableArray<Archetype.NameValue<AttackTarget>> s_attackTargets =
     [
-        new NamedValue { Name = "FIGHTER", Value = 0 },
-        new NamedValue { Name = "FREIGHTER", Value = 1 },
-        new NamedValue { Name = "TRANSPORT", Value = 2 },
-        new NamedValue { Name = "GUNBOAT", Value = 3 },
-        new NamedValue { Name = "CRUISER", Value = 4 },
-        new NamedValue { Name = "CAPITAL", Value = 5 },
-        new NamedValue { Name = "TRADELANE", Value = 6 },
-        new NamedValue { Name = "JUMPGATE", Value = 7 },
-        new NamedValue { Name = "WEAPONS_PLATFORM", Value = 8 },
-        new NamedValue { Name = "DESTROYABLE_DEPOT", Value = 9 },
-        new NamedValue { Name = "SOLAR", Value = 10 },
-        new NamedValue { Name = "ANYTHING", Value = 11 },
+        new() { Name = "FIGHTER", Value = AttackTarget.Fighter },
+        new() { Name = "FREIGHTER", Value = AttackTarget.Freighter },
+        new() { Name = "TRANSPORT", Value = AttackTarget.Transport },
+        new() { Name = "GUNBOAT", Value = AttackTarget.Gunboat },
+        new() { Name = "CRUISER", Value = AttackTarget.Cruiser },
+        new() { Name = "CAPITAL", Value = AttackTarget.Capital },
+        new() { Name = "TRADELANE", Value = AttackTarget.Tradelane },
+        new() { Name = "JUMPGATE", Value = AttackTarget.JumpGate },
+        new() { Name = "WEAPONS_PLATFORM", Value = AttackTarget.WeaponsPlatform },
+        new() { Name = "DESTROYABLE_DEPOT", Value = AttackTarget.DestroyableDepot },
+        new() { Name = "SOLAR", Value = AttackTarget.Solar },
+        new() { Name = "ANYTHING", Value = AttackTarget.Anything },
     ];
-    internal const int AttackTargetEnd = 12;
-
-    internal static readonly ImmutableArray<NamedValue> s_subTargets =
+    internal static readonly ImmutableArray<Archetype.NameValue<AttackSubtarget>> s_subTargets =
     [
-        new NamedValue { Name = "ANYTHING", Value = 6 },
-        new NamedValue { Name = "GUNS", Value = 0 },
-        new NamedValue { Name = "TURRETS", Value = 1 },
-        new NamedValue { Name = "LAUNCHERS", Value = 2 },
-        new NamedValue { Name = "TOWERS", Value = 3 },
-        new NamedValue { Name = "ENGINES", Value = 4 },
-        new NamedValue { Name = "HULL", Value = 5 },
+        new() { Name = "ANYTHING", Value = AttackSubtarget.Anything },
+        new() { Name = "GUNS", Value = AttackSubtarget.Guns },
+        new() { Name = "TURRETS", Value = AttackSubtarget.Turrets },
+        new() { Name = "LAUNCHERS", Value = AttackSubtarget.Launchers },
+        new() { Name = "TOWERS", Value = AttackSubtarget.Towers },
+        new() { Name = "ENGINES", Value = AttackSubtarget.Engines },
+        new() { Name = "HULL", Value = AttackSubtarget.Hull },
     ];
-    internal const int SubtargetEnd = 7;
-
-    internal static bool FindName(ImmutableArray<NamedValue> table, string? name, ref int value)
-    {
-        return NamedValue.Find(table, (uint)table.Length, name, ref value);
-    }
-
     internal static bool StringToBool(string? value)
     {
         return !string.Equals(value, "FALSE", StringComparison.OrdinalIgnoreCase);
@@ -953,22 +971,18 @@ public static class PersonalityBlocks
         return ini.GetValueFloat(0) * MathConstants.DegreesToRadians;
     }
 
-    internal static void ReadWeight(IniFileReader ini, ImmutableArray<NamedValue> names, float[] weights)
+    private static (T Choice, float Weight)? ReadWeight<T>(IniFileReader ini, ImmutableArray<Archetype.NameValue<T>> names)
+        where T : struct, Enum
     {
-        string? name = ini.GetValueString(0);
-        float weight = ini.GetValueFloat(1);
-        int index = 0;
-        if (FindName(names, name, ref index))
-        {
-            weights[index] = weight;
-        }
+        T choice = default;
+        return Archetype.FindName(names.AsSpan(), ini.GetValueString(0), ref choice) ? (choice, ini.GetValueFloat(1)) : null;
     }
 
     internal static ShipAi.Personality.ToughnessType ReadToughness(IniFileReader ini)
     {
-        int toughness = (int)ShipAi.Personality.ToughnessType.Equal;
-        FindName(s_toughnesses, ini.GetValueString(), ref toughness);
-        return (ShipAi.Personality.ToughnessType)toughness;
+        ShipAi.Personality.ToughnessType toughness = ShipAi.Personality.ToughnessType.Equal;
+        Archetype.FindName(s_toughnesses.AsSpan(), ini.GetValueString(), ref toughness);
+        return toughness;
     }
 
     internal static string[] SplitList(string value) =>
@@ -984,8 +998,8 @@ public static class PersonalityBlocks
             {
                 break;
             }
-            int type = 0;
-            if (FindName(s_attackTargets, token, ref type))
+            AttackTarget type = default;
+            if (Archetype.FindName(s_attackTargets.AsSpan(), token, ref type))
             {
                 block.AttackOrders[count].Type = type;
                 block.AttackOrders[count].Distance = 5000.0f;
@@ -993,7 +1007,7 @@ public static class PersonalityBlocks
                 count++;
             }
         }
-        block.AttackOrders[count].Type = AttackTargetEnd;
+        block.AttackOrders[count].Type = AttackTarget.End;
     }
 
     internal static void ReadAttackPreference(ShipAi.Personality.JobSettings block, IniFileReader ini, int index)
@@ -1003,33 +1017,21 @@ public static class PersonalityBlocks
             return;
         }
 
-        int type = 0;
-        if (FindName(s_attackTargets, ini.GetValueString(0), ref type))
+        AttackTarget type = default;
+        if (Archetype.FindName(s_attackTargets.AsSpan(), ini.GetValueString(0), ref type))
         {
             ref ShipAi.Personality.JobSettings.AttackOrder order = ref block.AttackOrders[index];
             order.Type = type;
             order.Distance = ini.GetValueFloat(1);
-            order.Weapons = AttackWeapons.None;
 
-            string weapons = ini.GetValueString(2)!;
-            if (weapons.Contains("GUNS", StringComparison.OrdinalIgnoreCase))
-            {
-                order.Weapons |= AttackWeapons.Guns;
-            }
-            if (weapons.Contains("GUIDED", StringComparison.OrdinalIgnoreCase))
-            {
-                order.Weapons |= AttackWeapons.Guided;
-            }
-            if (weapons.Contains("UNGUIDED", StringComparison.OrdinalIgnoreCase))
-            {
-                order.Weapons |= AttackWeapons.Unguided;
-            }
-            if (weapons.Contains("TORPEDO", StringComparison.OrdinalIgnoreCase))
-            {
-                order.Weapons |= AttackWeapons.Torpedo;
-            }
+            string weapons = ini.GetValueString(2);
+            order.Weapons = new AttackWeapons(
+                Guns: weapons.Contains("GUNS", StringComparison.OrdinalIgnoreCase),
+                Guided: weapons.Contains("GUIDED", StringComparison.OrdinalIgnoreCase),
+                Unguided: weapons.Contains("UNGUIDED", StringComparison.OrdinalIgnoreCase),
+                Torpedo: weapons.Contains("TORPEDO", StringComparison.OrdinalIgnoreCase));
         }
-        block.AttackOrders[index + 1].Type = AttackTargetEnd;
+        block.AttackOrders[index + 1].Type = AttackTarget.End;
     }
 
     internal static void ReadAttackSubtargetOrder(ShipAi.Personality.JobSettings block, string value)
@@ -1042,18 +1044,18 @@ public static class PersonalityBlocks
             {
                 break;
             }
-            int part = 0;
-            if (FindName(s_subTargets, token, ref part))
+            AttackSubtarget part = default;
+            if (Archetype.FindName(s_subTargets.AsSpan(), token, ref part))
             {
                 block.AttackSubtargetOrder[count++] = part;
             }
         }
-        block.AttackSubtargetOrder[count] = SubtargetEnd;
+        block.AttackSubtargetOrder[count] = AttackSubtarget.End;
     }
 
-    internal static LootPreference ReadLootPreference(string? value)
+    internal static LootPreference ReadLootPreference(string value)
     {
-        if (value!.IndexOf("LT_ALL", global::System.StringComparison.Ordinal) >= 0)
+        if (value.IndexOf("LT_ALL", global::System.StringComparison.Ordinal) >= 0)
         {
             return LootPreference.All;
         }
@@ -1062,19 +1064,9 @@ public static class PersonalityBlocks
             return LootPreference.None;
         }
 
-        LootPreference loot = LootPreference.None;
-        if (value.IndexOf("LT_COMMODITIES", global::System.StringComparison.Ordinal) >= 0)
-        {
-            loot = LootPreference.Commodities;
-        }
-        if (value.IndexOf("LT_EQUIPMENT", global::System.StringComparison.Ordinal) >= 0)
-        {
-            loot |= LootPreference.Equipment;
-        }
-        if (value.IndexOf("LT_POTIONS", global::System.StringComparison.Ordinal) >= 0)
-        {
-            loot |= LootPreference.Potions;
-        }
-        return loot;
+        return new LootPreference(
+            Commodities: value.IndexOf("LT_COMMODITIES", global::System.StringComparison.Ordinal) >= 0,
+            Equipment: value.IndexOf("LT_EQUIPMENT", global::System.StringComparison.Ordinal) >= 0,
+            Potions: value.IndexOf("LT_POTIONS", global::System.StringComparison.Ordinal) >= 0);
     }
 }

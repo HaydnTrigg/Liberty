@@ -4,7 +4,7 @@ public class LockManeuversAction : TriggerAction
 {
     public bool Lock;
 
-    public LockManeuversAction(MissionBase? mission) : base(mission)
+    public LockManeuversAction(MissionBase mission) : base(mission)
     {
         Lock = false;
     }
@@ -16,6 +16,6 @@ public class LockManeuversAction : TriggerAction
 
     public override void Execute()
     {
-        ShipAi.LockManeuvers(Mission.OwnerPlayer.GetShipId(), Lock);
+        ShipAi.LockManeuvers(Mission.RequiredOwnerPlayer.GetShipId(), Lock);
     }
 }

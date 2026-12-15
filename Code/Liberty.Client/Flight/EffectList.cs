@@ -6,7 +6,7 @@ public class EffectList
 {
     protected virtual void Destruct()
     {
-        Clear(0);
+        Clear(EffectType.None);
     }
 
     public void Delete() => Destruct();
@@ -53,11 +53,11 @@ public class EffectList
         }
     }
 
-    public void Clear(uint effectType)
+    public void Clear(EffectType effectType)
     {
         foreach (EffectInstance item in Instances)
         {
-            if (effectType == 0 || (item.Archetype != null && (uint)item.Archetype.EffectType == effectType))
+            if (effectType == EffectType.None || (item.Archetype != null && item.Archetype.EffectType == effectType))
             {
                 item.Stop();
             }

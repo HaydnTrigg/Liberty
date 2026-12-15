@@ -9,7 +9,7 @@ public class ScriptBehavior
 
     public uint Id = unchecked((uint)(-1));
 
-    public uint Room = 0;
+    public RoomId Room;
 
     public bool PlaceEntities = true;
 
@@ -17,23 +17,23 @@ public class ScriptBehavior
 
     public bool Skippable = true;
 
-    public uint RelocateLocation = 0;
-    public uint StartRoom = 0;
+    public RoomId RelocateLocation;
+    public RoomId StartRoom;
 
     public bool BindCharacter = true;
 
-    public uint[] Characters = new uint[32];
+    public uint[] Characters = new uint[CharacterBehaviorDescription.MaxCharacters];
     public string[] Fixtures = Arrays.Text(32);
     public int CharacterCount = 0;
 
     public string[] ScriptLines = Arrays.Text(32);
-    public int[] ScriptLineTypes = new int[32];
+    public SequenceScriptType[] ScriptLineTypes = new SequenceScriptType[CharacterBehaviorDescription.MaxStrings];
     public int ScriptLineCount = 0;
 
-    public int OfferType = 0;
+    public BehaviorOfferKind OfferKind = BehaviorOfferKind.Blowoff;
     public uint User = 0;
 
-    public int ResponseType = 0;
+    public OfferResponseType ResponseType = OfferResponseType.None;
     public FormattedText OfferText = new();
     public FormattedText OfferInformation = new();
 
@@ -70,7 +70,7 @@ public class ScriptBehavior
         global::System.Array.Copy(other.ScriptLines, ScriptLines, ScriptLines.Length);
         global::System.Array.Copy(other.ScriptLineTypes, ScriptLineTypes, ScriptLineTypes.Length);
         ScriptLineCount = other.ScriptLineCount;
-        OfferType = other.OfferType;
+        OfferKind = other.OfferKind;
         User = other.User;
         ResponseType = other.ResponseType;
         OfferText.CopyFrom(other.OfferText);
@@ -85,22 +85,22 @@ public class ScriptBehavior
         PlaceEntities = description.PlaceEntities;
         Autoplay = description.Autoplay;
         Skippable = description.Skippable;
-        RelocateLocation = (uint)description.RelocateLocation;
+        RelocateLocation = description.RelocateLocation;
         StartRoom = description.StartRoom;
         BindCharacter = description.BindCharacter;
         CharacterCount = global::System.Math.Min(description.CharacterCount, 32);
         for (int characterIndex = 0; characterIndex < CharacterCount; characterIndex++)
         {
             Characters[characterIndex] = description.Characters[characterIndex];
-            Fixtures[characterIndex] = description.Fixtures[characterIndex] != null ? description.Fixtures[characterIndex]! : "";
+            Fixtures[characterIndex] = description.Fixtures[characterIndex] ?? "";
         }
         ScriptLineCount = global::System.Math.Min(description.StringCount, 32);
         for (int stringIndex = 0; stringIndex < ScriptLineCount; stringIndex++)
         {
-            ScriptLines[stringIndex] = description.Strings[stringIndex] != null ? description.Strings[stringIndex]! : "";
+            ScriptLines[stringIndex] = description.Strings[stringIndex] ?? "";
             ScriptLineTypes[stringIndex] = description.StringTypes[stringIndex];
         }
-        OfferType = description.OfferType;
+        OfferKind = description.OfferKind;
         User = description.User;
         ResponseType = description.ResponseType;
         OfferText.CopyFrom(description.OfferText);

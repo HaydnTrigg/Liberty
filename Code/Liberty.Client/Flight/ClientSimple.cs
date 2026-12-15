@@ -1,43 +1,44 @@
+using System;
 using Liberty.Client.Screens;
 
 namespace Liberty.Client.Flight;
 
 public abstract class ClientSimple : ClientGameObject
 {
-    public abstract override void MakeCommonObject(Archetype.Root? archetype);
+    public abstract override void MakeCommonObject(Archetype.Root archetype);
 
     public bool Listed;
 
-    public ClientSimple(uint kind) : base(kind)
+    public ClientSimple(ObjectKind kind) : base(kind)
     {
         Listed = false;
     }
 
-    public override void ApplyDamage(DamageList? damage)
+    public override void ApplyDamage(DamageList damage)
     {
         if (GameMode.IsSinglePlayer())
         {
             return;
         }
 
-        foreach (DamageEntry entry in damage!.DamageEntries)
+        foreach (DamageEntry entry in damage.DamageEntries)
         {
             if (entry.SubObjectId == SubObjectIds.Root)
             {
-                SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject())!.SetHitPoints(entry.Health);
+                CommonSimpleObject().SetHitPoints(entry.Health);
             }
         }
     }
 
     public override void Destroy(DestroyType type)
     {
-        SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject())!.SetHitPoints(0.0f);
+        CommonSimpleObject().SetHitPoints(0.0f);
         base.Destroy(type);
     }
 
     public virtual ObjectType GetObjectType()
     {
-        return SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject())!.Type;
+        return CommonSimpleObject().Type;
     }
 
     public void SetListed(bool listed)
@@ -51,5 +52,11 @@ public abstract class ClientSimple : ClientGameObject
         {
             NeuroNet.Unwatch(this);
         }
+    }
+
+    public SimpleObject CommonSimpleObject()
+    {
+        return SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject()) ??
+            throw new InvalidOperationException("The client object is linked to no simple object.");
     }
 }

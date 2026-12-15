@@ -1,8 +1,11 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 namespace Liberty.Client.RpcLocal;
 
 public sealed class RpcLocalModule
 {
-    public static RpcLocalModule Current { get; private set; } = null!;
+    [AllowNull]
+    public static RpcLocalModule Current { get => field ?? throw new InvalidOperationException("The local transport is not loaded."); private set; }
 
     private RpcLocalModule()
     {
@@ -11,7 +14,7 @@ public sealed class RpcLocalModule
 
     public static void Load() => _ = new RpcLocalModule();
 
-    public static void Unload() => Current = null!;
+    public static void Unload() => Current = null;
 
     internal readonly LocalClient _client = new();
     internal readonly LocalServerStub _serverStub = new();

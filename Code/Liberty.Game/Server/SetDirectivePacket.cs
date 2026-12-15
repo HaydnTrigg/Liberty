@@ -6,19 +6,19 @@ public struct SetDirectivePacket
     {
         DockUseIndex = false;
         DelayTime = 0;
-        DockTarget = 0;
-        DockDirectionRing = 0;
+        DockTarget = ObjectId.None;
+        DockDirectionRing = ObjectId.None;
         DockIndex = -1;
-        PaceObject = 0;
+        PaceObject = ObjectId.None;
         PaceNearDistance = 0;
         PaceFarDistance = 0;
-        FollowTarget = 0;
+        FollowTarget = ObjectId.None;
         FollowDistance = 0;
         FollowOffset = new Vector(0, 0, 0);
         FollowMaxRange = 0;
-        GotoType = 3;
+        GotoType = GotoType.None;
         GotoPosition = new Vector(0, 0, 0);
-        GotoTarget = 0;
+        GotoTarget = ObjectId.None;
         GotoSpline0 = new Vector(0, 0, 0);
         GotoSpline1 = new Vector(0, 0, 0);
         GotoSpline2 = new Vector(0, 0, 0);
@@ -31,22 +31,22 @@ public struct SetDirectivePacket
         GotoNoAvoidance = false;
     }
 
-    public uint Kind;
+    public DirectiveKind Kind;
     public bool DockUseIndex;
     public float DelayTime;
-    public uint DockTarget;
-    public uint DockDirectionRing;
+    public ObjectId DockTarget;
+    public ObjectId DockDirectionRing;
     public int DockIndex;
-    public uint PaceObject;
+    public ObjectId PaceObject;
     public float PaceNearDistance;
     public float PaceFarDistance;
-    public uint FollowTarget;
+    public ObjectId FollowTarget;
     public float FollowDistance;
     public Vector FollowOffset;
     public float FollowMaxRange;
-    public uint GotoType;
+    public GotoType GotoType;
     public Vector GotoPosition;
-    public uint GotoTarget;
+    public ObjectId GotoTarget;
     public Vector GotoSpline0;
     public Vector GotoSpline1;
     public Vector GotoSpline2;

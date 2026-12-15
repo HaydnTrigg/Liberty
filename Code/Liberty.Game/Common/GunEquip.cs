@@ -1,3 +1,5 @@
+using Liberty.Engine.Mathematics;
+
 namespace Liberty.Game.Common;
 
 public class GunEquip : LauncherEquip
@@ -70,24 +72,24 @@ public class GunEquip : LauncherEquip
         {
             if (Joint != -1)
             {
-                global::Liberty.Engine.Scene.JointInfo? jointInfo = EngineHost.Engine.GetJointInfo(Joint);
-                low += jointInfo!.Value.Min0;
-                high += jointInfo.Value.Max0;
+                global::Liberty.Engine.Scene.JointInfo jointInfo = Hierarchy.RequireJoint(Joint);
+                low += jointInfo.Min0;
+                high += jointInfo.Max0;
             }
         }
 
-        public void Initialize(GunEquip? ownerGun, int instance)
+        public void Initialize(GunEquip ownerGun, int instance)
         {
             Gun = ownerGun;
             Joint = instance;
             global::Liberty.Engine.Scene.JointInfo? jointInfo = EngineHost.Engine.GetJointInfo(Joint);
-            if (jointInfo != null && global::System.MathF.Abs(jointInfo.Value.Min0 - jointInfo.Value.Max0) >= TwoPi)
+            if (jointInfo != null && global::System.MathF.Abs(jointInfo.Value.Min0 - jointInfo.Value.Max0) >= MathConstants.TwoPi)
             {
                 Limited = false;
             }
             if (!EngineHost.Engine.GetJointState(Joint, new global::System.Span<float>(ref Current)))
             {
-                GameLog.Error($"ID(0x{Gun!.GetOwner()!.Id:X}) Failed to get the joint state for gun. ARCH({Gun.GetArchetype()!.Nickname.GetString()}) FILE({Gun.GetArchetype()!.ArchetypeFile.GetString()})");
+                GameLog.Error($"ID(0x{Gun.GetOwner().Id:X}) Failed to get the joint state for gun. ARCH({Gun.GetArchetype().Nickname.GetString()}) FILE({Gun.GetArchetype().ArchetypeFile.GetString()})");
             }
         }
 
@@ -98,15 +100,15 @@ public class GunEquip : LauncherEquip
             {
                 if (difference > MathConstants.Pi)
                 {
-                    difference -= TwoPi;
+                    difference -= MathConstants.TwoPi;
                 }
                 else if (difference < -MathConstants.Pi)
                 {
-                    difference += TwoPi;
+                    difference += MathConstants.TwoPi;
                 }
             }
             float angle = Current;
-            float step = (Gun != null ? Gun.GunArchetype()!.TurnRate : 0.0f) * delta;
+            float step = (Gun != null ? Gun.GunArchetype().TurnRate : 0.0f) * delta;
             if (global::System.MathF.Abs(difference) < step)
             {
                 angle += difference;
@@ -121,11 +123,11 @@ public class GunEquip : LauncherEquip
             }
             if (angle > MathConstants.Pi)
             {
-                angle -= TwoPi;
+                angle -= MathConstants.TwoPi;
             }
             else if (angle < -MathConstants.Pi)
             {
-                angle += TwoPi;
+                angle += MathConstants.TwoPi;
             }
             EngineHost.Engine.SetJointState(Joint, new global::System.ReadOnlySpan<float>(in angle));
             EngineHost.Engine.GetJointState(Joint, new global::System.Span<float>(ref angle));
@@ -136,7 +138,7 @@ public class GunEquip : LauncherEquip
 
     public bool IsGuided()
     {
-        return MunitionArchetype()!.IsGuided();
+        return MunitionArchetype().IsGuided();
     }
 
     protected const float TargetPointValidTime = 2.0f;
@@ -149,7 +151,7 @@ public class GunEquip : LauncherEquip
     public float TargetPointAge;
     public float TimeOnTarget;
 
-    public GunEquip(EquippedObject? owner, ushort id, Archetype.Gun? archetype, bool temporary) : base(EquipType.Gun, owner, id, archetype, temporary)
+    public GunEquip(EquippedObject owner, ushort id, Archetype.Gun archetype, bool temporary) : base(EquipType.Gun, owner, id, archetype, temporary)
     {
         TargetSubObjectId = SubObjectIds.None;
         TargetPoint = new Vector(0.0f, 0.0f, 0.0f);
@@ -165,14 +167,14 @@ public class GunEquip : LauncherEquip
         base.Destruct();
     }
 
-    public Archetype.Gun? GunArchetype()
+    public Archetype.Gun GunArchetype()
     {
-        return (Archetype.Gun?)archetype;
+        return (Archetype.Gun)archetype;
     }
 
-    public Archetype.Munition? MunitionArchetype()
+    public Archetype.Munition MunitionArchetype()
     {
-        return (Archetype.Munition?)Projectile;
+        return (Archetype.Munition)RequiredProjectile;
     }
 
     public new static GunEquip? Cast(Equip? equip)
@@ -199,9 +201,9 @@ public class GunEquip : LauncherEquip
         return result;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
-        if (!base.Update(delta, flags))
+        if (!base.Update(delta, level))
         {
             return false;
         }
@@ -230,7 +232,7 @@ public class GunEquip : LauncherEquip
             PitchJoint.SetTargetAngle(pitch);
         }
 
-        if (Target.Get() != null && MunitionArchetype()!.TimeToLock > 0.0f)
+        if (Target.Get() != null && MunitionArchetype().TimeToLock > 0.0f)
         {
             if (CanSeeTargetObject(AimTolerance))
             {
@@ -244,7 +246,7 @@ public class GunEquip : LauncherEquip
         return true;
     }
 
-    public override bool Connect(string? hardpoint)
+    public override bool Connect(string hardpoint)
     {
         if (base.Connect(hardpoint))
         {
@@ -294,7 +296,7 @@ public class GunEquip : LauncherEquip
     {
         if (!IsGuided())
         {
-            Vector ownerVelocity = Owner!.GetVelocity();
+            Vector ownerVelocity = Owner.GetVelocity();
             Vector velocity = default;
             ComputeProjectilePositionAndVelocityOneBarrel(ref launch.Position, ref velocity, barrel, aim);
             launch.Velocity = ownerVelocity + velocity;
@@ -305,10 +307,10 @@ public class GunEquip : LauncherEquip
             base.ComputeLaunchInfoOneBarrel(launch, barrel, aim);
         }
 
-        if (GunArchetype()!.DispersionAngle > 0.0f)
+        if (GunArchetype().DispersionAngle > 0.0f)
         {
             Vector axis = Vector.Cross(RandomPoints.VectorOfLength(1.0f), launch.Velocity);
-            float dispersion = GunArchetype()!.DispersionAngle;
+            float dispersion = GunArchetype().DispersionAngle;
             float speed = launch.Velocity.Magnitude();
             float length = global::System.MathF.Tan(GameRandom.NextSingle() * dispersion) * speed;
             axis.Resize(length);
@@ -317,7 +319,7 @@ public class GunEquip : LauncherEquip
             launch.Orientation = OrientationMatrices.Look(launch.Velocity);
         }
 
-        if (MunitionArchetype()!.Seeker == Archetype.Munition.SeekerType.Lock && GetSecondsTillLock() <= 0.0f && Target.Get() != null)
+        if (MunitionArchetype().Seeker == Archetype.Munition.SeekerType.Lock && GetSecondsTillLock() <= 0.0f && Target.Get() != null)
         {
             launch.Target = Target.Get();
             launch.TargetSubObjectId = TargetSubObjectId;
@@ -335,8 +337,8 @@ public class GunEquip : LauncherEquip
         {
             Matrix3 orientation = EngineHost.Engine.GetOrientation(PitchJoint.Joint);
             Vector position = EngineHost.Engine.GetPosition(PitchJoint.Joint);
-            global::Liberty.Engine.Scene.JointInfo? pitchJointInfo = EngineHost.Engine.GetJointInfo(PitchJoint.Joint);
-            return position - orientation * pitchJointInfo!.Value.ChildPoint;
+            global::Liberty.Engine.Scene.JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
+            return position - orientation * pitchJointInfo.ChildPoint;
         }
         if (YawJoint.Joint != -1)
         {
@@ -356,22 +358,22 @@ public class GunEquip : LauncherEquip
         Matrix3 parent = EngineHost.Engine.GetOrientation(GetParentConnector(false));
 
         Vector yawAxis;
-        global::Liberty.Engine.Scene.JointInfo? rootJointInfo = EngineHost.Engine.GetJointInfo(root);
+        global::Liberty.Engine.Scene.JointInfo rootJointInfo = Hierarchy.RequireJoint(root);
         if (YawJoint.Joint != -1)
         {
-            yawAxis = parent * rootJointInfo!.Value.Axis;
+            yawAxis = parent * rootJointInfo.Axis;
         }
         else
         {
-            yawAxis = parent * (rootJointInfo!.Value.RelativeOrientation * new Vector(0.0f, 1.0f, 0.0f));
+            yawAxis = parent * (rootJointInfo.RelativeOrientation * new Vector(0.0f, 1.0f, 0.0f));
         }
 
         Vector pitchAxis;
         if (PitchJoint.Joint != -1)
         {
             Matrix3 orientation = EngineHost.Engine.GetOrientation(EngineHost.Engine.GetInstanceParent(PitchJoint.Joint));
-            global::Liberty.Engine.Scene.JointInfo? pitchJointInfo = EngineHost.Engine.GetJointInfo(PitchJoint.Joint);
-            pitchAxis = orientation * pitchJointInfo!.Value.Axis;
+            global::Liberty.Engine.Scene.JointInfo pitchJointInfo = Hierarchy.RequireJoint(PitchJoint.Joint);
+            pitchAxis = orientation * pitchJointInfo.Axis;
         }
         else
         {
@@ -395,12 +397,12 @@ public class GunEquip : LauncherEquip
     protected void LocateJoints()
     {
         int root = GetRootIndex();
-        if (EngineHost.Engine.GetJointInfo(root)!.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
+        if (Hierarchy.RequireJoint(root).Type == global::Liberty.Engine.Scene.JointType.Revolute)
         {
             YawJoint.Initialize(this, root);
         }
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, -1, recurse: false);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(root, child, recurse: false))
         {
             global::Liberty.Engine.Scene.JointInfo? childJointInfo = EngineHost.Engine.GetJointInfo(child);
             if (childJointInfo != null && childJointInfo.Value.Type == global::Liberty.Engine.Scene.JointType.Revolute)
@@ -539,11 +541,11 @@ public class GunEquip : LauncherEquip
         {
             shooter = Owner;
         }
-        Vector relativePosition = position - shooter!.GetPosition();
+        Vector relativePosition = position - shooter.GetPosition();
         Vector relativeVelocity = velocity - shooter.GetVelocity();
 
-        float speed = GunArchetype()!.MuzzleVelocity;
-        if (MunitionArchetype()!.Seeker == Archetype.Munition.SeekerType.Lock)
+        float speed = GunArchetype().MuzzleVelocity;
+        if (MunitionArchetype().Seeker == Archetype.Munition.SeekerType.Lock)
         {
             speed = 1000000000.0f;
         }
@@ -566,20 +568,20 @@ public class GunEquip : LauncherEquip
             return 0.0f;
         }
         Archetype.Munition? munition = MunitionArchetype();
-        if (munition!.Seeker == Archetype.Munition.SeekerType.Lock && munition.SeekerRange > 0.0f && munition.SeekerFovCosine < 1.0f)
+        if (munition.Seeker == Archetype.Munition.SeekerType.Lock && munition.SeekerRange > 0.0f && munition.SeekerFovCosine < 1.0f)
         {
             return munition.SeekerRange;
         }
-        return GunArchetype()!.GetMunitionRange();
+        return GunArchetype().GetMunitionRange();
     }
 
     public float GetSecondsTillLock()
     {
-        if (MunitionArchetype()!.Seeker != Archetype.Munition.SeekerType.Lock)
+        if (MunitionArchetype().Seeker != Archetype.Munition.SeekerType.Lock)
         {
             return 0.0f;
         }
-        float seconds = MunitionArchetype()!.TimeToLock - TimeOnTarget;
+        float seconds = MunitionArchetype().TimeToLock - TimeOnTarget;
         return seconds < 0.0f ? 0.0f : seconds;
     }
 
@@ -615,19 +617,17 @@ public class GunEquip : LauncherEquip
         return true;
     }
 
-    internal const float TwoPi = 6.2831854820251465f;
-
     internal const float AimTolerance = 0.05235987901687622f;
 
     internal static void WrapLimits(ref float low, ref float high)
     {
         while (low > 0.0)
         {
-            low -= GunEquip.TwoPi;
+            low -= MathConstants.TwoPi;
         }
         while (high < 0.0)
         {
-            high += GunEquip.TwoPi;
+            high += MathConstants.TwoPi;
         }
     }
 }

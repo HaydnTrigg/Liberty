@@ -13,7 +13,7 @@ public class CameraFlash : Effect
     public bool CloseBy;
     public global::Liberty.Engine.Cameras.IRenderCamera? Camera;
 
-    public CameraFlash() : base(EffectTypes.CodeProjectileEffect)
+    public CameraFlash() : base(EffectType.CodeProjectileEffect)
     {
         TimeLeft = FlashTime * 2.0f;
         CloseBy = true;

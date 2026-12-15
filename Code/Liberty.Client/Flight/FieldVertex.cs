@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 [global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -14,12 +16,12 @@ public struct FieldVertex
         private FieldUv _element;
     }
 
-    internal const global::Liberty.Graphics.VertexFormat Format = global::Liberty.Graphics.VertexFormat.Xyz | global::Liberty.Graphics.VertexFormat.Normal | global::Liberty.Graphics.VertexFormat.Diffuse | global::Liberty.Graphics.VertexFormat.Texture2;
+    internal const global::Liberty.Platform.VertexFormat Format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Normal | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture2;
 
-    internal static void Describe(global::Liberty.Graphics.VertexBufferDescription? description, FieldVertex[]? vertices, ushort count)
+    internal static void Describe(global::Liberty.Graphics.VertexBufferDescription description, FieldVertex[] vertices, ushort count)
     {
         int stride = global::System.Runtime.CompilerServices.Unsafe.SizeOf<FieldVertex>();
-        description.Flags = global::Liberty.Graphics.VertexDescriptionFlags.ArrayOfStructures;
+        description.IsArrayOfStructures = true;
         description.Positions = new global::Liberty.Graphics.VertexItem(vertices.Length != 0 ? global::Liberty.Graphics.VertexItem.Bytes(vertices, 0) : default,
             12, stride, default, count);
         description.Normals = new global::Liberty.Graphics.VertexItem(vertices.Length != 0 ? global::Liberty.Graphics.VertexItem.Bytes(vertices, 12) : default,

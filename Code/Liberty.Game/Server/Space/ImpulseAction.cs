@@ -16,7 +16,7 @@ public class ImpulseAction : ServerFuseAction
     protected internal float Damage;
     protected internal Vector PositionOffset;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         ImpulseAction action = new ImpulseAction();
         action.CopyArchetypeProperties(this);
@@ -59,7 +59,7 @@ public class ImpulseAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
@@ -67,10 +67,10 @@ public class ImpulseAction : ServerFuseAction
             StarSystem? system = null;
             int parent = -1;
             global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-            if (ServerSpace.FindObject(Owner.GetId(), ref found, ref system) && system != null &&
-                Hierarchy.FindHardpointInParentSpace(Owner.GetIndex(), Hardpoint, ref parent, ref hardpoint))
+            if (ServerSpace.FindObject(RequiredOwner.GetId(), ref found, ref system) && system != null &&
+                Hierarchy.FindHardpointInParentSpace(RequiredOwner.GetIndex(), Hardpoint, ref parent, ref hardpoint))
             {
-                Hierarchy.HardpointToWorld(Owner.GetIndex(), ref hardpoint);
+                Hierarchy.HardpointToWorld(RequiredOwner.GetIndex(), ref hardpoint);
                 Vector position = Matrix3.TransposeMultiply(hardpoint.Orientation, PositionOffset) + hardpoint.Point;
 
                 Archetype.Explosion explosion = new Archetype.Explosion(new IdString("FuseImpulse"));
@@ -78,12 +78,11 @@ public class ImpulseAction : ServerFuseAction
                 explosion.Impulse = Force;
                 explosion.HullDamage = Damage;
 
-                ExplosionDamageEvent @event = new ExplosionDamageEvent();
-                @event.AttackerId = Owner.GetId();
-                @event.SourceId = Owner.GetId();
+                ExplosionDamageEvent @event = new ExplosionDamageEvent { Explosion = explosion };
+                @event.AttackerId = RequiredOwner.GetId();
+                @event.SourceId = RequiredOwner.GetId();
                 @event.Cause = DamageCause.Fuse;
                 @event.Position = position;
-                @event.Explosion = explosion;
                 system.Explosion(@event);
             }
         }

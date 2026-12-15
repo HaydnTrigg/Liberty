@@ -43,14 +43,14 @@ public class MoviePicture
     public void Show(in global::Liberty.Video.VideoFrame frame)
     {
         PixelFormatId format = new(32, 8, 8, 8, 0);
-        byte[] pixels = frame.Pixels!;
+        byte[]? pixels = frame.Pixels;
         if (Image != null && (frame.Width != Width || frame.Height != Height))
         {
             Image = null;
         }
         if (Image == null)
         {
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref format.Format, pixels, ref format.Format, frame.Width, frame.Height, frame.Stride,
+            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref format.Format, pixels, ref format.Format, frame.Width, frame.Height, frame.Stride,
                 QuadCache.DrawImage);
             global::Liberty.Client.Images.BigImage? instance = global::Liberty.Client.Images.BigImage.Create(imageDescription);
             if (instance == null || (Image = instance) == null)
@@ -72,14 +72,14 @@ public class MoviePicture
         }
         OpenGl.SetViewportToCamera(null);
         OpenGl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+        OpenGl.Clear(color: true, depth: true);
         OpenGl.OrthoScreen();
 
-        using ScopedRenderState cull = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState zFunction = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        using ScopedRenderState zWrite = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zEnable = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState blend = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0);
+        using global::Liberty.Graphics.ScopedRenderState cull = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
+        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState zEnable = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState blend = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, false);
         RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
         RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
 

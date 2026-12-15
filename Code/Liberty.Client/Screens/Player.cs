@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Client.Bases;
@@ -10,7 +11,7 @@ public static class Player
 {
     public static void RequestModifyItem(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
     {
-        ClientMain.Server!.RequestModifyItem(id, hardpoint.Value, count, status, equipped, ClientId);
+        ClientMain.Server.RequestModifyItem(id, hardpoint.Value, count, status, equipped, ClientId);
         ModifyItem(id, hardpoint, count, status, equipped);
     }
 
@@ -19,7 +20,7 @@ public static class Player
         return s_equipment.FindEquipmentItem(id);
     }
 
-    public static EquipmentItem? FindCargo(uint archetypeId)
+    public static EquipmentItem? FindCargo(ArchetypeId archetypeId)
     {
         for (EquipmentItem? item = s_equipment.NextOfArchetype(archetypeId, null); item != null;
             item = s_equipment.NextOfArchetype(archetypeId, item))
@@ -34,7 +35,7 @@ public static class Player
 
     public static float GetCargoCapacity()
     {
-        Archetype.Ship? ship = s_shipArchetypeId != 0 ? Archetype.GetShip(s_shipArchetypeId) : null;
+        Archetype.Ship? ship = s_shipArchetypeId != ArchetypeId.None ? Archetype.GetShip(s_shipArchetypeId) : null;
         return ship != null ? ship.HoldSize : 0.0f;
     }
 
@@ -45,7 +46,7 @@ public static class Player
 
     public static void RequestSetCash(int amount)
     {
-        ClientMain.Server!.RequestSetCash(amount, ClientId);
+        ClientMain.Server.RequestSetCash(amount, ClientId);
     }
 
     public static int GetCash()
@@ -57,46 +58,46 @@ public static class Player
     {
         if (!silent && amount > s_cash)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.ReceiveMoney);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.ReceiveMoney);
         }
         s_cash = amount;
     }
 
     public static void RequestAddCash(int amount)
     {
-        ClientMain.Server!.RequestChangeCash(amount, ClientId);
+        ClientMain.Server.RequestChangeCash(amount, ClientId);
     }
 
     public static void RequestRemoveCash(int amount)
     {
-        ClientMain.Server!.RequestChangeCash(-amount, ClientId);
+        ClientMain.Server.RequestChangeCash(-amount, ClientId);
     }
 
     public static bool IsDocked()
     {
-        return !NicknameId.IsNull(s_baseId);
+        return s_baseId.IsValid;
     }
 
-    public static uint GetSystem()
+    public static SystemId GetSystem()
     {
         return s_systemId;
     }
 
-    public static void SetSystem(uint system)
+    public static void SetSystem(SystemId system)
     {
         s_systemId = system;
         VisitSystem(system);
     }
 
-    public static ref uint GetBase()
+    public static ref BaseId GetBase()
     {
         return ref s_baseId;
     }
 
-    public static void SetBase(uint @base)
+    public static void SetBase(BaseId @base)
     {
         s_baseId = @base;
-        Universe.Base? universeBase = !NicknameId.IsNull(@base) ? Universe.GetBase(@base) : null;
+        Universe.Base? universeBase = @base.IsValid ? Universe.GetBase(@base) : null;
         if (universeBase != null)
         {
             s_systemId = universeBase.GetSystem();
@@ -104,12 +105,12 @@ public static class Player
         }
     }
 
-    public static uint GetLocation()
+    public static RoomId GetLocation()
     {
         return s_locationId;
     }
 
-    public static void SetLocation(uint location)
+    public static void SetLocation(RoomId location)
     {
         s_locationId = location;
     }
@@ -134,15 +135,15 @@ public static class Player
         s_orientation = value;
     }
 
-    public static bool GetVisitedState(uint id, ref VisitFlags state)
+    public static bool GetVisitedState(uint id, ref VisitState state)
     {
         return s_visitedStates.TryGetValue(id, out state);
     }
 
-    public static void SetVisitedState(uint id, VisitFlags visit, bool sendToServer)
+    public static void SetVisitedState(uint id, VisitState visit, bool sendToServer)
     {
-        VisitFlags state = VisitFlags.None;
-        if (GetVisitedState(id, ref state) && (state & visit) == visit)
+        VisitState state = default;
+        if (GetVisitedState(id, ref state) && state.HasFlag(visit))
         {
             return;
         }
@@ -150,14 +151,19 @@ public static class Player
         s_visitedStates[id] = s_visitedStates.GetValueOrDefault(id) | visit;
         if (sendToServer)
         {
-            global::System.Collections.Generic.List<VisitEntry> visits = [new VisitEntry { Id = id, Flags = visit }];
-            ClientMain.Server!.SetVisitedState(ClientId, visits);
+            global::System.Collections.Generic.List<VisitEntry> visits = [new VisitEntry { Id = id, Visit = visit }];
+            ClientMain.Server.SetVisitedState(ClientId, visits);
         }
     }
 
     public static int GetWaypointCount()
     {
         return s_waypointCount;
+    }
+
+    public static PlayerWaypoint RequireWaypoint(int index)
+    {
+        return GetWaypoint(index) ?? throw new InvalidOperationException("The route has no waypoint in this system at the index.");
     }
 
     public static PlayerWaypoint? GetWaypoint(int index)
@@ -221,7 +227,7 @@ public static class Player
         return number;
     }
 
-    public static void AddWaypoint(in Vector position, uint system, uint @object)
+    public static void AddWaypoint(in Vector position, SystemId system, ObjectId @object)
     {
         if (s_waypointCount >= MaxWaypoints)
         {
@@ -241,17 +247,17 @@ public static class Player
         waypoint.SystemId = system;
     }
 
-    public static void RequestBestPath(in Vector from, in Vector destination, uint @object, uint system)
+    public static void RequestBestPath(in Vector from, in Vector destination, ObjectId @object, SystemId system)
     {
         s_bestPathObject = @object;
         BestPath request = new BestPath();
         request.Id = (uint)s_reputation;
-        request.Waypoints.Add(new BestPathWaypoint { Position = from, Object = 0, System = s_systemId });
-        request.Waypoints.Add(new BestPathWaypoint { Position = destination, Object = 0, System = system });
-        ClientMain.Server!.RequestBestPath(ClientId, request);
+        request.Waypoints.Add(new BestPathWaypoint { Position = from, Object = ObjectId.None, System = s_systemId });
+        request.Waypoints.Add(new BestPathWaypoint { Position = destination, Object = ObjectId.None, System = system });
+        ClientMain.Server.RequestBestPath(ClientId, request);
     }
 
-    public static uint GetBestPathObject()
+    public static ObjectId GetBestPathObject()
     {
         return s_bestPathObject;
     }
@@ -269,6 +275,11 @@ public static class Player
     {
         MissionObjectives? objectives = GetObjectives();
         return objectives != null ? objectives.Objectives.Count : 0;
+    }
+
+    public static MissionObjective RequireObjective(int index)
+    {
+        return GetObjective(index) ?? throw new InvalidOperationException("The shown mission has no objective at the index.");
     }
 
     public static MissionObjective? GetObjective(int index)
@@ -289,13 +300,13 @@ public static class Player
             return 0;
         }
 
-        uint hash = objective.Text.StringId;
+        uint hash = (uint)objective.Text.StringId;
         for (FormattedText.Argument? argument = objective.Text.Arguments; argument != null; argument = argument.Next)
         {
             hash = (hash << 1) | (hash >> 31);
-            if (argument.Type != 'R' && argument.Type != 'N' && argument.Type != '!')
+            if (argument.Type != FormattedArgumentType.ReputationInstance && argument.Type != FormattedArgumentType.NavigationMarker && argument.Type != FormattedArgumentType.Text)
             {
-                hash += argument.Value is uint bits ? bits : 0;
+                hash += argument.Number;
             }
         }
         return (int)hash;
@@ -308,7 +319,7 @@ public static class Player
             return false;
         }
         MissionObjectives? objectives = GetObjectives();
-        return objectives != null && objectives.Text.StringId != 0 && objectives.Text.StringId != 1;
+        return objectives != null && objectives.Text.StringId != StringId.None && objectives.Text.StringId != FormattedStringIds.IdsSpace;
     }
 
     public static uint GetRankLevel()
@@ -324,7 +335,7 @@ public static class Player
     public static void RequestRankLevel()
     {
         s_rankLevel = unchecked((uint)-1);
-        ClientMain.Server!.RequestRankLevel(ClientId);
+        ClientMain.Server.RequestRankLevel(ClientId);
     }
 
     public static void ClearFormation()
@@ -332,7 +343,7 @@ public static class Player
         s_formationShips.Clear();
     }
 
-    public static void AddFormationShip(uint ship)
+    public static void AddFormationShip(ObjectId ship)
     {
         s_formationShips.Add(ship);
     }
@@ -342,25 +353,25 @@ public static class Player
         return s_formationShips.Count;
     }
 
-    public static uint GetFormationShip(int index)
+    public static ObjectId GetFormationShip(int index)
     {
         if (index >= 0 && index < s_formationShips.Count)
         {
             return s_formationShips[index];
         }
-        return 0;
+        return ObjectId.None;
     }
 
     public static void ClearGroupMission()
     {
         GroupMissionOffer = 0;
-        GroupMissionLeader = 0;
+        GroupMissionLeader = ClientId.None;
         GroupMissionSequence = null;
     }
 
     public static void Reset()
     {
-        s_shipArchetypeId = 0;
+        s_shipArchetypeId = ArchetypeId.None;
         s_hullStatus = 0.0f;
         ClearWaypoints();
         ResetLists();
@@ -406,17 +417,17 @@ public static class Player
         s_reputation = value;
     }
 
-    public static void RequestShipArchetype(uint archetypeId)
+    public static void RequestShipArchetype(ArchetypeId archetypeId)
     {
-        ClientMain.Server!.RequestShipArchetype(archetypeId, ClientId);
+        ClientMain.Server.RequestShipArchetype(archetypeId, ClientId);
     }
 
-    public static uint GetShipArchetype()
+    public static ArchetypeId GetShipArchetype()
     {
         return s_shipArchetypeId;
     }
 
-    public static void SetShipArchetype(uint archetypeId)
+    public static void SetShipArchetype(ArchetypeId archetypeId)
     {
         if (s_shipArchetypeId == archetypeId)
         {
@@ -425,7 +436,7 @@ public static class Player
 
         s_shipArchetypeId = archetypeId;
         s_collisionGroups.Clear();
-        if (!NicknameId.IsNull(archetypeId))
+        if (archetypeId.IsValid)
         {
             Archetype.Ship? ship = Archetype.GetShip(archetypeId);
             if (ship != null)
@@ -447,14 +458,14 @@ public static class Player
         }
     }
 
-    public static List<CollisionGroupState>? GetCollisionGroups()
+    public static List<CollisionGroupState> GetCollisionGroups()
     {
         return s_collisionGroups;
     }
 
     public static void RequestCollisionGroups(List<CollisionGroupState> groups)
     {
-        ClientMain.Server!.RequestCollisionGroups(groups, ClientId);
+        ClientMain.Server.RequestCollisionGroups(groups, ClientId);
     }
 
     public static void SetCollisionGroups(List<CollisionGroupState> groups)
@@ -489,7 +500,7 @@ public static class Player
 
     public static void RequestHullStatus(float status)
     {
-        ClientMain.Server!.RequestHullStatus(status, ClientId);
+        ClientMain.Server.RequestHullStatus(status, ClientId);
     }
 
     public static float GetHullStatus()
@@ -504,10 +515,10 @@ public static class Player
 
     public static void RequestEquipment(EquipmentItemList list)
     {
-        ClientMain.Server!.RequestEquipment(list, ClientId);
+        ClientMain.Server.RequestEquipment(list, ClientId);
     }
 
-    public static EquipmentItemList? GetEquipment()
+    public static EquipmentItemList GetEquipment()
     {
         return s_equipment;
     }
@@ -527,11 +538,11 @@ public static class Player
     public static void AddItem(EquipmentItem item)
     {
         s_equipmentVersion++;
-        int added = s_equipment.AddEquipmentItem(item, GoodList.IsCombinable(item.GetArchetypeId()));
+        bool combined = s_equipment.AddEquipmentItem(item, GoodList.IsCombinable(item.GetArchetypeId()));
         ShipObject? ship = ShipObject.GetPlayer();
         if (ship != null)
         {
-            ship.AddItem(added, item.GetArchetypeId(), item.GetHardpoint());
+            ship.AddItem(combined, item.GetArchetypeId(), item.GetHardpoint());
         }
     }
 
@@ -545,7 +556,7 @@ public static class Player
 
         EquipmentItem removed = item.Clone();
         s_equipmentVersion++;
-        int result = s_equipment.RemoveEquipmentItem(id, count);
+        ItemRemoval result = s_equipment.RemoveEquipmentItem(id, count);
         ShipObject? ship = ShipObject.GetPlayer();
         if (ship != null)
         {
@@ -556,23 +567,23 @@ public static class Player
 
     public static void RequestRemoveItem(ushort id, int count)
     {
-        ClientMain.Server!.RequestRemoveItem(id, count, ClientId);
+        ClientMain.Server.RequestRemoveItem(id, count, ClientId);
         RemoveItem(id, count);
     }
 
-    public static void RequestMountItem(uint good, in CacheString hardpoint, float status)
+    public static void RequestMountItem(ArchetypeId archetypeId, in CacheString hardpoint, float status)
     {
-        ClientMain.Server!.RequestAddItem(good, hardpoint.Value, 1, status, true, ClientId);
+        ClientMain.Server.RequestAddItem(archetypeId, hardpoint.Value, 1, status, true, ClientId);
     }
 
-    public static void RequestAddInternalItem(uint good, float status)
+    public static void RequestAddInternalItem(ArchetypeId archetypeId, float status)
     {
-        ClientMain.Server!.RequestAddItem(good, EquipmentItem.CargoBayHardpointName.Value, 1, status, true, ClientId);
+        ClientMain.Server.RequestAddItem(archetypeId, EquipmentItem.CargoBayHardpointName.Value, 1, status, true, ClientId);
     }
 
-    public static void RequestAddCargo(uint good, int count, float status)
+    public static void RequestAddCargo(ArchetypeId archetypeId, int count, float status)
     {
-        ClientMain.Server!.RequestAddItem(good, EquipmentItem.CargoBayHardpointName.Value, count, status, false, ClientId);
+        ClientMain.Server.RequestAddItem(archetypeId, EquipmentItem.CargoBayHardpointName.Value, count, status, false, ClientId);
     }
 
     public static void ModifyItem(ushort id, in CacheString hardpoint, int count, float status, bool equipped)
@@ -588,17 +599,17 @@ public static class Player
         {
             EquipmentItem moved = item.Clone();
             EquipmentItem beforeMove = item.Clone();
-            int removed = s_equipment.RemoveEquipmentItem(item.Id, -1);
+            ItemRemoval removed = s_equipment.RemoveEquipmentItem(item.Id, -1);
             moved.SetHardpoint(hardpoint);
             moved.SetCount(count);
             moved.SetStatus(status);
             moved.SetEquipped(equipped);
-            int added = s_equipment.AddEquipmentItem(moved, GoodList.IsCombinable(moved.ArchetypeId));
+            bool combined = s_equipment.AddEquipmentItem(moved, GoodList.IsCombinable(moved.ArchetypeId));
             ShipObject? ship = ShipObject.GetPlayer();
             if (ship != null)
             {
                 ship.RemoveItem(removed, beforeMove.Hardpoint);
-                ship.AddItem(added, moved.ArchetypeId, hardpoint);
+                ship.AddItem(combined, moved.ArchetypeId, hardpoint);
             }
         }
         else
@@ -609,53 +620,46 @@ public static class Player
         }
     }
 
-    public static uint ClientId = 0;
-    public static uint ShipId = 0;
+    public static ClientId ClientId = ClientId.None;
+    public static ObjectId ShipId = ObjectId.None;
     public static string Name = "";
     public static uint GroupMissionOffer = 0;
-    public static uint GroupMissionLeader = 0;
+    public static ClientId GroupMissionLeader = ClientId.None;
     public static ScriptSequence? GroupMissionSequence;
     public const int MaxWaypoints = 99;
-    public const uint ObjectiveStateMask = 0x0F;
-    public const uint ObjectiveDone = 3;
-    public const uint ObjectiveHidden = 9;
-    public const uint ObjectiveStep = 10;
-    public const uint ObjectiveQueuedFlag = 0x10;
-    public const uint ObjectiveLoggedFlag = 0x20;
-    public const uint ObjectiveQueueResetFlag = 0x80;
     public static SortedDictionary<uint, MissionObjectives> MissionObjectivesById = [];
-    internal static Dictionary<uint, VisitFlags> s_visitedStates = [];
+    internal static Dictionary<uint, VisitState> s_visitedStates = [];
     internal static Vector s_position;
     internal static Matrix3 s_orientation;
-    internal static PlayerWaypoint[] s_waypoints = Arrays.New<PlayerWaypoint>(99);
+    internal static PlayerWaypoint[] s_waypoints = Arrays.New<PlayerWaypoint>(MaxWaypoints);
     internal static int s_waypointCount = 0;
-    internal static uint s_bestPathObject = 0;
+    internal static ObjectId s_bestPathObject = ObjectId.None;
     internal static List<CollisionGroupState> s_collisionGroups = new();
     internal static EquipmentItemList s_equipment = new();
     internal static int s_equipmentVersion = 0;
     internal static int s_collisionGroupsVersion = 0;
     internal static Costume s_commCostume = new();
-    internal static uint s_systemId = 0;
-    internal static uint s_baseId = 0;
-    internal static uint s_locationId = 0;
+    internal static SystemId s_systemId = SystemId.None;
+    internal static BaseId s_baseId = BaseId.None;
+    internal static RoomId s_locationId;
     internal static uint s_voiceId = 0;
     internal static int s_cash = 0;
     internal static int s_reputation = -1;
-    internal static uint s_shipArchetypeId = 0;
+    internal static ArchetypeId s_shipArchetypeId = ArchetypeId.None;
     internal static float s_hullStatus = 0.0f;
     internal static uint s_rankLevel = 0;
-    internal static List<uint> s_formationShips = [];
-    internal static uint s_objectiveBase = 0;
-    internal static uint s_objectiveSystem = 0;
+    internal static List<ObjectId> s_formationShips = [];
+    internal static BaseId s_objectiveBase = BaseId.None;
+    internal static SystemId s_objectiveSystem = SystemId.None;
     internal static bool s_objectiveSolarSearched = false;
     internal static Watcher<SpaceObject> s_objectiveSolar = new();
 
     internal static void FindObjectiveSolar()
     {
         s_objectiveSolarSearched = true;
-        for (ClientGameObject? @object = ObjectDatabase.First((int)ObjectKind.Solar); @object != null; @object = @object.Next)
+        for (ClientGameObject? @object = ObjectDatabase.First(ObjectKind.Solar); @object != null; @object = @object.Next)
         {
-            if (Solar.Cast(@object)!.Base == s_objectiveBase)
+            if (((ClientSolar)@object).CommonSolar().Base == s_objectiveBase)
             {
                 s_objectiveSolar.CopyFrom(@object);
                 return;
@@ -663,12 +667,12 @@ public static class Player
         }
     }
 
-    internal static SpaceObject? GetBaseSolar(uint @base)
+    internal static SpaceObject? GetBaseSolar(BaseId @base)
     {
         if (s_objectiveBase != @base)
         {
             s_objectiveBase = @base;
-            s_objectiveSystem = 0;
+            s_objectiveSystem = SystemId.None;
             s_objectiveSolar.CopyFrom((SpaceObject?)null);
             s_objectiveSolarSearched = false;
             Universe.Base? universeBase = Universe.GetBase(@base);
@@ -688,15 +692,15 @@ public static class Player
         return s_objectiveSolar.Get();
     }
 
-    internal static void VisitSystem(uint system)
+    internal static void VisitSystem(SystemId system)
     {
         Universe.StarSystem? starSystem = Universe.GetSystem(system);
         if (starSystem != null)
         {
-            VisitFlags visit = starSystem.GetVisit();
-            if ((visit & (VisitFlags.Seen | VisitFlags.Never)) == 0)
+            VisitState visit = starSystem.GetVisit();
+            if (!visit.HasFlag(VisitState.Seen) && !visit.HasFlag(VisitState.Never))
             {
-                SetVisitedState(system, visit | VisitFlags.Seen, true);
+                SetVisitedState(system.Value, visit | VisitState.Seen, true);
             }
         }
     }

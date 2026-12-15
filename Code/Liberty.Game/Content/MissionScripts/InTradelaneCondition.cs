@@ -5,7 +5,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class InTradelaneCondition : TriggerCondition
 {
-    public InTradelaneCondition(MissionBase? mission) : base(mission)
+    public InTradelaneCondition(MissionBase mission) : base(mission)
     {
         InLane = true;
     }
@@ -20,9 +20,9 @@ public class InTradelaneCondition : TriggerCondition
         Object = ini.GetValueString(1);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (ContentPlayer.Find(Mission.OwnerClient) == null || Mission.OwnerPlayer.Ship == null)
+        if (ContentPlayer.Find(Mission.OwnerClient) == null || Mission.RequiredOwnerPlayer.Ship == null)
         {
             return false;
         }
@@ -31,7 +31,7 @@ public class InTradelaneCondition : TriggerCondition
 
         if (string.Equals(PlayerShip.ScriptNickname, Object, StringComparison.OrdinalIgnoreCase))
         {
-            ship = Mission.OwnerPlayer.Ship;
+            ship = Mission.RequiredOwnerPlayer.Ship;
         }
         else
         {

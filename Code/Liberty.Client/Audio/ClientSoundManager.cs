@@ -1,30 +1,28 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using Liberty.Platform;
 
 namespace Liberty.Client.Audio;
 
 public sealed class ClientSoundManager
 {
-    internal static ClientSoundManager? Current { get; set; }
+    [AllowNull]
+    internal static ClientSoundManager Current
+    {
+        get => s_current ?? throw new InvalidOperationException("The client has no sound manager.");
+        set => s_current = value;
+    }
 
-    internal const uint Use2DHardware = 1;
-    internal const uint Use3DHardware = 2;
-    internal const uint UseEax = 4;
-    internal const uint UseRightHandedSystem = 16;
-    internal const uint CreateAll2DInSoftware = 32;
-    internal const uint Use3DSoftwareUserDefined = 64;
-    internal const uint Use3DSoftwareBasic = 128;
-    internal const uint Use3DSoftwareLight = 256;
-    internal const uint Use3DSoftwareFull = 512;
-    internal const uint UseNoHardware = 2048;
+    internal static bool IsAvailable => s_current != null;
 
-    private const uint SoftwareAlgorithms = Use3DSoftwareFull | Use3DSoftwareLight | Use3DSoftwareBasic | Use3DSoftwareUserDefined;
+    private static ClientSoundManager? s_current;
 
     private readonly global::Liberty.Audio.SoundManager _audio = new();
     private bool _running = false;
-    private uint _requestedOptions;
-    private readonly List<ISoundSource?> _activeSounds = new();
-    private readonly SortedDictionary<nuint, ISoundSource?> _soundsWithInstance = new();
+    private bool _rightHanded;
+    private readonly List<ISoundSource> _activeSounds = new();
+    private readonly SortedDictionary<nuint, ISoundSource> _soundsWithInstance = new();
     private global::Liberty.Audio.SoundSourceState[] _states = new global::Liberty.Audio.SoundSourceState[32];
     private readonly global::System.Collections.Generic.List<nuint> _started = new();
     private readonly global::System.Collections.Generic.List<nuint> _released = new();
@@ -64,7 +62,7 @@ public sealed class ClientSoundManager
         return contents;
     }
 
-    public void SetMasterReverb(uint environment, float volume, float decay, float damping)
+    public void SetMasterReverb(EaxEnvironment environment, float volume, float decay, float damping)
     {
         if (_running)
         {
@@ -72,7 +70,7 @@ public sealed class ClientSoundManager
         }
     }
 
-    public void GetMasterReverb(out uint environment, out float volume, out float decay, out float damping)
+    public void GetMasterReverb(out EaxEnvironment environment, out float volume, out float decay, out float damping)
     {
         (environment, volume, decay, damping) = _audio.MasterReverb;
     }
@@ -113,11 +111,10 @@ public sealed class ClientSoundManager
     {
         GetEarOrientation(out Vector front, out Vector top);
 
-        bool rightHanded = (_requestedOptions & UseRightHandedSystem) != 0;
-        float handedness = rightHanded ? -1.0f : 1.0f;
+        float handedness = _rightHanded ? -1.0f : 1.0f;
         Vector earFront = new(-front.X, -front.Y, -front.Z * handedness);
         Vector earTop = new(top.X, top.Y, top.Z * handedness);
-        Vector right = rightHanded ? Vector.Cross(earFront, earTop) : Vector.Cross(earTop, earFront);
+        Vector right = _rightHanded ? Vector.Cross(earFront, earTop) : Vector.Cross(earTop, earFront);
         right.Z *= handedness;
         orientation = default;
         orientation.SetI(right);
@@ -174,7 +171,7 @@ public sealed class ClientSoundManager
             {
                 return false;
             }
-            listed!.Release();
+            listed.Release();
             return true;
         });
     }
@@ -192,12 +189,12 @@ public sealed class ClientSoundManager
         }
         for (uint soundIndex = 0; soundIndex < count; soundIndex++)
         {
-            if (sounds[soundIndex] == null)
+            if (sounds[soundIndex] is not ISoundSource sound)
             {
                 return;
             }
-            _activeSounds.Add(sounds[soundIndex]);
-            sounds[soundIndex]!.AddRef();
+            _activeSounds.Add(sound);
+            sound.AddRef();
         }
     }
 
@@ -210,16 +207,16 @@ public sealed class ClientSoundManager
     {
         foreach (var sound in _activeSounds)
         {
-            sound!.Release();
+            sound.Release();
         }
         _activeSounds.Clear();
     }
 
     private void ReleaseInstanced()
     {
-        foreach (ISoundSource? sound in _soundsWithInstance.Values)
+        foreach (ISoundSource sound in _soundsWithInstance.Values)
         {
-            sound!.Release();
+            sound.Release();
         }
         _soundsWithInstance.Clear();
     }
@@ -240,20 +237,15 @@ public sealed class ClientSoundManager
         }
     }
 
-    public bool Startup(uint options)
+    public bool Startup()
     {
-        if (options == 0)
-        {
-            GameLog.Error("SoundManager: startup options must be non-zero.");
-            return false;
-        }
         if (_running)
         {
             return false;
         }
 
-        global::Liberty.Audio.SoundManagerOptions settings = ReadSoundOptions(options);
-        _requestedOptions = (uint)settings.RequestedOptions;
+        global::Liberty.Audio.SoundManagerOptions settings = ReadSoundOptions();
+        _rightHanded = settings.RightHanded;
         if (!_audio.Startup(settings))
         {
             GameLog.Warning("SoundManager: failed to start the audio engine.");
@@ -276,7 +268,9 @@ public sealed class ClientSoundManager
 
     public uint GetCurrentTimeMilliseconds()
     {
-        return (uint)Environment.TickCount64;
+        return global::Liberty.Platform.FrameClock.FixedFrameSeconds > 0
+            ? (uint)(global::Liberty.Client.Common.FrameTiming.GetTotalTime() * 1000.0)
+            : (uint)Environment.TickCount64;
     }
 
     private global::Liberty.Audio.SoundSourceState Snapshot(ISoundSource sound)
@@ -284,98 +278,30 @@ public sealed class ClientSoundManager
         global::Liberty.Audio.SoundSourceState state = default;
         state.Id = IdOf(sound);
         state.Archetype = sound.GetArchetype();
-        if (sound.IsOn())
+        state.IsOn = sound.IsOn();
+        if (state.IsOn)
         {
-            state.Flags |= global::Liberty.Audio.SourceFlags.IsOn;
             state.StartTime = sound.GetStartTime();
         }
-        if (sound.Is3D())
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.ThreeD;
-        }
-        if (sound.IsLooping())
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.Looping;
-        }
-
-        if (sound.GetApplyMode(out int mode))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasApplyMode;
-            state.ApplyMode = mode;
-        }
-
-        float attenuation = 0.0f;
-        if (sound.GetAttenuation(out float answered))
-        {
-            attenuation = answered;
-        }
-        state.Attenuation = attenuation;
-
-        if (sound.GetPosition(out Vector position))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasPosition;
-            state.Position = ToAudio(position);
-        }
-        state.MaxDistance = 500.0f;
-        if (sound.GetMaxDistance(out float maxDistance))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasMaxDistance;
-            state.MaxDistance = maxDistance;
-        }
-        state.MinDistance = 10.0f;
-        if (sound.GetMinDistance(out float minDistance))
-        {
-            state.MinDistance = minDistance;
-        }
-
-        if (sound.GetSoundMode(out mode))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasSoundMode;
-            state.SoundMode = mode;
-        }
+        state.Is3D = sound.Is3D();
+        state.IsLooping = sound.IsLooping();
+        state.Attenuation = sound.GetAttenuation(out float attenuation) ? attenuation : 0.0f;
+        state.Position = sound.GetPosition(out Vector position) ? ToAudio(position) : null;
+        state.MaxDistance = sound.GetMaxDistance(out float maxDistance) ? maxDistance : null;
+        state.MinDistance = sound.GetMinDistance(out float minDistance) ? minDistance : 10.0f;
+        state.HeadRelative = sound.GetHeadRelative(out bool headRelative) ? headRelative : null;
 
         if (sound.GetConeAngles(out uint insideAngle, out uint outsideAngle))
         {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasCone;
-            state.ConeInside = insideAngle;
-            state.ConeOutside = outsideAngle;
-            Vector orientation = new(0, 0, 0);
-            if (sound.GetConeOrientation(out Vector coneOrientation))
-            {
-                orientation = coneOrientation;
-            }
-            state.ConeOrientation = ToAudio(orientation);
-            float outsideAttenuation = 0.0f;
-            if (sound.GetConeOutsideAttenuation(out float coneAttenuation))
-            {
-                outsideAttenuation = coneAttenuation;
-            }
-            state.ConeOutsideAttenuation = outsideAttenuation;
+            Vector orientation = sound.GetConeOrientation(out Vector coneOrientation) ? coneOrientation : new(0, 0, 0);
+            float outsideAttenuation = sound.GetConeOutsideAttenuation(out float coneAttenuation) ? coneAttenuation : 0.0f;
+            state.Cone = new(insideAngle, outsideAngle, ToAudio(orientation), outsideAttenuation);
         }
 
-        if (sound.GetVelocity(out Vector velocity))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasVelocity;
-            state.Velocity = ToAudio(velocity);
-        }
-
-        if (sound.GetPan(out int pan))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasPan;
-            state.Pan = pan;
-        }
-
-        if (sound.GetFrequency(out float frequency))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasFrequency;
-            state.Frequency = frequency;
-        }
-
-        if (sound.GetReverbMix(out float reverbMix))
-        {
-            state.Flags |= global::Liberty.Audio.SourceFlags.HasReverbMix;
-            state.ReverbMix = reverbMix;
-        }
+        state.Velocity = sound.GetVelocity(out Vector velocity) ? ToAudio(velocity) : null;
+        state.Pan = sound.GetPan(out int pan) ? pan : null;
+        state.Frequency = sound.GetFrequency(out float frequency) ? frequency : null;
+        state.ReverbMix = sound.GetReverbMix(out float reverbMix) ? reverbMix : null;
         return state;
     }
 
@@ -395,8 +321,8 @@ public sealed class ClientSoundManager
         _listedSoundsById.Clear();
         for (int soundIndex = 0; soundIndex < count; soundIndex++)
         {
-            _states[soundIndex] = Snapshot(_activeSounds[soundIndex]!);
-            _listedSoundsById[_states[soundIndex].Id] = _activeSounds[soundIndex]!;
+            _states[soundIndex] = Snapshot(_activeSounds[soundIndex]);
+            _listedSoundsById[_states[soundIndex].Id] = _activeSounds[soundIndex];
         }
         _started.Clear();
         _released.Clear();
@@ -406,7 +332,7 @@ public sealed class ClientSoundManager
         {
             if (_soundsWithInstance.Remove(id, out ISoundSource? sound))
             {
-                sound!.Release();
+                sound.Release();
             }
         }
         foreach (nuint id in _started)
@@ -420,92 +346,51 @@ public sealed class ClientSoundManager
         }
     }
 
-    private static global::Liberty.Audio.SoundManagerOptions ReadSoundOptions(uint options)
+    private static global::Liberty.Audio.SoundManagerOptions ReadSoundOptions()
     {
         global::Liberty.Files.Profile.ProfileFile? profile = global::Liberty.Files.Profile.ProfileFile.Dacom;
         global::Liberty.Files.Profile.ProfileSection? audioProperties = profile?.Section("AudioProperties");
         global::Liberty.Files.Profile.ProfileSection? soundManager = profile?.Section("SoundManager");
 
-        uint requested = options;
-        if ((requested & UseNoHardware) != 0)
-        {
-            requested &= ~(Use2DHardware | Use3DHardware);
-        }
+        bool useEax = ReadSwitch(audioProperties, "useEAX", false);
 
-        ReadOptionBit(audioProperties, "useEAX", UseEax, ref requested);
-
-        uint reverbEnvironment = GetUnsigned(audioProperties, "reverbBaseEnvironment", 0);
+        EaxEnvironment reverbEnvironment = (EaxEnvironment)GetUnsigned(audioProperties, "reverbBaseEnvironment", (uint)EaxEnvironment.Generic);
         float reverbVolume = GetFloat(audioProperties, "reverbMasterVolume", 0.0f);
         float reverbDecay = GetFloat(audioProperties, "reverbDecayTime", 0.1f);
         float reverbDamping = GetFloat(audioProperties, "reverbDamping", 1.0f);
 
-        string defaultAlgorithm;
-        switch (requested & SoftwareAlgorithms)
+        string algorithm = soundManager?.GetValue("3D_SW_Algorithm") ?? "LIGHT";
+        global::Liberty.Audio.SoftwareAlgorithm? softwareAlgorithm = algorithm.ToUpperInvariant() switch
         {
-            case Use3DSoftwareFull:
-                defaultAlgorithm = "FULL";
-                break;
-            case Use3DSoftwareLight:
-                defaultAlgorithm = "LIGHT";
-                break;
-            case Use3DSoftwareBasic:
-                defaultAlgorithm = "BASIC";
-                break;
-            default:
-                defaultAlgorithm = "USER";
-                break;
-        }
+            "FULL" => global::Liberty.Audio.SoftwareAlgorithm.Full,
+            "LIGHT" => global::Liberty.Audio.SoftwareAlgorithm.Light,
+            "BASIC" => global::Liberty.Audio.SoftwareAlgorithm.Basic,
+            "USER" => global::Liberty.Audio.SoftwareAlgorithm.User,
+            "NONE" => global::Liberty.Audio.SoftwareAlgorithm.None,
+            _ => null,
+        };
 
-        string algorithm = soundManager?.GetValue("3D_SW_Algorithm") ?? defaultAlgorithm;
-        requested &= ~SoftwareAlgorithms;
-        global::Liberty.Audio.SoftwareAlgorithm softwareAlgorithm = global::Liberty.Audio.SoftwareAlgorithm.User;
-        if (string.Equals(algorithm, "FULL", StringComparison.OrdinalIgnoreCase))
-        {
-            requested |= Use3DSoftwareFull;
-            softwareAlgorithm = global::Liberty.Audio.SoftwareAlgorithm.Full;
-        }
-        else if (string.Equals(algorithm, "LIGHT", StringComparison.OrdinalIgnoreCase))
-        {
-            requested |= Use3DSoftwareLight;
-            softwareAlgorithm = global::Liberty.Audio.SoftwareAlgorithm.Light;
-        }
-        else if (string.Equals(algorithm, "BASIC", StringComparison.OrdinalIgnoreCase))
-        {
-            requested |= Use3DSoftwareBasic;
-            softwareAlgorithm = global::Liberty.Audio.SoftwareAlgorithm.Basic;
-        }
-        else if (string.Equals(algorithm, "USER", StringComparison.OrdinalIgnoreCase))
-        {
-            requested |= Use3DSoftwareUserDefined;
-        }
-        else if (string.Equals(algorithm, "NONE", StringComparison.OrdinalIgnoreCase))
-        {
-            softwareAlgorithm = global::Liberty.Audio.SoftwareAlgorithm.None;
-        }
-
-        uint value = GetUnsigned(soundManager, "useNoHW", requested & UseNoHardware);
-        if (value != 0)
-        {
-            requested &= ~(Use2DHardware | Use3DHardware);
-        }
-
-        ReadOptionBit(soundManager, "rightHandedCoordinates", UseRightHandedSystem, ref requested);
-        ReadOptionBit(soundManager, "createAll2DInSoftware", CreateAll2DInSoftware, ref requested);
+        bool useHardware = !ReadSwitch(soundManager, "useNoHW", false);
+        bool rightHanded = ReadSwitch(soundManager, "rightHandedCoordinates", true);
+        bool createAll2DInSoftware = ReadSwitch(soundManager, "createAll2DInSoftware", false);
 
         uint maxChannels = GetUnsigned(soundManager, "maxSoundChannels", 0);
 
-        ReadOptionBit(soundManager, "use2DHW", Use2DHardware, ref requested);
-        ReadOptionBit(soundManager, "use3DHW", Use3DHardware, ref requested);
+        bool use2DHardware = ReadSwitch(soundManager, "use2DHW", useHardware);
+        bool use3DHardware = ReadSwitch(soundManager, "use3DHW", useHardware);
 
         bool neverSetStartPosition = GetUnsigned(soundManager, "NEVER_SET_START_POS", 0) != 0;
         bool extraDebugInfo = GetUnsigned(soundManager, "DISPLAY_EXTRA_DEBUG_INFO", 0) != 0;
 
-        value = GetUnsigned(soundManager, "max3DPan", 100);
-        float maxPan = (float)(100 * value);
+        float maxPan = (float)(100 * GetUnsigned(soundManager, "max3DPan", 100));
 
         return new global::Liberty.Audio.SoundManagerOptions
         {
-            RequestedOptions = (global::Liberty.Audio.DeviceOptions)requested,
+            Use2DHardware = use2DHardware,
+            Use3DHardware = use3DHardware,
+            UseEax = useEax,
+            RightHanded = rightHanded,
+            CreateAll2DInSoftware = createAll2DInSoftware,
             Algorithm = softwareAlgorithm,
             MaxChannels = maxChannels,
             NeverSetStartPosition = neverSetStartPosition,
@@ -518,17 +403,9 @@ public sealed class ClientSoundManager
         };
     }
 
-    private static void ReadOptionBit(global::Liberty.Files.Profile.ProfileSection? section, string key, uint bit, ref uint options)
+    private static bool ReadSwitch(global::Liberty.Files.Profile.ProfileSection? section, string key, bool defaultValue)
     {
-        uint value = GetUnsigned(section, key, options & bit);
-        if (value != 0)
-        {
-            options |= bit;
-        }
-        else
-        {
-            options &= ~bit;
-        }
+        return GetUnsigned(section, key, defaultValue ? 1u : 0u) != 0;
     }
 
     private static uint GetUnsigned(global::Liberty.Files.Profile.ProfileSection? section, string key, uint defaultValue)

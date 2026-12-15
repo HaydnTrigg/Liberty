@@ -2,21 +2,21 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class CargoScannedCondition : TriggerCondition
 {
-    public CargoScannedCondition(MissionBase? mission) : base(mission)
+    public CargoScannedCondition(MissionBase mission) : base(mission)
     {
         Scanner = "";
         Scanned = "";
-        ScannerId = 0;
-        ScannedId = 0;
+        ScannerId = ObjectId.None;
+        ScannedId = ObjectId.None;
     }
 
     public string Scanner { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public string Scanned { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ScannerId;
+    public ObjectId ScannerId;
 
-    public uint ScannedId;
+    public ObjectId ScannedId;
 
     public override void Read(IniFileReader ini)
     {
@@ -39,41 +39,39 @@ public class CargoScannedCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not ScanCargoMessage ids)
         {
             return false;
         }
 
         bool missing = false;
 
-        if (Scanner != "none" && NicknameId.IsNull(ScannerId))
+        if (Scanner != "none" && !ScannerId.IsValid)
         {
             ScannerId = Mission.FindShipId(Scanner);
-            if (NicknameId.IsNull(ScannerId))
+            if (!ScannerId.IsValid)
             {
                 missing = true;
             }
         }
 
-        if (Scanned != "none" && NicknameId.IsNull(ScannedId))
+        if (Scanned != "none" && !ScannedId.IsValid)
         {
             ScannedId = Mission.FindShipId(Scanned);
-            if (NicknameId.IsNull(ScannedId))
+            if (!ScannedId.IsValid)
             {
                 return false;
             }
         }
 
-        if (missing || NicknameId.IsNull(ScannerId))
+        if (missing || !ScannerId.IsValid)
         {
             return false;
         }
 
-        ScanCargoMessage ids = (ScanCargoMessage)data;
-
-        if (!NicknameId.IsNull(ScannedId))
+        if (ScannedId.IsValid)
         {
             return ScannerId == ids.Scanner && ScannedId == ids.Target;
         }

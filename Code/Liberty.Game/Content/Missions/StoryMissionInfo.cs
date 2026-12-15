@@ -2,9 +2,9 @@ namespace Liberty.Game.Content.Missions;
 
 public class StoryMissionInfo
 {
-    public int StoryState;
+    public StoryState StoryState;
 
-    public int SaveTextId;
+    public StringId SaveTextId;
 
-    public string? ScriptFile;
+    public required string ScriptFile;
 }

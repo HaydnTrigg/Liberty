@@ -36,9 +36,9 @@ public class StaticControl : WindowControl
         ZClear = false;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = (IniFileReader?)argument;
+        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -60,12 +60,12 @@ public class StaticControl : WindowControl
                     if (Object.Instance != -1)
                     {
                         EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-                        EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                        EngineHost.Engine.UpdateInstance(Object.Instance, 0);
                     }
                 }
                 else if (ini.IsValue("hardpoint"))
                 {
-                    Hardpoint = ini.GetValueString()!;
+                    Hardpoint = ini.GetValueString();
                     HardpointTransform = Transform.Identity;
                     if (parent != null)
                     {
@@ -132,7 +132,7 @@ public class StaticControl : WindowControl
         if (Object.Instance != -1)
         {
             EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
 
         if (hardpoint != null)
@@ -190,8 +190,7 @@ public class StaticControl : WindowControl
                 color = new Rgba(255, 255, 255, 255);
             }
 
-            EngineHost.Engine.GetInstanceBoundingSphere(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None,
-                out float radius, out _);
+            EngineHost.Engine.GetInstanceBoundingSphere(Object.Instance, out float radius, out _);
             float scale = 1.0f;
             if (ForceRadius != 0.0f)
             {
@@ -203,7 +202,7 @@ public class StaticControl : WindowControl
             Vector position = default;
             if (RenderToWindow)
             {
-                OpenGl.GetIntegerv(OpenGl.Viewport, viewport);
+                OpenGl.GetViewport(viewport);
                 position = Object.GetPosition();
 
                 Vector screen = default;
@@ -233,7 +232,7 @@ public class StaticControl : WindowControl
                 }
 
                 Object.SetPosition(s_renderToWindowPosition);
-                EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.UpdateInstance(Object.Instance, 0);
                 Camera.SetPane(pane);
                 Camera.SetClip(WindowManager.Camera.NearClip, WindowManager.Camera.FarClip);
                 Camera.SetFovY(RenderToWindowFovY);
@@ -247,37 +246,36 @@ public class StaticControl : WindowControl
                 Object.SetColor(color);
                 if (!ZEnable)
                 {
-                    OpenGl.Disable(OpenGl.DepthTest);
-                    Object.Draw(view, false, scale, 0);
+                    OpenGl.Disable(GlCapability.DepthTest);
+                    Object.Draw(view, false, scale);
                 }
                 else if (ZClear)
                 {
-                    OpenGl.Enable(OpenGl.DepthTest);
-                    RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
-                        global::Liberty.Graphics.D3D8Values.CompareAlways);
-                    RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+                    OpenGl.Enable(GlCapability.DepthTest);
+                    RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+                    RenderHost.Pipeline.SetZWriteEnable(true);
                     Transform modifier = Transform.Identity;
                     modifier.Orientation.Scale(scale);
-                    RenderHost.Renderer.RenderInstance(view!, Object.Instance, 1.0f,
-                        global::Liberty.Rendering.Meshes.RenderFlags.LocalScale, modifier, null);
+                    RenderHost.Renderer.RenderInstance(view, Object.Instance, 1.0f,
+                        new global::Liberty.Rendering.Meshes.RenderOptions { LocalScale = true }, modifier, null);
                 }
                 else
                 {
-                    OpenGl.Enable(OpenGl.DepthTest);
-                    Object.Draw(view, true, scale, 0);
+                    OpenGl.Enable(GlCapability.DepthTest);
+                    Object.Draw(view, true, scale);
                 }
             }
-            OpenGl.Disable(OpenGl.DepthTest);
+            OpenGl.Disable(GlCapability.DepthTest);
 
             if (!NoWireRender)
             {
                 if (ZEnable)
                 {
-                    Wireframe.Draw(view, Object.Instance, true, wire, false, scale, 0);
+                    Wireframe.Draw(view, Object.Instance, true, wire, false, scale);
                 }
                 else
                 {
-                    Wireframe.DrawHiddenLine(view, Object.Instance, true, wire, scale, 0);
+                    Wireframe.DrawHiddenLine(view, Object.Instance, true, wire, scale);
                 }
             }
 
@@ -287,7 +285,7 @@ public class StaticControl : WindowControl
                 OpenGl.SetViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
                 Object.SetPosition(position);
             }
-            OpenGl.Disable(OpenGl.DepthTest);
+            OpenGl.Disable(GlCapability.DepthTest);
         }
     }
 
@@ -298,18 +296,18 @@ public class StaticControl : WindowControl
         if (Object.Instance != -1)
         {
             EngineHost.Engine.SetOrientation(Object.Instance, modelOrientation);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Key != KeyMap.KeyButton0)
+        if (mouseEvent.Key != KeyMap.KeyButton0)
         {
             return false;
         }
 
-        NotifyParent((uint)(mouseEvent.Type == WindowEvent.DoubleClicked ? ControlNotification.StaticDoubleClicked : ControlNotification.StaticClicked), 0);
+        NotifyParent(mouseEvent.Type == WindowEventType.DoubleClicked ? ControlNotification.StaticDoubleClicked : ControlNotification.StaticClicked, 0);
         return true;
     }
 
@@ -330,7 +328,7 @@ public class StaticControl : WindowControl
             Transform instanceTransform = Transform.Identity;
             instanceTransform.Translation = Offset + Transform.Translation;
             EngineHost.Engine.SetTransform(Object.Instance, instanceTransform);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
     }
 
@@ -348,7 +346,7 @@ public class StaticControl : WindowControl
         {
             Vector modelPosition = Transform.Translation + Offset;
             EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -359,7 +357,8 @@ public class StaticControl : WindowControl
     public override void ShowToolTip()
     {
         using ToolTipInfo tip = new();
-        tip.TextId = (uint)(tip.Id = ToolTip);
+        tip.TextId = ToolTip;
+        tip.Id = (int)ToolTip;
         if (Object.Instance != -1)
         {
             tip.Position = EngineHost.Engine.GetTransform(Object.Instance).Translation;

@@ -19,7 +19,7 @@ public class BeamSegment
 
     public float Thickness;
 
-    public static void Draw(BeamSegment? beam)
+    public static void Draw(BeamSegment beam)
     {
         if (beam.Bulb)
         {
@@ -49,9 +49,9 @@ public class BeamSegment
         }
         else
         {
-            OpenGl.Disable(OpenGl.Texture2D);
-            OpenGl.Disable(OpenGl.Blend);
-            OpenGl.Begin(OpenGl.LineStrip);
+            OpenGl.Disable(GlCapability.Texture2D);
+            OpenGl.Disable(GlCapability.Blend);
+            OpenGl.Begin(PrimitiveMode.LineStrip);
             OpenGl.Vertex3fv(beam.Start);
             for (int piece = 1; piece < count; piece++)
             {
@@ -62,7 +62,7 @@ public class BeamSegment
         }
     }
 
-    internal static void DrawBulb(BeamSegment? beam)
+    internal static void DrawBulb(BeamSegment beam)
     {
         Vector startOffset = beam.Start - beam.Center;
         Vector endOffset = beam.End - beam.Center;
@@ -102,10 +102,10 @@ public class BeamSegment
         }
         else
         {
-            OpenGl.Disable(OpenGl.Texture2D);
-            OpenGl.Disable(OpenGl.Blend);
+            OpenGl.Disable(GlCapability.Texture2D);
+            OpenGl.Disable(GlCapability.Blend);
             OpenGl.Color3f(beam.Color.X, beam.Color.Y, beam.Color.Z);
-            OpenGl.Begin(OpenGl.LineStrip);
+            OpenGl.Begin(PrimitiveMode.LineStrip);
             OpenGl.Vertex3fv(beam.Start);
             for (int piece = 1; piece < count; piece++)
             {
@@ -132,9 +132,9 @@ public class BeamSegment
     internal static uint BeginTexturedPieces(uint texture)
     {
         global::Liberty.Graphics.Textures.TextureFrame frame;
-        RenderHost.Textures!.GetFrame(texture, 0, out frame);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.One, OpenGl.One);
+        RenderHost.Textures.GetFrame(texture, 0, out frame);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
         return frame.Texture;
     }
 
@@ -147,7 +147,7 @@ public class BeamSegment
         Vector across = side * acrossScale;
 
         OpenGl.BindTexture(texture);
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.TexCoord2f(0.0f, 0.0f);
         OpenGl.Vertex3fv(middle + along);
         OpenGl.TexCoord2f(1.0f, 0.0f);

@@ -7,10 +7,10 @@ public class ServerSetCameraPacket : Packet
 
     public ServerSetCameraPacket()
     {
-        SetType(ServerPacketType.SetCamera);
+        SetType(PacketType.SetCamera);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteVector(Position) ||
@@ -21,7 +21,7 @@ public class ServerSetCameraPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadVector(ref Position) ||

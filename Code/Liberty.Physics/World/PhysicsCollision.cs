@@ -4,8 +4,8 @@ namespace Liberty.Physics.World;
 
 public struct PhysicsCollision
 {
-	public object? FirstUser;
-	public object? SecondUser;
+	public IPhysicsObjectUser? FirstUser;
+	public IPhysicsObjectUser? SecondUser;
 	public uint FirstPart;
 	public uint SecondPart;
 	public Vector Position;

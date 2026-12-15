@@ -8,7 +8,7 @@ public abstract class ImageBase
 
     public void Delete() => Destruct();
 
-    public abstract bool Load(string? file);
+    public abstract bool Load(string file);
 
     public abstract void Draw();
 }

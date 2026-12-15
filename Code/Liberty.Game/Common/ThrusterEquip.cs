@@ -1,10 +1,12 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class ThrusterEquip : AttachedEquip, ISwitchableController
 {
-    public Archetype.Thruster? ThrusterArchetype()
+    public Archetype.Thruster ThrusterArchetype()
     {
-        return (Archetype.Thruster?)archetype;
+        return (Archetype.Thruster)archetype;
     }
 
     public bool PushedLastStep;
@@ -13,7 +15,7 @@ public class ThrusterEquip : AttachedEquip, ISwitchableController
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    public ThrusterEquip(EquippedObject? owner, ushort id, Archetype.Thruster? archetype, bool temporary) : base(EquipType.Thruster, owner, id, archetype, temporary)
+    public ThrusterEquip(EquippedObject owner, ushort id, Archetype.Thruster archetype, bool temporary) : base(EquipType.Thruster, owner, id, archetype, temporary)
     {
         PushedLastStep = false;
         EnableController();
@@ -67,12 +69,12 @@ public class ThrusterEquip : AttachedEquip, ISwitchableController
 
     public float GetThrust()
     {
-        return ThrusterArchetype()!.MaxForce;
+        return ThrusterArchetype().MaxForce;
     }
 
     public float GetPowerDraw()
     {
-        return ThrusterArchetype()!.PowerUsage;
+        return ThrusterArchetype().PowerUsage;
     }
 
     public bool CouldThrust()
@@ -87,18 +89,18 @@ public class ThrusterEquip : AttachedEquip, ISwitchableController
         {
             return;
         }
-        Ship? ship = Ship.Cast(Owner);
+        Ship ship = (Ship)Owner;
         float power = GetPowerDraw() * delta;
-        float available = ship!.GetThrustPower();
+        float available = ship.GetThrustPower();
         if (power <= available)
         {
             ship.SetThrustPower(available - power);
-            ((PhysicsSystem.IController)this).Push(-Owner!.GetOrientation().GetK(), GetThrust() * delta);
+            ((PhysicsSystem.IController)this).Push(-Owner.GetOrientation().GetK(), GetThrust() * delta);
             PushedLastStep = true;
         }
         else
         {
-            Notify(INotify.Event.NotEnoughPower, null);
+            Notify(new NotEnoughPowerNotification());
         }
     }
 }

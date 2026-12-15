@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.MetaBehaviors;
 using Liberty.Game.Content.Personalities;
 using Liberty.Game.Content.RandomMissions;
@@ -23,6 +25,8 @@ public class NpcShipInfo : NpcDirectivesInfo
 
     public MetaBehaviorInfo? Behavior;
 
+    public MetaBehaviorInfo RequiredBehavior => Behavior ?? throw new InvalidOperationException("The ship has no behavior.");
+
     public IdString Pilot = new();
 
     public float DespawnTime;
@@ -31,13 +35,13 @@ public class NpcShipInfo : NpcDirectivesInfo
 
     public int DockIndex;
 
-    public uint SpawnObject;
+    public ObjectId SpawnObject;
 
     public List<uint> Labels = new();
 
     public ShipAi.Personality Personality = new();
 
-    public int CreationType;
+    public NpcCreationType CreationType;
 
     public int Level;
 
@@ -96,8 +100,8 @@ public class NpcShipInfo : NpcDirectivesInfo
         DespawnTime = ContentTime.NotSet;
         DespawnTimer = NpcDespawnTime.InWing;
         DockIndex = -1;
-        SpawnObject = 0;
-        CreationType = 2;
+        SpawnObject = ObjectId.None;
+        CreationType = NpcCreationType.Population;
         Level = 0;
 
         Orientation = Matrix3.Identity;
@@ -143,7 +147,7 @@ public class NpcShipInfo : NpcDirectivesInfo
         return record != null;
     }
 
-    public static void PickLooks(uint faction, int gender, NpcShipInfo info)
+    public static void PickLooks(ReputationGroupId faction, Gender gender, NpcShipInfo info)
     {
         FactionProperties? properties = FactionProperties.Find(faction);
         if (properties == null)
@@ -151,6 +155,6 @@ public class NpcShipInfo : NpcDirectivesInfo
             return;
         }
         properties.PickCostume(gender, ref info.Costume);
-        properties.PickVoice(gender != 1 ? VoiceFlags.Female : VoiceFlags.Male, ref info.Voice);
+        properties.PickVoice(gender != Gender.Male ? VoiceFlags.Female : VoiceFlags.Male, ref info.Voice);
     }
 }

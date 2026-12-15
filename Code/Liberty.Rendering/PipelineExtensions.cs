@@ -1,7 +1,9 @@
 using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Thorn;
+using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering;
 
@@ -34,7 +36,7 @@ public static class PipelineExtensions
     {
         Light values = new()
         {
-            Type = (LightType)light.Type,
+            Type = light.Type,
             Diffuse = new(light.Diffuse.R, light.Diffuse.G, light.Diffuse.B, light.Diffuse.A),
             Specular = new(light.Specular.R, light.Specular.G, light.Specular.B, light.Specular.A),
             Ambient = new(light.Ambient.R, light.Ambient.G, light.Ambient.B, light.Ambient.A),
@@ -78,7 +80,7 @@ public static class PipelineExtensions
         return memory;
     }
 
-    public static GraphicsResult DrawIndexedVertices(this RenderPipeline pipeline, uint type, uint buffer, uint baseVertex, uint vertexCount,
+    public static GraphicsResult DrawIndexedVertices(this RenderPipeline pipeline, PrimitiveType type, uint buffer, uint baseVertex, uint vertexCount,
         ReadOnlySpan<ushort> indices) =>
         pipeline.DrawIndexedVertexBuffer(type, buffer, baseVertex, vertexCount, indices, (uint)indices.Length);
 

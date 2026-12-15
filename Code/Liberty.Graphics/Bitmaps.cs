@@ -1,11 +1,16 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using Liberty.Graphics.Textures;
 
 namespace Liberty.Graphics;
 
 public static class Bitmaps
 {
+    private const int FileHeaderSize = 14;
+
+    private const int InfoHeaderSize = 40;
+
     public static bool Write(string path, ReadOnlySpan<byte> pixels, int width, int height, int pitch)
     {
         string extension = Path.GetExtension(path);
@@ -18,7 +23,7 @@ public static class Bitmaps
 
         int bytesPerPixel = isBitmap ? 3 : 4;
         int rowBytes = isBitmap ? (width * 3 + 3) & ~3 : width * 4;
-        int headerSize = isBitmap ? 54 : 18;
+        int headerSize = isBitmap ? FileHeaderSize + InfoHeaderSize : Targa.HeaderSize;
         byte[] file = new byte[headerSize + rowBytes * height];
         Span<byte> header = file.AsSpan(0, headerSize);
         if (isBitmap)
@@ -27,7 +32,7 @@ public static class Bitmaps
             header[1] = (byte)'M';
             BinaryPrimitives.WriteInt32LittleEndian(header[2..], file.Length);
             BinaryPrimitives.WriteInt32LittleEndian(header[10..], headerSize);
-            BinaryPrimitives.WriteInt32LittleEndian(header[14..], 40);
+            BinaryPrimitives.WriteInt32LittleEndian(header[14..], InfoHeaderSize);
             BinaryPrimitives.WriteInt32LittleEndian(header[18..], width);
             BinaryPrimitives.WriteInt32LittleEndian(header[22..], height);
             BinaryPrimitives.WriteInt16LittleEndian(header[26..], 1);
@@ -36,7 +41,7 @@ public static class Bitmaps
         }
         else
         {
-            header[2] = 2;
+            header[2] = Targa.TrueColorType;
             BinaryPrimitives.WriteInt16LittleEndian(header[12..], (short)width);
             BinaryPrimitives.WriteInt16LittleEndian(header[14..], (short)height);
             header[16] = 32;

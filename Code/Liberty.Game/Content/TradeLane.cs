@@ -12,7 +12,7 @@ public class TradeLane
         AttackTime = 0.0f;
     }
 
-    public int FindRing(uint ring)
+    public int FindRing(ObjectId ring)
     {
         int index = Rings.FindIndex(entry => entry.Ring == ring);
         return index < 0 ? Rings.Count : index;
@@ -22,8 +22,8 @@ public class TradeLane
     public Vector Start;
     public Vector End;
     public Transform Orientation = Transform.Identity;
-    public List<uint> ForwardShips = new();
-    public List<uint> BackwardShips = new();
+    public List<ObjectId> ForwardShips = new();
+    public List<ObjectId> BackwardShips = new();
     public float ForwardTime;
     public float BackwardTime;
     public float AttackChance;

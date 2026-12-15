@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Engine.Scene;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials;
@@ -24,21 +25,19 @@ public sealed class EyeMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode", AddressClamp),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode", AddressClamp),
+        AddressUOption("Dt_flags", "Texture U Address Mode", TextureAddress.Clamp),
+        AddressVOption("Dt_flags", "Texture V Address Mode", TextureAddress.Clamp),
     ];
 
     public override string TypeName => Type;
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -49,7 +48,7 @@ public sealed class EyeMaterial : MaterialBase
         SetStageStates(0, MaterialStates.StageModulate);
         SetStageStates(1, MaterialStates.StageDisable);
         SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        if (context?.ComponentContext is UVBoneContext boneContext && boneContext.UVBone != null && GetUVOffset(boneContext, out float uOffset, out float vOffset))
+        if (context?.ComponentContext is UVBoneContext boneContext && boneContext.UVBone != null && GetUVOffset(boneContext, boneContext.UVBone, out float uOffset, out float vOffset))
         {
             Span<float> offset = new float[16];
             offset.Clear();
@@ -59,7 +58,7 @@ public sealed class EyeMaterial : MaterialBase
             offset[15] = 1.0f;
             offset[2] = uOffset;
             offset[6] = vOffset;
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
             Pipeline.SetTextureTransform(0, offset);
         }
         return true;
@@ -69,7 +68,7 @@ public sealed class EyeMaterial : MaterialBase
     {
         if (context != null)
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
             SetColorVertex(context, false);
         }
         return true;
@@ -90,14 +89,13 @@ public sealed class EyeMaterial : MaterialBase
         _ => default,
     };
 
-    private static bool GetUVOffset(UVBoneContext boneContext, out float uOffset, out float vOffset)
+    private static bool GetUVOffset(UVBoneContext boneContext, UVBone bone, out float uOffset, out float vOffset)
     {
         Vector look = boneContext.BoneTransform.Orientation.GetK();
-        nint parent = boneContext.Engine?.GetParent(boneContext.BoneInstance) ?? -1;
-        if (parent != -1)
+        if (boneContext.Engine is IEngineServices engine && engine.GetParent(boneContext.BoneInstance) is var parent && parent != -1)
         {
-            look = Matrix3.TransposeMultiply(boneContext.Engine!.GetTransform(parent).Orientation, look);
+            look = Matrix3.TransposeMultiply(engine.GetTransform(parent).Orientation, look);
         }
-        return boneContext.UVBone!.GetUVOffset(look, out uOffset, out vOffset);
+        return bone.GetUVOffset(look, out uOffset, out vOffset);
     }
 }

@@ -7,7 +7,7 @@ public struct DepthStencilDescription
 {
     public int DepthEnable;
     public uint DepthWriteMask;
-    public uint DepthFunction;
+    public CompareFunction DepthFunction;
     public int StencilEnable;
     public byte StencilReadMask;
     public byte StencilWriteMask;

@@ -4,91 +4,47 @@ namespace Liberty.Game.Common.Ai;
 
 public static class BehaviorTypes
 {
-    public static int GetBehaviorId(string? name)
+    public static BehaviorType GetBehaviorId(string? name)
     {
         for (int behaviorId = 0; behaviorId < s_factories.Length; behaviorId++)
         {
             if (string.Equals(s_factories[behaviorId].Name, name, StringComparison.OrdinalIgnoreCase))
             {
-                return behaviorId;
+                return (BehaviorType)behaviorId;
             }
         }
-        return -1;
+        return BehaviorType.None;
     }
-
-    public const int None = -1;
-
-    public const int Null = 0;
-
-    public const int Buzz = 1;
-
-    public const int Goto = 2;
-
-    public const int Trail = 3;
-
-    public const int Flee = 4;
-
-    public const int Evade = 5;
-
-    public const int Idle = 6;
-
-    public const int Dock = 7;
-
-    public const int Launch = 8;
-
-    public const int InstantTradeLane = 9;
-
-    public const int Formation = 10;
-
-    public const int LargeShip = 11;
-
-    public const int Cruise = 12;
-
-    public const int Strafe = 13;
-
-    public const int Guide = 14;
-
-    public const int Face = 15;
-
-    public const int Loot = 16;
-
-    public const int Follow = 17;
-
-    public const int DrasticEvade = 18;
-
-    public const int FreeFlight = 19;
-
-    public const int Delay = 20;
 
     public const int Count = 21;
 
-    internal static readonly (string Name, Func<Behavior> Make)[] s_factories =
+    internal static readonly (string Name, Func<SpaceObject, BehaviorManager, PilotState, Behavior> Make)[] s_factories =
     [
-        ("NULL", () => new NullBehavior()),
-        ("Buzz", () => new BuzzBehavior()),
-        ("Goto", () => new GotoBehavior()),
-        ("Trail", () => new TrailBehavior()),
-        ("Flee", () => new FleeBehavior()),
-        ("Evade", () => new EvadeBehavior()),
-        ("Idle", () => new IdleBehavior()),
-        ("Dock", () => new DockBehavior()),
-        ("Launch", () => new LaunchBehavior()),
-        ("InstantTradeLane", () => new InstantTradeLaneBehavior()),
-        ("Formation", () => new FormationBehavior()),
-        ("Large Ship (move)", () => new LargeShipBehavior()),
-        ("Cruise", () => new CruiseBehavior()),
-        ("Strafe", () => new StrafeBehavior()),
-        ("Guide", () => new GuideBehavior()),
-        ("Face", () => new FaceBehavior()),
-        ("Loot", () => new LootBehavior()),
-        ("Follow", () => new FollowBehavior()),
-        ("DrasticEvade", () => new DrasticEvadeBehavior()),
-        ("FreeFlight", () => new FreeFlightBehavior()),
-        ("Delay", () => new DelayBehavior()),
+        ("NULL", (owner, manager, pilot) => new NullBehavior(owner, manager, pilot)),
+        ("Buzz", (owner, manager, pilot) => new BuzzBehavior(owner, manager, pilot)),
+        ("Goto", (owner, manager, pilot) => new GotoBehavior(owner, manager, pilot)),
+        ("Trail", (owner, manager, pilot) => new TrailBehavior(owner, manager, pilot)),
+        ("Flee", (owner, manager, pilot) => new FleeBehavior(owner, manager, pilot)),
+        ("Evade", (owner, manager, pilot) => new EvadeBehavior(owner, manager, pilot)),
+        ("Idle", (owner, manager, pilot) => new IdleBehavior(owner, manager, pilot)),
+        ("Dock", (owner, manager, pilot) => new DockBehavior(owner, manager, pilot)),
+        ("Launch", (owner, manager, pilot) => new LaunchBehavior(owner, manager, pilot)),
+        ("InstantTradeLane", (owner, manager, pilot) => new InstantTradeLaneBehavior(owner, manager, pilot)),
+        ("Formation", (owner, manager, pilot) => new FormationBehavior(owner, manager, pilot)),
+        ("Large Ship (move)", (owner, manager, pilot) => new LargeShipBehavior(owner, manager, pilot)),
+        ("Cruise", (owner, manager, pilot) => new CruiseBehavior(owner, manager, pilot)),
+        ("Strafe", (owner, manager, pilot) => new StrafeBehavior(owner, manager, pilot)),
+        ("Guide", (owner, manager, pilot) => new GuideBehavior(owner, manager, pilot)),
+        ("Face", (owner, manager, pilot) => new FaceBehavior(owner, manager, pilot)),
+        ("Loot", (owner, manager, pilot) => new LootBehavior(owner, manager, pilot)),
+        ("Follow", (owner, manager, pilot) => new FollowBehavior(owner, manager, pilot)),
+        ("DrasticEvade", (owner, manager, pilot) => new DrasticEvadeBehavior(owner, manager, pilot)),
+        ("FreeFlight", (owner, manager, pilot) => new FreeFlightBehavior(owner, manager, pilot)),
+        ("Delay", (owner, manager, pilot) => new DelayBehavior(owner, manager, pilot)),
     ];
 
-    public static Behavior CreateBehavior(int behaviorId)
+    public static Behavior CreateBehavior(BehaviorType behaviorId, SpaceObject owner, BehaviorManager manager, PilotState pilot)
     {
-        return BehaviorTypes.s_factories[behaviorId].Make();
+        return BehaviorTypes.s_factories[(int)behaviorId].Make(owner, manager, pilot);
     }
 }

@@ -2,8 +2,6 @@ namespace Liberty.Client.Flight;
 
 public static class SpaceMath
 {
-    private const float HalfPi = MathConstants.Pi / 2.0f;
-
     public static float HeadingAngle(float x, float y)
     {
         float absoluteX = global::System.MathF.Abs(x);
@@ -18,9 +16,9 @@ public static class SpaceMath
             float angle = global::System.MathF.Atan(y / absoluteX);
             if (x > 0.0f)
             {
-                return angle - HalfPi;
+                return angle - MathConstants.HalfPi;
             }
-            return HalfPi - angle;
+            return MathConstants.HalfPi - angle;
         }
 
         float heading = global::System.MathF.Atan(-(x / absoluteY));

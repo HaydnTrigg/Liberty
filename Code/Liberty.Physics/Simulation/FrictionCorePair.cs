@@ -67,7 +67,7 @@ internal class FrictionCorePair
 		{
 			ContactPoint contactPoint = _contactPoints.ElementAt(contactIndex);
 			contactPoint.RecalculateFrictionValues();
-			LongTermImpactSolver info = contactPoint._contactInfo;
+			LongTermImpactSolver info = contactPoint.GetContactInfo();
 			contactPoint.ReadMaterialsForContactSituation(info);
 
 			if (info.FrictionIsBroken)

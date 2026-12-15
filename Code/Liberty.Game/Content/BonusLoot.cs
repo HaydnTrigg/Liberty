@@ -7,20 +7,20 @@ public class BonusLoot
 {
     public BonusLoot()
     {
-        Archetype = 0;
+        Archetype = ArchetypeId.None;
         MinCount = 0;
         MaxCount = 0;
         MinDifficulty = 0.0f;
         MaxDifficulty = 0.0f;
     }
 
-    public uint Archetype;
+    public ArchetypeId Archetype;
     public int MinCount;
     public int MaxCount;
     public float MinDifficulty;
     public float MaxDifficulty;
 
-    public static BonusLoot? Pick(uint group, float difficulty)
+    public static BonusLoot? Pick(ReputationGroupId group, float difficulty)
     {
         WeightedVector<BonusLoot?> choices = new();
 
@@ -75,18 +75,18 @@ public class BonusLoot
         }
     }
 
-    public static SortedDictionary<uint, List<(BonusLoot loot, float weight)>> Census()
+    public static SortedDictionary<ReputationGroupId, List<(BonusLoot loot, float weight)>> Census()
     {
         return ContentModule.Current._bonusLoot;
     }
 
-    private const uint AnyGroup = 4294967295;
+    private static ReputationGroupId AnyGroup => ReputationGroupId.None;
 
     private static void ReadBlock(IniFileReader ini)
     {
         BonusLoot loot = new();
         float weight = 0.0f;
-        VectorSet<uint> groups = new();
+        VectorSet<ReputationGroupId> groups = new();
 
         while (ini.ReadValue())
         {
@@ -109,7 +109,7 @@ public class BonusLoot
                 {
                     for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                     {
-                        uint group = 0;
+                        ReputationGroupId group = default;
                         Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
                         groups.AddUnique(group);
                     }
@@ -126,7 +126,7 @@ public class BonusLoot
             }
         }
 
-        foreach (uint group in groups)
+        foreach (ReputationGroupId group in groups)
         {
             if (!ContentModule.Current._bonusLoot.TryGetValue(group, out List<(BonusLoot loot, float weight)>? loots))
             {

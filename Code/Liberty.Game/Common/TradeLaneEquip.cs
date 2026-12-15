@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class TradeLaneEquip : InternalEquip
 {
-    public TradeLaneEquip(EquippedObject? owner, ushort id, Archetype.TradeLaneEquip? archetype, bool temporary) : base(EquipType.TradeLaneEquip, owner, id, archetype, temporary)
+    public TradeLaneEquip(EquippedObject owner, ushort id, Archetype.TradeLaneEquip archetype, bool temporary) : base(EquipType.TradeLaneEquip, owner, id, archetype, temporary)
     {
     }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,7 +13,7 @@ public static class AnimationDatabase
         public abstract int GetInstance();
     }
 
-    public static void Add(AnimationDatabase.ManualChannel? channel)
+    public static void Add(AnimationDatabase.ManualChannel channel)
     {
         foreach (AnimatedChannel listed in s_channels)
         {
@@ -21,17 +22,16 @@ public static class AnimationDatabase
                 return;
             }
         }
-        if (channel!.GetInstance() == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (channel.GetInstance() == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
         {
             return;
         }
 
-        AnimatedChannel added = new();
+        AnimatedChannel added = new() { Channel = channel };
         s_channels.Add(added);
-        added.Channel = channel;
-        GameObject? @object = ObjectOf(channel.GetInstance());
+        GameObject @object = Hierarchy.RequireObject(channel.GetInstance());
         added.Target.Root = Hierarchy.GetRoot(@object);
-        if (@object!.GetIndex() == channel.GetInstance())
+        if (@object.GetIndex() == channel.GetInstance())
         {
             added.Target.Objects.Add(@object);
         }
@@ -54,7 +54,7 @@ public static class AnimationDatabase
             return;
         }
 
-        List<global::Liberty.Engine.Scene.Animation.ChannelObject?> channelList = [];
+        List<global::Liberty.Engine.Scene.Animation.ChannelObject> channelList = [];
         EngineHost.Animation.EnumerateChannels(channel =>
         {
             channelList.Add(channel);
@@ -67,8 +67,8 @@ public static class AnimationDatabase
             global::Liberty.Engine.Scene.Animation.Target target = EngineHost.Animation.GetChannelTarget(channel);
             if (target.Type == global::Liberty.Engine.Scene.Animation.TargetType.Joint)
             {
-                @object = ObjectOf(target.Instance);
-                if (@object!.GetIndex() == target.Instance)
+                @object = Hierarchy.RequireObject(target.Instance);
+                if (@object.GetIndex() == target.Instance)
                 {
                     entry.Objects.Add(@object);
                 }
@@ -92,15 +92,15 @@ public static class AnimationDatabase
     public static void Update(float delta)
     {
         SortedSet<int> roots = [];
-        List<AnimatedTarget?> moved = [];
+        List<AnimatedTarget> moved = [];
 
         foreach (AnimatedTarget target in s_scripts.Values)
         {
-            if (roots.Add(target.Root!.GetIndex()))
+            if (roots.Add(target.RequiredRoot.GetIndex()))
             {
-                EngineHost.Animation.UpdateInstance(target.Root.GetIndex(), delta);
+                EngineHost.Animation.UpdateInstance(target.RequiredRoot.GetIndex(), delta);
             }
-            if (target.Root.Physical != null)
+            if (target.RequiredRoot.Physical != null)
             {
                 moved.Add(target);
             }
@@ -108,9 +108,9 @@ public static class AnimationDatabase
 
         foreach (AnimatedChannel channel in s_channels)
         {
-            channel.Channel!.Update(delta);
-            roots.Add(channel.Target.Root!.GetIndex());
-            if (channel.Target.Root.Physical != null)
+            channel.Channel.Update(delta);
+            roots.Add(channel.Target.RequiredRoot.GetIndex());
+            if (channel.Target.RequiredRoot.Physical != null)
             {
                 moved.Add(channel.Target);
             }
@@ -118,19 +118,19 @@ public static class AnimationDatabase
 
         foreach (int root in roots)
         {
-            EngineHost.Engine.UpdateInstance(root, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+            EngineHost.Engine.UpdateInstance(root, 0.0f);
         }
 
-        SortedSet<GameObject?> objects = new(GameObject.CreationOrder.Instance);
-        foreach (AnimatedTarget? target in moved)
+        SortedSet<GameObject> objects = new(GameObject.CreationOrder.Instance);
+        foreach (AnimatedTarget target in moved)
         {
-            foreach (GameObject? @object in target!.Objects)
+            foreach (GameObject @object in target.Objects)
             {
                 objects.Add(@object);
-                CollectObjects(@object, @object!.GetIndex(), objects);
+                CollectObjects(@object, @object.GetIndex(), objects);
             }
         }
-        foreach (GameObject? @object in objects)
+        foreach (GameObject @object in objects)
         {
             MovePhysics(@object);
         }
@@ -149,21 +149,23 @@ public static class AnimationDatabase
 
     internal class AnimatedChannel
     {
-        public AnimationDatabase.ManualChannel? Channel;
+        public required AnimationDatabase.ManualChannel Channel;
         public AnimatedTarget Target = new();
     }
 
     internal class AnimatedTarget
     {
         public GameObject? Root;
-        public List<GameObject?> Objects = [];
+
+        public GameObject RequiredRoot => Root ?? throw new InvalidOperationException("The animation has no root object.");
+        public List<GameObject> Objects = [];
     }
 
-    internal static void CollectObjects(GameObject? @object, int instance, SortedSet<GameObject?> objects)
+    internal static void CollectObjects(GameObject? @object, int instance, SortedSet<GameObject> objects)
     {
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
             child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
         {
             GameObject? childObject = ObjectOf(child);
             if (childObject == null || childObject == @object)
@@ -183,9 +185,9 @@ public static class AnimationDatabase
         return (GameObject?)EngineHost.Engine.GetUserObject(instance);
     }
 
-    internal static void MovePhysics(GameObject? @object)
+    internal static void MovePhysics(GameObject @object)
     {
-        Vector position = @object!.GetPosition();
+        Vector position = @object.GetPosition();
         Quaternion orientation = new(@object.GetOrientation());
 
         switch (@object.AnimTechnique)
@@ -194,12 +196,12 @@ public static class AnimationDatabase
                 if (@object.Controller != null)
                 {
                     Vector velocity = new(0.0f, 0.0f, 0.0f);
-                    @object.Controller.Golem!.SetTarget(position, velocity, orientation);
+                    @object.Controller.Golem.SetTarget(position, velocity, orientation);
                 }
                 break;
 
             case GameObject.AnimAttached:
-                @object.Physical!.RepositionAttached(position, orientation);
+                @object.RequiredPhysical.RepositionAttached(position, orientation);
                 break;
         }
     }

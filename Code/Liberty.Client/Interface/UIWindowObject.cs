@@ -8,9 +8,9 @@ public class UIWindowObject : WindowObject
 
     public float Distance;
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.WindowObjectParameters? objectParameters = (UIPage.WindowObjectParameters?)argument;
+        UIPage.WindowObjectParameters? objectParameters = (UIPage.WindowObjectParameters?)setup;
         if (objectParameters == null)
         {
             return false;
@@ -24,7 +24,7 @@ public class UIWindowObject : WindowObject
         {
             return false;
         }
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Place(in Transform transform)

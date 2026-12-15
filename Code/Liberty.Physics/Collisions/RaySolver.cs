@@ -17,9 +17,7 @@ internal abstract class RaySolver : IRayHitListener
 
 	public float RayLength;
 
-	public RaySolverFlags RayFlags;
-
-	public abstract void AddHitObject(RealObject realObject, CompactLedge compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace);
+	public abstract void AddHitObject(RealObject realObject, CompactLedge? compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace);
 
 	public RaySolver(RaySolverTemplate solverTemplate)
 	{
@@ -27,7 +25,6 @@ internal abstract class RaySolver : IRayHitListener
 		this.RayStartPoint.Set(in solverTemplate.RayStartPoint);
 
 		this.RayLength = solverTemplate.RayLength;
-		this.RayFlags = solverTemplate.RayFlags;
 
 		this.RayCenterPoint.Set(in this.RayStartPoint);
 		this.RayCenterPoint.AddMultiple(in this.RayDirection, this.RayLength * 0.5f);
@@ -209,25 +206,6 @@ internal abstract class RaySolver : IRayHitListener
 
 	public void CheckRayAgainstObject(RealObject realObject)
 	{
-		if (realObject != null)
-		{
-			if ((RayFlags & RaySolverFlags.IgnorePhantoms) != 0)
-			{
-				if (realObject.GetControllerPhantom() != null)
-					return;
-			}
-			if ((RayFlags & RaySolverFlags.IgnoreMovingObjects) != 0)
-			{
-				if (!realObject.GetMovementState().IsStatic())
-					return;
-			}
-			if ((RayFlags & RaySolverFlags.IgnoreStaticObjects) != 0)
-			{
-				if (realObject.GetMovementState().IsStatic())
-					return;
-			}
-		}
-
 		ObjectType type = realObject.GetObjectType();
 		switch (type)
 		{
@@ -287,7 +265,7 @@ internal abstract class RaySolver : IRayHitListener
 
 	public void CheckRayAgainstAllObjectsInSimulation(PhysicsEnvironment environment)
 	{
-		OctreeManager octreeManager = environment.GetOctreeManager();
+		OctreeManager? octreeManager = environment.GetOctreeManager();
 		if (octreeManager == null || octreeManager._root == null) return;
 
 		OctreeNode rootNode = octreeManager._root;

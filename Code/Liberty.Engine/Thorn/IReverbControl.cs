@@ -1,8 +1,10 @@
+using Liberty.Platform;
+
 namespace Liberty.Engine.Thorn;
 
-public interface IReverbControl
+public interface IReverbControl : IThornComponent
 {
-    void SetReverb(uint environment, float volume, float decay, float damping);
+    void SetReverb(EaxEnvironment environment, float volume, float decay, float damping);
 
-    void GetReverb(ref uint environment, ref float volume, ref float decay, ref float damping);
+    void GetReverb(ref EaxEnvironment environment, ref float volume, ref float decay, ref float damping);
 }

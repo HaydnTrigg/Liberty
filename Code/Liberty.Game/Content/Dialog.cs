@@ -7,13 +7,13 @@ namespace Liberty.Game.Content;
 
 public class Dialog
 {
-    public Dialog(uint client)
+    public Dialog(uint mission)
     {
-        this.Client = client;
+        MissionId = mission;
         System = null;
     }
 
-    public uint Client;
+    public uint MissionId;
     public SortedDictionary<string, List<DialogLine>> Lines = new(StringComparer.Ordinal);
     public SystemInfo? System;
 
@@ -43,14 +43,14 @@ public class Dialog
             }
             else if (ini.IsValue("system"))
             {
-                uint id = 0;
+                SystemId id = SystemId.None;
                 GameApi.GetSystemId(ref id, ini.GetValueString(0));
                 System = SystemInfo.Get(id);
             }
         }
     }
 
-    public void Start(uint player)
+    public void Start(ClientId player)
     {
         bool allowed = true;
 
@@ -70,7 +70,7 @@ public class Dialog
         }
 
         ControlledObject? speaker = null;
-        uint receiver = 0;
+        ObjectId receiver = ObjectId.None;
         uint voice = 0;
 
         foreach ((string name, List<DialogLine> speakerLines) in Lines)
@@ -80,8 +80,8 @@ public class Dialog
             foreach (DialogLine line in speakerLines)
             {
                 ControlledObject? listener = null;
-                uint listenerId = 0;
-                FindObject(System, line.Listener, Client, player, ref listener, ref listenerId);
+                ObjectId listenerId = ObjectId.None;
+                FindObject(System, line.Listener, MissionId, player, ref listener, ref listenerId);
 
                 if (listener == null)
                 {
@@ -92,8 +92,8 @@ public class Dialog
                     line.Comm.Receiver = listenerId;
                     if (line.First)
                     {
-                        uint speakerId = 0;
-                        if (!FindObject(System, line.Speaker, Client, player, ref speaker, ref speakerId) || speaker == null)
+                        ObjectId speakerId = ObjectId.None;
+                        if (!FindObject(System, line.Speaker, MissionId, player, ref speaker, ref speakerId) || speaker == null)
                         {
                             allowed = false;
                         }
@@ -106,8 +106,8 @@ public class Dialog
             }
 
             ControlledObject? owner = null;
-            uint ownerId = 0;
-            FindObject(System, name, Client, player, ref owner, ref ownerId);
+            ObjectId ownerId = ObjectId.None;
+            FindObject(System, name, MissionId, player, ref owner, ref ownerId);
             if (owner != null)
             {
                 owner.SetComms(comms);
@@ -121,20 +121,20 @@ public class Dialog
         if (speaker != null)
         {
             float delay = 0.5f;
-            foreach (KeyValuePair<uint, ContentPlayer?> entry in ContentModule.Current._players)
+            foreach (KeyValuePair<ClientId, ContentPlayer> entry in ContentModule.Current._players)
             {
-                if (receiver == entry.Value!.GetShipId())
+                if (receiver == entry.Value.GetShipId())
                 {
                     delay = 1.0f;
                     break;
                 }
             }
 
-            System.SendComm(speaker.GetId(), receiver, voice, 0, 0, null, delay);
+            System.SendComm(speaker.GetId(), receiver, voice, 0, StringId.None, null, delay);
         }
     }
 
-    public static void StartById(uint dialogId, uint player)
+    public static void StartById(uint dialogId, ClientId player)
     {
         if (ContentModule.Current._dialogs.TryGetValue(dialogId, out Dialog? found))
         {
@@ -142,9 +142,9 @@ public class Dialog
         }
     }
 
-    private static bool FindObject(SystemInfo? system, string name, uint mission, uint player, ref ControlledObject? @object, ref uint id)
+    private static bool FindObject(SystemInfo system, string name, uint mission, ClientId player, ref ControlledObject? @object, ref ObjectId id)
     {
-        id = system!.FindObjectId(name, mission);
+        id = system.FindObjectId(name, mission);
         if (!(name == PlayerShip.ScriptNickname))
         {
             @object = system.FindObject(id);

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Common;
 
 public class WString
@@ -57,10 +59,13 @@ public class WString
         }
     }
 
+    [MemberNotNullWhen(false, nameof(Value))]
     public bool Empty()
     {
         return Value == null || Value.Length == 0;
     }
+
+    public string RequiredText => Value ?? throw new global::System.InvalidOperationException("The string has no text.");
 
     public new string? ToString()
     {
@@ -72,9 +77,9 @@ public class WString
         return Value != null ? (uint)Value.Length : 0;
     }
 
-    public void Append(string? text)
+    public void Append(string text)
     {
-        uint count = (uint)text!.Length;
+        uint count = (uint)text.Length;
         if (count > 0)
         {
             uint start = Length();
@@ -83,7 +88,7 @@ public class WString
         }
     }
 
-    public void AddAssign(string? text)
+    public void AddAssign(string text)
     {
         Append(text);
     }
@@ -112,7 +117,7 @@ public class WString
 
     public uint Capacity;
 
-    public static void AssignResource(WString text, uint id)
+    public static void AssignResource(WString text, StringId id)
     {
         string buffer = "";
         int length = ResourceStrings.Load(id, ref buffer, 4096);

@@ -103,11 +103,11 @@ public class PathfindManager
 
     public class UserZone
     {
-        public int Type;
+        public UserZoneType Type;
         public int Exclude;
         public PathfindManager.Sphere Sphere = new();
         public PathfindManager.Box Box = new();
-        public uint Object;
+        public ObjectId Object;
 
         public void CopyFrom(UserZone other)
         {
@@ -158,13 +158,13 @@ public class PathfindManager
 
         public void Reset()
         {
-            State = 3;
+            State = WayRoundState.None;
             Direction = new Vector(0.0f, 0.0f, 0.0f);
             SharpTurn = false;
             InAtmosphere = false;
         }
 
-        public int State;
+        public WayRoundState State;
         public Vector Direction;
         public bool SharpTurn;
         public bool InAtmosphere;
@@ -203,20 +203,20 @@ public class PathfindManager
     {
         public Goal()
         {
-            Flags = 0;
+            Mode = SteeringMode.None;
             Object.Set(null);
             Nudge = new Vector(0.0f, 0.0f, 0.0f);
             Point = new Vector(0.0f, 0.0f, 0.0f);
             Throttle = 1.0f;
-            Kind = 0;
+            Kind = SteeringKind.None;
         }
 
-        public int Flags;
+        public SteeringMode Mode;
         public Watcher<SpaceObject> Object = new();
         public Vector Nudge;
         public Vector Point;
         public float Throttle;
-        public int Kind;
+        public SteeringKind Kind;
 
         protected virtual void Destruct()
         {
@@ -228,7 +228,7 @@ public class PathfindManager
 
     public bool IsAvoidingObstacle()
     {
-        if (Obstacle == 0)
+        if (Obstacle == ObjectId.None)
         {
             return false;
         }
@@ -237,13 +237,13 @@ public class PathfindManager
 
     public bool HasUserZone;
     public PathfindManager.UserZone Zone = new();
-    public uint Target;
+    public ObjectId Target;
     public PathfindManager.Avoidance WayRound = new();
     public float AvoidTime;
     public Vector AvoidDirection;
     public bool PathValid;
     public Vector Destination;
-    public BehaviorManager? Owner;
+    public readonly BehaviorManager Owner;
     public ObjectType ShipType;
     public PathfindManager.Timer RaysTimer = new();
     public float StopDistanceFrom300;
@@ -252,12 +252,12 @@ public class PathfindManager
     public PathfindManager.Goal SteeringGoal = new();
     public bool RampNudge;
     public bool Enabled;
-    public ObjectType ObstacleTypes;
+    public ObjectTypeSet ObstacleTypes;
     public bool GiveWay;
     public bool AvoidObstacles;
-    public uint Obstacle;
+    public ObjectId Obstacle;
     public bool Avoiding;
-    public PathfindRay Rays = new();
+    public readonly PathfindRay Rays;
 
     protected virtual void Destruct()
     {
@@ -266,21 +266,21 @@ public class PathfindManager
 
     public void Delete() => Destruct();
 
-    public PathfindManager(BehaviorManager? manager)
+    public PathfindManager(BehaviorManager manager)
     {
         HasUserZone = false;
-        Obstacle = 0;
+        Obstacle = ObjectId.None;
         Avoiding = false;
         Owner = manager;
         Enabled = true;
-        ObstacleTypes = ObjectType.All;
+        ObstacleTypes = ObjectTypeSet.All;
         GiveWay = true;
         AvoidObstacles = true;
-        Target = 0;
+        Target = ObjectId.None;
         StopDistanceFrom300 = 0.0f;
-        Owner.Owner.Get().QueryObjectType(ref ShipType);
-        Rays.Initialize(Owner);
-        Rays.System = 0;
+        Owner.RequiredOwner.QueryObjectType(ref ShipType);
+        Rays = new PathfindRay(Owner);
+        Rays.System = SystemId.None;
         GoalPosition = new Vector(0.0f, 0.0f, 0.0f);
         RaysTimer.Set(0.5f);
         GoalTimer.Set(0.1f);
@@ -293,7 +293,7 @@ public class PathfindManager
 
     public void MeasureStopDistance()
     {
-        SpaceObject? ship = Owner.Owner.Get();
+        SpaceObject ship = Owner.RequiredOwner;
         float speed = ship.GetSpeed(1.0f, MotionEstimate.ThrustEquipType.Normal);
         if (speed == -1.0f)
         {
@@ -307,7 +307,7 @@ public class PathfindManager
 
     public void Connect(SpaceObjectDatabase? database)
     {
-        Rays.System = database != null ? database.GetSystem().GetId() : 0;
+        Rays.System = database != null ? database.RequiredSystem.GetId() : SystemId.None;
     }
 
     public void SubmitUserZone(PathfindManager.UserZone zone)
@@ -328,20 +328,20 @@ public class PathfindManager
             return true;
         }
 
-        Vector shipCenter = TurnHelper.GetCenter(Owner.Owner.Get());
+        Vector shipCenter = TurnHelper.GetCenter(Owner.RequiredOwner);
         float radiusSquared = Zone.Sphere.Radius * Zone.Sphere.Radius;
         bool inside = false;
         switch (Zone.Type)
         {
-            case 0:
+            case UserZoneType.Sphere:
                 inside = (shipCenter - Zone.Sphere.Center).MagnitudeSquared() < radiusSquared;
                 break;
 
-            case 1:
+            case UserZoneType.Box:
                 inside = Zone.Box.Contains(position);
                 break;
 
-            case 2:
+            case UserZoneType.ObjectSphere:
             {
                 SpaceObjectDatabase? database = Owner.Database;
                 if (database == null)
@@ -361,12 +361,12 @@ public class PathfindManager
         return Zone.Exclude != 0 ? !inside : inside;
     }
 
-    public void GetObstacleCapsule(SpaceObject? obstacle, PathfindManager.Capsule capsule)
+    public void GetObstacleCapsule(SpaceObject obstacle, PathfindManager.Capsule capsule)
     {
         ref readonly Transform transform = ref obstacle.GetTransform();
         Vector lowCorner = default;
         Vector highCorner = default;
-        if (obstacle.GetArchetypeExtents(ref lowCorner, ref highCorner) != 0)
+        if (obstacle.GetArchetypeExtents(ref lowCorner, ref highCorner) != ObjectResult.Ok)
         {
             float radius = 0.0f;
             Vector center = default;
@@ -410,7 +410,7 @@ public class PathfindManager
         capsule.Axis.Delta = transform.Rotate(capsule.Axis.Delta);
     }
 
-    public int GetWayRound(PathfindManager.Capsule capsule, in Vector goal, in Transform shipTransform, ref Vector way, bool facing)
+    public WayResult GetWayRound(PathfindManager.Capsule capsule, in Vector goal, in Transform shipTransform, ref Vector way, bool facing)
     {
         Vector capsuleCenter = capsule.GetCenter();
         Vector fromCenter = shipTransform.Translation - capsuleCenter;
@@ -418,14 +418,14 @@ public class PathfindManager
         Vector hit = default;
         if (!IntersectionTests.IntersectCapsule(capsuleCenter, fromCenter, capsule, ref hit))
         {
-            return 3;
+            return WayResult.NoWay;
         }
 
         Vector toShip = shipTransform.Translation - capsuleCenter;
         float shipDistance = toShip.Magnitude();
         if (shipDistance < 1.0f)
         {
-            return 1;
+            return WayResult.Clear;
         }
         toShip /= shipDistance;
 
@@ -433,7 +433,7 @@ public class PathfindManager
         float goalDistance = toGoal.Magnitude();
         if (goalDistance < 1.0f)
         {
-            return 1;
+            return WayResult.Clear;
         }
         toGoal /= goalDistance;
 
@@ -441,7 +441,7 @@ public class PathfindManager
         float aheadDistance = ahead.Magnitude();
         if (aheadDistance < 1.0f)
         {
-            return 1;
+            return WayResult.Clear;
         }
         ahead /= aheadDistance;
 
@@ -449,13 +449,13 @@ public class PathfindManager
         {
             if (!facing || !(Vector.Dot(ahead, -shipTransform.Orientation.GetK()) < 0.85f))
             {
-                return 1;
+                return WayResult.Clear;
             }
         }
 
         if (FastMath.Length(shipTransform.Translation - capsuleCenter) > FastMath.Length(hit - capsuleCenter) * 1.2f)
         {
-            return 2;
+            return WayResult.Outside;
         }
 
         if (FastMath.Length(goal - shipTransform.Translation) > 100.0f)
@@ -463,26 +463,26 @@ public class PathfindManager
             Vector side = RotateToward(toShip, toGoal, 0.3f);
             if (!IntersectionTests.IntersectCapsule(capsuleCenter, side, capsule, ref way))
             {
-                return 3;
+                return WayResult.NoWay;
             }
         }
         else
         {
             way = goal;
         }
-        return 0;
+        return WayResult.Found;
     }
 
     public void UpdateAvoidance(float interval)
     {
-        int found = FindPath();
-        ref readonly Transform transform = ref Owner.Owner.Get().GetTransform();
-        if (found == 0)
+        WayResult found = FindPath();
+        ref readonly Transform transform = ref Owner.RequiredOwner.GetTransform();
+        if (found == WayResult.Found)
         {
             AvoidDirection = WayRound.Direction;
             AvoidTime = AvoidanceDuration;
         }
-        else if (found == 1 || (AvoidTime -= interval) < 0.0f || !PathValid)
+        else if (found == WayResult.Clear || (AvoidTime -= interval) < 0.0f || !PathValid)
         {
             AvoidTime = 0.0f;
             WayRound.Reset();
@@ -493,55 +493,55 @@ public class PathfindManager
             toDestination.Normalize();
             float turnFraction = (AvoidanceDuration - AvoidTime) * (1.0f / AvoidanceDuration);
             WayRound.SharpTurn = false;
-            WayRound.State = 2;
+            WayRound.State = WayRoundState.TurningBack;
             WayRound.Direction = TurnToward(AvoidDirection, toDestination, turnFraction);
         }
     }
 
-    public int FindPath()
+    public WayResult FindPath()
     {
         WayRound.Reset();
-        Obstacle = 0;
+        Obstacle = ObjectId.None;
         Avoiding = false;
 
         Vector destination = GoalPosition;
         Destination = destination;
-        int behavior = Owner.CurrentBehavior;
-        if (behavior == BehaviorTypes.Formation)
+        BehaviorType behavior = Owner.CurrentBehavior;
+        if (behavior == BehaviorType.Formation)
         {
-            return 4;
+            return WayResult.NothingToAvoid;
         }
 
         bool freeFlight = global::System.Array.IndexOf(s_freeFlightBehaviors, behavior) != -1;
 
-        ref readonly Transform transform = ref Owner.Owner.Get().GetTransform();
+        ref readonly Transform transform = ref Owner.RequiredOwner.GetTransform();
         if (destination.MagnitudeSquared() < 1.0f)
         {
             if (!freeFlight)
             {
                 PathValid = false;
-                return 4;
+                return WayResult.NothingToAvoid;
             }
             destination = transform.RotateTranslate(new Vector(0.0f, 0.0f, -2000.0f));
         }
         PathValid = true;
 
         float throttle = 1.0f;
-        Owner.Owner.Get().GetThrottle(ref throttle);
+        Owner.RequiredOwner.GetThrottle(ref throttle);
         if (throttle < 0.1f)
         {
-            return 4;
+            return WayResult.NothingToAvoid;
         }
 
         ScanList? scan = null;
-        BehaviorManager.GetPilotState(Owner).Surroundings.GetScanList(ref scan, ObjectType.BlackHole | ObjectType.Satellite | ObjectType.JumpGate | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.WeaponsPlatform | ObjectType.DestroyableDepot | ObjectType.NonTargetable | ObjectType.MissionSatellite);
+        Owner.Pilot.Surroundings.GetScanList(ref scan, [ObjectType.BlackHole, ObjectType.Satellite, ObjectType.JumpGate, ObjectType.Station, ObjectType.AirlockGate, ObjectType.JumpHole, ObjectType.WeaponsPlatform, ObjectType.DestroyableDepot, ObjectType.NonTargetable, ObjectType.MissionSatellite]);
         if (scan == null)
         {
-            return 4;
+            return WayResult.NothingToAvoid;
         }
 
-        SpatialPartition.QueryResult nearby = new SpatialPartition.QueryResult();
-        SpatialPartition? spatial = Owner.Database.GetSpatial(ObjectType.Moon | ObjectType.Planet | ObjectType.Sun);
+        SpatialPartition<SpaceObject>.QueryResult nearby = new SpatialPartition<SpaceObject>.QueryResult();
+        SpatialPartition<SpaceObject>? spatial = Owner.RequiredDatabase.GetSpatial([ObjectType.Moon, ObjectType.Planet, ObjectType.Sun]);
         if (spatial != null)
         {
             spatial.Query(new Geometry.Sphere(transform.Translation, 20000.0f), nearby);
@@ -553,21 +553,21 @@ public class PathfindManager
         for (int pass = 0; pass < 2; pass++)
         {
             uint objectCount = pass == 0 ? (uint)scan.Count : nearby.Count;
-            ObjectType types = pass == 0 ? (ObjectType.BlackHole | ObjectType.Satellite | ObjectType.JumpGate | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.WeaponsPlatform | ObjectType.DestroyableDepot | ObjectType.NonTargetable | ObjectType.MissionSatellite) : (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun);
+            ObjectTypeSet types = pass == 0 ? [ObjectType.BlackHole, ObjectType.Satellite, ObjectType.JumpGate, ObjectType.Station, ObjectType.AirlockGate, ObjectType.JumpHole, ObjectType.WeaponsPlatform, ObjectType.DestroyableDepot, ObjectType.NonTargetable, ObjectType.MissionSatellite] : [ObjectType.Moon, ObjectType.Planet, ObjectType.Sun];
             for (uint objectIndex = 0; objectIndex < objectCount; objectIndex++)
             {
-                SpaceObject? candidate = pass == 0 ? scan.Objects[objectIndex].Get() : (SpaceObject?)nearby[objectIndex];
+                SpaceObject? candidate = pass == 0 ? scan.Objects[objectIndex].Get() : nearby[objectIndex];
                 if (candidate == null)
                 {
                     continue;
                 }
                 ObjectType objectType = ObjectType.None;
                 candidate.QueryObjectType(ref objectType);
-                if ((objectType & types) == 0)
+                if (!types.Contains(objectType))
                 {
                     continue;
                 }
-                bool isPlanetary = (objectType & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0;
+                bool isPlanetary = objectType.IsPlanetary;
 
                 Capsule capsule = new Capsule();
                 GetObstacleCapsule(candidate, capsule);
@@ -596,12 +596,12 @@ public class PathfindManager
 
         if (bestObstacle == null)
         {
-            return 4;
+            return WayResult.NothingToAvoid;
         }
 
-        if (behavior == BehaviorTypes.Goto && FastMath.Length(bestObstacle.GetPosition() - destination) <= 1.0f)
+        if (behavior == BehaviorType.Goto && FastMath.Length(bestObstacle.GetPosition() - destination) <= 1.0f)
         {
-            return 4;
+            return WayResult.NothingToAvoid;
         }
 
         Obstacle = bestObstacle.GetId();
@@ -609,7 +609,7 @@ public class PathfindManager
 
         ObjectType obstacleType = ObjectType.None;
         bestObstacle.QueryObjectType(ref obstacleType);
-        bool obstacleIsPlanetary = (obstacleType & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0;
+        bool obstacleIsPlanetary = obstacleType.IsPlanetary;
         if (obstacleIsPlanetary)
         {
             float obstacleDistance = FastMath.Length(bestObstacle.GetPosition() - transform.Translation);
@@ -623,7 +623,7 @@ public class PathfindManager
             if (freeFlight)
             {
                 SpaceObject? targetObject = null;
-                Owner.Owner.Get().GetTarget(ref targetObject);
+                Owner.RequiredOwner.GetTarget(ref targetObject);
                 if (targetObject != null)
                 {
                     ref readonly Vector targetPosition = ref targetObject.GetPosition();
@@ -633,12 +633,12 @@ public class PathfindManager
                     }
                     else
                     {
-                        WayRound.State = 1;
+                        WayRound.State = WayRoundState.AwayFromPlanet;
                         WayRound.SharpTurn = true;
                         Vector away = bestCapsule.GetCenter() - transform.Translation;
                         away.Normalize();
                         WayRound.Direction = -away;
-                        return 0;
+                        return WayResult.Found;
                     }
                 }
             }
@@ -647,8 +647,8 @@ public class PathfindManager
         Vector way = default;
         if (IntersectionTests.InCapsule(destination, bestCapsule))
         {
-            int result = GetWayRound(bestCapsule, destination, transform, ref way, WayRound.InAtmosphere);
-            if (result != 0)
+            WayResult result = GetWayRound(bestCapsule, destination, transform, ref way, WayRound.InAtmosphere);
+            if (result != WayResult.Found)
             {
                 return result;
             }
@@ -667,27 +667,27 @@ public class PathfindManager
                 direction.Normalize();
                 if (!IntersectionTests.IntersectSphere(transform.Translation, direction, center, radius, out _))
                 {
-                    return 4;
+                    return WayResult.NothingToAvoid;
                 }
             }
             else
             {
                 PhysicsSystem.RayHit[] rayHits = Arrays.New<PhysicsSystem.RayHit>(1);
-                SimpleObject? simple = SimpleObject.Cast(bestObstacle.GetCommonObject());
+                SimpleObject simple = bestObstacle.RequireCommonObject<SimpleObject>();
                 if (PhysicsSystem.FindRayIntersect(simple, transform.Translation, destination, rayHits) == 0)
                 {
-                    return 4;
+                    return WayResult.NothingToAvoid;
                 }
             }
 
-            int result = GetWayRound(bestCapsule, destination, transform, ref way, false);
-            if (result != 0)
+            WayResult result = GetWayRound(bestCapsule, destination, transform, ref way, false);
+            if (result != WayResult.Found)
             {
                 return result;
             }
         }
 
-        WayRound.State = 0;
+        WayRound.State = WayRoundState.Found;
         WayRound.SharpTurn = false;
         WayRound.Direction = way - transform.Translation;
         WayRound.Direction.Normalize();
@@ -695,72 +695,66 @@ public class PathfindManager
         {
             WayRound.SharpTurn = true;
         }
-        return 0;
+        return WayResult.Found;
     }
 
-    public void SetAvoidance(bool enable, int switches)
+    public void SetAvoidance(bool enable)
     {
-        if ((switches & 2) != 0)
-        {
-            AvoidObstacles = enable;
-        }
-        if ((switches & 1) != 0)
-        {
-            GiveWay = enable;
-        }
+        AvoidObstacles = enable;
+        GiveWay = enable;
         if (!enable)
         {
-            if ((switches & 1) != 0 && (SteeringGoal.Flags & 1) != 0)
+            if (SteeringGoal.Mode == SteeringMode.GiveWay)
             {
-                BehaviorManager.GetPilotState(Owner).Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
+                Owner.Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
             }
-            SteeringGoal.Flags = 0;
+            SteeringGoal.Mode = SteeringMode.None;
             SteeringGoal.Object.Set(null);
             SteeringGoal.Nudge = new Vector(0.0f, 0.0f, 0.0f);
             SteeringGoal.Point = new Vector(0.0f, 0.0f, 0.0f);
             SteeringGoal.Throttle = 1.0f;
-            SteeringGoal.Kind = 0;
+            SteeringGoal.Kind = SteeringKind.None;
         }
     }
 
     public void UpdateGoal()
     {
         SteeringGoal.Object.CopyFrom((SpaceObject?)null);
-        SteeringGoal.Flags = 0;
+        SteeringGoal.Mode = SteeringMode.None;
         SteeringGoal.Point = new Vector(0.0f, 0.0f, 0.0f);
         SteeringGoal.Nudge = new Vector(0.0f, 0.0f, 0.0f);
         SteeringGoal.Throttle = 1.0f;
-        SteeringGoal.Kind = 0;
+        SteeringGoal.Kind = SteeringKind.None;
 
-        int kind = 0;
-        if (GetSteering(ref SteeringGoal.Point, ref SteeringGoal.Throttle, ref kind) == 0)
+        SteeringKind kind = SteeringKind.None;
+        if (GetSteering(ref SteeringGoal.Point, ref SteeringGoal.Throttle, ref kind))
         {
             SteeringGoal.Object.CopyFrom((SpaceObject?)null);
-            SteeringGoal.Flags = 2;
+            SteeringGoal.Mode = SteeringMode.Point;
             SteeringGoal.Kind = kind;
         }
-        else if ((ShipType & (ObjectType.Fighter | ObjectType.Freighter | ObjectType.Transport)) != 0)
+        else if (ShipType is ObjectType.Fighter or ObjectType.Freighter or ObjectType.Transport)
         {
             SpaceObject? giveWayObject = null;
             Vector nudge = default;
-            if (FindObjectToGiveWayTo(ref nudge, ref giveWayObject, Target) == 0)
+            if (FindObjectToGiveWayTo(ref nudge, ref giveWayObject, Target))
             {
                 SteeringGoal.Object.CopyFrom(giveWayObject);
-                SteeringGoal.Kind = 4;
+                SteeringGoal.Kind = SteeringKind.GiveWay;
                 bool cruise = false;
-                Owner.Owner.Get().IsCruiseActive(ref cruise);
+                Owner.RequiredOwner.IsCruiseActive(ref cruise);
                 ObjectType type = ObjectType.None;
-                if (SteeringGoal.Object.Get() != null)
+                if (SteeringGoal.Object.Get() is SpaceObject blocker)
                 {
-                    SteeringGoal.Object.Get().QueryObjectType(ref type);
+                    blocker.QueryObjectType(ref type);
                 }
 
-                RampNudge = !cruise || (type & ObjectType.Ships) != 0;
+                RampNudge = !cruise || type.IsShip;
                 if (!RampNudge)
                 {
-                    BehaviorManager.GetPilotState(Owner).Thrust.SetNudgeVector(nudge);
+                    Owner.Pilot.Thrust.SetNudgeVector(nudge);
                 }
-                SteeringGoal.Flags = 1;
+                SteeringGoal.Mode = SteeringMode.GiveWay;
                 SteeringGoal.Nudge = nudge;
             }
         }
@@ -768,12 +762,12 @@ public class PathfindManager
 
     public void Update(float interval)
     {
-        if ((ShipType & ObjectType.Ships) == 0)
+        if (!ShipType.IsShip)
         {
             return;
         }
 
-        int behavior = Owner.CurrentBehavior;
+        BehaviorType behavior = Owner.CurrentBehavior;
         if (WithoutPathfinding(behavior))
         {
             Rays.Blockage.Reset();
@@ -781,21 +775,21 @@ public class PathfindManager
             return;
         }
 
-        int previousType = SteeringGoal.Flags;
+        SteeringMode previousMode = SteeringGoal.Mode;
         if (GoalTimer.Update(interval))
         {
             UpdateGoal();
         }
-        if ((SteeringGoal.Flags & 1) != 0)
+        if (SteeringGoal.Mode == SteeringMode.GiveWay)
         {
             if (RampNudge)
             {
-                BehaviorManager.GetPilotState(Owner).Thrust.RampNudgeVector(SteeringGoal.Nudge, interval);
+                Owner.Pilot.Thrust.RampNudgeVector(SteeringGoal.Nudge, interval);
             }
         }
-        else if ((previousType & 1) != 0)
+        else if (previousMode == SteeringMode.GiveWay)
         {
-            BehaviorManager.GetPilotState(Owner).Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
+            Owner.Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
         }
 
         if (Enabled && AvoidObstacles)
@@ -809,23 +803,23 @@ public class PathfindManager
         }
     }
 
-    public int GetSteering(ref Vector position, ref float throttle, ref int kind)
+    public bool GetSteering(ref Vector position, ref float throttle, ref SteeringKind kind)
     {
         if (!Enabled || !AvoidObstacles)
         {
-            return 2;
+            return false;
         }
 
-        SpaceObject? ship = Owner.Owner.Get();
+        SpaceObject ship = Owner.RequiredOwner;
         Vector zoneDirection = default;
-        if (GetUserZoneDirection(ref zoneDirection) == 0)
+        if (GetUserZoneDirection(ref zoneDirection))
         {
-            kind = 2;
+            kind = SteeringKind.UserZone;
             position = zoneDirection * 100.0f + ship.GetTransform().Translation;
-            return 0;
+            return true;
         }
 
-        if (WayRound.State != 3)
+        if (WayRound.State != WayRoundState.None)
         {
             ref readonly Transform transform = ref ship.GetTransform();
             position = WayRound.Direction * 100.0f + transform.Translation;
@@ -835,41 +829,41 @@ public class PathfindManager
             {
                 throttle = 0.0f;
             }
-            kind = 3;
+            kind = SteeringKind.WayRound;
             if (position.MagnitudeSquared() > 1.0f)
             {
-                return 0;
+                return true;
             }
         }
         else
         {
             Vector escape = default;
-            uint obstacle = 0;
+            ObjectId obstacle = ObjectId.None;
             if (Rays.GetPoint(ref escape, ref obstacle) && obstacle != Target)
             {
                 position = escape;
                 throttle = Rays.GetThrottle();
-                kind = 1;
-                return 0;
+                kind = SteeringKind.ProbeRays;
+                return true;
             }
-            kind = 0;
+            kind = SteeringKind.None;
         }
-        return 2;
+        return false;
     }
 
-    public int GetUserZoneDirection(ref Vector direction)
+    public bool GetUserZoneDirection(ref Vector direction)
     {
         if (!HasUserZone)
         {
-            return 2;
+            return false;
         }
 
-        Vector shipCenter = TurnHelper.GetCenter(Owner.Owner.Get());
+        Vector shipCenter = TurnHelper.GetCenter(Owner.RequiredOwner);
         float distance = 0.0f;
         Vector toZone = default;
         switch (Zone.Type)
         {
-            case 1:
+            case UserZoneType.Box:
             {
                 float distanceSquared = Zone.Box.GetDistanceSquared(shipCenter);
                 distance = distanceSquared < 0.0f ? -global::System.MathF.Sqrt(-distanceSquared) : global::System.MathF.Sqrt(distanceSquared);
@@ -878,19 +872,19 @@ public class PathfindManager
                 break;
             }
 
-            case 0:
-            case 2:
-                if (Zone.Type == 2)
+            case UserZoneType.Sphere:
+            case UserZoneType.ObjectSphere:
+                if (Zone.Type == UserZoneType.ObjectSphere)
                 {
                     SpaceObjectDatabase? database = Owner.Database;
                     if (database == null)
                     {
-                        return 2;
+                        return false;
                     }
                     SpaceObject? zoneObject = database.FindObject(Zone.Object);
                     if (zoneObject == null)
                     {
-                        return 2;
+                        return false;
                     }
                     Zone.Sphere.Center = zoneObject.GetPosition();
                 }
@@ -908,46 +902,46 @@ public class PathfindManager
             if (distance > 0.0f)
             {
                 direction = toZone;
-                return 0;
+                return true;
             }
         }
         else if (distance < 0.0f)
         {
             direction = -toZone;
-            return 0;
+            return true;
         }
-        return 2;
+        return false;
     }
 
-    public int GetZoneDirection(ref Vector direction)
+    public bool GetZoneDirection(ref Vector direction)
     {
         return GetUserZoneDirection(ref direction);
     }
 
-    public int FindObjectToGiveWayTo(ref Vector awayDirection, ref SpaceObject? giveWayObject, uint ignoredId)
+    public bool FindObjectToGiveWayTo(ref Vector awayDirection, ref SpaceObject? giveWayObject, ObjectId ignoredId)
     {
         if (!Enabled || !GiveWay)
         {
-            return 2;
+            return false;
         }
 
-        PilotState? state = BehaviorManager.GetPilotState(Owner);
+        PilotState state = Owner.Pilot;
         awayDirection = new Vector(0.0f, 0.0f, 0.0f);
         SpaceObject? obstacle = state.Surroundings.FindObstacle(ignoredId, ObstacleTypes);
         if (obstacle != null)
         {
             awayDirection = TurnHelper.GetAwayDirection(state.OwnShip, obstacle);
             giveWayObject = obstacle;
-            return 0;
+            return true;
         }
 
-        uint blockerId = 0;
+        ObjectId blockerId = ObjectId.None;
         if (Rays.GetDirection(ref awayDirection, ref blockerId))
         {
-            giveWayObject = Owner.Database.FindObject(blockerId);
-            return 0;
+            giveWayObject = Owner.RequiredDatabase.FindObject(blockerId);
+            return true;
         }
-        return 2;
+        return false;
     }
 
     public bool IsClear()
@@ -956,23 +950,23 @@ public class PathfindManager
         {
             return false;
         }
-        return !(WayRound.State != 3 && WayRound.SharpTurn);
+        return !(WayRound.State != WayRoundState.None && WayRound.SharpTurn);
     }
 
     internal const float StopMeasureTime = 1000.0f;
 
     internal const float AvoidanceDuration = 4.0f;
 
-    internal static readonly int[] s_freeFlightBehaviors = { BehaviorTypes.Buzz, BehaviorTypes.Trail, BehaviorTypes.Evade, BehaviorTypes.LargeShip, BehaviorTypes.Strafe, BehaviorTypes.DrasticEvade };
+    internal static readonly BehaviorType[] s_freeFlightBehaviors = { BehaviorType.Buzz, BehaviorType.Trail, BehaviorType.Evade, BehaviorType.LargeShip, BehaviorType.Strafe, BehaviorType.DrasticEvade };
 
     internal static Vector TurnToward(in Vector from, in Vector target, float fraction)
     {
-        float cosine = Vector.Dot(from, target);
+        float cosine = global::System.Math.Clamp(Vector.Dot(from, target), -1.0f, 1.0f);
         if (cosine > 0.999f)
         {
             return target;
         }
-        Quaternion rotation = new Quaternion(Vector.Cross(from, target), global::System.MathF.Acos(cosine) * fraction);
+        Quaternion rotation = new Quaternion(TurnAxis(from, target), global::System.MathF.Acos(cosine) * fraction);
         return new Matrix3(rotation) * from;
     }
 
@@ -982,13 +976,24 @@ public class PathfindManager
         {
             return target;
         }
-        Quaternion rotation = new Quaternion(Vector.Cross(vector, target), angle);
+        Quaternion rotation = new Quaternion(TurnAxis(vector, target), angle);
         return new Matrix3(rotation) * vector;
     }
 
-    internal static bool WithoutPathfinding(int behavior)
+    private static Vector TurnAxis(in Vector from, in Vector target)
     {
-        return behavior == BehaviorTypes.Idle || behavior == BehaviorTypes.Launch || behavior == BehaviorTypes.FreeFlight ||
-            behavior == BehaviorTypes.None;
+        Vector axis = Vector.Cross(from, target);
+        if (axis.MagnitudeSquared() > 1e-12f)
+        {
+            return axis;
+        }
+        Vector other = global::System.MathF.Abs(from.X) < 0.9f ? new Vector(1.0f, 0.0f, 0.0f) : new Vector(0.0f, 1.0f, 0.0f);
+        return Vector.Cross(from, other);
+    }
+
+    internal static bool WithoutPathfinding(BehaviorType behavior)
+    {
+        return behavior == BehaviorType.Idle || behavior == BehaviorType.Launch || behavior == BehaviorType.FreeFlight ||
+            behavior == BehaviorType.None;
     }
 }

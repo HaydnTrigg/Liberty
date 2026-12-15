@@ -19,7 +19,7 @@ public static class LoadingScreen
         s_loadingScreen.Destroyed = true;
     }
 
-    public static void SetImage(string? file)
+    public static void SetImage(string file)
     {
         if (s_loadingScreen.Image != null)
         {
@@ -62,7 +62,7 @@ public static class LoadingScreen
         LoadingProgress.Register(s_loadingScreen);
     }
 
-    internal const uint IdsLoading = 124;
+    internal const StringId IdsLoading = (StringId)124;
 
     internal const double BarDelay = 2.0;
 
@@ -113,10 +113,10 @@ public static class LoadingScreen
 
         public StaticControl? Model;
 
-        public override bool Setup(Window3D? parent, object? argument)
+        public override bool Setup(Window3D? parent, IWindowSetup? setup)
         {
             Text = CreateText("LoadingProgressText", "PageHeader", new Vector(-0.095f, 0.0192f, 0.0f), null, 0.2f, 0.04f,
-                0, TextBox.AlignCenter, 0, true);
+                StringId.None, TextAlignment.Center, StringId.None, true);
             Model = CreateStatic("LoadingProgressBar", "Interface\\Intro\\objects\\FRONT_loadingbar.cmp",
                 new Vector(0.0f, 0.0f, -1.0f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
             SetOffset(new Vector(0.0f, 0.0f, -1.0f));
@@ -127,7 +127,7 @@ public static class LoadingScreen
             {
                 Text.ReplaceText(Label);
             }
-            return base.Setup(parent, argument);
+            return base.Setup(parent, setup);
         }
 
         public override void Update()
@@ -175,7 +175,7 @@ public static class LoadingScreen
             if (_bar == null)
             {
                 _bar = new ProgressBar();
-                _bar.Setup(null, 0);
+                _bar.Setup(null, null);
                 _bar.Name = "LoadingProgressBar";
                 _bar.Type = "LoadingProgressBar";
             }
@@ -235,7 +235,7 @@ public static class LoadingScreen
             else if (Clear)
             {
                 OpenGl.ClearColor(0.0f, 0.0f, 0.0f, 0.0f);
-                OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+                OpenGl.Clear(color: true, depth: true);
             }
 
             if (_bar != null && s_showProgress)

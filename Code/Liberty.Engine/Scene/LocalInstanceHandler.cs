@@ -5,11 +5,10 @@ namespace Liberty.Engine.Scene;
 
 public sealed class LocalInstanceHandler : IInstanceHandler
 {
-    public const int StorageLength = 17;
+    public const int StorageLength = 16;
 
     private const int Radius = 12;
     private const int Center = 13;
-    private const int Flags = 16;
 
     public float[] Storage { get; } = new float[StorageLength];
 
@@ -28,9 +27,9 @@ public sealed class LocalInstanceHandler : IInstanceHandler
     {
     }
 
-    public void SetPosition(int instance, in Vector position) => position.CopyTo(Storage.AsSpan(9));
+    public void SetPosition(int instance, in Vector position) => position.CopyTo(Storage.AsSpan(Matrix3.FloatCount));
 
-    public Vector GetPosition(int instance) => Vector.From(Storage.AsSpan(9));
+    public Vector GetPosition(int instance) => Vector.From(Storage.AsSpan(Matrix3.FloatCount));
 
     public void SetOrientation(int instance, in Matrix3 orientation) => orientation.CopyTo(Storage);
 
@@ -51,10 +50,6 @@ public sealed class LocalInstanceHandler : IInstanceHandler
         Storage[Radius] = radius;
         center.CopyTo(Storage.AsSpan(Center));
     }
-
-    public void SetInstanceFlags(int instance, uint flags) => Storage[Flags] = BitConverter.UInt32BitsToSingle(flags);
-
-    public uint GetInstanceFlags(int instance) => BitConverter.SingleToUInt32Bits(Storage[Flags]);
 
     public bool JointChanged(int instance) => false;
 }

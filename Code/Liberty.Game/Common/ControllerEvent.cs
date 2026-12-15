@@ -2,12 +2,10 @@ namespace Liberty.Game.Common;
 
 public class ControllerEvent : StateMachineEvent
 {
-    public int Event;
-    public object? Data;
+    public ControllerMessage Message;
 
-    public ControllerEvent(int @event, object? data) : base(StateMachineEventType.User)
+    public ControllerEvent(ControllerMessage message) : base(StateMachineEventType.User)
     {
-        this.Event = @event;
-        this.Data = data;
+        this.Message = message;
     }
 }

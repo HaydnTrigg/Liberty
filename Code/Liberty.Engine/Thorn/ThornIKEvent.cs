@@ -24,7 +24,9 @@ public sealed class ThornIKEvent : ThornEvent
 
     public string? TargetPart;
 
-    public uint TargetType = ThornTarget.Root;
+    public ThornTargetType TargetType = ThornTargetType.Root;
+
+    public ThornIKFlags Flags => (ThornIKFlags)EventFlags;
 
     public Transform EndEffectorTransform = Transform.Identity;
 }

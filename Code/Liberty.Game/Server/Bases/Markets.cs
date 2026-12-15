@@ -1,10 +1,12 @@
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Server.Bases;
 
 public static class Markets
 {
-    public static void GetMinInventory(uint @base, uint good, ref int minimum)
+    public static void GetMinInventory(BaseId @base, GoodId good, ref int minimum)
     {
-        ServerBaseInfo? baseInfo = (good & 0x3FFFFFFF) != 0 ? Gameflow.FindMarket(@base) : null;
+        ServerBaseInfo? baseInfo = good.IsValid ? Gameflow.FindMarket(@base) : null;
         if (baseInfo == null)
         {
             return;
@@ -13,7 +15,7 @@ public static class Markets
         minimum = baseInfo.GetMinInventory(good);
     }
 
-    public static void GetCommoditiesForSaleCount(uint @base, ref int count)
+    public static void GetCommoditiesForSaleCount(BaseId @base, ref int count)
     {
         count = 0;
 
@@ -26,7 +28,7 @@ public static class Markets
         count = baseInfo.GetForSaleCount();
     }
 
-    public static void GetCommoditiesForSale(uint @base, global::System.Span<uint> goods, ref int count)
+    public static void GetCommoditiesForSale(BaseId @base, global::System.Span<GoodId> goods, ref int count)
     {
         ServerBaseInfo? baseInfo = Gameflow.FindMarket(@base);
         if (baseInfo == null)
@@ -37,7 +39,7 @@ public static class Markets
         baseInfo.GetForSale(goods, ref count);
     }
 
-    public static void GetCommoditiesInDemandCount(uint @base, ref int count)
+    public static void GetCommoditiesInDemandCount(BaseId @base, ref int count)
     {
         count = 0;
 
@@ -50,7 +52,7 @@ public static class Markets
         count = baseInfo.GetInDemandCount();
     }
 
-    public static void GetCommoditiesInDemand(uint @base, global::System.Span<uint> goods, ref int count)
+    public static void GetCommoditiesInDemand(BaseId @base, global::System.Span<GoodId> goods, ref int count)
     {
         ServerBaseInfo? baseInfo = Gameflow.FindMarket(@base);
         if (baseInfo == null)

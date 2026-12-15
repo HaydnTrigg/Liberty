@@ -6,18 +6,6 @@ namespace Liberty.Game.Content.Bases;
 
 public class Offer
 {
-    public const int None = 0;
-    public const int BribeType = 1;
-    public const int MissionType = 2;
-    public const int RumorType = 3;
-    public const int Knowledge = 4;
-
-    public Offer()
-    {
-        Type = None;
-        Object = null;
-    }
-
     protected virtual void Destruct()
     {
         Clear();
@@ -25,53 +13,41 @@ public class Offer
 
     public void Delete() => Destruct();
 
-    public int Type;
-    public object? Object;
-    public BribeOffer? Bribe { get => (BribeOffer?)Object; set => Object = value; }
-    public MissionOffer? Mission { get => (MissionOffer?)Object; set => Object = value; }
-    public RumorRecord? Rumor { get => (RumorRecord?)Object; set => Object = value; }
-    public KnowRecord? Know { get => (KnowRecord?)Object; set => Object = value; }
+    public IOfferContent? Content;
 
     public void CopyFrom(Offer other)
     {
         Clear();
-        Type = other.Type;
-        Object = other.Object;
-        if ((Type == MissionType || Type == BribeType) && Object != null)
+        Content = other.Content;
+        if (Content is IReferenceCounted counted)
         {
-            ((IReferenceCounted)Object).AddReference();
+            counted.AddReference();
         }
     }
 
     public void Clear()
     {
-        if ((Type == MissionType || Type == BribeType) && Object != null)
+        if (Content is IReferenceCounted counted)
         {
-            ((IReferenceCounted)Object).Release();
+            counted.Release();
         }
-        Object = null;
-        Type = None;
+        Content = null;
     }
 
-    public uint GetRumorText()
-    {
-        return Rumor!.Texts[0];
-    }
-
-    public bool Accept(ContentPlayer? player, Character? character)
+    public bool Accept(ContentPlayer player, Character character)
     {
         bool accepted = true;
 
-        switch (Type)
+        switch (Content)
         {
-        case BribeType:
+        case BribeOffer bribe:
             {
                 int cash = 0;
-                Player.InspectCash(player!.GetClient(), ref cash);
-                if ((uint)cash >= Bribe!.Cost)
+                Player.InspectCash(player.GetClient(), ref cash);
+                if ((uint)cash >= bribe.Cost)
                 {
-                    Player.AdjustCash(player.GetClient(), -(int)Bribe.Cost);
-                    Empathy.ApplyBribe(player.GetReputation(), Bribe.Reputation, Bribe.Faction, true);
+                    Player.AdjustCash(player.GetClient(), -(int)bribe.Cost);
+                    Empathy.ApplyBribe(player.GetReputation(), bribe.Reputation, bribe.Faction, true);
                     BaseSupport.NotifyBribe(player);
                 }
                 else
@@ -81,37 +57,36 @@ public class Offer
             }
             break;
 
-        case MissionType:
+        case MissionOffer mission:
             {
-                if (player!.GetGroupMission() != 0)
+                if (player.GetGroupMission() != 0)
                 {
                     accepted = false;
                 }
                 else
                 {
-                    MissionCreateInfo info = Mission!;
-                    uint controller = Controllers.Create("content.dll", info.ControllerName, info.Parameters,
-                        (Controllers.Priority)1);
-                    player.StartMission(controller, player.GetBase()!.Base, in character!.Nickname, false, 0);
+                    uint controller = Controllers.Create("content.dll", mission.ControllerName, mission.Parameters,
+                        Controllers.Priority.PriorityAboveNormal);
+                    player.StartMission(controller, player.RequiredBase.Base, in character.Nickname, false, StringId.None);
 
                     MissionResponseMessage message = new();
                     message.Id = controller;
-                    message.Type = 0;
+                    message.Type = OfferResponseType.None;
                     message.Accepted = true;
                     message.Client = player.GetClient();
-                    Controllers.SendMessage(controller, (int)ControllerMessage.MissionResponse, message);
+                    Controllers.SendMessage(controller, message);
                 }
             }
             break;
 
-        case Knowledge:
+        case KnowRecord know:
             {
                 int cash = 0;
-                Player.InspectCash(player!.GetClient(), ref cash);
-                if ((uint)cash >= Know!.Cost)
+                Player.InspectCash(player.GetClient(), ref cash);
+                if ((uint)cash >= know.Cost)
                 {
-                    Player.AdjustCash(player.GetClient(), -(int)Know.Cost);
-                    player.Learn(Know.Knowledge);
+                    Player.AdjustCash(player.GetClient(), -(int)know.Cost);
+                    player.Learn(know.Knowledge);
                 }
                 else
                 {

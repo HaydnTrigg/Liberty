@@ -10,7 +10,7 @@ public class PixelFormatDescription
     public uint AlphaWidth;
     public bool HasAlpha;
 
-    public static PixelFormatDescription? Of(global::Liberty.Graphics.PixelFormat format)
+    public static PixelFormatDescription Of(global::Liberty.Graphics.PixelFormat format)
     {
         if ((uint)format >= FormatCount)
         {

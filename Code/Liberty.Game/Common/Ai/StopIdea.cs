@@ -2,14 +2,13 @@ namespace Liberty.Game.Common.Ai;
 
 public class StopIdea : BaseIdea
 {
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public StopIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
-        return true;
     }
 
-    public override int Update(float deltaTime)
+    public override IdeaStatus Update(float deltaTime)
     {
-        return 0;
+        return IdeaStatus.Running;
     }
 
     public override void Stop()

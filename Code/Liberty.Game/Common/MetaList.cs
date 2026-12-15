@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class MetaList<T>
@@ -69,7 +71,7 @@ public class MetaList<T>
             created.Previous = node;
             created.Next = node.Next;
             node.Next = created;
-            created.Next!.Previous = created;
+            created.RequiredNext.Previous = created;
         }
     }
 
@@ -105,15 +107,15 @@ public class MetaList<T>
         }
         else
         {
-            node.Previous!.Next = node.Next;
-            node.Next!.Previous = node.Previous;
+            node.RequiredPrevious.Next = node.Next;
+            node.RequiredNext.Previous = node.Previous;
         }
         MetaNode<T>? previous = node.Previous;
         FreeNode(node);
         node = previous;
     }
 
-    public bool Traverse(ref MetaNode<T>? node, bool forward = true)
+    public bool Traverse([NotNullWhen(true)] ref MetaNode<T>? node, bool forward = true)
     {
         if (node == null)
         {
@@ -168,7 +170,7 @@ public class MetaList<T>
         SpareNodes = null;
     }
 
-    protected MetaNode<T>? AllocateNode()
+    protected MetaNode<T> AllocateNode()
     {
         if (KeepsSpareNodes && SpareNodes != null)
         {

@@ -6,5 +6,5 @@ public sealed class ThornFloorHeightAnimationEvent : ThornEvent
 
     public string? TargetPart;
 
-    public uint TargetType;
+    public ThornTargetType TargetType;
 }

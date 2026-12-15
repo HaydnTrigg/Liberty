@@ -2,7 +2,7 @@ namespace Liberty.Game.Server;
 
 public struct UseItemRequest
 {
-    public uint Ship;
+    public ObjectId Ship;
     public ushort Id;
     public ushort Count;
 }

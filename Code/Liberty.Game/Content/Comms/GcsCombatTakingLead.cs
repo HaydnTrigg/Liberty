@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatTakingLead : GcsLine
 {
-    public GcsCombatTakingLead(SystemInfo? system, uint sender) : base(system, sender, 0)
+    public GcsCombatTakingLead(SystemInfo system, ObjectId sender) : base(system, sender, ObjectId.None)
     {
         NpcDirectives? npc = system.FindShip(Sender);
         if (npc == null || !GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatLevel2))

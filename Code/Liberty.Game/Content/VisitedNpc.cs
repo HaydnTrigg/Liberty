@@ -1,22 +1,18 @@
-using Liberty.Game.Content.RandomMissions;
-
 namespace Liberty.Game.Content;
 
-public class VisitedNpc : IdPair
+public class VisitedNpc
 {
-    public VisitedNpc(uint @base, uint npc, int count = 666, int state = MissionRunning)
+    public VisitedNpc(BaseId @base, uint npc, int count = 666, VisitedMissionState state = VisitedMissionState.Running)
     {
         this.MeetingCount = count;
         this.MissionState = state;
-        First = @base;
-        Second = npc;
+        Base = @base;
+        Npc = npc;
     }
 
-    public int MeetingCount;
-    public int MissionState;
+    public BaseId Base;
+    public uint Npc;
 
-    public const int MissionRunning = 1;
-    public const int MissionSucceeded = 2;
-    public const int MissionFailed = 3;
-    public const int MissionAborted = 4;
+    public int MeetingCount;
+    public VisitedMissionState MissionState;
 }

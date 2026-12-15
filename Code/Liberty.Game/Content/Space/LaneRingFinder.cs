@@ -6,9 +6,9 @@ namespace Liberty.Game.Content.Space;
 
 public static class LaneRingFinder
 {
-    public static TradeLaneRing FindNearestLaneRing(SystemInfo? system, in Vector position)
+    public static TradeLaneRing FindNearestLaneRing(SystemInfo system, in Vector position)
     {
-        List<TradeLane> lanes = system!.GetTradeLanes();
+        List<TradeLane> lanes = system.GetTradeLanes();
         TradeLaneRing nearest = new();
         float nearestDistance = -1.0f;
 
@@ -26,9 +26,9 @@ public static class LaneRingFinder
         return nearest;
     }
 
-    public static TradeLaneRing FindNearestLaneEnd(SystemInfo? system, in Vector position)
+    public static TradeLaneRing FindNearestLaneEnd(SystemInfo system, in Vector position)
     {
-        List<TradeLane> lanes = system!.GetTradeLanes();
+        List<TradeLane> lanes = system.GetTradeLanes();
         TradeLaneRing nearest = new();
         float nearestDistance = -1.0f;
 
@@ -90,16 +90,16 @@ public static class LaneRingFinder
             }
         }
 
-        if (destination.HasValue && !NicknameId.IsNull(between.Ring))
+        if (destination.HasValue && between.Ring.IsValid)
         {
             nearest.CopyFrom(between);
         }
         return nearest;
     }
 
-    public static void GetLaneOfRing(SystemInfo? system, uint ring, TradeLaneRings lane)
+    public static void GetLaneOfRing(SystemInfo system, ObjectId ring, TradeLaneRings lane)
     {
-        List<TradeLane> lanes = system!.GetTradeLanes();
+        List<TradeLane> lanes = system.GetTradeLanes();
 
         foreach (TradeLane tradeLane in lanes)
         {
@@ -114,7 +114,7 @@ public static class LaneRingFinder
         }
     }
 
-    public static void GetLaneRing(SystemInfo? system, uint ring, TradeLaneRing result)
+    public static void GetLaneRing(SystemInfo system, ObjectId ring, TradeLaneRing result)
     {
         TradeLaneRings lane = new();
 
@@ -129,18 +129,18 @@ public static class LaneRingFinder
         }
     }
 
-    public static void FindLaneSpawn(SystemInfo? system, SystemZone? zone, SpawnLocation? spawn, ref uint entry, ref uint exit, ref Vector position, ref Matrix3 orientation, float distanceBehindRing)
+    public static void FindLaneSpawn(SystemInfo system, SystemZone? zone, SpawnLocation spawn, ref ObjectId entry, ref ObjectId exit, ref Vector position, ref Matrix3 orientation, float distanceBehindRing)
     {
         VectorSet<TradeLaneRings> lanes = new();
 
-        entry = 0;
+        entry = ObjectId.None;
 
-        bool reverse = zone != null ? zone.IsTradeLane && spawn!.ZoneKind == 0 : false;
+        bool reverse = zone != null ? zone.IsTradeLane && spawn.ZoneKind == SpawnZoneKind.Zone : false;
 
-        system!.FindLaneRings(spawn!.Transform.Translation, LaneSpawnRange, lanes);
-        if (reverse)
+        system.FindLaneRings(spawn.Transform.Translation, LaneSpawnRange, lanes);
+        if (reverse && zone != null)
         {
-            lanes.RemoveAll(lane => Zones.ClassifyPoint(zone!.Zone, lane[0].Position) > 1.0f);
+            lanes.RemoveAll(lane => Zones.ClassifyPoint(zone.Zone, lane[0].Position) > 1.0f);
         }
 
         if (lanes.Count == 0)
@@ -162,7 +162,7 @@ public static class LaneRingFinder
 
             if (laneIndex == -1)
             {
-                entry = exit = 0;
+                entry = exit = ObjectId.None;
                 return;
             }
 
@@ -182,8 +182,10 @@ public static class LaneRingFinder
             bool nearEnd = (exitIndex < entryRing && (entryRing == 1 || entryRing == 2)) ||
                 (exitIndex > entryRing && (entryRing == size - 2 || entryRing == size - 3));
 
-            int direction = Vector.Dot(exitPosition - entryPosition, entryOrientation.GetK()) < 0.0f ? 1 : -1;
-            float side = direction == 1 ? -distanceBehindRing : distanceBehindRing;
+            PathDirection direction = Vector.Dot(exitPosition - entryPosition, entryOrientation.GetK()) < 0.0f
+                ? PathDirection.Forward
+                : PathDirection.Backward;
+            float side = direction == PathDirection.Forward ? -distanceBehindRing : distanceBehindRing;
             Vector start = entryPosition + entryOrientation * new Vector(0.0f, 0.0f, side);
             float idle = system.GetLaneIdleTime(direction, entry);
             float gap = 0.0f;
@@ -192,7 +194,7 @@ public static class LaneRingFinder
                 (!nearEnd || idle >= LaneIdleTime || idle < 0.0f))
             {
                 orientation = entryOrientation;
-                if (direction == 1)
+                if (direction == PathDirection.Forward)
                 {
                     position = entryPosition + entryOrientation * new Vector(0.0f, LaneSpawnOffset, side);
                 }
@@ -216,16 +218,17 @@ public static class LaneRingFinder
     internal const float LaneIdleTime = 7.0f;
     internal const float LaneSpawnOffset = 255.0f;
 
-    internal static bool FindRingAway(List<TradeLaneRing> lane, uint index, int direction, in Vector position, ref uint found, ref int previous)
+    internal static bool FindRingAway(List<TradeLaneRing> lane, uint index, PathDirection direction, in Vector position, ref uint found, ref int previous)
     {
-        for (; index < (uint)lane.Count; index += (uint)direction)
+        for (; index < (uint)lane.Count; index += (uint)(int)direction)
         {
-            if ((direction == 1 && index > 0) || (direction == -1 && index < (uint)(lane.Count - 1)))
+            if ((direction == PathDirection.Forward && index > 0) ||
+                (direction == PathDirection.Backward && index < (uint)(lane.Count - 1)))
             {
                 if ((lane[(int)index].Position - position).Magnitude() > MinLaneSpawnDistance)
                 {
                     found = index;
-                    previous = (int)(found - (uint)direction);
+                    previous = (int)(found - (uint)(int)direction);
                     return true;
                 }
             }
@@ -236,18 +239,18 @@ public static class LaneRingFinder
         return false;
     }
 
-    internal static bool IsHiddenFromPlayers(SystemInfo? system, in Vector position)
+    internal static bool IsHiddenFromPlayers(SystemInfo system, in Vector position)
     {
         float nearest = 0;
 
-        return !(system!.IsNearPlayer(position, PlayerNearRange, ref nearest) ||
+        return !(system.IsNearPlayer(position, PlayerNearRange, ref nearest) ||
             system.IsSeenByPlayer(position, PlayerNearRange, PlayerViewAngle) ||
             system.IsNearPlayerLaneEnd(position, PlayerNearRange));
     }
 
-    internal static bool PickLaneEntry(SystemInfo? system, List<TradeLaneRing> lane, SpawnLocation? spawn, bool reverse, ref uint entry, ref int exit)
+    internal static bool PickLaneEntry(SystemInfo system, List<TradeLaneRing> lane, SpawnLocation spawn, bool reverse, ref uint entry, ref int exit)
     {
-        ref readonly Vector origin = ref spawn!.Transform.Translation;
+        ref readonly Vector origin = ref spawn.Transform.Translation;
         float nearestDistance = -1.0f;
         int nearest = -1;
         int index = 0;
@@ -268,23 +271,23 @@ public static class LaneRingFinder
         }
 
         int last = lane.Count - 1;
-        bool reversed = spawn.ZoneKind != 0 || (reverse && nearest != 0 && nearest != last);
+        bool reversed = spawn.ZoneKind != SpawnZoneKind.Zone || (reverse && nearest != 0 && nearest != last);
 
         if (nearest == 0)
         {
-            return FindRingAway(lane, 0, 1, origin, ref entry, ref exit) &&
+            return FindRingAway(lane, 0, PathDirection.Forward, origin, ref entry, ref exit) &&
                 reversed == IsHiddenFromPlayers(system, lane[0].Position);
         }
         if (nearest == last)
         {
-            return FindRingAway(lane, (uint)nearest, -1, origin, ref entry, ref exit) &&
+            return FindRingAway(lane, (uint)nearest, PathDirection.Backward, origin, ref entry, ref exit) &&
                 reversed == IsHiddenFromPlayers(system, lane[^1].Position);
         }
 
-        int direction = GameRandom.Index(2) == 1 ? 1 : -1;
+        PathDirection direction = GameRandom.Index(2) == 1 ? PathDirection.Forward : PathDirection.Backward;
 
         if (!FindRingAway(lane, (uint)nearest, direction, origin, ref entry, ref exit) &&
-            !FindRingAway(lane, (uint)nearest, -direction, origin, ref entry, ref exit))
+            !FindRingAway(lane, (uint)nearest, (PathDirection)(-(int)direction), origin, ref entry, ref exit))
         {
             return false;
         }

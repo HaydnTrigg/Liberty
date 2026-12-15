@@ -2,19 +2,19 @@ namespace Liberty.Game.Network;
 
 public class CommonActivateCruisePacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public bool Activate = false;
     public bool Disrupted = false;
 
     public CommonActivateCruisePacket()
     {
-        SetType(CommonPacketType.ActivateCruise);
+        SetType(PacketType.ActivateCruise);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteBool(Activate) ||
             !WriteBool(Disrupted))
         {
@@ -23,10 +23,10 @@ public class CommonActivateCruisePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadBool(ref Activate) ||
             !ReadBool(ref Disrupted))
         {

@@ -7,7 +7,7 @@ public static class ClientArchetypeCensus
     public class Kind
     {
         public string? Name;
-        public global::System.Action<Archetype.IArchetypeEnumerator?>? Enumerate;
+        public required global::System.Action<Archetype.IArchetypeEnumerator> Enumerate;
     }
 
     public static void Write(CensusWriter census)
@@ -43,9 +43,9 @@ public static class ClientArchetypeCensus
         }
     }
 
-    internal static void WriteHitEffects(CensusWriter census, string? key, List<ArchetypeClient.HitEffect> effects)
+    internal static void WriteHitEffects(CensusWriter census, string key, List<ArchetypeClient.HitEffect> effects)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", effects.Count);
         for (int hitEffectIndex = 0; hitEffectIndex < effects.Count; hitEffectIndex++)
         {
@@ -278,7 +278,7 @@ public static class ClientArchetypeCensus
             this.Function = function;
         }
 
-        public bool Enumerate(Archetype.Root? archetype)
+        public bool Enumerate(Archetype.Root archetype)
         {
             Function(archetype);
             return true;
@@ -287,7 +287,7 @@ public static class ClientArchetypeCensus
         public global::System.Action<Archetype.Root> Function;
     }
 
-    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator?>? enumerate, global::System.Action<Archetype.Root> function)
+    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator> enumerate, global::System.Action<Archetype.Root> function)
     {
         ArchetypeEnumerator enumerator = new(function);
         enumerate(enumerator);

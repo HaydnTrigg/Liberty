@@ -13,8 +13,6 @@ internal sealed class GraphicsDevice : IDisposable
     private const DxgiFormat ColorFormat = DxgiFormat.B8G8R8A8Unorm;
     private const DxgiFormat DepthFormat = DxgiFormat.D24UnormS8Uint;
 
-    private ID3D11Device? _device;
-    private ID3D11DeviceContext? _context;
     private IDXGIFactory2? _factory;
 
     private IDXGISwapChain1? _swapChain;
@@ -41,25 +39,32 @@ internal sealed class GraphicsDevice : IDisposable
     private ID3D11RasterizerState? _screenRasterizer;
     private ID3D11DepthStencilState? _noDepth;
     private ID3D11BlendState? _noColorWrites;
-    private readonly ID3D11DepthStencilState?[] _clearDepthStencil = new ID3D11DepthStencilState?[4];
+    private readonly ID3D11DepthStencilState?[] _clearDepthStencil = new ID3D11DepthStencilState?[2];
+
+    private const int ResizeFailed = HResult.Fail;
 
     private static readonly DepthStencilOperationDescription s_keepStencil = new()
     {
-        StencilFailOperation = 1,
-        StencilDepthFailOperation = 1,
-        StencilPassOperation = 1,
-        StencilFunction = 8,
+        StencilFailOperation = StencilOperation.Keep,
+        StencilDepthFailOperation = StencilOperation.Keep,
+        StencilPassOperation = StencilOperation.Keep,
+        StencilFunction = CompareFunction.Always,
     };
 
-    private GraphicsDevice()
+    private GraphicsDevice(ID3D11Device device, ID3D11DeviceContext context, int featureLevel)
     {
+        Device = device;
+        Context = context;
+        FeatureLevel = featureLevel;
     }
 
-    public ID3D11Device Device => _device!;
+    public ID3D11Device Device { get; }
 
-    public ID3D11DeviceContext Context => _context!;
+    public ID3D11DeviceContext Context { get; }
 
-    public int FeatureLevel { get; private set; }
+    private ID3D11Buffer ClearValues => _clearValues ?? throw new InvalidOperationException("The clear pass has no constants.");
+
+    public int FeatureLevel { get; }
 
     public uint MaxTextureSize => FeatureLevel >= Direct3D11.FeatureLevel110 ? 16384u : 8192u;
 
@@ -71,10 +76,9 @@ internal sealed class GraphicsDevice : IDisposable
 
     public static GraphicsDevice? Create(bool debug)
     {
-        GraphicsDevice device = new();
-        if (!device.CreateDevice(Direct3D11.DriverTypeHardware, debug) && !device.CreateDevice(Direct3D11.DriverTypeWarp, debug))
+        GraphicsDevice? device = CreateDevice(Direct3D11.DriverTypeHardware, debug) ?? CreateDevice(Direct3D11.DriverTypeWarp, debug);
+        if (device == null)
         {
-            device.Dispose();
             return null;
         }
         if (!device.Initialize())
@@ -91,7 +95,7 @@ internal sealed class GraphicsDevice : IDisposable
         return Device.CheckFormatSupport(format, out uint support) >= 0 && (support & Needed) == Needed;
     }
 
-    private bool CreateDevice(int driverType, bool debug)
+    private static GraphicsDevice? CreateDevice(int driverType, bool debug)
     {
         ReadOnlySpan<int> levels = [Direct3D11.FeatureLevel110, Direct3D11.FeatureLevel101, Direct3D11.FeatureLevel100];
         uint flags = Direct3D11.CreateDeviceBgraSupport | (debug ? Direct3D11.CreateDeviceDebug : 0);
@@ -102,27 +106,26 @@ internal sealed class GraphicsDevice : IDisposable
             flags &= ~Direct3D11.CreateDeviceDebug;
             result = Direct3D11.CreateDevice(driverType, flags, levels, out createdDevice, out level, out createdContext);
         }
-        if (!HResult.Check(result, $"D3D11CreateDevice (driver type {driverType})"))
+        if (!HResult.Check(result, $"D3D11CreateDevice (driver type {driverType})") || createdDevice == null || createdContext == null)
         {
-            return false;
+            createdContext?.Dispose();
+            createdDevice?.Dispose();
+            return null;
         }
-        _device = createdDevice;
-        _context = createdContext;
-        FeatureLevel = level;
         Log.Notice($"Liberty.Graphics: Direct3D 11 device, feature level {level >> 12}_{(level >> 8) & 0xF}{(driverType == Direct3D11.DriverTypeWarp ? " (WARP)" : "")}");
-        return true;
+        return new GraphicsDevice(createdDevice, createdContext, level);
     }
 
     private bool Initialize()
     {
         using IDXGIDevice? dxgiDevice = Device.QueryInterface<IDXGIDevice>();
         IDXGIAdapter? adapter = null;
-        if (dxgiDevice == null || !HResult.Check(dxgiDevice.GetAdapter(out adapter), "IDXGIDevice.GetAdapter"))
+        if (dxgiDevice == null || !HResult.Check(dxgiDevice.GetAdapter(out adapter), "IDXGIDevice.GetAdapter") || adapter == null)
         {
             adapter?.Dispose();
             return false;
         }
-        using IDXGIAdapter ownedAdapter = adapter!;
+        using IDXGIAdapter ownedAdapter = adapter;
         if (!HResult.Check(ownedAdapter.GetParent(out _factory), "IDXGIAdapter.GetParent(IDXGIFactory2)"))
         {
             return false;
@@ -150,25 +153,25 @@ internal sealed class GraphicsDevice : IDisposable
             HResult.Check(Device.CreateShaderResourceView(_gammaTexture, out _gammaView), "CreateShaderResourceView(gamma ramp)");
         }
 
-        _pointSampler = CreateSampler(0x0);
-        _linearSampler = CreateSampler(0x15);
+        _pointSampler = CreateSampler(SamplerDescription.FilterPoint);
+        _linearSampler = CreateSampler(SamplerDescription.FilterLinear);
 
         BufferDescription valuesDescription = new() { ByteWidth = 32, Usage = Usage.Default, BindFlags = BindFlags.ConstantBuffer };
         HResult.Check(Device.CreateBuffer(valuesDescription, out _clearValues), "CreateBuffer(clear values)");
 
-        RasterizerDescription rasterizer = new() { FillMode = 3, CullMode = 1, DepthClipEnable = 1 };
+        RasterizerDescription rasterizer = new() { FillMode = FillMode.Solid, CullMode = CullMode.None, DepthClipEnable = 1 };
         HResult.Check(Device.CreateRasterizerState(rasterizer, out _screenRasterizer), "CreateRasterizerState(screen)");
 
-        DepthStencilDescription depth = new() { DepthFunction = 8, FrontFace = s_keepStencil, BackFace = s_keepStencil };
+        DepthStencilDescription depth = new() { DepthFunction = CompareFunction.Always, FrontFace = s_keepStencil, BackFace = s_keepStencil };
         HResult.Check(Device.CreateDepthStencilState(depth, out _noDepth), "CreateDepthStencilState(none)");
 
         BlendDescription blend = new();
-        blend.RenderTarget[0].SourceBlend = 2;
-        blend.RenderTarget[0].DestinationBlend = 1;
-        blend.RenderTarget[0].BlendOperation = 1;
-        blend.RenderTarget[0].SourceBlendAlpha = 2;
-        blend.RenderTarget[0].DestinationBlendAlpha = 1;
-        blend.RenderTarget[0].BlendOperationAlpha = 1;
+        blend.RenderTarget[0].SourceBlend = BlendFactor.One;
+        blend.RenderTarget[0].DestinationBlend = BlendFactor.Zero;
+        blend.RenderTarget[0].BlendOperation = BlendOperation.Add;
+        blend.RenderTarget[0].SourceBlendAlpha = BlendFactor.One;
+        blend.RenderTarget[0].DestinationBlendAlpha = BlendFactor.Zero;
+        blend.RenderTarget[0].BlendOperationAlpha = BlendOperation.Add;
         HResult.Check(Device.CreateBlendState(blend, out _noColorWrites), "CreateBlendState(no colour)");
 
         SetGammaRamp(null);
@@ -177,7 +180,7 @@ internal sealed class GraphicsDevice : IDisposable
 
     private ID3D11SamplerState? CreateSampler(uint filter)
     {
-        SamplerDescription description = new() { Filter = filter, AddressU = 3, AddressV = 3, AddressW = 3, ComparisonFunction = 1, MaxLod = float.MaxValue };
+        SamplerDescription description = new() { Filter = filter, AddressU = TextureAddress.Clamp, AddressV = TextureAddress.Clamp, AddressW = TextureAddress.Clamp, ComparisonFunction = CompareFunction.Never, MaxLod = float.MaxValue };
         HResult.Check(Device.CreateSamplerState(description, out ID3D11SamplerState? sampler), "CreateSamplerState(screen)");
         return sampler;
     }
@@ -219,21 +222,21 @@ internal sealed class GraphicsDevice : IDisposable
             Usage = Usage.Default,
             BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource,
         };
-        if (!HResult.Check(Device.CreateTexture2D(colorDescription, out _colorTexture), $"CreateTexture2D(render target {width} x {height})"))
+        if (!HResult.Check(Device.CreateTexture2D(colorDescription, out _colorTexture), $"CreateTexture2D(render target {width} x {height})") || _colorTexture == null)
         {
             DestroyTargets();
             return false;
         }
-        HResult.Check(Device.CreateRenderTargetView(_colorTexture!, out _colorTarget), "CreateRenderTargetView");
-        HResult.Check(Device.CreateShaderResourceView(_colorTexture!, out _colorView), "CreateShaderResourceView(render target)");
+        HResult.Check(Device.CreateRenderTargetView(_colorTexture, out _colorTarget), "CreateRenderTargetView");
+        HResult.Check(Device.CreateShaderResourceView(_colorTexture, out _colorView), "CreateShaderResourceView(render target)");
 
         Texture2DDescription depthDescription = colorDescription with { Format = DepthFormat, BindFlags = BindFlags.DepthStencil };
-        if (!HResult.Check(Device.CreateTexture2D(depthDescription, out _depthTexture), "CreateTexture2D(depth)"))
+        if (!HResult.Check(Device.CreateTexture2D(depthDescription, out _depthTexture), "CreateTexture2D(depth)") || _depthTexture == null)
         {
             DestroyTargets();
             return false;
         }
-        HResult.Check(Device.CreateDepthStencilView(_depthTexture!, out _depthView), "CreateDepthStencilView");
+        HResult.Check(Device.CreateDepthStencilView(_depthTexture, out _depthView), "CreateDepthStencilView");
 
         if (targetWindow != 0 && !CreateSwapChain(targetWindow))
         {
@@ -259,24 +262,24 @@ internal sealed class GraphicsDevice : IDisposable
             Scaling = SwapChainDescription.ScalingNone,
             SwapEffect = SwapChainDescription.SwapEffectFlipDiscard,
         };
-        if (!HResult.Check(_factory!.CreateSwapChainForHwnd(Device, targetWindow, description, out _swapChain), "CreateSwapChainForHwnd"))
+        if (_factory == null || !HResult.Check(_factory.CreateSwapChainForHwnd(Device, targetWindow, description, out _swapChain), "CreateSwapChainForHwnd") || _swapChain == null)
         {
             return false;
         }
         _factory.MakeWindowAssociation(targetWindow, IDXGIFactory2.NoWindowChanges | IDXGIFactory2.NoAltEnter);
         _swapWidth = width;
         _swapHeight = height;
-        return CreateBackBufferTarget();
+        return CreateBackBufferTarget(_swapChain);
     }
 
-    private bool CreateBackBufferTarget()
+    private bool CreateBackBufferTarget(IDXGISwapChain1 swapChain)
     {
-        if (!HResult.Check(_swapChain!.GetBuffer(0, out ID3D11Texture2D? buffer), "IDXGISwapChain.GetBuffer"))
+        if (!HResult.Check(swapChain.GetBuffer(0, out ID3D11Texture2D? buffer), "IDXGISwapChain.GetBuffer") || buffer == null)
         {
             buffer?.Dispose();
             return false;
         }
-        using ID3D11Texture2D backBuffer = buffer!;
+        using ID3D11Texture2D backBuffer = buffer;
         return HResult.Check(Device.CreateRenderTargetView(backBuffer, out _backBufferTarget), "CreateRenderTargetView(back buffer)");
     }
 
@@ -288,11 +291,8 @@ internal sealed class GraphicsDevice : IDisposable
 
     public void DestroyTargets()
     {
-        if (_context != null)
-        {
-            _context.ClearState();
-            _context.Flush();
-        }
+        Context.ClearState();
+        Context.Flush();
         Release(ref _backBufferTarget);
         Release(ref _swapChain);
         Release(ref _colorView);
@@ -314,40 +314,33 @@ internal sealed class GraphicsDevice : IDisposable
 
     public void BindTargets() => Context.OMSetRenderTargets([_colorTarget], _depthView);
 
-    public void ClearWhole(ClearFlags flags, uint color, float depth, byte stencil)
+    public void ClearWhole(bool clearColor, bool clearDepth, uint color, float depth)
     {
-        if ((flags & ClearFlags.Color) != 0)
+        if (clearColor)
         {
             Context.ClearRenderTargetView(_colorTarget, ColorToFloats(color));
         }
-        uint depthFlags = ((flags & ClearFlags.Depth) != 0 ? ID3D11DeviceContext.ClearDepth : 0) |
-            ((flags & ClearFlags.Stencil) != 0 ? ID3D11DeviceContext.ClearStencil : 0);
-        if (depthFlags != 0)
+        if (clearDepth)
         {
-            Context.ClearDepthStencilView(_depthView, depthFlags, depth, stencil);
+            Context.ClearDepthStencilView(_depthView, ID3D11DeviceContext.ClearDepth, depth, 0);
         }
     }
 
-    public void ClearArea(PixelRectangle area, ClearFlags flags, uint color, float depth, byte stencil)
+    public void ClearArea(PixelRectangle area, bool clearColor, bool clearDepth, uint color, float depth)
     {
         float[] values = new float[8];
         ColorToFloats(color).CopyTo(values, 0);
         values[4] = depth;
-        Context.UpdateSubresource<float>(_clearValues!, 0, values, 0);
+        Context.UpdateSubresource<float>(ClearValues, 0, values, 0);
 
-        int stateIndex = ((flags & ClearFlags.Depth) != 0 ? 1 : 0) | ((flags & ClearFlags.Stencil) != 0 ? 2 : 0);
+        int stateIndex = clearDepth ? 1 : 0;
         if (_clearDepthStencil[stateIndex] == null)
         {
             DepthStencilDescription description = new()
             {
-                DepthEnable = (flags & ClearFlags.Depth) != 0 ? 1 : 0,
+                DepthEnable = clearDepth ? 1 : 0,
                 DepthWriteMask = 1,
-                DepthFunction = 8,
-                StencilEnable = (flags & ClearFlags.Stencil) != 0 ? 1 : 0,
-                StencilReadMask = 0xFF,
-                StencilWriteMask = 0xFF,
-                FrontFace = new DepthStencilOperationDescription { StencilFailOperation = 3, StencilDepthFailOperation = 3, StencilPassOperation = 3, StencilFunction = 8 },
-                BackFace = new DepthStencilOperationDescription { StencilFailOperation = 3, StencilDepthFailOperation = 3, StencilPassOperation = 3, StencilFunction = 8 },
+                DepthFunction = CompareFunction.Always,
             };
             HResult.Check(Device.CreateDepthStencilState(description, out _clearDepthStencil[stateIndex]), "CreateDepthStencilState(clear)");
         }
@@ -364,8 +357,8 @@ internal sealed class GraphicsDevice : IDisposable
         ID3D11DeviceContext immediate = Context;
         immediate.RSSetViewport(viewport);
         immediate.RSSetState(_screenRasterizer);
-        immediate.OMSetBlendState((flags & ClearFlags.Color) != 0 ? null : _noColorWrites, 0xFFFFFFFF);
-        immediate.OMSetDepthStencilState(_clearDepthStencil[stateIndex], stencil);
+        immediate.OMSetBlendState(clearColor ? null : _noColorWrites, ID3D11DeviceContext.AllSamples);
+        immediate.OMSetDepthStencilState(_clearDepthStencil[stateIndex], 0);
         immediate.IASetInputLayout(null);
         immediate.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         immediate.VSSetShader(_screenVertexShader);
@@ -405,9 +398,9 @@ internal sealed class GraphicsDevice : IDisposable
             Context.OMSetRenderTargets([], null);
             Release(ref _backBufferTarget);
             if (!HResult.Check(_swapChain.ResizeBuffers(0, width, height, DxgiFormat.Unknown, 0), "IDXGISwapChain.ResizeBuffers") ||
-                !CreateBackBufferTarget())
+                !CreateBackBufferTarget(_swapChain))
             {
-                return unchecked((int)0x80004005);
+                return ResizeFailed;
             }
             _swapWidth = width;
             _swapHeight = height;
@@ -422,7 +415,7 @@ internal sealed class GraphicsDevice : IDisposable
         ID3D11SamplerState? sampler = area.Width == Width && area.Height == Height ? _pointSampler : _linearSampler;
         immediate.RSSetViewport(viewport);
         immediate.RSSetState(_screenRasterizer);
-        immediate.OMSetBlendState(null, 0xFFFFFFFF);
+        immediate.OMSetBlendState(null, ID3D11DeviceContext.AllSamples);
         immediate.OMSetDepthStencilState(_noDepth, 0);
         immediate.IASetInputLayout(null);
         immediate.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
@@ -467,15 +460,15 @@ internal sealed class GraphicsDevice : IDisposable
                 Usage = Usage.Staging,
                 CpuAccessFlags = CpuAccessFlags.Read,
             };
-            if (!HResult.Check(Device.CreateTexture2D(description, out _readback), "CreateTexture2D(read back)"))
+            if (!HResult.Check(Device.CreateTexture2D(description, out _readback), "CreateTexture2D(read back)") || _readback == null)
             {
                 return null;
             }
         }
 
-        Context.CopyResource(_readback!, _colorTexture);
+        Context.CopyResource(_readback, _colorTexture);
         byte[] pixels = new byte[Width * Height * 4];
-        if (!HResult.Check(Context.Read(_readback!, 0, (int)Width * 4, (int)Height, pixels), "Map(read back)"))
+        if (!HResult.Check(Context.Read(_readback, 0, (int)Width * 4, (int)Height, pixels), "Map(read back)"))
         {
             return null;
         }
@@ -508,7 +501,7 @@ internal sealed class GraphicsDevice : IDisposable
         Release(ref _presentPixelShader);
         Release(ref _screenVertexShader);
         Release(ref _factory);
-        Release(ref _context);
-        Release(ref _device);
+        Context.Dispose();
+        Device.Dispose();
     }
 }

@@ -8,7 +8,7 @@ namespace Liberty.Game.Content.Space;
 
 public static class ShipQueue
 {
-    public static LinkedListNode<DockReservation>? FindDockEntry(LinkedList<DockReservation> reservations, uint ship)
+    public static LinkedListNode<DockReservation>? FindDockEntry(LinkedList<DockReservation> reservations, ObjectId ship)
     {
         for (LinkedListNode<DockReservation>? node = reservations.First; node != null; node = node.Next)
         {
@@ -20,7 +20,7 @@ public static class ShipQueue
         return null;
     }
 
-    public static bool QueueNpcShip(NpcShipInfo info, uint queueObject, out NpcShip? ship)
+    public static bool QueueNpcShip(NpcShipInfo info, ObjectId queueObject, out NpcShip? ship)
     {
         if (!ContentModule.Current._queuedNpcShips.TryGetValue(queueObject, out LinkedList<NpcShipInfo>? waiting))
         {
@@ -36,9 +36,9 @@ public static class ShipQueue
     public static NpcShip? CreateQueuedShips()
     {
         NpcShip? result = null;
-        uint? queue = NpcShipQueue.NextQueue(null);
+        ObjectId? queue = NpcShipQueue.NextQueue(null);
 
-        while (queue is uint objectId)
+        while (queue is ObjectId objectId)
         {
             LinkedList<NpcShipInfo> waiting = ContentModule.Current._queuedNpcShips[objectId];
             LinkedListNode<NpcShipInfo>? node = waiting.First;
@@ -63,30 +63,30 @@ public static class ShipQueue
                 Vector dockPosition = default;
                 Matrix3 dockOrientation = default;
 
-                if ((type & ObjectType.Gates) != 0)
+                if (type.IsGate)
                 {
                     if (info.FormationPosition == 0 || info.Leader == -1)
                     {
-                        AddFirstDirective<NpcDelayDirective>(info, 1).SetDelay(2.0f);
+                        AddFirstDirective<NpcDelayDirective>(info).SetDelay(2.0f);
                     }
                 }
-                else if ((type & SpaceSupport.DockObjectTypes) != 0)
+                else if (type.IsDockable)
                 {
-                    if ((type & ObjectType.DockingRing) != 0)
+                    if (type == ObjectType.DockingRing)
                     {
                         index = 1;
                     }
 
-                    int reputation = info.Reputation.Object.GetReputation();
-                    int dock = DockPoints.CheckDock(info.Members, reputation, 0, null, objectId, ref index);
+                    int reputation = info.Reputation.Required.GetReputation();
+                    DockHostResponse dock = DockPoints.CheckDock(info.Members, reputation, ObjectId.None, null, objectId, ref index);
 
-                    if (dock == 0 || dock == 2)
+                    if (dock == DockHostResponse.Hostile || dock == DockHostResponse.DockDenied)
                     {
                         info.Delete();
                         node = RemoveQueued(waiting, node);
                         continue;
                     }
-                    if (dock == 5 || (dock == 3 && info.DespawnTime >= 0.0f))
+                    if (dock == DockHostResponse.Dock || (dock == DockHostResponse.DockInUse && info.DespawnTime >= 0.0f))
                     {
                         foreach (NpcShipInfo dropped in waiting)
                         {
@@ -95,24 +95,25 @@ public static class ShipQueue
                         waiting.Clear();
                         break;
                     }
-                    if (dock == 3)
+                    if (dock == DockHostResponse.DockInUse)
                     {
                         node = node.Next;
                         continue;
                     }
 
-                    if (dock == 4)
+                    if (dock == DockHostResponse.ProceedDock)
                     {
                         SpaceObjects.GetTerminalInfo(objectId, index, terminal);
                         SpaceObjects.GetHardpoint(objectId, terminal.Hardpoint, ref dockPosition, ref dockOrientation);
                     }
                     PlaceLaunchedShip(info, type, terminal.Type, dockPosition, dockOrientation);
 
-                    bool moor = terminal.Type != 2 && terminal.Type != 3 && terminal.Type != 4 && terminal.Type != 5;
+                    bool moor = terminal.Type != TerminalType.Unnamed && terminal.Type != TerminalType.MoorSmall && terminal.Type != TerminalType.MoorMedium &&
+                        terminal.Type != TerminalType.MoorLarge;
 
                     if (info.DespawnTime != -1.0f || moor)
                     {
-                        AddFirstDirective<NpcLaunchDirective>(info, 21).SetTarget(objectId, index, (uint)terminal.Type);
+                        AddFirstDirective<NpcLaunchDirective>(info).SetTarget(objectId, index, terminal.Type);
                     }
                 }
 
@@ -125,28 +126,26 @@ public static class ShipQueue
                 {
                     result = ship;
                 }
-                info.System.AddShip(ship);
+                info.RequiredSystem.AddShip(ship);
 
-                ControlledObject created = ship;
-
-                ContentMessage.Send(ObjectIds.All, ContentMessage.NpcCreated, created);
-                if ((type & ObjectType.Gates) != 0)
+                Controllers.SendMessage(ObjectIds.All, new NpcCreatedMessage { Ship = ship });
+                if (type.IsGate)
                 {
                     SpaceObjects.JumpIn(ship.GetId(), objectId);
                 }
-                else if ((type & SpaceSupport.DockObjectTypes) != 0)
+                else if (type.IsDockable)
                 {
                     DockReservation reservation = new();
 
-                    reservation.System = info.System.GetId();
+                    reservation.System = info.RequiredSystem.GetId();
                     reservation.Target = objectId;
                     reservation.DockPointIndex = index;
                     reservation.Ship = ship.Id;
                     reservation.AtPoint = true;
                     ContentModule.Current._dockRequests.AddLast(reservation.Clone());
-                    if ((type & SpaceSupport.LaunchHailTypes) != 0)
+                    if (type is ObjectType.Station or ObjectType.Capital)
                     {
-                        ((GcsPhantomHandler)GcsHandlers.GetHandler(0)).AddPendingHail(ship.GetId(), SpaceSupport.AnyPhantom, SpaceSupport.LaunchHailDelay);
+                        ((GcsPhantomHandler)GcsHandlers.Require(GcsHandlerKind.Phantom)).AddPendingHail(ship.GetId(), SpaceSupport.AnyPhantom, SpaceSupport.LaunchHailDelay);
                     }
 
                     GcsLaunchEvent @event = new(info.System);
@@ -157,7 +156,7 @@ public static class ShipQueue
                     @event.Receiver = ship.Id;
                     ContentModule.Current._gcsManager.Handle(@event);
 
-                    if ((type & ObjectType.Station) == 0)
+                    if (type != ObjectType.Station)
                     {
                         SpaceObjects.Launch(ship.GetId(), objectId, 0);
                     }
@@ -201,9 +200,9 @@ public static class ShipQueue
         }
     }
 
-    internal static void PlaceLaunchedShip(NpcShipInfo? info, ObjectType type, int dockType, in Vector position, in Matrix3 orientation)
+    internal static void PlaceLaunchedShip(NpcShipInfo info, ObjectType type, TerminalType dockType, in Vector position, in Matrix3 orientation)
     {
-        if ((type & ObjectType.DockingRing) != 0)
+        if (type == ObjectType.DockingRing)
         {
             float height = GameRandom.NextSingle(0.0f, 10000.0f);
 
@@ -212,7 +211,7 @@ public static class ShipQueue
         }
 
         info.Orientation = orientation;
-        if (dockType != 3 && dockType != 4 && dockType != 5)
+        if (dockType != TerminalType.MoorSmall && dockType != TerminalType.MoorMedium && dockType != TerminalType.MoorLarge)
         {
             Matrix3 turn = new(new Quaternion(info.Orientation.GetJ(), MathConstants.Pi));
 
@@ -231,9 +230,9 @@ public static class ShipQueue
         info.Position = info.Orientation * delta + position;
     }
 
-    internal static TDirective AddFirstDirective<TDirective>(NpcShipInfo info, int directiveType) where TDirective : NpcDirective
+    internal static TDirective AddFirstDirective<TDirective>(NpcShipInfo info) where TDirective : NpcDirective, new()
     {
-        TDirective directive = (TDirective)NpcDirective.Create(directiveType)!;
+        TDirective directive = new();
         info.Directives.Insert(0, directive);
         return directive;
     }

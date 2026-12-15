@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Engine.Scene;
 
@@ -8,22 +9,10 @@ public sealed class SkeletonInstance
     private readonly SceneEngine _engine;
     private readonly DeformableComponent _component;
 
-    internal SkeletonInstance(SceneEngine engine, DeformableComponent component)
+    internal SkeletonInstance(SceneEngine engine, DeformableComponent component, SkeletonArchetype archetype)
     {
         _engine = engine;
         _component = component;
-    }
-
-    public SkeletonArchetype? Archetype { get; private set; }
-
-    public BoneInstance[] Bones { get; private set; } = [];
-
-    public int NextBone { get; private set; }
-
-    public int Root => Bones[0].Index;
-
-    public void Create(SkeletonArchetype archetype)
-    {
         Archetype = archetype;
 
         Bones = new BoneInstance[archetype.Bones.Count > 0 ? archetype.Bones.Count : 1];
@@ -52,6 +41,14 @@ public sealed class SkeletonInstance
         }
     }
 
+    public SkeletonArchetype Archetype { get; }
+
+    public BoneInstance[] Bones { get; }
+
+    public int NextBone { get; private set; }
+
+    public int Root => Bones[0].Index;
+
     public void GetLooseInstances(List<int> loose)
     {
         foreach (BoneInstance bone in Bones)
@@ -66,7 +63,7 @@ public sealed class SkeletonInstance
     private bool OnCreateInstance(int instance, int archetype)
     {
         bool result = false;
-        for (int boneIndex = NextBone; boneIndex < Archetype!.Bones.Count; boneIndex++)
+        for (int boneIndex = NextBone; boneIndex < Archetype.Bones.Count; boneIndex++)
         {
             result = Archetype.Bones[boneIndex].Archetype == archetype;
             if (result)
@@ -84,10 +81,10 @@ public sealed class SkeletonInstance
     {
         BoneInstance handler = Bones[boneIndex];
         handler.Tracked = boneIndex == 0;
-        handler.Archetype = Archetype!.Bones[boneIndex];
+        handler.Archetype = Archetype.Bones[boneIndex];
         _engine.SetInstanceHandler(instance, handler);
         return handler;
     }
 
-    public void Release() => Archetype?.Release();
+    public void Release() => Archetype.Release();
 }

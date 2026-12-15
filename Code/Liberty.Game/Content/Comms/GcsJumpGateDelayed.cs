@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsJumpGateDelayed : GcsLine
 {
-    public GcsJumpGateDelayed(SystemInfo? system, uint sender, uint receiver, uint destination) : base(system, sender, receiver)
+    public GcsJumpGateDelayed(SystemInfo system, ObjectId sender, ObjectId receiver, SystemId destination) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {

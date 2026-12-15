@@ -4,6 +4,6 @@ public class ClientCargoScanPacket : ValuePairPacket
 {
     public ClientCargoScanPacket()
     {
-        SetType(ClientPacketType.CargoScan);
+        SetType(PacketType.CargoScan);
     }
 }

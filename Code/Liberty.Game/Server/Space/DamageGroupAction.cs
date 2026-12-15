@@ -13,7 +13,7 @@ public class DamageGroupAction : ServerFuseAction
 
     protected internal bool Relative;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DamageGroupAction action = new DamageGroupAction();
         action.CopyArchetypeProperties(this);
@@ -45,13 +45,13 @@ public class DamageGroupAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
-            Owner.DamageGroup(GroupName, (float)Hitpoints, Relative, damage);
-            Owner.ApplyDamageList(damage);
+            RequiredOwner.DamageGroup(GroupName, (float)Hitpoints, Relative, damage);
+            RequiredOwner.ApplyDamageList(damage);
         }
         base.Trigger(@object, subObject);
     }

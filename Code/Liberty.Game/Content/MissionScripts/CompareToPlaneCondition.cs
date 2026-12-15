@@ -5,11 +5,11 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class CompareToPlaneCondition : TriggerCondition
 {
-    public CompareToPlaneCondition(MissionBase? mission) : base(mission)
+    public CompareToPlaneCondition(MissionBase mission) : base(mission)
     {
         Object = "";
         Outside = false;
-        ObjectId = 0;
+        ObjectId = ObjectId.None;
     }
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
@@ -20,7 +20,7 @@ public class CompareToPlaneCondition : TriggerCondition
 
     public bool Outside;
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
     public override void Read(IniFileReader ini)
     {
@@ -45,14 +45,14 @@ public class CompareToPlaneCondition : TriggerCondition
         ObjectId = Mission.FindShipId(Object);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         if (!TriggerCondition.IsInSpace(Mission))
         {
             return false;
         }
 
-        if (NicknameId.IsNull(ObjectId))
+        if (!ObjectId.IsValid)
         {
             ObjectId = Mission.FindShipId(Object);
         }
@@ -60,7 +60,7 @@ public class CompareToPlaneCondition : TriggerCondition
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (!NicknameId.IsNull(ObjectId) && SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
+        if (ObjectId.IsValid && SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
         {
             float distance = Vector.Dot(PlaneNormal, location) + PlaneOffset;
 

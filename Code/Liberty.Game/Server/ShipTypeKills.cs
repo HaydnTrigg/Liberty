@@ -6,6 +6,6 @@ public struct ShipTypeKills
     {
     }
 
-    public uint ShipArchetype = 0;
+    public ArchetypeId ShipArchetype = ArchetypeId.None;
     public int Count = 0;
 }

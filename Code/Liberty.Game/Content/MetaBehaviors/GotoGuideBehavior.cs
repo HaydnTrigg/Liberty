@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Comms;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.Players;
@@ -21,16 +22,16 @@ public class GotoGuideBehavior : GuideBehavior
 
     public bool TargetInGroup()
     {
-        SystemInfo? system = Owner.GetSystem();
+        SystemInfo? system = RequiredOwner.GetSystem();
         if (system == null)
         {
             return false;
         }
         NpcDirectives? ship = system.FindShip(Target);
-        return ship != null && ship.Leader == Owner.Leader;
+        return ship != null && ship.Leader == RequiredOwner.Leader;
     }
 
-    public void SetState(int state)
+    public void SetState(GuideState state)
     {
         if (state == this.State)
         {
@@ -45,17 +46,17 @@ public class GotoGuideBehavior : GuideBehavior
     public Vector Destination;
     public float Radius;
     public string TargetName { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
-    public uint Target;
+    public ObjectId Target;
     public bool Lead;
     public NpcDirective? Directive;
-    public int State;
-    public int LastState;
-    public int Priority;
+    public GuideState State;
+    public GuideState LastState;
+    public ShipAi.DirectivePriority Priority;
     public List<GuideWaypoint> Waypoints = new();
     public Vector JoinPoint;
     public float TimeSinceGetGoingCall;
     public int GetGoingCallCount;
-    public List<uint> Attackers = new();
+    public List<ObjectId> Attackers = new();
     public bool StateChanged;
     public bool NodeEndCalled;
 
@@ -75,7 +76,7 @@ public class GotoGuideBehavior : GuideBehavior
         JoinPoint = other.JoinPoint;
         TimeSinceGetGoingCall = other.TimeSinceGetGoingCall;
         GetGoingCallCount = other.GetGoingCallCount;
-        Attackers = new List<uint>(other.Attackers);
+        Attackers = new List<ObjectId>(other.Attackers);
         StateChanged = other.StateChanged;
         NodeEndCalled = other.NodeEndCalled;
     }
@@ -85,16 +86,16 @@ public class GotoGuideBehavior : GuideBehavior
         return new GotoGuideBehavior(this);
     }
 
-    public GotoGuideBehavior(GotoGuideDefinition? definition) : base(definition)
+    public GotoGuideBehavior(GotoGuideDefinition definition) : base(definition)
     {
         Offset = definition.Offset;
         Destination = definition.Destination;
         Radius = definition.Radius;
         TargetName = definition.Target;
-        Target = 0;
+        Target = ObjectId.None;
         Lead = definition.Lead;
-        State = 1;
-        LastState = 0;
+        State = GuideState.Start;
+        LastState = GuideState.None;
         Priority = definition.Priority;
         Waypoints = definition.Waypoints.ConvertAll(waypoint => waypoint.Clone());
         TimeSinceGetGoingCall = 0.0f;
@@ -161,17 +162,17 @@ public class GotoGuideBehavior : GuideBehavior
     {
         if (Owner != null)
         {
-            Target = Owner.GetSystem().FindObjectId(TargetName, Owner.GetController());
+            Target = RequiredOwner.RequiredSystem.FindObjectId(TargetName, RequiredOwner.GetController());
         }
     }
 
     public override void Reset()
     {
-        State = 1;
-        LastState = 0;
+        State = GuideState.Start;
+        LastState = GuideState.None;
     }
 
-    public override bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public override bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
         bool found = false;
 
@@ -185,53 +186,53 @@ public class GotoGuideBehavior : GuideBehavior
         {
             switch (LastState)
             {
-                case 2:
-                    if ((Owner.GetPosition() - waypoint.Start).Magnitude() < GuideRange)
+                case GuideState.ToWaypoint:
+                    if ((RequiredOwner.GetPosition() - waypoint.Start).Magnitude() < GuideRange)
                     {
-                        if (State == 6)
+                        if (State == GuideState.ToFreeWaypointEnd)
                         {
                             return false;
                         }
-                        SetState(6);
+                        SetState(GuideState.ToFreeWaypointEnd);
                     }
                     else
                     {
-                        kind = 3;
+                        kind = FleeDestinationType.Position;
                         position = waypoint.Start;
                         radius = GuideRange;
                         found = true;
                     }
                     break;
 
-                case 3:
-                case 5:
-                    kind = 3;
+                case GuideState.Waiting:
+                case GuideState.ToLaneEntry:
+                    kind = FleeDestinationType.Position;
                     position = waypoint.End;
                     radius = GuideRange;
                     found = true;
                     break;
 
-                case 6:
-                    if ((Owner.GetPosition() - waypoint.End).Magnitude() < GuideRange)
+                case GuideState.ToFreeWaypointEnd:
+                    if ((RequiredOwner.GetPosition() - waypoint.End).Magnitude() < GuideRange)
                     {
-                        if (State == 9)
+                        if (State == GuideState.AtWaypointEnd)
                         {
                             return false;
                         }
-                        SetState(9);
+                        SetState(GuideState.AtWaypointEnd);
                     }
                     else
                     {
-                        kind = 3;
+                        kind = FleeDestinationType.Position;
                         position = waypoint.End;
                         radius = GuideRange;
                         found = true;
                     }
                     break;
 
-                case 9:
+                case GuideState.AtWaypointEnd:
                     Waypoints.RemoveAt(0);
-                    SetState(Waypoints.Count == 0 ? 10 : 2);
+                    SetState(Waypoints.Count == 0 ? GuideState.AtDestination : GuideState.ToWaypoint);
                     break;
 
                 default:
@@ -242,16 +243,16 @@ public class GotoGuideBehavior : GuideBehavior
         return found;
     }
 
-    public bool CheckTarget(int state, uint objectId)
+    public bool CheckTarget(BehaviorType maneuver, ObjectId objectId)
     {
-        if (state != 7)
+        if (maneuver != BehaviorType.Dock)
         {
             return TargetInGroup();
         }
 
         GuideWaypoint waypoint = CurrentWaypoint();
-        SystemInfo? system = Owner.GetSystem();
-        if (waypoint.Kind != 0 || system == null)
+        SystemInfo? system = RequiredOwner.GetSystem();
+        if (waypoint.Kind != GuideWaypointKind.TradeLane || system == null)
         {
             return false;
         }
@@ -273,7 +274,7 @@ public class GotoGuideBehavior : GuideBehavior
     public bool FindLaneEntry()
     {
         GuideWaypoint waypoint = CurrentWaypoint();
-        if (waypoint.Kind != 0)
+        if (waypoint.Kind != GuideWaypointKind.TradeLane)
         {
             return false;
         }
@@ -282,7 +283,7 @@ public class GotoGuideBehavior : GuideBehavior
         Matrix3 orientation = default;
         SpaceObjects.GetLocation(Target, ref position, ref orientation);
 
-        SystemInfo? system = Owner.GetSystem();
+        SystemInfo? system = RequiredOwner.GetSystem();
         if (system == null)
         {
             return false;
@@ -318,13 +319,13 @@ public class GotoGuideBehavior : GuideBehavior
         {
             GuideWaypoint waypoint = Waypoints[index];
             if (index != 0 && (position - waypoint.Start).MagnitudeSquared() < WaypointRange * WaypointRange &&
-                (Owner.GetPosition() - position).MagnitudeSquared() >= 4000000.0f)
+                (RequiredOwner.GetPosition() - position).MagnitudeSquared() >= 4000000.0f)
             {
                 JoinPoint = waypoint.Start;
                 return true;
             }
             if ((position - waypoint.End).MagnitudeSquared() < WaypointRange * WaypointRange &&
-                (Owner.GetPosition() - position).MagnitudeSquared() >= 4000000.0f)
+                (RequiredOwner.GetPosition() - position).MagnitudeSquared() >= 4000000.0f)
             {
                 JoinPoint = waypoint.End;
                 return true;
@@ -333,7 +334,7 @@ public class GotoGuideBehavior : GuideBehavior
         return false;
     }
 
-    public override void HandleEvent(int @event, object? data)
+    public override void HandleEvent(ControllerMessage message)
     {
         float range = GuideRange < Radius ? Radius : GuideRange;
 
@@ -344,47 +345,43 @@ public class GotoGuideBehavior : GuideBehavior
 
         if (Waypoints.Count == 0)
         {
-            SetState(10);
+            SetState(GuideState.AtDestination);
         }
         GuideWaypoint waypoint = CurrentWaypoint();
-        int kind = waypoint.Kind;
+        GuideWaypointKind kind = waypoint.Kind;
 
-        switch (@event)
+        switch (message)
         {
-            case (int)ControllerMessage.LaneRequest:
+            case LaneRequestMessage request:
             {
-                LaneRequestMessage request = (LaneRequestMessage)data;
-                if (State >= 2 && State <= 5 && request.Ship == Target && CheckTarget(7, request.Target))
+                if (State >= GuideState.ToWaypoint && State <= GuideState.ToLaneEntry && request.Ship == Target && CheckTarget(BehaviorType.Dock, request.Target))
                 {
-                    SetState(7);
+                    SetState(GuideState.ThroughLane);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.TradelaneEnter:
+            case TradelaneEnterMessage lane:
             {
-                TradelaneMessage lane = (TradelaneMessage)data;
-                if (lane.Ship == Target && CheckTarget(7, lane.FirstRing))
+                if (lane.Ship == Target && CheckTarget(BehaviorType.Dock, lane.FirstRing))
                 {
                     ShipAi.LockManeuvers(Target, true);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.FormationRequest:
+            case FormationRequestMessage request:
             {
-                ShipRequestMessage request = (ShipRequestMessage)data;
-                if (State == 3 && Target == request.Ship && Owner.GetId() == request.Target)
+                if (State == GuideState.Waiting && Target == request.Ship && Owner.GetId() == request.Target)
                 {
-                    SetState(7);
+                    SetState(GuideState.ThroughLane);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.ObjectDestroyed:
-                if (State == 4)
+            case ObjectDestroyedMessage destroyed:
+                if (State == GuideState.UnderAttack)
                 {
-                    ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data;
                     Attackers.Remove(destroyed.Object);
                     if (Attackers.Count == 0)
                     {
@@ -394,67 +391,67 @@ public class GotoGuideBehavior : GuideBehavior
                 }
                 break;
 
-            case (int)ControllerMessage.Heartbeat:
+            case HeartbeatMessage heartbeat:
                 switch (State)
                 {
-                    case 1:
-                        SetState(2);
+                    case GuideState.Start:
+                        SetState(GuideState.ToWaypoint);
                         break;
 
-                    case 2:
+                    case GuideState.ToWaypoint:
                         if ((Owner.GetPosition() - waypoint.Start).MagnitudeSquared() < range * range)
                         {
-                            if (kind == 0)
+                            if (kind == GuideWaypointKind.TradeLane)
                             {
                                 ContentPlayer? player = ContentPlayer.FindByShip(Target);
                                 if (player != null)
                                 {
-                                    if (CheckTarget(player.GetManeuver(), (uint)player.GetManeuverTarget()))
+                                    if (CheckTarget(player.GetManeuver(), player.GetManeuverTarget()))
                                     {
-                                        SetState(7);
+                                        SetState(GuideState.ThroughLane);
                                     }
                                     else
                                     {
                                         SayGuideLine(Owner, Target, "mb_gg_cmd_enter_tl");
-                                        SetState(3);
+                                        SetState(GuideState.Waiting);
                                     }
                                 }
                             }
-                            else if (kind == 1)
+                            else if (kind == GuideWaypointKind.StraightFlight)
                             {
-                                SetState(6);
+                                SetState(GuideState.ToFreeWaypointEnd);
                             }
                         }
                         else if (FindNearWaypoint())
                         {
-                            SetState(8);
+                            SetState(GuideState.ToJoinPoint);
                         }
                         break;
 
-                    case 3:
+                    case GuideState.Waiting:
                         if ((FindLaneEntry() || TargetInGroup()) && !Owner.IsClassMember(ShipClasses.LargeShips))
                         {
                             TimeSinceGetGoingCall = 0;
                             GetGoingCallCount = 0;
-                            SetState(5);
+                            SetState(GuideState.ToLaneEntry);
                         }
                         else if (FindNearWaypoint())
                         {
                             TimeSinceGetGoingCall = 0;
                             GetGoingCallCount = 0;
-                            SetState(8);
+                            SetState(GuideState.ToJoinPoint);
                         }
                         else if (TimeSinceGetGoingCall >= CommandInterval)
                         {
                             if (GetGoingCallCount >= 5)
                             {
-                                if (kind == 0)
+                                if (kind == GuideWaypointKind.TradeLane)
                                 {
-                                    SetState(7);
+                                    SetState(GuideState.ThroughLane);
                                 }
-                                else if (kind == 1)
+                                else if (kind == GuideWaypointKind.StraightFlight)
                                 {
-                                    SetState(6);
+                                    SetState(GuideState.ToFreeWaypointEnd);
                                 }
                             }
                             else
@@ -464,39 +461,39 @@ public class GotoGuideBehavior : GuideBehavior
                             }
                             TimeSinceGetGoingCall = 0;
                         }
-                        TimeSinceGetGoingCall += (float)data;
+                        TimeSinceGetGoingCall += heartbeat.Seconds;
                         break;
 
-                    case 5:
+                    case GuideState.ToLaneEntry:
                     {
                         ContentPlayer? player = ContentPlayer.FindByShip(Target);
                         if (FindLaneEntry() || TargetInGroup())
                         {
-                            if (player != null && CheckTarget(player.GetManeuver(), (uint)player.GetManeuverTarget()))
+                            if (player != null && CheckTarget(player.GetManeuver(), player.GetManeuverTarget()))
                             {
-                                SetState(7);
+                                SetState(GuideState.ThroughLane);
                             }
                             else if ((Owner.GetPosition() - waypoint.End).MagnitudeSquared() < range * range)
                             {
-                                SetState(9);
+                                SetState(GuideState.AtWaypointEnd);
                             }
                         }
                         else
                         {
-                            SetState(3);
+                            SetState(GuideState.Waiting);
                         }
                         break;
                     }
 
-                    case 6:
-                    case 7:
+                    case GuideState.ToFreeWaypointEnd:
+                    case GuideState.ThroughLane:
                         if ((Owner.GetPosition() - waypoint.End).MagnitudeSquared() < range * range)
                         {
-                            SetState(9);
+                            SetState(GuideState.AtWaypointEnd);
                         }
                         break;
 
-                    case 8:
+                    case GuideState.ToJoinPoint:
                         if ((Owner.GetPosition() - JoinPoint).MagnitudeSquared() < range * range)
                         {
                             SystemInfo? system = Owner.GetSystem();
@@ -504,11 +501,11 @@ public class GotoGuideBehavior : GuideBehavior
                             {
                                 PlanGuideWaypoints(system, Owner.GetPosition(), Destination, Waypoints);
                             }
-                            SetState(2);
+                            SetState(GuideState.ToWaypoint);
                         }
                         break;
 
-                    case 9:
+                    case GuideState.AtWaypointEnd:
                     {
                         NpcDirectives? ship = null;
                         SystemInfo? system = Owner.GetSystem();
@@ -520,13 +517,13 @@ public class GotoGuideBehavior : GuideBehavior
                         if (FindNearWaypoint())
                         {
                             NodeEndCalled = false;
-                            SetState(8);
+                            SetState(GuideState.ToJoinPoint);
                         }
                         else if (ship != null && (ship.GetPosition() - Owner.GetPosition()).MagnitudeSquared() < 4000000.0f)
                         {
                             NodeEndCalled = false;
                             Waypoints.RemoveAt(0);
-                            SetState(Waypoints.Count == 0 ? 10 : 2);
+                            SetState(Waypoints.Count == 0 ? GuideState.AtDestination : GuideState.ToWaypoint);
                         }
                         else if (!NodeEndCalled)
                         {
@@ -536,39 +533,37 @@ public class GotoGuideBehavior : GuideBehavior
                         break;
                     }
 
-                    case 10:
+                    case GuideState.AtDestination:
                         Done = true;
                         break;
                 }
                 break;
 
-            case (int)ControllerMessage.TradelaneLeave:
+            case TradelaneLeaveMessage lane:
             {
-                TradelaneMessage lane = (TradelaneMessage)data;
                 if (lane.Ship == Target)
                 {
                     ShipAi.LockManeuvers(Target, false);
                 }
-                if (lane.Ship == Owner.GetId() && State == 7 &&
+                if (lane.Ship == Owner.GetId() && State == GuideState.ThroughLane &&
                     (Owner.GetPosition() - waypoint.End).MagnitudeSquared() > range * range)
                 {
-                    SetState(3);
+                    SetState(GuideState.Waiting);
                 }
                 break;
             }
 
-            case ContentMessage.CombatState:
+            case CombatStateMessage combat:
             {
-                CombatStateMessage combat = (CombatStateMessage)data;
-                int type = (int)combat.Type;
-                uint attacker = combat.Sender;
+                CombatState type = combat.Type;
+                ObjectId attacker = combat.Sender;
                 bool involved = attacker == Target || attacker == Owner.GetId() || combat.Receiver == Target ||
                     combat.Receiver == Owner.GetId();
 
                 switch (State)
                 {
-                    case 4:
-                        if (type == 4 || type == 3)
+                    case GuideState.UnderAttack:
+                        if (type == CombatState.NoTarget)
                         {
                             Attackers.Remove(attacker);
                             if (Attackers.Count == 0)
@@ -577,7 +572,7 @@ public class GotoGuideBehavior : GuideBehavior
                                 SetState(LastState);
                             }
                         }
-                        else if (type == 0 && involved)
+                        else if (type == CombatState.Attacking && involved)
                         {
                             if (!Attackers.Contains(attacker))
                             {
@@ -586,22 +581,22 @@ public class GotoGuideBehavior : GuideBehavior
                         }
                         break;
 
-                    case 2:
-                    case 3:
-                    case 5:
-                    case 7:
-                        if (type == 0 && involved)
+                    case GuideState.ToWaypoint:
+                    case GuideState.Waiting:
+                    case GuideState.ToLaneEntry:
+                    case GuideState.ThroughLane:
+                        if (type == CombatState.Attacking && involved)
                         {
                             if (!Attackers.Contains(attacker))
                             {
                                 Attackers.Add(attacker);
                             }
-                            if (State == 7)
+                            if (State == GuideState.ThroughLane)
                             {
-                                State = 3;
+                                State = GuideState.Waiting;
                             }
                             Owner.SetQuiet(true);
-                            SetState(4);
+                            SetState(GuideState.UnderAttack);
                         }
                         break;
                 }
@@ -619,7 +614,7 @@ public class GotoGuideBehavior : GuideBehavior
     {
         GuideWaypoint waypoint = CurrentWaypoint();
 
-        if (!StateChanged || Owner.InTradeLane())
+        if (!StateChanged || RequiredOwner.InTradeLane())
         {
             return;
         }
@@ -629,7 +624,7 @@ public class GotoGuideBehavior : GuideBehavior
 
         switch (State)
         {
-            case 2:
+            case GuideState.ToWaypoint:
             {
                 NpcDirective.CreateWithPriority(NpcDirectiveType.Guide, out NpcGuideDirective guideDirective, Priority);
                 guideDirective.Setup(Target, Offset, waypoint.Start, 500.0f, Lead, false);
@@ -638,20 +633,20 @@ public class GotoGuideBehavior : GuideBehavior
                 break;
             }
 
-            case 3:
-                Owner.CancelDirectives();
+            case GuideState.Waiting:
+                RequiredOwner.CancelDirectives();
                 break;
 
-            case 5:
+            case GuideState.ToLaneEntry:
             {
-                NpcGuideDirective? guideDirective = (NpcGuideDirective?)NpcDirective.Create(NpcDirectiveType.Guide);
+                NpcGuideDirective guideDirective = (NpcGuideDirective)NpcDirective.Require(NpcDirectiveType.Guide);
                 guideDirective.Setup(Target, Offset, JoinPoint, 500.0f, Lead, false);
                 Directive = guideDirective;
                 directives.Add(Directive);
                 break;
             }
 
-            case 6:
+            case GuideState.ToFreeWaypointEnd:
             {
                 NpcDirective.CreateWithPriority(NpcDirectiveType.Guide, out NpcGuideDirective guideDirective, Priority);
                 guideDirective.Setup(Target, Offset, waypoint.End, 500.0f, Lead, true);
@@ -660,16 +655,16 @@ public class GotoGuideBehavior : GuideBehavior
                 break;
             }
 
-            case 7:
+            case GuideState.ThroughLane:
             {
-                SystemInfo? system = Owner.GetSystem();
+                SystemInfo? system = RequiredOwner.GetSystem();
                 if (system != null)
                 {
                     List<TradeLaneRing> rings = new();
                     system.GetTradeLane(waypoint.EndRing, rings);
-                    TradeLaneRing ring = LaneRingFinder.FindNearestRing(Owner.GetPosition(), rings, null);
+                    TradeLaneRing ring = LaneRingFinder.FindNearestRing(RequiredOwner.GetPosition(), rings, null);
 
-                    NpcDockDirective? dock = (NpcDockDirective?)NpcDirective.Create(NpcDirectiveType.Dock);
+                    NpcDockDirective dock = (NpcDockDirective)NpcDirective.Require(NpcDirectiveType.Dock);
                     dock.SetTarget(ring.Ring, waypoint.EndRing);
                     Directive = dock;
                     directives.Add(Directive);
@@ -677,17 +672,17 @@ public class GotoGuideBehavior : GuideBehavior
                 break;
             }
 
-            case 8:
+            case GuideState.ToJoinPoint:
             {
-                SystemInfo? system = Owner.GetSystem();
+                SystemInfo? system = RequiredOwner.GetSystem();
                 if (system != null)
                 {
-                    RoutePlanning.PlanRoute(system, Owner.GetPosition(), JoinPoint, directives, Radius);
+                    RoutePlanning.PlanRoute(system, RequiredOwner.GetPosition(), JoinPoint, directives, Radius);
                 }
                 break;
             }
 
-            case 10:
+            case GuideState.AtDestination:
             {
                 NpcDirective.CreateWithPriority(NpcDirectiveType.Guide, out NpcGuideDirective guideDirective, Priority);
                 guideDirective.Setup(Target, Offset, Destination, Radius, Lead, false);
@@ -697,7 +692,7 @@ public class GotoGuideBehavior : GuideBehavior
             }
         }
 
-        Owner.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+        RequiredOwner.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
     }
 
     internal const float GuideRange = 1500.0f;
@@ -705,13 +700,13 @@ public class GotoGuideBehavior : GuideBehavior
     internal const float LaneEntryRange = 3000.0f;
     internal const float CommandInterval = 30.0f;
 
-    internal static void PlanGuideWaypoints(SystemInfo? system, in Vector origin, in Vector destination, List<GuideWaypoint> waypoints)
+    internal static void PlanGuideWaypoints(SystemInfo system, in Vector origin, in Vector destination, List<GuideWaypoint> waypoints)
     {
         waypoints.Clear();
         RoutePlanning.PlanWaypoints(system, origin, destination, waypoints, 1000.0f);
     }
 
-    internal static void SayGuideLine(NpcShip? owner, uint target, string? line)
+    internal static void SayGuideLine(NpcShip owner, ObjectId target, string line)
     {
         uint voice = 0;
         SpaceObjects.GetVoiceId(owner.GetId(), ref voice);
@@ -721,7 +716,7 @@ public class GotoGuideBehavior : GuideBehavior
         {
             if (GcsLineParts.GetLineVariant(line, "-", voice, out string text))
             {
-                system.SendComm(owner.GetId(), target, GameApi.GetNicknameId(text), 0, 0, null, 0.5f);
+                system.SendComm(owner.GetId(), target, GameApi.GetNicknameId(text), 0, StringId.None, null, 0.5f);
             }
         }
     }

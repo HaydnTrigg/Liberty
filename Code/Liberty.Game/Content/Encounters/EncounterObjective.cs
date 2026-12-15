@@ -6,9 +6,9 @@ public class EncounterObjective : EncounterObjectiveBase
     {
     }
 
-    public virtual int GetKind()
+    public virtual EncounterObjectiveClass GetKind()
     {
-        return 2;
+        return EncounterObjectiveClass.Place;
     }
 
     public FormattedText.NavigationMarker Marker = new();
@@ -20,16 +20,16 @@ public class EncounterObjective : EncounterObjectiveBase
         Parameters.AddRange(text.Parameters);
     }
 
-    public bool GetSystem(ref uint system)
+    public bool GetSystem(ref SystemId system)
     {
         system = Marker.System;
         return true;
     }
 
-    public virtual void SetTarget(uint system, int idsName, Vector position)
+    public virtual void SetTarget(SystemId system, StringId idsName, Vector position)
     {
         Marker.System = system;
-        Marker.IdsName = (uint)idsName;
+        Marker.IdsName = idsName;
         Marker.Position = position;
     }
 
@@ -44,17 +44,19 @@ public class EncounterObjective : EncounterObjectiveBase
         Marker.Position = position;
     }
 
-    public override FormattedText? GetText(IEncounterTextParameters? textParameters)
+    public override FormattedText GetText(IEncounterTextParameters textParameters)
     {
-        if (Text.StringId == 0)
+        if (Text.StringId == StringId.None)
         {
             Text.BeginMadLib(StringId);
-            foreach (int parameter in this.Parameters)
+            foreach (EncounterTextParameter parameter in this.Parameters)
             {
-                textParameters!.AppendParameter(parameter, Text);
+                textParameters.AppendParameter(parameter, Text);
             }
             Text.AppendNavigationMarker(Marker);
         }
         return Text;
     }
+
+    public const StringId MarkerValue = (StringId)1101;
 }

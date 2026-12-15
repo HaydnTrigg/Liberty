@@ -4,6 +4,6 @@ public class ServerGameflowDestroyScriptBehaviorPacket : ValuePairPacket
 {
     public ServerGameflowDestroyScriptBehaviorPacket()
     {
-        SetType(ServerPacketType.GameflowDestroyScriptBehavior);
+        SetType(PacketType.GameflowDestroyScriptBehavior);
     }
 }

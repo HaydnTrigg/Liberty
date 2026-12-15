@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Client.Common;
@@ -19,6 +20,7 @@ public class AsteroidField
     public CommonAsteroids.AsteroidField? CommonField;
     public SortedDictionary<uint, ClientAsteroid.AsteroidCube> Cubes = [];
     public Universe.Zone? Zone;
+    internal Universe.Zone RequiredZone => Zone ?? throw new InvalidOperationException("The asteroid field has no zone.");
     public int CubeSize;
     public int FillDistance;
     public float EmptyCubeFrequency;
@@ -28,7 +30,7 @@ public class AsteroidField
     public FieldVertex[]? Vertices;
     public ushort[]? Indices;
     public uint IndexCount;
-    public uint PrimitiveType;
+    public global::Liberty.Files.PrimitiveType PrimitiveType;
     public Vector DiffuseColor;
     public Vector AmbientColor;
     public float MaxAlpha;
@@ -418,10 +420,10 @@ public class AsteroidField
             {
                 global::Liberty.Rendering.Meshes.IMesh? mesh;
                 global::Liberty.Rendering.Meshes.IRenderableMesh? renderable;
-                int index = asteroid.AsteroidArchetype.EngineIndex;
+                int index = asteroid.RequiredArchetype.EngineIndex;
                 if (AsteroidRendering.QueryArchetype(index, out mesh) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
                 {
-                    GameLog.Error($"no mesh for asteroid archetype ({asteroid.AsteroidArchetype.Nickname.GetString()})");
+                    GameLog.Error($"no mesh for asteroid archetype ({asteroid.RequiredArchetype.Nickname.GetString()})");
                 }
                 if (mesh == null)
                 {
@@ -450,7 +452,7 @@ public class AsteroidField
                 if (AsteroidRendering.QueryArchetype(index, out renderable) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
                 {
                     GameLog.Error(
-                        $"no renderable mesh for asteroid archetype ({asteroid.AsteroidArchetype.Nickname.GetString()})");
+                        $"no renderable mesh for asteroid archetype ({asteroid.RequiredArchetype.Nickname.GetString()})");
                 }
                 if (renderable == null)
                 {
@@ -500,7 +502,7 @@ public class AsteroidField
         IndexCount = (uint)totalIndices;
     }
 
-    public void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float deltaTime)
+    public void Update(global::Liberty.Engine.Cameras.IRenderCamera camera, float deltaTime)
     {
         if (NebulaLookupPending && Zone != null)
         {
@@ -572,7 +574,7 @@ public class AsteroidField
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         bool lit = false;
         Vector position = camera.Position;
@@ -581,7 +583,7 @@ public class AsteroidField
         {
             SetLights(camera, 100.0f);
             lit = true;
-            Billboards.Draw(camera, Exclusions, 2);
+            Billboards.Draw(camera, Exclusions, Exclusion.ExcludeObjectType.Billboards);
         }
         if (ClientConfig.IsOptionOn(ConfigOption.Asteroids) && ClientConfig.IsOptionOn(ConfigOption.Objects) && CommonField != null && CommonField.NearField(position))
         {
@@ -602,13 +604,13 @@ public class AsteroidField
         }
     }
 
-    public void SetLights(global::Liberty.Engine.Cameras.IRenderCamera? camera, float distance)
+    public void SetLights(global::Liberty.Engine.Cameras.IRenderCamera camera, float distance)
     {
         Vector offset = camera.Orientation.GetK() * distance;
         float fogAmount = 1.0f;
         if (ContainsFog)
         {
-            if (CameraNebula.Current != null && CameraNebula.State != 0)
+            if (CameraNebula.Current != null && CameraNebula.State != NebulaView.None)
             {
                 Nebula = CameraNebula.Current;
                 fogAmount = CameraNebula.Current.GetFogAmount();
@@ -635,7 +637,7 @@ public class AsteroidField
         EngineLight.SetAmbient(color);
     }
 
-    public void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera? camera, int piece)
+    public void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera camera, int piece)
     {
         int terrain = ClientConfig.GetOption(ConfigOption.AsteroidExt);
         if (!(HasBand || HasExclusionBands) || terrain == 0 || !ClientConfig.IsOptionOn(ConfigOption.Effects) || terrain >= 3 || !PiecesEnabled)
@@ -649,16 +651,16 @@ public class AsteroidField
         engineCamera.SetClip(nearClip, CameraDistances.MaxZFar);
         if (s_drawPieces)
         {
-            OpenGl.Disable(OpenGl.Lighting);
-            OpenGl.Disable(OpenGl.CullFace);
-            OpenGl.DepthMask(0);
-            OpenGl.Disable(OpenGl.DepthTest);
-            OpenGl.Enable(OpenGl.Blend);
+            OpenGl.Disable(GlCapability.Lighting);
+            OpenGl.Disable(GlCapability.CullFace);
+            OpenGl.DepthMask(false);
+            OpenGl.Disable(GlCapability.DepthTest);
+            OpenGl.Enable(GlCapability.Blend);
             OpenGl.SetCamera(camera);
-            OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
-            uint alphaReference = 0;
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            global::Liberty.Graphics.StateValue alphaReference = default;
             RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, 5);
+            RenderHost.Pipeline.SetAlphaReference(5);
             if (piece < Band.FirstPiece + Band.PieceCount)
             {
                 Band.DrawPiece(piece);
@@ -674,10 +676,10 @@ public class AsteroidField
                     }
                 }
             }
-            OpenGl.Disable(OpenGl.Blend);
-            OpenGl.Enable(OpenGl.DepthTest);
-            OpenGl.DepthMask(1);
-            OpenGl.Enable(OpenGl.CullFace);
+            OpenGl.Disable(GlCapability.Blend);
+            OpenGl.Enable(GlCapability.DepthTest);
+            OpenGl.DepthMask(true);
+            OpenGl.Enable(GlCapability.CullFace);
             RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
         }
         engineCamera.SetClip(nearClip, farClip);
@@ -688,7 +690,7 @@ public class AsteroidField
 
     private static Vector s_drawCubesFrozenPosition;
 
-    public void DrawCubes(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void DrawCubes(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (CommonField == null || TestPlacement)
         {
@@ -759,15 +761,15 @@ public class AsteroidField
             Widen(CubeCoordinate(cube.Z), ref minZ, ref maxZ);
         }
 
-        uint alphaReference = 0;
+        global::Liberty.Graphics.StateValue alphaReference = default;
         RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
         bool blending = MaxAlpha < 1.0f;
         bool translucent = MaxAlpha < 1.0f;
-        uint depthWrite = 0;
+        global::Liberty.Graphics.StateValue depthWrite = default;
         RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out depthWrite);
         if (translucent)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetZWriteEnable(false);
             EngineLight.DisableAll();
             global::Liberty.Client.Common.Rgb white = new global::Liberty.Client.Common.Rgb { R = 255, G = 255, B = 255 };
             EngineLight.SetAmbient(white);
@@ -846,7 +848,7 @@ public class AsteroidField
                             }
                         }
                     }
-                    if (!(Zone.GetImmersion(center) > 0.001f))
+                    if (!(RequiredZone.GetImmersion(center) > 0.001f))
                     {
                         continue;
                     }
@@ -945,7 +947,7 @@ public class AsteroidField
         if (!cameraCubeDrawn && cameraCube != 0)
         {
             Vector center = CommonField.ClosestCubePosition(cameraPosition);
-            bool allowed = Zone.GetImmersion(center) > 0.001f;
+            bool allowed = RequiredZone.GetImmersion(center) > 0.001f;
             float frequency = EmptyCubeFrequency;
             if (allowed && Exclusions != null)
             {

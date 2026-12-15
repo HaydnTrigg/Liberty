@@ -10,7 +10,7 @@ public class LightFuseAction : TriggerAction
 
     public float Delay;
 
-    public LightFuseAction(MissionBase? mission) : base(mission)
+    public LightFuseAction(MissionBase mission) : base(mission)
     {
         Fuse = "";
         Object = "";
@@ -29,8 +29,8 @@ public class LightFuseAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = Mission.FindObjectId(Object);
-        if (NicknameId.IsNull(id))
+        ObjectId id = Mission.FindObjectId(Object);
+        if (!id.IsValid)
         {
             return;
         }

@@ -6,10 +6,10 @@ public class CommonRequestRankLevelPacket : Packet
 
     public CommonRequestRankLevelPacket()
     {
-        SetType(CommonPacketType.RequestRankLevel);
+        SetType(PacketType.RequestRankLevel);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt32(sizeof(int)) ||
@@ -20,7 +20,7 @@ public class CommonRequestRankLevelPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;

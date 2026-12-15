@@ -6,7 +6,7 @@ internal class MaterialManager
 	{
 	}
 
-	internal static SimpleMaterial s_simpleMaterial;
+	internal static SimpleMaterial? s_simpleMaterial;
 
 	public virtual float GetFrictionFactor(ContactSituation situation)
 	{

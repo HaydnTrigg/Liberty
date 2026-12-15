@@ -80,6 +80,6 @@ internal sealed class FloorHeightAnimationEvent() : TypedEvent<ThornFloorHeightA
     protected override void ClearProperties()
     {
         EventData.TargetPart = null;
-        EventData.TargetType = ThornTarget.Root;
+        EventData.TargetType = ThornTargetType.Root;
     }
 }

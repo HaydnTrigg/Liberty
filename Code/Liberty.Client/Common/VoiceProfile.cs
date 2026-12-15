@@ -9,7 +9,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
     {
         if (!Lines.ContainsKey(id))
         {
-            VoiceMessage copy = new();
+            VoiceMessage copy = new(line.Voice);
             copy.CopyFrom(line);
             Lines.Add(id, copy);
         }
@@ -39,20 +39,20 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         }
     }
 
-    public override string? GetName()
+    public override string GetName()
     {
         return Nickname.GetString();
     }
 
-    public override void SetFile(uint lineId, string? file)
+    public override void SetFile(uint lineId, string file)
     {
         if (UtfPath.Length == 0)
         {
-            Files[lineId] = file!;
+            Files[lineId] = file;
         }
     }
 
-    public override string? GetFile(uint lineId)
+    public override string GetFile(uint lineId)
     {
         if (UtfPath.Length == 0)
         {
@@ -75,7 +75,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         {
             global::Liberty.Files.FileSystems.OpenDescription description = new(UtfPath, "UTF");
             global::Liberty.Files.FileSystems.FileSystem? utfFile;
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out utfFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out utfFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 return utfFile;
             }
@@ -89,7 +89,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         return Lines.GetValueOrDefault(lineId);
     }
 
-    public override List<string>? GetScripts()
+    public override List<string> GetScripts()
     {
         return Scripts;
     }
@@ -104,7 +104,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
         return null;
     }
 
-    public static void LoadFile(string? file)
+    public static void LoadFile(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -123,7 +123,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        string? value = ini.GetValueString();
+                        string value = ini.GetValueString();
                         profile.Nickname.Id = NicknameId.Create(value);
                         profile.Name = new CacheString(value);
                     }
@@ -133,12 +133,12 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                     }
                     else if (ini.IsValue("script"))
                     {
-                        profile.Scripts.Add(ini.GetValueString()!);
+                        profile.Scripts.Add(ini.GetValueString());
                     }
                     else
                     {
-                        string? valueName = ini.GetValueName();
-                        string? profileName = profile.GetName();
+                        string valueName = ini.GetValueName();
+                        string profileName = profile.GetName();
                         GameLog.Warning($"Voice ({profileName}) has invalid parameter {valueName}");
                     }
                 }
@@ -158,7 +158,7 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                 {
                     if (ini.IsValue("file"))
                     {
-                        line.Voice!.SetFile(line.Nickname.Id, ini.GetValueString());
+                        line.Voice.SetFile(line.Nickname.Id, ini.GetValueString());
                     }
                     else if (ini.IsValue("priority"))
                     {
@@ -177,8 +177,8 @@ public class VoiceProfile : ArchetypeClient.VoiceArchetype
                     }
                     else
                     {
-                        string? valueName = ini.GetValueName();
-                        string? voiceName = voice.GetName();
+                        string valueName = ini.GetValueName();
+                        string voiceName = voice.GetName();
                         GameLog.Warning($"Voice ({voiceName}) has invalid [Sound] parameter {valueName}");
                     }
                 }

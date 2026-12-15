@@ -4,6 +4,6 @@ public class ClientRequestLaunchPacket : ValuePacket
 {
     public ClientRequestLaunchPacket()
     {
-        SetType(ClientPacketType.RequestLaunch);
+        SetType(PacketType.RequestLaunch);
     }
 }

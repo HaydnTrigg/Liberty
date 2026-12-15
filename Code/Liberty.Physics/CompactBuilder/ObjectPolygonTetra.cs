@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Collections.Generic;
 using Liberty.Physics.Utility;
 
@@ -5,7 +6,7 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class ObjectPolygonTetra
 {
-	public PolygonTemplate TemplatePolygon;
+	public readonly PolygonTemplate TemplatePolygon;
 
 	public IntrusiveList<Triangle> Triangles = new IntrusiveList<Triangle>();
 
@@ -25,7 +26,7 @@ internal class ObjectPolygonTetra
 	public static void CheckForOpposite(Dictionary<(PolygonPoint, PolygonPoint), TriangleEdge> edgesByPoints, PolygonPoint startPoint, PolygonPoint endPoint, TriangleEdge edge)
 	{
 		(PolygonPoint, PolygonPoint) pointPair = startPoint._serialNumber < endPoint._serialNumber ? (startPoint, endPoint) : (endPoint, startPoint);
-		TriangleEdge oppositeEdge = edgesByPoints.GetValueOrDefault(pointPair);
+		TriangleEdge? oppositeEdge = edgesByPoints.GetValueOrDefault(pointPair);
 		if (oppositeEdge == null)
 		{
 			edgesByPoints.Add(pointPair, edge);
@@ -42,7 +43,6 @@ internal class ObjectPolygonTetra
 		int edgeIndex;
 		for (edgeIndex = 0; edgeIndex < 3; edgeIndex++)
 		{
-			triangle.Edges[edgeIndex].Triangle = triangle;
 			triangle.Edges[edgeIndex].Opposite = triangle.Edges[edgeIndex].FindOtherSideEdge();
 		}
 	}
@@ -60,11 +60,9 @@ internal class ObjectPolygonTetra
 			ref FloatPoint templatePoint = ref templatePolygon.Points[pointIndex];
 			this.Points[pointIndex].BasePoint.Set(in templatePoint);
 		}
-
-		TemplatePolygon = null;
 	}
 
-	public string MakeTriangles()
+	public string? MakeTriangles()
 	{
 		SurfaceTemplate surfaceTemplate;
 		PolygonPoint firstCorner, secondCorner, thirdCorner;
@@ -83,7 +81,7 @@ internal class ObjectPolygonTetra
 			{
 				surfaceTemplate = polygonTemplate.Surfaces[surfaceIndex];
 				Surface2D surface2D = new Surface2D(this, surfaceTemplate);
-				string error = surface2D.CalculateLineRepresentation();
+				string? error = surface2D.CalculateLineRepresentation();
 				if (error != null)
 				{
 					PhysicsLog.Info($"make_triangles:calc_line_representation: {error}\n");
@@ -96,7 +94,7 @@ internal class ObjectPolygonTetra
 					return "no 3d representation";
 				}
 
-				Surface2DTriangle planeTriangle;
+				Surface2DTriangle? planeTriangle;
 
 				for (planeTriangle = surface2D.Triangles.First; planeTriangle != null; planeTriangle = planeTriangle.Next)
 				{
@@ -120,41 +118,33 @@ internal class ObjectPolygonTetra
 						}
 					}
 
-					triangle = new Triangle();
+					triangle = new Triangle(firstCorner, secondCorner, thirdCorner);
 					this.Triangles.Insert(triangle);
 					triangle.Flags.IsBackside = false;
 
 					edge = triangle.Edges[0];
 
-					edge.StartPoint = firstCorner;
-					edge.Triangle = triangle;
 					edge.Next = triangle.Edges[1];
 					edge.Previous = triangle.Edges[2];
 					CheckForOpposite(edgesByPoints, firstCorner, secondCorner, edge);
 
 					edge = triangle.Edges[1];
-					edge.StartPoint = secondCorner;
-					edge.Triangle = triangle;
 					edge.Next = triangle.Edges[2];
 					edge.Previous = triangle.Edges[0];
 					CheckForOpposite(edgesByPoints, secondCorner, thirdCorner, edge);
 
 					edge = triangle.Edges[2];
-					edge.StartPoint = thirdCorner;
-					edge.Triangle = triangle;
 					edge.Next = triangle.Edges[0];
 					edge.Previous = triangle.Edges[1];
 					CheckForOpposite(edgesByPoints, thirdCorner, firstCorner, edge);
 				}
-				surface2D = null;
 			}
-			edgesByPoints = null;
 		}
 
-		Triangle frontTriangle;
+		Triangle? frontTriangle;
 		for (frontTriangle = this.Triangles.First; frontTriangle != null; frontTriangle = frontTriangle.Next)
 		{
-			triangle = new Triangle();
+			triangle = new Triangle(frontTriangle.Edges[0].Next.StartPoint, frontTriangle.Edges[1].Next.StartPoint, frontTriangle.Edges[2].Next.StartPoint);
 			this.Triangles.Insert(triangle);
 			triangle.Flags.IsBackside = true;
 			triangle.OtherSide = frontTriangle;
@@ -164,11 +154,11 @@ internal class ObjectPolygonTetra
 			for (edgeIndex = 2; edgeIndex >= 0; edgeIndex--)
 			{
 				TriangleEdge edge = triangle.Edges[edgeIndex];
-				edge.StartPoint = frontTriangle.Edges[edgeIndex].Next.StartPoint;
-				edge.Triangle = triangle;
 				edge.Next = triangle.Edges[(edgeIndex + 2) % 3];
 				edge.Previous = triangle.Edges[(edgeIndex + 1) % 3];
-				TriangleEdge opposite = edge.FindOtherSideEdge().Opposite.FindOtherSideEdge();
+				TriangleEdge? otherSideOpposite = edge.FindOtherSideEdge()?.Opposite;
+				Debug.Assert(otherSideOpposite != null);
+				TriangleEdge? opposite = otherSideOpposite.FindOtherSideEdge();
 				if (opposite != null)
 				{
 					edge.Opposite = opposite;
@@ -181,8 +171,8 @@ internal class ObjectPolygonTetra
 
 	public static Triangle GenerateDoubleTriangle(PolygonPoint firstPoint, PolygonPoint secondPoint, PolygonPoint thirdPoint)
 	{
-		Triangle frontTriangle = new Triangle();
-		Triangle backTriangle = new Triangle();
+		Triangle frontTriangle = new Triangle(firstPoint, secondPoint, thirdPoint);
+		Triangle backTriangle = new Triangle(secondPoint, thirdPoint, firstPoint);
 
 		TriangleEdge frontFirstEdge = frontTriangle.Edges[0];
 		TriangleEdge frontSecondEdge = frontTriangle.Edges[1];
@@ -192,13 +182,13 @@ internal class ObjectPolygonTetra
 		TriangleEdge backSecondEdge = backTriangle.Edges[1];
 		TriangleEdge backThirdEdge = backTriangle.Edges[2];
 
-		frontFirstEdge.Next = frontSecondEdge; frontFirstEdge.Previous = frontThirdEdge; frontFirstEdge.StartPoint = firstPoint; frontFirstEdge.Triangle = frontTriangle;
-		frontSecondEdge.Next = frontThirdEdge; frontSecondEdge.Previous = frontFirstEdge; frontSecondEdge.StartPoint = secondPoint; frontSecondEdge.Triangle = frontTriangle;
-		frontThirdEdge.Next = frontFirstEdge; frontThirdEdge.Previous = frontSecondEdge; frontThirdEdge.StartPoint = thirdPoint; frontThirdEdge.Triangle = frontTriangle;
+		frontFirstEdge.Next = frontSecondEdge; frontFirstEdge.Previous = frontThirdEdge;
+		frontSecondEdge.Next = frontThirdEdge; frontSecondEdge.Previous = frontFirstEdge;
+		frontThirdEdge.Next = frontFirstEdge; frontThirdEdge.Previous = frontSecondEdge;
 
-		backFirstEdge.Next = backThirdEdge; backFirstEdge.Previous = backSecondEdge; backFirstEdge.StartPoint = secondPoint; backFirstEdge.Triangle = backTriangle;
-		backSecondEdge.Next = backFirstEdge; backSecondEdge.Previous = backThirdEdge; backSecondEdge.StartPoint = thirdPoint; backSecondEdge.Triangle = backTriangle;
-		backThirdEdge.Next = backSecondEdge; backThirdEdge.Previous = backFirstEdge; backThirdEdge.StartPoint = firstPoint; backThirdEdge.Triangle = backTriangle;
+		backFirstEdge.Next = backThirdEdge; backFirstEdge.Previous = backSecondEdge;
+		backSecondEdge.Next = backFirstEdge; backSecondEdge.Previous = backThirdEdge;
+		backThirdEdge.Next = backSecondEdge; backThirdEdge.Previous = backFirstEdge;
 
 		frontTriangle.OtherSide = backTriangle; backTriangle.OtherSide = frontTriangle;
 
@@ -212,7 +202,7 @@ internal class ObjectPolygonTetra
 	public void InsertPierceInfo()
 	{
 		{
-			Triangle triangle;
+			Triangle? triangle;
 			for (triangle = Triangles.First; triangle != null; triangle = triangle.Next)
 			{
 				triangle.PiercedTriangle = null;
@@ -220,14 +210,14 @@ internal class ObjectPolygonTetra
 		}
 
 		{
-			Triangle triangle;
+			Triangle? triangle;
 			for (triangle = Triangles.First; triangle != null; triangle = triangle.Next)
 			{
 				if (triangle.Flags.IsBackside) continue;
 				if (triangle.PiercedTriangle != null) continue;
 
-				Triangle candidate;
-				Triangle bestCandidate = null;
+				Triangle? candidate;
+				Triangle? bestCandidate = null;
 				float minDotProduct = MaxPiercingDotProduct;
 				for (candidate = Triangles.First; candidate != null; candidate = candidate.Next)
 				{
@@ -240,6 +230,7 @@ internal class ObjectPolygonTetra
 					}
 				}
 
+				Debug.Assert(bestCandidate != null);
 				triangle.PiercedTriangle = bestCandidate;
 				bestCandidate.PiercedTriangle = triangle;
 			}

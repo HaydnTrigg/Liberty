@@ -4,44 +4,48 @@ namespace Liberty.Game.Network;
 
 public class CommonFireWeaponPacket : Packet
 {
-    public uint Object = 0;
+    public ObjectId Object = ObjectId.None;
     public PacketVector Target;
     public List<ushort> HardpointIds = new();
+
+    private const double ByteRange = 64.0;
+
+    private const double ShortRange = 8192.0;
 
     public CommonFireWeaponPacket()
     {
         Target = new PacketVector(float.MaxValue, float.MaxValue, float.MaxValue);
-        SetType(CommonPacketType.FireWeapon);
+        SetType(PacketType.FireWeapon);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object))
+            !WriteId(Object))
         {
             return PacketResult.WriteFailed;
         }
 
         FireWeaponFlags flags = 0;
         float absoluteX = (float)global::System.Math.Abs((double)Target.X);
-        if (absoluteX < 64.0)
+        if (absoluteX < ByteRange)
         {
             flags = FireWeaponFlags.XByte;
         }
-        else if (absoluteX < 8192.0)
+        else if (absoluteX < ShortRange)
         {
             flags = FireWeaponFlags.XShort;
         }
         float absoluteY = (float)global::System.Math.Abs((double)Target.Y);
-        if (absoluteY < 64.0)
+        if (absoluteY < ByteRange)
         {
             flags |= FireWeaponFlags.YByte;
         }
-        else if (absoluteY < 8192.0)
+        else if (absoluteY < ShortRange)
         {
             flags |= FireWeaponFlags.YShort;
         }
-        if (global::System.Math.Abs((double)Target.Z) < 64.0)
+        if (global::System.Math.Abs((double)Target.Z) < ByteRange)
         {
             flags |= FireWeaponFlags.ZByte;
         }
@@ -54,11 +58,11 @@ public class CommonFireWeaponPacket : Packet
         {
             if (flags.HasFlag(byteFlag))
             {
-                return WriteSByte((sbyte)Truncate(value * (1.0f / 64.0f) * 127.0));
+                return WriteSByte((sbyte)Truncate(value * (1.0f / (float)ByteRange) * 127.0));
             }
             if (flags.HasFlag(shortFlag))
             {
-                return WriteInt16((short)Truncate(value * (1.0f / 8192.0f) * 32767.0));
+                return WriteInt16((short)Truncate(value * (1.0f / (float)ShortRange) * 32767.0));
             }
             return WriteSingle(value);
         }
@@ -87,10 +91,10 @@ public class CommonFireWeaponPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Object))
+        if (!ReadId(ref Object))
         {
             return Cursor.Error;
         }
@@ -111,7 +115,7 @@ public class CommonFireWeaponPacket : Packet
                 {
                     return false;
                 }
-                value = (float)(packed * (64.0 / 127.0));
+                value = (float)(packed * (ByteRange / 127.0));
                 return true;
             }
             if (flags.HasFlag(shortFlag))
@@ -121,7 +125,7 @@ public class CommonFireWeaponPacket : Packet
                 {
                     return false;
                 }
-                value = (float)(packed * (8192.0 / 32767.0));
+                value = (float)(packed * (ShortRange / 32767.0));
                 return true;
             }
             return ReadSingle(ref value);

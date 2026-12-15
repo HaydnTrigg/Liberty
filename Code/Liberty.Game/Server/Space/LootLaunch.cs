@@ -1,32 +1,48 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Server.Space;
 
 public class LootLaunch
 {
     public LootLaunch()
     {
-        Id = 0;
-        Crate = null;
+        Id = ObjectId.None;
         HitPoints = 0.0f;
-        Contents = null;
         ContentsHitPoints = 0.0f;
         Units = 0;
-        FlaggedClient = 0;
-        Infocard = 0;
+        FlaggedClient = ClientId.None;
+        Infocard = StringId.None;
         CanAiTractor = true;
         Temporary = false;
     }
 
-    public uint Id;
+    public ObjectId Id;
 
-    public Archetype.Equipment? Crate;
+    private Archetype.Equipment? _crate;
+    private Archetype.Equipment? _contents;
+
+    [AllowNull]
+    public Archetype.Equipment Crate
+    {
+        get => _crate ?? throw new System.InvalidOperationException("The loot launch has no crate.");
+        set => _crate = value;
+    }
+
     public float HitPoints;
-    public Archetype.Equipment? Contents;
+
+    [AllowNull]
+    public Archetype.Equipment Contents
+    {
+        get => _contents ?? throw new System.InvalidOperationException("The loot launch has no contents.");
+        set => _contents = value;
+    }
+
     public float ContentsHitPoints;
     public uint Units;
 
-    public uint FlaggedClient;
+    public ClientId FlaggedClient;
 
-    public uint Infocard;
+    public StringId Infocard;
     public Vector Velocity;
     public Vector Position;
     public Matrix3 Orientation;

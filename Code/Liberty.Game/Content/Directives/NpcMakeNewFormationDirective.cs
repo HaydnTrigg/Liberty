@@ -7,21 +7,22 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcMakeNewFormationDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.MakeNewFormation;
     }
 
     public Formation? Formation;
+    private Formation RequiredFormation => Formation ?? throw new System.InvalidOperationException("The directive names no formation.");
     public List<string> Members = new();
     public bool AddFollowers;
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
-        SystemInfo? system = npc!.GetSystem();
+        SystemInfo? system = npc.GetSystem();
         if (system != null)
         {
-            List<NpcDirectives?> ships = [npc];
+            List<NpcDirectives> ships = [npc];
 
             foreach (string member in Members)
             {
@@ -33,7 +34,7 @@ public class NpcMakeNewFormationDirective : NpcDirective
                 }
             }
 
-            NpcGroups.FormShips(ships, Formation, AddFollowers);
+            NpcGroups.FormShips(ships, RequiredFormation, AddFollowers);
         }
 
         npc.NextDirective();
@@ -51,7 +52,7 @@ public class NpcMakeNewFormationDirective : NpcDirective
 
         for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
         {
-            string? member = ini.GetValueString(valueIndex);
+            string member = ini.GetValueString(valueIndex);
             if (string.Equals(member, "ADD_FOLLOWERS", StringComparison.OrdinalIgnoreCase))
             {
                 AddFollowers = true;

@@ -40,7 +40,7 @@ public class AccessoryDescription
         Id = 0;
     }
 
-    public void Initialize(string? name, string? meshName, string? accessoryHardpointName, string? characterHardpointName, List<string> materialList)
+    public void Initialize(string? name, string meshName, string accessoryHardpointName, string characterHardpointName, List<string> materialList)
     {
         Id = CostumeDescriptions.NameToId(name);
         Mesh = meshName;

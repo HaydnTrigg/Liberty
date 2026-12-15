@@ -4,6 +4,6 @@ public class ServerSendNeuroNetMessagePacket : ValuePacket
 {
     public ServerSendNeuroNetMessagePacket()
     {
-        SetType(ServerPacketType.SendNeuroNetMessage);
+        SetType(PacketType.SendNeuroNetMessage);
     }
 }

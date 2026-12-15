@@ -58,7 +58,7 @@ public class ThornSoundReference : ThornComponent
 
     public ThornComponent? ReferencedEntity;
 
-    public ThornSoundReference(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornSoundReference(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         ReferencedEntity = ScriptSequenceController.Instance.Find(global::Liberty.Engine.Thorn.ThornEntityType.Sound, entity.Label);
         if (ReferencedEntity == null)
@@ -81,7 +81,7 @@ public class ThornSoundReference : ThornComponent
         }
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
         if (ReferencedEntity != null)
         {
@@ -90,7 +90,7 @@ public class ThornSoundReference : ThornComponent
         }
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
         if (ReferencedEntity != null)
         {

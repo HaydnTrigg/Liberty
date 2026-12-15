@@ -5,7 +5,7 @@ namespace Liberty.Game.Common;
 
 public static class StringCache
 {
-    public static string? Allocate(string? text, bool unique)
+    public static string Allocate(string? text, bool unique)
     {
         if (text == null || text.Length == 0)
         {

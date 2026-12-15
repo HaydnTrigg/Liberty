@@ -8,104 +8,104 @@ internal static class MaterialStates
     public static bool ViewSpaceLights(RenderPipeline pipeline) =>
         pipeline.GetPipelineState(PipelineState.ViewSpaceLights, out uint value) != GraphicsResult.Ok || value != 0;
 
-    public static readonly (StageState State, uint Value)[] StageModulate =
+    public static readonly (StageState State, StateValue Value)[] StageModulate =
     [
-        (StageState.ColorOperation, (uint)TextureOperation.Modulate),
-        (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
-        (StageState.ColorArgument2, D3D8Values.ArgumentDiffuse),
-        (StageState.AlphaOperation, (uint)TextureOperation.Modulate),
-        (StageState.AlphaArgument1, D3D8Values.ArgumentTexture),
-        (StageState.AlphaArgument2, D3D8Values.ArgumentDiffuse),
+        (StageState.ColorOperation, TextureOperation.Modulate),
+        (StageState.ColorArgument1, TextureArgument.Texture),
+        (StageState.ColorArgument2, TextureArgument.Diffuse),
+        (StageState.AlphaOperation, TextureOperation.Modulate),
+        (StageState.AlphaArgument1, TextureArgument.Texture),
+        (StageState.AlphaArgument2, TextureArgument.Diffuse),
     ];
 
-    public static readonly (StageState State, uint Value)[] StageSelectTexture =
+    public static readonly (StageState State, StateValue Value)[] StageSelectTexture =
     [
-        (StageState.ColorOperation, (uint)TextureOperation.SelectArgument1),
-        (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
-        (StageState.ColorArgument2, D3D8Values.ArgumentDiffuse),
-        (StageState.AlphaOperation, (uint)TextureOperation.SelectArgument1),
-        (StageState.AlphaArgument1, D3D8Values.ArgumentTexture),
-        (StageState.AlphaArgument2, D3D8Values.ArgumentDiffuse),
+        (StageState.ColorOperation, TextureOperation.SelectArgument1),
+        (StageState.ColorArgument1, TextureArgument.Texture),
+        (StageState.ColorArgument2, TextureArgument.Diffuse),
+        (StageState.AlphaOperation, TextureOperation.SelectArgument1),
+        (StageState.AlphaArgument1, TextureArgument.Texture),
+        (StageState.AlphaArgument2, TextureArgument.Diffuse),
     ];
 
-    public static readonly (StageState State, uint Value)[] StageDetail =
+    public static readonly (StageState State, StateValue Value)[] StageDetail =
     [
-        (StageState.ColorOperation, (uint)TextureOperation.Modulate2X),
-        (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
-        (StageState.ColorArgument2, D3D8Values.ArgumentCurrent),
-        (StageState.AlphaOperation, (uint)TextureOperation.Modulate),
-        (StageState.AlphaArgument1, D3D8Values.ArgumentTexture),
-        (StageState.AlphaArgument2, D3D8Values.ArgumentCurrent),
+        (StageState.ColorOperation, TextureOperation.Modulate2X),
+        (StageState.ColorArgument1, TextureArgument.Texture),
+        (StageState.ColorArgument2, TextureArgument.Current),
+        (StageState.AlphaOperation, TextureOperation.Modulate),
+        (StageState.AlphaArgument1, TextureArgument.Texture),
+        (StageState.AlphaArgument2, TextureArgument.Current),
     ];
 
-    public static readonly (StageState State, uint Value)[] StageDisable =
+    public static readonly (StageState State, StateValue Value)[] StageDisable =
     [
-        (StageState.ColorOperation, (uint)TextureOperation.Disable),
-        (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
-        (StageState.ColorArgument2, D3D8Values.ArgumentCurrent),
-        (StageState.AlphaOperation, (uint)TextureOperation.Disable),
-        (StageState.AlphaArgument1, D3D8Values.ArgumentTexture),
-        (StageState.AlphaArgument2, D3D8Values.ArgumentCurrent),
+        (StageState.ColorOperation, TextureOperation.Disable),
+        (StageState.ColorArgument1, TextureArgument.Texture),
+        (StageState.ColorArgument2, TextureArgument.Current),
+        (StageState.AlphaOperation, TextureOperation.Disable),
+        (StageState.AlphaArgument1, TextureArgument.Texture),
+        (StageState.AlphaArgument2, TextureArgument.Current),
     ];
 
-    public static readonly (StageState State, uint Value)[] StageModulateCurrent =
+    public static readonly (StageState State, StateValue Value)[] StageModulateCurrent =
     [
-        (StageState.ColorOperation, (uint)TextureOperation.Modulate),
-        (StageState.ColorArgument1, D3D8Values.ArgumentTexture),
-        (StageState.ColorArgument2, D3D8Values.ArgumentCurrent),
-        (StageState.AlphaOperation, (uint)TextureOperation.Modulate),
-        (StageState.AlphaArgument1, D3D8Values.ArgumentTexture),
-        (StageState.AlphaArgument2, D3D8Values.ArgumentCurrent),
+        (StageState.ColorOperation, TextureOperation.Modulate),
+        (StageState.ColorArgument1, TextureArgument.Texture),
+        (StageState.ColorArgument2, TextureArgument.Current),
+        (StageState.AlphaOperation, TextureOperation.Modulate),
+        (StageState.AlphaArgument1, TextureArgument.Texture),
+        (StageState.AlphaArgument2, TextureArgument.Current),
     ];
 
-    public static readonly (RenderState State, uint Value)[] RenderOpaque =
+    public static readonly (RenderState State, StateValue Value)[] RenderOpaque =
     [
-        (RenderState.Lighting, 1),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 0),
+        (RenderState.Lighting, true),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, false),
     ];
 
-    public static readonly (RenderState State, uint Value)[] RenderAlphaBlend =
+    public static readonly (RenderState State, StateValue Value)[] RenderAlphaBlend =
     [
-        (RenderState.Lighting, 1),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 1),
-        (RenderState.SourceBlend, D3D8Values.BlendSourceAlpha),
-        (RenderState.DestinationBlend, D3D8Values.BlendInverseSourceAlpha),
+        (RenderState.Lighting, true),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, true),
+        (RenderState.SourceBlend, BlendFactor.SourceAlpha),
+        (RenderState.DestinationBlend, BlendFactor.InverseSourceAlpha),
     ];
 
-    public static readonly (RenderState State, uint Value)[] RenderUnlitOpaque =
+    public static readonly (RenderState State, StateValue Value)[] RenderUnlitOpaque =
     [
-        (RenderState.Lighting, 0),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 0),
+        (RenderState.Lighting, false),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, false),
     ];
 
-    public static readonly (RenderState State, uint Value)[] RenderUnlitAlphaBlend =
+    public static readonly (RenderState State, StateValue Value)[] RenderUnlitAlphaBlend =
     [
-        (RenderState.Lighting, 0),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 1),
-        (RenderState.SourceBlend, D3D8Values.BlendSourceAlpha),
-        (RenderState.DestinationBlend, D3D8Values.BlendInverseSourceAlpha),
+        (RenderState.Lighting, false),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, true),
+        (RenderState.SourceBlend, BlendFactor.SourceAlpha),
+        (RenderState.DestinationBlend, BlendFactor.InverseSourceAlpha),
     ];
 
-    public static readonly (RenderState State, uint Value)[] RenderNoColorVertex =
+    public static readonly (RenderState State, StateValue Value)[] RenderNoColorVertex =
     [
-        (RenderState.ColorVertex, 0),
+        (RenderState.ColorVertex, false),
     ];
 
-    public static void SetRenderStates(RenderPipeline pipeline, ReadOnlySpan<(RenderState State, uint Value)> states)
+    public static void SetRenderStates(RenderPipeline pipeline, ReadOnlySpan<(RenderState State, StateValue Value)> states)
     {
-        foreach ((RenderState state, uint value) in states)
+        foreach ((RenderState state, StateValue value) in states)
         {
             pipeline.SetRenderState(state, value);
         }
     }
 
-    public static void SetStageStates(RenderPipeline pipeline, uint stage, ReadOnlySpan<(StageState State, uint Value)> states)
+    public static void SetStageStates(RenderPipeline pipeline, uint stage, ReadOnlySpan<(StageState State, StateValue Value)> states)
     {
-        foreach ((StageState state, uint value) in states)
+        foreach ((StageState state, StateValue value) in states)
         {
             pipeline.SetStageState(stage, state, value);
         }

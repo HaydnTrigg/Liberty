@@ -1,10 +1,10 @@
 namespace Liberty.Game.Server.Space;
 
-public static class ShipRequest
+public enum ShipRequest : uint
 {
-    public const uint Dock = 0;
+    Dock,
 
-    public const uint Formation = 1;
+    Formation,
 
-    public const uint Lane = 2;
+    Lane,
 }

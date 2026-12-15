@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
@@ -30,7 +31,7 @@ internal class LongTermImpactSolver : ContactSituation
 	public float VirtualMass;
 	public float InverseVirtualMass;
 
-	public FixedArray2<Core> ContactCores;
+	public FixedArray2<Core?> ContactCores;
 
 	public FixedArray2<FloatPoint> FrictionSpanVectors;
 
@@ -44,14 +45,14 @@ internal class LongTermImpactSolver : ContactSituation
 	public float GetClosingSpeed()
 	{
 		float result = 0.0f;
-		Core firstCore;
+		Core? firstCore;
 		if ((firstCore = this.ContactCores[0]) != null)
 		{
 			result = (firstCore.Speed.DotProduct(in this.SurfaceNormal) +
 				firstCore.RotationSpeed.DotProduct(in this.ContactCrossNormalCoreSpace[0]));
 		}
 
-		Core secondCore;
+		Core? secondCore;
 		if ((secondCore = this.ContactCores[1]) != null)
 		{
 			result -= secondCore.Speed.DotProduct(in this.SurfaceNormal) +
@@ -62,7 +63,7 @@ internal class LongTermImpactSolver : ContactSituation
 
 	public static void DoImpactOfTwoObjects(MinDistance mindist, RealObject firstObject, RealObject secondObject)
 	{
-		FrictionSystem affectedFrictionSystem = null;
+		FrictionSystem? affectedFrictionSystem = null;
 		bool hasNewContact = false;
 
 		Core firstCore = firstObject.GetCore();
@@ -77,17 +78,19 @@ internal class LongTermImpactSolver : ContactSituation
 			survivingSimulationUnit = secondCore.SimulationUnitOfCore;
 		}
 
-		ContactPoint contactPoint = mindist.TryToGenerateManagedFriction(ref affectedFrictionSystem, ref hasNewContact, survivingSimulationUnit, true);
-		LongTermImpactSolver longTermSolver = contactPoint._contactInfo;
+		ContactPoint? contactPoint = mindist.TryToGenerateManagedFriction(ref affectedFrictionSystem, ref hasNewContact, survivingSimulationUnit, true);
+		Debug.Assert(contactPoint != null && affectedFrictionSystem != null);
+		LongTermImpactSolver longTermSolver = contactPoint.GetContactInfo();
 
 		PhysicsTime nowTime = default, lastTime = default;
-		FrictionCorePair corePair = affectedFrictionSystem.FindPairOfCores(firstCore, secondCore);
+		FrictionCorePair? corePair = affectedFrictionSystem.FindPairOfCores(firstCore, secondCore);
+		Debug.Assert(corePair != null);
 		nowTime = mindist.GetEnvironment().GetCurrentTime();
 		lastTime = corePair.LastImpactTime;
 		corePair.LastImpactTime = nowTime;
 		PhysicsEnvironment environment = mindist.GetEnvironment();
 
-		Core[] pushedCores = new Core[2];
+		Core?[] pushedCores = new Core?[2];
 
 		float rescueSpeedAddon = contactPoint.GetRescueSpeedImpact(firstObject.GetEnvironment());
 
@@ -101,26 +104,28 @@ internal class LongTermImpactSolver : ContactSituation
 		}
 
 		{
-			ImpactSystem impactSystem = new ImpactSystem();
-			impactSystem.InitializeAndSolveImpactSystem(mindist, affectedFrictionSystem, corePair, contactPoint);
+			ImpactSystem impactSystem = new ImpactSystem(corePair.Cores[0].Environment, affectedFrictionSystem);
+			impactSystem.InitializeAndSolveImpactSystem(mindist, corePair, contactPoint);
 		}
 
-		CollisionEvent collisionEvent = new CollisionEvent();
+		CollisionEvent collisionEvent = new CollisionEvent { ContactSituation = longTermSolver };
 		collisionEvent.TimeSinceLastCollision = nowTime - lastTime;
-		collisionEvent.ContactSituation = longTermSolver;
 
 		longTermSolver.Speed.Set(in speedForCallback);
 		environment.FireEventPostCollision(collisionEvent);
 	}
 
-	public void DoImpactLongTerm(Span<Core> pushedCores, float rescueSpeedAddon, ContactPoint contactPoint)
+	public void DoImpactLongTerm(Span<Core?> pushedCores, float rescueSpeedAddon, ContactPoint contactPoint)
 	{
 		scoped ImpactSolver impactSolver = default;
 		FloatPoint flippedSurfaceNormal = default;
-		if (ContactCores[1] == null)
+		Core? firstContactCore = ContactCores[0];
+		Core? secondContactCore = ContactCores[1];
+		if (secondContactCore == null)
 		{
+			Debug.Assert(firstContactCore != null);
 			impactSolver.Cores[0] = Objects[1].GetCore();
-			impactSolver.Cores[1] = ContactCores[0];
+			impactSolver.Cores[1] = firstContactCore;
 
 			impactSolver.FirstObjectPoint = ref ContactPointCoreSpace[1];
 			impactSolver.SecondObjectPoint = ref ContactPointCoreSpace[0];
@@ -129,12 +134,8 @@ internal class LongTermImpactSolver : ContactSituation
 		}
 		else
 		{
-			impactSolver.Cores[0] = ContactCores[0];
-			if (ContactCores[0] == null)
-			{
-				impactSolver.Cores[0] = Objects[0].GetCore();
-			}
-			impactSolver.Cores[1] = ContactCores[1];
+			impactSolver.Cores[0] = firstContactCore ?? Objects[0].GetCore();
+			impactSolver.Cores[1] = secondContactCore;
 			impactSolver.FirstObjectPoint = ref ContactPointCoreSpace[0];
 			impactSolver.SecondObjectPoint = ref ContactPointCoreSpace[1];
 			impactSolver.SurfaceNormal = ref SurfaceNormal;

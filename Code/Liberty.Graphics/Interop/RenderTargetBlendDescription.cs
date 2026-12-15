@@ -6,11 +6,11 @@ namespace Liberty.Graphics.Interop;
 public struct RenderTargetBlendDescription
 {
     public int BlendEnable;
-    public uint SourceBlend;
-    public uint DestinationBlend;
-    public uint BlendOperation;
-    public uint SourceBlendAlpha;
-    public uint DestinationBlendAlpha;
-    public uint BlendOperationAlpha;
+    public BlendFactor SourceBlend;
+    public BlendFactor DestinationBlend;
+    public BlendOperation BlendOperation;
+    public BlendFactor SourceBlendAlpha;
+    public BlendFactor DestinationBlendAlpha;
+    public BlendOperation BlendOperationAlpha;
     public byte RenderTargetWriteMask;
 }

@@ -2,7 +2,9 @@ using System;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -19,7 +21,7 @@ public sealed class WireMaterial : WireMaterialBase
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Vertices == null || vertexCount == 0 || indexCount == 0 || Services.Instances is not IMaterialInstances instances)
         {
@@ -30,8 +32,8 @@ public sealed class WireMaterial : WireMaterialBase
         {
             if (startVertex == 0)
             {
-                using ScopedRenderState lighting = new(Pipeline, RenderState.Lighting, 1);
-                using ScopedRenderState ambient = new(Pipeline, RenderState.Ambient, PackedColor);
+                using ScopedRenderState lighting = ScopedRenderState.SetLighting(Pipeline, true);
+                using ScopedRenderState ambient = ScopedRenderState.SetAmbient(Pipeline, PackedColor);
                 wire.Draw();
             }
             return true;
@@ -69,7 +71,7 @@ public sealed class WireMaterial : WireMaterialBase
             Pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
             if (written > 0)
             {
-                Pipeline.DrawVertexBuffer(D3D8Values.PrimitiveLineList, acquire.VertexBuffer, acquire.Offset, (uint)written);
+                Pipeline.DrawVertexBuffer(PrimitiveType.LineList, acquire.VertexBuffer, acquire.Offset, (uint)written);
             }
         }
         return true;

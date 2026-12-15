@@ -17,7 +17,7 @@ public interface IButtonMover
 
     public class Move
     {
-        public Move(WindowControl? window, in Vector from, in Vector target)
+        public Move(WindowControl window, in Vector from, in Vector target)
         {
             this.From = from;
             this.Target = target;
@@ -28,14 +28,14 @@ public interface IButtonMover
 
         public Vector Target;
 
-        public WindowControl? Window;
+        public WindowControl Window;
     }
 
     void MoveDone()
     {
     }
 
-    void Add(WindowControl? window, in Vector from, in Vector target)
+    void Add(WindowControl window, in Vector from, in Vector target)
     {
         Moves.Add(new Move(window, from, target));
     }
@@ -66,7 +66,7 @@ public interface IButtonMover
         foreach (Move move in Moves)
         {
             Vector offset = move.From + (move.Target - move.From) * progress;
-            move.Window!.SetModelOffset(offset);
+            move.Window.SetModelOffset(offset);
         }
 
         if (!Moving)
@@ -91,7 +91,7 @@ public interface IButtonMover
         foreach (Move move in Moves)
         {
             Vector offset = move.Target;
-            move.Window!.SetModelOffset(offset);
+            move.Window.SetModelOffset(offset);
         }
         MoveDone();
     }

@@ -1,12 +1,11 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public static class CameraNebula
 {
-    public const int None = 0;
-    public const int Near = 1;
-    public const int Inside = 2;
-
     public static INebula? Current;
+    public static INebula RequiredCurrent => Current ?? throw new InvalidOperationException("The camera is in no nebula.");
     public static float FadeDistanceSquared = 0.0f;
-    public static int State = 0;
+    public static NebulaView State = NebulaView.None;
 }

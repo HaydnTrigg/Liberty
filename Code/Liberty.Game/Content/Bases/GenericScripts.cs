@@ -6,12 +6,12 @@ namespace Liberty.Game.Content.Bases;
 
 public static class GenericScripts
 {
-    private const int GenderCount = 2;
-    private const int PostureCount = 2;
+    internal const int GenderCount = 2;
+    internal const int PostureCount = 2;
 
     public static void Clear()
     {
-        for (int segment = 0; segment < ScriptSegment.Count; segment++)
+        for (int segment = 0; segment < (int)ScriptSegment.Count; segment++)
         {
             for (int gender = 0; gender < GenderCount; gender++)
             {
@@ -40,7 +40,7 @@ public static class GenericScripts
 
             int gender = GenderCount;
             int posture = PostureCount;
-            int segment = ScriptSegment.Count;
+            ScriptSegment segment = ScriptSegment.Count;
 
             while (ini.ReadValue())
             {
@@ -58,21 +58,21 @@ public static class GenericScripts
                 }
                 else if (ini.IsValue("script") && gender < GenderCount && posture < PostureCount && segment < ScriptSegment.Count)
                 {
-                    ContentModule.Current._genericScripts[segment][gender][posture].Add(ini.GetValueString()!);
+                    ContentModule.Current._genericScripts[(int)segment][gender][posture].Add(ini.GetValueString());
                 }
             }
         }
     }
 
-    public static string? GetPosture(int gender, uint posture)
+    public static string? GetPosture(Gender gender, Posture posture)
     {
         return Get(ScriptSegment.Fidget, gender, posture, 0);
     }
 
-    public static string? Get(int segment, int gender, uint posture, uint voice)
+    public static string? Get(ScriptSegment segment, Gender gender, Posture posture, uint voice)
     {
         ContentModule module = ContentModule.Current;
-        List<string> scripts = module._genericScripts[segment][gender != 1 ? 1 : 0][posture != 0 ? 1 : 0];
+        List<string> scripts = module._genericScripts[(int)segment][gender != Gender.Male ? 1 : 0][posture != Posture.Stand ? 1 : 0];
         if (module._gcsExclusions.TryGetValue(voice, out List<string>? excluded))
         {
             scripts = scripts.FindAll(script => !IsExcluded(script, excluded));
@@ -115,7 +115,7 @@ public static class GenericScripts
                 }
                 else if (ini.IsValue("script") && exclusions != null)
                 {
-                    exclusions.Add(ini.GetValueString()!);
+                    exclusions.Add(ini.GetValueString());
                 }
             }
         }
@@ -141,13 +141,13 @@ public static class GenericScripts
         "W01cG", "W01bB", "W02aF", "W03bB", "W04bP", "W04cP",
     ];
 
-    internal static int FindScriptSegment(string? name)
+    internal static ScriptSegment FindScriptSegment(string? name)
     {
-        for (int segmentIndex = 0; segmentIndex < ScriptSegment.Count; segmentIndex++)
+        for (int segmentIndex = 0; segmentIndex < (int)ScriptSegment.Count; segmentIndex++)
         {
             if (string.Equals(s_scriptSegmentNames[segmentIndex], name, StringComparison.OrdinalIgnoreCase))
             {
-                return segmentIndex;
+                return (ScriptSegment)segmentIndex;
             }
         }
         return ScriptSegment.Count;

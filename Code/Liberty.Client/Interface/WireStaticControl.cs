@@ -10,11 +10,6 @@ public class WireStaticControl : WindowControl
         return false;
     }
 
-    public int HasSide(int side)
-    {
-        return Sides & side;
-    }
-
     public Transform Center = Transform.Identity;
 
     public bool MouseOver;
@@ -39,9 +34,9 @@ public class WireStaticControl : WindowControl
 
     public bool HasColor;
 
-    public int InterfaceSoundId;
+    public InterfaceSoundId InterfaceSoundId;
 
-    public int Sides;
+    public FrameSides Sides;
 
     public WireStaticControl()
     {
@@ -52,18 +47,14 @@ public class WireStaticControl : WindowControl
         Selected = false;
         BlinkOver = true;
         ShowDisabled = false;
-        InterfaceSoundId = 0;
+        InterfaceSoundId = InterfaceSoundId.SelectItem;
         HasColor = false;
         Flush = false;
     }
 
-    public void Initialize(in Vector position, in Vector size, bool white, int toolTip, int sides)
+    public void Initialize(in Vector position, in Vector size, bool white, StringId toolTip, FrameSides? sides = null)
     {
-        if (sides == 0)
-        {
-            sides = WireControls.AllSides;
-        }
-        this.Sides = sides;
+        Sides = sides ?? FrameSides.All;
         Offset = position;
         Center.Translation = Offset + Transform.Translation;
         this.Size = size;
@@ -125,19 +116,19 @@ public class WireStaticControl : WindowControl
         Vector lowerRight = new(Size.X, -Size.Y, -Size.Z);
         Vector upperRight = new(Size.X, Size.Y, -Size.Z);
         Vector upperLeft = new(-Size.X, Size.Y, -Size.Z);
-        if (HasSide(WireControls.Bottom) != 0)
+        if (Sides.Bottom)
         {
             WireControls.s_lines.Add(lowerLeft + position, lowerRight + position, inner, outer, WireControls.FrameLineWidth);
         }
-        if (HasSide(WireControls.Right) != 0)
+        if (Sides.Right)
         {
             WireControls.s_lines.Add(lowerRight + position, upperRight + position, inner, outer, WireControls.FrameLineWidth);
         }
-        if (HasSide(WireControls.Top) != 0)
+        if (Sides.Top)
         {
             WireControls.s_lines.Add(upperRight + position, upperLeft + position, inner, outer, WireControls.FrameLineWidth);
         }
-        if (HasSide(WireControls.Left) != 0)
+        if (Sides.Left)
         {
             WireControls.s_lines.Add(upperLeft + position, lowerLeft + position, inner, outer, WireControls.FrameLineWidth);
         }
@@ -181,7 +172,7 @@ public class WireStaticControl : WindowControl
         this.Selected = selected;
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
@@ -199,16 +190,17 @@ public class WireStaticControl : WindowControl
     public override void ShowToolTip()
     {
         using ToolTipInfo tip = new();
-        tip.TextId = (uint)(tip.Id = ToolTip);
+        tip.TextId = ToolTip;
+        tip.Id = (int)ToolTip;
         tip.Position = Center.Translation;
         tip.Offset = Size;
         tip.HasPosition = true;
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         if (this.Parent != null)
         {
             this.Parent.MoveTo(this.Parent.Transform.Translation);

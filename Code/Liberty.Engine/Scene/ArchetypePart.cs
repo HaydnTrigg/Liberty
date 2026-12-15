@@ -2,9 +2,16 @@ namespace Liberty.Engine.Scene;
 
 public sealed class ArchetypePart
 {
-    public string Name { get; internal set; } = "";
+    internal ArchetypePart(string name, EngineArchetype archetype)
+    {
+        Name = name;
+        Crc = PartName.FromName(name).Crc;
+        Archetype = archetype;
+    }
 
-    public uint Crc { get; internal set; }
+    public string Name { get; }
 
-    public EngineArchetype? Archetype { get; internal set; }
+    public uint Crc { get; }
+
+    public EngineArchetype Archetype { get; }
 }

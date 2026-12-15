@@ -4,6 +4,6 @@ public class ServerGameflowCompleteAmbientScriptListPacket : ValuePacket
 {
     public ServerGameflowCompleteAmbientScriptListPacket()
     {
-        SetType(ServerPacketType.GameflowCompleteAmbientScriptList);
+        SetType(PacketType.GameflowCompleteAmbientScriptList);
     }
 }

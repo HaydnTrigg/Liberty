@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -6,11 +7,13 @@ public sealed class SinglePassTwoMaterial : SinglePassMaterial
 {
     public override string TypeName => "SinglePassTwoMaterial";
 
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.TwoSided;
+    public override bool DrawsOpacityPass => false;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool IsTwoSided => true;
+
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        GraphicsResult result = DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+        GraphicsResult result = DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         if (result < GraphicsResult.Ok || context.Vertices == null)
         {
             return result >= GraphicsResult.Ok;

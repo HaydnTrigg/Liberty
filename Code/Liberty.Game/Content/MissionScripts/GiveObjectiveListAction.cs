@@ -9,7 +9,7 @@ public class GiveObjectiveListAction : TriggerAction
 
     public IdString List = new();
 
-    public GiveObjectiveListAction(MissionBase? mission) : base(mission)
+    public GiveObjectiveListAction(MissionBase mission) : base(mission)
     {
         Ship = "";
     }
@@ -30,24 +30,23 @@ public class GiveObjectiveListAction : TriggerAction
         NpcDirectives? npc = Mission.FindShip(Ship);
         if (npc == null && string.Equals(PlayerShip.ScriptNickname, Ship, StringComparison.OrdinalIgnoreCase))
         {
-            npc = Mission.OwnerPlayer.Ship;
+            npc = Mission.RequiredOwnerPlayer.Ship;
         }
         if (npc == null)
         {
             return;
         }
 
-        bool found = Mission.ObjectLists.TryGetValue(List.Id, out DirectiveList? directives);
-        if (!found)
+        if (!Mission.ObjectLists.TryGetValue(List.Id, out DirectiveList? directives))
         {
             return;
         }
 
-        if (npc.GetId() != Mission.OwnerPlayer.GetShipId())
+        if (npc.GetId() != Mission.RequiredOwnerPlayer.GetShipId())
         {
             ((NpcShip)npc).SetBehavior(null, true, false);
         }
 
-        npc.SetDirectives(directives, (ShipAi.DirectivePriority)0);
+        npc.SetDirectives(directives, ShipAi.DirectivePriority.HoldFire);
     }
 }

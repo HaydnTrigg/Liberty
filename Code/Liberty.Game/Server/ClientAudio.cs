@@ -22,19 +22,19 @@ public static class ClientAudio
         public float CrossFadeDuration;
     }
 
-    public static void SetMusic(uint client, in ClientAudio.MusicSet music)
+    public static void SetMusic(ClientId client, in ClientAudio.MusicSet music)
     {
-        ServerModule.Current._client.SendSetMusic(client, music.SpaceMusic, music.DangerMusic, music.BattleMusic, music.OverrideMusic,
+        ServerModule.Current.Client.SendSetMusic(client, music.SpaceMusic, music.DangerMusic, music.BattleMusic, music.OverrideMusic,
             music.PlayOnce, music.CrossFadeDuration);
     }
 
-    public static void CancelMusic(uint client)
+    public static void CancelMusic(ClientId client)
     {
-        ServerModule.Current._client.SendCancelMusic(client);
+        ServerModule.Current.Client.SendCancelMusic(client);
     }
 
-    public static void PlaySoundEffect(uint client, uint sound)
+    public static void PlaySoundEffect(ClientId client, uint sound)
     {
-        ServerModule.Current._client.SendPlaySoundEffect(client, sound);
+        ServerModule.Current.Client.SendPlaySoundEffect(client, sound);
     }
 }

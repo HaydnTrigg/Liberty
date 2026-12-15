@@ -1,6 +1,6 @@
 namespace Liberty.Engine.Thorn;
 
-public interface IParticleSystemControl
+public interface IParticleSystemControl : IThornComponent
 {
     bool StartParticleSystem();
 

@@ -14,7 +14,7 @@ public class CargoBarControl : WindowControl
     {
     }
 
-    public int LabelIds;
+    public StringId LabelIds;
 
     public float Capacity;
 
@@ -34,7 +34,7 @@ public class CargoBarControl : WindowControl
         Used = 0.0f;
         MouseOver = false;
         HasTip = false;
-        LabelIds = 0;
+        LabelIds = StringId.None;
         Frame = true;
     }
 
@@ -57,7 +57,7 @@ public class CargoBarControl : WindowControl
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public void Initialize(string? model, in Vector offset, string? hardpointName, in Vector mouseSize, int labelIds, Rgba color)
+    public void Initialize(string model, in Vector offset, string? hardpointName, in Vector mouseSize, StringId labelIds, Rgba color)
     {
         SetModel(model, null);
         this.Offset = offset;
@@ -66,7 +66,7 @@ public class CargoBarControl : WindowControl
             GetParentHardpoint(hardpointName, ref HardpointTransform);
         }
         Size = mouseSize;
-        HasTip = labelIds != 0;
+        HasTip = labelIds != StringId.None;
         this.LabelIds = labelIds;
         this.Color = color;
     }
@@ -77,8 +77,8 @@ public class CargoBarControl : WindowControl
 
         Transform world = new(Transform.Orientation, Transform.Translation + Offset);
         OpenGl.WorldTransform(null, world);
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Disable(GlCapability.DepthTest);
 
         if (Capacity != 0.0f)
         {
@@ -97,7 +97,7 @@ public class CargoBarControl : WindowControl
         if (Frame)
         {
             OpenGl.Color4ub(InterfaceColors.LightBlueAlpha.R, InterfaceColors.LightBlueAlpha.G, InterfaceColors.LightBlueAlpha.B, InterfaceColors.LightBlueAlpha.A);
-            OpenGl.Begin(OpenGl.LineLoop);
+            OpenGl.Begin(PrimitiveMode.LineLoop);
             OpenGl.Vertex3f(-Size.X, -Size.Y, 0.0f);
             OpenGl.Vertex3f(Size.X, -Size.Y, 0.0f);
             OpenGl.Vertex3f(Size.X, Size.Y, 0.0f);
@@ -122,16 +122,17 @@ public class CargoBarControl : WindowControl
         {
             int amount = FloatToInt(Used);
             int total = FloatToInt(Capacity);
-            if (LabelIds != 0)
+            if (LabelIds != StringId.None)
             {
                 string label = "";
-                ResourceStrings.Load((uint)LabelIds, ref label, 255);
+                ResourceStrings.Load(LabelIds, ref label, 255);
                 RequestTip($"{label} {amount}/{total}", this);
             }
-            else if (ToolTip != 0)
+            else if (ToolTip != StringId.None)
             {
                 using ToolTipInfo tip = new();
-                tip.Id = (int)(tip.TextId = (uint)ToolTip);
+                tip.TextId = ToolTip;
+                tip.Id = (int)ToolTip;
                 Liberty.Client.Screens.ToolTip.RequestTip(tip);
             }
             else
@@ -160,10 +161,10 @@ public class CargoBarControl : WindowControl
         return Size.Hit(world, mouse);
     }
 
-    public override void SetToolTip(int ids)
+    public override void SetToolTip(StringId ids)
     {
         ToolTip = ids;
-        HasTip = ids != 0;
+        HasTip = ids != StringId.None;
     }
 
     public void SetAmount(int capacity, int used)
@@ -175,7 +176,7 @@ public class CargoBarControl : WindowControl
     internal static void DrawQuad(float left, float bottom, float right, float top, in Rgba color, byte alpha)
     {
         OpenGl.Color4ub(color.R, color.G, color.B, alpha);
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(left, bottom, 0.0f);
         OpenGl.Vertex3f(right, bottom, 0.0f);
         OpenGl.Vertex3f(right, top, 0.0f);
@@ -183,12 +184,12 @@ public class CargoBarControl : WindowControl
         OpenGl.End();
     }
 
-    internal static void RequestTip(string? text, CargoBarControl? control)
+    internal static void RequestTip(string? text, CargoBarControl control)
     {
         using ToolTipInfo tip = new();
         tip.Text.CopyFrom(text);
-        tip.Id = WindowControl.ToolTipObjectId(control!);
-        tip.TextId = 0;
+        tip.Id = WindowControl.ToolTipObjectId(control);
+        tip.TextId = StringId.None;
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 }

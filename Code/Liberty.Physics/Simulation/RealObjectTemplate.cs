@@ -7,7 +7,7 @@ internal class RealObjectTemplate : ObjectTemplate
 	internal string _noCollisionGroupIdentifier = "";
 
 	public bool PhysicallyUnmovable;
-	public Material DefaultMaterial;
+	public Material? DefaultMaterial;
 
 	public string GetNoCollisionGroupIdentifier() { return _noCollisionGroupIdentifier; }
 
@@ -23,7 +23,7 @@ internal class RealObjectTemplate : ObjectTemplate
 
 	public TransformMatrix? MassCenterOverride;
 
-	public object? ClientData;
+	public World.IPhysicsObjectUser? ClientData;
 
 	public RealObjectTemplate()
 	{
@@ -36,7 +36,7 @@ internal class RealObjectTemplate : ObjectTemplate
 		return;
 	}
 
-	public void SetNoCollisionGroupIdentifier(string identifier)
+	public void SetNoCollisionGroupIdentifier(string? identifier)
 	{
 		if (identifier == null)
 		{

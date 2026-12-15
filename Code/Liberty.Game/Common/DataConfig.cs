@@ -4,21 +4,21 @@ public static class DataConfig
 {
     public abstract class ProgressCallback
     {
-        public abstract int Progress();
+        public abstract bool Progress();
     }
 
-    public static int Startup(string? file, Archetype.IClientObjectFactory? factory, DataConfig.ProgressCallback? progress)
+    public static bool Startup(string file, Archetype.IClientObjectFactory? factory, DataConfig.ProgressCallback? progress)
     {
         bool canceled = false;
         if (s_startupCount++ != 0)
         {
-            return 0;
+            return true;
         }
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
         {
-            return 0;
+            return true;
         }
 
         string path = "";
@@ -30,7 +30,7 @@ public static class DataConfig
             }
             while (ini.ReadValue() && !canceled)
             {
-                if (progress != null && progress.Progress() != 0)
+                if (progress != null && !progress.Progress())
                 {
                     canceled = true;
                 }
@@ -116,7 +116,7 @@ public static class DataConfig
                 else if (ini.IsValue("NewCharDB"))
                 {
                     GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
-                    NewCharacterOptions.TheDatabase!.Load(path);
+                    NewCharacterOptions.TheDatabase.Load(path);
                 }
                 else if (ini.IsValue("RtcSlider"))
                 {
@@ -127,7 +127,7 @@ public static class DataConfig
         }
 
         StateGraphs.LoadStateGraphs(StateGraphs.StateGraphFile);
-        return canceled ? 1 : 0;
+        return !canceled;
     }
 
     public static void Shutdown()
@@ -148,7 +148,7 @@ public static class DataConfig
         Reputation.Shutdown();
         FuseDatabase.Shutdown();
         WeaponModifierDatabase.Destroy();
-        NewCharacterOptions.TheDatabase!.Clear();
+        NewCharacterOptions.TheDatabase.Clear();
     }
 
     internal static int s_startupCount = 0;

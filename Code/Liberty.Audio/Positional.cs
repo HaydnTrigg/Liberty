@@ -11,6 +11,18 @@ internal static class Positional
 
     public const int SilentCentibels = -10000;
 
+    public const int FullCentibels = 0;
+
+    public const int MaxPanCentibels = 10000;
+
+    public const float CentibelsPerDecibel = 100.0f;
+
+    public const float MaxDopplerFactor = 10.0f;
+
+    public const float MaxRolloffFactor = 10.0f;
+
+    public const uint FullConeAngle = 360;
+
     public static float CentibelsToAmplitude(int centibels)
     {
         if (centibels <= SilentCentibels)
@@ -59,17 +71,17 @@ internal static class Positional
 
     public static float ConeGain(Vector3 offset, float distance, in SoundEmitter emitter)
     {
-        uint outsideAngle = Math.Min(emitter.ConeOutsideAngle, 360u);
+        uint outsideAngle = Math.Min(emitter.ConeOutsideAngle, FullConeAngle);
         uint insideAngle = Math.Min(emitter.ConeInsideAngle, outsideAngle);
         Vector3 orientation = emitter.ConeOrientation;
         float length = MathF.Sqrt(Vector3.Dot(orientation, orientation));
-        if (insideAngle == 360 || length <= 0.0f || distance <= 0.0f)
+        if (insideAngle == FullConeAngle || length <= 0.0f || distance <= 0.0f)
         {
             return 1.0f;
         }
 
         float toListenerCosine = -Vector3.Dot(orientation, offset) / (length * distance);
-        const float RadiansPerDegree = Interop.X3DAudio.Pi / 180.0f;
+        const float RadiansPerDegree = float.Pi / 180.0f;
         float insideCosine = MathF.Cos(0.5f * insideAngle * RadiansPerDegree);
         float outsideCosine = MathF.Cos(0.5f * outsideAngle * RadiansPerDegree);
         if (toListenerCosine >= insideCosine)
@@ -86,7 +98,7 @@ internal static class Positional
 
     public static (float Left, float Right) StereoGains(float side)
     {
-        float nearPower = MathF.Pow(2.0f, MathF.Asin(MathF.Abs(side)) / (0.5f * Interop.X3DAudio.Pi) - 1.0f);
+        float nearPower = MathF.Pow(2.0f, MathF.Asin(MathF.Abs(side)) / (0.5f * float.Pi) - 1.0f);
         float nearGain = MathF.Sqrt(Math.Clamp(nearPower, 0.0f, 1.0f));
         float farGain = MathF.Sqrt(Math.Clamp(1.0f - nearPower, 0.0f, 1.0f));
         return side < 0.0f ? (nearGain, farGain) : (farGain, nearGain);

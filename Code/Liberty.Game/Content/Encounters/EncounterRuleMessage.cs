@@ -2,30 +2,23 @@ using Liberty.Game.Content.Comms;
 
 namespace Liberty.Game.Content.Encounters;
 
-public class EncounterRuleMessage : StateMachineMessage
+public sealed class EncounterRuleMessage : StateMachineMessage
 {
-    public EncounterRuleMessage(uint type, GcsCopyableSequence? sequence) : base(type)
+    public EncounterRuleMessage(GcsCopyableSequence sequence)
     {
-        Rule = sequence!.CloneSequence();
+        Rule = sequence.CloneSequence();
     }
 
     protected override void Destruct()
     {
-        Rule!.Delete();
+        Rule.Delete();
         base.Destruct();
     }
 
-    public GcsCopyableSequence? Rule;
+    public GcsCopyableSequence Rule;
 
-    public new EncounterRuleMessage Clone()
+    protected override void CopyOwnedData()
     {
-        EncounterRuleMessage copy = new(MessageType, Rule);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public override StateMachineMessage? CloneMessage()
-    {
-        return Clone();
+        Rule = Rule.CloneSequence();
     }
 }

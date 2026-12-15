@@ -1,13 +1,18 @@
 using System;
 using Liberty.Audio.Interop;
+using Liberty.Platform;
 
 namespace Liberty.Audio;
 
 internal static class Reverb
 {
-    public const uint GenericEnvironment = 0;
+    public const float MinDecayTime = 0.1f;
 
-    public const uint EnvironmentCount = 26;
+    private const float MaxDecayTime = 20.0f;
+
+    private const float MinDamping = 0.1f;
+
+    public const float MaxDamping = 2.0f;
 
     private readonly record struct I3dl2Parameters(float WetDryMix, int Room, int RoomHighFrequency, float RoomRolloffFactor,
         float DecayTime, float DecayHighFrequencyRatio, int Reflections, float ReflectionsDelay, int Reverb,
@@ -68,12 +73,12 @@ internal static class Reverb
         s_generic,
     ];
 
-    public static ReverbParameters Parameters(uint environment, float decayTime, float damping)
+    public static ReverbParameters Parameters(EaxEnvironment environment, float decayTime, float damping)
     {
-        I3dl2Parameters preset = s_environmentPresets[environment < EnvironmentCount ? environment : GenericEnvironment] with
+        I3dl2Parameters preset = s_environmentPresets[Enum.IsDefined(environment) ? (int)environment : (int)EaxEnvironment.Generic] with
         {
-            DecayTime = Math.Clamp(decayTime, 0.1f, 20.0f),
-            DecayHighFrequencyRatio = Math.Clamp(damping, 0.1f, 2.0f),
+            DecayTime = Math.Clamp(decayTime, MinDecayTime, MaxDecayTime),
+            DecayHighFrequencyRatio = Math.Clamp(damping, MinDamping, MaxDamping),
         };
         ReverbParameters native = Convert(preset);
         native.WetDryMix = 100.0f;
@@ -84,6 +89,7 @@ internal static class Reverb
     {
         const int MaxReflectionsDelay = 300;
         const int MaxReverbDelay = 85;
+        const int FlatEqGain = 8;
         ReverbParameters native = new()
         {
             RearDelay = 5,
@@ -95,22 +101,22 @@ internal static class Reverb
             RoomSize = 100.0f,
             LowEqCutoff = 4,
             HighEqCutoff = 6,
-            RoomFilterMain = preset.Room / 100.0f,
-            RoomFilterHighFrequency = preset.RoomHighFrequency / 100.0f,
+            RoomFilterMain = preset.Room / Positional.CentibelsPerDecibel,
+            RoomFilterHighFrequency = preset.RoomHighFrequency / Positional.CentibelsPerDecibel,
         };
 
         if (preset.DecayHighFrequencyRatio >= 1.0f)
         {
-            int index = Math.Max((int)(-4.0 * Math.Log10(preset.DecayHighFrequencyRatio)), -8);
-            native.LowEqGain = (byte)(index < 0 ? index + 8 : 8);
-            native.HighEqGain = 8;
+            int index = Math.Max((int)(-4.0 * Math.Log10(preset.DecayHighFrequencyRatio)), -FlatEqGain);
+            native.LowEqGain = (byte)(index < 0 ? index + FlatEqGain : FlatEqGain);
+            native.HighEqGain = FlatEqGain;
             native.DecayTime = preset.DecayTime * preset.DecayHighFrequencyRatio;
         }
         else
         {
-            int index = Math.Max((int)(4.0 * Math.Log10(preset.DecayHighFrequencyRatio)), -8);
-            native.LowEqGain = 8;
-            native.HighEqGain = (byte)(index < 0 ? index + 8 : 8);
+            int index = Math.Max((int)(4.0 * Math.Log10(preset.DecayHighFrequencyRatio)), -FlatEqGain);
+            native.LowEqGain = FlatEqGain;
+            native.HighEqGain = (byte)(index < 0 ? index + FlatEqGain : FlatEqGain);
             native.DecayTime = preset.DecayTime;
         }
 

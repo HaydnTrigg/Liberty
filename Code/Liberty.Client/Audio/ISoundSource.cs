@@ -40,7 +40,5 @@ public interface ISoundSource
 
     bool GetReverbMix(out float mix);
 
-    bool GetSoundMode(out int mode);
-
-    bool GetApplyMode(out int mode);
+    bool GetHeadRelative(out bool headRelative);
 }

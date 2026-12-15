@@ -9,9 +9,9 @@ internal class PointHash : ValueHash
 		AddWithHashIndex(point, PointToIndex(point));
 	}
 
-	public PolygonPoint FindPoint(PolygonPoint point)
+	public PolygonPoint? FindPoint(PolygonPoint point)
 	{
-		return (PolygonPoint)FindElement(point, (uint)PointToIndex(point));
+		return (PolygonPoint?)FindElement(point, (uint)PointToIndex(point));
 	}
 
 	public PointHash(int initialSize) : base(initialSize) { }

@@ -34,7 +34,7 @@ public static class AsteroidFields
         s_fields.Clear();
     }
 
-    public static void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float deltaTime)
+    public static void Update(global::Liberty.Engine.Cameras.IRenderCamera camera, float deltaTime)
     {
         if (ClientConfig.IsOptionOn(ConfigOption.Asteroids))
         {
@@ -45,7 +45,7 @@ public static class AsteroidFields
         }
     }
 
-    public static void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (ClientConfig.IsOptionOn(ConfigOption.Asteroids))
         {

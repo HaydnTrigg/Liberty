@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.MetaBehaviors;
 using Liberty.Game.Content.Personalities;
@@ -17,14 +19,14 @@ namespace Liberty.Game.Content.Missions;
 
 public class Mission : ContentObject
 {
-    public virtual int GetMissionSystem()
+    public virtual SystemId GetMissionSystem()
     {
-        return 0;
+        return SystemId.None;
     }
 
-    public virtual int GetJumpPref()
+    public virtual ConnectionType GetJumpPref()
     {
-        return 0;
+        return ConnectionType.Any;
     }
 
     public virtual bool FailOnShipLost()
@@ -32,35 +34,42 @@ public class Mission : ContentObject
         return true;
     }
 
-    public virtual void OnShipSystemEnter(object? data)
+    public virtual void OnShipSystemEnter(ShipSystemEnterMessage message)
     {
     }
 
     public uint Id;
     public ContentPlayer? OwnerPlayer;
-    public uint OwnerClient;
+
+    public ContentPlayer RequiredOwnerPlayer => OwnerPlayer ?? throw new InvalidOperationException("The mission has no owner player.");
+
+    public PlayerShip OwnerShip => RequiredOwnerPlayer.RequiredShip;
+
+    public SystemInfo OwnerSystem => RequiredOwnerPlayer.RequiredSystem;
+
+    public ClientId OwnerClient;
     public int Reward;
     public float HeartbeatSeconds;
     public bool AtSavePoint;
     public bool Ended;
     public List<MissionOwnedObject> Jumpers = new();
-    public uint JumpSystem;
-    public uint JumpGate;
+    public SystemId JumpSystem;
+    public ObjectId JumpGate;
     public bool JumpersWaiting;
     public float JumpInTimer;
-    public SortedDictionary<uint, MissionPlayer?> Players = new();
+    public SortedDictionary<ClientId, MissionPlayer> Players = new();
     public FormattedText MissionTitle = new();
     public FormattedText MissionOffer = new();
-    public byte MissionType;
+    public MissionKind MissionType;
     public bool Destroyed;
     public float ResendTimer;
     public List<MissionStoredEncounter> StoredEncounters = new();
     public List<MissionRandomEncounter> RandomEncounters = new();
-    public SortedDictionary<uint, NpcShip?> NpcShips = new();
+    public SortedDictionary<ObjectId, NpcShip> NpcShips = new();
     public List<MissionFormation> Formations = new();
     public List<MissionSolar> Solars = new();
     public List<MissionLoot> Loots = new();
-    public List<uint> DockedClients = new();
+    public List<ClientId> DockedClients = new();
     public LabelObjects LabelObjects = new();
     public SortedDictionary<uint, DirectiveList> ObjectLists = new();
     public SortedDictionary<uint, List<MetaBehaviorDefinition>> MetaBehaviors = new();
@@ -79,16 +88,16 @@ public class Mission : ContentObject
     {
         this.Id = id;
         OwnerPlayer = null;
-        OwnerClient = 0;
+        OwnerClient = ClientId.None;
         Reward = 0;
         HeartbeatSeconds = HeartbeatInterval;
         AtSavePoint = false;
         Ended = false;
-        JumpSystem = 0;
-        JumpGate = 0;
+        JumpSystem = SystemId.None;
+        JumpGate = ObjectId.None;
         JumpersWaiting = false;
         JumpInTimer = JumpInNotCounting;
-        MissionType = 7;
+        MissionType = MissionKind.Story;
         Destroyed = false;
         ResendTimer = 0.0f;
 
@@ -106,11 +115,11 @@ public class Mission : ContentObject
 
         foreach (MissionOwnedObject owned in Jumpers)
         {
-            if (owned.Object != null && owned.FollowStage != NotJumping)
+            if (owned.Object != null && owned.FollowStage != MissionFollowStage.NotJumping)
             {
                 owned.Object.Delete();
                 owned.Object = null;
-                owned.FollowStage = NotJumping;
+                owned.FollowStage = MissionFollowStage.NotJumping;
             }
         }
 
@@ -144,7 +153,7 @@ public class Mission : ContentObject
         base.Destruct();
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
         if (Destroyed)
         {
@@ -153,7 +162,7 @@ public class Mission : ContentObject
 
         if (!Ended)
         {
-            OnMessage(message, data);
+            OnMessage(message);
         }
         if (Ended)
         {
@@ -162,46 +171,44 @@ public class Mission : ContentObject
         }
     }
 
-    public virtual void OnMessage(int message, object? data)
+    public virtual void OnMessage(ControllerMessage message)
     {
         if (ContentPlayer.Find(OwnerClient) == null)
         {
             return;
         }
 
-        if (message != (int)ControllerMessage.Logout && message != (int)ControllerMessage.GroupMemberRemoved)
+        if (message is not (LogoutMessage or GroupMemberRemovedMessage))
         {
-            UpdateWings(message, data);
+            UpdateWings(message);
         }
 
         switch (message)
         {
-        case (int)ControllerMessage.GroupMemberAdded:
+        case GroupMemberAddedMessage joined:
         {
-            uint client = (uint)data!;
-            if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.IsGroupMember(client))
+            ClientId client = joined.Client;
+            if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.IsGroupMember(client))
             {
-                ContentPlayer.Find(client)!.SetMission(Id, OwnerClient, false, 0);
+                ContentPlayer.Require(client).SetMission(Id, OwnerClient, false, StringId.None);
             }
             break;
         }
 
-        case (int)ControllerMessage.Logout:
-        case (int)ControllerMessage.GroupMemberRemoved:
+        case ClientMessage gone and (LogoutMessage or GroupMemberRemovedMessage):
         {
-            uint client = (uint)data!;
+            ClientId client = gone.Client;
             RemovePlayerId(client);
             EraseClient(DockedClients, client);
             OnPlayerLeft(client);
             break;
         }
 
-        case (int)ControllerMessage.WriteSave:
+        case WriteSaveMessage saveData:
         {
-            ContentSaveData saveData = (ContentSaveData)data!;
             if (ContentPlayer.Find(OwnerClient) != null && saveData.Client == OwnerClient && GameApi.SinglePlayer() && !AtSavePoint)
             {
-                if (OwnerPlayer!.Ship != null)
+                if (RequiredOwnerPlayer.Ship != null)
                 {
                     StoreObjects();
                 }
@@ -211,13 +218,12 @@ public class Mission : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.CharacterLoaded:
+        case CharacterLoadedMessage loadData:
         {
-            ContentLoadData loadData = (ContentLoadData)data!;
             if (ContentPlayer.Find(OwnerClient) != null && loadData.Client == OwnerClient)
             {
                 IniFileReader.State state = new();
-                loadData.Ini!.GetState(state);
+                loadData.Ini.GetState(state);
                 loadData.Ini.Reset();
                 Load(loadData.Ini);
                 loadData.Ini.SetState(state);
@@ -225,8 +231,8 @@ public class Mission : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.PlayerLaunch:
-            if (GameApi.SinglePlayer() && ((PlayerLaunchMessage)data!).Client == OwnerClient)
+        case PlayerLaunchMessage launch:
+            if (GameApi.SinglePlayer() && launch.Client == OwnerClient)
             {
                 foreach (string name in StoredSolars)
                 {
@@ -236,24 +242,24 @@ public class Mission : ContentObject
             }
             break;
 
-        case (int)ControllerMessage.Heartbeat:
-            UpdateJumpers((float)data!);
+        case HeartbeatMessage heartbeat:
+            UpdateJumpers(heartbeat.Seconds);
             break;
 
-        case (int)ControllerMessage.ShipJumped:
-            OnJumpGate(((ShipJumpedMessage)data!).Ship);
+        case ShipJumpedMessage jumped:
+            OnJumpGate(jumped.Ship);
             break;
 
-        case (int)ControllerMessage.JumpInComplete:
+        case JumpInCompleteMessage:
             if (JumpersWaiting)
             {
                 JumpInTimer = 0.0f;
             }
             break;
 
-        case (int)ControllerMessage.Docked:
+        case DockedMessage docked:
         {
-            ContentPlayer? player = ContentPlayer.FindByShip(((DockedMessage)data!).Ship);
+            ContentPlayer? player = ContentPlayer.FindByShip(docked.Ship);
             if (player != null)
             {
                 DockedClients.Add(player.GetClient());
@@ -261,62 +267,61 @@ public class Mission : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.PlayerLaunched:
+        case PlayerLaunchedMessage launched:
         {
-            PlayerLaunchedMessage launched = (PlayerLaunchedMessage)data!;
             EraseClient(DockedClients, launched.Client);
             OnLaunch(launched);
             break;
         }
 
-        case (int)ControllerMessage.AbortMission:
-            if ((uint)data! == OwnerClient && ContentPlayer.Find(OwnerClient) != null &&
-                OwnerPlayer!.GetMission() == Id)
+        case AbortMissionMessage abort:
+            if (abort.Client == OwnerClient && ContentPlayer.Find(OwnerClient) != null &&
+                RequiredOwnerPlayer.GetMission() == Id)
             {
                 Fail();
             }
             break;
 
-        case (int)ControllerMessage.PlayerShipDestroyed:
-            if (GameApi.SinglePlayer() && ((ShipDestroyedMessage)data!).Client == OwnerClient)
+        case ShipDestroyedMessage destroyed:
+            if (GameApi.SinglePlayer() && destroyed.Client == OwnerClient)
             {
                 StoreObjects();
             }
             break;
 
-        case (int)ControllerMessage.SystemEnter:
-            OnPlayerJumped((SystemEnterMessage)data!);
+        case SystemEnterMessage enter:
+            OnPlayerJumped(enter);
             break;
 
-        case (int)ControllerMessage.ObjectDestroyed:
-            OnObjectDestroyed((ObjectDestroyedMessage)data!);
+        case ObjectDestroyedMessage destroyed:
+            OnObjectDestroyed(destroyed);
             break;
 
-        case ContentMessage.ShipTarget:
+        case ShipTargetMessage:
             Fail();
             break;
 
-        case ContentMessage.NpcCreated:
-            OnNpcCreated((NpcShip?)data);
+        case NpcCreatedMessage created:
+            OnNpcCreated(created.Ship);
             break;
 
-        case ContentMessage.NewLeader:
-            OnNewLeader((NpcShip?[])data!);
+        case NewLeaderMessage newLeader:
+            OnNewLeader(newLeader.Ships);
             break;
         }
 
-        if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.GetMission() == Id)
+        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.GetMission() == Id)
         {
-            UpdateObjectiveResend(message, data);
+            UpdateObjectiveResend(message);
         }
     }
 
-    public void OnPlayerLeft(uint client)
+    public void OnPlayerLeft(ClientId client)
     {
         if (OwnerClient == client)
         {
             MissionPlayer? player = FirstPlayer();
-            SetClient(player != null ? player.Id : 0);
+            SetClient(player != null ? player.Id : ClientId.None);
         }
 
         if (OwnerPlayer == null)
@@ -333,11 +338,11 @@ public class Mission : ContentObject
         }
 
         bool keepHitPoints = true;
-        if (!NicknameId.IsNull(message.DockObject))
+        if (message.DockObject.IsValid)
         {
             ObjectType type = ObjectType.None;
             SpaceObjects.GetType(message.DockObject, ref type);
-            if ((type & ObjectType.DockingRing) != 0 || (type & ObjectType.Station) != 0)
+            if (type is ObjectType.DockingRing or ObjectType.Station)
             {
                 keepHitPoints = false;
             }
@@ -363,18 +368,18 @@ public class Mission : ContentObject
 
         if (GameApi.SinglePlayer() && ContentPlayer.Find(OwnerClient) != null)
         {
-            SystemInfo? system = OwnerPlayer!.GetSystem();
+            SystemInfo? system = RequiredOwnerPlayer.GetSystem();
             if (system != null)
             {
                 system.RemoveSolar(message.Object);
             }
         }
 
-        uint shipKey = message.Object;
+        ObjectId shipKey = message.Object;
         bool shipFound = NpcShips.TryGetValue(shipKey, out NpcShip? shipValue);
         if (shipFound)
         {
-            if (NicknameId.IsNull(message.System) && shipValue != null)
+            if (!message.System.IsValid && shipValue != null)
             {
                 shipValue.Delete();
             }
@@ -382,12 +387,12 @@ public class Mission : ContentObject
         }
         else if (FindSolar(message.Object) is MissionSolar solar)
         {
-            solar.State = SolarDestroyed;
-            solar.Id = 0;
+            solar.State = MissionSolarState.Destroyed;
+            solar.Id = ObjectId.None;
         }
         else if (FindLoot(message.Object) is MissionLoot loot)
         {
-            loot.Id = 0;
+            loot.Id = ObjectId.None;
         }
 
         LabelObjects.Remove(message.Object);
@@ -397,24 +402,24 @@ public class Mission : ContentObject
             return;
         }
 
-        uint ownShip = OwnerPlayer!.Ship != null ? OwnerPlayer.Ship.Id : 0;
+        ObjectId ownShip = RequiredOwnerPlayer.Ship != null ? RequiredOwnerPlayer.Ship.Id : ObjectId.None;
         bool ownShipLost = OwnerClient == message.OwnerPlayer && ownShip == message.Object;
-        if (ownShipLost && (FailOnShipLost() || OwnerPlayer.GetGroupSize() == 1))
+        if (ownShipLost && (FailOnShipLost() || RequiredOwnerPlayer.GetGroupSize() == 1))
         {
             Fail();
         }
     }
 
-    public void OnNpcCreated(NpcShip? npc)
+    public void OnNpcCreated(NpcShip npc)
     {
-        if (npc!.Controller != Id || ContentPlayer.Find(OwnerClient) == null)
+        if (npc.Controller != Id || ContentPlayer.Find(OwnerClient) == null)
         {
             return;
         }
 
         if (MarkedObjects.Contains(npc.Nickname))
         {
-            Player.MarkObject(OwnerClient, npc.GetId(), 1);
+            Player.MarkObject(OwnerClient, npc.GetId(), true);
         }
 
         MissionShip? record = FindMissionShip(npc.Nickname);
@@ -431,27 +436,27 @@ public class Mission : ContentObject
         }
     }
 
-    public void OnNewLeader(NpcShip?[] leaders)
+    public void OnNewLeader(NpcShip[] leaders)
     {
-        if (leaders[1]!.Controller != Id)
+        if (leaders[1].Controller != Id)
         {
             return;
         }
 
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            MissionPlayer? player = playerEntry.Value;
+            MissionPlayer player = playerEntry.Value;
             if (player == null)
             {
                 continue;
             }
 
-            foreach (MissionObjective? objective in player.Objectives)
+            foreach (MissionObjective objective in player.Objectives)
             {
-                if (!objective!.Hidden && objective.GetObjectiveType() == ReputationInstanceObjectiveType)
+                if (!objective.Hidden && objective.GetObjectiveType() == MissionObjectiveType.ReputationInstance)
                 {
-                    uint target = FindObjectId(((ReputationInstanceObjective)objective).Object);
-                    if (!NicknameId.IsNull(target) && target == leaders[0]!.Id)
+                    ObjectId target = FindObjectId(((ReputationInstanceObjective)objective).Object);
+                    if (target.IsValid && target == leaders[0].Id)
                     {
                         UpdateObjectives();
                         break;
@@ -461,24 +466,24 @@ public class Mission : ContentObject
         }
     }
 
-    public virtual void UpdateObjectiveResend(int message, object? data)
+    public virtual void UpdateObjectiveResend(ControllerMessage message)
     {
         switch (message)
         {
-        case (int)ControllerMessage.BaseExit:
-            if (((ControllerArguments)data!).Client == OwnerClient && !NicknameId.IsNull(OwnerClient))
+        case BaseExitMessage exit:
+            if (exit.Client == OwnerClient && OwnerClient != ClientId.None)
             {
                 ContentModule.Current._resendObjectives = false;
             }
             break;
 
-        case (int)ControllerMessage.Heartbeat:
+        case HeartbeatMessage heartbeat:
             if (ContentModule.Current._resendObjectives)
             {
-                ResendTimer += (float)data!;
+                ResendTimer += heartbeat.Seconds;
                 if (ResendTimer >= ObjectiveResendTime)
                 {
-                    foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+                    foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
                     {
                         MissionPlayer? player = FindPlayer(playerEntry.Key);
                         if (player != null)
@@ -492,8 +497,8 @@ public class Mission : ContentObject
             }
             break;
 
-        case (int)ControllerMessage.PlayerLaunched:
-            if (((PlayerLaunchedMessage)data!).Client == OwnerClient && !NicknameId.IsNull(OwnerClient))
+        case PlayerLaunchedMessage launched:
+            if (launched.Client == OwnerClient && OwnerClient != ClientId.None)
             {
                 ContentModule.Current._resendObjectives = true;
             }
@@ -501,7 +506,7 @@ public class Mission : ContentObject
         }
     }
 
-    public virtual void SetClient(uint client)
+    public virtual void SetClient(ClientId client)
     {
         OwnerClient = client;
         OwnerPlayer = ContentPlayer.Find(client);
@@ -555,21 +560,21 @@ public class Mission : ContentObject
 
         owner.RewardGroup((int)((uint)Reward / owner.GetGroupSize()));
 
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            playerEntry.Value!.ClearObjectives();
+            playerEntry.Value.ClearObjectives();
             playerEntry.Value.SendObjectives();
         }
 
         EndMission();
-        owner.EndMission(VisitedNpc.MissionSucceeded, true);
+        owner.EndMission(VisitedMissionState.Succeeded, true);
     }
 
     public virtual void Fail()
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            playerEntry.Value!.ClearObjectives();
+            playerEntry.Value.ClearObjectives();
             playerEntry.Value.SendObjectives();
         }
 
@@ -577,7 +582,7 @@ public class Mission : ContentObject
         if (owner != null && owner.GetMission() == Id)
         {
             EndMission();
-            owner.EndMission(VisitedNpc.MissionFailed, true);
+            owner.EndMission(VisitedMissionState.Failed, true);
         }
         else
         {
@@ -585,7 +590,7 @@ public class Mission : ContentObject
         }
     }
 
-    public virtual MissionPlayer? GetPlayer(uint id)
+    public virtual MissionPlayer? GetPlayer(ClientId id)
     {
         bool found = Players.TryGetValue(id, out MissionPlayer? existing);
         if (found)
@@ -604,7 +609,7 @@ public class Mission : ContentObject
         return player;
     }
 
-    public virtual MissionPlayer? FindPlayer(uint id)
+    public virtual MissionPlayer? FindPlayer(ClientId id)
     {
         bool found = Players.TryGetValue(id, out MissionPlayer? player);
         return found ? player : null;
@@ -615,7 +620,9 @@ public class Mission : ContentObject
         return Players.Count != 0 ? Players.Values.First() : null;
     }
 
-    public virtual void RemovePlayerId(uint id)
+    public MissionPlayer RequiredFirstPlayer => FirstPlayer() ?? throw new InvalidOperationException("The mission has no player.");
+
+    public virtual void RemovePlayerId(ClientId id)
     {
         RemovePlayer(FindPlayer(id));
     }
@@ -635,17 +642,17 @@ public class Mission : ContentObject
 
     public void ShowObjective(in IdString objective, bool show)
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            MissionPlayer? player = playerEntry.Value;
+            MissionPlayer player = playerEntry.Value;
             if (player == null)
             {
                 continue;
             }
 
-            foreach (MissionObjective? shown in player.Objectives)
+            foreach (MissionObjective shown in player.Objectives)
             {
-                if (objective.Id == shown!.Id.Id)
+                if (objective.Id == shown.Id.Id)
                 {
                     shown.Hidden = !show;
                     break;
@@ -654,24 +661,24 @@ public class Mission : ContentObject
         }
     }
 
-    public void SetObjectiveState(in IdString objective, int state)
+    public void SetObjectiveState(in IdString objective, ObjectiveState state)
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            MissionPlayer? player = playerEntry.Value;
+            MissionPlayer player = playerEntry.Value;
             if (player == null)
             {
                 continue;
             }
 
-            foreach (MissionObjective? shown in player.Objectives)
+            foreach (MissionObjective shown in player.Objectives)
             {
-                if (objective.Id == shown!.Id.Id)
+                if (objective.Id == shown.Id.Id)
                 {
-                    shown.Objective.State = (uint)state;
+                    shown.Objective.State = state;
                     if (shown.Index > -1)
                     {
-                        Player.SetMissionObjectiveState(player.Id, Id, shown.Index, (uint)state);
+                        Player.SetMissionObjectiveState(player.Id, Id, shown.Index, state);
                     }
                 }
             }
@@ -680,46 +687,46 @@ public class Mission : ContentObject
 
     public void ClearObjectives()
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            playerEntry.Value!.Objectives.DeleteAll();
+            playerEntry.Value.Objectives.DeleteAll();
             playerEntry.Value.SendObjectives();
         }
     }
 
     public void HideObjectives()
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
-            MissionPlayer? player = playerEntry.Value;
+            MissionPlayer player = playerEntry.Value;
             if (player == null)
             {
                 continue;
             }
 
-            foreach (MissionObjective? objective in player.Objectives)
+            foreach (MissionObjective objective in player.Objectives)
             {
-                objective!.Hidden = true;
+                objective.Hidden = true;
             }
         }
     }
 
     public void UpdateObjectives()
     {
-        foreach (KeyValuePair<uint, MissionPlayer?> playerEntry in Players)
+        foreach (KeyValuePair<ClientId, MissionPlayer> playerEntry in Players)
         {
             UpdatePlayerObjectives(playerEntry.Key);
         }
     }
 
-    public void UpdatePlayerObjectives(uint id)
+    public void UpdatePlayerObjectives(ClientId id)
     {
-        MissionPlayer player = FindPlayer(id)!;
+        MissionPlayer player = FindPlayer(id) ?? throw new InvalidOperationException("The player is not in the mission.");
         int index = 0;
 
-        foreach (MissionObjective? objective in player.Objectives)
+        foreach (MissionObjective objective in player.Objectives)
         {
-            if (objective!.Hidden)
+            if (objective.Hidden)
             {
                 objective.Index = -1;
                 continue;
@@ -727,14 +734,14 @@ public class Mission : ContentObject
 
             if (index != 0)
             {
-                objective.Objective.State = (uint)Player.ObjectiveKind.Step;
+                objective.Objective.State = new() { Kind = ObjectiveKind.Step };
             }
             objective.Index = index++;
         }
         player.SendObjectives();
     }
 
-    public void MarkObject(uint objectId, int mark, string name)
+    public void MarkObject(ObjectId objectId, bool marked, string name)
     {
         name = NameLimits.Cut(name, NameLimits.Nickname);
 
@@ -743,22 +750,19 @@ public class Mission : ContentObject
             return;
         }
 
-        Player.MarkObject(OwnerPlayer!.GetClient(), objectId, mark);
+        Player.MarkObject(RequiredOwnerPlayer.GetClient(), objectId, marked);
 
-        if (mark == 0)
+        if (!marked)
         {
             MarkedObjects.Remove(name);
         }
-        else if (mark == 1)
+        else if (!MarkedObjects.Contains(name))
         {
-            if (!MarkedObjects.Contains(name))
-            {
-                MarkedObjects.Add(name);
-            }
+            MarkedObjects.Add(name);
         }
     }
 
-    public bool HasLabel(uint objectId, uint label)
+    public bool HasLabel(ObjectId objectId, uint label)
     {
         NpcShip? ship = FindShip(objectId);
         MissionSolar? solar = FindSolar(objectId);
@@ -778,7 +782,7 @@ public class Mission : ContentObject
     internal const float HeartbeatInterval = (float)(1.0f / 30.0f);
     internal const float ObjectiveResendTime = 180.0f;
 
-    internal static void EraseClient(List<uint> clients, uint client)
+    internal static void EraseClient(List<ClientId> clients, ClientId client)
     {
         clients.Remove(client);
     }
@@ -812,7 +816,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("string_id"))
                     {
-                        loot.Loot.Infocard = (uint)ini.GetValueInt(0);
+                        loot.Loot.Infocard = (StringId)ini.GetValueInt(0);
                     }
                     else if (ini.IsValue("position"))
                     {
@@ -889,7 +893,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("string_id"))
                     {
-                        solar.Text.BeginMadLib((uint)ini.GetValueInt(0));
+                        solar.Text.BeginMadLib((StringId)ini.GetValueInt(0));
                     }
                     else if (ini.IsValue("pilot"))
                     {
@@ -900,7 +904,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("archetype"))
                     {
-                        solar.Archetype = GameApi.GetNicknameId(ini.GetValueString());
+                        solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString());
                     }
                     else if (ini.IsValue("loadout"))
                     {
@@ -934,7 +938,7 @@ public class Mission : ContentObject
                     {
                         if (string.Equals(ini.GetValueString(0), "unknowable", StringComparison.OrdinalIgnoreCase))
                         {
-                            solar.Visit = VisitFlags.Never;
+                            solar.Visit = VisitState.Never;
                         }
                     }
                 }
@@ -963,7 +967,7 @@ public class Mission : ContentObject
                         {
                             encounter.Parameters.Labels.Add(encounter.Id.Id);
                             encounter.Parameters.Labels.Add(RandomEncounterId);
-                            encounter.Parameters.Client = Id;
+                            encounter.Parameters.Controller = Id;
                             encounter.Parameters.Player = OwnerPlayer;
                         }
                     }
@@ -1005,11 +1009,11 @@ public class Mission : ContentObject
                 {
                     if (ini.IsValue("mission_title"))
                     {
-                        MissionTitle.BeginMadLib((uint)ini.GetValueInt(0));
+                        MissionTitle.BeginMadLib((StringId)ini.GetValueInt(0));
                     }
                     else if (ini.IsValue("mission_offer"))
                     {
-                        MissionOffer.BeginMadLib((uint)ini.GetValueInt(0));
+                        MissionOffer.BeginMadLib((StringId)ini.GetValueInt(0));
                     }
                     else if (ini.IsValue("reward"))
                     {
@@ -1026,7 +1030,7 @@ public class Mission : ContentObject
             }
             else if (ini.IsHeader("NNObjective"))
             {
-                MissionObjective.Read(ini, this, FirstPlayer()!.Objectives);
+                MissionObjective.Read(ini, this, RequiredFirstPlayer.Objectives);
             }
         }
     }
@@ -1079,7 +1083,7 @@ public class Mission : ContentObject
             }
             else if (ini.IsValue("cargo"))
             {
-                uint good = 0;
+                GoodId good = GoodId.None;
                 if (GameApi.GetGoodId(ref good, ini.GetValueString(0)))
                 {
                     member.Cargo.Add(new GoodCount(good, (uint)DoubleToInt(ini.GetValueNumber(1))));
@@ -1097,7 +1101,7 @@ public class Mission : ContentObject
             }
             else if (ini.IsValue("system"))
             {
-                uint system = 0;
+                SystemId system = SystemId.None;
                 if (GameApi.GetSystemId(ref system, ini.GetValueString(0)))
                 {
                     SystemInfo? info = SystemInfo.Get(system);
@@ -1196,23 +1200,23 @@ public class Mission : ContentObject
         return new Vector(x, y, z);
     }
 
-    internal static void CreateRandomEncounter(MissionRandomEncounter encounter, string? type, IniFileReader ini)
+    internal static void CreateRandomEncounter(MissionRandomEncounter encounter, string type, IniFileReader ini)
     {
         if (string.Equals(type, "TL_Attack", StringComparison.OrdinalIgnoreCase))
         {
-            encounter.Parameters = RandomEncounterParameters.Create("TLParams");
-            encounter.Parameterizer = RandomEncounterParameters.CreateParameterizer("TLPzr");
-            encounter.Parameterizer!.Read(encounter.Parameters, ini);
+            encounter.Parameters = new TradeLaneAttackParameters();
+            encounter.Parameterizer = new TradeLaneAttackParameterizer();
+            encounter.Parameterizer.Read(encounter.Parameters, ini);
         }
         else if (string.Equals(type, "SP_Attack", StringComparison.OrdinalIgnoreCase))
         {
-            encounter.Parameters = RandomEncounterParameters.Create("SPParams");
-            encounter.Parameterizer = RandomEncounterParameters.CreateParameterizer("SPPzr");
-            encounter.Parameterizer!.Read(encounter.Parameters, ini);
+            encounter.Parameters = new SpaceAttackParameters();
+            encounter.Parameterizer = new SpaceAttackParameterizer();
+            encounter.Parameterizer.Read(encounter.Parameters, ini);
         }
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
         foreach (MissionFormation wing in StoredFormations)
         {
@@ -1220,39 +1224,39 @@ public class Mission : ContentObject
             {
                 WriteDirectives(file, ship.Behavior.Object, ship.Objectives);
 
-                file!.WriteLine();
-                file!.WriteLine("[MsnShipSave]");
-                file!.WriteLine(Invariant($"nickname = {ship.Nickname}"));
-                file!.WriteLine(Invariant($"npc = {ship.NpcNickname.Id}"));
-                file!.WriteLine(Invariant($"random_name = {(ship.RandomName ? 1 : 0)}"));
-                file!.WriteLine(Invariant($"ol_priority = {ship.ObjectListPriority}"));
-                file!.WriteLine(Invariant($"jumper = {(ship.Jumper ? 1 : 0)}"));
-                file!.WriteLine(Invariant($"original_jump_flag = {(ship.OriginalJumpFlag ? 1 : 0)}"));
-                file!.WriteLine(Invariant($"hit_pts = {ship.HitPoints}"));
-                file!.WriteLine(Invariant($"radius = {ship.Radius:F6}"));
+                file.WriteLine();
+                file.WriteLine("[MsnShipSave]");
+                file.WriteLine(Invariant($"nickname = {ship.Nickname}"));
+                file.WriteLine(Invariant($"npc = {ship.NpcNickname.Id}"));
+                file.WriteLine(Invariant($"random_name = {(ship.RandomName ? 1 : 0)}"));
+                file.WriteLine(Invariant($"ol_priority = {(int)ship.ObjectListPriority}"));
+                file.WriteLine(Invariant($"jumper = {(ship.Jumper ? 1 : 0)}"));
+                file.WriteLine(Invariant($"original_jump_flag = {(ship.OriginalJumpFlag ? 1 : 0)}"));
+                file.WriteLine(Invariant($"hit_pts = {ship.HitPoints}"));
+                file.WriteLine(Invariant($"radius = {ship.Radius:F6}"));
                 foreach (uint label in ship.Labels)
                 {
-                    file!.WriteLine(Invariant($"label = {label}"));
+                    file.WriteLine(Invariant($"label = {label}"));
                 }
             }
 
-            file!.WriteLine();
-            file!.WriteLine("[MsnWingSave]");
-            file!.WriteLine(Invariant($"nickname = {wing.Nickname}"));
-            if (NicknameId.IsNull(wing.ArrivalObjectId))
+            file.WriteLine();
+            file.WriteLine("[MsnWingSave]");
+            file.WriteLine(Invariant($"nickname = {wing.Nickname}"));
+            if (!wing.ArrivalObjectId.IsValid)
             {
-                file!.WriteLine(Invariant($"position = {wing.Transform.Translation.X:F6}, {wing.Transform.Translation.Y:F6}, {wing.Transform.Translation.Z:F6}"));
+                file.WriteLine(Invariant($"position = {wing.Transform.Translation.X:F6}, {wing.Transform.Translation.Y:F6}, {wing.Transform.Translation.Z:F6}"));
                 WriteOrientation(file, wing.Transform);
             }
             else
             {
-                file!.WriteLine(Invariant($"arrival_obj = {wing.ArrivalObjectId}"));
+                file.WriteLine(Invariant($"arrival_obj = {wing.ArrivalObjectId}"));
             }
-            file!.WriteLine(Invariant($"formation = {wing.Formation.Id}"));
+            file.WriteLine(Invariant($"formation = {wing.Formation.Id}"));
 
             foreach (MissionShip ship in wing.Ships)
             {
-                file!.WriteLine(Invariant($"ship = {ship.Nickname}"));
+                file.WriteLine(Invariant($"ship = {ship.Nickname}"));
             }
         }
 
@@ -1260,85 +1264,85 @@ public class Mission : ContentObject
         {
             WriteDirectives(file, encounter.Behavior, encounter.Objectives);
 
-            file!.WriteLine();
-            file!.WriteLine("[MsnRandEncSave]");
-            file!.WriteLine(Invariant($"rand_enc_owner = {encounter.Owner.Id}"));
-            file!.WriteLine(Invariant($"position = {encounter.Transform.Translation.X:F6}, {encounter.Transform.Translation.Y:F6}, {encounter.Transform.Translation.Z:F6}"));
+            file.WriteLine();
+            file.WriteLine("[MsnRandEncSave]");
+            file.WriteLine(Invariant($"rand_enc_owner = {encounter.Owner.Id}"));
+            file.WriteLine(Invariant($"position = {encounter.Transform.Translation.X:F6}, {encounter.Transform.Translation.Y:F6}, {encounter.Transform.Translation.Z:F6}"));
             WriteOrientation(file, encounter.Transform);
-            file!.WriteLine(Invariant($"num_ships = {encounter.ShipCount}"));
-            file!.WriteLine(Invariant($"ol_priority = {encounter.ObjectListPriority}"));
+            file.WriteLine(Invariant($"num_ships = {encounter.ShipCount}"));
+            file.WriteLine(Invariant($"ol_priority = {(int)encounter.ObjectListPriority}"));
 
             foreach ((VectorSet<uint> classes, float _) in encounter.ShipTypes)
             {
-                file!.Write("ship_type = ");
+                file.Write("ship_type = ");
                 foreach (uint shipClass in classes)
                 {
-                    file!.Write(Invariant($"{shipClass}, "));
+                    file.Write(Invariant($"{shipClass}, "));
                 }
-                file!.WriteLine("END");
+                file.WriteLine("END");
             }
 
-            file!.Write("names = ");
+            file.Write("names = ");
             foreach (string name in encounter.Names)
             {
-                file!.Write(Invariant($"{name}, "));
+                file.Write(Invariant($"{name}, "));
             }
-            file!.WriteLine("END");
+            file.WriteLine("END");
         }
 
         if (StoredSolars.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[MsnSolarSave]");
+            file.WriteLine();
+            file.WriteLine("[MsnSolarSave]");
         }
         foreach (string solar in StoredSolars)
         {
-            file!.WriteLine(Invariant($"solar_name = {solar}"));
+            file.WriteLine(Invariant($"solar_name = {solar}"));
         }
 
         if (MarkedObjects.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[MarkObj]");
+            file.WriteLine();
+            file.WriteLine("[MarkObj]");
         }
         foreach (string mark in MarkedObjects)
         {
-            file!.WriteLine(Invariant($"name = {mark}"));
+            file.WriteLine(Invariant($"name = {mark}"));
         }
 
         if (Invulnerables.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[Invulnerables]");
+            file.WriteLine();
+            file.WriteLine("[Invulnerables]");
         }
         foreach (MissionInvulnerable invulnerable in Invulnerables)
         {
-            file!.WriteLine(Invariant($"invulnerable = {invulnerable.Name}, {invulnerable.MaxHitPointLoss:F6}, {(invulnerable.AllowPlayerDamage ? 1 : 0)}"));
+            file.WriteLine(Invariant($"invulnerable = {invulnerable.Name}, {invulnerable.MaxHitPointLoss:F6}, {(invulnerable.AllowPlayerDamage ? 1 : 0)}"));
         }
 
         if (DecloakedObjects.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[Decloaked]");
+            file.WriteLine();
+            file.WriteLine("[Decloaked]");
         }
         foreach (string decloaked in DecloakedObjects)
         {
-            file!.WriteLine(Invariant($"decloaked= {decloaked}"));
+            file.WriteLine(Invariant($"decloaked= {decloaked}"));
         }
 
         if (Vibes.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[MsnVibeInfo]");
+            file.WriteLine();
+            file.WriteLine("[MsnVibeInfo]");
             foreach (MissionVibe vibe in Vibes)
             {
                 string target = vibe.ToNickname.Length != 0 ? vibe.ToNickname : "empty";
                 string from = vibe.FromNickname.Length != 0 ? vibe.FromNickname : "empty";
-                file!.WriteLine(Invariant($"vibe = {from}, {target}, {(uint)vibe.FromReputation}, {(uint)vibe.ToReputation}, {vibe.Attitude:F6}"));
+                file.WriteLine(Invariant($"vibe = {from}, {target}, {(uint)vibe.FromReputation}, {(uint)vibe.ToReputation}, {vibe.Attitude:F6}"));
             }
         }
 
-        MissionObjective.WriteAll(file, FirstPlayer()!.Objectives);
+        MissionObjective.WriteAll(file, RequiredFirstPlayer.Objectives);
     }
 
     public void Load(IniFileReader ini)
@@ -1397,7 +1401,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("ol_priority"))
                     {
-                        ship.ObjectListPriority = ini.GetValueInt(0);
+                        ship.ObjectListPriority = (ShipAi.DirectivePriority)ini.GetValueInt(0);
                     }
                     else if (ini.IsValue("hit_pts"))
                     {
@@ -1442,7 +1446,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("ol_priority"))
                     {
-                        encounter.ObjectListPriority = ini.GetValueInt(0);
+                        encounter.ObjectListPriority = (ShipAi.DirectivePriority)ini.GetValueInt(0);
                     }
                     else if (ini.IsValue("orientation"))
                     {
@@ -1497,7 +1501,7 @@ public class Mission : ContentObject
                     }
                     else if (ini.IsValue("arrival_obj"))
                     {
-                        wing.ArrivalObjectId = (uint)ini.GetValueInt(0);
+                        wing.ArrivalObjectId = new ObjectId((uint)ini.GetValueInt(0));
                     }
                     else if (ini.IsValue("formation"))
                     {
@@ -1581,7 +1585,7 @@ public class Mission : ContentObject
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString(0)!;
+                nickname = ini.GetValueString(0);
             }
             else if (ini.IsValue("enabled"))
             {
@@ -1608,27 +1612,27 @@ public class Mission : ContentObject
             }
             else if (ini.IsValue("encounter_type") && string.Equals(nickname, "RandomMission", StringComparison.OrdinalIgnoreCase))
             {
-                string? type = ini.GetValueString(0);
+                string type = ini.GetValueString(0);
                 MissionRandomEncounter encounter = new();
                 encounter.Name = nickname;
                 encounter.Enabled = false;
 
                 if (string.CompareOrdinal(type, "TL_Attack") == 0)
                 {
-                    encounter.Parameters = RandomEncounterParameters.Create("TLParams");
-                    encounter.Parameterizer = RandomEncounterParameters.CreateParameterizer("TLPzr");
-                    encounter.Parameterizer!.Read(encounter.Parameters, ini);
+                    encounter.Parameters = new TradeLaneAttackParameters();
+                    encounter.Parameterizer = new TradeLaneAttackParameterizer();
+                    encounter.Parameterizer.Read(encounter.Parameters, ini);
                 }
                 else if (string.CompareOrdinal(type, "SP_Attack") == 0)
                 {
-                    encounter.Parameters = RandomEncounterParameters.Create("SPParams");
-                    encounter.Parameterizer = RandomEncounterParameters.CreateParameterizer("SPPzr");
-                    encounter.Parameterizer!.Read(encounter.Parameters, ini);
+                    encounter.Parameters = new SpaceAttackParameters();
+                    encounter.Parameterizer = new SpaceAttackParameterizer();
+                    encounter.Parameterizer.Read(encounter.Parameters, ini);
                 }
 
                 if (encounter.Parameters != null)
                 {
-                    encounter.Parameters.Client = Id;
+                    encounter.Parameters.Controller = Id;
                     encounter.Parameters.Player = OwnerPlayer;
                     RandomEncounters.Add(encounter);
                 }
@@ -1636,15 +1640,15 @@ public class Mission : ContentObject
         }
     }
 
-    public void SaveRandomEncounters(TextWriter? file)
+    public void SaveRandomEncounters(TextWriter file)
     {
         foreach (MissionRandomEncounter encounter in RandomEncounters)
         {
-            file!.WriteLine("[RandomEncounter]");
-            file!.WriteLine(Invariant($"nickname = {encounter.Name}"));
-            file!.WriteLine(Invariant($"enabled = {(encounter.Enabled ? 1 : 0)}, {encounter.ShipsJoined}"));
-            encounter.Parameters!.Dump(file);
-            file!.WriteLine();
+            file.WriteLine("[RandomEncounter]");
+            file.WriteLine(Invariant($"nickname = {encounter.Name}"));
+            file.WriteLine(Invariant($"enabled = {(encounter.Enabled ? 1 : 0)}, {encounter.ShipsJoined}"));
+            encounter.Parameters?.Dump(file);
+            file.WriteLine();
         }
     }
 
@@ -1668,12 +1672,12 @@ public class Mission : ContentObject
         SystemInfo? system = null;
         if (ContentPlayer.Find(OwnerClient) != null)
         {
-            system = OwnerPlayer!.GetSystem();
+            system = RequiredOwnerPlayer.GetSystem();
         }
 
-        foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
         {
-            NpcShip npc = shipEntry.Value!;
+            NpcShip npc = shipEntry.Value;
 
             if (npc.HasLabel(RandomEncounterId))
             {
@@ -1692,7 +1696,7 @@ public class Mission : ContentObject
                         StoredEncounters.Add(record);
                         record.Owner = wing.Id;
                         record.Leader = npc.GetLeaderId();
-                        record.ObjectListPriority = (int)npc.GetPriority();
+                        record.ObjectListPriority = npc.GetPriority();
                         record.ShipCount = 1;
                     }
                     else
@@ -1709,7 +1713,7 @@ public class Mission : ContentObject
                         record.Transform.Orientation = npc.GetOrientation();
                         if (found)
                         {
-                            record.ObjectListPriority = (int)npc.GetPriority();
+                            record.ObjectListPriority = npc.GetPriority();
                         }
 
                         if (npc.Behavior.Object != null)
@@ -1755,8 +1759,8 @@ public class Mission : ContentObject
                     formation.Formation = shape.Id;
                 }
 
-                MissionShip record = FindMissionShip(npc.Nickname)!;
-                record.ObjectListPriority = (int)npc.GetPriority();
+                MissionShip record = FindMissionShip(npc.Nickname) ?? throw new InvalidOperationException($"The mission has no record of the ship {npc.Nickname}.");
+                record.ObjectListPriority = npc.GetPriority();
                 record.HitPoints = GetHitPoints(npc);
 
                 SystemInfo? shipSystem = npc.GetSystem();
@@ -1805,7 +1809,7 @@ public class Mission : ContentObject
                     continue;
                 }
 
-                record.ObjectListPriority = (int)npc.GetPriority();
+                record.ObjectListPriority = npc.GetPriority();
                 record.HitPoints = GetHitPoints(npc);
 
                 if (npc.FormationPosition != 0 && npc.Leader != -1)
@@ -1868,7 +1872,7 @@ public class Mission : ContentObject
 
         foreach (MissionSolar solar in Solars)
         {
-            if (system != null && system.GetId() == solar.System && solar.State == SolarInSpace)
+            if (system != null && system.GetId() == solar.System && solar.State == MissionSolarState.InSpace)
             {
                 StoredSolars.Add(solar.Name);
             }
@@ -1895,11 +1899,11 @@ public class Mission : ContentObject
         {
             foreach (MissionRandomEncounter wing in RandomEncounters)
             {
-                if (encounter.Owner.Id == wing.Id.Id)
+                if (encounter.Owner.Id == wing.Id.Id && wing.Parameters is { } parameters)
                 {
-                    wing.Parameters!.CreateShips(encounter.Transform, encounter.ShipCount,
+                    parameters.CreateShips(encounter.Transform, encounter.ShipCount,
                         encounter.Objectives.Clone(), encounter.ShipTypes, encounter.Names,
-                        (ShipAi.DirectivePriority)encounter.ObjectListPriority, 0);
+                        encounter.ObjectListPriority, ObjectId.None);
                     break;
                 }
             }
@@ -1941,10 +1945,10 @@ public class Mission : ContentObject
         StoredEncounters.Clear();
     }
 
-    internal static void WriteOrientation(TextWriter? file, in Transform transform)
+    internal static void WriteOrientation(TextWriter file, in Transform transform)
     {
         Matrix3 orientation = transform.Orientation;
-        file!.WriteLine(Invariant($"orientation = {orientation.M00:F6},{orientation.M01:F6},{orientation.M02:F6}, {orientation.M10:F6},{orientation.M11:F6},{orientation.M12:F6}, {orientation.M20:F6},{orientation.M21:F6},{orientation.M22:F6}"));
+        file.WriteLine(Invariant($"orientation = {orientation.M00:F6},{orientation.M01:F6},{orientation.M02:F6}, {orientation.M10:F6},{orientation.M11:F6},{orientation.M12:F6}, {orientation.M20:F6},{orientation.M21:F6},{orientation.M22:F6}"));
     }
 
     internal static Matrix3 ReadOrientation(IniFileReader ini)
@@ -1960,28 +1964,28 @@ public class Mission : ContentObject
         return orientation;
     }
 
-    internal static void WriteDirectives(TextWriter? file, MetaBehavior? behavior, DirectiveList objectives)
+    internal static void WriteDirectives(TextWriter file, MetaBehavior? behavior, DirectiveList objectives)
     {
         if (behavior != null)
         {
-            file!.WriteLine();
-            file!.WriteLine("[MetaBehavior]");
-            file!.Write(((GuideBehavior)behavior).Line);
+            file.WriteLine();
+            file.WriteLine("[MetaBehavior]");
+            file.Write(((GuideBehavior)behavior).Line);
         }
         else if (objectives.Count != 0)
         {
-            file!.WriteLine();
-            file!.WriteLine("[MObjective]");
-            foreach (NpcDirective? directive in objectives)
+            file.WriteLine();
+            file.WriteLine("[MObjective]");
+            foreach (NpcDirective directive in objectives)
             {
-                directive!.Dump(file);
+                directive.Dump(file);
             }
         }
     }
 
-    internal static void StoreShip(MissionShip record, NpcShip? npc)
+    internal static void StoreShip(MissionShip record, NpcShip npc)
     {
-        if (npc!.Behavior.Object != null)
+        if (npc.Behavior.Object != null)
         {
             record.Behavior.CopyFrom(npc.Behavior.Object);
             npc.Behavior.Object.SetOwner(null);
@@ -1993,11 +1997,11 @@ public class Mission : ContentObject
         }
     }
 
-    internal static int GetHitPoints(NpcShip? npc)
+    internal static int GetHitPoints(NpcShip npc)
     {
         float health = 0.0f;
         float maxHealth = 0.0f;
-        SpaceObjects.GetHealth(npc!.GetId(), ref health, ref maxHealth);
+        SpaceObjects.GetHealth(npc.GetId(), ref health, ref maxHealth);
         return FloatToInt(health);
     }
 
@@ -2010,13 +2014,13 @@ public class Mission : ContentObject
             return;
         }
 
-        SystemInfo? system = OwnerPlayer!.GetSystem();
+        SystemInfo? system = RequiredOwnerPlayer.GetSystem();
         if (system == null)
         {
             return;
         }
 
-        foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
         {
             if (!HasVibes(shipEntry.Value))
             {
@@ -2025,11 +2029,11 @@ public class Mission : ContentObject
 
             if (ContentPlayer.Find(OwnerClient) != null)
             {
-                Vibes.Add(new MissionVibe(shipEntry.Value!.GetNickname(), PlayerShip.ScriptNickname,
+                Vibes.Add(new MissionVibe(shipEntry.Value.GetNickname(), PlayerShip.ScriptNickname,
                     GetPlayerAttitude(shipEntry.Key, OwnerClient)));
             }
 
-            foreach (KeyValuePair<uint, NpcShip?> other in NpcShips)
+            foreach (KeyValuePair<ObjectId, NpcShip> other in NpcShips)
             {
                 if (!HasVibes(other.Value))
                 {
@@ -2039,28 +2043,28 @@ public class Mission : ContentObject
                 float attitude = 0.0f;
                 if (ShipAttitudes.GetShipAttitude(shipEntry.Key, other.Key, ref attitude))
                 {
-                    Vibes.Add(new MissionVibe(shipEntry.Value!.GetNickname(), other.Value!.GetNickname(), attitude));
+                    Vibes.Add(new MissionVibe(shipEntry.Value.GetNickname(), other.Value.GetNickname(), attitude));
                 }
             }
 
             foreach (MissionSolar solar in Solars)
             {
-                if (system.GetId() == solar.System && solar.State == SolarInSpace)
+                if (system.GetId() == solar.System && solar.State == MissionSolarState.InSpace)
                 {
                     float attitude = 0.0f;
                     if (ShipAttitudes.GetShipAttitude(shipEntry.Key, solar.Id, ref attitude))
                     {
-                        Vibes.Add(new MissionVibe(shipEntry.Value!.GetNickname(), solar.Name, attitude));
+                        Vibes.Add(new MissionVibe(shipEntry.Value.GetNickname(), solar.Name, attitude));
                     }
                 }
             }
 
-            AddGroupVibes(Vibes, VibeGroups, shipEntry.Key, shipEntry.Value!.Nickname);
+            AddGroupVibes(Vibes, VibeGroups, shipEntry.Key, shipEntry.Value.Nickname);
         }
 
         foreach (MissionSolar solar in Solars)
         {
-            if (system.GetId() != solar.System || solar.State != SolarInSpace)
+            if (system.GetId() != solar.System || solar.State != MissionSolarState.InSpace)
             {
                 continue;
             }
@@ -2070,7 +2074,7 @@ public class Mission : ContentObject
                 Vibes.Add(new MissionVibe(solar.Name, PlayerShip.ScriptNickname, GetPlayerAttitude(solar.Id, OwnerClient)));
             }
 
-            foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+            foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
             {
                 if (!HasVibes(shipEntry.Value))
                 {
@@ -2080,13 +2084,13 @@ public class Mission : ContentObject
                 float attitude = 0.0f;
                 if (ShipAttitudes.GetShipAttitude(solar.Id, shipEntry.Key, ref attitude))
                 {
-                    Vibes.Add(new MissionVibe(solar.Name, shipEntry.Value!.GetNickname(), attitude));
+                    Vibes.Add(new MissionVibe(solar.Name, shipEntry.Value.GetNickname(), attitude));
                 }
             }
 
             foreach (MissionSolar other in Solars)
             {
-                if (system.GetId() == other.System && other.State == SolarInSpace)
+                if (system.GetId() == other.System && other.State == MissionSolarState.InSpace)
                 {
                     float attitude = 0.0f;
                     if (ShipAttitudes.GetShipAttitude(solar.Id, other.Id, ref attitude))
@@ -2176,12 +2180,12 @@ public class Mission : ContentObject
         }
     }
 
-    internal static bool HasVibes(NpcShip? npc)
+    internal static bool HasVibes(NpcShip npc)
     {
-        return npc!.DespawnTime == NpcDespawnTime.Never || npc.HasLabel(RandomEncounterId);
+        return npc.DespawnTime == NpcDespawnTime.Never || npc.HasLabel(RandomEncounterId);
     }
 
-    internal static float GetPlayerAttitude(uint objectId, uint client)
+    internal static float GetPlayerAttitude(ObjectId objectId, ClientId client)
     {
         float attitude = 0.0f;
         int reputation = 0;
@@ -2192,7 +2196,7 @@ public class Mission : ContentObject
         return attitude;
     }
 
-    internal static void AddGroupVibes(List<MissionVibe> vibes, VectorSet<int> groups, uint objectId, string name)
+    internal static void AddGroupVibes(List<MissionVibe> vibes, VectorSet<int> groups, ObjectId objectId, string name)
     {
         int reputation = -1;
         SpaceObjects.GetReputation(objectId, ref reputation);
@@ -2212,26 +2216,26 @@ public class Mission : ContentObject
         }
     }
 
-    public void AddShip(NpcShip? ship)
+    public void AddShip(NpcShip ship)
     {
-        NpcShips.TryAdd(ship!.Id, ship);
+        NpcShips.TryAdd(ship.Id, ship);
         ApplyInvulnerable(Invulnerables, ship.Nickname, ship.Id);
         ApplyDecloaked(DecloakedObjects, ship.Nickname, ship.GetId());
     }
 
-    public void UpdateWings(int message, object? data)
+    public void UpdateWings(ControllerMessage message)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
             return;
         }
 
         foreach (MissionRandomEncounter encounter in RandomEncounters)
         {
-            if (encounter.Enabled && encounter.Parameterizer!.HandleEvent(encounter.Parameters, message, data))
+            if (encounter is { Enabled: true, Parameterizer: { } parameterizer, Parameters: { } parameters } && parameterizer.HandleEvent(parameters, message))
             {
                 encounter.ShipsJoined = 0;
-                encounter.Parameters!.Spawn(true);
+                parameters.Spawn(true);
                 encounter.Enabled = false;
             }
         }
@@ -2241,7 +2245,7 @@ public class Mission : ContentObject
     {
         foreach (MissionOwnedObject owned in Jumpers)
         {
-            if (nickname == owned.Object!.Nickname)
+            if (nickname == owned.RequiredObject.Nickname)
             {
                 return owned;
             }
@@ -2249,11 +2253,11 @@ public class Mission : ContentObject
         return null;
     }
 
-    public void RemoveOwnedShip(uint ship)
+    public void RemoveOwnedShip(ObjectId ship)
     {
         for (int index = 0; index < Jumpers.Count; ++index)
         {
-            if (Jumpers[index].Object!.Id == ship)
+            if (Jumpers[index].RequiredObject.Id == ship)
             {
                 Jumpers.RemoveAt(index);
                 return;
@@ -2261,23 +2265,23 @@ public class Mission : ContentObject
         }
     }
 
-    public void OnJumpGate(uint ship)
+    public void OnJumpGate(ObjectId ship)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
             return;
         }
 
-        if (ship == OwnerPlayer.Ship.Id)
+        if (ship == RequiredOwnerPlayer.Ship.Id)
         {
-            if (SpaceObjects.GetJumpTarget(OwnerPlayer.Ship.LastJumpObject, ref JumpSystem, ref JumpGate))
+            if (SpaceObjects.GetJumpTarget(RequiredOwnerPlayer.Ship.LastJumpObject, ref JumpSystem, ref JumpGate))
             {
                 foreach (MissionOwnedObject owned in Jumpers)
                 {
-                    if (owned.FollowStage == NotJumping)
+                    if (owned.FollowStage == MissionFollowStage.NotJumping)
                     {
-                        owned.FollowStage = JumpsInAfterPlayer;
-                        ((NpcShip)owned.Object!).Relocate(null, null, null);
+                        owned.FollowStage = MissionFollowStage.JumpsInAfterPlayer;
+                        ((NpcShip)owned.RequiredObject).Relocate(null, null, null);
                     }
                 }
             }
@@ -2290,8 +2294,8 @@ public class Mission : ContentObject
             MissionOwnedObject? owned = FindOwnedShip(npc.Nickname);
             if (owned != null)
             {
-                owned.FollowStage = JoinsPlayerAfterJump;
-                ((NpcShip)owned.Object!).Relocate(null, null, null);
+                owned.FollowStage = MissionFollowStage.JoinsPlayerAfterJump;
+                ((NpcShip)owned.RequiredObject).Relocate(null, null, null);
             }
         }
     }
@@ -2311,23 +2315,23 @@ public class Mission : ContentObject
 
         foreach (MissionOwnedObject owned in Jumpers)
         {
-            if (owned.FollowStage != JumpsInAfterPlayer)
+            if (owned.FollowStage != MissionFollowStage.JumpsInAfterPlayer)
             {
                 continue;
             }
 
-            NpcShip npc = (NpcShip)owned.Object!;
-            SystemInfo? system = SystemInfo.Get(JumpSystem);
-            system!.JumpIn(npc, JumpGate);
+            NpcShip npc = (NpcShip)owned.RequiredObject;
+            SystemInfo system = SystemInfo.Require(JumpSystem);
+            system.JumpIn(npc, JumpGate);
             npc.CancelDirectives();
             npc.SetBehavior(null, false, false);
 
-            ShipSystemEnterEvent @event = new();
+            ShipSystemEnterMessage @event = new();
             @event.Ship = npc.Id;
             @event.System = system.GetId();
-            @event.Gate = 0;
+            @event.Gate = ObjectId.None;
             OnShipSystemEnter(@event);
-            owned.FollowStage = NotJumping;
+            owned.FollowStage = MissionFollowStage.NotJumping;
         }
         JumpersWaiting = false;
         JumpInTimer = JumpInNotCounting;
@@ -2337,12 +2341,12 @@ public class Mission : ContentObject
     {
         foreach (MissionOwnedObject owned in Jumpers)
         {
-            if (owned.FollowStage == JumpsInAfterPlayer)
+            if (owned.FollowStage == MissionFollowStage.JumpsInAfterPlayer)
             {
                 JumpersWaiting = true;
                 continue;
             }
-            if (owned.FollowStage != JoinsPlayerAfterJump)
+            if (owned.FollowStage != MissionFollowStage.JoinsPlayerAfterJump)
             {
                 continue;
             }
@@ -2355,7 +2359,7 @@ public class Mission : ContentObject
             Vector position = default;
             Matrix3 orientation = default;
 
-            if ((type & ObjectType.JumpGate) != 0)
+            if (type == ObjectType.JumpGate)
             {
                 SpaceObjects.GetLocation(message.Gate, ref position, ref orientation);
                 position += new Vector(0.0f, 0.0f, JumpGateExitHeight);
@@ -2363,7 +2367,7 @@ public class Mission : ContentObject
                 transform.Translation = position;
                 transform.Orientation = orientation;
             }
-            else if ((type & ObjectType.JumpHole) != 0)
+            else if (type == ObjectType.JumpHole)
             {
                 SpaceObjects.GetLocation(message.Gate, ref position, ref orientation);
                 selection = NearJumpPosition;
@@ -2372,7 +2376,7 @@ public class Mission : ContentObject
             }
             else if (ContentPlayer.Find(OwnerClient) != null)
             {
-                SpaceObjects.GetLocation(OwnerPlayer!.GetShipId(), ref position, ref orientation);
+                SpaceObjects.GetLocation(RequiredOwnerPlayer.GetShipId(), ref position, ref orientation);
                 selection = NearPlacePosition;
                 transform.Translation = position;
                 transform.Orientation = orientation;
@@ -2382,30 +2386,30 @@ public class Mission : ContentObject
             SpaceObjects.GetRadius(message.Gate, ref radius, ref position);
             float shipRadius = 0.0f;
             Vector center = default;
-            SpaceObjects.GetRadius(owned.Object!.GetId(), ref shipRadius, ref center);
+            SpaceObjects.GetRadius(owned.RequiredObject.GetId(), ref shipRadius, ref center);
             float distance = radius * 1.25f;
 
             if (SpaceObjects.GetEmptyPosition(message.System, transform, distance, shipRadius, selection, ref position))
             {
-                NpcShip npc = (NpcShip)owned.Object;
+                NpcShip npc = (NpcShip)owned.RequiredObject;
                 npc.Relocate(SystemInfo.Get(message.System), position, orientation);
                 npc.CancelDirectives();
 
-                ShipSystemEnterEvent @event = new();
+                ShipSystemEnterMessage @event = new();
                 @event.Ship = npc.Id;
                 @event.System = message.System;
                 @event.Gate = message.Gate;
                 OnShipSystemEnter(@event);
-                owned.FollowStage = NotJumping;
+                owned.FollowStage = MissionFollowStage.NotJumping;
             }
         }
     }
 
-    public void AddToWing(NpcShip? ship)
+    public void AddToWing(NpcShip ship)
     {
         foreach (MissionRandomEncounter wing in RandomEncounters)
         {
-            if (!ship!.HasLabel(wing.Id.Id))
+            if (!ship.HasLabel(wing.Id.Id) || wing.Parameters is not { } parameters)
             {
                 continue;
             }
@@ -2419,7 +2423,7 @@ public class Mission : ContentObject
                 if (leader == group.Leader)
                 {
                     ship.Labels.Add(group.MemberLabel.Id);
-                    group.Ships.Add((int)ship.GetId());
+                    group.Ships.Add(ship.GetId());
                     found = true;
                     break;
                 }
@@ -2433,30 +2437,30 @@ public class Mission : ContentObject
                 group.Label = new IdString(name);
                 group.MemberLabel = new IdString(name);
                 group.Leader = leader;
-                group.Ships.Add((int)ship.GetId());
+                group.Ships.Add(ship.GetId());
                 ship.Labels.Add(group.MemberLabel.Id);
                 wing.Groups.Add(group);
                 wing.NextGroup++;
             }
 
             ++wing.ShipsJoined;
-            if (wing.Parameters!.ShipsCreated == wing.ShipsJoined)
+            if (parameters.ShipsCreated == wing.ShipsJoined)
             {
-                if ((wing.Parameters.LaunchObject & 0x3FFFFFFF) != 0)
+                if (parameters.LaunchObject.IsValid)
                 {
-                    List<NpcDirectives?> ships = new();
+                    List<ObjectId> members = new();
                     foreach (MissionWingGroup group in wing.Groups)
                     {
-                        for (LinkedListNode<uint>? member = LabelObjects.First(group.MemberLabel.Id); member != null; member = member.Next)
+                        for (LinkedListNode<ObjectId>? member = LabelObjects.First(group.MemberLabel.Id); member != null; member = member.Next)
                         {
-                            ships.Add(FindShip(member.Value));
+                            members.Add(member.Value);
                         }
                     }
 
-                    int groupIndex = wing.Parameters.Groups.Pick();
-                    if (ships.Count > 0 && groupIndex != -1)
+                    int groupIndex = parameters.Groups.Pick();
+                    if (members.Count > 0 && groupIndex != -1)
                     {
-                        NpcGroups.FormShips(ships, wing.Parameters.Groups[groupIndex].Value.Formation, false);
+                        NpcGroups.FormShips(members.ConvertAll<NpcDirectives>(RequireShip), parameters.Groups[groupIndex].Value.Formation ?? throw new InvalidOperationException("The ship group has no formation."), false);
                     }
                     else
                     {
@@ -2464,22 +2468,21 @@ public class Mission : ContentObject
                     }
                 }
 
-                List<uint> wings = [wing.Id.Id];
-                ContentMessage.Send(Id, ContentMessage.EncounterLaunched, wings);
+                Controllers.SendMessage(Id, new EncounterLaunchedMessage { Wings = [wing.Id.Id] });
                 wing.ShipsJoined = 0;
             }
             return;
         }
     }
 
-    public void RemoveFromGroups(uint ship)
+    public void RemoveFromGroups(ObjectId ship)
     {
         foreach (MissionRandomEncounter wing in RandomEncounters)
         {
             for (int index = 0; index < wing.Groups.Count; index++)
             {
                 MissionWingGroup group = wing.Groups[index];
-                if (group.Ships.Remove((int)ship))
+                if (group.Ships.Remove(ship))
                 {
                     if (group.Ships.Count == 0)
                     {
@@ -2508,13 +2511,13 @@ public class Mission : ContentObject
                     continue;
                 }
 
-                foreach (int id in group.Ships)
+                foreach (ObjectId id in group.Ships)
                 {
-                    foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+                    foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
                     {
-                        if (shipEntry.Value!.Id == (uint)id)
+                        if (shipEntry.Value.Id == id)
                         {
-                            NpcShip? npc = shipEntry.Value;
+                            NpcShip npc = shipEntry.Value;
                             if (npc != null && IsLeader(npc))
                             {
                                 return npc;
@@ -2526,6 +2529,16 @@ public class Mission : ContentObject
             }
         }
         return null;
+    }
+
+    public NpcShip RequireShip(ObjectId ship)
+    {
+        return FindShip(ship) ?? throw new InvalidOperationException("The mission has no NPC ship of this id.");
+    }
+
+    public NpcShip RequireShip(string nickname)
+    {
+        return FindShip(nickname) ?? throw new InvalidOperationException($"The mission has no NPC ship {nickname}.");
     }
 
     public MissionShip? FindMissionShip(string nickname)
@@ -2566,7 +2579,7 @@ public class Mission : ContentObject
         return FindSolar(nickname)?.Costume;
     }
 
-    public NpcShip? FindShip(uint ship)
+    public NpcShip? FindShip(ObjectId ship)
     {
         bool found = NpcShips.TryGetValue(ship, out NpcShip? npcShip);
         return found ? npcShip : null;
@@ -2574,11 +2587,11 @@ public class Mission : ContentObject
 
     public NpcShip? FindShip(string nickname)
     {
-        if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.Ship != null)
+        if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Ship != null)
         {
-            foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+            foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
             {
-                if (string.Equals(shipEntry.Value!.Nickname, nickname, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(shipEntry.Value.Nickname, nickname, StringComparison.OrdinalIgnoreCase))
                 {
                     if (shipEntry.Value != null)
                     {
@@ -2622,9 +2635,9 @@ public class Mission : ContentObject
 
             foreach (MissionShip ship in formation.Ships)
             {
-                foreach (KeyValuePair<uint, NpcShip?> shipEntry in NpcShips)
+                foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in NpcShips)
                 {
-                    if (string.Equals(shipEntry.Value!.Nickname, ship.Nickname, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(shipEntry.Value.Nickname, ship.Nickname, StringComparison.OrdinalIgnoreCase))
                     {
                         if (shipEntry.Value != null && IsLeader(shipEntry.Value))
                         {
@@ -2638,23 +2651,23 @@ public class Mission : ContentObject
         return FindGroupShip(nickname);
     }
 
-    public uint FindShipId(string nickname)
+    public ObjectId FindShipId(string nickname)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
-            return 0;
+            return ObjectId.None;
         }
 
         if (string.Equals(nickname, PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
         {
-            return OwnerPlayer.Ship.GetId();
+            return RequiredOwnerPlayer.Ship.GetId();
         }
 
         NpcShip? npc = FindShip(nickname);
-        return npc != null ? npc.GetId() : 0;
+        return npc != null ? npc.GetId() : ObjectId.None;
     }
 
-    public MissionSolar? FindSolar(uint solar)
+    public MissionSolar? FindSolar(ObjectId solar)
     {
         foreach (MissionSolar entry in Solars)
         {
@@ -2666,14 +2679,14 @@ public class Mission : ContentObject
         return null;
     }
 
-    public uint FindSolarId(string nickname)
+    public ObjectId FindSolarId(string nickname)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
-            return 0;
+            return ObjectId.None;
         }
 
-        uint id = 0;
+        ObjectId id = ObjectId.None;
         foreach (MissionSolar solar in Solars)
         {
             if (solar.Name == nickname)
@@ -2683,18 +2696,18 @@ public class Mission : ContentObject
             }
         }
 
-        if (NicknameId.IsNull(id))
+        if (!id.IsValid)
         {
-            id = GameApi.GetNicknameId(nickname);
+            id = ObjectId.FromNickname(nickname);
             if (!ShipAttitudes.IsSolar(id))
             {
-                id = 0;
+                id = ObjectId.None;
             }
         }
         return id;
     }
 
-    public MissionLoot? FindLoot(uint loot)
+    public MissionLoot? FindLoot(ObjectId loot)
     {
         foreach (MissionLoot entry in Loots)
         {
@@ -2706,7 +2719,7 @@ public class Mission : ContentObject
         return null;
     }
 
-    public uint FindLootId(string nickname)
+    public ObjectId FindLootId(string nickname)
     {
         foreach (MissionLoot loot in Loots)
         {
@@ -2715,29 +2728,29 @@ public class Mission : ContentObject
                 return loot.Id;
             }
         }
-        return 0;
+        return ObjectId.None;
     }
 
-    public uint FindObjectId(string name)
+    public ObjectId FindObjectId(string name)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.Ship == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.Ship == null)
         {
-            return 0;
+            return ObjectId.None;
         }
 
-        uint objectId = FindShipId(name);
-        if (NicknameId.IsNull(objectId))
+        ObjectId objectId = FindShipId(name);
+        if (!objectId.IsValid)
         {
             objectId = FindLootId(name);
         }
-        if (NicknameId.IsNull(objectId))
+        if (!objectId.IsValid)
         {
             objectId = FindSolarId(name);
         }
         return objectId;
     }
 
-    public string GetObjectName(uint objectId)
+    public string GetObjectName(ObjectId objectId)
     {
         string name = "";
 
@@ -2751,7 +2764,7 @@ public class Mission : ContentObject
         }
         else if (ContentPlayer.Find(OwnerClient) != null)
         {
-            if (OwnerPlayer!.Ship != null && objectId == OwnerPlayer.Ship.Id)
+            if (RequiredOwnerPlayer.Ship != null && objectId == RequiredOwnerPlayer.Ship.Id)
             {
                 name = PlayerShip.ScriptNickname;
             }
@@ -2763,7 +2776,7 @@ public class Mission : ContentObject
         return name;
     }
 
-    public bool IsDockedClient(uint id)
+    public bool IsDockedClient(ClientId id)
     {
         return DockedClients.Contains(id);
     }
@@ -2776,8 +2789,7 @@ public class Mission : ContentObject
         for (int shipIndex = 0; shipIndex < formation.Ships.Count; ++shipIndex)
         {
             MissionShip ship = formation.Ships[shipIndex];
-            bool found = Npcs.TryGetValue(ship.NpcNickname.Id, out SpaceNpc? npc);
-            if (!found)
+            if (!Npcs.TryGetValue(ship.NpcNickname.Id, out SpaceNpc? npc))
             {
                 continue;
             }
@@ -2791,11 +2803,11 @@ public class Mission : ContentObject
                 VoiceInfo? voice = npc.Voice != 0 ? VoiceProperties.FindVoice(npc.Voice) : null;
                 if (voice != null && voice.Has(VoiceFlags.Male))
                 {
-                    name.Gender = 1;
+                    name.Gender = Gender.Male;
                 }
                 else if (voice != null && voice.Has(VoiceFlags.Female))
                 {
-                    name.Gender = 2;
+                    name.Gender = Gender.Female;
                 }
                 else
                 {
@@ -2855,10 +2867,10 @@ public class Mission : ContentObject
                 Transform origin = Transform.Identity;
                 if (string.Equals(formation.RelativeObject, PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (ContentPlayer.Find(OwnerClient) != null && OwnerPlayer!.Ship != null)
+                    if (ContentPlayer.Find(OwnerClient) != null && RequiredOwnerPlayer.Ship != null)
                     {
-                        origin.Translation = OwnerPlayer.Ship.GetPosition();
-                        origin.Orientation = OwnerPlayer.Ship.GetOrientation();
+                        origin.Translation = RequiredOwnerPlayer.Ship.GetPosition();
+                        origin.Orientation = RequiredOwnerPlayer.Ship.GetOrientation();
                     }
                 }
                 else if (FindShip(formation.RelativeObject) is NpcShip relativeShip)
@@ -2881,7 +2893,7 @@ public class Mission : ContentObject
 
             if (ContentPlayer.Find(OwnerClient) != null)
             {
-                SystemInfo? system = OwnerPlayer!.GetSystem();
+                SystemInfo? system = RequiredOwnerPlayer.GetSystem();
                 if (system != null && ship.Radius > 0.0f)
                 {
                     bool empty = true;
@@ -2902,14 +2914,14 @@ public class Mission : ContentObject
 
             info.Position = transform.Translation;
             info.Orientation = transform.Orientation;
-            info.CreationType = 0;
+            info.CreationType = NpcCreationType.Mission;
             info.Controller = Id;
             info.Labels.Clear();
             info.Labels.AddRange(ship.Labels);
             info.DockIndex = formation.ArrivalIndex;
             info.Cargo.Clear();
             info.Cargo.AddRange(ship.Cargo);
-            info.Priority = (ShipAi.DirectivePriority)ship.ObjectListPriority;
+            info.Priority = ship.ObjectListPriority;
             info.HitPoints = ship.HitPoints;
 
             MissionShip? record = FindMissionShip(info.Nickname);
@@ -2918,17 +2930,15 @@ public class Mission : ContentObject
                 record.Jumper = ship.Jumper;
             }
 
-            bool objectivesFound = ObjectLists.TryGetValue(ship.InitialObjectives.Id, out DirectiveList? objectivesValue);
-            if (objectivesFound)
+            if (ObjectLists.TryGetValue(ship.InitialObjectives.Id, out DirectiveList? objectivesValue))
             {
                 info.Directives.CopyFrom(objectivesValue);
             }
 
-            bool behaviorFound = MetaBehaviors.TryGetValue(ship.InitialMetaBehavior.Id, out List<MetaBehaviorDefinition>? behaviorValue);
-            if (behaviorFound)
+            if (MetaBehaviors.TryGetValue(ship.InitialMetaBehavior.Id, out List<MetaBehaviorDefinition>? behaviorValue))
             {
                 info.Directives.Clear();
-                info.Behavior = (MetaBehaviorInfo?)behaviorValue[0];
+                info.Behavior = (MetaBehaviorInfo)behaviorValue[0];
             }
         }
 
@@ -2946,7 +2956,7 @@ public class Mission : ContentObject
             }
         }
 
-        uint arrivalObjectId = formation.ArrivalObjectId;
+        ObjectId arrivalObjectId = formation.ArrivalObjectId;
         if (formation.ArrivalObject.Length != 0)
         {
             arrivalObjectId = FindSolarId(formation.ArrivalObject);
@@ -2955,7 +2965,7 @@ public class Mission : ContentObject
         SystemInfo? formationSystem = formation.System;
         if (formationSystem == null && ContentPlayer.Find(OwnerClient) != null)
         {
-            formationSystem = OwnerPlayer!.GetSystem();
+            formationSystem = RequiredOwnerPlayer.GetSystem();
         }
         if (formationSystem != null && !failed)
         {
@@ -2975,7 +2985,7 @@ public class Mission : ContentObject
             return;
         }
 
-        SystemInfo? system = OwnerPlayer!.GetSystem();
+        SystemInfo? system = RequiredOwnerPlayer.GetSystem();
         if (system == null)
         {
             return;
@@ -2983,7 +2993,7 @@ public class Mission : ContentObject
 
         SpaceObjects.SolarInfo info = new();
         info.Nickname = solar.Name;
-        solar.Id = GameApi.GetNicknameId(info.Nickname);
+        solar.Id = ObjectId.FromNickname(info.Nickname);
         info.ArchetypeId = solar.Archetype;
         info.System = system.GetId();
 
@@ -3015,7 +3025,7 @@ public class Mission : ContentObject
             FactionProperties? properties = FactionProperties.Find(solar.Faction);
             if (properties != null)
             {
-                int gender = 0;
+                Gender gender = Gender.None;
                 properties.PickGender(ref gender);
                 if (NicknameId.IsNull(solar.Costume.Head))
                 {
@@ -3034,7 +3044,7 @@ public class Mission : ContentObject
         }
 
         ShipAi.SetPersonalityParameters parameters = new();
-        parameters.StateGraph = StateGraphs.GetStateGraph("NOTHING", (StateGraphs.GraphType)0);
+        parameters.StateGraph = StateGraphs.GetStateGraph("NOTHING", StateGraphs.GraphType.Leader);
         parameters.DirectiveCallback = null;
         parameters.ContentCallback = null;
         if (solar.HasPilot)
@@ -3043,7 +3053,7 @@ public class Mission : ContentObject
             parameters.Personality.CopyFrom(solar.Personality);
         }
         ShipAi.SubmitState(solar.Id, parameters);
-        solar.State = SolarInSpace;
+        solar.State = MissionSolarState.InSpace;
 
         foreach (uint label in solar.Labels)
         {
@@ -3054,7 +3064,7 @@ public class Mission : ContentObject
 
         if (MarkedObjects.Contains(solar.Name))
         {
-            Player.MarkObject(OwnerClient, solar.Id, 1);
+            Player.MarkObject(OwnerClient, solar.Id, true);
         }
 
         system.AddSolar(solar.Id);
@@ -3062,19 +3072,19 @@ public class Mission : ContentObject
 
     public void SpawnLoot(MissionLoot loot)
     {
-        if (ContentPlayer.Find(OwnerClient) == null || OwnerPlayer!.GetSystem() == null)
+        if (ContentPlayer.Find(OwnerClient) == null || RequiredOwnerPlayer.GetSystem() == null)
         {
             return;
         }
 
-        loot.Loot.System = OwnerPlayer.GetSystem()!.GetId();
+        loot.Loot.System = OwnerSystem.GetId();
         loot.Loot.CanAiTractor = false;
         loot.Loot.IsMissionLoot = loot.IsMissionLoot;
 
         if (loot.RelativePosition)
         {
-            uint objectId = FindObjectId(loot.RelativeObject);
-            if (NicknameId.IsNull(objectId))
+            ObjectId objectId = FindObjectId(loot.RelativeObject);
+            if (!objectId.IsValid)
             {
                 return;
             }
@@ -3104,10 +3114,10 @@ public class Mission : ContentObject
     {
         foreach (MissionSolar solar in Solars)
         {
-            solar.State = SolarNotMade;
+            solar.State = MissionSolarState.NotMade;
         }
 
-        SystemInfo? system = OwnerPlayer!.GetSystem();
+        SystemInfo? system = RequiredOwnerPlayer.GetSystem();
         if (system != null)
         {
             system.DestroySolars();
@@ -3135,27 +3145,18 @@ public class Mission : ContentObject
         }
     }
 
-    internal const int CloakEquipment = 2;
-    internal const SpaceObjects.PositionSelectionType NearJumpPosition = (SpaceObjects.PositionSelectionType)0;
-    internal const SpaceObjects.PositionSelectionType NearPlacePosition = (SpaceObjects.PositionSelectionType)3;
+    internal const SpaceObjects.PositionSelectionType NearJumpPosition = SpaceObjects.PositionSelectionType.CircleXY;
+    internal const SpaceObjects.PositionSelectionType NearPlacePosition = SpaceObjects.PositionSelectionType.Box;
     internal const float JumpGateExitHeight = 700.0f;
 
-    private const int ReputationInstanceObjectiveType = 4;
-    private const int NavPathObjectiveType = 5;
-    private const uint NotJumping = 0;
-    private const uint JoinsPlayerAfterJump = 1;
-    private const uint JumpsInAfterPlayer = 2;
-    private const int SolarNotMade = 0;
-    private const int SolarInSpace = 1;
-    private const int SolarDestroyed = 2;
     private const float JumpInNotCounting = -1.0f;
 
-    internal static bool IsLeader(NpcShip? npc)
+    internal static bool IsLeader(NpcShip npc)
     {
-        return npc!.FormationPosition == 0 || npc.Leader == -1;
+        return npc.FormationPosition == 0 || npc.Leader == -1;
     }
 
-    internal static void ApplyInvulnerable(List<MissionInvulnerable> invulnerables, string name, uint objectId)
+    internal static void ApplyInvulnerable(List<MissionInvulnerable> invulnerables, string name, ObjectId objectId)
     {
         foreach (MissionInvulnerable invulnerable in invulnerables)
         {
@@ -3166,34 +3167,34 @@ public class Mission : ContentObject
         }
     }
 
-    internal static void ApplyDecloaked(List<string> decloaked, string name, uint objectId)
+    internal static void ApplyDecloaked(List<string> decloaked, string name, ObjectId objectId)
     {
         foreach (string entry in decloaked)
         {
             if (name == entry)
             {
                 SpaceObjects.EquipmentInfo info = new();
-                info.Type = CloakEquipment;
+                info.Type = EquipmentRequest.EquipmentCloak;
                 info.Activate = false;
                 SpaceObjects.ActivateEquipment(objectId, info);
             }
         }
     }
 
-    public virtual bool SetRouteObjectives(SystemInfo? system, List<GuideWaypoint>? path, ObjectiveList? objectives, int firstIds, int laneIds, int pointIds, uint target, int firstState, int laneState, int pointState, bool afterFirst)
+    public virtual bool SetRouteObjectives(SystemInfo system, List<GuideWaypoint> path, ObjectiveList objectives, StringId firstIds, StringId laneIds, StringId pointIds, ObjectId target, ObjectiveState firstState, ObjectiveState laneState, ObjectiveState pointState, bool afterFirst)
     {
         int firstNavIndex = 0;
-        while (firstNavIndex < objectives!.Count && objectives[firstNavIndex]!.GetObjectiveType() != NavPathObjectiveType)
+        while (firstNavIndex < objectives.Count && objectives[firstNavIndex].GetObjectiveType() != MissionObjectiveType.Object)
         {
             ++firstNavIndex;
         }
         int navEndIndex = firstNavIndex;
-        while (navEndIndex < objectives.Count && objectives[navEndIndex]!.GetObjectiveType() == NavPathObjectiveType)
+        while (navEndIndex < objectives.Count && objectives[navEndIndex].GetObjectiveType() == MissionObjectiveType.Object)
         {
             ++navEndIndex;
         }
 
-        if (path!.Count == 0)
+        if (path.Count == 0)
         {
             if (firstNavIndex == objectives.Count)
             {
@@ -3206,8 +3207,8 @@ public class Mission : ContentObject
         if (firstNavIndex != objectives.Count)
         {
             GuideWaypoint start = path[0];
-            Vector position = start.Kind == 1 ? start.End : start.Start;
-            if (position.Equal(((ObjectObjective)objectives[firstNavIndex]!).Marker.Position, 1.0f))
+            Vector position = start.Kind == GuideWaypointKind.StraightFlight ? start.End : start.Start;
+            if (position.Equal(((ObjectObjective)objectives[firstNavIndex]).Marker.Position, 1.0f))
             {
                 return false;
             }
@@ -3216,24 +3217,23 @@ public class Mission : ContentObject
 
         int insertIndex = afterFirst && objectives.Count > 0 ? 1 : 0;
 
-        uint destinationSystem = system!.GetId();
-        if (target != 0 && !SystemPaths.GetJumpDestination(system.GetId(), target, ref destinationSystem))
+        SystemId destinationSystem = system.GetId();
+        if (target != ObjectId.None && !SystemPaths.GetJumpDestination(system.GetId(), target, ref destinationSystem))
         {
             destinationSystem = system.GetId();
         }
 
         ObjectObjective InsertNavObjective()
         {
-            MissionObjective? objective = null;
-            MissionObjective.Create(NavPathObjectiveType, this, ref objective);
+            ObjectObjective objective = new(this);
             objectives.Insert(insertIndex++, objective);
-            return (ObjectObjective)objective!;
+            return objective;
         }
 
         void PlaceNavObjective(ObjectObjective objective, in Vector position)
         {
             objective.System = destinationSystem;
-            objective.Marker.IdsName = 1;
+            objective.Marker.IdsName = FormattedStringIds.IdsSpace;
             objective.Marker.Position = position;
             objective.Marker.System = system.GetId();
         }
@@ -3243,17 +3243,17 @@ public class Mission : ContentObject
             GuideWaypoint waypoint = path[index];
             ObjectObjective objective = InsertNavObjective();
 
-            if (waypoint.Kind == 0)
+            if (waypoint.Kind == GuideWaypointKind.TradeLane)
             {
                 if (index == 0)
                 {
                     objective.SetState(firstState);
-                    objective.TextId = (uint)firstIds;
+                    objective.TextId = firstIds;
                 }
                 else
                 {
                     objective.SetState(laneState);
-                    objective.TextId = (uint)laneIds;
+                    objective.TextId = laneIds;
                 }
 
                 int reputation = -1;
@@ -3265,19 +3265,19 @@ public class Mission : ContentObject
                 reputation = -1;
                 SpaceObjects.GetReputation(waypoint.EndRing, ref reputation);
                 exit.SetState(laneState);
-                exit.TextId = (uint)laneIds;
+                exit.TextId = laneIds;
                 exit.Reputation = reputation;
                 PlaceNavObjective(exit, waypoint.End);
             }
-            else if (waypoint.Kind == 1)
+            else if (waypoint.Kind == GuideWaypointKind.StraightFlight)
             {
                 int reputation = -1;
-                if (target != 0)
+                if (target != ObjectId.None)
                 {
                     SpaceObjects.GetReputation(target, ref reputation);
                 }
                 objective.SetState(pointState);
-                objective.TextId = (uint)pointIds;
+                objective.TextId = pointIds;
                 objective.Reputation = reputation;
                 PlaceNavObjective(objective, waypoint.End);
             }

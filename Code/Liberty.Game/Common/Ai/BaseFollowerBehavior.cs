@@ -1,23 +1,24 @@
+using System;
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Common.Ai;
 
 public abstract class BaseFollowerBehavior : Behavior
 {
-    public abstract override int EvaluateForPlayer();
+    public abstract override EvaluateResult EvaluateForPlayer();
 
-    public abstract override bool SetDirective(ShipAi.Operation? directive);
+    public abstract override bool SetDirective(ShipAi.Operation directive);
 
     public abstract void FlyToLeader();
 
-    public abstract Vector GetLeaderOffset();
+    public abstract Vector GetLeaderOffset(SpaceObject leader);
 
     public Watcher<SpaceObject> Leader = new();
-    public MatchThrottleIdea Match = new();
-    public FaceIdea Face = new();
-    public MoveIdea Move = new();
-    public BreakAwayIdea BreakAway = new();
-    public AfterburnerIdea Afterburner = new();
-    public DockBehavior? Dock;
-    public GotoBehavior? Goto;
+    public readonly MatchThrottleIdea Match;
+    public readonly FaceIdea Face;
+    public readonly MoveIdea Move;
+    public readonly BreakAwayIdea BreakAway;
+    public readonly AfterburnerIdea Afterburner;
     public bool LeftLane;
     public bool InLane;
     public bool Docking;
@@ -37,34 +38,23 @@ public abstract class BaseFollowerBehavior : Behavior
         base.Destruct();
     }
 
-    public BaseFollowerBehavior() : base()
+    public BaseFollowerBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         InLane = false;
         LeftLane = false;
         LeaderLeftSystem = false;
         KeepThrottle = false;
-        Dock = null;
         Docking = false;
-        Goto = null;
         GotoActive = false;
         CatchUp = false;
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Leader.Set(null);
-            Face.Initialize(Owner, Pilot, manager);
-            Match.Initialize(Owner, Pilot, manager);
-            Match.SetMatchNudge(true);
-            Match.SetUseAfterburner(true);
-            Move.Initialize(Owner, Pilot, manager);
-            BreakAway.Initialize(Owner, Pilot, manager);
-            Afterburner.Initialize(Owner, Pilot, manager);
-        }
-        return initialized;
+        Leader.Set(null);
+        Face = new(owner, pilot, manager);
+        Match = new(owner, pilot, manager);
+        Match.SetMatchNudge(true);
+        Match.SetUseAfterburner(true);
+        Move = new(owner, pilot, manager);
+        BreakAway = new(owner, pilot, manager);
+        Afterburner = new(owner, pilot, manager);
     }
 
     public override void Activate()
@@ -73,17 +63,15 @@ public abstract class BaseFollowerBehavior : Behavior
         LeaderLeftSystem = false;
         InLane = false;
         LeftLane = false;
-        Pilot.Thrust.SetStrafeDirection((StrafeDirection)0);
+        Pilot.Thrust.SetStrafeDirection(StrafeDirection.None);
         Pilot.Thrust.EngageAfterburner(false);
-        SetAvoidance(true, 3);
+        SetAvoidance(true);
         Docking = false;
-        Dock = (DockBehavior?)Manager.Behaviors[7];
         GotoActive = false;
         if (Pilot.OwnShip.IsPlayer())
         {
             CatchUp = true;
         }
-        Goto = (GotoBehavior?)Manager.Behaviors[2];
     }
 
     public override void Deactivate()
@@ -101,18 +89,16 @@ public abstract class BaseFollowerBehavior : Behavior
         Move.Stop();
         BreakAway.Stop();
         Afterburner.Stop();
-        if (Docking && Dock != null)
+        if (Docking)
         {
-            Dock.Deactivate();
+            Manager.Dock.Deactivate();
         }
-        if (GotoActive && Goto != null)
+        if (GotoActive)
         {
-            Goto.Deactivate();
+            Manager.Goto.Deactivate();
         }
         Docking = false;
         GotoActive = false;
-        Goto = null;
-        Dock = null;
         base.Deactivate();
     }
 
@@ -124,51 +110,47 @@ public abstract class BaseFollowerBehavior : Behavior
         }
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
         if (LeaderLeftSystem)
         {
-            return Result = 0;
+            return Result = BehaviorStatus.Committed;
         }
         Leader.Set(Pilot.Formation.GetFormationLeader());
         if (Pilot.OwnShip.IsPlayer() && !CanFollow(Owner, Leader.Get()))
         {
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
 
         if (Pilot.Formation.LeaderDocking)
         {
             Match.Stop();
             Face.Stop();
-            return Result = 1;
+            return Result = BehaviorStatus.Running;
         }
-        if (Leader.Get() == null)
+        if (Leader.Get() is not { } leader)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
         if (CatchUp)
         {
-            if (!TurnHelper.IsReachable(Pilot.OwnShip, Leader.Get(), 200.0f) &&
-                Leader.Get().GetVelocity().MagnitudeSquared() < 100.0f)
+            if (!TurnHelper.IsReachable(Pilot.OwnShip, leader, 200.0f) &&
+                leader.GetVelocity().MagnitudeSquared() < 100.0f)
             {
                 if (!GotoActive)
                 {
                     ShipAi.GotoDirective directive = new ShipAi.GotoDirective();
-                    directive.GotoType = 0;
-                    directive.Target = Leader.Get().GetId();
+                    directive.GotoType = GotoType.Object;
+                    directive.Target = leader.GetId();
                     directive.Range = 100.0f;
-                    Goto.SetDirective(directive);
-                    Goto.Activate();
+                    Manager.Goto.SetDirective(directive);
+                    Manager.Goto.Activate();
                     GotoActive = true;
                 }
-                Goto.SetDeltaTime(DeltaTime);
-                int result = Goto.Update();
-                if (result == 1 || result == 0)
+                Manager.Goto.SetDeltaTime(DeltaTime);
+                BehaviorStatus result = Manager.Goto.Update();
+                if (result == BehaviorStatus.Running || result == BehaviorStatus.Committed)
                 {
                     return Result = result;
                 }
@@ -182,19 +164,19 @@ public abstract class BaseFollowerBehavior : Behavior
         else if (GotoActive)
         {
             GotoActive = false;
-            Goto.Deactivate();
+            Manager.Goto.Deactivate();
         }
 
-        if (Docking && Dock != null)
+        if (Docking)
         {
-            Dock.SetDeltaTime(DeltaTime);
-            int result = Dock.Update();
-            if (result == 1 || result == 0)
+            Manager.Dock.SetDeltaTime(DeltaTime);
+            BehaviorStatus result = Manager.Dock.Update();
+            if (result == BehaviorStatus.Running || result == BehaviorStatus.Committed)
             {
                 return Result = result;
             }
             Docking = false;
-            Dock.Deactivate();
+            Manager.Dock.Deactivate();
         }
 
         FormationInfo formationInfo = new FormationInfo();
@@ -203,7 +185,7 @@ public abstract class BaseFollowerBehavior : Behavior
         {
             if (formationInfo.InLane || !LeftLane)
             {
-                return Result = 0;
+                return Result = BehaviorStatus.Committed;
             }
             LeftLane = false;
             InLane = false;
@@ -216,10 +198,10 @@ public abstract class BaseFollowerBehavior : Behavior
             if (formationInfo.Instant || (Pilot.OwnShip.GetCenter() - ringCenter).Magnitude() < radius)
             {
                 SpaceObject? nextRing = Pilot.Surroundings.Find(formationInfo.NextRing);
-                if (Owner.GoTradelane(ring, nextRing, formationInfo.Instant) == 0)
+                if (Owner.GoTradelane(ring, nextRing, formationInfo.Instant) == ObjectResult.Ok)
                 {
                     InLane = true;
-                    return Result = 0;
+                    return Result = BehaviorStatus.Committed;
                 }
             }
             else
@@ -227,27 +209,27 @@ public abstract class BaseFollowerBehavior : Behavior
                 ShipAi.DockDirective directive = new ShipAi.DockDirective();
                 directive.Target = formationInfo.Ring;
                 directive.DirectionRing = formationInfo.NextRing;
-                Dock.SetDirective(directive);
-                Dock.SetFormationOffset(GetLeaderOffset());
-                Dock.Activate();
+                Manager.Dock.SetDirective(directive);
+                Manager.Dock.SetFormationOffset(GetLeaderOffset(leader));
+                Manager.Dock.Activate();
                 Docking = true;
             }
-            return Result = 1;
+            return Result = BehaviorStatus.Running;
         }
 
         if (Pilot.Formation.LeaderGone)
         {
             Pilot.Formation.LeaderGone = false;
             LeaderLeftSystem = true;
-            return Result = 0;
+            return Result = BehaviorStatus.Committed;
         }
         if (Pilot.Formation.IsExiting() && Pilot.Personality.Job.ForceAttackFormation)
         {
             ExitFormation(DeltaTime);
-            return Result = 1;
+            return Result = BehaviorStatus.Running;
         }
         FlyToLeader();
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
     protected void ExitFormation(float deltaTime)
@@ -255,9 +237,9 @@ public abstract class BaseFollowerBehavior : Behavior
         ShipAi.Personality.FormationUse formation = Pilot.Personality.Formation;
         switch (formation.FormationExitMode)
         {
-            case 0:
-            case 1:
-                if (formation.FormationExitMode == 1)
+            case FormationExitMode.BreakAwayFromCenter:
+            case FormationExitMode.BreakAwayFromCenterAfterburner:
+                if (formation.FormationExitMode == FormationExitMode.BreakAwayFromCenterAfterburner)
                 {
                     Afterburner.Update(deltaTime);
                 }
@@ -268,14 +250,14 @@ public abstract class BaseFollowerBehavior : Behavior
                 Move.Update(deltaTime);
                 break;
 
-            case 2:
+            case FormationExitMode.BrakeReverse:
                 Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
-                Pilot.Thrust.SetThrottle(-1.0f, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(-1.0f, ThrottleType.Engine);
                 break;
 
-            case 3:
+            case FormationExitMode.Outrun:
                 BreakAway.SetRollThrottle(formation.FormationExitRollOutrunThrottle);
-                BreakAway.SetStyle(0);
+                BreakAway.SetStyle(BreakAwayStyle.Sideways);
                 BreakAway.Update(deltaTime);
                 break;
         }
@@ -283,27 +265,26 @@ public abstract class BaseFollowerBehavior : Behavior
 
     public override void Notify(BehaviorEvent @event)
     {
-        if (Docking && Dock != null)
+        if (Docking)
         {
-            Dock.Notify(@event);
+            Manager.Dock.Notify(@event);
         }
-        if (@event.Type == 4)
+        if (@event is TradelaneEvent laneEvent)
         {
-            TradelaneEvent laneEvent = (TradelaneEvent)@event.Data;
             SpaceObject? leader = Pilot.Formation.GetFormationLeader();
-            uint leaderId = leader != null ? leader.GetId() : 0;
+            ObjectId leaderId = leader != null ? leader.GetId() : ObjectId.None;
             if (!laneEvent.Enter && leaderId == laneEvent.Ship && laneEvent.ExitLane)
             {
                 bool usingLane = false;
                 Owner.IsUsingTradelane(ref usingLane);
                 if (usingLane)
                 {
-                    Ship.Cast(Owner.GetCommonObject()).RequestExitTradelane();
+                    Owner.RequireCommonObject<Ship>().RequestExitTradelane();
                 }
-                else if (Docking && Dock != null)
+                else if (Docking)
                 {
                     Docking = false;
-                    Dock.Deactivate();
+                    Manager.Dock.Deactivate();
                 }
             }
             if (Pilot.OwnShip.GetId() == laneEvent.Ship && !laneEvent.Enter)
@@ -311,8 +292,7 @@ public abstract class BaseFollowerBehavior : Behavior
                 LeftLane = true;
                 if (!Docking)
                 {
-                    const uint noTarget = 0;
-                    Owner.RequestCancel(2, noTarget, 0);
+                    Owner.RequestCancel(ShipRequest.Lane, ObjectId.None);
                 }
             }
         }
@@ -324,18 +304,18 @@ public abstract class BaseFollowerBehavior : Behavior
 
     public override void UpdateSlideStrafeBurst(StrafeDirection direction)
     {
-        Pilot.Thrust.SetStrafeDirection((StrafeDirection)0);
+        Pilot.Thrust.SetStrafeDirection(StrafeDirection.None);
     }
 
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (Leader.Get() != null && Leader.Get().GetId() == id)
+        if (Leader.Get() is SpaceObject leader && leader.GetId() == id)
         {
             Leader.Set(null);
         }
     }
 
-    internal static bool CanFollow(SpaceObject? follower, SpaceObject? leader)
+    internal static bool CanFollow(SpaceObject follower, SpaceObject? leader)
     {
         if (leader == null)
         {
@@ -352,18 +332,17 @@ public abstract class BaseFollowerBehavior : Behavior
             }
         }
         ObjectType type = ObjectType.None;
-        if (leader.QueryObjectType(ref type) != 0 || (type & ObjectType.Ships) == 0 || (type & ObjectType.Capital) != 0)
+        if (leader.QueryObjectType(ref type) != ObjectResult.Ok || !type.IsShip || type == ObjectType.Capital)
         {
             return false;
         }
-        int behavior = leader.GetBehaviorId();
-        if (behavior == BehaviorTypes.Follow || behavior == BehaviorTypes.Launch)
+        BehaviorType behavior = leader.GetBehaviorId();
+        if (behavior == BehaviorType.Follow || behavior == BehaviorType.Launch)
         {
             return false;
         }
         SpaceObject? next = null;
-        SpaceObject? current = leader;
-        do
+        for (SpaceObject? current = leader; current != null; current = next)
         {
             current.GetFollowLeader(ref next);
             if (next == null)
@@ -378,9 +357,7 @@ public abstract class BaseFollowerBehavior : Behavior
             {
                 return false;
             }
-            current = next;
         }
-        while (next != null);
         return true;
     }
 }

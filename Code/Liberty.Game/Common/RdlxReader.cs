@@ -61,12 +61,11 @@ public class RdlxReader : RdlReader
             }
             string input = new(units);
             _reader = global::System.Xml.XmlReader.Create(new global::System.IO.StringReader(input), _settings);
-            return Run() == ParseSucceeded;
+            return Run(_reader) == ParseSucceeded;
         }
 
-        private int Run()
+        private int Run(global::System.Xml.XmlReader document)
         {
-            global::System.Xml.XmlReader document = _reader!;
             Stack<List<string>> open = [];
             try
             {
@@ -222,7 +221,7 @@ public class RdlxReader : RdlReader
                 {
                     if (Matches(attribute, attributeLength, "id"))
                     {
-                        node.SetStyleId((ushort)ParseInteger(value, valueLength));
+                        node.SetStyleId((TextStyle)ParseInteger(value, valueLength));
                     }
                 });
                 _list.Nodes.Add(new RdlEntry(node));
@@ -270,11 +269,11 @@ public class RdlxReader : RdlReader
             }
         }
 
-        public virtual void Characters(string? chars, int length)
+        public virtual void Characters(string chars, int length)
         {
             if (_list.Nodes.Count != 0 && _inText)
             {
-                TextNode? node = _list.Nodes[^1].Node!.ToTextNode();
+                TextNode? node = _list.Nodes[^1].RequiredNode.ToTextNode();
                 if (node != null)
                 {
                     node.AppendText(chars, length);
@@ -386,9 +385,9 @@ public class RdlxReader : RdlReader
         private bool _inText = false;
     }
 
-    internal static uint ParseColor(string? value, int length)
+    internal static uint ParseColor(string value, int length)
     {
-        if (value!.Length != 0 && char.IsAsciiDigit(value[0]))
+        if (value.Length != 0 && char.IsAsciiDigit(value[0]))
         {
             return ParseInteger(value, length) - 1;
         }
@@ -417,18 +416,18 @@ public class RdlxReader : RdlReader
 
     internal class NamedColor
     {
-        public string? Name;
+        public required string Name;
         public uint Color;
     }
 
-    internal static uint ParseHexColor(string? digits, int length)
+    internal static uint ParseHexColor(string digits, int length)
     {
         if (length != 6)
         {
             GameLog.Warning("Invalid color name in RDLX file. Assuming white.");
             return 0xFFFFFF;
         }
-        uint r = (HexValue(digits![0]) + 16 * HexValue(digits[1])) & 0xFFFF;
+        uint r = (HexValue(digits[0]) + 16 * HexValue(digits[1])) & 0xFFFF;
         uint g = (HexValue(digits[2]) + 16 * HexValue(digits[3])) & 0xFFFF;
         uint b = (HexValue(digits[4]) + 16 * HexValue(digits[5])) & 0xFFFF;
         return r + (g << 8) + (b << 16);
@@ -447,9 +446,9 @@ public class RdlxReader : RdlReader
         return false;
     }
 
-    internal static uint ParseInteger(string? value, int length)
+    internal static uint ParseInteger(string value, int length)
     {
-        string text = value!.Substring(0, length);
+        string text = value.Substring(0, length);
         if (length > 2 && text[0] == '0' && text[1] == 'x')
         {
             return LeadingNumber.Hexadecimal(text);
@@ -474,12 +473,12 @@ public class RdlxReader : RdlReader
         return 0;
     }
 
-    internal static bool Matches(string? name, int length, string? literal)
+    internal static bool Matches(string? name, int length, string literal)
     {
-        return literal!.Length == length && string.CompareOrdinal(name, 0, literal, 0, length) == 0;
+        return literal.Length == length && string.CompareOrdinal(name, 0, literal, 0, length) == 0;
     }
 
-    private const int ParseFailed = unchecked((int)0x80004005);
+    private const int ParseFailed = global::Liberty.Platform.Interop.HResult.Fail;
 
     private const int ParseSucceeded = 0;
 }

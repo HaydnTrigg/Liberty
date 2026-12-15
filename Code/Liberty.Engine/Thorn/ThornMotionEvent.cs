@@ -17,4 +17,6 @@ public sealed class ThornMotionEvent : ThornEvent
     public string? LockedBone;
 
     public float TranslationScale;
+
+    public bool Loop;
 }

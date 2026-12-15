@@ -2,29 +2,24 @@ namespace Liberty.Client.Common;
 
 public class TextBox
 {
-    public const int AlignNear = 0;
-    public const int AlignCenter = 1;
-
-    public const int AlignFar = 2;
-
     public float X;
     public float Y;
     public float Width;
     public float Height;
-    public int HorizontalAlign;
-    public int VerticalAlign;
+    public TextAlignment HorizontalAlign;
+    public TextAlignment VerticalAlign;
 
-    public void Draw(Font.String? line, float left, float right)
+    public void Draw(Font.String line, float left, float right)
     {
-        TextSize size = line!.GetSize();
+        TextSize size = line.GetSize();
         global::System.Span<float> position = stackalloc float[2];
         switch (HorizontalAlign)
         {
-            case AlignCenter:
+            case TextAlignment.Center:
                 position[0] = (Width - size.Width) * 0.5f + X;
                 break;
 
-            case AlignFar:
+            case TextAlignment.Far:
                 position[0] = Width + X - size.Width;
                 break;
 
@@ -35,11 +30,11 @@ public class TextBox
 
         switch (VerticalAlign)
         {
-            case AlignCenter:
+            case TextAlignment.Center:
                 position[1] = (Height - size.Height) * 0.5f + Y;
                 break;
 
-            case AlignFar:
+            case TextAlignment.Far:
                 position[1] = Height + Y - size.Height;
                 break;
 
@@ -69,14 +64,11 @@ public class TextBox
         uint count = (uint)text.Lines.Count;
         for (uint lineIndex = 0; lineIndex < count; lineIndex++)
         {
-            Font.String? line = text.Lines[(int)lineIndex].String;
-            if (line != null)
-            {
-                TextSize size = line.GetSize();
-                X = startX;
-                Y = lineIndex * size.Height + startY;
-                Draw(line, left, right);
-            }
+            Font.String line = text.Lines[(int)lineIndex].String;
+            TextSize size = line.GetSize();
+            X = startX;
+            Y = lineIndex * size.Height + startY;
+            Draw(line, left, right);
         }
     }
 }

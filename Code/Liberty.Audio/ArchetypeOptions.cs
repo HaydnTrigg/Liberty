@@ -1,13 +1,3 @@
-using System;
-
 namespace Liberty.Audio;
 
-[Flags]
-public enum ArchetypeOptions : uint
-{
-    MuteAtMaxDistance = 1,
-    FrequencyControl = 2,
-    ThreeD = 8,
-    Pan = 0x10,
-    LoopRegion = 0x40,
-}
+public readonly record struct ArchetypeOptions(bool Is3D, bool IsPan, bool MutesAtMaxDistance, bool HasFrequencyControl);

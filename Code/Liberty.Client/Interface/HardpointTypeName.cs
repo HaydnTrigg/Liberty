@@ -2,7 +2,7 @@ namespace Liberty.Client.Interface;
 
 public struct HardpointTypeName
 {
-    public int Type;
+    public HardpointType Type;
 
-    public int Ids;
+    public StringId Ids;
 }

@@ -11,12 +11,12 @@ public static class EngineAppearance
         }
     }
 
-    public static bool GetMaterial(int type, ref global::Liberty.Rendering.Materials.IMaterial? material)
+    public static bool GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial type, ref global::Liberty.Rendering.Materials.IMaterial? material)
     {
         global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = RenderHost.Appearance;
         if (appearance != null)
         {
-            return (material = appearance.GetMaterial((global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial)type)) != null;
+            return (material = appearance.GetMaterial(type)) != null;
         }
         return false;
     }

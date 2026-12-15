@@ -2,7 +2,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class PlayerLaunchCondition : TriggerCondition
 {
-    public PlayerLaunchCondition(MissionBase? mission) : base(mission)
+    public PlayerLaunchCondition(MissionBase mission) : base(mission)
     {
     }
 
@@ -10,8 +10,8 @@ public class PlayerLaunchCondition : TriggerCondition
     {
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return data != null && ((PlayerLaunchMessage)data).Client == Mission.OwnerClient;
+        return message is PlayerLaunchMessage launch && launch.Client == Mission.OwnerClient;
     }
 }

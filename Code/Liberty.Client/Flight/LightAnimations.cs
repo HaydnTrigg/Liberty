@@ -23,7 +23,7 @@ public static class LightAnimations
 
     public class Animation
     {
-        public LightAnimations.AnimationFrame[]? GetBuffer()
+        public LightAnimations.AnimationFrame[] GetBuffer()
         {
             if (Buffers.TryDequeue(out LightAnimations.AnimationFrame[]? buffer))
             {
@@ -32,9 +32,9 @@ public static class LightAnimations
             return Arrays.New<LightAnimations.AnimationFrame>(Frames.Count);
         }
 
-        public void GiveBack(LightAnimations.AnimationFrame[]? buffer)
+        public void GiveBack(LightAnimations.AnimationFrame[] buffer)
         {
-            Buffers.Enqueue(buffer!);
+            Buffers.Enqueue(buffer);
         }
 
         public string Name = "";
@@ -42,7 +42,7 @@ public static class LightAnimations
         public Queue<LightAnimations.AnimationFrame[]> Buffers = [];
     }
 
-    public static void LoadAnimations(string? file)
+    public static void LoadAnimations(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))

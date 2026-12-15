@@ -11,7 +11,7 @@ public class VignetteWave
         MustKill = false;
         EndsShipObjectives = false;
         CriticalLoot = false;
-        CriticalLootGoal = 0;
+        CriticalLootGoal = LootGoal.None;
         SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
     }
@@ -23,7 +23,7 @@ public class VignetteWave
         this.MustKill = mustKill;
         this.EndsShipObjectives = endsShipObjectives;
         this.CriticalLoot = criticalLoot;
-        CriticalLootGoal = 0;
+        CriticalLootGoal = LootGoal.None;
         SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
     }
@@ -40,9 +40,9 @@ public class VignetteWave
 
     public VignetteShipChoice Choice = new();
 
-    public int CriticalLootGoal;
+    public LootGoal CriticalLootGoal;
 
-    public int SpawnKind;
+    public ShipGroupSpawnKind SpawnKind;
 
     public int SpawnValue;
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
 
@@ -18,7 +19,7 @@ internal class ControllerManager
 	{
 		VectorList<Core> controlledCores = controller.GetAssociatedControlledCores();
 
-		SimulationUnit referenceUnit = null;
+		SimulationUnit? referenceUnit = null;
 		int coreIndex;
 		for (coreIndex = controlledCores.Count() - 1; coreIndex >= 0; coreIndex--)
 		{
@@ -59,9 +60,9 @@ internal class ControllerManager
 	{
 		VectorList<Core> controlledCores = controller.GetAssociatedControlledCores();
 
-		SimulationUnit referenceUnit = null;
+		SimulationUnit? referenceUnit = null;
 		bool didFusion = false;
-		MovementType movementState = MovementType.NotSimulated;
+		bool anyCoreAwake = false;
 
 		int coreIndex;
 		for (coreIndex = controlledCores.Count() - 1; coreIndex >= 0; coreIndex--)
@@ -69,14 +70,14 @@ internal class ControllerManager
 			Core controlledCore = controlledCores.ElementAt(coreIndex);
 			if (!controlledCore.PhysicallyUnmovable)
 			{
-				movementState = (MovementType)((int)movementState & (int)controlledCore.MovementState);
-				SimulationUnit coreUnit = controlledCore.SimulationUnitOfCore;
+				anyCoreAwake |= controlledCore.MovementState is not (MovementType.NotSimulated or MovementType.StaticPhantom);
+				SimulationUnit? coreUnit = controlledCore.SimulationUnitOfCore;
 				if (referenceUnit != null)
 				{
 					if (coreUnit != referenceUnit)
 					{
 						referenceUnit.AbsorbCores(coreUnit);
-						coreUnit.Delete(); coreUnit = null;
+						coreUnit.Delete();
 						didFusion = true;
 					}
 				}
@@ -91,12 +92,14 @@ internal class ControllerManager
 
 		if (didFusion)
 		{
+			Debug.Assert(referenceUnit != null);
 			referenceUnit.ClearRedundants();
 			referenceUnit.CalculateRedundants();
 		}
 
-		if (movementState < MovementType.NotSimulated)
+		if (anyCoreAwake)
 		{
+			Debug.Assert(referenceUnit != null);
 			referenceUnit.ReviveForSimulation(Environment);
 		}
 	}

@@ -4,17 +4,17 @@ public class NpcReputationInfo
 {
     public NpcReputationInfo()
     {
-        Gender = 0;
-        Affiliation = unchecked((uint)-1);
+        Gender = Gender.None;
+        Affiliation = ReputationGroupId.None;
     }
 
     public FormattedText Name = new();
 
     public FormattedText CallSign = new();
 
-    public int Gender;
+    public Gender Gender;
 
-    public uint Affiliation;
+    public ReputationGroupId Affiliation;
 
     protected virtual void Destruct()
     {

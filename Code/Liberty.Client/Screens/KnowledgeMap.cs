@@ -1,10 +1,11 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Client.Screens;
 
 public static class KnowledgeMap
 {
-    public static void Learn(uint stringId)
+    public static void Learn(StringId stringId)
     {
         if (s_map != null)
         {
@@ -22,34 +23,34 @@ public static class KnowledgeMap
         s_map.Learn(text.StringId);
         for (FormattedText.Argument? argument = text.Arguments; argument != null; argument = argument.Next)
         {
-            uint value = argument.Value is uint bits ? bits : 0;
+            uint value = argument.Number;
             switch (argument.Type)
             {
-                case 's':
-                    s_map.Learn(value);
+                case FormattedArgumentType.String:
+                    s_map.Learn(argument.StringId);
                     break;
-                case 'S':
+                case FormattedArgumentType.System:
                 {
-                    Universe.StarSystem? system = Universe.GetSystem(value);
+                    Universe.StarSystem? system = Universe.GetSystem(new SystemId(value));
                     if (system != null)
                     {
                         s_map.Learn(system.GetName());
                     }
                     break;
                 }
-                case 'B':
+                case FormattedArgumentType.Base:
                 {
-                    Universe.Base? @base = Universe.GetBase(value);
+                    Universe.Base? @base = Universe.GetBase(new BaseId(value));
                     if (@base != null)
                     {
                         s_map.Learn(@base.GetName());
                     }
                     break;
                 }
-                case 'F':
-                    s_map.Learn(Reputation.GetName(value));
+                case FormattedArgumentType.ReputationGroup:
+                    s_map.Learn(Reputation.GetName(new ReputationGroupId(value)));
                     break;
-                case 'Z':
+                case FormattedArgumentType.Zone:
                 {
                     Universe.Zone? zone = Universe.GetZone(value);
                     if (zone != null)
@@ -58,14 +59,14 @@ public static class KnowledgeMap
                     }
                     break;
                 }
-                case '!':
-                    LearnText((FormattedText)argument.Value!);
+                case FormattedArgumentType.Text:
+                    LearnText(argument.RequiredText);
                     break;
             }
         }
     }
 
-    public static bool FindObject(FormattedText text, ref int id, ref VisitFlags visit)
+    public static bool FindObject(FormattedText text, ref uint id, ref VisitState visit)
     {
         if (s_map != null)
         {
@@ -79,16 +80,16 @@ public static class KnowledgeMap
         bool createdForCensus = s_map == null;
         Create();
         census.Section("client.knowledge_map");
-        SortedDictionary<uint, List<KnowledgeEntry>> entries = s_map!.GetEntries();
-        foreach ((uint stringId, List<KnowledgeEntry> objects) in entries)
+        SortedDictionary<StringId, List<KnowledgeEntry>> entries = s_map.GetEntries();
+        foreach ((StringId stringId, List<KnowledgeEntry> objects) in entries)
         {
-            using CensusScope scope = new(census, $"knowledge_map {stringId}");
+            using CensusScope scope = new(census, $"knowledge_map {stringId:d}");
             census.Integer("object.count", objects.Count);
             for (int objectIndex = 0; objectIndex < objects.Count; objectIndex++)
             {
                 using CensusScope element = new(census, $"object[{(uint)objectIndex}]");
                 census.Hex("id", objects[objectIndex].Id);
-                census.Hex("flags", (byte)objects[objectIndex].Flags);
+                census.Hex("flags", (byte)objects[objectIndex].Visit);
             }
         }
         census.Integer("knowledge_map.count", entries.Count);
@@ -98,6 +99,7 @@ public static class KnowledgeMap
         }
     }
 
+    [MemberNotNull(nameof(s_map))]
     public static void Create()
     {
         if (s_map == null)
@@ -116,7 +118,7 @@ public static class KnowledgeMap
     public class KnowledgeEntry
     {
         public uint Id;
-        public VisitFlags Flags;
+        public VisitState Visit;
     }
 
     public class Map
@@ -126,7 +128,7 @@ public static class KnowledgeMap
             Load();
         }
 
-        public void Learn(uint stringId)
+        public void Learn(StringId stringId)
         {
             if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
             {
@@ -135,19 +137,19 @@ public static class KnowledgeMap
 
             foreach (KnowledgeEntry entry in objects)
             {
-                VisitFlags state = VisitFlags.None;
+                VisitState state = default;
                 if (!Player.GetVisitedState(entry.Id, ref state))
                 {
-                    Player.SetVisitedState(entry.Id, entry.Flags, true);
+                    Player.SetVisitedState(entry.Id, entry.Visit, true);
                 }
-                else if ((entry.Flags & state) != entry.Flags)
+                else if (!state.HasFlag(entry.Visit))
                 {
-                    Player.SetVisitedState(entry.Id, state | entry.Flags, true);
+                    Player.SetVisitedState(entry.Id, state | entry.Visit, true);
                 }
             }
         }
 
-        public bool Find(FormattedText text, ref int id, ref VisitFlags visit)
+        public bool Find(FormattedText text, ref uint id, ref VisitState visit)
         {
             if (FindFirstObject(text.StringId, ref id, ref visit))
             {
@@ -156,36 +158,36 @@ public static class KnowledgeMap
 
             for (FormattedText.Argument? argument = text.Arguments; argument != null; argument = argument.Next)
             {
-                uint value = argument.Value is uint bits ? bits : 0;
+                uint value = argument.Number;
                 switch (argument.Type)
                 {
-                    case 's':
-                        Learn(value);
-                        if (FindFirstObject(value, ref id, ref visit))
+                    case FormattedArgumentType.String:
+                        Learn(argument.StringId);
+                        if (FindFirstObject(argument.StringId, ref id, ref visit))
                         {
                             return true;
                         }
                         break;
-                    case 'S':
+                    case FormattedArgumentType.System:
                     {
-                        Universe.StarSystem? system = Universe.GetSystem(value);
+                        Universe.StarSystem? system = Universe.GetSystem(new SystemId(value));
                         if (system != null && FindFirstObject(system.GetName(), ref id, ref visit))
                         {
                             return true;
                         }
                         break;
                     }
-                    case 'B':
+                    case FormattedArgumentType.Base:
                     {
-                        Universe.Base? @base = Universe.GetBase(value);
+                        Universe.Base? @base = Universe.GetBase(new BaseId(value));
                         if (@base != null && FindFirstObject(@base.GetName(), ref id, ref visit))
                         {
                             return true;
                         }
                         break;
                     }
-                    case 'F':
-                        if (FindFirstObject(Reputation.GetName(value), ref id, ref visit))
+                    case FormattedArgumentType.ReputationGroup:
+                        if (FindFirstObject(Reputation.GetName(new ReputationGroupId(value)), ref id, ref visit))
                         {
                             return true;
                         }
@@ -195,20 +197,20 @@ public static class KnowledgeMap
             return false;
         }
 
-        internal SortedDictionary<uint, List<KnowledgeEntry>> GetEntries()
+        internal SortedDictionary<StringId, List<KnowledgeEntry>> GetEntries()
         {
             return _entries;
         }
 
-        private bool FindFirstObject(uint stringId, ref int id, ref VisitFlags visit)
+        private bool FindFirstObject(StringId stringId, ref uint id, ref VisitState visit)
         {
             if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
             {
                 return false;
             }
 
-            id = (int)objects[0].Id;
-            visit = objects[0].Flags;
+            id = objects[0].Id;
+            visit = objects[0].Visit;
             return true;
         }
 
@@ -237,14 +239,14 @@ public static class KnowledgeMap
                         continue;
                     }
 
-                    uint stringId = (uint)FloatToInt(ini.GetValueFloat(0));
+                    StringId stringId = (StringId)FloatToInt(ini.GetValueFloat(0));
                     KnowledgeEntry entry = new();
                     entry.Id = NicknameId.Create(ini.GetValueString(1));
-                    entry.Flags = (VisitFlags)(byte)FloatToInt(ini.GetValueFloat(2));
-                    if ((entry.Flags & VisitFlags.Faction) != 0)
+                    entry.Visit = (VisitState)FloatToInt(ini.GetValueFloat(2));
+                    if (entry.Visit.HasFlag(VisitState.Faction))
                     {
                         string name = ini.GetValueString(1) ?? "";
-                        entry.Id = Reputation.GetId(name.Length > 15 ? name[..15] : name);
+                        entry.Id = Reputation.GetId(name.Length > ReputationNameLength ? name[..ReputationNameLength] : name).Value;
                     }
 
                     if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
@@ -256,6 +258,8 @@ public static class KnowledgeMap
             }
         }
 
-        private SortedDictionary<uint, List<KnowledgeEntry>> _entries = [];
+        private SortedDictionary<StringId, List<KnowledgeEntry>> _entries = [];
     }
+
+    internal const int ReputationNameLength = 15;
 }

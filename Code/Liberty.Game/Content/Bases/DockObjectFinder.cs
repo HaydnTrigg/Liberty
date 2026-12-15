@@ -4,10 +4,10 @@ namespace Liberty.Game.Content.Bases;
 
 public class DockObjectFinder : StarSystems.SystemObjectEnumerator
 {
-    public DockObjectFinder(uint @base, ref Vector position)
+    public DockObjectFinder(BaseId @base, ref Vector position)
     {
         this.Base = @base;
-        DockObject = 0;
+        DockObject = ObjectId.None;
         this.Position = position;
     }
 
@@ -17,12 +17,12 @@ public class DockObjectFinder : StarSystems.SystemObjectEnumerator
         {
             return true;
         }
-        DockObject = GameApi.GetNicknameId(gameObject.Nickname);
+        DockObject = ObjectId.FromNickname(gameObject.Nickname);
         Position = gameObject.Position;
         return false;
     }
 
-    public uint Base;
-    public uint DockObject;
+    public BaseId Base;
+    public ObjectId DockObject;
     public Vector Position;
 }

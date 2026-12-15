@@ -16,7 +16,7 @@ public class Guided : Munition
 
     public new static Guided? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.Guided) == GameObject.Class.Guided ? (Guided)@object : null;
+        return @object as Guided;
     }
 
     public new static Guided? Cast(ICommonObjectLink? @base)
@@ -78,13 +78,13 @@ public class Guided : Munition
         Target.CopyFrom(parameters.Target);
         SubTarget = parameters.SubTarget;
         Age = 0.0f;
-        Motor = !MunitionArchetype().MotorId.IsEmpty() ? Archetype.GetMotor(MunitionArchetype().MotorId.GetId()) : null;
+        Motor = !MunitionArchetype().MotorId.IsEmpty() ? Archetype.GetMotor(new ArchetypeId(MunitionArchetype().MotorId.GetId())) : null;
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
         Age += delta;
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void ExpireSafeTime()
@@ -92,7 +92,7 @@ public class Guided : Munition
         PhysicsSystem.SetCollisionGroup(this, "");
     }
 
-    public static bool SeekerCanSee(in Vector seekerPosition, in Vector targetPosition, in Vector heading, Archetype.Munition? munition)
+    public static bool SeekerCanSee(in Vector seekerPosition, in Vector targetPosition, in Vector heading, Archetype.Munition munition)
     {
         Vector direction = targetPosition - seekerPosition;
         if (Vector.Dot(direction, direction) < munition.SeekerRange * munition.SeekerRange)
@@ -113,10 +113,10 @@ public class Guided : Munition
         PhysicsSystem.CreateParameters parameters = new();
         parameters.CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner);
         parameters.Unmovable = false;
-        parameters.Mass = archetype.Mass;
+        parameters.Mass = GetArchetype().Mass;
         parameters.LinearDamping = 0.0f;
         parameters.AngularDamping = default;
-        parameters.System = GetObjectDatabase().GetSystem().GetId();
+        parameters.System = RequiredObjectDatabase.RequiredSystem.GetId();
         PhysicsSystem.MakePhysical(this, parameters);
         PhysicsSystem.AddToVelocity(this, velocity);
         PhysicsSystem.AddToLocalAngularVelocity(this, GetOrientation().Transpose() * angularVelocity);

@@ -5,15 +5,15 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class RandomMissionInfo : Controllers.CreateParameters, IReferenceCounted
 {
-    public uint Player;
+    public ClientId Player;
 
-    public uint System;
+    public SystemId System;
 
-    public uint OfferGroup;
+    public ReputationGroupId OfferGroup;
 
-    public uint EnemyGroup;
+    public ReputationGroupId EnemyGroup;
 
-    public uint OfferBase;
+    public BaseId OfferBase;
 
     public FormattedText Text = new();
 
@@ -27,45 +27,45 @@ public class RandomMissionInfo : Controllers.CreateParameters, IReferenceCounted
 
     public float Difficulty;
 
-    public int JumpPreference;
+    public ConnectionType JumpPreference;
 
     public int ReferenceCount { get; set; } = 1;
 
     public RandomMissionInfo()
     {
-        Player = 0;
-        System = 0;
-        OfferGroup = unchecked((uint)-1);
-        EnemyGroup = unchecked((uint)-1);
-        OfferBase = 0;
+        Player = ClientId.None;
+        System = SystemId.None;
+        OfferGroup = ReputationGroupId.None;
+        EnemyGroup = ReputationGroupId.None;
+        OfferBase = BaseId.None;
         Reward = 0;
         ReputationReward = 0.0f;
         ReputationHit = 0.0f;
         TimeLimit = MissionBoard.RandomMissionTime;
         Difficulty = MissionDifficulty.None;
-        JumpPreference = 0;
+        JumpPreference = ConnectionType.Any;
     }
 
-    public virtual void Save(TextWriter? file)
+    public virtual void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"offer_group = {(int)OfferGroup}"));
-        file!.WriteLine(Invariant($"offer_base = {OfferBase}"));
-        file!.WriteLine(Invariant($"reward = {Reward}"));
+        file.WriteLine(Invariant($"offer_group = {(int)OfferGroup.Value}"));
+        file.WriteLine(Invariant($"offer_base = {OfferBase}"));
+        file.WriteLine(Invariant($"reward = {Reward}"));
         MissionBoard.WriteFloat(file, "rep_reward", ReputationReward);
         MissionBoard.WriteFloat(file, "rep_hit", ReputationHit);
         MissionBoard.WriteFloat(file, "difficulty", Difficulty);
-        file!.WriteLine(Invariant($"jump_pref = {JumpPreference}"));
+        file.WriteLine(Invariant($"jump_pref = {(int)JumpPreference}"));
     }
 
     public virtual void ReadValue(IniFileReader ini)
     {
         if (ini.IsValue("offer_group"))
         {
-            OfferGroup = (uint)ini.GetValueInt(0);
+            OfferGroup = new ReputationGroupId((uint)ini.GetValueInt(0));
         }
         else if (ini.IsValue("offer_base"))
         {
-            OfferBase = (uint)ini.GetValueInt(0);
+            OfferBase = new BaseId((uint)ini.GetValueInt(0));
         }
         else if (ini.IsValue("reward"))
         {
@@ -85,7 +85,7 @@ public class RandomMissionInfo : Controllers.CreateParameters, IReferenceCounted
         }
         else if (ini.IsValue("jump_pref"))
         {
-            JumpPreference = ini.GetValueInt(0);
+            JumpPreference = (ConnectionType)ini.GetValueInt(0);
         }
     }
 }

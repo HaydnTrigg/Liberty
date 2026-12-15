@@ -17,18 +17,18 @@ public class NagDistanceLeavingAction : TriggerAction
 
     public float Distance;
 
-    public int Failure;
+    public StringId Failure;
 
     public bool InCombat;
 
     public bool OutOfCombat;
 
-    public NagDistanceLeavingAction(MissionBase? mission) : base(mission)
+    public NagDistanceLeavingAction(MissionBase mission) : base(mission)
     {
         Position = new Vector(0.0f, 0.0f, 0.0f);
         HasPosition = false;
         Distance = MissionNags.NagDistance;
-        Failure = 1;
+        Failure = MissionBase.DefaultResultText;
         InCombat = false;
         OutOfCombat = true;
     }
@@ -52,7 +52,7 @@ public class NagDistanceLeavingAction : TriggerAction
 
         if (!ini.IsValueEmpty(index))
         {
-            Failure = ini.GetValueInt(index);
+            Failure = (StringId)ini.GetValueInt(index);
         }
 
         if (!ini.IsValueEmpty(index + 1))
@@ -69,23 +69,22 @@ public class NagDistanceLeavingAction : TriggerAction
 
     public override void Execute()
     {
-        if (ContentPlayer.Find(Mission!.OwnerClient) == null)
+        if (ContentPlayer.Find(Mission.OwnerClient) == null)
         {
             return;
         }
 
         SpaceNpc? npc = MissionNags.FindNagNpc(Mission, Speaker);
 
-        MissionDistanceNag nagObject = new MissionDistanceNag();
-        nagObject.Speaker = !string.Equals(Speaker, "none", StringComparison.OrdinalIgnoreCase) ? Mission.FindObjectId(Speaker) : 0;
+        MissionDistanceNag nagObject = new MissionDistanceNag(Mission);
+        nagObject.Speaker = !string.Equals(Speaker, "none", StringComparison.OrdinalIgnoreCase) ? Mission.FindObjectId(Speaker) : ObjectId.None;
         MissionNags.SetNagSpeaker(nagObject, Mission, npc);
-        nagObject.Mission = Mission;
 
         if (Target.Length == 0 || string.Equals(Target, "position", StringComparison.OrdinalIgnoreCase))
         {
-            nagObject.Speaker = 0;
+            nagObject.Speaker = ObjectId.None;
             nagObject.IsMissionAreaNag = true;
-            nagObject.Target = 0;
+            nagObject.Target = ObjectId.None;
         }
         else
         {

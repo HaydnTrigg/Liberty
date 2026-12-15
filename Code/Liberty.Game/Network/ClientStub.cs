@@ -1,10 +1,15 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using Liberty.Game.Common;
+using Liberty.Game.Common.Ai;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Network;
 
 public abstract class ClientStub : IClient, IChatClient
 {
-    public abstract void SendPacket(uint client, Packet? packet);
+    public abstract void SendPacket(ClientId client, Packet? packet);
 
     public abstract bool Startup(uint maxPlayers, uint port);
 
@@ -12,9 +17,9 @@ public abstract class ClientStub : IClient, IChatClient
 
     public abstract void DispatchMessages();
 
-    public abstract void DropClient(uint client);
+    public abstract void DropClient(ClientId client);
 
-    public abstract double GetLinkSaturation(uint client);
+    public abstract double GetLinkSaturation(ClientId client);
 
     public ClientStub()
     {
@@ -23,13 +28,15 @@ public abstract class ClientStub : IClient, IChatClient
 
     public PacketFactory? Factory;
 
-    public IServer? GameServer;
+    [AllowNull]
+    public IServer GameServer { get => field ?? throw new InvalidOperationException("The stub has no game server."); set; }
 
-    public IChatServer? GameChatServer;
+    [AllowNull]
+    public IChatServer GameChatServer { get => field ?? throw new InvalidOperationException("The stub has no chat server."); set; }
 
-    public void SendFireWeapon(uint client, FireWeaponRequest info)
+    public void SendFireWeapon(ClientId client, FireWeaponRequest info)
     {
-        if (PacketFactory.NewPacket<CommonFireWeaponPacket>(Factory, CommonPacketType.FireWeapon) is CommonFireWeaponPacket packet)
+        if (PacketFactory.NewPacket<CommonFireWeaponPacket>(Factory, PacketType.FireWeapon) is CommonFireWeaponPacket packet)
         {
             packet.Object = info.Object;
             packet.Target = new PacketVector(info.Target.X, info.Target.Y, info.Target.Z);
@@ -38,9 +45,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendActivateEquipment(uint client, ActivateEquipmentRequest info)
+    public void SendActivateEquipment(ClientId client, ActivateEquipmentRequest info)
     {
-        if (PacketFactory.NewPacket<CommonActivateEquipmentPacket>(Factory, CommonPacketType.ActivateEquipment) is CommonActivateEquipmentPacket packet)
+        if (PacketFactory.NewPacket<CommonActivateEquipmentPacket>(Factory, PacketType.ActivateEquipment) is CommonActivateEquipmentPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Id = info.Id;
@@ -49,9 +56,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendActivateCruise(uint client, ActivateCruiseRequest info)
+    public void SendActivateCruise(ClientId client, ActivateCruiseRequest info)
     {
-        if (PacketFactory.NewPacket<CommonActivateCruisePacket>(Factory, CommonPacketType.ActivateCruise) is CommonActivateCruisePacket packet)
+        if (PacketFactory.NewPacket<CommonActivateCruisePacket>(Factory, PacketType.ActivateCruise) is CommonActivateCruisePacket packet)
         {
             packet.Ship = info.Ship;
             packet.Activate = info.Activate;
@@ -60,9 +67,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendActivateThrusters(uint client, ActivateThrustersRequest info)
+    public void SendActivateThrusters(ClientId client, ActivateThrustersRequest info)
     {
-        if (PacketFactory.NewPacket<CommonActivateThrustersPacket>(Factory, CommonPacketType.ActivateThrusters) is CommonActivateThrustersPacket packet)
+        if (PacketFactory.NewPacket<CommonActivateThrustersPacket>(Factory, PacketType.ActivateThrusters) is CommonActivateThrustersPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Activate = info.Activate;
@@ -70,9 +77,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetTarget(uint client, SetTargetRequest info)
+    public void SendSetTarget(ClientId client, SetTargetRequest info)
     {
-        if (PacketFactory.NewPacket<CommonSetTargetPacket>(Factory, CommonPacketType.SetTarget) is CommonSetTargetPacket packet)
+        if (PacketFactory.NewPacket<CommonSetTargetPacket>(Factory, PacketType.SetTarget) is CommonSetTargetPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Target = info.Target;
@@ -82,9 +89,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendTractorObjects(uint client, TractorRequest info)
+    public void SendTractorObjects(ClientId client, TractorRequest info)
     {
-        if (PacketFactory.NewPacket<CommonTractorObjectsPacket>(Factory, CommonPacketType.TractorObjects) is CommonTractorObjectsPacket packet)
+        if (PacketFactory.NewPacket<CommonTractorObjectsPacket>(Factory, PacketType.TractorObjects) is CommonTractorObjectsPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Tractor = info.Tractor;
@@ -93,9 +100,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendGoTradelane(uint client, GoTradelaneRequest info)
+    public void SendGoTradelane(ClientId client, GoTradelaneRequest info)
     {
-        if (PacketFactory.NewPacket<CommonGoTradelanePacket>(Factory, CommonPacketType.GoTradelane) is CommonGoTradelanePacket packet)
+        if (PacketFactory.NewPacket<CommonGoTradelanePacket>(Factory, PacketType.GoTradelane) is CommonGoTradelanePacket packet)
         {
             packet.Ship = info.Ship;
             packet.FirstRing = info.FirstRing;
@@ -105,18 +112,18 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendStopTradelane(uint client, uint ship, uint firstRing)
+    public void SendStopTradelane(ClientId client, ObjectId ship, ObjectId firstRing)
     {
-        if (PacketFactory.NewPacket<CommonStopTradelanePacket>(Factory, CommonPacketType.StopTradelane) is CommonStopTradelanePacket packet)
+        if (PacketFactory.NewPacket<CommonStopTradelanePacket>(Factory, PacketType.StopTradelane) is CommonStopTradelanePacket packet)
         {
             packet.Ship = ship;
             SendPacket(client, packet);
         }
     }
 
-    public void SendJettisonCargo(uint client, JettisonCargoRequest info)
+    public void SendJettisonCargo(ClientId client, JettisonCargoRequest info)
     {
-        if (PacketFactory.NewPacket<CommonJettisonCargoPacket>(Factory, CommonPacketType.JettisonCargo) is CommonJettisonCargoPacket packet)
+        if (PacketFactory.NewPacket<CommonJettisonCargoPacket>(Factory, PacketType.JettisonCargo) is CommonJettisonCargoPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Slot = info.Slot;
@@ -125,9 +132,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendUpdateObject(uint client, SimpleObjectUpdateInfo info)
+    public void SendUpdateObject(ClientId client, SimpleObjectUpdateInfo info)
     {
-        if (PacketFactory.NewPacket<CommonUpdateObjectPacket>(Factory, CommonPacketType.UpdateObject) is CommonUpdateObjectPacket packet)
+        if (PacketFactory.NewPacket<CommonUpdateObjectPacket>(Factory, PacketType.UpdateObject) is CommonUpdateObjectPacket packet)
         {
             packet.Data.Orientation = new PacketQuaternion(info.Direction.W, info.Direction.X, info.Direction.Y, info.Direction.Z);
             packet.Data.Position = new PacketVector(info.Position.X, info.Position.Y, info.Position.Z);
@@ -139,36 +146,36 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetWeaponGroup(uint client, string groups)
+    public void SendSetWeaponGroup(ClientId client, string groups)
     {
-        if (PacketFactory.NewPacket<CommonSetWeaponGroupPacket>(Factory, CommonPacketType.SetWeaponGroup) is CommonSetWeaponGroupPacket packet)
+        if (PacketFactory.NewPacket<CommonSetWeaponGroupPacket>(Factory, PacketType.SetWeaponGroup) is CommonSetWeaponGroupPacket packet)
         {
             packet.Groups = groups;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetVisitedState(uint client, List<VisitEntry> visits)
+    public void SendSetVisitedState(ClientId client, List<VisitEntry> visits)
     {
-        if (PacketFactory.NewPacket<CommonSetVisitedStatePacket>(Factory, CommonPacketType.SetVisitedState) is CommonSetVisitedStatePacket packet)
+        if (PacketFactory.NewPacket<CommonSetVisitedStatePacket>(Factory, PacketType.SetVisitedState) is CommonSetVisitedStatePacket packet)
         {
             packet.Visits.AddRange(visits);
             SendPacket(client, packet);
         }
     }
 
-    public void SendRequestBestPath(uint client, BestPath path)
+    public void SendRequestBestPath(ClientId client, BestPath path)
     {
-        if (PacketFactory.NewPacket<CommonRequestBestPathPacket>(Factory, CommonPacketType.RequestBestPath) is CommonRequestBestPathPacket packet)
+        if (PacketFactory.NewPacket<CommonRequestBestPathPacket>(Factory, PacketType.RequestBestPath) is CommonRequestBestPathPacket packet)
         {
             packet.Path.CopyFrom(path);
             SendPacket(client, packet);
         }
     }
 
-    public void SendRequestPlayerStats(uint client, PlayerStats stats)
+    public void SendRequestPlayerStats(ClientId client, PlayerStats stats)
     {
-        if (PacketFactory.NewPacket<CommonRequestPlayerStatsPacket>(Factory, CommonPacketType.RequestPlayerStats) is CommonRequestPlayerStatsPacket packet)
+        if (PacketFactory.NewPacket<CommonRequestPlayerStatsPacket>(Factory, PacketType.RequestPlayerStats) is CommonRequestPlayerStatsPacket packet)
         {
             packet.IsAnswer = true;
             packet.Stats.CopyFrom(stats);
@@ -176,164 +183,164 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendPopUpDialog(uint client, FormattedText title, FormattedText text, uint buttons)
+    public void SendPopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons)
     {
-        if (PacketFactory.NewPacket<CommonPopUpDialogPacket>(Factory, CommonPacketType.PopUpDialog) is CommonPopUpDialogPacket packet)
+        if (PacketFactory.NewPacket<CommonPopUpDialogPacket>(Factory, PacketType.PopUpDialog) is CommonPopUpDialogPacket packet)
         {
             packet.Title.CopyFrom(title);
             packet.Text.CopyFrom(text);
-            packet.Button = buttons;
+            packet.Buttons = buttons;
             SendPacket(client, packet);
         }
     }
 
-    public void SendRequestGroupPositions(uint client, List<GroupPosition> positions)
+    public void SendRequestGroupPositions(ClientId client, List<GroupPosition> positions)
     {
-        if (PacketFactory.NewPacket<CommonRequestGroupPositionsPacket>(Factory, CommonPacketType.RequestGroupPositions) is CommonRequestGroupPositionsPacket packet)
+        if (PacketFactory.NewPacket<CommonRequestGroupPositionsPacket>(Factory, PacketType.RequestGroupPositions) is CommonRequestGroupPositionsPacket packet)
         {
             packet.Positions.AddRange(positions);
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetMissionLog(uint client, MissionLogData log)
+    public void SendSetMissionLog(ClientId client, MissionLogData log)
     {
-        if (PacketFactory.NewPacket<CommonSetMissionLogPacket>(Factory, CommonPacketType.SetMissionLog) is CommonSetMissionLogPacket packet)
+        if (PacketFactory.NewPacket<CommonSetMissionLogPacket>(Factory, PacketType.SetMissionLog) is CommonSetMissionLogPacket packet)
         {
             packet.Log.CopyFrom(log);
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetInterfaceState(uint client, int state)
+    public void SendSetInterfaceState(ClientId client, InterfaceState state)
     {
-        if (PacketFactory.NewPacket<CommonSetInterfaceStatePacket>(Factory, CommonPacketType.SetInterfaceState) is CommonSetInterfaceStatePacket packet)
+        if (PacketFactory.NewPacket<CommonSetInterfaceStatePacket>(Factory, PacketType.SetInterfaceState) is CommonSetInterfaceStatePacket packet)
         {
             packet.State = state;
             SendPacket(client, packet);
         }
     }
 
-    public void SendRequestRankLevel(uint client, int level)
+    public void SendRequestRankLevel(ClientId client, int level)
     {
-        if (PacketFactory.NewPacket<CommonRequestRankLevelPacket>(Factory, CommonPacketType.RequestRankLevel) is CommonRequestRankLevelPacket packet)
+        if (PacketFactory.NewPacket<CommonRequestRankLevelPacket>(Factory, PacketType.RequestRankLevel) is CommonRequestRankLevelPacket packet)
         {
             packet.Level = level;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerInitiateTrade(uint client, uint target)
+    public void PlayerInitiateTrade(ClientId client, ObjectId target)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.Initiate;
-            packet.Target = target;
+            packet.Target = target.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerTerminateTrade(uint client, TradeResult result)
+    public void PlayerTerminateTrade(ClientId client, TradeResult result)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.Terminate;
-            packet.Reason = (uint)result;
+            packet.Reason = result;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerAcceptTrade(uint client, uint target, bool accept)
+    public void PlayerAcceptTrade(ClientId client, ObjectId target, bool accept)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.Accept;
-            packet.Target = target;
+            packet.Target = target.Value;
             packet.Accept = accept;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerSetTradeMoney(uint client, uint target, uint money)
+    public void PlayerSetTradeMoney(ClientId client, ObjectId target, uint money)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.SetMoney;
             packet.Money = money;
-            packet.Target = target;
+            packet.Target = target.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerAddTradeEquipment(uint client, uint target, EquipmentItem item)
+    public void PlayerAddTradeEquipment(ClientId client, ObjectId target, EquipmentItem item)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.AddEquipment;
             packet.ArchetypeId = item.GetArchetypeId();
             packet.Count = (uint)item.GetCount();
             packet.Status = item.Status;
-            packet.Target = target;
+            packet.Target = target.Value;
             packet.Id = item.GetId();
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerRemoveTradeEquipment(uint client, uint target, EquipmentItem item)
+    public void PlayerRemoveTradeEquipment(ClientId client, ObjectId target, EquipmentItem item)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.RemoveEquipment;
             packet.ArchetypeId = item.GetArchetypeId();
             packet.Count = (uint)item.GetCount();
-            packet.Target = target;
+            packet.Target = target.Value;
             packet.Id = item.GetId();
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerRequestTrade(uint client, uint target)
+    public void PlayerRequestTrade(ClientId client, ObjectId target)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.Request;
-            packet.Target = target;
+            packet.Target = target.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerStopTradeRequest(uint client, uint target)
+    public void PlayerStopTradeRequest(ClientId client, ObjectId target)
     {
-        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, CommonPacketType.PlayerTrade) is CommonPlayerTradePacket packet)
+        if (PacketFactory.NewPacket<CommonPlayerTradePacket>(Factory, PacketType.PlayerTrade) is CommonPlayerTradePacket packet)
         {
             packet.Event = PlayerTradeEvent.StopRequest;
-            packet.Target = target;
+            packet.Target = target.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void ConnectResponse(uint client)
+    public void ConnectResponse(ClientId client)
     {
     }
 
-    public void SendLoginResponse(uint client, LoginResponsePacket info)
+    public void SendLoginResponse(ClientId client, LoginResponsePacket info)
     {
-        if (PacketFactory.NewPacket<ServerLoginResponsePacket>(Factory, ServerPacketType.LoginResponse) is ServerLoginResponsePacket packet)
+        if (PacketFactory.NewPacket<ServerLoginResponsePacket>(Factory, PacketType.LoginResponse) is ServerLoginResponsePacket packet)
         {
             packet.Response = info.Result;
             SendPacket(client, packet);
         }
     }
 
-    public void SendCharacterInfo(uint client, CharacterListPacket info)
+    public void SendCharacterInfo(ClientId client, CharacterListPacket info)
     {
-        ServerCharacterInfoPacket? packet = PacketFactory.NewPacket<ServerCharacterInfoPacket>(Factory, ServerPacketType.CharacterInfo);
+        ServerCharacterInfoPacket? packet = PacketFactory.NewPacket<ServerCharacterInfoPacket>(Factory, PacketType.CharacterInfo);
         if (packet == null)
         {
             return;
         }
 
-        List<ServerCharacterInfoPacket.Character?> characters = new();
+        List<ServerCharacterInfoPacket.Character> characters = new();
         MetaNode<CharacterSet.CharacterInfo>? node = null;
 
         while (info.Characters.Traverse(ref node, true))
@@ -390,9 +397,9 @@ public abstract class ClientStub : IClient, IChatClient
         SendPacket(client, packet);
     }
 
-    public void SendCharacterSelectVerified(uint client, CharacterSelectVerifiedPacket info)
+    public void SendCharacterSelectVerified(ClientId client, CharacterSelectVerifiedPacket info)
     {
-        if (PacketFactory.NewPacket<ServerCharacterSelectVerifiedPacket>(Factory, ServerPacketType.CharacterSelectVerified) is ServerCharacterSelectVerifiedPacket packet)
+        if (PacketFactory.NewPacket<ServerCharacterSelectVerifiedPacket>(Factory, PacketType.CharacterSelectVerified) is ServerCharacterSelectVerifiedPacket packet)
         {
             packet.Reputation = info.Vibe;
             packet.Accepted = info.Accepted;
@@ -400,177 +407,177 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetStartRoom(uint client, uint baseId, uint room)
+    public void SendSetStartRoom(ClientId client, BaseId baseId, RoomId room)
     {
-        if (PacketFactory.NewPacket<ServerSetStartRoomPacket>(Factory, ServerPacketType.SetStartRoom) is ServerSetStartRoomPacket packet)
+        if (PacketFactory.NewPacket<ServerSetStartRoomPacket>(Factory, PacketType.SetStartRoom) is ServerSetStartRoomPacket packet)
         {
-            packet.First = baseId;
-            packet.Second = room;
+            packet.First = baseId.Value;
+            packet.Second = room.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendDestroyCharacter(uint client, uint room, uint id)
+    public void SendDestroyCharacter(ClientId client, RoomId room, uint id)
     {
-        if (PacketFactory.NewPacket<ServerGameflowDestroyCharacterPacket>(Factory, ServerPacketType.GameflowDestroyCharacter) is ServerGameflowDestroyCharacterPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowDestroyCharacterPacket>(Factory, PacketType.GameflowDestroyCharacter) is ServerGameflowDestroyCharacterPacket packet)
         {
-            packet.First = room;
+            packet.First = room.Value;
             packet.Second = id;
             SendPacket(client, packet);
         }
     }
 
-    public void SendUpdateCharacter(uint client, CharacterProperties character)
+    public void SendUpdateCharacter(ClientId client, CharacterProperties character)
     {
-        if (PacketFactory.NewPacket<ServerGameflowUpdateCharacterPacket>(Factory, ServerPacketType.GameflowUpdateCharacter) is ServerGameflowUpdateCharacterPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowUpdateCharacterPacket>(Factory, PacketType.GameflowUpdateCharacter) is ServerGameflowUpdateCharacterPacket packet)
         {
             packet.Character.CopyFrom(character);
             SendPacket(client, packet);
         }
     }
 
-    public void SendCompleteCharacterList(uint client, uint room)
+    public void SendCompleteCharacterList(ClientId client, RoomId room)
     {
-        if (PacketFactory.NewPacket<ServerGameflowCompleteCharacterListPacket>(Factory, ServerPacketType.GameflowCompleteCharacterList) is ServerGameflowCompleteCharacterListPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowCompleteCharacterListPacket>(Factory, PacketType.GameflowCompleteCharacterList) is ServerGameflowCompleteCharacterListPacket packet)
         {
-            packet.Value = room;
+            packet.Value = room.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendScriptBehavior(uint client, ScriptBehavior behavior)
+    public void SendScriptBehavior(ClientId client, ScriptBehavior behavior)
     {
-        if (PacketFactory.NewPacket<ServerGameflowScriptBehaviorPacket>(Factory, ServerPacketType.GameflowScriptBehavior) is ServerGameflowScriptBehaviorPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowScriptBehaviorPacket>(Factory, PacketType.GameflowScriptBehavior) is ServerGameflowScriptBehaviorPacket packet)
         {
             packet.Behavior.CopyFrom(behavior);
             SendPacket(client, packet);
         }
     }
 
-    public void SendDestroyScriptBehavior(uint client, uint room, uint id)
+    public void SendDestroyScriptBehavior(ClientId client, RoomId room, uint id)
     {
-        if (PacketFactory.NewPacket<ServerGameflowDestroyScriptBehaviorPacket>(Factory, ServerPacketType.GameflowDestroyScriptBehavior) is ServerGameflowDestroyScriptBehaviorPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowDestroyScriptBehaviorPacket>(Factory, PacketType.GameflowDestroyScriptBehavior) is ServerGameflowDestroyScriptBehaviorPacket packet)
         {
-            packet.First = room;
+            packet.First = room.Value;
             packet.Second = id;
             SendPacket(client, packet);
         }
     }
 
-    public void SendCompleteScriptBehaviorList(uint client, uint room)
+    public void SendCompleteScriptBehaviorList(ClientId client, RoomId room)
     {
-        if (PacketFactory.NewPacket<ServerGameflowCompleteScriptBehaviorListPacket>(Factory, ServerPacketType.GameflowCompleteScriptBehaviorList) is ServerGameflowCompleteScriptBehaviorListPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowCompleteScriptBehaviorListPacket>(Factory, PacketType.GameflowCompleteScriptBehaviorList) is ServerGameflowCompleteScriptBehaviorListPacket packet)
         {
-            packet.Value = room;
+            packet.Value = room.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendUpdateAmbientScript(uint client, AmbientScriptProperties script)
+    public void SendUpdateAmbientScript(ClientId client, AmbientScriptProperties script)
     {
-        if (PacketFactory.NewPacket<ServerGameflowUpdateAmbientScriptPacket>(Factory, ServerPacketType.GameflowUpdateAmbientScript) is ServerGameflowUpdateAmbientScriptPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowUpdateAmbientScriptPacket>(Factory, PacketType.GameflowUpdateAmbientScript) is ServerGameflowUpdateAmbientScriptPacket packet)
         {
             packet.Script.CopyFrom(script);
             SendPacket(client, packet);
         }
     }
 
-    public void SendDestroyAmbientScript(uint client, uint room, uint id)
+    public void SendDestroyAmbientScript(ClientId client, RoomId room, uint id)
     {
-        if (PacketFactory.NewPacket<ServerGameflowDestroyAmbientScriptPacket>(Factory, ServerPacketType.GameflowDestroyAmbientScript) is ServerGameflowDestroyAmbientScriptPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowDestroyAmbientScriptPacket>(Factory, PacketType.GameflowDestroyAmbientScript) is ServerGameflowDestroyAmbientScriptPacket packet)
         {
-            packet.First = room;
+            packet.First = room.Value;
             packet.Second = id;
             SendPacket(client, packet);
         }
     }
 
-    public void SendCompleteAmbientScriptList(uint client, uint room)
+    public void SendCompleteAmbientScriptList(ClientId client, RoomId room)
     {
-        if (PacketFactory.NewPacket<ServerGameflowCompleteAmbientScriptListPacket>(Factory, ServerPacketType.GameflowCompleteAmbientScriptList) is ServerGameflowCompleteAmbientScriptListPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowCompleteAmbientScriptListPacket>(Factory, PacketType.GameflowCompleteAmbientScriptList) is ServerGameflowCompleteAmbientScriptListPacket packet)
         {
-            packet.Value = room;
+            packet.Value = room.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendDestroyMissionComputer(uint client, uint baseId, uint id)
+    public void SendDestroyMissionComputer(ClientId client, BaseId baseId, uint id)
     {
-        if (PacketFactory.NewPacket<ServerGameflowDestroyMissionComputerPacket>(Factory, ServerPacketType.GameflowDestroyMissionComputer) is ServerGameflowDestroyMissionComputerPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowDestroyMissionComputerPacket>(Factory, PacketType.GameflowDestroyMissionComputer) is ServerGameflowDestroyMissionComputerPacket packet)
         {
-            packet.First = baseId;
+            packet.First = baseId.Value;
             packet.Second = id;
             SendPacket(client, packet);
         }
     }
 
-    public void SendUpdateMissionComputer(uint client, MissionVendorProperties mission)
+    public void SendUpdateMissionComputer(ClientId client, MissionVendorProperties mission)
     {
-        if (PacketFactory.NewPacket<ServerGameflowUpdateMissionComputerPacket>(Factory, ServerPacketType.GameflowUpdateMissionComputer) is ServerGameflowUpdateMissionComputerPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowUpdateMissionComputerPacket>(Factory, PacketType.GameflowUpdateMissionComputer) is ServerGameflowUpdateMissionComputerPacket packet)
         {
             packet.Mission.CopyFrom(mission);
             SendPacket(client, packet);
         }
     }
 
-    public void SendCompleteMissionComputerList(uint client, uint baseId)
+    public void SendCompleteMissionComputerList(ClientId client, BaseId baseId)
     {
-        if (PacketFactory.NewPacket<ServerGameflowCompleteMissionComputerListPacket>(Factory, ServerPacketType.GameflowCompleteMissionComputerList) is ServerGameflowCompleteMissionComputerListPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowCompleteMissionComputerListPacket>(Factory, PacketType.GameflowCompleteMissionComputerList) is ServerGameflowCompleteMissionComputerListPacket packet)
         {
-            packet.Value = baseId;
+            packet.Value = baseId.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendMissionVendorAcceptance(uint client, MissionVendorAcceptance acceptance)
+    public void SendMissionVendorAcceptance(ClientId client, MissionVendorAcceptance acceptance)
     {
-        if (PacketFactory.NewPacket<ServerGameflowMissionVendorAcceptancePacket>(Factory, ServerPacketType.GameflowMissionVendorAcceptance) is ServerGameflowMissionVendorAcceptancePacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowMissionVendorAcceptancePacket>(Factory, PacketType.GameflowMissionVendorAcceptance) is ServerGameflowMissionVendorAcceptancePacket packet)
         {
             packet.Acceptance.CopyFrom(acceptance);
             SendPacket(client, packet);
         }
     }
 
-    public void SendMissionVendorWhyEmpty(uint client, uint reason)
+    public void SendMissionVendorWhyEmpty(ClientId client, MissionVendorEmptyReason reason)
     {
-        if (PacketFactory.NewPacket<ServerGameflowMissionVendorWhyEmptyPacket>(Factory, ServerPacketType.GameflowMissionVendorWhyEmpty) is ServerGameflowMissionVendorWhyEmptyPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowMissionVendorWhyEmptyPacket>(Factory, PacketType.GameflowMissionVendorWhyEmpty) is ServerGameflowMissionVendorWhyEmptyPacket packet)
         {
-            packet.Reason = (byte)reason;
+            packet.Reason = reason;
             SendPacket(client, packet);
         }
     }
 
-    public void SendDestroyNewsBroadcast(uint client, uint baseId, uint id)
+    public void SendDestroyNewsBroadcast(ClientId client, BaseId baseId, uint id)
     {
-        if (PacketFactory.NewPacket<ServerGameflowDestroyNewsBroadcastPacket>(Factory, ServerPacketType.GameflowDestroyNewsBroadcast) is ServerGameflowDestroyNewsBroadcastPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowDestroyNewsBroadcastPacket>(Factory, PacketType.GameflowDestroyNewsBroadcast) is ServerGameflowDestroyNewsBroadcastPacket packet)
         {
-            packet.First = baseId;
+            packet.First = baseId.Value;
             packet.Second = id;
             SendPacket(client, packet);
         }
     }
 
-    public void SendUpdateNewsBroadcast(uint client, NewsBroadcastProperties news)
+    public void SendUpdateNewsBroadcast(ClientId client, NewsBroadcastProperties news)
     {
-        if (PacketFactory.NewPacket<ServerGameflowUpdateNewsBroadcastPacket>(Factory, ServerPacketType.GameflowUpdateNewsBroadcast) is ServerGameflowUpdateNewsBroadcastPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowUpdateNewsBroadcastPacket>(Factory, PacketType.GameflowUpdateNewsBroadcast) is ServerGameflowUpdateNewsBroadcastPacket packet)
         {
             packet.News.CopyFrom(news);
             SendPacket(client, packet);
         }
     }
 
-    public void SendCompleteNewsBroadcastList(uint client, uint baseId)
+    public void SendCompleteNewsBroadcastList(ClientId client, BaseId baseId)
     {
-        if (PacketFactory.NewPacket<ServerGameflowCompleteNewsBroadcastListPacket>(Factory, ServerPacketType.GameflowCompleteNewsBroadcastList) is ServerGameflowCompleteNewsBroadcastListPacket packet)
+        if (PacketFactory.NewPacket<ServerGameflowCompleteNewsBroadcastListPacket>(Factory, PacketType.GameflowCompleteNewsBroadcastList) is ServerGameflowCompleteNewsBroadcastListPacket packet)
         {
-            packet.Value = baseId;
+            packet.Value = baseId.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendCreateSolar(uint client, SolarCreateInfo info)
+    public void SendCreateSolar(ClientId client, SolarCreateInfo info)
     {
-        ServerCreateSolarPacket? packet = PacketFactory.NewPacket<ServerCreateSolarPacket>(Factory, ServerPacketType.CreateSolar);
+        ServerCreateSolarPacket? packet = PacketFactory.NewPacket<ServerCreateSolarPacket>(Factory, PacketType.CreateSolar);
         if (packet == null)
         {
             return;
@@ -591,9 +598,9 @@ public abstract class ClientStub : IClient, IChatClient
         SendPacket(client, packet);
     }
 
-    public void SendCreateShip(uint client, ShipCreateInfo info)
+    public void SendCreateShip(ClientId client, ShipCreateInfo info)
     {
-        ServerCreateShipPacket? packet = PacketFactory.NewPacket<ServerCreateShipPacket>(Factory, ServerPacketType.CreateShip);
+        ServerCreateShipPacket? packet = PacketFactory.NewPacket<ServerCreateShipPacket>(Factory, PacketType.CreateShip);
         if (packet == null)
         {
             return;
@@ -631,16 +638,16 @@ public abstract class ClientStub : IClient, IChatClient
         SendPacket(client, packet);
     }
 
-    public void SendCreateLoot(uint client, CreateLootPacket info)
+    public void SendCreateLoot(ClientId client, CreateLootPacket info)
     {
-        ServerCreateLootPacket? packet = PacketFactory.NewPacket<ServerCreateLootPacket>(Factory, ServerPacketType.CreateLoot);
+        ServerCreateLootPacket? packet = PacketFactory.NewPacket<ServerCreateLootPacket>(Factory, PacketType.CreateLoot);
         if (packet == null)
         {
             return;
         }
 
         packet.OwnerId = info.OwnerId;
-        packet.Reason = (byte)info.Kind;
+        packet.Reason = info.Kind;
 
         for (uint itemIndex = 0; itemIndex < info.Count; itemIndex++)
         {
@@ -665,9 +672,9 @@ public abstract class ClientStub : IClient, IChatClient
         SendPacket(client, packet);
     }
 
-    public void SendCreateMine(uint client, CreateMinePacket info)
+    public void SendCreateMine(ClientId client, CreateMinePacket info)
     {
-        if (PacketFactory.NewPacket<ServerCreateMinePacket>(Factory, ServerPacketType.CreateMine) is ServerCreateMinePacket packet)
+        if (PacketFactory.NewPacket<ServerCreateMinePacket>(Factory, PacketType.CreateMine) is ServerCreateMinePacket packet)
         {
             packet.Id = info.Id;
             packet.ArchetypeId = info.ArchetypeId;
@@ -681,9 +688,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendCreateGuided(uint client, CreateGuidedPacket info)
+    public void SendCreateGuided(ClientId client, CreateGuidedPacket info)
     {
-        if (PacketFactory.NewPacket<ServerCreateGuidedPacket>(Factory, ServerPacketType.CreateGuided) is ServerCreateGuidedPacket packet)
+        if (PacketFactory.NewPacket<ServerCreateGuidedPacket>(Factory, PacketType.CreateGuided) is ServerCreateGuidedPacket packet)
         {
             packet.ArchetypeId = info.ArchetypeId;
             packet.OwnerId = info.OwnerId;
@@ -697,9 +704,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendCreateCounterMeasure(uint client, CreateMinePacket info)
+    public void SendCreateCounterMeasure(ClientId client, CreateMinePacket info)
     {
-        if (PacketFactory.NewPacket<ServerCreateCountermeasurePacket>(Factory, ServerPacketType.CreateCountermeasure) is ServerCreateCountermeasurePacket packet)
+        if (PacketFactory.NewPacket<ServerCreateCountermeasurePacket>(Factory, PacketType.CreateCountermeasure) is ServerCreateCountermeasurePacket packet)
         {
             packet.ArchetypeId = info.ArchetypeId;
             packet.Id = info.Id;
@@ -713,9 +720,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendExplodeAsteroidMine(uint client, ExplodeAsteroidMinePacket info)
+    public void SendExplodeAsteroidMine(ClientId client, ExplodeAsteroidMinePacket info)
     {
-        if (PacketFactory.NewPacket<ServerExplodeAsteroidMinePacket>(Factory, ServerPacketType.ExplodeAsteroidMine) is ServerExplodeAsteroidMinePacket packet)
+        if (PacketFactory.NewPacket<ServerExplodeAsteroidMinePacket>(Factory, PacketType.ExplodeAsteroidMine) is ServerExplodeAsteroidMinePacket packet)
         {
             packet.Asteroid = info.AsteroidId;
             packet.Position = new PacketVector(info.Position.X, info.Position.Y, info.Position.Z);
@@ -723,30 +730,30 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendDestroyObject(uint client, DestroyObjectPacket info)
+    public void SendDestroyObject(ClientId client, DestroyObjectPacket info)
     {
-        if (PacketFactory.NewPacket<ServerDestroyObjectPacket>(Factory, ServerPacketType.DestroyObject) is ServerDestroyObjectPacket packet)
+        if (PacketFactory.NewPacket<ServerDestroyObjectPacket>(Factory, PacketType.DestroyObject) is ServerDestroyObjectPacket packet)
         {
             packet.Object = info.Id;
-            packet.DestroyType = (byte)info.Type;
+            packet.DestroyType = info.Type;
             SendPacket(client, packet);
         }
     }
 
-    public void SendActivateObject(uint client, ActivateObjectPacket info)
+    public void SendActivateObject(ClientId client, ActivateObjectPacket info)
     {
-        if (PacketFactory.NewPacket<ServerActivateObjectPacket>(Factory, ServerPacketType.ActivateObject) is ServerActivateObjectPacket packet)
+        if (PacketFactory.NewPacket<ServerActivateObjectPacket>(Factory, PacketType.ActivateObject) is ServerActivateObjectPacket packet)
         {
             packet.Id = info.Id;
-            packet.Index = info.Index;
+            packet.DockPointOrShip = info.DockPointOrShip;
             packet.Active = info.Active;
             SendPacket(client, packet);
         }
     }
 
-    public void SendDamageObject(uint client, uint objectId, DamageList damage)
+    public void SendDamageObject(ClientId client, ObjectId objectId, DamageList damage)
     {
-        if (PacketFactory.NewPacket<ServerDamageObjectPacket>(Factory, ServerPacketType.DamageObject) is ServerDamageObjectPacket packet)
+        if (PacketFactory.NewPacket<ServerDamageObjectPacket>(Factory, PacketType.DamageObject) is ServerDamageObjectPacket packet)
         {
             packet.Object = objectId;
             packet.SetDamage(damage);
@@ -754,9 +761,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendItemTractored(uint client, ItemTractoredPacket info)
+    public void SendItemTractored(ClientId client, ItemTractoredPacket info)
     {
-        if (PacketFactory.NewPacket<ServerItemTractoredPacket>(Factory, ServerPacketType.ItemTractored) is ServerItemTractoredPacket packet)
+        if (PacketFactory.NewPacket<ServerItemTractoredPacket>(Factory, PacketType.ItemTractored) is ServerItemTractoredPacket packet)
         {
             packet.Loot = info.Loot;
             packet.Ship = info.Ship;
@@ -766,9 +773,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendUseItem(uint client, UseItemPacket info)
+    public void SendUseItem(ClientId client, UseItemPacket info)
     {
-        if (PacketFactory.NewPacket<ServerUseItemPacket>(Factory, ServerPacketType.UseItem) is ServerUseItemPacket packet)
+        if (PacketFactory.NewPacket<ServerUseItemPacket>(Factory, PacketType.UseItem) is ServerUseItemPacket packet)
         {
             packet.Ship = info.Ship;
             packet.Id = info.Id;
@@ -777,27 +784,27 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetHullStatus(uint client, float status)
+    public void SendSetHullStatus(ClientId client, float status)
     {
-        if (PacketFactory.NewPacket<ServerSetHullStatusPacket>(Factory, ServerPacketType.SetHullStatus) is ServerSetHullStatusPacket packet)
+        if (PacketFactory.NewPacket<ServerSetHullStatusPacket>(Factory, PacketType.SetHullStatus) is ServerSetHullStatusPacket packet)
         {
             packet.Value = status;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetCollisionGroups(uint client, List<CollisionGroupState> groups)
+    public void SendSetCollisionGroups(ClientId client, List<CollisionGroupState> groups)
     {
-        if (PacketFactory.NewPacket<ServerSetCollisionGroupsPacket>(Factory, ServerPacketType.SetCollisionGroups) is ServerSetCollisionGroupsPacket packet)
+        if (PacketFactory.NewPacket<ServerSetCollisionGroupsPacket>(Factory, PacketType.SetCollisionGroups) is ServerSetCollisionGroupsPacket packet)
         {
             packet.Groups.AddRange(groups);
             SendPacket(client, packet);
         }
     }
 
-    public void SendBurnFuse(uint client, BurnFusePacket info)
+    public void SendBurnFuse(ClientId client, BurnFusePacket info)
     {
-        if (PacketFactory.NewPacket<ServerBurnFusePacket>(Factory, ServerPacketType.BurnFuse) is ServerBurnFusePacket packet)
+        if (PacketFactory.NewPacket<ServerBurnFusePacket>(Factory, PacketType.BurnFuse) is ServerBurnFusePacket packet)
         {
             packet.Inflictor = info.Inflictor;
             packet.Object = info.Object;
@@ -810,9 +817,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendFormationUpdate(uint client, uint ship, ref Vector offset)
+    public void SendFormationUpdate(ClientId client, ObjectId ship, ref Vector offset)
     {
-        if (PacketFactory.NewPacket<ServerFormationUpdatePacket>(Factory, ServerPacketType.FormationUpdate) is ServerFormationUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerFormationUpdatePacket>(Factory, PacketType.FormationUpdate) is ServerFormationUpdatePacket packet)
         {
             packet.Ship = ship;
             packet.Offset = new PacketVector(offset.X, offset.Y, offset.Z);
@@ -820,28 +827,28 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetDirective(uint client, in SetDirectivePacket info)
+    public void SendSetDirective(ClientId client, in SetDirectivePacket info)
     {
-        if (PacketFactory.NewPacket<ServerSetDirectivePacket>(Factory, ServerPacketType.SetDirective) is ServerSetDirectivePacket packet)
+        if (PacketFactory.NewPacket<ServerSetDirectivePacket>(Factory, PacketType.SetDirective) is ServerSetDirectivePacket packet)
         {
             packet.Directive = info;
             SendPacket(client, packet);
         }
     }
 
-    public void SendMarkObject(uint client, uint objectId, uint mark)
+    public void SendMarkObject(ClientId client, ObjectId objectId, bool marked)
     {
-        if (PacketFactory.NewPacket<ServerMarkObjectPacket>(Factory, ServerPacketType.MarkObject) is ServerMarkObjectPacket packet)
+        if (PacketFactory.NewPacket<ServerMarkObjectPacket>(Factory, PacketType.MarkObject) is ServerMarkObjectPacket packet)
         {
             packet.Object = objectId;
-            packet.Mark = (byte)mark;
+            packet.Marked = marked;
             SendPacket(client, packet);
         }
     }
 
-    public void SendRemoteObjectCargoUpdate(uint client, uint shipId, EquipmentItemVector cargo)
+    public void SendRemoteObjectCargoUpdate(ClientId client, ObjectId shipId, EquipmentItemVector cargo)
     {
-        if (PacketFactory.NewPacket<ServerRemoteObjectCargoUpdatePacket>(Factory, ServerPacketType.RemoteObjectCargoUpdate) is ServerRemoteObjectCargoUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerRemoteObjectCargoUpdatePacket>(Factory, PacketType.RemoteObjectCargoUpdate) is ServerRemoteObjectCargoUpdatePacket packet)
         {
             packet.Ship = shipId;
             AddEquipment(packet.Equipment, cargo, false);
@@ -849,9 +856,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendObjectCargoUpdate(uint client, uint objectId, EquipmentItem item)
+    public void SendObjectCargoUpdate(ClientId client, ObjectId objectId, EquipmentItem item)
     {
-        if (PacketFactory.NewPacket<ServerObjectCargoUpdatePacket>(Factory, ServerPacketType.ObjectCargoUpdate) is ServerObjectCargoUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerObjectCargoUpdatePacket>(Factory, PacketType.ObjectCargoUpdate) is ServerObjectCargoUpdatePacket packet)
         {
             packet.Object = objectId;
             packet.Id = item.GetId();
@@ -863,52 +870,52 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendScanNotify(uint client, uint scanner, uint good)
+    public void SendScanNotify(ClientId client, ObjectId scanner, GoodId good)
     {
-        if (PacketFactory.NewPacket<ServerScanNotifyPacket>(Factory, ServerPacketType.ScanNotify) is ServerScanNotifyPacket packet)
+        if (PacketFactory.NewPacket<ServerScanNotifyPacket>(Factory, PacketType.ScanNotify) is ServerScanNotifyPacket packet)
         {
-            packet.First = scanner;
-            packet.Second = good;
+            packet.First = scanner.Value;
+            packet.Second = good.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSystemSwitchOut(uint client, SystemSwitchOutPacket info)
+    public void SendSystemSwitchOut(ClientId client, SystemSwitchOutPacket info)
     {
-        if (PacketFactory.NewPacket<ServerSystemSwitchOutPacket>(Factory, ServerPacketType.SystemSwitchOut) is ServerSystemSwitchOutPacket packet)
+        if (PacketFactory.NewPacket<ServerSystemSwitchOutPacket>(Factory, PacketType.SystemSwitchOut) is ServerSystemSwitchOutPacket packet)
         {
-            packet.First = info.Ship;
-            packet.Second = info.Gate;
+            packet.First = info.Ship.Value;
+            packet.Second = info.Gate.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSystemSwitchIn(uint client, SystemSwitchInPacket info)
+    public void SendSystemSwitchIn(ClientId client, SystemSwitchInPacket info)
     {
-        if (PacketFactory.NewPacket<ServerSystemSwitchInPacket>(Factory, ServerPacketType.SystemSwitchIn) is ServerSystemSwitchInPacket packet)
+        if (PacketFactory.NewPacket<ServerSystemSwitchInPacket>(Factory, PacketType.SystemSwitchIn) is ServerSystemSwitchInPacket packet)
         {
             packet.Ship = info.Ship;
-            packet.GateType = (uint)info.GateType;
+            packet.GateType = info.GateType;
             packet.Position = new PacketVector(info.Position.X, info.Position.Y, info.Position.Z);
             packet.Orientation = new PacketQuaternion(info.Orientation.W, info.Orientation.X, info.Orientation.Y, info.Orientation.Z);
             SendPacket(client, packet);
         }
     }
 
-    public void SendLand(uint client, LandPacket info)
+    public void SendLand(ClientId client, LandPacket info)
     {
-        if (PacketFactory.NewPacket<ServerLandPacket>(Factory, ServerPacketType.Land) is ServerLandPacket packet)
+        if (PacketFactory.NewPacket<ServerLandPacket>(Factory, PacketType.Land) is ServerLandPacket packet)
         {
-            packet.First = info.Ship;
-            packet.Third = info.Base;
-            packet.Second = info.DockObject;
+            packet.First = info.Ship.Value;
+            packet.Third = info.Base.Value;
+            packet.Second = info.DockObject.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendLaunch(uint client, LaunchPacket info)
+    public void SendLaunch(ClientId client, LaunchPacket info)
     {
-        if (PacketFactory.NewPacket<ServerLaunchPacket>(Factory, ServerPacketType.Launch) is ServerLaunchPacket packet)
+        if (PacketFactory.NewPacket<ServerLaunchPacket>(Factory, PacketType.Launch) is ServerLaunchPacket packet)
         {
             packet.Ship = info.Ship;
             packet.DockObject = info.DockObject;
@@ -919,9 +926,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendRequestCreateShipResponse(uint client, bool response, uint ship)
+    public void SendRequestCreateShipResponse(ClientId client, bool response, ObjectId ship)
     {
-        if (PacketFactory.NewPacket<ServerRequestCreateShipResponsePacket>(Factory, ServerPacketType.RequestCreateShipResponse) is ServerRequestCreateShipResponsePacket packet)
+        if (PacketFactory.NewPacket<ServerRequestCreateShipResponsePacket>(Factory, PacketType.RequestCreateShipResponse) is ServerRequestCreateShipResponsePacket packet)
         {
             packet.Ship = ship;
             packet.Response = response;
@@ -929,27 +936,27 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetShipArchetype(uint client, uint archetypeId)
+    public void SendSetShipArchetype(ClientId client, ArchetypeId archetypeId)
     {
-        if (PacketFactory.NewPacket<ServerSetShipArchetypePacket>(Factory, ServerPacketType.SetShipArchetype) is ServerSetShipArchetypePacket packet)
+        if (PacketFactory.NewPacket<ServerSetShipArchetypePacket>(Factory, PacketType.SetShipArchetype) is ServerSetShipArchetypePacket packet)
         {
-            packet.Value = archetypeId;
+            packet.Value = archetypeId.Value;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetEquipment(uint client, EquipmentItemVector equipment)
+    public void SendSetEquipment(ClientId client, EquipmentItemVector equipment)
     {
-        if (PacketFactory.NewPacket<ServerSetEquipmentPacket>(Factory, ServerPacketType.SetEquipment) is ServerSetEquipmentPacket packet)
+        if (PacketFactory.NewPacket<ServerSetEquipmentPacket>(Factory, PacketType.SetEquipment) is ServerSetEquipmentPacket packet)
         {
             AddEquipment(packet.Equipment, equipment, true);
             SendPacket(client, packet);
         }
     }
 
-    public void SendAddItem(uint client, uint combined, EquipmentItem item)
+    public void SendAddItem(ClientId client, bool combined, EquipmentItem item)
     {
-        if (PacketFactory.NewPacket<ServerSetAddItemPacket>(Factory, ServerPacketType.SetAddItem) is ServerSetAddItemPacket packet)
+        if (PacketFactory.NewPacket<ServerSetAddItemPacket>(Factory, PacketType.SetAddItem) is ServerSetAddItemPacket packet)
         {
             packet.ArchetypeId = item.GetArchetypeId();
             packet.Id = item.GetId();
@@ -966,29 +973,29 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendRemoveItem(uint client, uint result, ushort id, uint count)
+    public void SendRemoveItem(ClientId client, ItemRemoval result, ushort id, uint count)
     {
-        if (PacketFactory.NewPacket<ServerSetRemoveItemPacket>(Factory, ServerPacketType.SetRemoveItem) is ServerSetRemoveItemPacket packet)
+        if (PacketFactory.NewPacket<ServerSetRemoveItemPacket>(Factory, PacketType.SetRemoveItem) is ServerSetRemoveItemPacket packet)
         {
-            packet.Third = result;
+            packet.Third = (uint)result;
             packet.First = id;
             packet.Second = count;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetCash(uint client, uint cash)
+    public void SendSetCash(ClientId client, uint cash)
     {
-        if (PacketFactory.NewPacket<ServerSetCashPacket>(Factory, ServerPacketType.SetCash) is ServerSetCashPacket packet)
+        if (PacketFactory.NewPacket<ServerSetCashPacket>(Factory, PacketType.SetCash) is ServerSetCashPacket packet)
         {
             packet.Value = cash;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetReputation(uint client, SetReputationPacket info)
+    public void SendSetReputation(ClientId client, SetReputationPacket info)
     {
-        if (PacketFactory.NewPacket<ServerSetReputationPacket>(Factory, ServerPacketType.SetReputation) is ServerSetReputationPacket packet)
+        if (PacketFactory.NewPacket<ServerSetReputationPacket>(Factory, PacketType.SetReputation) is ServerSetReputationPacket packet)
         {
             packet.Reputation = (uint)info.Vibe;
             packet.Affiliation = info.Affiliation;
@@ -1001,17 +1008,17 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendRequestSpaceScript(uint client, RequestSpaceScriptPacket info)
+    public void SendRequestSpaceScript(ClientId client, RequestSpaceScriptPacket info)
     {
-        if (PacketFactory.NewPacket<ServerRequestSpaceScriptPacket>(Factory, ServerPacketType.RequestSpaceScript) is ServerRequestSpaceScriptPacket packet)
+        if (PacketFactory.NewPacket<ServerRequestSpaceScriptPacket>(Factory, PacketType.RequestSpaceScript) is ServerRequestSpaceScriptPacket packet)
         {
             packet.Object = info.Object;
             packet.Offset = info.Position;
-            if (info.Kind == 1)
+            if (info.Kind == SpaceScriptKind.AtObject)
             {
                 packet.WithoutOffset = true;
             }
-            else if (info.Kind == 2)
+            else if (info.Kind == SpaceScriptKind.Offset)
             {
                 packet.WithoutOffset = false;
             }
@@ -1020,9 +1027,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendComm(uint client, uint sender, uint receiver, uint voice, Costume costume, uint name, global::System.ReadOnlySpan<uint> lines, int lineCount, uint type, float radioSilence, bool hasCostume)
+    public void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool hasCostume)
     {
-        if (PacketFactory.NewPacket<ServerSendCommPacket>(Factory, ServerPacketType.SendComm) is ServerSendCommPacket packet)
+        if (PacketFactory.NewPacket<ServerSendCommPacket>(Factory, PacketType.SendComm) is ServerSendCommPacket packet)
         {
             packet.Sender = sender;
             packet.Receiver = receiver;
@@ -1037,18 +1044,18 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendNeuralNetMessage(uint client, uint message)
+    public void SendNeuralNetMessage(ClientId client, uint message)
     {
-        if (PacketFactory.NewPacket<ServerSendNeuroNetMessagePacket>(Factory, ServerPacketType.SendNeuroNetMessage) is ServerSendNeuroNetMessagePacket packet)
+        if (PacketFactory.NewPacket<ServerSendNeuroNetMessagePacket>(Factory, PacketType.SendNeuroNetMessage) is ServerSendNeuroNetMessagePacket packet)
         {
             packet.Value = message;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetMissionMessage(uint client, SetMissionMessagePacket info)
+    public void SendSetMissionMessage(ClientId client, SetMissionMessagePacket info)
     {
-        if (PacketFactory.NewPacket<ServerSetMissionMessagePacket>(Factory, ServerPacketType.SetMissionMessage) is ServerSetMissionMessagePacket packet)
+        if (PacketFactory.NewPacket<ServerSetMissionMessagePacket>(Factory, PacketType.SetMissionMessage) is ServerSetMissionMessagePacket packet)
         {
             packet.Text.CopyFrom(info.Text);
             packet.Kind = info.Type;
@@ -1056,9 +1063,9 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendSetMissionObjectives(uint client, SetMissionObjectivesPacket info)
+    public void SendSetMissionObjectives(ClientId client, SetMissionObjectivesPacket info)
     {
-        ServerSetMissionObjectivesPacket? packet = PacketFactory.NewPacket<ServerSetMissionObjectivesPacket>(Factory, ServerPacketType.SetMissionObjectives);
+        ServerSetMissionObjectivesPacket? packet = PacketFactory.NewPacket<ServerSetMissionObjectivesPacket>(Factory, PacketType.SetMissionObjectives);
         if (packet == null)
         {
             return;
@@ -1073,58 +1080,64 @@ public abstract class ClientStub : IClient, IChatClient
         {
             ServerSetMissionObjectivesPacket.Objective objective = new ServerSetMissionObjectivesPacket.Objective();
 
-            objective.State = (byte)info.Objectives[objectiveIndex].State;
+            objective.State = info.Objectives[objectiveIndex].State;
             objective.Text.CopyFrom(info.Objectives[objectiveIndex].Text);
-            packet.AddObjective(objective);
+            packet.Objectives.Add(objective);
         }
 
         SendPacket(client, packet);
     }
 
-    public void SendSetMissionObjectiveState(uint client, SetMissionObjectiveStatePacket info)
+    public void SendSetMissionObjectiveState(ClientId client, SetMissionObjectiveStatePacket info)
     {
-        if (PacketFactory.NewPacket<ServerSetMissionObjectiveStatePacket>(Factory, ServerPacketType.SetMissionObjectiveState) is ServerSetMissionObjectiveStatePacket packet)
+        if (PacketFactory.NewPacket<ServerSetMissionObjectiveStatePacket>(Factory, PacketType.SetMissionObjectiveState) is ServerSetMissionObjectiveStatePacket packet)
         {
             packet.Mission = info.MissionId;
             packet.Index = info.Objective;
-            packet.State = (ushort)info.State;
+            packet.State = info.State;
             SendPacket(client, packet);
         }
     }
 
-    public void SendMissionSaveA(uint client, uint saveStringId)
+    public void SendMissionSaveA(ClientId client, StringId saveStringId)
     {
-        if (PacketFactory.NewPacket<ServerMissionSaveAPacket>(Factory, ServerPacketType.MissionSaveA) is ServerMissionSaveAPacket packet)
+        if (PacketFactory.NewPacket<ServerMissionSaveAPacket>(Factory, PacketType.MissionSaveA) is ServerMissionSaveAPacket packet)
         {
-            packet.Value = saveStringId;
+            packet.Value = (uint)saveStringId;
             SendPacket(client, packet);
         }
     }
 
-    public void SendLoadHint(uint client, CostumeHint hint)
+    public void SendLoadHint(ClientId client, Costume costume)
     {
-        if (PacketFactory.NewPacket<ServerLoadHintPacket>(Factory, ServerPacketType.LoadHint) is ServerLoadHintPacket packet)
+        if (PacketFactory.NewPacket<ServerLoadHintPacket>(Factory, PacketType.LoadHint) is ServerLoadHintPacket packet)
         {
-            packet.Hint.CopyFrom(hint);
+            packet.Costume = costume;
             SendPacket(client, packet);
         }
     }
 
-    public void SendRequestReturned(uint client, uint ship, uint type, int response, int parameter)
+    public void SendDockResponse(ClientId client, ObjectId ship, ShipRequest type, DockHostResponse response, int port) =>
+        SendRequestReturned(client, ship, type, (sbyte)response, (sbyte)port);
+
+    public void SendFormationResponse(ClientId client, ObjectId ship, FormationRequestResult response) =>
+        SendRequestReturned(client, ship, ShipRequest.Formation, (sbyte)response, 0);
+
+    private void SendRequestReturned(ClientId client, ObjectId ship, ShipRequest type, sbyte response, sbyte port)
     {
-        if (PacketFactory.NewPacket<ServerRequestReturnedPacket>(Factory, ServerPacketType.RequestReturned) is ServerRequestReturnedPacket packet)
+        if (PacketFactory.NewPacket<ServerRequestReturnedPacket>(Factory, PacketType.RequestReturned) is ServerRequestReturnedPacket packet)
         {
             packet.Ship = ship;
-            packet.RequestType = (byte)type;
-            packet.Response = (sbyte)response;
-            packet.Parameter = (sbyte)parameter;
+            packet.RequestType = type;
+            packet.Response = response;
+            packet.Port = port;
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetCamera(uint client, SetCameraPacket info)
+    public void SendSetCamera(ClientId client, SetCameraPacket info)
     {
-        if (PacketFactory.NewPacket<ServerSetCameraPacket>(Factory, ServerPacketType.SetCamera) is ServerSetCameraPacket packet)
+        if (PacketFactory.NewPacket<ServerSetCameraPacket>(Factory, PacketType.SetCamera) is ServerSetCameraPacket packet)
         {
             packet.Position = new PacketVector(info.Position.X, info.Position.Y, info.Position.Z);
             packet.Orientation = new PacketQuaternion(info.Orientation.W, info.Orientation.X, info.Orientation.Y, info.Orientation.Z);
@@ -1132,17 +1145,17 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendRevertCamera(uint client)
+    public void SendRevertCamera(ClientId client)
     {
-        if (PacketFactory.NewPacket<ServerRevertCameraPacket>(Factory, ServerPacketType.RevertCamera) is ServerRevertCameraPacket packet)
+        if (PacketFactory.NewPacket<ServerRevertCameraPacket>(Factory, PacketType.RevertCamera) is ServerRevertCameraPacket packet)
         {
             SendPacket(client, packet);
         }
     }
 
-    public void SendSetMusic(uint client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration)
+    public void SendSetMusic(ClientId client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration)
     {
-        if (PacketFactory.NewPacket<ServerSetMusicPacket>(Factory, ServerPacketType.SetMusic) is ServerSetMusicPacket packet)
+        if (PacketFactory.NewPacket<ServerSetMusicPacket>(Factory, PacketType.SetMusic) is ServerSetMusicPacket packet)
         {
             packet.SpaceMusic = spaceMusic;
             packet.DangerMusic = dangerMusic;
@@ -1154,119 +1167,119 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    public void SendCancelMusic(uint client)
+    public void SendCancelMusic(ClientId client)
     {
-        if (PacketFactory.NewPacket<ServerCancelMusicPacket>(Factory, ServerPacketType.CancelMusic) is ServerCancelMusicPacket packet)
+        if (PacketFactory.NewPacket<ServerCancelMusicPacket>(Factory, PacketType.CancelMusic) is ServerCancelMusicPacket packet)
         {
             SendPacket(client, packet);
         }
     }
 
-    public void SendPlaySoundEffect(uint client, uint sound)
+    public void SendPlaySoundEffect(ClientId client, uint sound)
     {
-        if (PacketFactory.NewPacket<ServerPlaySoundEffectPacket>(Factory, ServerPacketType.PlaySoundEffect) is ServerPlaySoundEffectPacket packet)
+        if (PacketFactory.NewPacket<ServerPlaySoundEffectPacket>(Factory, PacketType.PlaySoundEffect) is ServerPlaySoundEffectPacket packet)
         {
             packet.Value = sound;
             SendPacket(client, packet);
         }
     }
 
-    public void SendPlayerList(uint client, string? name, uint player, bool quiet)
+    public void SendPlayerList(ClientId client, string? name, ClientId player, bool quiet)
     {
-        if (PacketFactory.NewPacket<ServerPlayerListPacket>(Factory, ServerPacketType.PlayerList) is ServerPlayerListPacket packet)
+        if (PacketFactory.NewPacket<ServerPlayerListPacket>(Factory, PacketType.PlayerList) is ServerPlayerListPacket packet)
         {
-            packet.Action = 1;
+            packet.Action = PlayerListAction.Joined;
             packet.Quiet = quiet;
             packet.SetName(name, player);
             SendPacket(client, packet);
         }
     }
 
-    public void PlayerIsLeavingServer(uint client, uint player)
+    public void PlayerIsLeavingServer(ClientId client, ClientId player)
     {
-        if (PacketFactory.NewPacket<ServerPlayerListPacket>(Factory, ServerPacketType.PlayerList) is ServerPlayerListPacket packet)
+        if (PacketFactory.NewPacket<ServerPlayerListPacket>(Factory, PacketType.PlayerList) is ServerPlayerListPacket packet)
         {
-            packet.Action = 2;
+            packet.Action = PlayerListAction.Left;
             packet.SetName(null, player);
             SendPacket(client, packet);
         }
     }
 
-    public void SendShipGroup(uint client, uint shipId, uint groupId)
+    public void SendShipGroup(ClientId client, ObjectId shipId, uint groupId)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetShip(shipId);
-            packet.SetGroup(groupId);
+            packet.Ship = shipId;
+            packet.Group = groupId;
             SendPacket(client, packet);
         }
     }
 
-    public void SendGroupMission(uint client, uint mission, uint setBy)
+    public void SendGroupMission(ClientId client, uint mission, ClientId setBy)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetMission(mission, setBy);
+            packet.Mission = (mission, setBy);
             SendPacket(client, packet);
         }
     }
 
-    public void SendMessageOfTheDay(uint client, string text)
+    public void SendMessageOfTheDay(ClientId client, string text)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetMessageOfTheDay(text);
+            packet.MessageOfTheDay = text;
             SendPacket(client, packet);
         }
     }
 
-    public void SendShipAffiliation(uint client, uint shipId, uint affiliation)
+    public void SendShipAffiliation(ClientId client, ObjectId shipId, ReputationGroupId affiliation)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetShip(shipId);
-            packet.SetAffiliation(affiliation);
+            packet.Ship = shipId;
+            packet.Affiliation = affiliation;
             SendPacket(client, packet);
         }
     }
 
-    public void SendPlayerRank(uint client, uint player, uint rank)
+    public void SendPlayerRank(ClientId client, ClientId player, uint rank)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetPlayer(player);
-            packet.SetRank((ushort)rank);
+            packet.Player = player;
+            packet.Rank = (ushort)rank;
             SendPacket(client, packet);
         }
     }
 
-    public void SendPlayerGroup(uint client, uint player, uint groupId)
+    public void SendPlayerGroup(ClientId client, ClientId player, uint groupId)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetPlayer(player);
-            packet.SetGroup(groupId);
+            packet.Player = player;
+            packet.Group = groupId;
             SendPacket(client, packet);
         }
     }
 
-    public void SendPlayerSystem(uint client, uint player, uint system)
+    public void SendPlayerSystem(ClientId client, ClientId player, SystemId system)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            packet.SetPlayer(player);
-            packet.SetSystem(system);
+            packet.Player = player;
+            packet.System = system;
             SendPacket(client, packet);
         }
     }
 
-    public void SendFormationMembers(uint client, List<uint> members)
+    public void SendFormationMembers(ClientId client, List<ObjectId> members)
     {
-        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, ServerPacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
+        if (PacketFactory.NewPacket<ServerMiscellaneousObjectUpdatePacket>(Factory, PacketType.MiscellaneousObjectUpdate) is ServerMiscellaneousObjectUpdatePacket packet)
         {
-            foreach (uint formationShip in members)
+            if (members.Count > 0)
             {
-                packet.AddFormationShip(formationShip);
+                packet.Formation = new(members);
             }
             SendPacket(client, packet);
         }
@@ -1274,12 +1287,12 @@ public abstract class ClientStub : IClient, IChatClient
 
     public virtual void DispatchChat(ChatId recipient, ChatId from, uint size, byte[]? rdl)
     {
-        if (PacketFactory.NewPacket<CommonChatMessagePacket>(Factory, CommonPacketType.ChatMessage) is CommonChatMessagePacket packet)
+        if (PacketFactory.NewPacket<CommonChatMessagePacket>(Factory, PacketType.ChatMessage) is CommonChatMessagePacket packet)
         {
             packet.SetMessage(rdl, size);
             packet.To = recipient;
             packet.From = from;
-            SendPacket(recipient.Id, packet);
+            SendPacket(recipient.Client, packet);
         }
     }
 
@@ -1294,7 +1307,7 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    internal static void SetCreateObject(CreateObjectPacket? packet, EquippedObjectCreateInfo info)
+    internal static void SetCreateObject(CreateObjectPacket packet, EquippedObjectCreateInfo info)
     {
         packet.Id = info.Id;
         packet.ArchetypeId = info.ArchetypeId;
@@ -1310,7 +1323,7 @@ public abstract class ClientStub : IClient, IChatClient
         packet.Groups.AddRange(info.CollisionGroups);
     }
 
-    internal static void AddRelations(List<ReputationRelation> list, ReputationRelation[]? relations, uint count)
+    internal static void AddRelations(List<ReputationRelation> list, ReputationRelation[] relations, uint count)
     {
         for (uint relationIndex = 0; relationIndex < count; relationIndex++)
         {
@@ -1318,16 +1331,16 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    internal static void GetEquipment(EquipmentItemList list, EquipmentListPacket? packet)
+    internal static void GetEquipment(EquipmentItemList list, EquipmentListPacket packet)
     {
-        foreach (PacketEquipItem? item in packet.Equipment.GetItems())
+        foreach (PacketEquipItem item in packet.Equipment.GetItems())
         {
             list.Equip.Add(new EquipmentItem());
             PacketEquipItem.ToEquipmentItem(list.Equip[^1], item);
         }
     }
 
-    internal static EquipmentItem GetTradeItem(CommonPlayerTradePacket? packet, bool withStatus)
+    internal static EquipmentItem GetTradeItem(CommonPlayerTradePacket packet, bool withStatus)
     {
         EquipmentItem item = new EquipmentItem();
 
@@ -1341,9 +1354,9 @@ public abstract class ClientStub : IClient, IChatClient
         return item;
     }
 
-    public void HandlePacket(uint client, Packet? packet)
+    public void HandlePacket(ClientId client, Packet packet)
     {
-        switch (packet.Type >> 16)
+        switch ((PacketDirection)((uint)packet.Type >> Packet.DirectionShift))
         {
         case PacketDirection.Common:
             HandleCommonPacket(packet, client);
@@ -1355,16 +1368,16 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    private void HandlePlayerTrade(CommonPlayerTradePacket? packet, uint client)
+    private void HandlePlayerTrade(CommonPlayerTradePacket packet, ClientId client)
     {
         switch (packet.Event)
         {
         case PlayerTradeEvent.Initiate:
-            GameServer.InitiateTrade(client, packet.Target);
+            GameServer.InitiateTrade(client, new ClientId(packet.Target));
             break;
 
         case PlayerTradeEvent.Terminate:
-            GameServer.TerminateTrade(client, (TradeResult)packet.Reason);
+            GameServer.TerminateTrade(client, packet.Reason);
             break;
 
         case PlayerTradeEvent.Accept:
@@ -1384,20 +1397,20 @@ public abstract class ClientStub : IClient, IChatClient
             break;
 
         case PlayerTradeEvent.Request:
-            GameServer.RequestTrade(client, packet.Target);
+            GameServer.RequestTrade(client, new ClientId(packet.Target));
             break;
 
         case PlayerTradeEvent.StopRequest:
-            GameServer.StopTradeRequest(packet.Target);
+            GameServer.StopTradeRequest(new ClientId(packet.Target));
             break;
         }
     }
 
-    private void HandleCommonPacket(Packet? packet, uint client)
+    private void HandleCommonPacket(Packet packet, ClientId client)
     {
         switch (packet.Type)
         {
-        case CommonPacketType.TractorObjects:
+        case PacketType.TractorObjects:
             {
                 CommonTractorObjectsPacket received = (CommonTractorObjectsPacket)packet;
                 TractorRequest info = new TractorRequest();
@@ -1409,7 +1422,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.FireWeapon:
+        case PacketType.FireWeapon:
             {
                 CommonFireWeaponPacket received = (CommonFireWeaponPacket)packet;
                 FireWeaponRequest info = new FireWeaponRequest();
@@ -1421,47 +1434,47 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.SetWeaponGroup:
+        case PacketType.SetWeaponGroup:
             GameServer.SetWeaponGroup(client, ((CommonSetWeaponGroupPacket)packet).Groups);
             break;
 
-        case CommonPacketType.SetVisitedState:
+        case PacketType.SetVisitedState:
             GameServer.SetVisitedState(client, ((CommonSetVisitedStatePacket)packet).Visits);
             break;
 
-        case CommonPacketType.RequestBestPath:
+        case PacketType.RequestBestPath:
             GameServer.RequestBestPath(client, ((CommonRequestBestPathPacket)packet).Path);
             break;
 
-        case CommonPacketType.RequestPlayerStats:
+        case PacketType.RequestPlayerStats:
             GameServer.RequestPlayerStats(client);
             break;
 
-        case CommonPacketType.PopUpDialog:
+        case PacketType.PopUpDialog:
             GameServer.PopUpDialog(client, ((CommonPopUpDialogPacket)packet).Button);
             break;
 
-        case CommonPacketType.RequestGroupPositions:
+        case PacketType.RequestGroupPositions:
             GameServer.RequestGroupPositions(client);
             break;
 
-        case CommonPacketType.SetMissionLog:
+        case PacketType.SetMissionLog:
             GameServer.SetMissionLog(client, ((CommonSetMissionLogPacket)packet).Log);
             break;
 
-        case CommonPacketType.SetInterfaceState:
+        case PacketType.SetInterfaceState:
             GameServer.SetInterfaceState(client, ((CommonSetInterfaceStatePacket)packet).State);
             break;
 
-        case CommonPacketType.RequestRankLevel:
+        case PacketType.RequestRankLevel:
             GameServer.RequestRankLevel(client);
             break;
 
-        case CommonPacketType.PlayerTrade:
+        case PacketType.PlayerTrade:
             HandlePlayerTrade((CommonPlayerTradePacket)packet, client);
             break;
 
-        case CommonPacketType.SetTarget:
+        case PacketType.SetTarget:
             {
                 CommonSetTargetPacket received = (CommonSetTargetPacket)packet;
                 SetTargetRequest info = new SetTargetRequest();
@@ -1474,14 +1487,14 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.ChatMessage:
+        case PacketType.ChatMessage:
             {
                 CommonChatMessagePacket received = (CommonChatMessagePacket)packet;
-                GameChatServer.SubmitChat(new ChatId(client), received.MessageSize, received.Message, received.To, -1);
+                GameChatServer.SubmitChat(new ChatId(client), received.MessageSize, received.Message, received.To, null);
             }
             break;
 
-        case CommonPacketType.ActivateEquipment:
+        case PacketType.ActivateEquipment:
             {
                 CommonActivateEquipmentPacket received = (CommonActivateEquipmentPacket)packet;
                 ActivateEquipmentRequest info = new ActivateEquipmentRequest();
@@ -1493,7 +1506,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.ActivateCruise:
+        case PacketType.ActivateCruise:
             {
                 CommonActivateCruisePacket received = (CommonActivateCruisePacket)packet;
                 ActivateCruiseRequest info = new ActivateCruiseRequest();
@@ -1505,7 +1518,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.ActivateThrusters:
+        case PacketType.ActivateThrusters:
             {
                 CommonActivateThrustersPacket received = (CommonActivateThrustersPacket)packet;
                 ActivateThrustersRequest info = new ActivateThrustersRequest();
@@ -1516,7 +1529,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.GoTradelane:
+        case PacketType.GoTradelane:
             {
                 CommonGoTradelanePacket received = (CommonGoTradelanePacket)packet;
                 GoTradelaneRequest info = new GoTradelaneRequest();
@@ -1529,14 +1542,14 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.StopTradelane:
+        case PacketType.StopTradelane:
             {
                 CommonStopTradelanePacket received = (CommonStopTradelanePacket)packet;
                 GameServer.StopTradelane(client, received.Ship, received.FirstRing, received.SecondRing);
             }
             break;
 
-        case CommonPacketType.JettisonCargo:
+        case PacketType.JettisonCargo:
             {
                 CommonJettisonCargoPacket received = (CommonJettisonCargoPacket)packet;
                 JettisonCargoRequest info = new JettisonCargoRequest();
@@ -1548,7 +1561,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case CommonPacketType.UpdateObject:
+        case PacketType.UpdateObject:
             {
                 ref readonly UpdateObjectData data = ref ((CommonUpdateObjectPacket)packet).Data;
                 ObjectUpdateInfo info = new ObjectUpdateInfo();
@@ -1568,45 +1581,45 @@ public abstract class ClientStub : IClient, IChatClient
         }
     }
 
-    private void HandleClientPacket(Packet? packet, uint client)
+    private void HandleClientPacket(Packet packet, ClientId client)
     {
         switch (packet.Type)
         {
-        case ClientPacketType.CommComplete:
+        case PacketType.CommComplete:
             {
                 ClientCommCompletePacket received = (ClientCommCompletePacket)packet;
-                GameServer.CommComplete(received.Sender, received.Receiver, received.Line, (CommResult)received.Result);
+                GameServer.CommComplete(received.Sender, received.Receiver, received.Line, received.Result);
             }
             break;
 
-        case ClientPacketType.Dock:
-            GameServer.Dock(((ClientDockPacket)packet).Value, client);
+        case PacketType.Dock:
+            GameServer.Dock(new BaseId(((ClientDockPacket)packet).Value), client);
             break;
 
-        case ClientPacketType.MineAsteroid:
+        case PacketType.MineAsteroid:
             {
                 ClientMineAsteroidPacket received = (ClientMineAsteroidPacket)packet;
                 GameServer.MineAsteroid(received.SystemId, new Vector(received.Position.X, received.Position.Y, received.Position.Z), received.CrateId, received.LootId, received.Count);
             }
             break;
 
-        case ClientPacketType.SetManeuver:
+        case PacketType.SetManeuver:
             {
                 ClientSetManeuverPacket received = (ClientSetManeuverPacket)packet;
                 SetManeuverRequest info = default;
 
-                info.Target = received.First;
-                info.Ship = received.Second;
-                info.Maneuver = received.Third;
+                info.Target = new ObjectId(received.First);
+                info.Ship = new ObjectId(received.Second);
+                info.Maneuver = (BehaviorType)received.Third;
                 GameServer.SetManeuver(client, info);
             }
             break;
 
-        case ClientPacketType.RequestShipArchetype:
-            GameServer.RequestShipArchetype(((ClientRequestShipArchetypePacket)packet).Value, client);
+        case PacketType.RequestShipArchetype:
+            GameServer.RequestShipArchetype(new ArchetypeId(((ClientRequestShipArchetypePacket)packet).Value), client);
             break;
 
-        case ClientPacketType.RequestEquipment:
+        case PacketType.RequestEquipment:
             {
                 EquipmentItemList equipment = new EquipmentItemList();
 
@@ -1615,78 +1628,78 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case ClientPacketType.RequestAddItem:
+        case PacketType.RequestAddItem:
             {
                 ClientRequestAddItemPacket received = (ClientRequestAddItemPacket)packet;
-                GameServer.RequestAddItem(received.GoodId, received.Hardpoint, received.Count, received.Status, received.Mounted, client);
+                GameServer.RequestAddItem(received.ArchetypeId, received.Hardpoint, received.Count, received.Status, received.Mounted, client);
             }
             break;
 
-        case ClientPacketType.RequestRemoveItem:
+        case PacketType.RequestRemoveItem:
             {
                 ClientRequestRemoveItemPacket received = (ClientRequestRemoveItemPacket)packet;
                 GameServer.RequestRemoveItem((ushort)received.First, (int)received.Second, client);
             }
             break;
 
-        case ClientPacketType.RequestModifyItem:
+        case PacketType.RequestModifyItem:
             {
                 ClientRequestModifyItemPacket received = (ClientRequestModifyItemPacket)packet;
                 GameServer.RequestModifyItem((ushort)received.SlotId, received.Hardpoint, received.Count, received.Status, received.Mounted, client);
             }
             break;
 
-        case ClientPacketType.RequestSetCash:
+        case PacketType.RequestSetCash:
             GameServer.RequestSetCash((int)((ClientRequestSetCashPacket)packet).Value, client);
             break;
 
-        case ClientPacketType.SaveGame:
+        case PacketType.SaveGame:
             {
                 ClientSaveGamePacket received = (ClientSaveGamePacket)packet;
                 GameServer.SaveGame(received.Id, received.Description, client);
             }
             break;
 
-        case ClientPacketType.MissionSaveB:
-            GameServer.MissionSaveB(client, ((ClientMissionSaveBPacket)packet).Value);
+        case PacketType.MissionSaveB:
+            GameServer.MissionSaveB(client, (StringId)((ClientMissionSaveBPacket)packet).Value);
             break;
 
-        case ClientPacketType.RequestChangeCash:
+        case PacketType.RequestChangeCash:
             GameServer.RequestChangeCash((int)((ClientRequestChangeCashPacket)packet).Value, client);
             break;
 
-        case ClientPacketType.Login:
+        case PacketType.Login:
             {
                 LoginRequest data = ((ClientLoginPacket)packet).Data;
                 GameServer.Login(new LoginRequest { Account = FixedField.Text(data.Account, LoginRequest.MaxAccountLength), NewAccount = data.NewAccount }, client);
             }
             break;
 
-        case ClientPacketType.RequestCharacterInfo:
+        case PacketType.RequestCharacterInfo:
             GameServer.RequestCharacterInfo(client, false);
             break;
 
-        case ClientPacketType.SkipAutosave:
+        case PacketType.SkipAutosave:
             GameServer.CharacterSkipAutosave(client);
             break;
 
-        case ClientPacketType.SelectCharacter:
+        case PacketType.SelectCharacter:
             GameServer.CharacterSelect(((ClientSelectCharacterPacket)packet).Id, client);
             break;
 
-        case ClientPacketType.CreateNewCharacter:
+        case PacketType.CreateNewCharacter:
             GameServer.CreateNewCharacter(((ClientCreateNewCharacterPacket)packet).Data, client);
             break;
 
-        case ClientPacketType.DestroyCharacter:
+        case PacketType.DestroyCharacter:
             GameServer.DestroyCharacter(((ClientDestroyCharacterPacket)packet).Id, client);
             break;
 
-        case ClientPacketType.EnterBase:
-            GameServer.BaseEnter(((ClientEnterBasePacket)packet).Value, client);
+        case PacketType.EnterBase:
+            GameServer.BaseEnter(new BaseId(((ClientEnterBasePacket)packet).Value), client);
             break;
 
-        case ClientPacketType.MunitionCollision:
+        case PacketType.MunitionCollision:
             {
                 ClientMunitionCollisionPacket received = (ClientMunitionCollisionPacket)packet;
                 MunitionCollisionInfo info = new MunitionCollisionInfo();
@@ -1699,18 +1712,18 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case ClientPacketType.MissionResponse:
+        case PacketType.MissionResponse:
             {
                 ClientMissionResponsePacket received = (ClientMissionResponsePacket)packet;
                 GameServer.MissionResponse(received.Id, received.Kind, received.Accepted, client);
             }
             break;
 
-        case ClientPacketType.GameflowSelectObject:
+        case PacketType.GameflowSelectObject:
             GameServer.SelectGameflowObject(((ClientGameflowSelectObjectPacket)packet).Value, client);
             break;
 
-        case ClientPacketType.BadlandsObjectCollision:
+        case PacketType.BadlandsObjectCollision:
             {
                 ClientBadlandsObjectCollisionPacket received = (ClientBadlandsObjectCollisionPacket)packet;
                 BadlandsCollisionInfo info = default;
@@ -1721,7 +1734,7 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case ClientPacketType.ObjectCollision:
+        case PacketType.ObjectCollision:
             {
                 ClientObjectCollisionPacket received = (ClientObjectCollisionPacket)packet;
                 ObjectCollisionInfo info = default;
@@ -1734,47 +1747,47 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case ClientPacketType.ExitBase:
-            GameServer.BaseExit(((ClientExitBasePacket)packet).Value, client);
+        case PacketType.ExitBase:
+            GameServer.BaseExit(new BaseId(((ClientExitBasePacket)packet).Value), client);
             break;
 
-        case ClientPacketType.EnterLocation:
-            GameServer.LocationEnter(((ClientEnterLocationPacket)packet).Value, client);
+        case PacketType.EnterLocation:
+            GameServer.LocationEnter(new RoomId(((ClientEnterLocationPacket)packet).Value), client);
             break;
 
-        case ClientPacketType.ExitLocation:
-            GameServer.LocationExit(((ClientExitLocationPacket)packet).Value, client);
+        case PacketType.ExitLocation:
+            GameServer.LocationExit(new RoomId(((ClientExitLocationPacket)packet).Value), client);
             break;
 
-        case ClientPacketType.RequestBaseInfo:
+        case PacketType.RequestBaseInfo:
             {
                 ClientRequestBaseInfoPacket received = (ClientRequestBaseInfoPacket)packet;
-                GameServer.BaseInfoRequest(received.Id, client, received.Enter);
+                GameServer.BaseInfoRequest(new BaseId(received.Id), client, received.Enter);
             }
             break;
 
-        case ClientPacketType.RequestLocationInfo:
+        case PacketType.RequestLocationInfo:
             {
                 ClientRequestLocationInfoPacket received = (ClientRequestLocationInfoPacket)packet;
-                GameServer.LocationInfoRequest(received.Id, client, received.Enter);
+                GameServer.LocationInfoRequest(new RoomId(received.Id), client, received.Enter);
             }
             break;
 
-        case ClientPacketType.RequestEvent:
+        case PacketType.RequestEvent:
             {
                 ClientRequestEventPacket received = (ClientRequestEventPacket)packet;
-                GameServer.RequestEvent(received.RequestType, received.Ship, received.Target, received.Parameter, received.NoTimeout);
+                GameServer.RequestEvent(received.RequestType, received.Ship, received.Target, received.NextRing, received.NoTimeout);
             }
             break;
 
-        case ClientPacketType.RequestCancel:
+        case PacketType.RequestCancel:
             {
                 ClientRequestCancelPacket received = (ClientRequestCancelPacket)packet;
-                GameServer.RequestCancel(received.RequestType, received.Ship, received.Target, (uint)received.Parameter);
+                GameServer.RequestCancel(received.RequestType, received.Ship, received.Target);
             }
             break;
 
-        case ClientPacketType.RequestUseItem:
+        case PacketType.RequestUseItem:
             {
                 ClientRequestUseItemPacket received = (ClientRequestUseItemPacket)packet;
                 UseItemRequest info = default;
@@ -1786,70 +1799,70 @@ public abstract class ClientStub : IClient, IChatClient
             }
             break;
 
-        case ClientPacketType.RequestInvincibility:
+        case PacketType.RequestInvincibility:
             {
                 ClientRequestInvincibilityPacket received = (ClientRequestInvincibilityPacket)packet;
-                GameServer.RequestInvincibility(received.Ship, received.Enable, (InvincibilityReason)received.Reason, client);
+                GameServer.RequestInvincibility(received.Ship, received.Enable, received.Reason, client);
             }
             break;
 
-        case ClientPacketType.CargoScan:
+        case PacketType.CargoScan:
             {
                 ClientCargoScanPacket received = (ClientCargoScanPacket)packet;
-                GameServer.ScanCargo(received.First, received.Second);
+                GameServer.ScanCargo(new ObjectId(received.First), new ObjectId(received.Second));
             }
             break;
 
-        case ClientPacketType.SystemSwitchOutComplete:
-            GameServer.SystemSwitchOutComplete(((ClientSystemSwitchOutCompletePacket)packet).Value, client);
+        case PacketType.SystemSwitchOutComplete:
+            GameServer.SystemSwitchOutComplete(new ObjectId(((ClientSystemSwitchOutCompletePacket)packet).Value), client);
             break;
 
-        case ClientPacketType.RequestLaunch:
-            GameServer.PlayerLaunch(((ClientRequestLaunchPacket)packet).Value, client);
+        case PacketType.RequestLaunch:
+            GameServer.PlayerLaunch(new ObjectId(((ClientRequestLaunchPacket)packet).Value), client);
             break;
 
-        case ClientPacketType.RequestCreateShip:
+        case PacketType.RequestCreateShip:
             GameServer.RequestCreateShip(client);
             break;
 
-        case ClientPacketType.RtcDone:
+        case PacketType.RtcDone:
             GameServer.RtcDone(((ClientRtcDonePacket)packet).Value);
             break;
 
-        case ClientPacketType.AbortMission:
+        case PacketType.AbortMission:
             GameServer.AbortMission(client);
             break;
 
-        case ClientPacketType.LaunchComplete:
+        case PacketType.LaunchComplete:
             {
                 ClientLaunchCompletePacket received = (ClientLaunchCompletePacket)packet;
-                GameServer.LaunchComplete(received.First, received.Second);
+                GameServer.LaunchComplete(new ObjectId(received.First), new ObjectId(received.Second));
             }
             break;
 
-        case ClientPacketType.JumpInComplete:
+        case PacketType.JumpInComplete:
             {
                 ClientJumpInCompletePacket received = (ClientJumpInCompletePacket)packet;
-                GameServer.JumpInComplete(received.First, received.Second);
+                GameServer.JumpInComplete(new SystemId(received.First), new ObjectId(received.Second));
             }
             break;
 
-        case ClientPacketType.Hail:
+        case PacketType.Hail:
             {
                 ClientHailPacket received = (ClientHailPacket)packet;
-                GameServer.Hail(received.First, received.Second, received.Third);
+                GameServer.Hail(new ObjectId(received.First), new ObjectId(received.Second), new SystemId(received.Third));
             }
             break;
 
-        case ClientPacketType.RequestCollisionGroups:
+        case PacketType.RequestCollisionGroups:
             GameServer.RequestCollisionGroups(((ClientRequestCollisionGroupsPacket)packet).Groups, client);
             break;
 
-        case ClientPacketType.RequestHullStatus:
+        case PacketType.RequestHullStatus:
             GameServer.RequestHullStatus(((ClientRequestHullStatusPacket)packet).Value, client);
             break;
 
-        case ClientPacketType.RequestDifficultyScale:
+        case PacketType.RequestDifficultyScale:
             GameServer.RequestDifficultyScale(((ClientRequestDifficultyScalePacket)packet).Value, client);
             break;
         }

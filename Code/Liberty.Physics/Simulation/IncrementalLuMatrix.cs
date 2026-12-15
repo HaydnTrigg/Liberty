@@ -6,12 +6,12 @@ namespace Liberty.Physics.Simulation;
 internal class IncrementalLuMatrix
 {
 	public float MatrixEpsilon;
-	public float[] LMatrix;
-	public float[] UMatrix;
-	public float[] InputVector;
-	public float[] OutputVector;
-	public float[] TemporaryVector;
-	public float[] MultiplicandVector;
+	public float[] LMatrix = [];
+	public float[] UMatrix = [];
+	public float[] InputVector = [];
+	public float[] OutputVector = [];
+	public float[] TemporaryVector = [];
+	public float[] MultiplicandVector = [];
 	public int AlignedRowLength;
 	public int SubSize;
 

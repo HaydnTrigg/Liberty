@@ -64,7 +64,7 @@ public class PhantomLoot
         }
     }
 
-    public static void Get(int toughness, List<PhantomLoot?> loot)
+    public static void Get(int toughness, List<PhantomLoot> loot)
     {
         foreach (PhantomLoot entry in ContentModule.Current._phantomLoot)
         {

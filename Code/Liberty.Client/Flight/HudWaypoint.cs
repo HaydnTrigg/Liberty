@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -9,14 +10,15 @@ public class HudWaypoint : WindowControl, IHudItem
 {
     public void RemoveObject()
     {
-        if (Solar.Get() != null)
+        if (Solar.Get() is { } solar)
         {
-            Solar.Get()!.SetVanished(true);
+            solar.SetVanished(true);
             Solar.CopyFrom((ClientGameObject?)null);
         }
     }
 
     public Watcher<ClientGameObject> Solar = new();
+    private ClientGameObject RequiredSolar => Solar.Get() ?? throw new InvalidOperationException("The HUD waypoint has no solar.");
     public int NextSolarNumber;
     public float Angle;
     public bool IsPlayerWaypoint;
@@ -31,7 +33,7 @@ public class HudWaypoint : WindowControl, IHudItem
     public HudWaypoint()
     {
         Current = this;
-        Setup(null, 0);
+        Setup(null, null);
         Angle = 0.0f;
         Name = "HUD_Waypoint";
         NextSolarNumber = -1;
@@ -51,11 +53,11 @@ public class HudWaypoint : WindowControl, IHudItem
         ItemState.Delete();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         MoveTo(Transform.Translation);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public virtual void Render(float delta)
@@ -71,7 +73,7 @@ public class HudWaypoint : WindowControl, IHudItem
         {
             SpaceObject? target = null;
             ship.GetTarget(ref target);
-            if (target != null && target.GetId() == Solar.Get()!.GetId())
+            if (target != null && target.GetId() == RequiredSolar.GetId())
             {
                 bool exists = false;
                 if (IsPlayerWaypoint)
@@ -79,7 +81,7 @@ public class HudWaypoint : WindowControl, IHudItem
                     int count = Liberty.Client.Screens.Player.GetWaypointCount();
                     for (int waypointIndex = 0; waypointIndex < count; waypointIndex++)
                     {
-                        if (Liberty.Client.Screens.Player.GetWaypoint(waypointIndex)!.Number == WaypointNumber)
+                        if (Liberty.Client.Screens.Player.RequireWaypoint(waypointIndex).Number == WaypointNumber)
                         {
                             exists = true;
                             break;
@@ -89,12 +91,12 @@ public class HudWaypoint : WindowControl, IHudItem
                 else
                 {
                     int count = Liberty.Client.Screens.Player.GetObjectiveCount();
-                    Vector position = Solar.Get()!.GetPosition();
+                    Vector position = RequiredSolar.GetPosition();
                     for (int objectiveIndex = 0; objectiveIndex < count; objectiveIndex++)
                     {
                         Vector location = default;
-                        uint system = 0;
-                        if (Liberty.Client.Screens.Player.GetObjective(objectiveIndex)!.GetLocation(ref location, ref system) && Liberty.Client.Screens.Player.GetSystem() == system &&
+                        SystemId system = SystemId.None;
+                        if (Liberty.Client.Screens.Player.RequireObjective(objectiveIndex).GetLocation(ref location, ref system) && Liberty.Client.Screens.Player.GetSystem() == system &&
                             (location - position).MagnitudeSquared() < 16.0f)
                         {
                             exists = true;
@@ -169,7 +171,7 @@ public class HudWaypoint : WindowControl, IHudItem
             Angle += delta * 250.0f;
             Matrix3 orientation = new Matrix3();
             orientation.SetOrientation(0.0f, 0.0f, Angle);
-            SimpleObject? simple = SimpleObject.Cast(Solar.Get()!.Link.CommonObject);
+            SimpleObject? simple = SimpleObject.Cast(RequiredSolar.Link.CommonObject);
             if (simple != null)
             {
                 simple.SetOrientation(orientation);
@@ -191,10 +193,10 @@ public class HudWaypoint : WindowControl, IHudItem
     public void SetWaypoint(in Vector position, bool isPlayerWaypoint, int index, int number)
     {
         if (Solar.Get() != null && isPlayerWaypoint == this.IsPlayerWaypoint && index == this.WaypointIndex && number == this.WaypointNumber &&
-            IsNear(Solar.Get()!.GetPosition(), position))
+            IsNear(RequiredSolar.GetPosition(), position))
         {
             Targeted = true;
-            Hud.TargetObject(Solar.Get()!.GetId(), SubObjectIds.None);
+            Hud.TargetObject(RequiredSolar.GetId(), SubObjectIds.None);
             return;
         }
 
@@ -203,29 +205,29 @@ public class HudWaypoint : WindowControl, IHudItem
         this.WaypointIndex = index;
         this.WaypointNumber = number;
 
-        Archetype.Solar? archetype = Archetype.GetSolar(Archetype.GetSolarId(new IdString("waypoint")));
-        archetype!.Load();
-        archetype.ClientObject!.Load();
+        Archetype.Solar archetype = Archetype.RequireSolar(Archetype.GetSolarId(new IdString("waypoint")));
+        archetype.Load();
+        archetype.RequiredClientObject.Load();
 
         Solar.CreateParameters parameters = new Solar.CreateParameters();
         parameters.ObjectDatabase = ObjectDatabase.Instance;
         string nickname = string.Create(CultureInfo.InvariantCulture, $"waypoint_target{NextSolarNumber++}");
         parameters.Nickname = new IdString(nickname);
-        parameters.Id = parameters.Nickname.GetId();
+        parameters.Id = new ObjectId(parameters.Nickname.GetId());
         parameters.Vibe = (int)parameters.Nickname.GetId();
         Reputation.Vibe.Alloc(parameters.Vibe);
-        Reputation.Vibe.SetAffiliation(parameters.Vibe, uint.MaxValue, false);
+        Reputation.Vibe.SetAffiliation(parameters.Vibe, ReputationGroupId.None, false);
         FormattedText name = new FormattedText();
         FormattedText none = new FormattedText();
         name.BeginMadLib(ResourceStrings.IdsWaypoint);
         Reputation.Vibe.SetName(parameters.Vibe, name, none, null);
-        Reputation.Vibe.SetInfocard(parameters.Vibe, 0);
+        Reputation.Vibe.SetInfocard(parameters.Vibe, StringId.None);
         parameters.Position = position;
 
         ClientSolar @object = new ClientSolar();
         @object.MakeCommonObject(archetype);
-        Solar? commonSolar = Liberty.Game.Common.Solar.Cast(@object.Link.CommonObject);
-        commonSolar!.Initialize(parameters);
+        Solar commonSolar = @object.CommonSolar();
+        commonSolar.Initialize(parameters);
         @object.OnCreated();
         ObjectDatabase.Add(@object, false);
         archetype.Release();
@@ -236,7 +238,7 @@ public class HudWaypoint : WindowControl, IHudItem
         Targeted = true;
         Reached = false;
         ClientGameObject? ship = Space.GetPlayer();
-        if (ship != null && (ship.GetPosition() - Solar.Get()!.GetPosition()).Magnitude() <= 100.0f)
+        if (ship != null && (ship.GetPosition() - RequiredSolar.GetPosition()).Magnitude() <= 100.0f)
         {
             Reached = true;
         }
@@ -244,7 +246,7 @@ public class HudWaypoint : WindowControl, IHudItem
 
     public bool IsAt(in Vector position)
     {
-        return Solar.Get() != null && Targeted && IsNear(Solar.Get()!.GetPosition(), position);
+        return Solar.Get() != null && Targeted && IsNear(RequiredSolar.GetPosition(), position);
     }
 
     public override void Update()
@@ -311,10 +313,11 @@ public class HudWaypoint : WindowControl, IHudItem
             ClientGameObject? ship = Space.GetPlayer();
             if (ship != null && Current.Solar.Get() != null && Current.Targeted)
             {
-                ship.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                ship.SetTarget(null, SubObjectIds.None, Player.ClientId);
             }
         }
     }
 
     public static HudWaypoint? Current;
+    public static HudWaypoint Required => Current ?? throw new InvalidOperationException("There is no HUD waypoint.");
 }

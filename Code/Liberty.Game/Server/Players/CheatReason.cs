@@ -2,13 +2,13 @@ namespace Liberty.Game.Server.Players;
 
 public enum CheatReason
 {
-    None = 0,
+    None,
 
-    Assets = 1,
+    Assets,
 
-    NotSold = 2,
+    NotSold,
 
-    Class = 3,
+    Class,
 
-    Overloaded = 4,
+    Overloaded,
 }

@@ -1,7 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>annotations</Nullable>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
     <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />

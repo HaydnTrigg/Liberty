@@ -9,7 +9,7 @@ public sealed class OrientationSplinePath : SplinePath
     public override void SetControlPoints(IReadOnlyList<Vector> points)
     {
         base.SetControlPoints(points);
-        Spline!.EnableOrientations();
+        Spline.EnableOrientations();
     }
 
     public void SetControlPointOrientations(IReadOnlyList<Quaternion> orientations)
@@ -83,7 +83,7 @@ public sealed class OrientationSplinePath : SplinePath
 
             SetControlPoints(points);
             SetControlPointOrientations(orientations);
-            Spline!.SetClosed(closed);
+            Spline.SetClosed(closed);
         }
     }
 }

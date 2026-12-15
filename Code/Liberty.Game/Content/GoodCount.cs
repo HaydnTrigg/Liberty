@@ -1,3 +1,3 @@
 namespace Liberty.Game.Content;
 
-public record struct GoodCount(uint Id, uint Count);
+public record struct GoodCount(GoodId Id, uint Count);

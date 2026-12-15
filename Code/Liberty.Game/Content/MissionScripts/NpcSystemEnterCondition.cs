@@ -15,7 +15,7 @@ public class NpcSystemEnterCondition : TriggerCondition
 
     public List<NpcSystemEntry> Tracked = new();
 
-    public uint System;
+    public SystemId System;
 
     public bool AnySystem;
 
@@ -27,9 +27,9 @@ public class NpcSystemEnterCondition : TriggerCondition
 
     public float Delay;
 
-    public NpcSystemEnterCondition(MissionBase? mission) : base(mission)
+    public NpcSystemEnterCondition(MissionBase mission) : base(mission)
     {
-        System = 0;
+        System = SystemId.None;
         AnySystem = false;
         DelayRunning = false;
         DelayStart = 0.0f;
@@ -48,7 +48,7 @@ public class NpcSystemEnterCondition : TriggerCondition
             GameApi.GetSystemId(ref System, ini.GetValueString(0));
         }
 
-        for (int valueIndex = 1; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < 50; valueIndex++)
+        for (int valueIndex = 1; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex++)
         {
             if (!string.Equals(ini.GetValueString((uint)valueIndex), PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
             {
@@ -63,25 +63,23 @@ public class NpcSystemEnterCondition : TriggerCondition
         Tracked = Npcs.ConvertAll(npc => npc.Clone());
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         bool result = false;
 
-        if (@event == ContentMessage.ShipSystemEnter)
+        if (message is ShipSystemEnterMessage jump)
         {
-            ShipSystemEnterEvent? jump = (ShipSystemEnterEvent?)data;
-
             result = true;
             for (int index = 0; index < Tracked.Count;)
             {
                 NpcSystemEntry entry = Tracked[index];
-                uint ship = Mission.FindShipId(entry.Name);
+                ObjectId ship = Mission.FindShipId(entry.Name);
 
-                if (!NicknameId.IsNull(ship))
+                if (ship.IsValid)
                 {
                     if (ship == jump.Ship)
                     {
-                        if (!NicknameId.IsNull(jump.System) && (jump.System == System || AnySystem))
+                        if (jump.System.IsValid && (jump.System == System || AnySystem))
                         {
                             entry.System = jump.System;
                         }
@@ -107,13 +105,13 @@ public class NpcSystemEnterCondition : TriggerCondition
                 index++;
             }
 
-            if (result && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.OwnerPlayer.Ship != null &&
-                Mission.OwnerPlayer.Ship.GetId() == jump.Ship && !NicknameId.IsNull(jump.Gate))
+            if (result && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.RequiredOwnerPlayer.Ship != null &&
+                Mission.RequiredOwnerPlayer.Ship.GetId() == jump.Ship && jump.Gate.IsValid)
             {
                 ObjectType type = ObjectType.None;
 
                 SpaceObjects.GetType(jump.Gate, ref type);
-                if ((type & (ObjectType.JumpGate | ObjectType.JumpHole)) != 0)
+                if (type is ObjectType.JumpGate or ObjectType.JumpHole)
                 {
                     DelayRunning = true;
                     DelayStart = Mission.ScriptTime;
@@ -123,11 +121,11 @@ public class NpcSystemEnterCondition : TriggerCondition
                 }
             }
         }
-        else if (@event == ContentMessage.NpcCreated)
+        else if (message is NpcCreatedMessage npc)
         {
-            if (Expected.Count > 0 && (Mission.OwnerPlayer.GetSystemId() == System || AnySystem))
+            if (Expected.Count > 0 && (Mission.RequiredOwnerPlayer.GetSystemId() == System || AnySystem))
             {
-                NpcShip? created = (NpcShip?)data;
+                NpcShip created = npc.Ship;
 
                 int found = Expected.FindIndex(entry => created.Nickname == entry.Name);
                 if (found >= 0)
@@ -145,7 +143,7 @@ public class NpcSystemEnterCondition : TriggerCondition
                 }
             }
         }
-        else if (@event == (int)ControllerMessage.Heartbeat && DelayRunning)
+        else if (message is HeartbeatMessage && DelayRunning)
         {
             Elapsed = Mission.ScriptTime - DelayStart;
             if (Elapsed >= Delay)
@@ -156,12 +154,12 @@ public class NpcSystemEnterCondition : TriggerCondition
         return result;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.Write("Cnd_NPCSystemEnter = ");
+        file.Write("Cnd_NPCSystemEnter = ");
         foreach (NpcSystemEntry npc in Tracked)
         {
-            file!.Write(Invariant($"{npc.Name},{npc.System}, "));
+            file.Write(Invariant($"{npc.Name},{npc.System}, "));
         }
     }
 
@@ -173,11 +171,11 @@ public class NpcSystemEnterCondition : TriggerCondition
             {
                 Tracked.Clear();
 
-                for (int valueIndex = 0; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < 50; valueIndex += 2)
+                for (int valueIndex = 0; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex += 2)
                 {
                     NpcSystemEntry entry = new(ini.GetValueString((uint)valueIndex));
 
-                    entry.System = (uint)ini.GetValueInt((uint)(valueIndex + 1));
+                    entry.System = new SystemId((uint)ini.GetValueInt((uint)(valueIndex + 1)));
                     Tracked.Add(entry);
                 }
                 Expected = Tracked.ConvertAll(npc => npc.Clone());

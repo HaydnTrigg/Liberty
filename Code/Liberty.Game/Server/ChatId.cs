@@ -2,21 +2,23 @@ namespace Liberty.Game.Server;
 
 public struct ChatId
 {
+    internal const int ChannelShift = 16;
+
     public ChatId()
     {
-        Id = 0;
+        _number = 0;
         IsChannel = false;
     }
 
-    public ChatId(uint client)
+    public ChatId(ClientId client)
     {
-        Id = (ushort)client;
+        _number = (ushort)client.Value;
         IsChannel = false;
     }
 
     public ChatId(ushort number, bool isChannel)
     {
-        Id = number;
+        _number = number;
         IsChannel = isChannel;
     }
 
@@ -40,14 +42,16 @@ public struct ChatId
         return left.Value() != right.Value();
     }
 
-    public static implicit operator ChatId(uint client) => new ChatId(client);
+    public static implicit operator ChatId(ClientId client) => new ChatId(client);
 
     public readonly uint Value()
     {
-        return Id | ((uint)(IsChannel ? 1 : 0) << 16);
+        return _number | ((uint)(IsChannel ? 1 : 0) << ChannelShift);
     }
 
-    public ushort Id;
+    public readonly ClientId Client => IsChannel ? ClientId.None : new ClientId(_number);
+
+    private readonly ushort _number;
 
     public bool IsChannel;
 

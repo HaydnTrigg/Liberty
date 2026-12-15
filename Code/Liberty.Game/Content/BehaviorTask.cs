@@ -12,9 +12,9 @@ public abstract class BehaviorTask
         Owner = other.Owner;
     }
 
-    public abstract BehaviorTask? CloneTask();
+    public abstract BehaviorTask CloneTask();
 
-    public abstract int Update(DirectiveList directives);
+    public abstract BehaviorTaskStatus Update(DirectiveList directives);
 
     public virtual void SetOwner(NpcShip? owner)
     {
@@ -28,4 +28,6 @@ public abstract class BehaviorTask
     public void Delete() => Destruct();
 
     public NpcShip? Owner;
+
+    public NpcShip RequiredOwner => Owner ?? throw new global::System.InvalidOperationException("The task has no ship.");
 }

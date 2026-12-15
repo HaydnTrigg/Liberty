@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatDisengage : GcsLine
 {
-    public GcsCombatDisengage(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsCombatDisengage(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatLevel1))
         {

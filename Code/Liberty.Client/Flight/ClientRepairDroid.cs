@@ -1,18 +1,16 @@
+using System;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientRepairDroid : ClientEquip
 {
-    public ArchetypeClient.RepairDroid? ClientArchetype()
-    {
-        return Equipment != null ? (ArchetypeClient.RepairDroid?)Equipment.GetArchetype()!.ClientObject : null;
-    }
-
     public EffectInstance ActiveEffect = new();
 
-    public ClientRepairDroid(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientRepairDroid(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
     }
 
@@ -22,21 +20,21 @@ public class ClientRepairDroid : ClientEquip
         base.Destruct();
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipDeactivated:
-                Owner!.Effects.Remove(ActiveEffect);
+            case EquipDeactivatedNotification:
+                Owner.Effects.Remove(ActiveEffect);
                 if (Space.GetPlayer() == Owner && !Owner.IsVanished())
                 {
-                    Messaging.Say(Equipment!.GetHitPoints() > 0.0f ? s_repairDroidDeactivated : s_repairDroidExhausted);
+                    Messaging.Say(RequiredEquipment.GetHitPoints() > 0.0f ? s_repairDroidDeactivated : s_repairDroidExhausted);
                 }
                 break;
 
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 ActiveEffect.Stop();
-                CreateEffectFactory.Basic.Create(ClientArchetype()!.ActiveEffect, Owner, Owner!.GetIndex(), Transform.Identity, ActiveEffect);
+                CreateEffectFactory.Basic.Create(RequiredClientArchetype.ActiveEffect, Owner, Owner.GetIndex(), Transform.Identity, ActiveEffect);
                 if (Space.GetPlayer() == Owner && !Owner.IsVanished())
                 {
                     Messaging.Say(s_repairDroidActivated);
@@ -47,7 +45,7 @@ public class ClientRepairDroid : ClientEquip
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     internal static readonly uint s_repairDroidActivated = NicknameId.Create("repair_droid_activated");
@@ -55,4 +53,6 @@ public class ClientRepairDroid : ClientEquip
     internal static readonly uint s_repairDroidDeactivated = NicknameId.Create("repair_droid_deactivated");
 
     internal static readonly uint s_repairDroidExhausted = NicknameId.Create("repair_droid_exhausted");
+
+    public ArchetypeClient.RepairDroid RequiredClientArchetype => RequiredEquipment.GetArchetype().RequireClientObject<ArchetypeClient.RepairDroid>();
 }

@@ -1,17 +1,11 @@
 using System;
+using Liberty.Platform;
 
 namespace Liberty.Graphics;
 
 public sealed class VertexBufferDescription
 {
     public const int MapChannels = 2;
-
-    private const int RhwBit = 1 << 0;
-    private const int NormalBit = 1 << 1;
-    private const int DiffuseBit = 1 << 2;
-    private const int SpecularBit = 1 << 3;
-    private const int FirstMapBit = 1 << 4;
-    private const int SecondMapBit = 1 << 5;
 
     private const VertexFormat PositionNormal = VertexFormat.Xyz | VertexFormat.Normal;
     private const VertexFormat PositionNormalMap = PositionNormal | VertexFormat.Texture1;
@@ -21,7 +15,9 @@ public sealed class VertexBufferDescription
 
     private readonly VertexItem[] _mapCoordinates = new VertexItem[MapChannels];
 
-    public VertexDescriptionFlags Flags { get; set; }
+    public bool IsArrayOfStructures { get; set; }
+
+    public bool IsIndexed { get; set; }
 
     public VertexItem Positions { get; set; }
 
@@ -41,40 +37,26 @@ public sealed class VertexBufferDescription
 
     private void Copy(Span<byte> destination, VertexFormat format, int start, int count, int first)
     {
-        const VertexDescriptionFlags ArrayOfStructures = VertexDescriptionFlags.ArrayOfStructures;
-        const VertexDescriptionFlags Indexed = VertexDescriptionFlags.Indexed;
-        switch (Flags & (ArrayOfStructures | Indexed), Format == format)
+        bool sameFormat = Format == format;
+        if (!IsArrayOfStructures)
         {
-            case (0, false):
-                if (!CopyConversion(destination, format, start, count, false, first))
-                {
-                    CopyItems(destination, format, start, count, false, first);
-                }
-                break;
-            case (0, true):
-                CopySameFormat(destination, format, start, count, false, first);
-                break;
-            case (ArrayOfStructures, false):
-                CopyItems(destination, format, start, count, false, first);
-                break;
-            case (ArrayOfStructures, true):
+            if (sameFormat)
             {
-                int size = format.Size();
-                Positions.Data.Span.Slice(start * Positions.Stride, count * size).CopyTo(destination[((start - first) * size)..]);
-                break;
+                CopySameFormat(destination, format, start, count, IsIndexed, first);
             }
-            case (Indexed, false):
-                if (!CopyConversion(destination, format, start, count, true, first))
-                {
-                    CopyItems(destination, format, start, count, true, first);
-                }
-                break;
-            case (Indexed, true):
-                CopySameFormat(destination, format, start, count, true, first);
-                break;
-            case (Indexed | ArrayOfStructures, true):
-                CopyItems(destination, format, start, count, true, first);
-                break;
+            else if (!CopyConversion(destination, format, start, count, IsIndexed, first))
+            {
+                CopyItems(destination, format, start, count, IsIndexed, first);
+            }
+        }
+        else if (sameFormat && !IsIndexed)
+        {
+            int size = format.Size();
+            Positions.Data.Span.Slice(start * Positions.Stride, count * size).CopyTo(destination[((start - first) * size)..]);
+        }
+        else if (sameFormat || !IsIndexed)
+        {
+            CopyItems(destination, format, start, count, IsIndexed, first);
         }
     }
 
@@ -101,20 +83,24 @@ public sealed class VertexBufferDescription
 
     private void CopySameFormat(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, int first)
     {
-        int index = TableIndex(format);
-        if (index == 64)
+        if ((format & VertexFormat.XyzRhw) != 0)
+        {
+            return;
+        }
+        int sets = format.TextureSets();
+        if (sets > MapChannels)
         {
             CopyItems(destination, format, start, count, indexed, first);
             return;
         }
-        if ((index & RhwBit) != 0 || ((index & SpecularBit) != 0 && (index & DiffuseBit) == 0) || ((index & SecondMapBit) != 0 && (index & FirstMapBit) == 0))
+        bool normal = (format & VertexFormat.Normal) != 0;
+        bool color = (format & VertexFormat.Diffuse) != 0;
+        bool specular = (format & VertexFormat.Specular) != 0;
+        if (specular && !color)
         {
             return;
         }
-        int sets = (index & SecondMapBit) != 0 ? 2 : (index & FirstMapBit) != 0 ? 1 : 0;
-        bool normal = (index & NormalBit) != 0;
-        bool color = (index & DiffuseBit) != 0;
-        bool fixedLayout = normal && (index & SpecularBit) == 0 && (indexed
+        bool fixedLayout = normal && !specular && (indexed
             ? (!color || sets == 1)
             : (!color && sets == 1));
         if (fixedLayout)
@@ -125,24 +111,6 @@ public sealed class VertexBufferDescription
         {
             CopyItems(destination, format, start, count, indexed, first);
         }
-    }
-
-    private static int TableIndex(VertexFormat format)
-    {
-        if (format.TextureSets() > 2 && (format & VertexFormat.XyzRhw) == 0)
-        {
-            return 64;
-        }
-        uint bits = (uint)format;
-        int index = (int)((bits >> 8) & 0x03) << 4;
-        if (index == SecondMapBit)
-        {
-            index = SecondMapBit | FirstMapBit;
-        }
-        index |= (int)((bits >> 6) & 0x03) << 2;
-        index |= (int)((bits >> 4) & 0x01) << 1;
-        index |= (int)((bits >> 2) & 0x01);
-        return index;
     }
 
     private void CopyFixed(Span<byte> destination, VertexFormat format, int start, int count, bool indexed, bool color, int sets, int first)

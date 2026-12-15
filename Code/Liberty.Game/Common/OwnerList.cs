@@ -17,7 +17,7 @@ public class OwnerList<T> : MetaList<T>
         MetaNode<T>? node = null;
         while (this.Traverse(ref node, true))
         {
-            node!.Data = default;
+            node.Data = default;
         }
         base.Free();
     }

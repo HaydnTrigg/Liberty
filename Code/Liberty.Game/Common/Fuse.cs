@@ -6,7 +6,7 @@ public class Fuse
 {
     public class Burning
     {
-        public uint Id;
+        public ObjectId Id;
         public ushort SubObject;
         public float Start;
         public float Low;
@@ -60,7 +60,7 @@ public class Fuse
         Randomize = other.Randomize;
         foreach ((float time, FuseAction action) in other.Actions)
         {
-            Actions.Add((time, action.Clone()!));
+            Actions.Add((time, action.Clone()));
         }
     }
 
@@ -149,7 +149,7 @@ public class Fuse
         return false;
     }
 
-    public bool IgniteAt(uint id, ushort subObject, float start)
+    public bool IgniteAt(ObjectId id, ushort subObject, float start)
     {
         foreach (Burning burning in Burnings)
         {

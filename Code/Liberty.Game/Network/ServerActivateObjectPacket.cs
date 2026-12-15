@@ -2,33 +2,33 @@ namespace Liberty.Game.Network;
 
 public class ServerActivateObjectPacket : Packet
 {
-    public uint Id = 0;
+    public ObjectId Id = ObjectId.None;
     public bool Active = false;
-    public uint Index = 0;
+    public uint DockPointOrShip = 0;
 
     public ServerActivateObjectPacket()
     {
-        SetType(ServerPacketType.ActivateObject);
+        SetType(PacketType.ActivateObject);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Id) ||
+            !WriteId(Id) ||
             !WriteBool(Active) ||
-            !WriteUInt32(Index))
+            !WriteUInt32(DockPointOrShip))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Id) ||
+        if (!ReadId(ref Id) ||
             !ReadBool(ref Active) ||
-            !ReadUInt32(ref Index))
+            !ReadUInt32(ref DockPointOrShip))
         {
             return Cursor.Error;
         }

@@ -2,9 +2,9 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class VignetteParameters
 {
-    public uint OfferGroup;
+    public ReputationGroupId OfferGroup;
 
-    public uint EnemyGroup;
+    public ReputationGroupId EnemyGroup;
 
     public int Reward;
 
@@ -12,7 +12,7 @@ public class VignetteParameters
 
     public float ReputationHit;
 
-    public uint OfferBase;
+    public BaseId OfferBase;
 
     public float Difficulty;
 
@@ -20,9 +20,9 @@ public class VignetteParameters
 
     public Vector Position;
 
-    public uint Player;
+    public ClientId Player;
 
-    public uint System;
+    public SystemId System;
 
     public VignetteParameters Clone()
     {
@@ -48,16 +48,16 @@ public class VignetteParameters
 
     public VignetteParameters()
     {
-        OfferGroup = unchecked((uint)-1);
-        EnemyGroup = unchecked((uint)-1);
+        OfferGroup = ReputationGroupId.None;
+        EnemyGroup = ReputationGroupId.None;
         Reward = 0;
         ReputationReward = 0.0f;
         ReputationHit = 0.0f;
-        OfferBase = 0;
+        OfferBase = BaseId.None;
         Difficulty = 0.0f;
         Zone = 0;
         Position = new Vector(0.0f, 0.0f, 0.0f);
-        Player = 0;
-        System = 0;
+        Player = ClientId.None;
+        System = SystemId.None;
     }
 }

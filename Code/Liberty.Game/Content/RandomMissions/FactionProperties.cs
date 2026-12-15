@@ -10,13 +10,13 @@ public class FactionProperties : ICommReferrable
 {
     public List<uint> NpcShips = new();
 
-    public int JumpPreference;
+    public ConnectionType JumpPreference;
 
     public ScanParameters Scan = new();
 
-    public List<uint> Goods = new();
+    public List<GoodId> Goods = new();
 
-    public int Legality;
+    public FactionLegality Legality;
 
     public bool Singular;
 
@@ -32,8 +32,8 @@ public class FactionProperties : ICommReferrable
 
     public FactionProperties()
     {
-        JumpPreference = 0;
-        Legality = 0;
+        JumpPreference = ConnectionType.Any;
+        Legality = FactionLegality.Unknown;
         Singular = true;
         McCostume = 0;
     }
@@ -46,12 +46,12 @@ public class FactionProperties : ICommReferrable
         }
     }
 
-    public void PickCostume(int gender, ref Costume costume)
+    public void PickCostume(Gender gender, ref Costume costume)
     {
         List<uint> matches = new();
         for (uint costumeIndex = 0; costumeIndex < (uint)Costumes.Count; costumeIndex++)
         {
-            int costumeGender = 0;
+            Gender costumeGender = Gender.None;
             Gameflow.GetCostumeSkeletonGender(Costumes[(int)costumeIndex], ref costumeGender);
             if (gender == costumeGender)
             {
@@ -84,7 +84,7 @@ public class FactionProperties : ICommReferrable
         }
     }
 
-    public void PickGender(ref int gender)
+    public void PickGender(ref Gender gender)
     {
         uint males = 0;
         foreach (uint voice in Voices)
@@ -101,7 +101,7 @@ public class FactionProperties : ICommReferrable
             return;
         }
 
-        gender = (uint)GameRandom.Index(Voices.Count) < males ? 1 : 2;
+        gender = (uint)GameRandom.Index(Voices.Count) < males ? Gender.Male : Gender.Female;
     }
 
     public static void Load(IniFileReader ini)
@@ -115,7 +115,7 @@ public class FactionProperties : ICommReferrable
 
             FactionProperties properties = new();
             FactionNames names = new();
-            uint group = unchecked((uint)-1);
+            ReputationGroupId group = ReputationGroupId.None;
 
             while (ini.ReadValue())
             {
@@ -145,7 +145,7 @@ public class FactionProperties : ICommReferrable
                 else if (ini.IsValue("scan_for_cargo"))
                 {
                     ScanCargo cargo = new();
-                    uint good = 0;
+                    GoodId good = GoodId.None;
                     GameApi.GetGoodId(ref good, ini.GetValueString(0));
                     SpaceObjects.GetArchetypeId(good, ref cargo.Archetype);
 
@@ -184,22 +184,22 @@ public class FactionProperties : ICommReferrable
                     string preference = ini.GetValueString(0) ?? "";
                     if (preference == "jumpgate")
                     {
-                        properties.JumpPreference = 1;
+                        properties.JumpPreference = ConnectionType.JumpGate;
                     }
                     else
                     {
-                        properties.JumpPreference = preference == "jumphole" ? 2 : 0;
+                        properties.JumpPreference = preference == "jumphole" ? ConnectionType.JumpHole : ConnectionType.Any;
                     }
                 }
                 else if (ini.IsValue("Legality"))
                 {
                     if (string.Equals(ini.GetValueString(0), "lawful", StringComparison.OrdinalIgnoreCase))
                     {
-                        properties.Legality = 1;
+                        properties.Legality = FactionLegality.Lawful;
                     }
                     else if (string.Equals(ini.GetValueString(0), "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
-                        properties.Legality = 2;
+                        properties.Legality = FactionLegality.Unlawful;
                     }
                 }
                 else if (ini.IsValue("nickname_plurality"))
@@ -215,16 +215,16 @@ public class FactionProperties : ICommReferrable
                 }
             }
 
-            if (properties.Legality == 1 || properties.Legality == 2)
+            if (properties.Legality == FactionLegality.Lawful || properties.Legality == FactionLegality.Unlawful)
             {
-                uint text = properties.Legality == 1 ? TextLawful : TextUnlawful;
+                StringId text = properties.Legality == FactionLegality.Lawful ? TextLawful : TextUnlawful;
                 names.Texts[7] = text;
                 names.Texts[3] = text;
                 names.Texts[2] = TextLegality;
                 names.Texts[4] = text;
             }
 
-            if (group != unchecked((uint)-1))
+            if (group != ReputationGroupId.None)
             {
                 ContentModule.Current._factionNames.TryAdd(group, names);
                 ContentModule.Current._factionProperties.TryAdd(group, properties);
@@ -245,7 +245,7 @@ public class FactionProperties : ICommReferrable
             }
 
             FactionProperties? properties = null;
-            uint group = unchecked((uint)-1);
+            ReputationGroupId group = ReputationGroupId.None;
             while (ini.ReadValue())
             {
                 if (ini.IsValue("faction"))
@@ -255,7 +255,7 @@ public class FactionProperties : ICommReferrable
                 }
                 else if (ini.IsValue("MarketGood") && properties != null)
                 {
-                    uint good = 0;
+                    GoodId good = GoodId.None;
                     GameApi.GetGoodId(ref good, ini.GetValueString(0));
                     properties.Goods.Add(good);
                 }
@@ -263,24 +263,27 @@ public class FactionProperties : ICommReferrable
         }
     }
 
-    public static FactionProperties? Find(uint group)
+    public static FactionProperties? Find(ReputationGroupId group)
     {
         return ContentModule.Current._factionProperties.GetValueOrDefault(group);
     }
+
+    public static FactionProperties Require(ReputationGroupId group) =>
+        Find(group) ?? throw new InvalidOperationException($"The faction {group} has no properties.");
 
     public static void Clear()
     {
         ContentModule.Current._factionProperties.Clear();
     }
 
-    public static VectorSet<uint> GetGroups()
+    public static VectorSet<ReputationGroupId> GetGroups()
     {
         return ContentModule.Current._factionGroups;
     }
 
-    internal const uint TextLawful = 16500;
+    internal const StringId TextLawful = (StringId)16500;
 
-    internal const uint TextUnlawful = 16501;
+    internal const StringId TextUnlawful = (StringId)16501;
 
-    internal const uint TextLegality = 16502;
+    internal const StringId TextLegality = (StringId)16502;
 }

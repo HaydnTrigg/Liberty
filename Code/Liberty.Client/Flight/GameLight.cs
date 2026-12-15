@@ -1,11 +1,15 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Platform;
 using static System.FormattableString;
 
 namespace Liberty.Client.Flight;
 
 public class GameLight : EngineLight
 {
-    public GameLight() : base(Invalid)
+    internal const int MaxNearbyLights = 16;
+
+    public GameLight() : base(LightType.Invalid)
     {
         ReferenceCount = 1;
         Instance = -1;
@@ -129,7 +133,7 @@ public class GameLight : EngineLight
     public static GameLight? Create(in Vector position, global::Liberty.Client.Common.Rgb color, float range)
     {
         GameLight? light = new GameLight();
-        light.SetType(EngineLight.Point, true);
+        light.SetType(LightType.Point, true);
         light.SetPosition(position);
         light.SetColor(color);
         light.SetFalloff(range);
@@ -193,7 +197,7 @@ public class GameLight : EngineLight
         GameLight? light = null;
         while (GameLight.Lights.Traverse(ref light))
         {
-            if (light!.Enabled)
+            if (light.Enabled)
             {
                 LightTree.Entry entry = new LightTree.Entry();
                 entry.Next = null;
@@ -213,8 +217,8 @@ public class GameLight : EngineLight
 
     public static int FindNear(global::System.Span<EngineLight?> lights, int maxCount, in Vector position, float radius, bool includeEffectLights)
     {
-        LightTree.Entry?[] entries = new LightTree.Entry?[256];
-        LightTree.Node?[] found = new LightTree.Node?[257];
+        LightTree.Entry?[] entries = new LightTree.Entry?[LightTree.Capacity];
+        LightTree.Node[] found = new LightTree.Node[LightTree.Capacity + 1];
         int count = 0;
 
         LightTree.Entry area = new LightTree.Entry();
@@ -225,7 +229,7 @@ public class GameLight : EngineLight
         int nodeCount = s_tree.Collect(found, s_tree.Root, area);
         for (int nodeIndex = 0; nodeIndex < nodeCount; nodeIndex++)
         {
-            for (LightTree.Entry? entry = found[nodeIndex]!.Entries; entry != null; entry = entry.Next)
+            for (LightTree.Entry? entry = found[nodeIndex].Entries; entry != null; entry = entry.Next)
             {
                 if (FindEntry(entries, count, entry.Light) != -1)
                 {
@@ -238,7 +242,7 @@ public class GameLight : EngineLight
                 while (low < high)
                 {
                     int middle = (low + high) / 2;
-                    if (entryRadius < entries[middle]!.Radius)
+                    if (entryRadius < Require(entries[middle]).Radius)
                     {
                         low = middle + 1;
                     }
@@ -247,7 +251,7 @@ public class GameLight : EngineLight
                         high = middle;
                     }
                 }
-                if (count < 256)
+                if (count < LightTree.Capacity)
                 {
                     count++;
                 }
@@ -264,24 +268,25 @@ public class GameLight : EngineLight
         int overlapCount = 0;
         for (int entryIndex = 0; entryIndex < count && overlapCount < maxCount; entryIndex++)
         {
-            if (!includeEffectLights && entries[entryIndex]!.Light!.EffectOwned)
+            LightTree.Entry nearby = Require(entries[entryIndex]);
+            if (!includeEffectLights && Require(nearby.Light).EffectOwned)
             {
                 continue;
             }
-            float offsetX = position.X - entries[entryIndex]!.X;
-            float offsetZ = position.Z - entries[entryIndex]!.Z;
-            float reach = entries[entryIndex]!.Radius + radius;
+            float offsetX = position.X - nearby.X;
+            float offsetZ = position.Z - nearby.Z;
+            float reach = nearby.Radius + radius;
             if (offsetX * offsetX + offsetZ * offsetZ < reach * reach)
             {
-                lights[overlapCount++] = entries[entryIndex]!.Light;
+                lights[overlapCount++] = nearby.Light;
             }
         }
 
         int result = 0;
         for (int lightIndex = 0; lightIndex < overlapCount; lightIndex++)
         {
-            EngineLight? light = lights[lightIndex];
-            if (light!.Reaches(position, radius))
+            EngineLight light = Require(lights[lightIndex]);
+            if (light.Reaches(position, radius))
             {
                 lights[result++] = light;
             }
@@ -295,7 +300,7 @@ public class GameLight : EngineLight
     {
         for (int index = 0; index < count; index++)
         {
-            if (list[index]!.Light == light)
+            if (Require(list[index]).Light == light)
             {
                 return index;
             }

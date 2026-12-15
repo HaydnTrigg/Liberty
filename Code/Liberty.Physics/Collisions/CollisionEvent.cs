@@ -6,5 +6,5 @@ internal class CollisionEvent
 {
 	public float TimeSinceLastCollision;
 
-	public ContactSituation ContactSituation;
+	public required ContactSituation ContactSituation;
 }

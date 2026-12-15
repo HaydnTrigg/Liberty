@@ -8,7 +8,13 @@ public class ThornEntity
 
     public ThornEntityType EntityType;
 
-    public ThornEntityFlags Flags;
+    public bool IsReference;
+
+    public bool LitAmbient;
+
+    public bool LitDynamic;
+
+    public bool Is3DSound;
 
     public Vector Position;
 
@@ -22,18 +28,24 @@ public class ThornEntity
 
     public sbyte SortGroup;
 
-    public byte UserFlag;
+    public bool IsStarSphere;
+
+    public bool IsBackdrop;
 
     public void CopyFrom(ThornEntity other)
     {
         EntityType = other.EntityType;
-        Flags = other.Flags;
+        IsReference = other.IsReference;
+        LitAmbient = other.LitAmbient;
+        LitDynamic = other.LitDynamic;
+        Is3DSound = other.Is3DSound;
         Position = other.Position;
         Orientation = other.Orientation;
         Label = other.Label;
         TemplateName = other.TemplateName;
         LightGroup = other.LightGroup;
         SortGroup = other.SortGroup;
-        UserFlag = other.UserFlag;
+        IsStarSphere = other.IsStarSphere;
+        IsBackdrop = other.IsBackdrop;
     }
 }

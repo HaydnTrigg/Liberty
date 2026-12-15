@@ -4,8 +4,8 @@ public class PreferenceOption
 {
     public PreferenceOption()
     {
-        Ids = -1;
-        ToolTipIds = -1;
+        Ids = StringId.Invalid;
+        ToolTipIds = StringId.Invalid;
         DefaultPercent = -1;
         DetailFrom = -1;
         DetailTo = -1;
@@ -14,8 +14,8 @@ public class PreferenceOption
         NameOnly = false;
     }
 
-    public int Ids;
-    public int ToolTipIds;
+    public StringId Ids;
+    public StringId ToolTipIds;
     public int DefaultPercent;
     public int DetailFrom;
     public int DetailTo;
@@ -45,10 +45,10 @@ public class PreferenceOption
     public void Read(IniFileReader ini, bool apply)
     {
         int count = (int)ini.GetParameterCount();
-        Ids = ini.GetValueInt(0);
+        Ids = (StringId)ini.GetValueInt(0);
         if (count > 1)
         {
-            ToolTipIds = ini.GetValueInt(1);
+            ToolTipIds = (StringId)ini.GetValueInt(1);
             DefaultPercent = ini.GetValueInt(2);
             IsSlider = ini.GetValueBool(3);
             GrayInGame = ini.GetValueBool(4);

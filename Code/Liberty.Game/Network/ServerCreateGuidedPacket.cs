@@ -2,29 +2,29 @@ namespace Liberty.Game.Network;
 
 public class ServerCreateGuidedPacket : Packet
 {
-    public uint ArchetypeId = 0;
-    public uint OwnerId = 0;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
+    public ObjectId OwnerId = ObjectId.None;
     public ushort LauncherId = 0;
-    public uint TargetId = 0;
+    public ObjectId TargetId = ObjectId.None;
     public ushort TargetSubObject = 0;
-    public uint Id = 0;
+    public ObjectId Id = ObjectId.None;
     public PacketVector Position;
     public PacketQuaternion Orientation = new();
 
     public ServerCreateGuidedPacket()
     {
-        SetType(ServerPacketType.CreateGuided);
+        SetType(PacketType.CreateGuided);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteUInt16(Archetype.LargeIdToSmallId(ArchetypeId)) ||
-            !WriteUInt32(OwnerId) ||
+            !WriteId(OwnerId) ||
             !WriteUInt16(LauncherId) ||
-            !WriteUInt32(TargetId) ||
+            !WriteId(TargetId) ||
             !WriteUInt16(TargetSubObject) ||
-            !WriteUInt32(Id) ||
+            !WriteId(Id) ||
             !WriteVector(Position) ||
             !WriteSByte(PackUnit(Orientation.X)) ||
             !WriteSByte(PackUnit(Orientation.Y)) ||
@@ -36,7 +36,7 @@ public class ServerCreateGuidedPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort smallArchetypeId = 0;
@@ -50,11 +50,11 @@ public class ServerCreateGuidedPacket : Packet
         sbyte packedY = 0;
         sbyte packedZ = 0;
         sbyte packedW = 0;
-        if (!ReadUInt32(ref OwnerId) ||
+        if (!ReadId(ref OwnerId) ||
             !ReadUInt16(ref LauncherId) ||
-            !ReadUInt32(ref TargetId) ||
+            !ReadId(ref TargetId) ||
             !ReadUInt16(ref TargetSubObject) ||
-            !ReadUInt32(ref Id) ||
+            !ReadId(ref Id) ||
             !ReadVector(ref Position) ||
             !ReadSByte(ref packedX) ||
             !ReadSByte(ref packedY) ||

@@ -26,7 +26,7 @@ public interface IRenderComponent
 
     bool GetCentroid(object archetype, out Vector centroid);
 
-    void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material);
+    void RenderInstance(IRenderCamera camera, nint instance, RenderOptions options, Transform? modifier, IMaterial? material);
 
     bool SetInstanceArchetype(nint instance, object archetype);
 }

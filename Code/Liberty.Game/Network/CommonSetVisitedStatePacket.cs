@@ -8,10 +8,10 @@ public class CommonSetVisitedStatePacket : Packet
 
     public CommonSetVisitedStatePacket()
     {
-        SetType(CommonPacketType.SetVisitedState);
+        SetType(PacketType.SetVisitedState);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)Visits.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -23,7 +23,7 @@ public class CommonSetVisitedStatePacket : Packet
         foreach (VisitEntry visit in Visits)
         {
             if (!WriteUInt32(visit.Id) ||
-                !WriteByte((byte)visit.Flags))
+                !WriteByte((byte)visit.Visit))
             {
                 return PacketResult.WriteFailed;
             }
@@ -31,7 +31,7 @@ public class CommonSetVisitedStatePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -53,13 +53,13 @@ public class CommonSetVisitedStatePacket : Packet
         for (int visitIndex = 0; visitIndex < count; visitIndex++)
         {
             VisitEntry visit = default;
-            byte flags = 0;
+            byte state = 0;
             if (!ReadUInt32(ref visit.Id) ||
-                !ReadByte(ref flags))
+                !ReadByte(ref state))
             {
                 return Cursor.Error;
             }
-            visit.Flags = (VisitFlags)flags;
+            visit.Visit = (VisitState)state;
             Visits.Add(visit);
         }
         return EndRead(ref read);

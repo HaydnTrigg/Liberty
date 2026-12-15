@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-public interface IIKControl
+public interface IIKControl : IThornComponent
 {
     bool StartIK(ThornIKEvent ikEvent, Vector position, Matrix3 orientation);
 

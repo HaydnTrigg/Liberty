@@ -33,19 +33,19 @@ public class ServerSettings
 
     public global::System.Collections.Generic.List<int> LogKinds = new();
 
-    public int LogLevel;
+    public global::Liberty.Platform.LogSeverity LogLevel;
 
     public ServerStartupInfo Startup = new();
 
     public ServerSettings()
     {
-        LogLevel = (int)global::Liberty.Platform.LogSeverity.Trace1;
+        LogLevel = global::Liberty.Platform.LogSeverity.Trace1;
 
         Startup.Zero();
 
         Startup.AllowPvp = false;
         Startup.AllowNewPlayers = true;
-        Startup.Port = 14041;
+        Startup.Port = global::Liberty.Network.HostSession.DefaultServerPort;
 
         IniName = "Liberty.ini";
         IniPath = "Liberty.ini";
@@ -53,7 +53,7 @@ public class ServerSettings
         LogKinds.Add(ServerLog.GeneralLogKind);
     }
 
-    public void SetIniPaths(string? modulePath)
+    public void SetIniPaths(string modulePath)
     {
         string folder = global::System.IO.Path.GetDirectoryName(modulePath) ?? "";
         IniPath = global::System.IO.Path.Join(folder, IniName);
@@ -62,9 +62,9 @@ public class ServerSettings
         Startup.IniPath = IniPath;
     }
 
-    public void SetBandwidthLog(string? fileName)
+    public void SetBandwidthLog(string fileName)
     {
-        BandwidthLog = fileName!;
+        BandwidthLog = fileName;
     }
 
     public void AddLogKind(int kind)
@@ -72,9 +72,9 @@ public class ServerSettings
         LogKinds.Add(kind);
     }
 
-    public bool SetLogLevel(int level)
+    public bool SetLogLevel(global::Liberty.Platform.LogSeverity level)
     {
-        if (level <= 0 || level >= 8)
+        if (level <= global::Liberty.Platform.LogSeverity.Fatal || level >= global::Liberty.Platform.LogSeverity.Trace5)
         {
             return false;
         }

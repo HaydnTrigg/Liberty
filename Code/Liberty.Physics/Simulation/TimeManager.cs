@@ -7,8 +7,8 @@ internal class TimeManager
 	public const float MaxDeltaPsiTime = 1.0f / 10.0f;
 	public const float MinDeltaPsiTime = 1.0f / 200.0f;
 
-	public EventManager TimeEventManager;
-	public MinList EventsByTime;
+	public readonly EventManager TimeEventManager;
+	public readonly MinList EventsByTime;
 	public PsiTimeEvent PsiEvent;
 	public PhysicsTime BaseTime;
 
@@ -29,8 +29,6 @@ internal class TimeManager
 		{
 			GetNextEvent();
 		}
-		this.TimeEventManager = null;
-		this.EventsByTime = null;
 	}
 
 	public void InsertEvent(TimeEvent @event, PhysicsTime time)
@@ -44,7 +42,7 @@ internal class TimeManager
 		this.EventsByTime.RemoveElement((uint)@event.MinListIndex);
 	}
 
-	private TimeEvent GetNextEvent()
+	private TimeEvent? GetNextEvent()
 	{
 		if (EventsByTime.HasElements())
 		{

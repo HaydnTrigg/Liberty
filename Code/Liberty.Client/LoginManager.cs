@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -10,6 +11,7 @@ using Liberty.Client.Network;
 using Liberty.Client.Screens;
 using Liberty.Files.Ini;
 using Liberty.Files.Text;
+using Liberty.Game.Server;
 
 namespace Liberty.Client;
 
@@ -40,7 +42,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
     public string AccountName = "SinglePlayer";
     public bool NewPlayer = false;
     public bool LoginAnswered = false;
-    public byte LoginResponse = LoginResponseCode.None;
+    public LoginResponseCode LoginResponse = LoginResponseCode.None;
     public OwnerList<CharacterSet.CharacterInfo> Characters = new();
     public uint FailedSaves = 0;
     public bool CharactersAnswered = false;
@@ -88,15 +90,17 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
 
     public bool HasLogin(ServerInfo? server)
     {
-        return Logins.Has(server!.Id);
+        ArgumentNullException.ThrowIfNull(server);
+        return Logins.Has(server.Id);
     }
 
     public int GetLoginTime(ServerInfo? server)
     {
-        return Logins.GetTime(server!.Id);
+        ArgumentNullException.ThrowIfNull(server);
+        return Logins.GetTime(server.Id);
     }
 
-    public int JoinServer(bool logoutFirst)
+    public WaitResult JoinServer(bool logoutFirst)
     {
         if (logoutFirst && ClientIdReceived)
         {
@@ -130,11 +134,11 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             passwordText = ServerPassword;
         }
-        ClientMain.Server!.Connect(address, passwordText);
+        ClientMain.Server.Connect(address, passwordText);
         return WaitForAnswer(ref ClientIdReceived, AnswerNoticeTime, AnswerTimeout);
     }
 
-    public void OnConnected(uint client)
+    public void OnConnected(ClientId client)
     {
         Player.ClientId = client;
         ClientIdReceived = true;
@@ -146,7 +150,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             return false;
         }
-        Server.CopyFrom(server!);
+        Server.CopyFrom(server);
         return true;
     }
 
@@ -158,7 +162,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         }
 
         Server.Address = "localpass";
-        Server.IpAddress = 0xFFFFFFFF;
+        Server.IpAddress = NoIPv4Address;
         Server.Valid = true;
         Server.Ping = 0;
         Server.Players = 0;
@@ -171,9 +175,9 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
 
     public void Logout()
     {
-        if (Player.ClientId != 0)
+        if (Player.ClientId != ClientId.None)
         {
-            ClientMain.Server!.Disconnect(Player.ClientId);
+            ClientMain.Server.Disconnect(Player.ClientId);
             ClientMain.ServerConnectionLost = false;
             ClientMain.ServerConnected = false;
             ClientIdReceived = false;
@@ -185,7 +189,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         }
     }
 
-    public int Login()
+    public WaitResult Login()
     {
         if (!ClientIdReceived)
         {
@@ -196,9 +200,9 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         LoginAnswered = false;
         request.NewAccount = NewPlayer;
         request.Account = FixedField.Text(AccountName, LoginRequest.MaxAccountLength);
-        ClientMain.Server!.Login(request, Player.ClientId);
+        ClientMain.Server.Login(request, Player.ClientId);
 
-        int result = WaitForAnswer(ref LoginAnswered, AnswerNoticeTime, AnswerTimeout);
+        WaitResult result = WaitForAnswer(ref LoginAnswered, AnswerNoticeTime, AnswerTimeout);
         if (result != WaitResult.Received)
         {
             return result;
@@ -212,7 +216,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             SaveLogin();
         }
-        else if (ClientMain.Server != null)
+        else if (ClientMain.HasServer)
         {
             if (ClientMain.ZeroDifficultyScale)
             {
@@ -232,9 +236,9 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         LoginAnswered = true;
     }
 
-    public int RequestCharacters()
+    public WaitResult RequestCharacters()
     {
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return WaitResult.None;
         }
@@ -245,9 +249,9 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         return WaitForAnswer(ref CharactersAnswered, AnswerNoticeTime, AnswerTimeout);
     }
 
-    public int CreateNewCharacter(NewCharacterRequest request)
+    public WaitResult CreateNewCharacter(NewCharacterRequest request)
     {
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return WaitResult.None;
         }
@@ -256,21 +260,21 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         Characters.Free();
         ClientMain.Server.CreateNewCharacter(request, Player.ClientId);
 
-        int result = WaitForAnswer(ref CharactersAnswered, AnswerNoticeTime, AnswerTimeout);
+        WaitResult result = WaitForAnswer(ref CharactersAnswered, AnswerNoticeTime, AnswerTimeout);
         if (CharactersAnswered && Characters.GetHead() == null)
         {
             result = RequestCharacters();
             if (result == WaitResult.Received)
             {
-                result = CreateNameTaken;
+                result = WaitResult.NameTaken;
             }
         }
         return result;
     }
 
-    public int DestroyCharacter(in CharacterId id)
+    public WaitResult DestroyCharacter(in CharacterId id)
     {
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return WaitResult.None;
         }
@@ -289,11 +293,16 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         while (characterList.Characters.Traverse(ref node))
         {
             CharacterSet.CharacterInfo character = new CharacterSet.CharacterInfo();
-            character.CopyFrom(node!.Data!);
+            character.CopyFrom(node.RequiredData);
             Characters.Append(character);
         }
 
         FailedSaves = characterList.FailedSaves;
+    }
+
+    public CharacterSet.CharacterInfo RequireCharacter(int index)
+    {
+        return GetCharacter(index) ?? throw new InvalidOperationException("The list has no character at the index.");
     }
 
     public CharacterSet.CharacterInfo? GetCharacter(int index)
@@ -303,7 +312,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             if (characterIndex == index)
             {
-                return node!.Data;
+                return node.Data;
             }
         }
         return null;
@@ -314,7 +323,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         MetaNode<CharacterSet.CharacterInfo>? node = null;
         while (Characters.Traverse(ref node))
         {
-            if (node!.Data!.Id == id)
+            if (node.RequiredData.Id == id)
             {
                 return node.Data;
             }
@@ -322,12 +331,17 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         return null;
     }
 
+    public CharacterSet.CharacterInfo RequireCharacter(in CharacterId id)
+    {
+        return FindCharacter(id) ?? throw new InvalidOperationException("The list has no character with the id.");
+    }
+
     public CharacterSet.CharacterInfo? FindCharacter(string? name)
     {
         MetaNode<CharacterSet.CharacterInfo>? node = null;
         while (Characters.Traverse(ref node))
         {
-            if (node!.Data!.Name == name)
+            if (node.RequiredData.Name == name)
             {
                 return node.Data;
             }
@@ -340,7 +354,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         MetaNode<CharacterSet.CharacterInfo>? node = null;
         while (Characters.Traverse(ref node))
         {
-            if (node!.Data!.IsRestart)
+            if (node.RequiredData.IsRestart)
             {
                 return node.Data;
             }
@@ -353,7 +367,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         MetaNode<CharacterSet.CharacterInfo>? node = null;
         while (Characters.Traverse(ref node))
         {
-            if (node!.Data!.IsAutoSave)
+            if (node.RequiredData.IsAutoSave)
             {
                 return node.Data;
             }
@@ -364,7 +378,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
     public void LoadNewCharacters()
     {
         NewCharacterFactions.Clear();
-        NewCharacterOptions.TheDatabase!.EnumerateFactions(AddFaction, NewCharacterFactions);
+        NewCharacterFactions.AddRange(NewCharacterOptions.TheDatabase.Factions);
     }
 
     public List<NewCharacterOptions.Faction> GetNewCharacters()
@@ -378,7 +392,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         MetaNode<CharacterSet.CharacterInfo>? node = null;
         while (Characters.Traverse(ref node))
         {
-            CharacterSet.CharacterInfo character = node!.Data!;
+            CharacterSet.CharacterInfo character = node.RequiredData;
             string name = character.Name;
             if (!GameMode.IsSinglePlayer())
             {
@@ -426,7 +440,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
 
         CharacterAnswered = false;
         CharacterAccepted = false;
-        ClientMain.Server!.CharacterSelect(character.Id, Player.ClientId);
+        ClientMain.Server.CharacterSelect(character.Id, Player.ClientId);
         WaitForAnswer(ref CharacterAnswered, AnswerNoticeTime, AnswerTimeout);
         if (!CharacterAccepted)
         {
@@ -440,18 +454,18 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         Player.SetEquipment(character.Equipment);
         Player.SetCash((int)character.Money, true);
         Player.SetCommCostume(character.CommCostume);
-        if (!NicknameId.IsNull(character.Base))
+        if (character.Base.IsValid)
         {
-            Player.SetSystem(0);
+            Player.SetSystem(SystemId.None);
             Player.SetBase(character.Base);
         }
         else
         {
-            Player.SetBase(0);
+            Player.SetBase(BaseId.None);
             Player.SetSystem(character.System);
         }
         Player.SetLocation(character.Room);
-        Player.Name = character.Name.Length < 24 ? character.Name : character.Name[..23];
+        Player.Name = character.Name.Length < NewCharacterRequest.MaxNameLength + 1 ? character.Name : character.Name[..NewCharacterRequest.MaxNameLength];
         return true;
     }
 
@@ -470,9 +484,9 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         }
     }
 
-    public void SetCharacterName(string? name)
+    public void SetCharacterName(string name)
     {
-        CharacterName = name is { Length: > 23 } ? name[..23] : name!;
+        CharacterName = name is { Length: > NewCharacterRequest.MaxNameLength } ? name[..NewCharacterRequest.MaxNameLength] : name;
     }
 
     public void ResetServerLists()
@@ -536,18 +550,18 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         ListsChanged = true;
     }
 
-    private void DropQueuedEnumeration(ServerInfo? server)
+    private void DropQueuedEnumeration(ServerInfo server)
     {
-        int index = EnumerationQueue.FindIndex(queued => SameServer(queued, server!));
+        int index = EnumerationQueue.FindIndex(queued => SameServer(queued, server));
         if (index != -1)
         {
             EnumerationQueue.RemoveAt(index);
         }
     }
 
-    private void EndEnumeration(ServerInfo? server)
+    private void EndEnumeration(ServerInfo server)
     {
-        int index = Enumerations.FindIndex(enumeration => enumeration.Enumerating && SameServer(enumeration, server!));
+        int index = Enumerations.FindIndex(enumeration => enumeration.Enumerating && SameServer(enumeration, server));
         if (index != -1)
         {
             Enumerations.RemoveAt(index);
@@ -687,7 +701,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         return false;
     }
 
-    public void GetServerList(List<ServerInfo?> list, global::System.Func<ServerInfo?, ServerInfo?, bool> compare, ServerFilterBase filter)
+    public void GetServerList(List<ServerInfo> list, global::System.Func<ServerInfo, ServerInfo, bool> compare, ServerFilterBase filter)
     {
         list.Clear();
         foreach (ServerInfo server in Servers)
@@ -727,7 +741,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             byte[] response = new byte[host.Response.Length + 2 + 1];
             host.Response.CopyTo(response, 0);
-            string? answer = global::System.Text.Encoding.Latin1.GetString(response);
+            string answer = global::System.Text.Encoding.Latin1.GetString(response);
 
             string? pvpField = NextField(ref answer);
             if (pvpField == null)
@@ -763,11 +777,11 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
                 return;
             }
             server.Key = key;
-            byte[] rest = global::System.Text.Encoding.Latin1.GetBytes(answer!);
+            byte[] rest = global::System.Text.Encoding.Latin1.GetBytes(answer);
             server.Description = Text.BeforeNul(Text.FromUtf16(rest));
         }
 
-        if (server.Id == 0xFFFFFFFF)
+        if (server.Id == ServerInfo.InvalidId)
         {
             return;
         }
@@ -801,21 +815,19 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
     public const float AnswerTimeout = 60.0f;
     public static bool UseInternet = true;
     public static bool EnumerateLan = true;
-    public static int ConnectErrorCode = 0;
-    public static LoginManager Instance = null!;
-    public const int CreateNameTaken = 4;
-
-    public static int WaitForAnswer(ref bool answered, float noticeTime, float timeout)
+    public static global::Liberty.Network.ConnectResult ConnectError = global::Liberty.Network.ConnectResult.Ok;
+    public static LoginManager Instance { get => field ?? throw new InvalidOperationException("There is no login manager."); private set; }
+    public static WaitResult WaitForAnswer(ref bool answered, float noticeTime, float timeout)
     {
-        int result = WaitResult.Received;
-        ConnectErrorCode = 0;
+        WaitResult result = WaitResult.Received;
+        ConnectError = global::Liberty.Network.ConnectResult.Ok;
         double start = Timing.Read();
 
         if (!GameMode.IsSinglePlayer())
         {
             GeneralDialogs.OpenBlocking();
         }
-        while (!answered && !ClientMain.ServerConnectionLost && ConnectErrorCode == 0 && ClientMain.Server != null)
+        while (!answered && !ClientMain.ServerConnectionLost && ConnectError == global::Liberty.Network.ConnectResult.Ok && ClientMain.HasServer)
         {
             ClientMain.Server.Update();
             if (Timing.Read() - start > (GameMode.IsSinglePlayer() ? timeout : noticeTime))
@@ -828,10 +840,10 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
             GeneralDialogs.CloseBlocking();
         }
 
-        if (!GameMode.IsSinglePlayer() && !answered && !ClientMain.ServerConnectionLost && ConnectErrorCode == 0)
+        if (!GameMode.IsSinglePlayer() && !answered && !ClientMain.ServerConnectionLost && ConnectError == global::Liberty.Network.ConnectResult.Ok)
         {
             GeneralDialogs.OpenNetworkOperation(GeneralDialogs.IdsNetworkOperation);
-            while (!answered && !ClientMain.ServerConnectionLost && ConnectErrorCode == 0)
+            while (!answered && !ClientMain.ServerConnectionLost && ConnectError == global::Liberty.Network.ConnectResult.Ok)
             {
                 int exitCode = 0;
                 if (!GeneralDialogs.IsNetworkOperationOpen() || !ClientMain.PumpMessages(ref exitCode))
@@ -839,7 +851,7 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
                     result = WaitResult.Cancelled;
                     break;
                 }
-                if (ClientMain.Server == null)
+                if (!ClientMain.HasServer)
                 {
                     result = WaitResult.None;
                     break;
@@ -865,13 +877,13 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         {
             result = WaitResult.None;
         }
-        if (ConnectErrorCode != 0)
+        if (ConnectError != global::Liberty.Network.ConnectResult.Ok)
         {
-            if (ConnectErrorCode == (int)global::Liberty.Network.ConnectResult.InvalidPassword)
+            if (ConnectError == global::Liberty.Network.ConnectResult.InvalidPassword)
             {
                 result = WaitResult.InvalidPassword;
             }
-            else if (ConnectErrorCode == (int)global::Liberty.Network.ConnectResult.SessionFull)
+            else if (ConnectError == global::Liberty.Network.ConnectResult.SessionFull)
             {
                 result = WaitResult.SessionFull;
             }
@@ -883,25 +895,26 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         else if (result == WaitResult.Cancelled && !GameMode.IsSinglePlayer() && !Intro.InServerSelect())
         {
             ListServer.Disconnect();
-            Intro.SetReturnMode(Intro.ReturnServerList);
+            Intro.SetReturnMode(IntroReturnMode.ServerList);
             KeyMap.SendEvent(UserCommand.ExitGame, false);
         }
         return result;
     }
 
-    public static bool IsServerValid(ServerInfo? server)
+    public static bool IsServerValid([NotNullWhen(true)] ServerInfo? server)
     {
-        return server!.Valid;
+        ArgumentNullException.ThrowIfNull(server);
+        return server.Valid;
     }
 
-    private const uint NoIPv4Address = 0xFFFFFFFF;
+    internal const uint NoIPv4Address = 0xFFFFFFFF;
     internal const uint MaxEnumerationTries = 5;
     internal const uint MaxEnumerations = 5;
     internal static long s_lastListChangeTime = 0;
 
-    internal static string? NextField(ref string? text)
+    internal static string? NextField(ref string text)
     {
-        int terminator = text!.IndexOf('\0');
+        int terminator = text.IndexOf('\0');
         int end = (terminator < 0 ? text : text.Substring(0, terminator)).IndexOf(':');
         if (end == -1)
         {
@@ -923,12 +936,6 @@ public class LoginManager : global::Liberty.Client.Network.SessionClient
         return IPAddress.TryParse(address, out IPAddress? parsed) && parsed.AddressFamily == AddressFamily.InterNetwork
             ? BinaryPrimitives.ReadUInt32BigEndian(parsed.GetAddressBytes())
             : NoIPv4Address;
-    }
-
-    internal static bool AddFaction(uint id, NewCharacterOptions.Faction? faction, object? context)
-    {
-        ((List<NewCharacterOptions.Faction>)context!).Add(faction!);
-        return true;
     }
 
     public static void Create()

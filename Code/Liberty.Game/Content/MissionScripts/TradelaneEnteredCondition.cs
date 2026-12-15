@@ -8,20 +8,20 @@ public class TradelaneEnteredCondition : TriggerCondition
 
     public string OtherRing { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ShipId;
+    public ObjectId ShipId;
 
-    public uint RingId;
+    public ObjectId RingId;
 
-    public uint OtherRingId;
+    public ObjectId OtherRingId;
 
-    public TradelaneEnteredCondition(MissionBase? mission) : base(mission)
+    public TradelaneEnteredCondition(MissionBase mission) : base(mission)
     {
         Ship = "";
         Ring = "";
         OtherRing = "";
-        ShipId = 0;
-        RingId = 0;
-        OtherRingId = 0;
+        ShipId = ObjectId.None;
+        RingId = ObjectId.None;
+        OtherRingId = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)
@@ -29,8 +29,8 @@ public class TradelaneEnteredCondition : TriggerCondition
         Ship = ini.GetValueString(0);
         Ring = ini.GetValueString(1);
         OtherRing = ini.GetValueString(2);
-        RingId = GameApi.GetNicknameId(Ring);
-        OtherRingId = GameApi.GetNicknameId(OtherRing);
+        RingId = ObjectId.FromNickname(Ring);
+        OtherRingId = ObjectId.FromNickname(OtherRing);
     }
 
     public override void Activate()
@@ -38,16 +38,14 @@ public class TradelaneEnteredCondition : TriggerCondition
         ShipId = Mission.FindShipId(Ship);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not TradelaneEnterMessage lane)
         {
             return false;
         }
 
-        TradelaneMessage lane = (TradelaneMessage)data;
-
         ShipId = Mission.FindShipId(Ship);
-        return !NicknameId.IsNull(ShipId) && lane.Ship == ShipId && lane.FirstRing == RingId && lane.SecondRing == OtherRingId;
+        return ShipId.IsValid && lane.Ship == ShipId && lane.FirstRing == RingId && lane.SecondRing == OtherRingId;
     }
 }

@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class MissionResponseCondition : TriggerCondition
 {
-    public MissionResponseCondition(MissionBase? mission) : base(mission)
+    public MissionResponseCondition(MissionBase mission) : base(mission)
     {
         ExpectsAccept = true;
     }
@@ -23,10 +23,8 @@ public class MissionResponseCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        MissionResponseMessage? response = (MissionResponseMessage?)data;
-
-        return response != null && response.Accepted == ExpectsAccept;
+        return message is MissionResponseMessage response && response.Accepted == ExpectsAccept;
     }
 }

@@ -17,9 +17,9 @@ internal sealed class PoseNode : MotionNode
                 }
                 break;
             case TargetType.Object:
-                DataSize = 7;
+                DataSize = Pose.FloatCount;
                 engine.GetPosition(target.Instance).CopyTo(Data);
-                new Quaternion(engine.GetOrientation(target.Instance)).CopyTo(Data.AsSpan(3));
+                new Quaternion(engine.GetOrientation(target.Instance)).CopyTo(Data.AsSpan(Pose.OrientationOffset));
                 break;
             default:
                 break;
@@ -28,7 +28,7 @@ internal sealed class PoseNode : MotionNode
 
     public int DataSize { get; }
 
-    public float[] Data { get; } = new float[7];
+    public float[] Data { get; } = new float[Pose.FloatCount];
 
     public override int Update(float seconds) => 0;
 

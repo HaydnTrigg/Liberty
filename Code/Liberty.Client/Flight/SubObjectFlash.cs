@@ -44,7 +44,7 @@ public class SubObjectFlash
             TimeLeft = Duration;
             if (subObject != SubObjectIds.None)
             {
-                InterfaceSound.PlayOrRestart(InterfaceSound.Subtarget);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.Subtarget);
             }
         }
         if (TimeLeft > 0)
@@ -67,7 +67,7 @@ public class SubObjectFlash
         float bottom = position.Y - size;
         float top = position.Y + size;
 
-        OpenGl.Begin(OpenGl.Lines);
+        OpenGl.Begin(PrimitiveMode.Lines);
 
         FrameVertex(left, bottom);
         FrameVertex(left + cornerSide, bottom);
@@ -138,11 +138,11 @@ public class SubObjectFlash
 
     public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ref Vector position)
     {
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.OrthoCamera(camera);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.D3D8Values.BlendOne, global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
 
         position.X = (float)DoubleToInt(position.X + 0.5);
         position.Y = (float)DoubleToInt(position.Y + 0.5);

@@ -1,16 +1,17 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public class CollisionGroupManager
 {
-    public CollisionGroupManager()
+    public CollisionGroupManager(EquippedObject owner)
     {
-        Owner = null;
+        Owner = owner;
     }
 
     protected const int MaxGroupDepth = 0x7FFF;
-    public EquippedObject? Owner;
+    public readonly EquippedObject Owner;
     public SortedList<ushort, CollisionGroupInstance> Groups = [];
 
     protected virtual void Destruct()
@@ -22,14 +23,6 @@ public class CollisionGroupManager
     }
 
     public void Delete() => Destruct();
-
-    public void Initialize(EquippedObject? @object)
-    {
-        if (Owner == null)
-        {
-            Owner = @object;
-        }
-    }
 
     public CollisionGroupInstance? FindByName(in CacheString name)
     {
@@ -142,9 +135,9 @@ public class CollisionGroupManager
         return count;
     }
 
-    public void AddGroup(CollisionGroupInstance? group)
+    public void AddGroup(CollisionGroupInstance group)
     {
-        if (Groups.TryAdd(group!.GetId(), group))
+        if (Groups.TryAdd(group.GetId(), group))
         {
             return;
         }
@@ -177,7 +170,7 @@ public class CollisionGroupManager
             CollisionGroupInstance entry = Groups.Values[index];
             if (!entry.IsDestroyed() && entry.IsDead())
             {
-                Owner!.FlushAnimations();
+                Owner.FlushAnimations();
                 DestroyDeadGroup(entry);
             }
             index = UpperBound(id);

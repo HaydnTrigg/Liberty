@@ -11,14 +11,14 @@ public class CallThornAction : TriggerAction
 
     public Vector Position;
 
-    public uint Mode;
+    public SpaceScriptKind Mode;
 
-    public CallThornAction(MissionBase? mission) : base(mission)
+    public CallThornAction(MissionBase mission) : base(mission)
     {
         Object = "";
         Script = "";
         Position = new Vector(0.0f, 0.0f, 0.0f);
-        Mode = 0;
+        Mode = SpaceScriptKind.None;
     }
 
     public override void Read(IniFileReader ini)
@@ -32,7 +32,7 @@ public class CallThornAction : TriggerAction
             float y = (float)ini.GetValueInt(2);
             float x = (float)ini.GetValueInt(1);
             Position = new Vector(x, y, z);
-            Mode = 2;
+            Mode = SpaceScriptKind.Offset;
         }
         else
         {
@@ -44,19 +44,19 @@ public class CallThornAction : TriggerAction
             {
                 Object = PlayerShip.ScriptNickname;
             }
-            Mode = 1;
+            Mode = SpaceScriptKind.AtObject;
         }
     }
 
     public override void Execute()
     {
-        uint id = Mission.FindObjectId(Object);
-        if (NicknameId.IsNull(id))
+        ObjectId id = Mission.FindObjectId(Object);
+        if (!id.IsValid)
         {
             return;
         }
 
-        SpaceObjects.RequestSpaceScript(id, Position, (int)Mode, Mission.OwnerClient, Script);
+        SpaceObjects.RequestSpaceScript(id, Position, Mode, Mission.OwnerClient, Script);
         Mission.HoldPlayer();
     }
 }

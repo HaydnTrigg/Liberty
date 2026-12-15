@@ -4,7 +4,7 @@ namespace Liberty.Game.Common;
 
 public class BaseData
 {
-    public uint GetBaseId()
+    public BaseId GetBaseId()
     {
         return BaseId;
     }
@@ -14,7 +14,7 @@ public class BaseData
         return RoomDataList;
     }
 
-    public SortedDictionary<uint, MarketGoodInfo> GetMarket()
+    public SortedDictionary<GoodId, MarketGoodInfo> GetMarket()
     {
         return Market;
     }
@@ -29,22 +29,22 @@ public class BaseData
         return ShipRepairCost;
     }
 
-    public uint GetStartLocation()
+    public RoomId GetStartLocation()
     {
         return StartLocation;
     }
 
-    public uint BaseId;
-    public uint StartLocation;
+    public BaseId BaseId;
+    public RoomId StartLocation;
     public float PriceVariance;
     public float ShipRepairCost;
-    public SortedDictionary<uint, MarketGoodInfo> Market = [];
+    public SortedDictionary<GoodId, MarketGoodInfo> Market = [];
     public List<RoomData> RoomDataList = [];
 
     public BaseData()
     {
-        BaseId = 0;
-        StartLocation = 0;
+        BaseId = BaseId.None;
+        StartLocation = RoomId.None;
         PriceVariance = 0.0f;
         ShipRepairCost = 0.33f;
     }
@@ -59,7 +59,7 @@ public class BaseData
 
     public void Delete() => Destruct();
 
-    public void SetMarketGood(uint goodId, int minimum, int stock, TransactionType transactionType, float priceScale, float requiredLevel, float requiredReputation)
+    public void SetMarketGood(GoodId goodId, int minimum, int stock, TransactionType transactionType, float priceScale, float requiredLevel, float requiredReputation)
     {
         if (minimum == 0 && stock == 0 && transactionType == TransactionType.BuysAndSells && priceScale == 1.0 && requiredLevel == 0.0f && requiredReputation == -1.0f)
         {
@@ -68,7 +68,7 @@ public class BaseData
 
         MarketGoodInfo marketGood = new MarketGoodInfo();
         marketGood.GoodId = goodId;
-        marketGood.Price = (float)FloatToInt(GoodList.FindById(goodId).Price * priceScale);
+        marketGood.Price = (float)FloatToInt(GoodList.Require(goodId).Price * priceScale);
         marketGood.Minimum = minimum;
         marketGood.Stock = stock;
         marketGood.Transaction = transactionType;
@@ -84,7 +84,7 @@ public class BaseData
         }
     }
 
-    private void ReadBaseBlock(IniFileReader? ini)
+    private void ReadBaseBlock(IniFileReader ini)
     {
         while (ini.ReadValue())
         {
@@ -109,13 +109,13 @@ public class BaseData
             }
         }
 
-        if (StartLocation == 0)
+        if (StartLocation == RoomId.None)
         {
             GameLog.Error($"No start room in base ini file {ini.GetFileName()}");
         }
     }
 
-    private void ReadRoomBlock(IniFileReader? ini)
+    private void ReadRoomBlock(IniFileReader ini)
     {
         RoomData room = new RoomData();
         RoomDataList.Add(room);
@@ -148,7 +148,7 @@ public class BaseData
         }
     }
 
-    public void ReadFromIni(string? file, uint id)
+    public void ReadFromIni(string? file, BaseId id)
     {
         BaseId = id;
 
@@ -180,8 +180,8 @@ public class BaseData
         ini.Close();
     }
 
-    public static uint MakeLocationId(uint @base, string? name)
+    public static RoomId MakeLocationId(BaseId @base, string? name)
     {
-        return NicknameId.Create($"{@base:X}_{name ?? "(null)"}");
+        return new RoomId(NicknameId.Create($"{@base:X}_{name ?? "(null)"}"));
     }
 }

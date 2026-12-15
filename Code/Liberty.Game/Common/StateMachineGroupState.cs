@@ -4,6 +4,6 @@ namespace Liberty.Game.Common;
 
 public class StateMachineGroupState
 {
-    internal LinkedList<IStateMachineMessageHandler?> _machines = [];
-    internal List<LinkedListNode<IStateMachineMessageHandler?>> _dying = [];
+    internal LinkedList<IStateMachineMessageHandler> _machines = [];
+    internal List<LinkedListNode<IStateMachineMessageHandler>> _dying = [];
 }

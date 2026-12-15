@@ -1,8 +1,8 @@
 namespace Liberty.Game.Common.Ai;
 
-public class DamageEvent
+public class DamageEvent : BehaviorEvent
 {
-    public uint Ship;
-    public int Cause;
+    public ObjectId Ship;
+    public DamageCause Cause;
     public float Amount;
 }

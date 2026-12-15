@@ -166,6 +166,11 @@ public class CensusWriter
         Line(key, value.ToString(CultureInfo.InvariantCulture));
     }
 
+    public void Integer(string? key, StringId value)
+    {
+        Integer(key, (int)value);
+    }
+
     public void Hex(string? key, uint value)
     {
         Line(key, $"0x{value:x8}");
@@ -204,9 +209,9 @@ public class CensusWriter
         Line(key, string.Join(", ", numbers));
     }
 
-    public void Csys(string? key, Csys value)
+    public void Csys(string key, Csys value)
     {
-        using CensusScope scope = new(this, key!);
+        using CensusScope scope = new(this, key);
         Vector("pos", value.Position);
         Matrix("orient", value.Orientation);
     }

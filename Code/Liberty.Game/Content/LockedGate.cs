@@ -2,19 +2,19 @@ namespace Liberty.Game.Content;
 
 public class LockedGate
 {
-    public LockedGate(uint gate, VectorSet<uint> clients)
+    public LockedGate(ObjectId gate, VectorSet<ClientId> clients)
     {
         this.Gate = gate;
         this.Clients.Clear();
         this.Clients.AddRange(clients);
     }
 
-    public bool IsLocked(uint client)
+    public bool IsLocked(ClientId client)
     {
-        return Clients.Contains(ObjectIds.All) || Clients.Contains(client);
+        return Clients.Contains(ClientId.All) || Clients.Contains(client);
     }
 
-    public uint Gate;
+    public ObjectId Gate;
 
-    public VectorSet<uint> Clients = new();
+    public VectorSet<ClientId> Clients = new();
 }

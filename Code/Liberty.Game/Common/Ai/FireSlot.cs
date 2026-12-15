@@ -5,7 +5,7 @@ public struct FireSlot
     public FireSlot()
     {
         InUse = false;
-        Target = 0;
+        Target = ObjectId.None;
         Gun = SubObjectIds.None;
         CheckDue = true;
         TimeSinceCheck = 0.0f;
@@ -13,7 +13,7 @@ public struct FireSlot
         Blocked = false;
     }
 
-    public void Set(uint target, ushort gun)
+    public void Set(ObjectId target, ushort gun)
     {
         CheckDue = true;
         TimeSinceCheck = 0.0f;
@@ -25,7 +25,7 @@ public struct FireSlot
     }
 
     public bool InUse;
-    public uint Target;
+    public ObjectId Target;
     public ushort Gun;
     public float TimeSinceCheck;
     public float RecheckTimer;
@@ -51,7 +51,7 @@ public struct FireSlot
         if (TimeSinceCheck > Lifetime)
         {
             InUse = false;
-            Target = 0;
+            Target = ObjectId.None;
             Gun = SubObjectIds.None;
             CheckDue = true;
             TimeSinceCheck = 0.0f;
