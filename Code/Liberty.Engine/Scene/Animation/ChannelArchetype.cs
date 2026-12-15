@@ -9,13 +9,9 @@ namespace Liberty.Engine.Scene.Animation;
 
 public sealed class ChannelArchetype
 {
-    public const uint Float = 1;
+    private const uint VectorStored = (uint)ChannelDataType.Vector;
 
-    public const uint VectorType = 2;
-
-    public const uint QuaternionType = 4;
-
-    public const uint Event = 8;
+    private const uint QuaternionStored = (uint)ChannelDataType.Quaternion;
 
     private const uint VectorNone = 0x10;
 
@@ -37,7 +33,7 @@ public sealed class ChannelArchetype
 
     private uint _frames;
     private float _captureRate;
-    private uint _type;
+    private ChannelDataType _type;
     private byte[] _data = [];
 
     private int _frameSize;
@@ -46,42 +42,30 @@ public sealed class ChannelArchetype
 
     internal float Duration => _duration;
 
-    internal uint DataType => _type;
+    internal ChannelDataType DataType => _type;
 
-    internal static int GetFrameSize(uint dataType)
+    internal static int GetFrameSize(ChannelDataType dataType) => dataType switch
     {
-        int result = 0;
-        if ((dataType & Float) != 0)
-        {
-            result += 4;
-        }
-        if ((dataType & VectorType) != 0)
-        {
-            result += 12;
-        }
-        if ((dataType & QuaternionType) != 0)
-        {
-            result += 16;
-        }
-        if ((dataType & Event) != 0)
-        {
-            result = 4;
-        }
-        return result;
-    }
+        ChannelDataType.Float => 4,
+        ChannelDataType.Vector => 12,
+        ChannelDataType.Quaternion => 16,
+        ChannelDataType.VectorAndQuaternion => 12 + 16,
+        ChannelDataType.Event => 4,
+        _ => 0,
+    };
 
-    private static int GetFileFrameSize(uint dataType)
+    private static int GetFileFrameSize(uint fileType)
     {
-        int result = GetFrameSize(dataType);
-        if ((dataType & Quaternion3S) != 0)
+        int result = GetFrameSize((ChannelDataType)(fileType & ~Packed));
+        if ((fileType & Quaternion3S) != 0)
         {
             result += 3 * 2;
         }
-        if ((dataType & Quaternion3SAngle) != 0)
+        if ((fileType & Quaternion3SAngle) != 0)
         {
             result += 3 * 2;
         }
-        if ((dataType & Quaternion4S) != 0)
+        if ((fileType & Quaternion4S) != 0)
         {
             result += 4 * 2;
         }
@@ -113,9 +97,10 @@ public sealed class ChannelArchetype
 
         _frames = BinaryPrimitives.ReadUInt32LittleEndian(header);
         _captureRate = BinaryPrimitives.ReadSingleLittleEndian(header[4..]);
-        _type = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
+        uint fileType = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
+        _type = (ChannelDataType)fileType;
 
-        _frameSize = GetFileFrameSize(_type);
+        _frameSize = GetFileFrameSize(fileType);
 
         if (_captureRate < 0.0)
         {
@@ -130,7 +115,7 @@ public sealed class ChannelArchetype
 
         uint size = files.GetSize(handle, out _);
 
-        if (_type != Event && size != (ulong)_frameSize * _frames)
+        if (_type != ChannelDataType.Event && size != (ulong)_frameSize * _frames)
         {
             files.CloseHandle(handle);
             return;
@@ -143,7 +128,8 @@ public sealed class ChannelArchetype
 
         files.CloseHandle(handle);
 
-        if (!IsPacked)
+        bool packed = (fileType & Packed) != 0;
+        if (!packed)
         {
             _data = raw;
         }
@@ -153,9 +139,9 @@ public sealed class ChannelArchetype
             return;
         }
 
-        if (IsPacked)
+        if (packed)
         {
-            if (!Unpack(raw))
+            if (!Unpack(raw, fileType))
             {
                 return;
             }
@@ -171,11 +157,9 @@ public sealed class ChannelArchetype
         }
     }
 
-    private bool IsPacked => (_type & Packed) != 0;
-
-    private bool Unpack(byte[] packed)
+    private bool Unpack(byte[] packed, uint fileType)
     {
-        if ((_type & (Float | Event)) != 0)
+        if ((fileType & ((uint)ChannelDataType.Float | (uint)ChannelDataType.Event)) != 0)
         {
             Log.Fatal("Cannot uncompress data other than vectors and quaternions");
             return false;
@@ -183,8 +167,8 @@ public sealed class ChannelArchetype
 
         bool timed = _captureRate < 0.0;
 
-        bool vectorStored = (_type & VectorType) != 0;
-        bool vectorNone = (_type & VectorNone) != 0;
+        bool vectorStored = (fileType & VectorStored) != 0;
+        bool vectorNone = (fileType & VectorNone) != 0;
         bool hasVector = vectorStored || vectorNone;
 
         if (vectorStored && vectorNone)
@@ -193,11 +177,11 @@ public sealed class ChannelArchetype
             return false;
         }
 
-        bool quaternionStored = (_type & QuaternionType) != 0;
-        bool quaternionNone = (_type & QuaternionNone) != 0;
-        bool quaternion3S = (_type & Quaternion3S) != 0;
-        bool quaternion3SAngle = (_type & Quaternion3SAngle) != 0;
-        bool quaternion4S = (_type & Quaternion4S) != 0;
+        bool quaternionStored = (fileType & QuaternionStored) != 0;
+        bool quaternionNone = (fileType & QuaternionNone) != 0;
+        bool quaternion3S = (fileType & Quaternion3S) != 0;
+        bool quaternion3SAngle = (fileType & Quaternion3SAngle) != 0;
+        bool quaternion4S = (fileType & Quaternion4S) != 0;
         bool hasQuaternion = quaternionStored || quaternionNone || quaternion3S || quaternion3SAngle || quaternion4S;
 
         if ((quaternionStored ? 1 : 0) + (quaternionNone ? 1 : 0) + (quaternion3S ? 1 : 0) + (quaternion3SAngle ? 1 : 0) +
@@ -219,15 +203,7 @@ public sealed class ChannelArchetype
 
         float[] plain = new float[_frames * floats];
 
-        _type &= ~Packed;
-        if (hasVector)
-        {
-            _type |= VectorType;
-        }
-        if (hasQuaternion)
-        {
-            _type |= QuaternionType;
-        }
+        _type = hasVector && hasQuaternion ? ChannelDataType.VectorAndQuaternion : hasVector ? ChannelDataType.Vector : ChannelDataType.Quaternion;
 
         _frameSize = GetFrameSize(_type);
         if (timed)
@@ -455,7 +431,7 @@ public sealed class ChannelArchetype
         GeneralResult result = GeneralResult.Generic;
         count = 0;
 
-        if (_type == Event)
+        if (_type == ChannelDataType.Event)
         {
             result = GeneralResult.Ok;
 
@@ -483,7 +459,7 @@ public sealed class ChannelArchetype
         GeneralResult result = GeneralResult.Generic;
         count = 0;
 
-        if (_type != Event)
+        if (_type != ChannelDataType.Event)
         {
             return result;
         }

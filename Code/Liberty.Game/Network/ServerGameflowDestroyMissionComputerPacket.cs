@@ -4,6 +4,6 @@ public class ServerGameflowDestroyMissionComputerPacket : ValuePairPacket
 {
     public ServerGameflowDestroyMissionComputerPacket()
     {
-        SetType(ServerPacketType.GameflowDestroyMissionComputer);
+        SetType(PacketType.GameflowDestroyMissionComputer);
     }
 }

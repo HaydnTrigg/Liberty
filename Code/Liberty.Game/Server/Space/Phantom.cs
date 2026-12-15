@@ -4,38 +4,38 @@ public static class Phantom
 {
     public class Listener : PhysicsSystem.IPhantomCallback
     {
-        public global::System.Collections.Generic.List<uint> Entered = new();
-        public global::System.Collections.Generic.List<uint> Left = new();
-        public ObjectType Types;
-        public object? PhysicsHandle;
-        public uint System;
+        public global::System.Collections.Generic.List<ObjectId> Entered = new();
+        public global::System.Collections.Generic.List<ObjectId> Left = new();
+        public ObjectTypeSet Types;
+        public PhysicsSystem.Phantom? PhysicsHandle;
+        public SystemId System;
 
-        public virtual void Enter(GameObject? @object)
+        public virtual void Enter(GameObject @object)
         {
-            SimpleObject? simple = ObjectCast.To<SimpleObject>(@object);
-            if (simple != null && (simple.GetObjectType() & Types) != 0)
+            SimpleObject? simple = @object as SimpleObject;
+            if (simple != null && Types.Contains(simple.GetObjectType()))
             {
                 Entered.Add(simple.GetId());
             }
         }
 
-        public virtual void Leave(GameObject? @object)
+        public virtual void Leave(GameObject @object)
         {
-            SimpleObject? simple = ObjectCast.To<SimpleObject>(@object);
-            if (simple != null && (simple.GetObjectType() & Types) != 0)
+            SimpleObject? simple = @object as SimpleObject;
+            if (simple != null && Types.Contains(simple.GetObjectType()))
             {
                 Left.Add(simple.GetId());
             }
         }
     }
 
-    public static void Create(uint system, float radius, in Vector position, ObjectType types, ref object? phantom)
+    public static void Create(SystemId system, float radius, in Vector position, ObjectTypeSet types, ref Listener? phantom)
     {
         if (ServerModule.Current._phantomsUpdating)
         {
             return;
         }
-        if (radius <= 0.0f || (system & ServerSpace.IdMask) == 0)
+        if (radius <= 0.0f || !system.IsValid)
         {
             return;
         }
@@ -53,7 +53,7 @@ public static class Phantom
         ServerModule.Current._phantoms.Add(listener);
     }
 
-    public static void Destroy(object? phantom)
+    public static void Destroy(Listener? phantom)
     {
         if (ServerModule.Current._phantomsUpdating)
         {
@@ -70,7 +70,7 @@ public static class Phantom
         ServerModule.Current._phantoms.RemoveAt(index);
     }
 
-    public static void SetActive(object? phantom, bool active)
+    public static void SetActive(Listener? phantom, bool active)
     {
         if (ServerModule.Current._phantomsUpdating)
         {

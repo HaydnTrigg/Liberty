@@ -2,5 +2,5 @@ namespace Liberty.Physics.Simulation;
 
 internal class ObjectEvent
 {
-	public RealObject RealObject;
+	public required RealObject RealObject;
 }

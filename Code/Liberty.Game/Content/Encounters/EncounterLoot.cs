@@ -4,22 +4,22 @@ public class EncounterLoot : EncounterObject
 {
     public EncounterLoot()
     {
-        Owner = 0;
+        Owner = ObjectId.None;
         Count = 0;
-        Kind = 0;
-        Goal = 0;
-        CarrierClient = 0;
+        Kind = EncounterPartKind.None;
+        Goal = LootGoal.None;
+        CarrierClient = ClientId.None;
         CargoId = SubObjectIds.None;
-        Good = 0;
+        Good = GoodId.None;
     }
 
-    public uint Owner;
+    public ObjectId Owner;
     public int Count;
-    public int Kind;
-    public int Goal;
-    public uint CarrierClient;
+    public EncounterPartKind Kind;
+    public LootGoal Goal;
+    public ClientId CarrierClient;
     public ushort CargoId;
-    public uint Good;
+    public GoodId Good;
 
     public EncounterLoot Clone()
     {

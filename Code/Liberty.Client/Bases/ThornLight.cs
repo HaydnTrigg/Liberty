@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Bases;
 
 public class ThornLight : ThornComponent
@@ -16,7 +19,9 @@ public class ThornLight : ThornComponent
         }
     }
 
-    public SceneLight? Light;
+    private SceneLight? _light;
+
+    public SceneLight Light => _light ?? throw new InvalidOperationException("The script light was stopped.");
 
     public int TableIndex;
 
@@ -24,13 +29,13 @@ public class ThornLight : ThornComponent
 
     public Vector Direction;
 
-    public ThornLight(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornLight(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         global::Liberty.Engine.Thorn.ThornLightProperties properties = ((global::Liberty.Engine.Thorn.ThornLightEntity)entity).Properties;
         Csys frame = new Csys();
         frame.Initialize(entity.Position, entity.Orientation);
 
-        Light = SceneLight.Create(frame, properties.D3DLight, properties.Direction, entity.LightGroup);
+        _light = SceneLight.Create(frame, properties.D3DLight, properties.Direction, entity.LightGroup);
         Orientation = frame.Orientation;
         Direction = properties.Direction;
         TableIndex = s_sceneLights.Add(Light, properties.IsOn);
@@ -44,7 +49,7 @@ public class ThornLight : ThornComponent
             s_sceneLights.Lit[TableIndex] = false;
             TableIndex = -1;
         }
-        SceneLight.Destroy(ref Light);
+        SceneLight.Destroy(ref _light);
     }
 
     public override void SetPosition(Vector position)
@@ -150,9 +155,9 @@ public class ThornLight : ThornComponent
             return -1;
         }
 
-        public SceneLight?[] Lights = new SceneLight?[64];
+        public SceneLight?[] Lights = new SceneLight?[MaxSceneLights];
 
-        public bool[] Lit = new bool[64];
+        public bool[] Lit = new bool[MaxSceneLights];
     }
 
     internal static SceneLightTable s_sceneLights = new();

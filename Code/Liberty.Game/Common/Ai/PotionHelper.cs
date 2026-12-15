@@ -4,7 +4,7 @@ public abstract class PotionHelper
 {
     public PotionHelper()
     {
-        Stage = 0;
+        Stage = PotionStage.Waiting;
         CargoId = SubObjectIds.None;
         Count = 0;
         PreDelay = 2.0f;
@@ -13,9 +13,9 @@ public abstract class PotionHelper
         StageTime = 0.0f;
     }
 
-    public abstract float GetLevel(ReadOnlySpaceObject? ship);
+    public abstract float GetLevel(ReadOnlySpaceObject ship);
 
-    public int Stage;
+    public PotionStage Stage;
     public ushort CargoId;
     public int Count;
     public float PreDelay;
@@ -23,7 +23,7 @@ public abstract class PotionHelper
     public float AtDamagePercent;
     public float StageTime;
 
-    public void Update(float deltaTime, SpaceObject? ship)
+    public void Update(float deltaTime, SpaceObject ship)
     {
         if (ship.IsPlayer())
         {
@@ -33,27 +33,27 @@ public abstract class PotionHelper
         StageTime += deltaTime;
         switch (Stage)
         {
-            case 0:
+            case PotionStage.Waiting:
                 if (Count > 0 && GetLevel(ship) <= AtDamagePercent)
                 {
                     StageTime = 0.0f;
-                    Stage = 1;
+                    Stage = PotionStage.Using;
                 }
                 break;
 
-            case 1:
+            case PotionStage.Using:
                 if (StageTime >= PreDelay)
                 {
-                    ship.UseItem(CargoId, 1, -1);
+                    ship.UseItem(CargoId, 1, ClientId.Local);
                     StageTime = 0.0f;
-                    Stage = 2;
+                    Stage = PotionStage.Pausing;
                 }
                 break;
 
-            case 2:
+            case PotionStage.Pausing:
                 if (StageTime >= PostDelay)
                 {
-                    Stage = 0;
+                    Stage = PotionStage.Waiting;
                     StageTime = 0.0f;
                 }
                 break;

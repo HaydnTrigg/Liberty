@@ -4,7 +4,7 @@ public class DisableEncounterAction : TriggerAction
 {
     public string Encounter { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
-    public DisableEncounterAction(MissionBase? mission) : base(mission)
+    public DisableEncounterAction(MissionBase mission) : base(mission)
     {
         Encounter = "";
     }

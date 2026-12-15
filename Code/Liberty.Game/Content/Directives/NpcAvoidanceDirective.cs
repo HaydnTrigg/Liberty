@@ -4,18 +4,16 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcAvoidanceDirective : NpcDirective
 {
-    private const int PathfinderAvoidanceFlag = 0;
-
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.Avoidance;
     }
 
     public ShipAi.SetFlagParameters Parameters = new();
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
-        ShipAi.SubmitState(npc!.GetId(), Parameters);
+        ShipAi.SubmitState(npc.GetId(), Parameters);
         NpcDirective.SubmitToGroup(npc, Parameters);
 
         npc.NextDirective();
@@ -24,13 +22,13 @@ public class NpcAvoidanceDirective : NpcDirective
 
     public override void Read(IniFileReader ini)
     {
-        Parameters.Flag = PathfinderAvoidanceFlag;
+        Parameters.Flag = AiFlag.PathFinder;
         Parameters.Value = string.Equals(ini.GetValueString(0), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Set(bool enabled)
     {
-        Parameters.Flag = PathfinderAvoidanceFlag;
+        Parameters.Flag = AiFlag.PathFinder;
         Parameters.Value = enabled;
     }
 }

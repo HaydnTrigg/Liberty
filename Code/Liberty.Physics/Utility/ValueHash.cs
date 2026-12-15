@@ -160,13 +160,13 @@ internal abstract class ValueHash
 	}
 
 	public int SlotCount() { return SizeMask + 1; }
-	public object ElementAt(int slot) { return Elements[slot].Element; }
+	public object? ElementAt(int slot) { return Elements[slot].Element; }
 
 	public void Delete() => Destruct();
 
 	protected virtual void Destruct()
 	{
-		Elements = null;
+		Elements = [];
 	}
 
 	protected ValueHash(int size)
@@ -188,9 +188,9 @@ internal abstract class ValueHash
 		uint oldElementCount = ElementCount;
 		for (int remaining = oldSize - 1; remaining >= 0; remaining--)
 		{
-			if (oldElements[oldSlot].Element != null)
+			if (oldElements[oldSlot].Element is { } element)
 			{
-				this.AddWithHashIndex(oldElements[oldSlot].Element, (int)oldElements[oldSlot].HashIndex);
+				this.AddWithHashIndex(element, (int)oldElements[oldSlot].HashIndex);
 			}
 			oldSlot++;
 		}
@@ -231,6 +231,7 @@ internal abstract class ValueHash
 		int index = (int)(hashIndex & (uint)SizeMask);
 		int slot = index;
 
+		object stored;
 		for (; ; slot = (slot + 1) & SizeMask)
 		{
 			ref ValueHashElement entry = ref Elements[slot];
@@ -238,10 +239,10 @@ internal abstract class ValueHash
 			if ((entry.HashIndex | TouchBit) != hashIndex) continue;
 			if (AreEqual(entry.Element, element))
 			{
+				stored = entry.Element;
 				break;
 			}
 		}
-		element = Elements[slot].Element;
 		ElementCount--;
 		int freeSlot = slot;
 
@@ -283,10 +284,10 @@ internal abstract class ValueHash
 		Elements[freeSlot].Element = null;
 		Elements[freeSlot].HashIndex = 0;
 
-		return element;
+		return stored;
 	}
 
-	public object FindElement(object element, uint hashIndex)
+	public object? FindElement(object element, uint hashIndex)
 	{
 		int slot = (int)(hashIndex & (uint)SizeMask);
 

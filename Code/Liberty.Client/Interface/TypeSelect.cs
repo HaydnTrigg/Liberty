@@ -22,7 +22,7 @@ public class TypeSelect : Window3D, Event.IHandler
             Slide();
             if (Time > -0.8 && Time < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
         else if (Closing)
@@ -31,7 +31,7 @@ public class TypeSelect : Window3D, Event.IHandler
             Slide();
             if (Time < 0.0 && Time > -0.4)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
             if (Time <= -0.9)
             {
@@ -50,10 +50,10 @@ public class TypeSelect : Window3D, Event.IHandler
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Time = 1.0;
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         return true;
     }
 
@@ -73,52 +73,52 @@ public class TypeSelect : Window3D, Event.IHandler
 
     private static bool s_handleCommandAsked = false;
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command != ControlNotification.TextMessageButtonClicked)
+        if (command != WindowCommand.TextMessageButtonClicked)
         {
             return false;
         }
 
-        InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-        switch (value)
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+        switch ((IntroState)value)
         {
-            case Intro.Multiplayer:
+            case IntroState.Multiplayer:
             {
-                if (s_handleCommandAsked || GeneralDialogs.AskYesNo(0x601EB))
+                if (s_handleCommandAsked || GeneralDialogs.AskYesNo(IdsOnlinePlayNotice))
                 {
                     s_handleCommandAsked = true;
                     RenderDisplayList internet = new();
                     RenderDisplayList lan = new();
                     RenderDisplayList text = new();
-                    Intro.ReadInfocard(0x601ED, internet);
-                    Intro.ReadInfocard(0x601EC, lan);
-                    Intro.ReadInfocard(0x601F0, text);
+                    Intro.ReadInfocard(IdsLan, internet);
+                    Intro.ReadInfocard(IdsInternet, lan);
+                    Intro.ReadInfocard(IdsChooseGameType, text);
                     int choice = -1;
                     if (GeneralDialogs.AskChoice(text, internet, lan, ref choice))
                     {
                         LoginManager.EnumerateLan = true;
                         LoginManager.UseInternet = choice == 1;
                         LoginManager.Instance.ResetServerLists();
-                        return SlideOut(value);
+                        return SlideOut((IntroState)value);
                     }
                 }
                 return true;
             }
 
-            case Intro.LoadGame:
-            case Intro.Options:
-            case Intro.NewGame:
-                return SlideOut(value);
+            case IntroState.LoadGame:
+            case IntroState.Options:
+            case IntroState.NewGame:
+                return SlideOut((IntroState)value);
 
-            case Intro.Exit:
+            case IntroState.Exit:
                 NeuroNetExit.Open();
                 return true;
         }
         return false;
     }
 
-    public bool SlideOut(int button)
+    public bool SlideOut(IntroState button)
     {
         if (Closing)
         {
@@ -150,54 +150,51 @@ public class TypeSelect : Window3D, Event.IHandler
         }
     }
 
-    private static readonly uint[] s_openLabels = new uint[] { 1268, 1269, 1270, 1272, 1273 };
+    private static readonly StringId[] s_openLabels = [(StringId)1268, ResourceStrings.IdsLoadGame, (StringId)1270, NeuroNetPreferences.IdsOptions, (StringId)1273];
 
-    private static readonly int[] s_openMessages = new int[] { Intro.NewGame, Intro.LoadGame, Intro.Multiplayer, Intro.Options,
-        Intro.Exit };
+    private static readonly IntroState[] s_openMessages = new IntroState[] { IntroState.NewGame, IntroState.LoadGame, IntroState.Multiplayer, IntroState.Options,
+        IntroState.Exit };
 
     public void Open()
     {
-        Selection = 0;
+        Selection = IntroState.None;
         Closing = false;
-        Pending = 0;
-        Setup(null, 0);
-        float height = (uint)Font.FindFont("Normal").GetHeight() * 0.002f;
+        Pending = IntroState.None;
+        Setup(null, null);
+        float height = (uint)Font.RequireFont("Normal").GetHeight() * 0.002f;
         for (int frameIndex = 0; frameIndex < ButtonCount; frameIndex++)
         {
-            StaticControl? frame = (StaticControl?)WindowManager.CreateWindow("bImg", "StaticControl", this, null);
+            StaticControl frame = WindowManager.RequireNewWindow<StaticControl>("bImg", "StaticControl", this);
             Frames[frameIndex] = frame;
-            if (frame != null)
-            {
-                frame.Initialize("Interface\\NeuroNet\\Inventory\\FRONT_button.cmp", new Vector(-0.33f, 0.155f - frameIndex * 0.0815f, -1.0f),
-                    null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, 0);
-            }
+            frame.Initialize("Interface\\NeuroNet\\Inventory\\FRONT_button.cmp", new Vector(-0.33f, 0.155f - frameIndex * 0.0815f, -1.0f),
+                null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false, 0);
         }
 
         for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
         {
             string label = "";
             ResourceStrings.Load(s_openLabels[buttonIndex], ref label, 64);
-            Buttons[buttonIndex].Create(this, label, 0.25f, height, s_openMessages[buttonIndex]);
+            Buttons[buttonIndex].Create(this, label, 0.25f, height, (int)s_openMessages[buttonIndex]);
         }
         for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
         {
-            Buttons[buttonIndex].HorizontalAlign = TextBox.AlignCenter;
+            Buttons[buttonIndex].HorizontalAlign = TextAlignment.Center;
         }
         Time = -2.0;
 
         VersionText = (TextControl?)WindowManager.CreateWindow("Version", "TextControl", this, null);
         if (VersionText != null)
         {
-            VersionText.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
+            VersionText.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, StringId.None, TextAlignment.Center, StringId.None, false);
             string format = "";
-            ResourceStrings.Load(1271, ref format, 256);
+            ResourceStrings.Load(ResourceStrings.IdsVersionFormat, ref format, 256);
             string version = ResourceFormat.FormatWide(format, (int)(byte)(ClientMain.ClientVersion >> 24), (int)((ClientMain.ClientVersion >> 16) & 0xFF));
             VersionText.ReplaceText(version);
         }
         ((Event.IHandler)this).Add(UserCommand.Cancel);
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel)
         {
@@ -207,17 +204,17 @@ public class TypeSelect : Window3D, Event.IHandler
         return true;
     }
 
-    public int Selection;
+    public IntroState Selection;
 
-    public TextMessageButton[] Buttons = Arrays.New<TextMessageButton>(5);
+    public TextMessageButton[] Buttons = Arrays.New<TextMessageButton>(ButtonCount);
 
-    public Window3D?[] Frames = new Window3D?[5];
+    public Window3D[] Frames = new Window3D[ButtonCount];
 
     public TextControl? VersionText;
 
     public double Time;
 
-    public int Pending;
+    public IntroState Pending;
 
     public bool Closing;
 
@@ -232,4 +229,12 @@ public class TypeSelect : Window3D, Event.IHandler
         Event.IHandler.Destruct(this);
         base.Destruct();
     }
+
+    private const StringId IdsOnlinePlayNotice = (StringId)0x601EB;
+
+    private const StringId IdsLan = (StringId)0x601ED;
+
+    private const StringId IdsInternet = (StringId)0x601EC;
+
+    private const StringId IdsChooseGameType = (StringId)0x601F0;
 }

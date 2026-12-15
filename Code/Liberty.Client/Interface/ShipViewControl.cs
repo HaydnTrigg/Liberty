@@ -5,6 +5,7 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Client.Flight;
+using Liberty.Platform;
 
 namespace Liberty.Client.Interface;
 
@@ -61,7 +62,7 @@ public class ShipViewControl : WindowControl
 
     public Vector LastMouse;
 
-    public List<Object3D?> Icons = [];
+    public List<Object3D> Icons = [];
 
     public List<HardpointType> Types = [];
 
@@ -84,13 +85,14 @@ public class ShipViewControl : WindowControl
         global::System.ReadOnlySpan<Rgba> colors = [new Rgba(255, 255, 255, 255), new Rgba(50, 70, 100, 255), new Rgba(50, 70, 100, 255)];
         for (int lightIndex = 0; lightIndex < LightCount; lightIndex++)
         {
-            Lights[lightIndex] = new EngineLight(-1);
-            Lights[lightIndex]!.SetType(EngineLight.Directional, false);
+            EngineLight light = new(LightType.Invalid);
+            Lights[lightIndex] = light;
+            light.SetType(LightType.Directional, false);
             Vector direction = directions[lightIndex];
             direction.Normalize();
-            Lights[lightIndex]!.SetDirection(-direction);
-            Lights[lightIndex]!.SetColor(colors[lightIndex]);
-            Lights[lightIndex]!.Enable();
+            light.SetDirection(-direction);
+            light.SetColor(colors[lightIndex]);
+            light.Enable();
         }
     }
 
@@ -105,7 +107,7 @@ public class ShipViewControl : WindowControl
     {
         foreach (var icon in Icons)
         {
-            if (icon!.GetInstance() != -1)
+            if (icon.GetInstance() != -1)
                 icon.Release();
             icon.Delete();
         }
@@ -117,7 +119,7 @@ public class ShipViewControl : WindowControl
         ReleaseIcons();
 
         for (int lightIndex = 0; lightIndex < LightCount; lightIndex++)
-            Lights[lightIndex]!.Delete();
+            Require(Lights[lightIndex]).Delete();
 
         Models?.Delete();
         Models = null;
@@ -128,11 +130,11 @@ public class ShipViewControl : WindowControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = (IniFileReader?)argument;
+        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
 
         if (ini != null)
         {
@@ -211,7 +213,7 @@ public class ShipViewControl : WindowControl
         Camera.SetFovY(FovY);
         Camera.SetPane(ScreenPane);
         global::System.Span<int> viewport = stackalloc int[4];
-        OpenGl.GetIntegerv(OpenGl.Viewport, viewport);
+        OpenGl.GetViewport(viewport);
         OpenGl.SetViewportToCamera(view);
 
         global::Liberty.Engine.Cameras.ViewPane pane = view.Pane;
@@ -220,19 +222,19 @@ public class ShipViewControl : WindowControl
         area.Top = 0;
         area.Right = pane.Right - pane.Left - 1;
         area.Bottom = pane.Bottom - pane.Top - 1;
-        RenderHost.Pipeline.Clear(global::Liberty.Graphics.ClearFlags.Depth,
+        RenderHost.Pipeline.Clear(clearColor: false, clearDepth: true,
             new global::Liberty.Graphics.PixelRectangle { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom });
         OpenGl.PerspectiveCamera(view);
 
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-        RenderHost.Renderer.RenderInstance(view, Instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum | global::Liberty.Rendering.Meshes.RenderFlags.DontCullFaces, null, null);
-        OpenGl.Disable(OpenGl.DepthTest);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 0u);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-        OpenGl.Disable(OpenGl.DepthTest);
+        RenderHost.Pipeline.SetZEnable(true);
+        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        RenderHost.Pipeline.SetZWriteEnable(true);
+        RenderHost.Renderer.RenderInstance(view, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { SkipCulling = true }, null, null);
+        OpenGl.Disable(GlCapability.DepthTest);
+        RenderHost.Pipeline.SetZEnable(false);
+        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+        RenderHost.Pipeline.SetZWriteEnable(false);
+        OpenGl.Disable(GlCapability.DepthTest);
 
         OpenGl.SetCamera(WindowManager.Camera);
         OpenGl.SetViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -245,7 +247,7 @@ public class ShipViewControl : WindowControl
         EngineLight.SetAmbient(white);
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         return base.OnMouseButton(mouseEvent);
     }
@@ -293,11 +295,11 @@ public class ShipViewControl : WindowControl
                 {
                     float sphereRadius;
                     Vector sphereCenter;
-                    EngineHost.Engine.GetInstanceBoundingSphere(Instance, global::Liberty.Engine.Scene.EngineFlags.None, out sphereRadius, out sphereCenter);
+                    EngineHost.Engine.GetInstanceBoundingSphere(Instance, out sphereRadius, out sphereCenter);
                     Vector turned = new Transform(turnedOrientation, sphereCenter).RotateTranslate(axis * sphereRadius);
                     Vector half = (turned - sphereCenter) * 0.5f;
                     EngineHost.Engine.SetTransform(Model.Instance, new Transform(turnedOrientation, half));
-                    EngineHost.Engine.UpdateInstance(Model.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                    EngineHost.Engine.UpdateInstance(Model.Instance, 0);
                 }
             }
             else
@@ -374,7 +376,7 @@ public class ShipViewControl : WindowControl
         Models.Load(Instance);
 
         HardpointSummary? summary = Models.Hardpoints;
-        Equipment.Equip.RemoveAll(item => item.IsInternal() || summary!.FindName(item.GetHardpoint().GetString()) == -1);
+        Equipment.Equip.RemoveAll(item => item.IsInternal() || Require(summary).FindName(item.GetHardpoint().GetString()) == -1);
         Models.Attach(Equipment);
         ReleaseIcons();
 
@@ -404,15 +406,15 @@ public class ShipViewControl : WindowControl
         float depth = box.GetMax().Z - box.GetMin().Z;
         Radius = (width > depth ? width : depth) * 0.5f;
         Vector sphereCenter;
-        EngineHost.Engine.GetInstanceBoundingSphere(instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out sphereCenter);
+        EngineHost.Engine.GetInstanceBoundingSphere(instance, out _, out sphereCenter);
         Radius += sphereCenter.Magnitude();
         if (@fixed)
             Radius = 14.0f;
-        PlaceCamera(1);
+        PlaceCamera();
         ScreenPane.Left = ScreenPane.Top = ScreenPane.Right = ScreenPane.Bottom = 0;
     }
 
-    public void PlaceCamera(int mode)
+    public void PlaceCamera()
     {
         if (Instance == -1)
             return;
@@ -424,21 +426,11 @@ public class ShipViewControl : WindowControl
         else
             distance = scale * Radius < 2.0 ? 2.0f : scale * Radius;
 
-        if (mode == 1)
-        {
-            Transform cameraTransform = EngineHost.Engine.GetTransform(Instance);
-            cameraTransform.Orientation.XRotateRight(-MathConstants.Pi / 2);
-            Vector position = EngineHost.Engine.GetTransform(Instance).RotateTranslate(Center);
-            cameraTransform.Translation = position + cameraTransform.Orientation.GetK() * distance;
-            Camera.SetTransform(cameraTransform);
-        }
-        else if (mode == 0)
-        {
-            Transform cameraTransform = EngineHost.Engine.GetTransform(Instance);
-            Vector position = cameraTransform.RotateTranslate(Center);
-            cameraTransform.Translation = position + cameraTransform.Orientation.GetK() * distance;
-            Camera.SetTransform(cameraTransform);
-        }
+        Transform cameraTransform = EngineHost.Engine.GetTransform(Instance);
+        cameraTransform.Orientation.XRotateRight(-MathConstants.Pi / 2);
+        Vector position = EngineHost.Engine.GetTransform(Instance).RotateTranslate(Center);
+        cameraTransform.Translation = position + cameraTransform.Orientation.GetK() * distance;
+        Camera.SetTransform(cameraTransform);
     }
 
     public void Load(string? file, string? materials, bool @fixed, bool damaged)
@@ -452,23 +444,23 @@ public class ShipViewControl : WindowControl
 
             SetInstance(Model.Instance, @fixed);
             Vector sphereCenter;
-            EngineHost.Engine.GetInstanceBoundingSphere(Instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out sphereCenter);
+            EngineHost.Engine.GetInstanceBoundingSphere(Instance, out _, out sphereCenter);
             Transform world = EngineHost.Engine.GetTransform(Instance);
             Matrix3 worldOrientation = world.Orientation;
             Transform modelTransform = Transform.Identity;
             modelTransform.Translation = Matrix3.TransposeMultiply(worldOrientation, sphereCenter - world.Translation);
             EngineHost.Engine.SetTransform(Model.Instance, modelTransform);
-            EngineHost.Engine.UpdateInstance(Model.Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(Model.Instance, 0);
         }
     }
 
-    public void SetShip(uint shipArchetypeId, bool @fixed, bool damaged)
+    public void SetShip(ArchetypeId shipArchetypeId, bool @fixed, bool damaged)
     {
         SetEquipment(null);
-        ShipId.Id = shipArchetypeId;
-        Archetype.Ship? ship = Archetype.GetShip(ShipId.Id);
+        ShipId.Id = shipArchetypeId.Value;
+        Archetype.Ship ship = Archetype.RequireShip(new ArchetypeId(ShipId.Id));
         ModelLibraries?[] libraries = new ModelLibraries?[4];
-        int count = ModelLibraryRegister.LoadList(((ArchetypeClient.Root)ship!.ClientObject!).MaterialLibraries, libraries, 4);
+        int count = ModelLibraryRegister.LoadList(ship.RequireClientObject<ArchetypeClient.Root>().MaterialLibraries, libraries, 4);
         Load(ship.ArchetypeFile.GetString(), null, @fixed, damaged);
         for (int libraryIndex = 0; libraryIndex < count; libraryIndex++)
             ModelLibraryRegister.Release(ref libraries[libraryIndex]);
@@ -508,23 +500,23 @@ public class ShipViewControl : WindowControl
         return FindFreeHardpoint(GoodList.GetGoodId(item.ArchetypeId), any);
     }
 
-    public string? FindFreeHardpoint(uint good, bool any)
+    public string? FindFreeHardpoint(GoodId good, bool any)
     {
-        if (Models == null || good == 0)
+        if (Models == null || good == GoodId.None)
             return null;
 
-        List<string?> found = [];
+        List<string> found = [];
         Archetype.Gun? gun = null;
         Archetype.ShieldGenerator? shield = null;
-        int type = HardpointTypes.OfGood(good, ref gun, ref shield);
+        HardpointType type = HardpointTypes.OfGood(good, ref gun, ref shield);
 
         Archetype.Ship? ship = Archetype.GetShipByName(ShipId);
         HardpointSummary? summary = Models.Hardpoints;
-        foreach (var hardpointType in ship!.HardpointTypes)
+        foreach (var hardpointType in Require(ship).HardpointTypes)
         {
-            bool gunFits = type == (int)HardpointType.Gun && gun != null && HardpointTypes.Fits(gun, (int)hardpointType.Type);
-            bool shieldFits = shield != null && HardpointTypes.IsShieldGenerator(type) && HardpointTypes.Fits(shield, (int)hardpointType.Type);
-            if ((int)hardpointType.Type != type && !gunFits && !shieldFits)
+            bool gunFits = type == HardpointType.Gun && gun != null && HardpointTypes.Fits(gun, hardpointType.Type);
+            bool shieldFits = shield != null && HardpointTypes.IsShieldGenerator(type) && HardpointTypes.Fits(shield, hardpointType.Type);
+            if (hardpointType.Type != type && !gunFits && !shieldFits)
                 continue;
 
             foreach (CacheString name in hardpointType.Hardpoints)
@@ -561,7 +553,7 @@ public class ShipViewControl : WindowControl
         {
             for (int listedIndex = 0; listedIndex < listed; listedIndex++)
             {
-                if (string.Equals(GetHardpoint(listedIndex)!.Name, found[foundIndex], StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(Hardpoints[listedIndex].Name, found[foundIndex], StringComparison.OrdinalIgnoreCase))
                 {
                     if (listedIndex < bestIndex)
                     {
@@ -605,7 +597,7 @@ public class ShipViewControl : WindowControl
             return;
 
         Archetype.Ship? ship = Archetype.GetShipByName(ShipId);
-        foreach (var hardpointType in ship!.HardpointTypes)
+        foreach (var hardpointType in Require(ship).HardpointTypes)
         {
             foreach (CacheString name in hardpointType.Hardpoints)
             {
@@ -658,17 +650,17 @@ public class ShipViewControl : WindowControl
         {
             string? name = summary.GetName(hardpointIndex);
             GetTypes(name);
-            if (Types.Count == 0)
+            if (Types.Count == 0 || name == null)
                 continue;
 
             int best = -1;
-            int bestType = 0;
+            HardpointType bestType = HardpointType.None;
             for (int typeNameIndex = 0; typeNameIndex < HardpointTypes.GetCount(); typeNameIndex++)
             {
-                int type = HardpointTypes.s_names[typeNameIndex].Type;
+                HardpointType type = HardpointTypes.s_names[typeNameIndex].Type;
                 foreach (var allowed in Types)
                 {
-                    if (type == (int)allowed && type > bestType)
+                    if (type == allowed && type > bestType)
                     {
                         bestType = type;
                         best = typeNameIndex;
@@ -677,7 +669,7 @@ public class ShipViewControl : WindowControl
             }
             if (best >= 0)
             {
-                typedHardpoints.Add(new ShipViewHardpoint(HardpointTypes.s_names[best].Ids, name!, HardpointTypes.GetKind(bestType),
+                typedHardpoints.Add(new ShipViewHardpoint(HardpointTypes.s_names[best].Ids, name, HardpointTypes.GetKind(bestType),
                     HardpointTypes.GetGroup(bestType), best));
             }
         }
@@ -717,9 +709,9 @@ public class ShipViewControl : WindowControl
         color.A = (byte)DoubleToInt(alpha * 255.0);
     }
 
-    internal static void FindHardpoint(ShipViewControl? view, string? name)
+    internal static void FindHardpoint(ShipViewControl view, string? name)
     {
-        view!.HardpointTransform = Liberty.Engine.Mathematics.Transform.Identity;
+        view.HardpointTransform = Liberty.Engine.Mathematics.Transform.Identity;
         if (view.Parent != null)
         {
             WindowControl? control = view.Parent.AsControl();

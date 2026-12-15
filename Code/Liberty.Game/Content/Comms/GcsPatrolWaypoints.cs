@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsPatrolWaypoints : GcsLine
 {
-    public GcsPatrolWaypoints(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsPatrolWaypoints(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         NpcShip? npc = system.FindNpcShip(Sender);
         if (npc == null || npc.GetBehavior() == null || !GcsLineParts.UseSenderVoice(this, VoiceFlags.HailHailee))

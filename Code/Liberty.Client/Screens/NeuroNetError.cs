@@ -21,18 +21,18 @@ public class NeuroNetError : WindowControl, Event.IHandler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Mouse.SetCursor("Arrow", false);
         CreateStatic("Frame", "Interface\\NeuroNet\\errorexplanation.cmp", new Vector(0.0f, 0.0f, -1.7f), null,
             GeneralDialogs.s_origin, false, false, false, true, true, false, 0);
-        Text = CreateText("Text", "SubHeader", new Vector(0.0f, 0.0f, -1.0f), null, 0.53f, 0.1335f, 0, 1, 0,
+        Text = CreateText("Text", "SubHeader", new Vector(0.0f, 0.0f, -1.0f), null, 0.53f, 0.1335f, StringId.None, TextAlignment.Center, StringId.None,
             false);
-        Text!.Block!.SetWrap(true);
+        Text.Block.SetWrap(true);
         OkButton = CreateButton("ErrorOkayButton", "ui_select_item", new Vector(-0.012f, -0.075f, -1.0f),
-            new Vector(0.133f, 0.026f, 0.0f), false, 0, 0, 0);
+            new Vector(0.133f, 0.026f, 0.0f), false, StringId.None, UserCommand.None);
         CreateText("ErrorOkayText", "ButtonText", new Vector(-0.023f, -0.09f, -1.0f), null, 0.158f,
-            0.06f, (int)ResourceStrings.IdsOk, 1, 0, false);
+            0.06f, ResourceStrings.IdsOk, TextAlignment.Center, StringId.None, false);
         ZOrder = GeneralDialogs.DialogZOrder;
         Layer = GeneralDialogs.DialogLayer;
         MouseShownBeforePause = NeuroNetPause.Suspend();
@@ -40,7 +40,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
         KeyMap.PushHandler(this);
         ((Event.IHandler)this).Add(UserCommand.Cancel);
         ((Event.IHandler)this).Add(UserCommand.Enter);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Draw()
@@ -64,7 +64,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
         GeneralDialogs.ShowDialogAt(this, offset);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
@@ -78,7 +78,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
         return false;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {
@@ -94,7 +94,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
     {
         if (Parent != null)
         {
-            Parent.HandleCommand(ControlNotification.ConfirmAnswered, null, 0);
+            Parent.HandleCommand(WindowCommand.ConfirmDeclined, null, 0);
         }
         NeuroNetPause.Resume(MouseShownBeforePause);
         ReleaseMouse();

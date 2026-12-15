@@ -3,12 +3,15 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Shaders;
+using Liberty.Platform;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Graphics.FixedFunction;
 
 internal sealed class FixedFunctionDevice : IDisposable
 {
+    private const uint DefaultsSlot = 1;
+
     private const uint DefaultNormalOffset = 0;
     private const uint DefaultDiffuseOffset = 12;
     private const uint DefaultSpecularOffset = 16;
@@ -44,13 +47,13 @@ internal sealed class FixedFunctionDevice : IDisposable
         BufferDescription defaultsDescription = new() { ByteWidth = DefaultsSize, Usage = Usage.Immutable, BindFlags = BindFlags.VertexBuffer };
         HResult.Check(device.Device.CreateBuffer<byte>(defaultsDescription, values, out _defaults), "CreateBuffer(vertex defaults)");
 
-        HResult.Check(device.Device.CreateConstantBuffer<TransformConstants>(out _constants[0]), "CreateBuffer(fixed function constants)");
-        HResult.Check(device.Device.CreateConstantBuffer<LightingConstants>(out _constants[1]), "CreateBuffer(fixed function constants)");
-        HResult.Check(device.Device.CreateConstantBuffer<PixelConstants>(out _constants[2]), "CreateBuffer(fixed function constants)");
-        HResult.Check(device.Device.CreateConstantBuffer<DrawConstants>(out _constants[3]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<TransformConstants>(out _constants[FixedFunctionConstants.TransformSlot]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<LightingConstants>(out _constants[FixedFunctionConstants.LightingSlot]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<PixelConstants>(out _constants[FixedFunctionConstants.PixelSlot]), "CreateBuffer(fixed function constants)");
+        HResult.Check(device.Device.CreateConstantBuffer<DrawConstants>(out _constants[FixedFunctionConstants.DrawSlot]), "CreateBuffer(fixed function constants)");
     }
 
-    public bool IsValid => _vertexShader != null && _pixelShader != null && _defaults != null && _constants[3] != null;
+    public bool IsValid => _vertexShader != null && _pixelShader != null && _defaults != null && _constants[FixedFunctionConstants.DrawSlot] != null;
 
     public void Bind()
     {
@@ -59,7 +62,7 @@ internal sealed class FixedFunctionDevice : IDisposable
         context.PSSetShader(_pixelShader);
         context.VSSetConstantBuffers(0, _constants);
         context.PSSetConstantBuffers(0, _constants);
-        context.IASetVertexBuffer(1, _defaults, 0, 0);
+        context.IASetVertexBuffer(DefaultsSlot, _defaults, 0, 0);
     }
 
     public void WriteConstants<T>(int index, in T values) where T : unmanaged
@@ -115,7 +118,7 @@ internal sealed class FixedFunctionDevice : IDisposable
     }
 
     private static void Add(List<InputElement> elements, string name, uint index, DxgiFormat format, bool fromVertex, uint offset) =>
-        elements.Add(new InputElement(name, index, format, fromVertex ? 0u : 1u, offset));
+        elements.Add(new InputElement(name, index, format, fromVertex ? 0u : DefaultsSlot, offset));
 
     private static DxgiFormat FloatFormat(int count) => count switch
     {
@@ -131,14 +134,14 @@ internal sealed class FixedFunctionDevice : IDisposable
         {
             return state;
         }
-        (uint source, uint destination) = (BlendFactor(key.Source, true), BlendFactor(key.Destination, false));
-        if (key.Source == 12)
+        (BlendFactor source, BlendFactor destination) = (Supported(key.Source, true), Supported(key.Destination, false));
+        if (key.Source == BlendFactor.BothSourceAlpha)
         {
-            (source, destination) = (5, 6);
+            (source, destination) = (BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
         }
-        else if (key.Source == 13)
+        else if (key.Source == BlendFactor.BothInverseSourceAlpha)
         {
-            (source, destination) = (6, 5);
+            (source, destination) = (BlendFactor.InverseSourceAlpha, BlendFactor.SourceAlpha);
         }
         BlendDescription description = new();
         description.RenderTarget[0] = new RenderTargetBlendDescription
@@ -146,10 +149,10 @@ internal sealed class FixedFunctionDevice : IDisposable
             BlendEnable = key.Enable ? 1 : 0,
             SourceBlend = source,
             DestinationBlend = destination,
-            BlendOperation = key.Operation is >= 1 and <= 5 ? key.Operation : 1,
-            SourceBlendAlpha = 2,
-            DestinationBlendAlpha = 1,
-            BlendOperationAlpha = 1,
+            BlendOperation = key.Operation is >= BlendOperation.Add and <= BlendOperation.Maximum ? key.Operation : BlendOperation.Add,
+            SourceBlendAlpha = BlendFactor.One,
+            DestinationBlendAlpha = BlendFactor.Zero,
+            BlendOperationAlpha = BlendOperation.Add,
             RenderTargetWriteMask = (byte)(key.WriteMask & 0xF),
         };
         HResult.Check(_device.Device.CreateBlendState(description, out ID3D11BlendState? created), "CreateBlendState");
@@ -157,12 +160,13 @@ internal sealed class FixedFunctionDevice : IDisposable
         return created;
     }
 
-    private static uint BlendFactor(uint factor, bool source) => factor switch
+    private static BlendFactor Supported(BlendFactor factor, bool source) => factor switch
     {
-        >= 1 and <= 6 or 9 or 10 or 11 => factor,
-        7 => 2,
-        8 => 1,
-        _ => source ? 2u : 1u,
+        >= BlendFactor.Zero and <= BlendFactor.InverseSourceAlpha or BlendFactor.DestinationColor or
+            BlendFactor.InverseDestinationColor or BlendFactor.SourceAlphaSaturate => factor,
+        BlendFactor.DestinationAlpha => BlendFactor.One,
+        BlendFactor.InverseDestinationAlpha => BlendFactor.Zero,
+        _ => source ? BlendFactor.One : BlendFactor.Zero,
     };
 
     public ID3D11DepthStencilState? DepthStencil(DepthStencilKey key)
@@ -173,16 +177,16 @@ internal sealed class FixedFunctionDevice : IDisposable
         }
         DepthStencilOperationDescription face = new()
         {
-            StencilFailOperation = Clamp(key.Fail, 1, 8),
-            StencilDepthFailOperation = Clamp(key.DepthFail, 1, 8),
-            StencilPassOperation = Clamp(key.Pass, 1, 8),
-            StencilFunction = Clamp(key.Function, 1, 8),
+            StencilFailOperation = Clamp(key.Fail, StencilOperation.Keep, StencilOperation.Decrement),
+            StencilDepthFailOperation = Clamp(key.DepthFail, StencilOperation.Keep, StencilOperation.Decrement),
+            StencilPassOperation = Clamp(key.Pass, StencilOperation.Keep, StencilOperation.Decrement),
+            StencilFunction = Clamp(key.Function, CompareFunction.Never, CompareFunction.Always),
         };
         DepthStencilDescription description = new()
         {
             DepthEnable = key.DepthEnable ? 1 : 0,
             DepthWriteMask = key.DepthWrite ? 1u : 0u,
-            DepthFunction = Clamp(key.DepthFunction, 1, 8),
+            DepthFunction = Clamp(key.DepthFunction, CompareFunction.Never, CompareFunction.Always),
             StencilEnable = key.StencilEnable ? 1 : 0,
             StencilReadMask = key.ReadMask,
             StencilWriteMask = key.WriteMask,
@@ -202,8 +206,8 @@ internal sealed class FixedFunctionDevice : IDisposable
         }
         RasterizerDescription description = new()
         {
-            FillMode = key.FillMode == 2 ? 2u : 3u,
-            CullMode = Clamp(key.CullMode, 1, 3),
+            FillMode = key.FillMode == FillMode.Wireframe ? FillMode.Wireframe : FillMode.Solid,
+            CullMode = Clamp(key.CullMode, CullMode.None, CullMode.CounterClockwise),
             DepthBias = key.DepthBias,
             DepthClipEnable = 1,
         };
@@ -218,32 +222,35 @@ internal sealed class FixedFunctionDevice : IDisposable
         {
             return state;
         }
-        bool anisotropic = key.MinFilter == 3 || key.MagFilter == 3;
-        uint filter = anisotropic ? 0x55u :
-            (key.MinFilter == 2 ? 0x10u : 0) | (key.MagFilter == 2 ? 0x4u : 0) | (key.MipFilter >= 2 ? 0x1u : 0);
+        bool anisotropic = key.MinFilter == TextureFilter.Anisotropic || key.MagFilter == TextureFilter.Anisotropic;
+        uint filter = anisotropic ? SamplerDescription.FilterAnisotropic :
+            (key.MinFilter == TextureFilter.Linear ? SamplerDescription.FilterMinLinear : 0) |
+            (key.MagFilter == TextureFilter.Linear ? SamplerDescription.FilterMagLinear : 0) |
+            (key.MipFilter >= TextureFilter.Linear ? SamplerDescription.FilterMipLinear : 0);
         float[] border = GraphicsDevice.ColorToFloats(key.BorderColor);
         SamplerDescription description = new()
         {
             Filter = filter,
-            AddressU = Clamp(key.AddressU, 1, 5),
-            AddressV = Clamp(key.AddressV, 1, 5),
-            AddressW = Clamp(key.AddressW, 1, 5),
+            AddressU = Clamp(key.AddressU, TextureAddress.Wrap, TextureAddress.MirrorOnce),
+            AddressV = Clamp(key.AddressV, TextureAddress.Wrap, TextureAddress.MirrorOnce),
+            AddressW = Clamp(key.AddressW, TextureAddress.Wrap, TextureAddress.MirrorOnce),
             MipLodBias = BitConverter.UInt32BitsToSingle(key.LodBias),
             MaxAnisotropy = Math.Clamp(key.MaxAnisotropy, 1, 16),
-            ComparisonFunction = 1,
+            ComparisonFunction = CompareFunction.Never,
             BorderRed = border[0],
             BorderGreen = border[1],
             BorderBlue = border[2],
             BorderAlpha = border[3],
             MinLod = key.MaxMipLevel,
-            MaxLod = key.MipFilter == 0 ? key.MaxMipLevel : float.MaxValue,
+            MaxLod = key.MipFilter == TextureFilter.None ? key.MaxMipLevel : float.MaxValue,
         };
         HResult.Check(_device.Device.CreateSamplerState(description, out ID3D11SamplerState? created), "CreateSamplerState");
         _samplers[key] = created;
         return created;
     }
 
-    private static uint Clamp(uint value, uint lowest, uint highest) => value < lowest || value > highest ? lowest : value;
+    private static T Clamp<T>(T value, T lowest, T highest) where T : struct, Enum =>
+        Comparer<T>.Default.Compare(value, lowest) < 0 || Comparer<T>.Default.Compare(value, highest) > 0 ? lowest : value;
 
     public ID3D11Buffer? UploadVertices(ReadOnlySpan<byte> vertices, uint stride, out uint offset) =>
         _vertexRing.Upload(_device, vertices, (uint)vertices.Length, stride, out offset);
@@ -304,7 +311,7 @@ internal sealed class FixedFunctionDevice : IDisposable
                 _ring = null;
                 _size = Math.Max(initialSize, (uint)System.Numerics.BitOperations.RoundUpToPowerOf2(length));
                 BufferDescription description = new() { ByteWidth = _size, Usage = Usage.Dynamic, BindFlags = bind, CpuAccessFlags = CpuAccessFlags.Write };
-                if (!HResult.Check(device.Device.CreateBuffer(description, out _ring), "CreateBuffer(upload ring)"))
+                if (!HResult.Check(device.Device.CreateBuffer(description, out _ring), "CreateBuffer(upload ring)") || _ring == null)
                 {
                     return null;
                 }
@@ -318,7 +325,7 @@ internal sealed class FixedFunctionDevice : IDisposable
                 start = 0;
                 type = MapType.WriteDiscard;
             }
-            if (!HResult.Check(device.Context.Write(_ring!, type, start, values), "Map(upload ring)"))
+            if (!HResult.Check(device.Context.Write(_ring, type, start, values), "Map(upload ring)"))
             {
                 return null;
             }

@@ -1,20 +1,23 @@
+using Liberty.Game.Server.Players;
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Server.Bases;
 
 public static class Gameflow
 {
-    public static uint FindLocation(uint @base, string? nickname)
+    public static RoomId FindLocation(BaseId @base, string? nickname)
     {
         return BaseData.MakeLocationId(@base, nickname);
     }
 
-    public static uint GetSpaceflightLocation()
+    public static RoomId GetSpaceflightLocation()
     {
-        return GameConstants.SpaceflightLocationId.Id;
+        return GameConstants.SpaceflightLocationId;
     }
 
-    public static void GetBasePosition(uint system, uint @base, ref Vector position)
+    public static void GetBasePosition(SystemId system, BaseId @base, ref Vector position)
     {
-        if ((@base & 0x3FFFFFFF) == 0 || (system & 0x3FFFFFFF) == 0)
+        if (!@base.IsValid || !system.IsValid)
         {
             return;
         }
@@ -48,12 +51,12 @@ public static class Gameflow
 
     public static void GetCostumeById(int id, ref Costume costume)
     {
-        CostumeDescriptions.Get().GetCostume(id, ref costume);
+        CostumeDescriptions.Required.GetCostume(id, ref costume);
     }
 
-    public static int GetBodyPart(string? name, int kind)
+    public static int GetBodyPart(string? name, CostumePart kind)
     {
-        Bodypart? part = CostumeDescriptions.Get().FindBodypart(kind, name);
+        Bodypart? part = CostumeDescriptions.Required.FindBodypart(kind, name);
         if (part == null)
         {
             GameLog.Error($"Cannot find bodypart {name}");
@@ -64,7 +67,7 @@ public static class Gameflow
 
     public static int GetAccessory(string? name)
     {
-        AccessoryDescription? part = CostumeDescriptions.Get().FindAccessory(name);
+        AccessoryDescription? part = CostumeDescriptions.Required.FindAccessory(name);
         if (part == null)
         {
             GameLog.Error($"Cannot find accessory {name}");
@@ -73,9 +76,9 @@ public static class Gameflow
         return (int)part.Id;
     }
 
-    public static void GetCostumeSkeletonGender(in Costume costume, ref int gender)
+    public static void GetCostumeSkeletonGender(in Costume costume, ref Gender gender)
     {
-        gender = CostumeDescriptions.Get().GetCostumeGender(in costume);
+        gender = CostumeDescriptions.Required.GetCostumeGender(in costume);
     }
 
     public static uint CharacterCreate(CharacterDescription description)
@@ -87,7 +90,7 @@ public static class Gameflow
 
     public static void CharacterDestroy(ref uint character)
     {
-        if ((character & 0x3FFFFFFF) != 0)
+        if (!NicknameId.IsNull(character))
         {
             BaseDatabase.Get().RemoveCharacter(character);
             character = 0;
@@ -147,21 +150,21 @@ public static class Gameflow
         }
     }
 
-    public static void MissionVendorAcceptance(uint mission, bool accepted, FormattedText text, uint client)
+    public static void MissionVendorAcceptance(uint mission, bool accepted, FormattedText text, ClientId client)
     {
         BaseDatabase.Get().MissionAcceptance(mission, accepted, text, client);
     }
 
-    public static void ReportWhyMissionVendorEmpty(uint client, MissionVendorEmptyReason reason)
+    public static void ReportWhyMissionVendorEmpty(ClientId client, MissionVendorEmptyReason reason)
     {
-        ServerModule.Current._client.SendMissionVendorWhyEmpty(client, (uint)reason);
+        ServerModule.Current.Client.SendMissionVendorWhyEmpty(client, reason);
     }
 
     public static uint NewsBroadcastCreate(NewsBroadcastDescription description)
     {
         NewsBroadcastProperties properties = new();
         properties.Initialize(description);
-        return BaseDatabase.Get().AddNews(properties, 0);
+        return BaseDatabase.Get().AddNews(properties, ClientId.All);
     }
 
     public static void NewsBroadcastDestroy(ref uint news)
@@ -173,13 +176,13 @@ public static class Gameflow
         }
     }
 
-    public static int GetCharacterPlacementCount(uint location)
+    public static int GetCharacterPlacementCount(RoomId location)
     {
         BaseRoom? room = BaseDatabase.Get().GetRoom(location);
         return room != null ? room.GetPlacementCount() : 0;
     }
 
-    public static bool GetCharacterPlacementByName(uint location, string? name, ref int index)
+    public static bool GetCharacterPlacementByName(RoomId location, string? name, ref int index)
     {
         BaseRoom? room = BaseDatabase.Get().GetRoom(location);
         if (room == null)
@@ -191,13 +194,13 @@ public static class Gameflow
         return index != -1;
     }
 
-    public static string? GetCharacterPlacementName(uint location, int index)
+    public static string? GetCharacterPlacementName(RoomId location, int index)
     {
         CharacterPlacementInfo? placement = FindPlacement(location, index);
         return placement != null ? placement.Name : "";
     }
 
-    public static void GetCharacterPlacementPosture(uint location, int index, ref uint posture)
+    public static void GetCharacterPlacementPosture(RoomId location, int index, ref Posture posture)
     {
         CharacterPlacementInfo? placement = FindPlacement(location, index);
         if (placement == null)
@@ -205,17 +208,17 @@ public static class Gameflow
             return;
         }
 
-        posture = (uint)placement.Posture;
+        posture = placement.Posture;
     }
 
-    internal static CharacterPlacementInfo? FindPlacement(uint location, int index)
+    internal static CharacterPlacementInfo? FindPlacement(RoomId location, int index)
     {
         BaseRoom? room = BaseDatabase.Get().GetRoom(location);
         return room != null ? room.GetPlacement(index) : null;
     }
 
-    internal static ServerBaseInfo? FindMarket(uint @base)
+    internal static ServerBaseInfo? FindMarket(BaseId @base)
     {
-        return (@base & 0x3FFFFFFF) != 0 ? BaseDatabase.Get().GetBase(@base) : null;
+        return @base.IsValid ? BaseDatabase.Get().GetBase(@base) : null;
     }
 }

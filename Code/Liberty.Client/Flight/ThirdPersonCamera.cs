@@ -98,7 +98,7 @@ public class ThirdPersonCamera : HudCamera
         AngularAcceleration = MathConstants.Pi / 64;
     }
 
-    public void Load(string? file)
+    public void Load(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -116,7 +116,7 @@ public class ThirdPersonCamera : HudCamera
         CheckAspect(this);
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
         ((Event.IHandler)this).Add(UserCommand.ToggleLevelCamera);
         return base.Activate(pane);
@@ -132,7 +132,7 @@ public class ThirdPersonCamera : HudCamera
             Ship? commonShip = TargetShip(ship);
             if (commonShip != null)
             {
-                ArchetypeClient.Ship? clientArchetype = (ArchetypeClient.Ship?)commonShip.GetArchetype()!.ClientObject;
+                ArchetypeClient.Ship? clientArchetype = (ArchetypeClient.Ship?)commonShip.GetArchetype().ClientObject;
                 if (clientArchetype != null)
                 {
                     AngularSlerpMultiplier = clientArchetype.CameraAngularSlerpMultiplier;
@@ -187,7 +187,7 @@ public class ThirdPersonCamera : HudCamera
             return false;
         }
 
-        ClientGameObject ship = (ClientGameObject)Target.Get()!;
+        ClientGameObject ship = (ClientGameObject)RequiredTarget;
         ref readonly Matrix3 orientation = ref ship.GetOrientation();
         Matrix3 viewOrientation = orientation;
         Vector position = ship.GetPosition();
@@ -351,7 +351,7 @@ public class ThirdPersonCamera : HudCamera
         return true;
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable())
         {
@@ -386,16 +386,16 @@ public class ThirdPersonCamera : HudCamera
         base.FilterKeyCommand();
     }
 
-    public override void Render(SceneParts parts)
+    public override void Render()
     {
         if (Target.Get() != null)
         {
-            RenderOwn(parts);
+            RenderOwn();
             if (ClientConfig.IsOptionOn(ConfigOption.Hud))
             {
-                OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
+                OpenGl.Clear(color: false, depth: true);
             }
-            base.Render(parts);
+            base.Render();
         }
     }
 }

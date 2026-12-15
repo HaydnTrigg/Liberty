@@ -2,7 +2,7 @@ namespace Liberty.Game.Server;
 
 public class ControllerEntry
 {
-    public void Load(string? dll, Controllers.Priority order)
+    public void Load(string dll, Controllers.Priority order)
     {
         Priority = order;
         Module = GameApi.DllLoadLibrary(dll);
@@ -39,6 +39,9 @@ public class ControllerEntry
     }
 
     public global::Liberty.Game.Content.ContentObject? Instance;
+
+    public global::Liberty.Game.Content.ContentObject RequiredInstance => Instance ?? throw new global::System.InvalidOperationException("The controller has no instance.");
+
     public global::Liberty.Game.Content.ContentModule? Module;
     public float HeartbeatInterval;
     public float TimeSinceHeartbeat;

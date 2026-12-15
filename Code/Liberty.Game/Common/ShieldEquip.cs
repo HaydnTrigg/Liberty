@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
@@ -51,7 +53,7 @@ public class ShieldEquip : AttachedEquip
     public float OfflineRebuildTime;
     public float MaxHitPoints;
 
-    public ShieldEquip(EquippedObject? owner, ushort id, Archetype.Shield? archetype, bool temporary) : base(EquipType.Shield, owner, id, archetype, temporary)
+    public ShieldEquip(EquippedObject owner, ushort id, Archetype.Shield archetype, bool temporary) : base(EquipType.Shield, owner, id, archetype, temporary)
     {
         Online = false;
         ShieldHitPoints = 0.0f;
@@ -88,14 +90,14 @@ public class ShieldEquip : AttachedEquip
         return base.IsFunctioning() && Online;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (!IsFunctioning() && IsActive() && CanActivate())
         {
-            Notify(INotify.Event.UpdateShieldHealth, null);
+            Notify(new UpdateShieldHealthNotification());
             ActivateInternal(true);
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void Destroy()
@@ -134,45 +136,45 @@ public class ShieldEquip : AttachedEquip
         {
             if (GetOfflineThreshold() >= GetRelativeHealth())
             {
-                Notify(INotify.Event.ShieldOffline, null);
+                Notify(new ShieldOfflineNotification());
                 RebuildEndTime = GetOfflineRebuildTime() + Timing.GetGlobalTime();
                 ActivateInternal(false);
             }
         }
         else if (IsActive() && CanActivate())
         {
-            Notify(INotify.Event.UpdateShieldHealth, null);
+            Notify(new UpdateShieldHealthNotification());
             ActivateInternal(true);
         }
     }
 
-    public override bool Connect(string? hardpoint)
+    public override bool Connect(string hardpoint)
     {
         bool result = base.Connect(hardpoint);
         if (result)
         {
-            GameObject? @object = Attachment!.GetPhysicsOwner();
-            @object!.FlagPartAsShield(@object.InstanceToPart(Attachment.GetRootIndex()));
-            Attachment.EnableCollisions(Online);
+            GameObject @object = RequiredAttachment.RequiredPhysicsOwner;
+            @object.FlagPartAsShield(@object.InstanceToPart(RequiredAttachment.GetRootIndex()));
+            RequiredAttachment.EnableCollisions(Online);
 
-            int root = Attachment.GetRootIndex();
+            int root = RequiredAttachment.GetRootIndex();
             Vector center = default;
-            float radius = Attachment.GetPhysicsOwner()!.GetPhysicalRadius(ref center);
+            float radius = RequiredAttachment.RequiredPhysicsOwner.GetPhysicalRadius(ref center);
             center = EngineHost.Engine.GetTransform(root).InverseRotateTranslate(center);
-            EngineHost.Engine.SetInstanceBoundingSphere(root, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, radius, center);
+            EngineHost.Engine.SetInstanceBoundingSphere(root, radius, center, recurse: false);
         }
         return result;
     }
 
-    protected internal void AddGenerator(ShieldGeneratorEquip? generator)
+    protected internal void AddGenerator(ShieldGeneratorEquip generator)
     {
-        Archetype.ShieldGenerator? addedArchetype = generator!.ShieldGeneratorArchetype();
-        if (GeneratorArchetype == null || GeneratorArchetype.Toughness < addedArchetype!.Toughness)
+        Archetype.ShieldGenerator? addedArchetype = generator.ShieldGeneratorArchetype();
+        if (GeneratorArchetype == null || GeneratorArchetype.Toughness < addedArchetype.Toughness)
         {
             GeneratorArchetype = addedArchetype;
         }
         int count = Generators.Count;
-        OfflineThreshold = (count * OfflineThreshold + addedArchetype!.OfflineThreshold) / (count + 1);
+        OfflineThreshold = (count * OfflineThreshold + addedArchetype.OfflineThreshold) / (count + 1);
         if (addedArchetype.OfflineRebuildTime > OfflineRebuildTime)
         {
             OfflineRebuildTime = addedArchetype.OfflineRebuildTime;
@@ -180,8 +182,8 @@ public class ShieldEquip : AttachedEquip
         float capacity = addedArchetype.MaxCapacity;
         MaxHitPoints += capacity;
         SetHitPoints(GetHitPoints() + capacity);
-        Generators.Add(generator!);
-        Update(0.0f, 0);
+        Generators.Add(generator);
+        Update(0.0f, UpdateLevel.Full);
     }
 
     protected internal void RemoveGenerator(ShieldGeneratorEquip? generator)
@@ -196,11 +198,11 @@ public class ShieldEquip : AttachedEquip
         foreach (ShieldGeneratorEquip other in Generators)
         {
             Archetype.ShieldGenerator? otherArchetype = other.ShieldGeneratorArchetype();
-            if (GeneratorArchetype == null || GeneratorArchetype.Toughness < otherArchetype!.Toughness)
+            if (GeneratorArchetype == null || GeneratorArchetype.Toughness < otherArchetype.Toughness)
             {
                 GeneratorArchetype = otherArchetype;
             }
-            OfflineThreshold += otherArchetype!.OfflineThreshold;
+            OfflineThreshold += otherArchetype.OfflineThreshold;
             if (otherArchetype.OfflineRebuildTime > OfflineRebuildTime)
             {
                 OfflineRebuildTime = otherArchetype.OfflineRebuildTime;
@@ -208,9 +210,9 @@ public class ShieldEquip : AttachedEquip
             MaxHitPoints += otherArchetype.MaxCapacity;
         }
 
-        if (GeneratorArchetype != null && GeneratorArchetype.GetId() != previousArchetype!.GetId())
+        if (GeneratorArchetype != null && GeneratorArchetype.GetId() != (previousArchetype ?? throw new InvalidOperationException("The shield had no generator.")).GetId())
         {
-            Notify(INotify.Event.RemoveShieldGenerator, null);
+            Notify(new RemoveShieldGeneratorNotification());
         }
         if (Generators.Count != 0)
         {
@@ -220,7 +222,7 @@ public class ShieldEquip : AttachedEquip
         {
             SetHitPoints(0.0f);
         }
-        Update(0.0f, 0);
+        Update(0.0f, UpdateLevel.Full);
     }
 
     public float GetWeaponModifier(in IdString weaponType)
@@ -228,7 +230,7 @@ public class ShieldEquip : AttachedEquip
         float sum = 0.0f;
         foreach (var generator in Generators)
         {
-            sum += WeaponModifierDatabase.GetModifier(weaponType, generator!.ShieldGeneratorArchetype()!.ShieldType);
+            sum += WeaponModifierDatabase.GetModifier(weaponType, generator.ShieldGeneratorArchetype().ShieldType);
         }
         float count = (float)Generators.Count;
         if (count != 0.0f)
@@ -260,7 +262,7 @@ public class ShieldEquip : AttachedEquip
             {
                 Attachment.EnableCollisions(raise);
                 Online = raise;
-                Notify(INotify.Event.SetShieldInternal, Online);
+                Notify(new SetShieldInternalNotification(Online));
             }
             else
             {

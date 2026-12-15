@@ -2,5 +2,5 @@ namespace Liberty.Rendering.Materials;
 
 public interface IMaterialBatcherCallback
 {
-    void BeginPrimitive(object? clientObject, object? clientRoom);
+    void BeginPrimitive(IBatchClient? client);
 }

@@ -10,7 +10,7 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
     protected internal CacheString Hardpoint = new();
     protected internal DamageEntry.SubObjectFate Fate;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DestroyHardpointAttachmentAction action = new DestroyHardpointAttachmentAction();
         action.CopyArchetypeProperties(this);
@@ -38,13 +38,13 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             if (string.Equals(Hardpoint, s_randomName, global::System.StringComparison.OrdinalIgnoreCase))
             {
-                EquippedObject? equippedObject = Owner.CommonEquippedObject();
+                EquippedObject equippedObject = RequiredOwner.CommonEquippedObject();
                 int count = 0;
                 EquipTraverser traverser = new EquipTraverser(EquipType.Attached);
                 for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
@@ -80,8 +80,8 @@ public class DestroyHardpointAttachmentAction : ServerFuseAction
             if (!string.IsNullOrEmpty(Hardpoint.Value))
             {
                 DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
-                Owner.DestroyHardpointAttachment(Hardpoint, Fate, damage);
-                Owner.ApplyDamageList(damage);
+                RequiredOwner.DestroyHardpointAttachment(Hardpoint, Fate, damage);
+                RequiredOwner.ApplyDamageList(damage);
             }
         }
         base.Trigger(@object, subObject);

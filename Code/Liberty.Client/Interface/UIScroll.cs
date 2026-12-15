@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Interface;
@@ -16,7 +18,7 @@ public class UIScroll : WindowControl
         return point.X >= 0.0f && point.X < Width && point.Y <= 0.0f && point.Y > -Height;
     }
 
-    public void TellParent(uint message)
+    public void TellParent(ControlNotification message)
     {
         if (Parent != null)
         {
@@ -30,7 +32,7 @@ public class UIScroll : WindowControl
     {
         if (Parent != null)
         {
-            Parent.HandleCommand(ControlNotification.ScrollMoved, this, 0);
+            Parent.HandleCommand(WindowCommand.ScrollMoved, this, 0);
             WindowControl? control = Parent.AsControl();
             if (control != null)
             {
@@ -60,13 +62,13 @@ public class UIScroll : WindowControl
 
     public ScrollRectangle Thumb = new();
 
-    public ScrollRectangle?[] Parts = [];
+    public ScrollRectangle[] Parts = [];
 
     public float Arrow;
 
     public bool Discrete;
 
-    public int Repeat;
+    public ScrollArrow Repeat;
 
     public float RepeatDelay;
 
@@ -115,7 +117,7 @@ public class UIScroll : WindowControl
         Origin = new Vector(0.0f, 0.0f, 0.0f);
         SavedPage = Page;
         Horizontal = false;
-        Repeat = -1;
+        Repeat = ScrollArrow.None;
         RepeatDelay = 0.0f;
 
         Shapes().Initialize();
@@ -256,11 +258,11 @@ public class UIScroll : WindowControl
         Layout();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.ScrollParameters? description = (UIPage.ScrollParameters?)argument;
+        UIPage.ScrollParameters? description = (UIPage.ScrollParameters?)setup;
 
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
         if (description != null)
         {
             Width = description.Width;
@@ -313,20 +315,20 @@ public class UIScroll : WindowControl
         base.Update();
 
         Vector point = ToPlane(WindowManager.GetMousePosition());
-        foreach (ScrollRectangle? part in Parts)
-            part!.Hot = part.Contains(point);
+        foreach (ScrollRectangle part in Parts)
+            part.Hot = part.Contains(point);
         if (Dragging)
             Thumb.Hot = true;
     }
 
     public void DrawArrow(ScrollRectangle part, bool fill, bool first)
     {
-        OpenGl.BindTexture(Shapes().Arrow!.GetPipelineHandle(0));
+        OpenGl.BindTexture(Shapes().Arrow.GetPipelineHandle(0));
         if (fill)
         {
             SetFillColor(FillColor, HotFillColor, part.Hot);
 
-            OpenGl.Begin(OpenGl.Triangles);
+            OpenGl.Begin(PrimitiveMode.Triangles);
             if (first)
             {
                 OpenGl.TexCoord2f(1.0f, 1.0f);
@@ -353,12 +355,12 @@ public class UIScroll : WindowControl
 
     public void DrawSideArrow(ScrollRectangle part, bool fill, bool first)
     {
-        OpenGl.BindTexture(Shapes().Arrow!.GetPipelineHandle(0));
+        OpenGl.BindTexture(Shapes().Arrow.GetPipelineHandle(0));
         if (fill)
         {
             SetFillColor(FillColor, HotFillColor, part.Hot);
 
-            OpenGl.Begin(OpenGl.Triangles);
+            OpenGl.Begin(PrimitiveMode.Triangles);
             if (first)
             {
                 OpenGl.TexCoord2f(1.0f, 1.0f);
@@ -413,8 +415,8 @@ public class UIScroll : WindowControl
             float middleLeft = thumb.Left + ThumbEnd;
             float middleRight = thumb.Right - ThumbEnd;
 
-            OpenGl.BindTexture(shapes.Middle!.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.BindTexture(shapes.Middle.GetPipelineHandle(0));
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(1.0f, 0.0f);
             OpenGl.Vertex3f(middleLeft, thumb.Top, 0.0f);
             OpenGl.TexCoord2f(1.0f, 1.0f);
@@ -425,8 +427,8 @@ public class UIScroll : WindowControl
             OpenGl.Vertex3f(middleLeft, thumb.Bottom, 0.0f);
             OpenGl.End();
 
-            OpenGl.BindTexture(shapes.Ends!.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.BindTexture(shapes.Ends.GetPipelineHandle(0));
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(1.0f, 1.0f);
             OpenGl.Vertex3f(middleLeft, thumb.Top, 0.0f);
             OpenGl.TexCoord2f(1.0f, 1.0f);
@@ -438,7 +440,7 @@ public class UIScroll : WindowControl
             OpenGl.End();
 
             OpenGl.BindTexture(shapes.Ends.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(0.0f, 0.25f);
             OpenGl.Vertex3f(middleRight, thumb.Top, 0.0f);
             OpenGl.TexCoord2f(1.0f, 0.25f);
@@ -450,7 +452,7 @@ public class UIScroll : WindowControl
             OpenGl.End();
 
             OpenGl.Color4ubv(FrameColor);
-            OpenGl.Begin(OpenGl.LineLoop);
+            OpenGl.Begin(PrimitiveMode.LineLoop);
             OpenGl.Vertex3f(Before.Left, After.Top, 0.0f);
             OpenGl.Vertex3f(After.Right, After.Top, 0.0f);
             OpenGl.Vertex3f(After.Right, After.Bottom, 0.0f);
@@ -463,7 +465,7 @@ public class UIScroll : WindowControl
             DrawArrow(UpArrow, true, true);
 
             OpenGl.Color4ubv(FrameColor);
-            OpenGl.Begin(OpenGl.LineLoop);
+            OpenGl.Begin(PrimitiveMode.LineLoop);
             OpenGl.Vertex3f(After.Left, Before.Top, 0.0f);
             OpenGl.Vertex3f(After.Right, Before.Top, 0.0f);
             OpenGl.Vertex3f(After.Right, After.Bottom, 0.0f);
@@ -475,8 +477,8 @@ public class UIScroll : WindowControl
             float middleTop = thumb.Top - ThumbEnd;
             float middleBottom = thumb.Bottom + ThumbEnd;
 
-            OpenGl.BindTexture(shapes.Middle!.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.BindTexture(shapes.Middle.GetPipelineHandle(0));
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(0.0f, 0.0f);
             OpenGl.Vertex3f(thumb.Left, middleTop, 0.0f);
             OpenGl.TexCoord2f(1.0f, 0.0f);
@@ -487,8 +489,8 @@ public class UIScroll : WindowControl
             OpenGl.Vertex3f(thumb.Left, middleBottom, 0.0f);
             OpenGl.End();
 
-            OpenGl.BindTexture(shapes.Ends!.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.BindTexture(shapes.Ends.GetPipelineHandle(0));
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(1.0f, 1.0f);
             OpenGl.Vertex3f(thumb.Left, middleTop, 0.0f);
             OpenGl.TexCoord2f(1.0f, 1.0f);
@@ -500,7 +502,7 @@ public class UIScroll : WindowControl
             OpenGl.End();
 
             OpenGl.BindTexture(shapes.Ends.GetPipelineHandle(0));
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(0.0f, 0.25f);
             OpenGl.Vertex3f(thumb.Left, thumb.Bottom, 0.0f);
             OpenGl.TexCoord2f(1.0f, 0.25f);
@@ -512,11 +514,11 @@ public class UIScroll : WindowControl
             OpenGl.End();
         }
 
-        if (Repeat != -1)
+        if (Repeat != ScrollArrow.None)
         {
-            if (RepeatDelay < 0.0f && (Repeat == 0 || Repeat == 1))
+            if (RepeatDelay < 0.0f && (Repeat == ScrollArrow.Up || Repeat == ScrollArrow.Down))
             {
-                ScrollPosition += Repeat == 1 ? Step : -Step;
+                ScrollPosition += Repeat == ScrollArrow.Down ? Step : -Step;
                 Clamp();
                 Layout();
                 Notify();
@@ -560,18 +562,18 @@ public class UIScroll : WindowControl
 
     public override void OnMouseLeave(in Vector mouse)
     {
-        Repeat = -1;
+        Repeat = ScrollArrow.None;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (!Enabled || mouseEvent!.Key != KeyMap.KeyButton0)
+        if (!Enabled || mouseEvent.Key != KeyMap.KeyButton0)
             return false;
 
         bool handled = false;
         Vector point = ToPlane(WindowManager.GetMousePosition());
 
-        Repeat = -1;
+        Repeat = ScrollArrow.None;
         if (!IsClick(mouseEvent))
             TellParent(ControlNotification.ReleasedOutside);
 
@@ -593,13 +595,13 @@ public class UIScroll : WindowControl
                 float scrollValue = 0.0f;
                 if (UpArrow.Contains(point))
                 {
-                    Repeat = 0;
+                    Repeat = ScrollArrow.Up;
                     RepeatDelay = FirstRepeatDelay;
                     scrollValue = ScrollPosition - Step;
                 }
                 else if (Down.Contains(point))
                 {
-                    Repeat = 1;
+                    Repeat = ScrollArrow.Down;
                     RepeatDelay = FirstRepeatDelay;
                     scrollValue = ScrollPosition + Step;
                 }
@@ -746,11 +748,17 @@ public class UIScroll : WindowControl
 
         public bool Loaded = false;
 
-        public Shape? Arrow;
+        [AllowNull]
+        public Shape Arrow { get => field ?? throw new InvalidOperationException("The scroll bar has no arrow shape."); private set; }
 
-        public Shape? Ends;
 
-        public Shape? Middle;
+        [AllowNull]
+        public Shape Ends { get => field ?? throw new InvalidOperationException("The scroll bar has no ends shape."); private set; }
+
+
+        [AllowNull]
+        public Shape Middle { get => field ?? throw new InvalidOperationException("The scroll bar has no middle shape."); private set; }
+
     }
 
     internal static ScrollShapes Shapes()
@@ -759,9 +767,9 @@ public class UIScroll : WindowControl
         return s_shapes;
     }
 
-    internal static bool IsClick(WindowEvent? mouseEvent)
+    internal static bool IsClick(WindowEvent mouseEvent)
     {
-        return mouseEvent!.Type == WindowEvent.Pressed || mouseEvent.Type == WindowEvent.DoubleClicked;
+        return mouseEvent.Type == WindowEventType.Pressed || mouseEvent.Type == WindowEventType.DoubleClicked;
     }
 
     internal static void SetFillColor(global::System.ReadOnlySpan<byte> fill, global::System.ReadOnlySpan<byte> hotFill, bool hot)

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using Liberty.Files.Utf;
 using Liberty.Platform;
@@ -48,7 +49,7 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
         }
     }
 
-    public bool CreateEffect(FxNode? attachment, uint id, out FxEffect? effect)
+    public bool CreateEffect(FxNode? attachment, uint id, [NotNullWhen(true)] out FxEffect? effect)
     {
         effect = null;
         if (!_archetypes.TryGetValue(id, out FxEffectArchetype? archetype))

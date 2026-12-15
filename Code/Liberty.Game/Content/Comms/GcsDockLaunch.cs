@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockLaunch : GcsLine
 {
-    public GcsDockLaunch(SystemInfo? system, uint sender, uint receiver, int dockType) : base(system, sender, receiver)
+    public GcsDockLaunch(SystemInfo system, ObjectId sender, ObjectId receiver, TerminalType dockType) : base(system, sender, receiver)
     {
         NpcDirectives? npc = system.FindShip(Receiver);
         if (npc == null || !GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDock))

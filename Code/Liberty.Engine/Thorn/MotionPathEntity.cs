@@ -37,7 +37,7 @@ internal sealed class MotionPathEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
         MotionPath = Query<IMotionPath>(component);

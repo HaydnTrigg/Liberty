@@ -5,23 +5,23 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class NeuroNetIdsAction : TriggerAction
 {
-    public uint TextIds;
+    public StringId TextIds;
 
     public MissionMessageType Type;
 
-    public NeuroNetIdsAction(MissionBase? mission) : base(mission)
+    public NeuroNetIdsAction(MissionBase mission) : base(mission)
     {
-        TextIds = 1;
+        TextIds = FormattedStringIds.IdsSpace;
         Type = MissionMessageType.ObjectiveHistory;
     }
 
     public override void Read(IniFileReader ini)
     {
-        TextIds = (uint)ini.GetValueInt(0);
+        TextIds = (StringId)ini.GetValueInt(0);
 
         if (!ini.IsValueEmpty(1))
         {
-            string? kind = ini.GetValueString(1);
+            string kind = ini.GetValueString(1);
             if (string.Equals(kind, "OBJECTIVE", StringComparison.OrdinalIgnoreCase))
             {
                 Type = MissionMessageType.Objective;

@@ -33,12 +33,12 @@ public class StoryLauncher : ContentObject
         base.Destruct();
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
-        if (message == (int)ControllerMessage.Login)
+        if (message is LoginMessage login)
         {
             MissionCreateParameters parameters = new();
-            parameters.Client = (uint)data!;
+            parameters.Client = login.Client;
             parameters.Owner = null;
 
             Controllers.Create("Content.dll", Story.Name, parameters, Controllers.Priority.PriorityNormal);

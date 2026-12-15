@@ -12,7 +12,7 @@ public class DamageRootAction : ServerFuseAction
 
     protected internal bool Relative;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DamageRootAction action = new DamageRootAction();
         action.CopyArchetypeProperties(this);
@@ -40,13 +40,13 @@ public class DamageRootAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
-            Owner.DamageRoot((float)Hitpoints, Relative, damage);
-            Owner.ApplyDamageList(damage);
+            RequiredOwner.DamageRoot((float)Hitpoints, Relative, damage);
+            RequiredOwner.ApplyDamageList(damage);
         }
         base.Trigger(@object, subObject);
     }

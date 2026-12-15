@@ -2,22 +2,22 @@ namespace Liberty.Game.Network;
 
 public class ServerLaunchPacket : Packet
 {
-    public uint Ship = 0;
-    public uint DockObject = 0;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectId DockObject = ObjectId.None;
     public uint DockIndex = 0;
     public PacketVector Position;
     public PacketQuaternion Orientation = new();
 
     public ServerLaunchPacket()
     {
-        SetType(ServerPacketType.Launch);
+        SetType(PacketType.Launch);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(DockObject) ||
+            !WriteId(Ship) ||
+            !WriteId(DockObject) ||
             !WriteUInt32(DockIndex) ||
             !WriteVector(Position) ||
             !WriteQuaternion(Orientation))
@@ -27,11 +27,11 @@ public class ServerLaunchPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref DockObject) ||
+        if (!ReadId(ref Ship) ||
+            !ReadId(ref DockObject) ||
             !ReadUInt32(ref DockIndex) ||
             !ReadVector(ref Position) ||
             !ReadQuaternion(ref Orientation))

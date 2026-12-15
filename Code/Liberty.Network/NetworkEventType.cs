@@ -2,11 +2,11 @@ namespace Liberty.Network;
 
 public enum NetworkEventType
 {
-    Receive = 0,
+    Receive,
 
-    Connected = 1,
+    Connected,
 
-    Disconnected = 2,
+    Disconnected,
 
-    HostFound = 3,
+    HostFound,
 }

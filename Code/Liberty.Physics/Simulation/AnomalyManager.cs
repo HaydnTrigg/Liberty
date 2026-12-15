@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
@@ -100,14 +101,13 @@ internal class AnomalyManager
 		unmovableCache.WorldFromObject.InverseTransformPoint(in movingPositionWorldSpace, ref movingPositionObjectSpace);
 
 		CompactLedge unmovableLedge = minDistance.Synapses[unmovableIndex].GetLedge();
-		CompactTriangle ledgeTriangle = unmovableLedge.GetFirstTriangle();
-
 		FloatPoint pushDirection = default;
 		pushDirection.Set(1.0f, 0.0f, 0.0f);
 		float biggestDistance = -NumericLimits.DoubleMax;
 
 		for (int triangleIndex = 0; triangleIndex < unmovableLedge.GetTriangleCount(); triangleIndex++)
 		{
+			CompactTriangle ledgeTriangle = unmovableLedge.GetTriangle(triangleIndex);
 			FixedArray3<FloatPoint> trianglePoints = default;
 			trianglePoints[0].Set(in ledgeTriangle.GetEdge(0).GetStartPoint(unmovableLedge));
 			trianglePoints[1].Set(in ledgeTriangle.GetEdge(1).GetStartPoint(unmovableLedge));
@@ -123,8 +123,6 @@ internal class AnomalyManager
 				biggestDistance = distance;
 				pushDirection.Set(in hessePlane);
 			}
-
-			ledgeTriangle = ledgeTriangle.GetNextTriangle();
 		}
 
 		FloatPoint worldPushDirection = default;

@@ -1,32 +1,34 @@
+using Liberty.Game.Content.Encounters;
+
 namespace Liberty.Game.Content;
 
 public class TimerTrigger : StateTrigger
 {
     public float Time;
 
-    public TimerTrigger(uint id, uint receiver, float time) : base(id, receiver, true, 1.0f)
+    public TimerTrigger(BattleTrigger id, uint receiver, float time) : base(id, receiver, true, 1.0f)
     {
         this.Time = time;
     }
 
-    public override void OnWait(StateMachineEvent? @event, int state)
+    public override void OnWait(StateMachineEvent @event, TriggerState state)
     {
-        if (state != (int)TriggerState.TriggerWait)
+        if (state != TriggerState.TriggerWait)
         {
             return;
         }
 
         if (StateMachineEvents.IsEnterEvent(@event))
         {
-            StateMachineMessage timeout = new(IStateMachine.TimeoutMessage);
+            TimeoutStateMessage timeout = new();
             SendDelayedMessageToSelf(timeout, Time, SmMessageScope.CurrentState, 0);
             return;
         }
 
-        if (StateMachineEvents.GetStateMessage(@event, GetState(), IStateMachine.TimeoutMessage) == null)
+        if (StateMachineEvents.GetStateMessage<TimeoutStateMessage>(@event, GetState()) == null)
         {
             return;
         }
-        SetState((int)TriggerState.TriggerFire);
+        SetState(TriggerState.TriggerFire);
     }
 }

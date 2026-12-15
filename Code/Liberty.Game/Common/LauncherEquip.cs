@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -17,19 +18,20 @@ public class LauncherEquip : AttachedEquip
     }
 
     public Archetype.Projectile? Projectile;
+    public Archetype.Projectile RequiredProjectile => Projectile ?? throw new InvalidOperationException("The launcher has no projectile.");
     public float TimeSinceFire;
     public List<LauncherEquip.Barrel> Barrels = [];
 
     private const float TimeSinceFireLimit = 10000.0f;
 
-    protected LauncherEquip(EquipType type, EquippedObject? owner, ushort id, Archetype.Launcher? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    protected LauncherEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Launcher archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         Projectile = null;
         TimeSinceFire = 0.0f;
-        Projectile = (Archetype.Projectile?)Archetype.GetEquipment(LauncherArchetype()!.ProjectileArchetype.Id);
+        Projectile = (Archetype.Projectile?)Archetype.GetEquipment(new ArchetypeId(LauncherArchetype().ProjectileArchetype.Id));
         if (Projectile == null)
         {
-            GameLog.Error($"Failed to find projectile archetype for gun.  Archetype is \"{LauncherArchetype()!.ProjectileArchetype.GetString()}\"");
+            GameLog.Error($"Failed to find projectile archetype for gun.  Archetype is \"{LauncherArchetype().ProjectileArchetype.GetString()}\"");
         }
         else
         {
@@ -47,9 +49,9 @@ public class LauncherEquip : AttachedEquip
         base.Destruct();
     }
 
-    public Archetype.Launcher? LauncherArchetype()
+    public Archetype.Launcher LauncherArchetype()
     {
-        return (Archetype.Launcher?)archetype;
+        return (Archetype.Launcher)archetype;
     }
 
     public new static LauncherEquip? Cast(Equip? equip)
@@ -62,13 +64,13 @@ public class LauncherEquip : AttachedEquip
         return null;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (TimeSinceFire < TimeSinceFireLimit)
         {
             TimeSinceFire += delta;
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void GetStatus(EquipStatus status)
@@ -78,17 +80,17 @@ public class LauncherEquip : AttachedEquip
         {
             if (GetAmmoCount() == 0)
             {
-                status.Flags |= LauncherStatus.NoAmmo;
+                status.NoAmmo = true;
             }
             else
             {
                 if (PowerNeedsMet())
                 {
-                    status.Flags |= LauncherStatus.Powered;
+                    status.Powered = true;
                 }
                 if (RefireDelayElapsed())
                 {
-                    status.Flags |= LauncherStatus.RefireReady;
+                    status.RefireReady = true;
                 }
             }
         }
@@ -96,14 +98,14 @@ public class LauncherEquip : AttachedEquip
 
     public override bool IsDisabled()
     {
-        if (Owner!.Recovers)
+        if (Owner.Recovers)
         {
             return GetRelativeHealth() <= 0.0f;
         }
         return false;
     }
 
-    public override bool Connect(string? hardpoint)
+    public override bool Connect(string hardpoint)
     {
         if (!base.Connect(hardpoint))
         {
@@ -120,7 +122,7 @@ public class LauncherEquip : AttachedEquip
             {
                 if (barrelNumber == 1)
                 {
-                    GameLog.Error($"{archetype!.ArchetypeFile.Value} has no HpFire01 hardpoint.");
+                    GameLog.Error($"{archetype.ArchetypeFile.Value} has no HpFire01 hardpoint.");
                     return false;
                 }
                 break;
@@ -140,7 +142,7 @@ public class LauncherEquip : AttachedEquip
 
     public virtual float GetPowerDrawPerFire()
     {
-        return GetProjectilesPerFire() * LauncherArchetype()!.PowerUsage;
+        return GetProjectilesPerFire() * LauncherArchetype().PowerUsage;
     }
 
     public virtual FireResult Fire(in Vector target)
@@ -175,7 +177,7 @@ public class LauncherEquip : AttachedEquip
 
     protected virtual void ComputeLaunchInfoOneBarrel(ProjectileLaunchInfo launch, int barrel, in Vector target)
     {
-        Vector ownerVelocity = Owner!.GetVelocity();
+        Vector ownerVelocity = Owner.GetVelocity();
         Vector velocity = default;
         ComputeProjectilePositionAndVelocityOneBarrel(ref launch.Position, ref velocity, barrel, target);
         launch.Velocity = ownerVelocity + velocity;
@@ -186,7 +188,7 @@ public class LauncherEquip : AttachedEquip
     {
         Vector barrelPosition = GetBarrelWorldPosition((uint)barrel);
         Vector direction = target - barrelPosition;
-        direction.Resize(LauncherArchetype()!.MuzzleVelocity);
+        direction.Resize(LauncherArchetype().MuzzleVelocity);
         position = barrelPosition;
         velocity = direction;
     }
@@ -202,9 +204,9 @@ public class LauncherEquip : AttachedEquip
             return -1;
         }
         EquipTraverser traverser = new(EquipType.Cargo);
-        for (Equip? equip = Owner!.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
+        for (Equip? equip = Owner.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
         {
-            if (equip.GetArchetype()!.Nickname.Id == Projectile.Nickname.Id)
+            if (equip.GetArchetype().Nickname.Id == Projectile.Nickname.Id)
             {
                 return (int)((CargoEquip)equip).GetCount();
             }
@@ -225,9 +227,9 @@ public class LauncherEquip : AttachedEquip
             return;
         }
         EquipTraverser traverser = new(EquipType.Cargo);
-        for (Equip? equip = Owner!.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
+        for (Equip? equip = Owner.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
         {
-            if (equip.GetArchetype()!.Nickname.Id == Projectile.Nickname.Id)
+            if (equip.GetArchetype().Nickname.Id == Projectile.Nickname.Id)
             {
                 ((CargoEquip)equip).RemoveFromStack((uint)count);
                 return;
@@ -238,15 +240,15 @@ public class LauncherEquip : AttachedEquip
 
     protected virtual bool PowerNeedsMet()
     {
-        return Owner!.GetPower() - GetPowerDrawPerFire() >= 0.0f;
+        return Owner.GetPower() - GetPowerDrawPerFire() >= 0.0f;
     }
 
     protected virtual void DrawPower(int count)
     {
-        float draw = count * LauncherArchetype()!.PowerUsage;
+        float draw = count * LauncherArchetype().PowerUsage;
         if (draw > 0.0f)
         {
-            float power = Owner!.GetPower() - draw;
+            float power = Owner.GetPower() - draw;
             if (power < 0.0f)
             {
                 power = 0.0f;
@@ -257,7 +259,7 @@ public class LauncherEquip : AttachedEquip
 
     protected virtual bool RefireDelayElapsed()
     {
-        return TimeSinceFire >= LauncherArchetype()!.RefireDelay;
+        return TimeSinceFire >= LauncherArchetype().RefireDelay;
     }
 
     public Vector GetBarrelWorldPosition(uint barrel)
@@ -338,7 +340,7 @@ public class LauncherEquip : AttachedEquip
             return FireResult.AmmoRequirements;
         }
 
-        if (Owner!.IsCloaked())
+        if (Owner.IsCloaked())
         {
             return FireResult.CloakActive;
         }

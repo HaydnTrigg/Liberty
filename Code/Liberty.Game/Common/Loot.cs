@@ -1,11 +1,13 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class Loot : SimpleObject
 {
     public new class CreateParameters : SimpleObject.CreateParameters
     {
-        public uint Owner;
-        public uint IdsName;
+        public ObjectId Owner;
+        public StringId IdsName;
         public Archetype.Equipment? Contents;
         public uint Units;
         public float ContentsHitPoints;
@@ -17,6 +19,8 @@ public class Loot : SimpleObject
     {
         return Contents;
     }
+
+    public Archetype.Equipment RequiredContents => Contents ?? throw new InvalidOperationException("The loot has no contents.");
 
     public uint GetUnits()
     {
@@ -45,7 +49,7 @@ public class Loot : SimpleObject
 
     public new static Loot? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.Loot) == GameObject.Class.Loot ? (Loot)@object : null;
+        return @object as Loot;
     }
 
     public new static Loot? Cast(ICommonObjectLink? @base)
@@ -53,8 +57,8 @@ public class Loot : SimpleObject
         return @base != null ? Cast(@base.CommonObject) : null;
     }
 
-    public uint Owner;
-    public uint IdsName;
+    public ObjectId Owner;
+    public StringId IdsName;
     public Archetype.Equipment? Contents;
     public uint Units;
     public float ContentsHitPoints;
@@ -64,8 +68,8 @@ public class Loot : SimpleObject
 
     public Loot(GameObject.Class objectClass = GameObject.Class.Loot) : base(objectClass)
     {
-        Owner = 0;
-        IdsName = 0;
+        Owner = ObjectId.None;
+        IdsName = StringId.None;
         Contents = null;
         Units = 0;
         ContentsHitPoints = 0.0f;
@@ -78,7 +82,7 @@ public class Loot : SimpleObject
     public virtual void Initialize(Loot.CreateParameters parms)
     {
         Owner = parms.Owner;
-        if (Owner != 0)
+        if (Owner != ObjectId.None)
         {
             OwnerSafeTime = GameConstants.LootOwnerSafeTime;
         }
@@ -95,9 +99,9 @@ public class Loot : SimpleObject
     {
         PhysicsSystem.CreateParameters parms = new();
         parms.Unmovable = false;
-        parms.Mass = archetype.Mass;
-        parms.System = GetObjectDatabase().GetSystem().GetId();
-        parms.CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner != 0 ? Owner : Id);
+        parms.Mass = GetArchetype().Mass;
+        parms.System = RequiredObjectDatabase.RequiredSystem.GetId();
+        parms.CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner != ObjectId.None ? Owner : Id);
         parms.AnimTechnique = GameObject.AnimAttached;
         PhysicsSystem.MakePhysical(this, parms);
         if (Physical != null)
@@ -107,11 +111,11 @@ public class Loot : SimpleObject
         }
         else
         {
-            GameLog.Error($"Loot.InitializePhysics failed for {GetArchetype().Nickname.GetString()} (containing {Contents.Nickname.GetString()}). Verify its 'DA_archetype' data! NOT ignorable.");
+            GameLog.Error($"Loot.InitializePhysics failed for {GetArchetype().Nickname.GetString()} (containing {RequiredContents.Nickname.GetString()}). Verify its 'DA_archetype' data! NOT ignorable.");
         }
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
         UpdateZones();
         if (OwnerSafeTime > 0.0f)
@@ -123,24 +127,24 @@ public class Loot : SimpleObject
                 PhysicsSystem.SetCollisionGroup(this, group);
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override void SetHitPoints(float hitPoints)
     {
-        if (Contents.Nickname.Id == GetArchetype().Nickname.Id)
+        if (RequiredContents.Nickname.Id == GetArchetype().Nickname.Id)
         {
             ContentsHitPoints = hitPoints;
         }
         base.SetHitPoints(hitPoints);
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
-        if (IdsName != 0)
+        if (IdsName != StringId.None)
         {
             return IdsName;
         }
-        return Contents.IdsName;
+        return RequiredContents.IdsName;
     }
 }

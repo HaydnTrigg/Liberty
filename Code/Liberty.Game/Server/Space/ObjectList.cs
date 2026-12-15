@@ -13,12 +13,12 @@ public class ObjectList : MetaList<ServerObject>
         return copy;
     }
 
-    public MetaNode<ServerObject>? Find(uint id)
+    public MetaNode<ServerObject>? Find(ObjectId id)
     {
         MetaNode<ServerObject>? node = null;
         while (Traverse(ref node))
         {
-            if (node.Data.GetId() == id)
+            if (node.RequiredData.GetId() == id)
             {
                 break;
             }
@@ -31,30 +31,30 @@ public class ObjectList : MetaList<ServerObject>
         MetaNode<ServerObject>? node = null;
         while (Traverse(ref node))
         {
-            if (!node.Data.Update(delta))
+            if (!node.RequiredData.Update(delta))
             {
-                ServerObject? @object = node.Data;
+                ServerObject @object = node.RequiredData;
                 Remove(ref node);
                 dead.Add(@object);
             }
         }
     }
 
-    public uint Find(global::System.Span<uint> ids, uint maxIds, in Vector position, float radius, ObjectType types)
+    public uint Find(global::System.Span<ObjectId> ids, uint maxIds, in Vector position, float radius, ObjectTypeSet types)
     {
         float radiusSquared = radius * radius;
         uint count = 0;
         MetaNode<ServerObject>? node = null;
         while (count < maxIds && Traverse(ref node))
         {
-            ServerObject? @object = node.Data;
-            SimpleObject? simple = ObjectCast.To<SimpleObject>(@object);
-            if (simple == null || (simple.GetObjectType() & types) == 0)
+            ServerObject @object = node.RequiredData;
+            SimpleObject? simple = @object.GetCommonObject() as SimpleObject;
+            if (simple == null || !types.Contains(simple.GetObjectType()))
             {
                 continue;
             }
 
-            if ((types & ObjectType.Ships) != 0 && @object.IsDead())
+            if (types.Overlaps(ObjectTypeSet.Ships) && @object.IsDead())
             {
                 continue;
             }
@@ -67,13 +67,13 @@ public class ObjectList : MetaList<ServerObject>
         return count;
     }
 
-    public uint CountOfType(ObjectType types)
+    public uint CountOfType(ObjectTypeSet types)
     {
         uint matching = 0;
         MetaNode<ServerObject>? node = null;
         while (Traverse(ref node))
         {
-            if ((node.Data.GetObjectType() & types) != 0)
+            if (types.Contains(node.RequiredData.GetObjectType()))
             {
                 matching++;
             }
@@ -81,14 +81,14 @@ public class ObjectList : MetaList<ServerObject>
         return matching;
     }
 
-    public void Add(ServerObject? @object)
+    public void Add(ServerObject @object)
     {
         global::System.Diagnostics.Debug.Assert(@object.Link.CommonObject != null, "adding a null cobject to ObjectList");
 
-        uint id = @object.GetId();
-        if (id != 0)
+        ObjectId id = @object.GetId();
+        if (id != ObjectId.None)
         {
-            if ((id & SystemDatabase.SolarIdBit) != 0)
+            if (id.IsStatic)
             {
                 ServerModule.Current._globalSolarMap[id] = @object;
             }

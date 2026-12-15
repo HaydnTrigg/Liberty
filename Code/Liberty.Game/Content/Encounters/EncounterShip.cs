@@ -4,11 +4,11 @@ public class EncounterShip : EncounterObject
 {
     public EncounterShip()
     {
-        Role = 0;
+        Role = EncounterShipRole.None;
         GroupId = 0;
     }
 
-    public int Role;
+    public EncounterShipRole Role;
     public int GroupId;
 
     public EncounterShip Clone()

@@ -27,19 +27,19 @@ public class BtDetailMapMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
+        AddressUOption("Dt_flags", "Texture U Address Mode"),
+        AddressVOption("Dt_flags", "Texture V Address Mode"),
         TextureNameOption("Bt_name", "DetailTexture Name"),
         WrapModeOption("Bt_flags", "DetailTexture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Bt_flags", "DetailTexture U Address Mode"),
+        AddressUOption("Bt_flags", "DetailTexture U Address Mode"),
     ];
 
     private bool _detailEnabled = true;
@@ -47,8 +47,6 @@ public class BtDetailMapMaterial : MaterialBase
     private bool _detailStage = true;
 
     public override string TypeName => "BtDetailMapMaterial";
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -72,7 +70,7 @@ public class BtDetailMapMaterial : MaterialBase
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
-        _detailEnabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
+        _detailEnabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
         VerifyTextures();
         _detailStage = true;
         Apply(null);

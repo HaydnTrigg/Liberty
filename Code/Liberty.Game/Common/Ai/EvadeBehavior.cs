@@ -1,26 +1,22 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class EvadeBehavior : Behavior
 {
-    public const int ModeNone = 0;
-    public const int ModeDodge = 1;
-    public const int ModeBreak = 2;
-    public const int ModeBrakeReverse = 3;
-    public const int ModeMissile = 4;
-
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (Threat.Get() != null && Threat.Get().GetId() == id)
+        if (Threat.Get() is SpaceObject threat && threat.GetId() == id)
         {
             Threat.Set(null);
         }
     }
 
-    public int Mode;
-    public DodgeIdea Dodge = new();
-    public BreakAwayIdea BreakAway = new();
-    public DodgeMissileIdea DodgeMissile = new();
-    public AfterburnerIdea Afterburner = new();
+    public EvadeMode Mode;
+    public readonly DodgeIdea Dodge;
+    public readonly BreakAwayIdea BreakAway;
+    public readonly DodgeMissileIdea DodgeMissile;
+    public readonly AfterburnerIdea Afterburner;
     public Watcher<SpaceObject> Threat = new();
     public float DodgeTime;
     public float BreakTime;
@@ -32,6 +28,8 @@ public class EvadeBehavior : Behavior
     public float DodgeAheadCosine;
     public float ThreatAheadCosine;
 
+    private SpaceObject RequiredThreat => Threat.Get() ?? throw new InvalidOperationException("The evade has no threat.");
+
     protected override void Destruct()
     {
         Threat.Delete();
@@ -41,76 +39,67 @@ public class EvadeBehavior : Behavior
         base.Destruct();
     }
 
-    public EvadeBehavior() : base()
+    public EvadeBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         Threat.Set(null);
         ForcedBreak = false;
         DodgeMore = false;
-        Mode = ModeNone;
+        Mode = EvadeMode.None;
         NoDodge = false;
         NoBreak = false;
         DodgeAheadCosine = 0.0f;
         BreakTime = 3.0f;
         ThreatAheadCosine = 0.707f;
+        Dodge = new(owner, pilot, manager);
+        Dodge.SetConeAngle(MathConstants.Pi / 2);
+        Dodge.SetHoldDistance(50.0f);
+        Dodge.SetIntervalTime(6.0f);
+        BreakAway = new(owner, pilot, manager);
+        DodgeMissile = new(owner, pilot, manager);
+        Afterburner = new(owner, pilot, manager);
+        DodgeTime = 10.0f;
+        EvadeTimer = 0.0f;
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
+    public override EvaluateResult Evaluate()
     {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Dodge.Initialize(Owner, Pilot, manager);
-            Dodge.SetConeAngle(MathConstants.Pi / 2);
-            Dodge.SetHoldDistance(50.0f);
-            Dodge.SetIntervalTime(6.0f);
-            BreakAway.Initialize(Owner, Pilot, manager);
-            DodgeMissile.Initialize(Owner, Pilot, manager);
-            Afterburner.Initialize(Owner, Pilot, manager);
-            DodgeTime = 10.0f;
-            EvadeTimer = 0.0f;
-        }
-        return initialized;
-    }
-
-    public override int Evaluate()
-    {
-        int status = 2;
+        EvaluateResult status = EvaluateResult.Refused;
         if (Pilot.Personality.Job.ForceAttackFormation && Pilot.Surroundings.EvadeBreakActive())
         {
             ForcedBreak = true;
             EvadeTimer = DodgeTime;
-            status = 0;
+            status = EvaluateResult.Required;
         }
         if (Pilot.Surroundings.IsMissileNear())
         {
-            return 0;
+            return EvaluateResult.Required;
         }
         if (Pilot.Formation.IsFollowing())
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
 
         Threat.Set(Pilot.Surroundings.FindThreat(Pilot.Personality.EvadeDodge.EvadeActivateRange));
         if (Threat.Get() != null)
         {
             SpaceObject? target = null;
-            Threat.Get().GetTarget(ref target);
+            RequiredThreat.GetTarget(ref target);
             if (target != null)
             {
                 if (TurnHelper.GetCurrentSpeed(Threat.Get()) > 1.0f &&
-                    TurnHelper.IsClear(Threat.Get().GetPosition(), Owner, ThreatAheadCosine) &&
+                    TurnHelper.IsClear(RequiredThreat.GetPosition(), Owner, ThreatAheadCosine) &&
                     target.GetId() == Pilot.OwnShip.GetId())
                 {
-                    return 1;
+                    return EvaluateResult.Allowed;
                 }
-                SpaceObject?[] followers = new SpaceObject?[16];
-                int count = Owner.GetFormationFollowers(followers, 16);
+                SpaceObject?[] followers = new SpaceObject?[Formation.ListedFollowers];
+                int count = Owner.GetFormationFollowers(followers, Formation.ListedFollowers);
                 for (int followerIndex = 0; followerIndex < count; followerIndex++)
                 {
-                    if (followers[followerIndex] != null && TurnHelper.IsClear(Threat.Get().GetPosition(), followers[followerIndex], ThreatAheadCosine) &&
-                        target.GetId() == followers[followerIndex].GetId())
+                    if (followers[followerIndex] is SpaceObject follower && TurnHelper.IsClear(RequiredThreat.GetPosition(), follower, ThreatAheadCosine) &&
+                        target.GetId() == follower.GetId())
                     {
-                        return 1;
+                        return EvaluateResult.Allowed;
                     }
                 }
             }
@@ -135,40 +124,40 @@ public class EvadeBehavior : Behavior
         }
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (!Pilot.OwnShip.IsPlayer() &&
-            (Threat.Get() == null || !TurnHelper.IsClear(Threat.Get().GetPosition(), Owner, ThreatAheadCosine)))
+            (Threat.Get() == null || !TurnHelper.IsClear(RequiredThreat.GetPosition(), Owner, ThreatAheadCosine)))
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
-        int oldMode = Mode;
+        EvadeMode oldMode = Mode;
         if (Pilot.Surroundings.IsMissileNear())
         {
-            Mode = ModeMissile;
+            Mode = EvadeMode.Missile;
         }
         else if (Pilot.Surroundings.BrakeReverseActive())
         {
-            Mode = ModeBrakeReverse;
+            Mode = EvadeMode.BrakeReverse;
         }
         else if (!NoDodge && EvadeTimer < DodgeTime)
         {
-            Mode = ModeDodge;
+            Mode = EvadeMode.Dodge;
         }
         else if (!NoBreak && BreakTime + DodgeTime > EvadeTimer)
         {
-            Mode = ModeBreak;
+            Mode = EvadeMode.Break;
         }
         else
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
         if (oldMode != Mode)
         {
             ShipAi.Personality.FormationUse formation = Pilot.Personality.Formation;
-            if (Mode == ModeDodge)
+            if (Mode == EvadeMode.Dodge)
             {
                 if (formation.BreakApartFormationOnEvadeDodge)
                 {
@@ -179,7 +168,7 @@ public class EvadeBehavior : Behavior
                     Pilot.Formation.Regroup();
                 }
             }
-            if (Mode == ModeBreak)
+            if (Mode == EvadeMode.Break)
             {
                 if (formation.BreakApartFormationOnEvadeBreak)
                 {
@@ -196,45 +185,45 @@ public class EvadeBehavior : Behavior
         EvadeTimer += DeltaTime;
         switch (Mode)
         {
-            case ModeMissile:
+            case EvadeMode.Missile:
             {
-                int style = -1;
+                DodgeMissileStyle style = DodgeMissileStyle.None;
                 if (Pilot.Surroundings.IsMissileBreakTime())
                 {
-                    style = 1;
+                    style = DodgeMissileStyle.Turn;
                 }
                 else if (Pilot.Surroundings.IsMissileSlideTime())
                 {
-                    style = 2;
+                    style = DodgeMissileStyle.Nudge;
                 }
                 else if (Pilot.Surroundings.IsMissileAfterburnTime())
                 {
-                    style = 0;
+                    style = DodgeMissileStyle.Afterburner;
                 }
-                if (style >= 0)
+                if (style >= DodgeMissileStyle.Afterburner)
                 {
                     DodgeMissile.SetMissile(Pilot.Surroundings.ClosestMissile.Get());
                     DodgeMissile.SetStyle(style);
                     DodgeMissile.Update(DeltaTime);
                 }
-                return Result = 1;
+                return Result = BehaviorStatus.Running;
             }
 
-            case ModeBrakeReverse:
-                if (Threat.Get() != null && !TurnHelper.IsClear(Threat.Get().GetPosition(), Owner, 0.7f))
+            case EvadeMode.BrakeReverse:
+                if (Threat.Get() != null && !TurnHelper.IsClear(RequiredThreat.GetPosition(), Owner, 0.7f))
                 {
-                    return Result = 2;
+                    return Result = BehaviorStatus.Finished;
                 }
-                BreakAway.SetStyle(2);
-                return Result = BreakAway.Update(DeltaTime) != 0 ? 2 : 0;
+                BreakAway.SetStyle(BreakAwayStyle.Reverse);
+                return Result = BreakAway.Update(DeltaTime) != IdeaStatus.Running ? BehaviorStatus.Finished : BehaviorStatus.Committed;
 
-            case ModeDodge:
-                if (Threat.Get() != null && !TurnHelper.IsClear(Threat.Get().GetPosition(), Owner, DodgeAheadCosine))
+            case EvadeMode.Dodge:
+                if (Threat.Get() != null && !TurnHelper.IsClear(RequiredThreat.GetPosition(), Owner, DodgeAheadCosine))
                 {
                     Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
                     Pilot.Thrust.SetNudgeVector(new Vector(0.0f, 0.0f, 0.0f));
-                    Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
-                    return Result = 0;
+                    Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
+                    return Result = BehaviorStatus.Committed;
                 }
                 if (DodgeMore)
                 {
@@ -247,7 +236,7 @@ public class EvadeBehavior : Behavior
                     Dodge.SetSlideThrottle(1.0f);
                 }
                 Dodge.Update(DeltaTime);
-                if (TurnHelper.IsReachable(Pilot.OwnShip, Threat.Get(), 50.0f))
+                if (TurnHelper.IsReachable(Pilot.OwnShip, RequiredThreat, 50.0f))
                 {
                     Afterburner.Update(DeltaTime);
                 }
@@ -255,19 +244,19 @@ public class EvadeBehavior : Behavior
                 {
                     Afterburner.Stop();
                 }
-                return Result = 0;
+                return Result = BehaviorStatus.Committed;
 
-            case ModeBreak:
-                return Result = BreakAway.Update(DeltaTime) != 0 ? 2 : 0;
+            case EvadeMode.Break:
+                return Result = BreakAway.Update(DeltaTime) != IdeaStatus.Running ? BehaviorStatus.Finished : BehaviorStatus.Committed;
         }
-        return Result = 2;
+        return Result = BehaviorStatus.Finished;
     }
 
     public override void Activate()
     {
         base.Activate();
-        Mode = ModeNone;
-        SetAvoidance(true, 3);
+        Mode = EvadeMode.None;
+        SetAvoidance(true);
         EvadeTimer = 0.0f;
         Dodge.SetThreat(Threat.Get());
         BreakAway.SetThreat(Threat.Get());
@@ -295,31 +284,30 @@ public class EvadeBehavior : Behavior
         Dodge.SetCorkscrewTurnThrottle(evade.EvadeDodgeCorkscrewTurnThrottle);
         Dodge.SetRollThrottle(evade.EvadeDodgeCorkscrewRollThrottle);
         Dodge.SetRollFlip(evade.EvadeDodgeCorkscrewRollFlipDirection);
-        ((IDirectionPicker)Dodge).SetWeights(evade.EvadeDodgeDirectionWeight[0], evade.EvadeDodgeDirectionWeight[1],
-            evade.EvadeDodgeDirectionWeight[2], evade.EvadeDodgeDirectionWeight[3]);
-        int dodgeStyle = PickDodgeStyle();
+        ((IDirectionPicker)Dodge).Weights = evade.EvadeDodgeDirectionWeight;
+        DodgeStyle dodgeStyle = PickDodgeStyle();
         Dodge.SetStyle(dodgeStyle);
-        if (dodgeStyle == 2)
+        if (dodgeStyle == DodgeStyle.Slide)
         {
             DodgeAheadCosine = (float)(-global::System.Math.Cos(MathConstants.Pi / 3));
         }
 
-        float total = evadeBreak.EvadeBreakStyleWeight[1];
-        total += evadeBreak.EvadeBreakStyleWeight[0];
-        total += evadeBreak.EvadeBreakStyleWeight[2];
+        float total = evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Outrun];
+        total += evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Sideways];
+        total += evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Reverse];
         float pick = GameRandom.NextSingle() * total;
-        int breakStyle;
-        if (pick < evadeBreak.EvadeBreakStyleWeight[2])
+        BreakAwayStyle breakStyle;
+        if (pick < evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Reverse])
         {
-            breakStyle = 2;
+            breakStyle = BreakAwayStyle.Reverse;
         }
-        else if (pick < evadeBreak.EvadeBreakStyleWeight[1] + evadeBreak.EvadeBreakStyleWeight[2])
+        else if (pick < evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Outrun] + evadeBreak.EvadeBreakStyleWeight[(int)BreakAwayStyle.Reverse])
         {
-            breakStyle = 0;
+            breakStyle = BreakAwayStyle.Sideways;
         }
         else
         {
-            breakStyle = 1;
+            breakStyle = BreakAwayStyle.Outrun;
         }
         BreakAway.SetStyle(breakStyle);
         BreakAway.SetAttemptReverseTime(evadeBreak.EvadeBreakAttemptReverseTime);
@@ -327,8 +315,7 @@ public class EvadeBehavior : Behavior
         BreakAway.SetTurnThrottle(evadeBreak.EvadeBreakTurnThrottle);
         BreakAway.SetRollThrottle(evadeBreak.EvadeBreakRollThrottle);
         BreakAway.SetIntervalTime(evadeBreak.EvadeBreakIntervalTime);
-        ((IDirectionPicker)BreakAway).SetWeights(evadeBreak.EvadeBreakDirectionWeight[0], evadeBreak.EvadeBreakDirectionWeight[1],
-            evadeBreak.EvadeBreakDirectionWeight[2], evadeBreak.EvadeBreakDirectionWeight[3]);
+        ((IDirectionPicker)BreakAway).Weights = evadeBreak.EvadeBreakDirectionWeight;
         float spread = evadeBreak.EvadeBreakAfterburnerDelay;
         spread *= evadeBreak.EvadeBreakAfterburnerDelayVariancePercent;
         float jitter = GameRandom.NextSingle() * spread;
@@ -349,29 +336,29 @@ public class EvadeBehavior : Behavior
         base.Deactivate();
     }
 
-    protected int PickDodgeStyle()
+    protected DodgeStyle PickDodgeStyle()
     {
         float[] weights = Pilot.Personality.EvadeDodge.EvadeDodgeStyleWeight;
-        float total = weights[0];
-        total += weights[1];
-        total += weights[2];
-        total += weights[3];
+        float total = weights[(int)DodgeStyle.Waggle];
+        total += weights[(int)DodgeStyle.RandomTurn];
+        total += weights[(int)DodgeStyle.Slide];
+        total += weights[(int)DodgeStyle.Corkscrew];
         float pick = GameRandom.NextSingle() * total;
-        float sum = weights[0];
+        float sum = weights[(int)DodgeStyle.Waggle];
         if (pick < sum)
         {
-            return 0;
+            return DodgeStyle.Waggle;
         }
-        sum += weights[1];
+        sum += weights[(int)DodgeStyle.RandomTurn];
         if (pick < sum)
         {
-            return 1;
+            return DodgeStyle.RandomTurn;
         }
-        sum += weights[2];
+        sum += weights[(int)DodgeStyle.Slide];
         if (pick < sum)
         {
-            return 2;
+            return DodgeStyle.Slide;
         }
-        return 3;
+        return DodgeStyle.Corkscrew;
     }
 }

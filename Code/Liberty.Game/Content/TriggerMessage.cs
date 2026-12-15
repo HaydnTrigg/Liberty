@@ -2,36 +2,18 @@ using Liberty.Game.Content.Encounters;
 
 namespace Liberty.Game.Content;
 
-public class TriggerMessage : StateMachineMessage
+public sealed class TriggerMessage : StateMachineMessage
 {
-    public TriggerMessage(uint trigger, bool last, uint @object) : base(EncounterMessageId.Trigger)
+    public TriggerMessage(BattleTrigger trigger, bool last, ObjectId ship, int group)
     {
         this.Trigger = trigger;
         this.Last = last;
-        this.Object = @object;
+        this.Ship = ship;
+        this.Group = group;
     }
 
-    public uint Trigger;
+    public BattleTrigger Trigger;
     public bool Last;
-    public uint Object;
-
-    public new TriggerMessage Clone()
-    {
-        TriggerMessage copy = new TriggerMessage(0, false, 0);
-        copy.CopyFrom(this);
-        return copy;
-    }
-
-    public void CopyFrom(TriggerMessage other)
-    {
-        base.CopyFrom(other);
-        Trigger = other.Trigger;
-        Last = other.Last;
-        Object = other.Object;
-    }
-
-    public override StateMachineMessage? CloneMessage()
-    {
-        return Clone();
-    }
+    public ObjectId Ship;
+    public int Group;
 }

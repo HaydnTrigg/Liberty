@@ -4,40 +4,32 @@ public interface IDirectionPicker
 {
     DirectionPickerState DirectionPickerState { get; }
 
-    ref int LastDirection => ref DirectionPickerState.LastDirection;
+    ref PickedDirection LastDirection => ref DirectionPickerState.LastDirection;
 
-    ref float[] Weights => ref DirectionPickerState.Weights;
+    ref DirectionWeights Weights => ref DirectionPickerState.Weights;
 
-    void SetWeights(float leftWeight, float rightWeight, float upWeight, float downWeight)
+    PickedDirection PickDirection()
     {
-        Weights[0] = leftWeight;
-        Weights[1] = rightWeight;
-        Weights[2] = upWeight;
-        Weights[3] = downWeight;
-    }
-
-    int PickDirection()
-    {
-        float leftWeight = LastDirection == 1 ? 0.0f : Weights[0];
-        float rightWeight = LastDirection == 2 ? 0.0f : Weights[1];
-        float upWeight = LastDirection == 3 ? 0.0f : Weights[2];
-        float downWeight = LastDirection == 4 ? 0.0f : Weights[3];
+        float leftWeight = LastDirection == PickedDirection.Left ? 0.0f : Weights.Left;
+        float rightWeight = LastDirection == PickedDirection.Right ? 0.0f : Weights.Right;
+        float upWeight = LastDirection == PickedDirection.Up ? 0.0f : Weights.Up;
+        float downWeight = LastDirection == PickedDirection.Down ? 0.0f : Weights.Down;
         float draw = GameRandom.NextSingle() * (downWeight + upWeight + rightWeight + leftWeight);
         if (draw < leftWeight)
         {
-            LastDirection = 1;
+            LastDirection = PickedDirection.Left;
         }
         else if (draw < rightWeight + leftWeight)
         {
-            LastDirection = 2;
+            LastDirection = PickedDirection.Right;
         }
         else if (draw < upWeight + rightWeight + leftWeight)
         {
-            LastDirection = 3;
+            LastDirection = PickedDirection.Up;
         }
         else
         {
-            LastDirection = 4;
+            LastDirection = PickedDirection.Down;
         }
         return LastDirection;
     }

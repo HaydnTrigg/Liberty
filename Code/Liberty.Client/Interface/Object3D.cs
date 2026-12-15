@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Interface;
@@ -16,8 +17,14 @@ public class Object3D : ObjectHandle
 
     public void CreateColored(int archetype)
     {
-        if (Create(archetype))
-            CompoundInstances.ForEach(Instance, SetPartColor, Color);
+        if (!Create(archetype))
+        {
+            return;
+        }
+        foreach (int part in CompoundInstances.SelfAndParts(Instance))
+        {
+            EngineHost.Engine.SetUserObject(part, Color);
+        }
     }
 
     public void SetColor(in Rgba color)
@@ -31,11 +38,6 @@ public class Object3D : ObjectHandle
     public Liberty.Engine.Scene.Animation.ScriptSet? AnimationScripts;
 
     public ObjectColor Color = new();
-
-    public static void SetPartColor(int part, object? color)
-    {
-        EngineHost.Engine.SetUserObject(part, color);
-    }
 
     public bool Load(string? file, string? materials, bool cache)
     {
@@ -51,11 +53,11 @@ public class Object3D : ObjectHandle
         try
         {
             var openDescription = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(openDescription, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(openDescription, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 LoadMaterials(file, materials);
                 int loaded = -1;
-                if (Archetype.Load(fileSystem, ref loaded, ref AnimationScripts))
+                if (Archetype.Load(Require(fileSystem), ref loaded, ref AnimationScripts))
                 {
                     archetype = loaded;
                     if (cache)
@@ -92,29 +94,29 @@ public class Object3D : ObjectHandle
         base.Destruct();
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, bool zTest, float scale, global::Liberty.Rendering.Meshes.RenderFlags flags)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, bool zTest, float scale)
     {
         if (zTest)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            RenderHost.Pipeline.SetZWriteEnable(false);
         }
         else
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+            RenderHost.Pipeline.SetZWriteEnable(true);
         }
 
         if (scale != 1.0f)
         {
             Transform modifier = Transform.Identity;
             modifier.Orientation.Scale(scale);
-            RenderHost.Renderer.RenderInstance(camera!, Instance, 1.0f, flags | global::Liberty.Rendering.Meshes.RenderFlags.LocalScale, modifier,
+            RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { LocalScale = true }, modifier,
                 null);
         }
         else
         {
-            RenderHost.Renderer.RenderInstance(camera!, Instance, 1.0f, flags, null, null);
+            RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, default, null, null);
         }
     }
 

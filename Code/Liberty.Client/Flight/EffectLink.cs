@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class EffectLink

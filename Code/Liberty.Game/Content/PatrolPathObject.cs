@@ -5,7 +5,7 @@ namespace Liberty.Game.Content;
 
 public class PatrolPathObject : IEquatable<PatrolPathObject>
 {
-    public PatrolPathObject(uint @object)
+    public PatrolPathObject(ObjectId @object)
     {
         this.Object = @object;
     }
@@ -15,7 +15,7 @@ public class PatrolPathObject : IEquatable<PatrolPathObject>
         return other != null && Object == other.Object;
     }
 
-    public uint Object;
+    public ObjectId Object;
 
     public List<int> Points = new();
 

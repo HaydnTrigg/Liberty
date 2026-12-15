@@ -8,12 +8,12 @@ public abstract class GcsCommEvent : GcsEvent
     {
     }
 
-    public GcsCommEvent(SystemInfo? system, uint sender, uint receiver) : base(system)
+    public GcsCommEvent(SystemInfo? system, ObjectId sender, ObjectId receiver) : base(system)
     {
         this.Sender = sender;
         this.Receiver = receiver;
     }
 
-    public uint Sender;
-    public uint Receiver;
+    public ObjectId Sender;
+    public ObjectId Receiver;
 }

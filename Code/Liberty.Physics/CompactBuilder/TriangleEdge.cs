@@ -1,15 +1,33 @@
+using System;
+
 namespace Liberty.Physics.CompactBuilder;
 
 internal class TriangleEdge
 {
-	public PolygonPoint StartPoint;
+	public readonly PolygonPoint StartPoint;
 
-	public Triangle Triangle;
-	public TriangleEdge Next;
-	public TriangleEdge Previous;
-	public TriangleEdge Opposite;
+	public readonly Triangle Triangle;
 
-	public TriangleEdge FindOtherSideEdge()
+	public TriangleEdge(Triangle triangle, PolygonPoint startPoint)
+	{
+		Triangle = triangle;
+		StartPoint = startPoint;
+	}
+	public TriangleEdge Next
+	{
+		get => _next ?? throw new InvalidOperationException("The edge is not linked.");
+		set => _next = value;
+	}
+	private TriangleEdge? _next;
+	public TriangleEdge Previous
+	{
+		get => _previous ?? throw new InvalidOperationException("The edge is not linked.");
+		set => _previous = value;
+	}
+	private TriangleEdge? _previous;
+	public TriangleEdge? Opposite;
+
+	public TriangleEdge? FindOtherSideEdge()
 	{
 		int remainingEdges;
 		if (this.Triangle.OtherSide == null) return null;

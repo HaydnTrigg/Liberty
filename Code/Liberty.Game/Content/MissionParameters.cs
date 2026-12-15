@@ -2,11 +2,11 @@ namespace Liberty.Game.Content;
 
 public struct MissionParameters
 {
-    public uint Client;
+    public ClientId Client;
 
-    public uint Base;
+    public BaseId Base;
 
-    public uint Faction;
+    public ReputationGroupId Faction;
 
     public float Difficulty;
 }

@@ -4,6 +4,6 @@ public class ClientRequestEquipmentPacket : EquipmentListPacket
 {
     public ClientRequestEquipmentPacket()
     {
-        SetType(ClientPacketType.RequestEquipment);
+        SetType(PacketType.RequestEquipment);
     }
 }

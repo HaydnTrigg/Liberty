@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -16,14 +17,14 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
 
     public override uint PassCount => _passCount;
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     protected override MaterialOption[] Options => s_optionTable;
 
     public override bool Verify(uint maxPasses, float maxDetailLevel)
     {
         _passCount = 2;
-        _detailEnabled = Services.Library.IsGlobalOptionSet(MaterialLibrary.DetailTextureOption);
+        _detailEnabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
         VerifyTextures();
         _useDetailStage = true;
         ApplyPass(0);
@@ -46,31 +47,31 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
 
     public override bool Apply(MaterialContext? context) => true;
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (_passCount == 1)
         {
             {
-                using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 0);
+                using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
                 ApplyPass(0);
-                Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+                Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
             }
             Unapply(null);
             return true;
         }
 
         {
-            using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 1);
-            using ScopedRenderState alphaReference = new(Pipeline, RenderState.AlphaReference, 254);
-            using ScopedRenderState alphaFunction = new(Pipeline, RenderState.AlphaFunction, D3D8Values.CompareLess);
+            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, true);
+            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 254);
+            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Less);
             ApplyPass(0);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
 
-            Pipeline.SetRenderState(RenderState.AlphaReference, 1);
-            Pipeline.SetRenderState(RenderState.AlphaFunction, D3D8Values.CompareGreater);
-            using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
+            Pipeline.SetAlphaReference(1);
+            Pipeline.SetAlphaFunction(CompareFunction.Greater);
+            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
             ApplyPass(1);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
         return true;
@@ -97,7 +98,7 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
             {
                 SetStageTexture(1, Textures[DetailTexture]);
                 SetStageStates(1, MaterialStates.StageDetail);
-                Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+                Pipeline.SetTextureCoordinateIndex(1, 0);
                 SetStageTileRate(1, TileRate);
                 nextStage = 2;
             }
@@ -108,7 +109,7 @@ public sealed class DetailMap2Dm1Msk2PassMaterial : DetailMapMaterialBase
         {
             SetStageStates(1, MaterialStates.StageDisable);
             SetRenderStates(MaterialStates.RenderAlphaBlend);
-            Pipeline.SetStageState(1, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetTextureTransformFlags(1, TextureTransformFlags.Disable);
         }
     }
 }

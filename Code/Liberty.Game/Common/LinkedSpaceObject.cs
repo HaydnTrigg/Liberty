@@ -38,72 +38,61 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override ref readonly Vector GetPosition()
     {
-        return ref Link.CommonObject.GetPosition();
+        return ref RequiredCommonObject.GetPosition();
     }
 
     public override Vector GetVelocity()
     {
-        return Link.CommonObject.GetVelocity();
+        return RequiredCommonObject.GetVelocity();
     }
 
     public override Vector GetAngularVelocity()
     {
-        return Link.CommonObject.GetAngularVelocity();
+        return RequiredCommonObject.GetAngularVelocity();
     }
 
     public override ref readonly Matrix3 GetOrientation()
     {
-        return ref Link.CommonObject.GetOrientation();
+        return ref RequiredCommonObject.GetOrientation();
     }
 
     public override ref readonly Transform GetTransform()
     {
-        return ref Link.CommonObject.GetTransform();
+        return ref RequiredCommonObject.GetTransform();
     }
 
     public override int GetIndex()
     {
-        return Link.CommonObject.GetIndex();
+        return RequiredCommonObject.GetIndex();
     }
 
-    public override uint GetId()
+    public override ObjectId GetId()
     {
         SimpleObject? simple = SimpleObject.Cast(Link.CommonObject);
-        return simple != null ? simple.GetId() : 0;
+        return simple != null ? simple.GetId() : ObjectId.None;
     }
 
-    public override int GetGoodId(ref uint good)
+    public override ObjectResult GetArchetypeExtents(ref Vector minimum, ref Vector maximum)
     {
-        Loot? loot = Loot.Cast(Link.CommonObject);
-        if (loot != null)
+        if (RequiredCommonObject.GetSurfaceExtents(ref minimum, ref maximum))
         {
-            good = GoodList.GetGoodId(loot.ContentsArchetype().GetId());
-            return 0;
-        }
-        return -3;
-    }
-
-    public override int GetArchetypeExtents(ref Vector minimum, ref Vector maximum)
-    {
-        if (Link.CommonObject.GetSurfaceExtents(ref minimum, ref maximum))
-        {
-            return 0;
+            return ObjectResult.Ok;
         }
 
         minimum.X = minimum.Y = minimum.Z = 0.0f;
         maximum.X = maximum.Y = maximum.Z = 0.0f;
-        return -5;
+        return ObjectResult.Failed;
     }
 
-    public override int GetPhysicalRadius(ref float radius, ref Vector center)
+    public override ObjectResult GetPhysicalRadius(ref float radius, ref Vector center)
     {
-        radius = Link.CommonObject.GetPhysicalRadius(ref center);
-        return 0;
+        radius = RequiredCommonObject.GetPhysicalRadius(ref center);
+        return ObjectResult.Ok;
     }
 
     public override float GetMass()
     {
-        return Link.CommonObject.GetMass();
+        return RequiredCommonObject.GetMass();
     }
 
     public override void GetStatus(ref float hitPoints)
@@ -123,7 +112,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
             return;
         }
 
-        EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
+        EquippedObject equippedObject = (EquippedObject)simple;
         EquipTraverser traverser = new(EquipType.Shield);
         for (Equip? shield = equippedObject.EquipManager.Traverse(traverser); shield != null; shield = equippedObject.EquipManager.Traverse(traverser))
         {
@@ -151,19 +140,19 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
     {
         float shield = 0.0f;
         float maxShield = 0.0f;
-        int result = GetShieldStatus(ref shield, ref maxShield);
-        if (result == 0)
+        ObjectResult result = GetShieldStatus(ref shield, ref maxShield);
+        if (result == ObjectResult.Ok)
         {
             health = maxShield > 0.0f ? shield / maxShield : 0.0f;
         }
     }
 
-    public override int GetShieldStatus(ref float health, ref float maxHealth)
+    public override ObjectResult GetShieldStatus(ref float health, ref float maxHealth)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -3;
+            return ObjectResult.NotSupported;
         }
 
         health = 0.0f;
@@ -174,7 +163,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
             health += equip.GetHitPoints();
             maxHealth += equip.GetMaxHitPoints();
         }
-        return 0;
+        return ObjectResult.Ok;
     }
 
     public override float GetTimeToAccelerate(float throttle, float startSpeed, float endSpeed, MotionEstimate.ThrustEquipType thrust)
@@ -259,48 +248,48 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
     }
 
-    public override int GetAxisThrottle(ref Vector throttle)
+    public override ObjectResult GetAxisThrottle(ref Vector throttle)
     {
         Ship? ship = Ship.Cast(Link.CommonObject);
         if (ship != null)
         {
             throttle = ship.GetAxisThrottle();
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int GetNudgeVector(ref Vector nudge)
+    public override ObjectResult GetNudgeVector(ref Vector nudge)
     {
         Ship? ship = Ship.Cast(Link.CommonObject);
         if (ship != null)
         {
             nudge = ship.GetNudgeVector();
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int GetStrafeDirection(ref StrafeDirection direction)
+    public override ObjectResult GetStrafeDirection(ref StrafeDirection direction)
     {
         Ship? ship = Ship.Cast(Link.CommonObject);
         if (ship != null)
         {
             direction = ship.GetStrafeDirection();
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int IsCruiseActive(ref bool active)
+    public override ObjectResult IsCruiseActive(ref bool active)
     {
         Ship? ship = Ship.Cast(Link.CommonObject);
         if (ship != null)
         {
             active = ship.IsCruiseActive();
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
     public override void IsCruiseActive(ref bool active, ref bool charging)
@@ -331,11 +320,11 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
     }
 
-    public override int GetAttitudeTowards(ref float attitude, ReadOnlySpaceObject? other)
+    public override ObjectResult GetAttitudeTowards(ref float attitude, ReadOnlySpaceObject? other)
     {
         if (other == null)
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
         EquippedObject? otherObject = EquippedObject.Cast(other.GetCommonObject());
@@ -343,16 +332,16 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         if (otherObject != null && ownObject != null)
         {
             attitude = ownObject.AttitudeTowards(otherObject);
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int GetAttitudeTowardsSymmetrical(ref float attitude, ReadOnlySpaceObject? other, ref float otherAttitude)
+    public override ObjectResult GetAttitudeTowardsSymmetrical(ref float attitude, ReadOnlySpaceObject? other, ref float otherAttitude)
     {
         if (other == null)
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
         EquippedObject? otherObject = EquippedObject.Cast(other.GetCommonObject());
@@ -360,39 +349,39 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         if (otherObject != null && ownObject != null)
         {
             ownObject.AttitudeTowardsSymmetrical(ref attitude, otherObject, ref otherAttitude);
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int GetTarget(ref SpaceObject? target)
+    public override ObjectResult GetTarget(ref SpaceObject? target)
     {
-        switch (Link.CommonObject.ObjectClass)
+        switch (RequiredCommonObject.ObjectClass)
         {
             case GameObject.Class.Guided:
-                target = ((Guided)Link.CommonObject).GetTarget();
-                return 0;
+                target = ((Guided)RequiredCommonObject).GetTarget();
+                return ObjectResult.Ok;
             case GameObject.Class.Ship:
-                target = ((Ship)Link.CommonObject).GetTarget();
-                return 0;
+                target = ((Ship)RequiredCommonObject).GetTarget();
+                return ObjectResult.Ok;
             default:
-                return -3;
+                return ObjectResult.NotSupported;
         }
     }
 
-    public override int QueryObjectType(ref ObjectType type)
+    public override ObjectResult QueryObjectType(ref ObjectType type)
     {
         type = ObjectType.None;
         SimpleObject? simple = SimpleObject.Cast(Link.CommonObject);
         if (simple != null)
         {
             type = simple.GetObjectType();
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override void GetBase(ref uint @base)
+    public override void GetBase(ref BaseId @base)
     {
         Solar? solar = Solar.Cast(Link.CommonObject);
         if (solar != null)
@@ -402,7 +391,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
     }
 
-    public override void GetDockTarget(ref uint target)
+    public override void GetDockTarget(ref BaseId target)
     {
         Solar? solar = Solar.Cast(Link.CommonObject);
         if (solar != null)
@@ -429,29 +418,31 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return ship != null ? ship.IsPlayer() : false;
     }
 
-    public override int GetHardpoint(string? name, ref Vector position, ref Matrix3 orientation)
+    public override ObjectResult GetHardpoint(string? name, ref Vector position, ref Matrix3 orientation)
     {
-        return Hierarchy.HardpointPosition(Link.CommonObject.GetIndex(), name, ref position, ref orientation) ? 0 : -2;
+        return Hierarchy.HardpointPosition(RequiredCommonObject.GetIndex(), name, ref position, ref orientation) ? ObjectResult.Ok : ObjectResult.NotFound;
     }
 
-    private int FindEquipment(ref Equip? equipment, ushort id)
+    private Equip? FindEquipment(ushort id, out ObjectResult result)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -3;
+            result = ObjectResult.NotSupported;
+            return null;
         }
 
-        equipment = equippedObject.EquipManager.FindById(id);
-        return equipment != null && !equipment.IsDestroyed() ? 0 : -2;
+        Equip? equipment = equippedObject.EquipManager.FindById(id);
+        result = equipment != null && !equipment.IsDestroyed() ? ObjectResult.Ok : ObjectResult.NotFound;
+        return result == ObjectResult.Ok ? equipment : null;
     }
 
-    public override int FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types)
+    public override ObjectResult FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -3;
+            return ObjectResult.NotSupported;
         }
 
         uint count = 0;
@@ -465,14 +456,13 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         {
             ids[(int)count] = SubObjectIds.None;
         }
-        return 0;
+        return ObjectResult.Ok;
     }
 
-    public override int GetEquipmentStatus(EquipStatus status, ushort id)
+    public override ObjectResult GetEquipmentStatus(EquipStatus status, ushort id)
     {
-        Equip? equip = null;
-        int result = FindEquipment(ref equip, id);
-        if (result == 0)
+        Equip? equip = FindEquipment(id, out ObjectResult result);
+        if (equip != null)
         {
             equip.GetStatus(status);
         }
@@ -481,9 +471,8 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override void GetTargetLeadFirePosition(ushort gun, ref Vector position)
     {
-        Equip? equip = null;
-        int result = FindEquipment(ref equip, gun);
-        if (result != 0)
+        Equip? equip = FindEquipment(gun, out _);
+        if (equip == null)
         {
             return;
         }
@@ -496,9 +485,8 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override void IsPointingAt(ref bool pointing, ushort gun, float tolerance)
     {
-        Equip? equip = null;
-        int result = FindEquipment(ref equip, gun);
-        if (result != 0)
+        Equip? equip = FindEquipment(gun, out _);
+        if (equip == null)
         {
             return;
         }
@@ -511,9 +499,8 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override void CanPointAt(ref bool can, ushort gun, in Vector position, float tolerance)
     {
-        Equip? equip = null;
-        int result = FindEquipment(ref equip, gun);
-        if (result != 0)
+        Equip? equip = FindEquipment(gun, out _);
+        if (equip == null)
         {
             return;
         }
@@ -526,13 +513,13 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override void GetSubtarget(ref ushort subObjectId)
     {
-        switch (Link.CommonObject.ObjectClass)
+        switch (RequiredCommonObject.ObjectClass)
         {
             case GameObject.Class.Guided:
-                subObjectId = ((Guided)Link.CommonObject).GetSubTarget();
+                subObjectId = ((Guided)RequiredCommonObject).GetSubTarget();
                 return;
             case GameObject.Class.Ship:
-                subObjectId = ((Ship)Link.CommonObject).GetSubTarget();
+                subObjectId = ((Ship)RequiredCommonObject).GetSubTarget();
                 return;
             default:
                 return;
@@ -561,17 +548,17 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
     public override Vector GetCenterOfMass()
     {
-        return Link.CommonObject.GetCenterOfMass();
+        return RequiredCommonObject.GetCenterOfMass();
     }
 
-    public override int GetSubObjectCenterOfMass(ushort subObjectId, ref Vector center)
+    public override ObjectResult GetSubObjectCenterOfMass(ushort subObjectId, ref Vector center)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject != null)
         {
-            return equippedObject.GetSubObjectCenterOfMass(subObjectId, ref center) ? 0 : -2;
+            return equippedObject.GetSubObjectCenterOfMass(subObjectId, ref center) ? ObjectResult.Ok : ObjectResult.NotFound;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
     public override bool IsTargetable()
@@ -580,19 +567,19 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return simple != null ? simple.IsTargetable() : false;
     }
 
-    public override int GetScanlist(ref ScanList? list, ObjectType types, bool all)
+    public override ObjectResult GetScanlist(ref ScanList? list, ObjectTypeSet types, bool all)
     {
         list = null;
 
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -3;
+            return ObjectResult.NotSupported;
         }
         ScannerEquip? scanner = (ScannerEquip?)equippedObject.EquipManager.FindFirst(EquipType.Scanner);
         if (scanner == null)
         {
-            return -2;
+            return ObjectResult.NotFound;
         }
 
         if (!all)
@@ -601,25 +588,24 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
         scanner.ScanForTypes(types);
         list = scanner.ScanList;
-        return 0;
+        return ObjectResult.Ok;
     }
 
-    public override int GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time)
+    public override ObjectResult GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time)
     {
-        Equip? equip = null;
-        int result = FindEquipment(ref equip, id);
-        if (result != 0)
+        Equip? equip = FindEquipment(id, out ObjectResult result);
+        if (equip == null)
         {
             return result;
         }
 
-        result = -3;
+        result = ObjectResult.NotSupported;
         switch (equip.GetType())
         {
             case EquipType.Gun:
             {
                 GunEquip gun = (GunEquip)equip;
-                result = 0;
+                result = ObjectResult.Ok;
                 switch (type)
                 {
                     case EquipmentValueType.Power:
@@ -640,15 +626,15 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                     case EquipmentValueType.MunitionKind:
                         if (gun.MunitionArchetype().CruiseDisruptor == true)
                         {
-                            value.AsInt = 3;
+                            value.AsMunitionKind = MunitionKind.CruiseDisruptor;
                         }
                         else if (gun.MunitionArchetype().HardpointType == HardpointType.Torpedo)
                         {
-                            value.AsInt = 2;
+                            value.AsMunitionKind = MunitionKind.Torpedo;
                         }
                         else
                         {
-                            value.AsInt = gun.MunitionArchetype().Seeker != Archetype.Munition.SeekerType.None ? 1 : 0;
+                            value.AsMunitionKind = gun.MunitionArchetype().Seeker != Archetype.Munition.SeekerType.None ? MunitionKind.Seeking : MunitionKind.Other;
                         }
                         break;
                     case EquipmentValueType.MuzzleVelocity:
@@ -665,11 +651,11 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                         SimpleObject? target = null;
                         ushort subObjectId = 0;
                         gun.GetTarget(ref target, ref subObjectId);
-                        value.AsUInt = target != null ? target.GetId() : 0;
+                        value.AsObjectId = target != null ? target.GetId() : ObjectId.None;
                         break;
                     }
                     default:
-                        result = -3;
+                        result = ObjectResult.NotSupported;
                         break;
                 }
                 break;
@@ -679,7 +665,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                 if (type == EquipmentValueType.Power)
                 {
                     value.AsFloat = ((ThrusterEquip)equip).GetPowerDraw();
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 break;
 
@@ -689,10 +675,10 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                     float throttle = global::System.Math.Max(-1.0f, global::System.Math.Min(1.0f, time));
                     if (throttle != time)
                     {
-                        return -4;
+                        return ObjectResult.Invalid;
                     }
                     value.AsFloat = ((EngineEquip)equip).GetPowerDraw(throttle);
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 break;
 
@@ -700,12 +686,12 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                 if (type == EquipmentValueType.Power)
                 {
                     value.AsFloat = ((PowerEquip)equip).GetChargeRate();
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 else if (type == EquipmentValueType.Capacity)
                 {
                     value.AsFloat = ((PowerEquip)equip).GetCapacity();
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 break;
 
@@ -713,12 +699,12 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                 if (type == EquipmentValueType.Range)
                 {
                     value.AsFloat = ((ScannerEquip)equip).GetRadarRange();
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 else if (type == EquipmentValueType.CargoScanRange)
                 {
                     value.AsFloat = ((ScannerEquip)equip).ScannerArchetype().CargoScanRange;
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 break;
 
@@ -726,7 +712,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
                 if (type == EquipmentValueType.Range)
                 {
                     value.AsFloat = ((TractorEquip)equip).GetRange();
-                    result = 0;
+                    result = ObjectResult.Ok;
                 }
                 break;
         }
@@ -743,7 +729,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
 
         foreach (Archetype.DockHardpointInfo dock in equippedObject.EquippedArchetype().DockInfo)
         {
-            if (dock.Type == (int)TerminalType.Berth || dock.Type == (int)TerminalType.Ring || dock.Type == (int)TerminalType.Jump)
+            if (dock.Type == TerminalType.Berth || dock.Type == TerminalType.Ring || dock.Type == TerminalType.Jump)
             {
                 return true;
             }
@@ -766,11 +752,11 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
 
         Archetype.DockHardpointInfo dockInfo = equippedArchetype.DockInfo[index];
-        type = (TerminalType)dockInfo.Type;
+        type = dockInfo.Type;
         radius = dockInfo.Radius;
 
         string hardpoint = dockInfo.Hardpoint.GetString();
-        if (GetHardpoint(hardpoint, ref dock.Translation, ref dock.Orientation) != 0 ||
+        if (GetHardpoint(hardpoint, ref dock.Translation, ref dock.Orientation) != ObjectResult.Ok ||
             hardpoint.IndexOf("hpdockmount", global::System.StringComparison.Ordinal) < 0)
         {
             GameLog.Warning("station hardpoint in file must be misnamed");
@@ -781,19 +767,19 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         string name;
 
         name = $"hpdockpoint{letter}01";
-        if (GetHardpoint(name, ref firstApproach.Translation, ref firstApproach.Orientation) != 0)
+        if (GetHardpoint(name, ref firstApproach.Translation, ref firstApproach.Orientation) != ObjectResult.Ok)
         {
             firstApproach = dock;
         }
 
         name = $"hpdockpoint{letter}02";
-        if (GetHardpoint(name, ref secondApproach.Translation, ref secondApproach.Orientation) != 0)
+        if (GetHardpoint(name, ref secondApproach.Translation, ref secondApproach.Orientation) != ObjectResult.Ok)
         {
             secondApproach = dock;
         }
     }
 
-    public override void EnumerateCargo(ReadOnlySpaceObject.CargoEnumerator? enumerator)
+    public override void EnumerateCargo(ReadOnlySpaceObject.CargoEnumerator enumerator)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
@@ -811,40 +797,40 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         }
     }
 
-    public override int ScanCargo(SpaceObject? scannerTarget, EquipmentItemVector cargo)
+    public override ObjectResult ScanCargo(SpaceObject scannerTarget, EquipmentItemVector cargo)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -3;
+            return ObjectResult.NotSupported;
         }
 
         ScannerEquip? scanner = (ScannerEquip?)equippedObject.EquipManager.FindFirst(EquipType.Scanner);
         EquippedObject? other = EquippedObject.Cast(scannerTarget.GetCommonObject());
-        if (scanner != null && other != null && (int)scanner.ScanCargo(other) == 2)
+        if (scanner != null && other != null && scanner.ScanCargo(other) == ScannerEquip.ScanResult.Ok)
         {
             cargo.CopyItems(scanner.ScannedCargo);
-            return 0;
+            return ObjectResult.Ok;
         }
-        return -3;
+        return ObjectResult.NotSupported;
     }
 
-    public override int GetLaneDirection(in Transform transform, ref bool forward)
+    public override ObjectResult GetLaneDirection(in Transform transform, ref bool forward)
     {
         Solar? solar = Solar.Cast(Link.CommonObject);
         if (solar == null || !solar.IsLaneRing())
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
         float radius = 0;
         Vector center = default;
-        if (GetPhysicalRadius(ref radius, ref center) != 0)
+        if (GetPhysicalRadius(ref radius, ref center) != ObjectResult.Ok)
         {
             center = GetPosition();
         }
         forward = Vector.Dot(center - transform.Translation, GetOrientation().GetK()) < 0.0f;
-        return 0;
+        return ObjectResult.Ok;
     }
 
     public override void GetRingSide(in Transform transform, ref bool side)
@@ -859,16 +845,16 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         side = Vector.Dot(transform.Translation - GetPosition(), axis) > 0.0f;
     }
 
-    public override int TraverseRings(ref uint ring, bool forward)
+    public override ObjectResult TraverseRings(ref ObjectId ring, bool forward)
     {
         Solar? solar = Solar.Cast(Link.CommonObject);
         if (solar == null || !solar.IsLaneRing())
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
         ring = forward ? solar.NextRing : solar.PreviousRing;
-        return (ring & 0x3FFFFFFF) != 0 ? 0 : -2;
+        return ring.IsValid ? ObjectResult.Ok : ObjectResult.NotFound;
     }
 
     public override void IsUsingTradelane(ref bool usingLane)
@@ -877,14 +863,14 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         usingLane = ship != null ? ship.IsUsingTradelane() : false;
     }
 
-    public override int GetLaneStart(ReadOnlySpaceObject? lane, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction)
+    public override ObjectResult GetLaneStart(ReadOnlySpaceObject? lane, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction)
     {
         SimpleObject? simple = SimpleObject.Cast(Link.CommonObject);
         if (simple == null)
         {
-            return -3;
+            return ObjectResult.NotSupported;
         }
-        return LaneAction.GetLaneStart(this, lane, ref start, ref position, ref direction, simple.ObjectDatabase);
+        return LaneAction.GetLaneStart(this, lane, ref start, ref position, ref direction, simple.RequiredObjectDatabase);
     }
 
     public override void GetFollowOffset(ref Vector offset)
@@ -911,12 +897,12 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         return ship != null ? ship.GenerateFollowOffset(leader, ref offset) : false;
     }
 
-    public override int GetBehaviorId()
+    public override BehaviorType GetBehaviorId()
     {
         EquippedObject? equippedObject = EquippedObject.Cast(Link.CommonObject);
         if (equippedObject == null)
         {
-            return -1;
+            return BehaviorType.None;
         }
 
         BehaviorManager? manager = equippedObject.GetBehaviorInterface();
@@ -924,7 +910,7 @@ public abstract class LinkedSpaceObject : SpaceObject, ICommonObjectLink
         {
             return manager.CurrentBehavior;
         }
-        return equippedObject.OwnBehavior.ToInt();
+        return equippedObject.OwnBehavior;
     }
 
     public override int GetFormationFollowers(global::System.Span<SpaceObject?> followers, uint maxFollowers)

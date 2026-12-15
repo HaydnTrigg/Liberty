@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class BaseWatcher
@@ -42,15 +44,17 @@ public class BaseWatcher
             }
             else
             {
-                for (BaseWatcher link = Watched.Watchers!; ; link = link.Next!)
+                BaseWatcher? link = Watched.Watchers;
+                while (link != null && link.Next != this)
                 {
-                    if (link.Next == this)
-                    {
-                        link.Next = Next;
-                        Next = null;
-                        break;
-                    }
+                    link = link.Next;
                 }
+                if (link == null)
+                {
+                    throw new InvalidOperationException("The watcher is not in the list of the object it watches.");
+                }
+                link.Next = Next;
+                Next = null;
             }
         }
         if (watchable != null)

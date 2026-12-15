@@ -4,6 +4,12 @@ public struct TgaHeader
 {
     public const int Size = 18;
 
+    private const int ImageKindMask = 7;
+
+    private const int ColorMappedKind = 1;
+
+    private const int GrayscaleKind = 3;
+
     public static TgaHeader Read(global::System.ReadOnlySpan<byte> file)
     {
         return new TgaHeader
@@ -25,7 +31,7 @@ public struct TgaHeader
 
     public readonly bool HasAlpha()
     {
-        if ((ImageType & 7) == 1)
+        if ((ImageType & ImageKindMask) == ColorMappedKind)
         {
             return ColorMapBits == 32;
         }
@@ -34,11 +40,11 @@ public struct TgaHeader
 
     public readonly int ColorMapSize()
     {
-        if ((ImageType & 7) == 1)
+        if ((ImageType & ImageKindMask) == ColorMappedKind)
         {
             return ColorMapLength + ColorMapFirst;
         }
-        if ((ImageType & 7) == 3)
+        if ((ImageType & ImageKindMask) == GrayscaleKind)
         {
             return 256;
         }
@@ -47,7 +53,7 @@ public struct TgaHeader
 
     public readonly bool GetFormat(PixelFormatId format)
     {
-        if ((ImageType & 7) == 1 && ColorMapType == 1)
+        if ((ImageType & ImageKindMask) == ColorMappedKind && ColorMapType == 1)
         {
             return format.Initialize(8, 0, 0, 0, 0);
         }
@@ -55,7 +61,7 @@ public struct TgaHeader
         {
             return format.Initialize(16, 5, 5, 5, 0);
         }
-        if ((ImageType & 7) == 3)
+        if ((ImageType & ImageKindMask) == GrayscaleKind)
         {
             return format.Initialize(8, 8, 0, 0, 0);
         }
@@ -64,7 +70,7 @@ public struct TgaHeader
 
     public readonly int Pixels()
     {
-        if ((ImageType & 7) == 1)
+        if ((ImageType & ImageKindMask) == ColorMappedKind)
         {
             return (ColorMapSize() + 6) * 3 + IdLength;
         }

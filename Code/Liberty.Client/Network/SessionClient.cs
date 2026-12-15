@@ -1,9 +1,9 @@
+using System;
 namespace Liberty.Client.Network;
 
 public class SessionClient
 {
     protected global::Liberty.Network.ClientSession? Session;
-
     protected bool SessionConnected;
 
     protected global::System.Guid ApplicationId;
@@ -45,7 +45,7 @@ public class SessionClient
 
                 case global::Liberty.Network.NetworkEventType.Connected:
                     SessionConnected = networkEvent.Result == global::Liberty.Network.ConnectResult.Ok;
-                    OnConnect((int)networkEvent.Result);
+                    OnConnect(networkEvent.Result);
                     break;
 
                 case global::Liberty.Network.NetworkEventType.Disconnected:
@@ -53,8 +53,8 @@ public class SessionClient
                     SessionConnected = false;
                     break;
 
-                case global::Liberty.Network.NetworkEventType.HostFound:
-                    OnAddHost(networkEvent.Host!);
+                case global::Liberty.Network.NetworkEventType.HostFound when networkEvent.Host is { } answer:
+                    OnAddHost(answer);
                     break;
             }
         }
@@ -85,7 +85,7 @@ public class SessionClient
     {
         if (SessionConnected)
         {
-            Session!.Send(message.ToArray());
+            Require(Session).Send(message.ToArray());
         }
     }
 
@@ -138,7 +138,7 @@ public class SessionClient
     {
     }
 
-    public virtual void OnConnect(int result)
+    public virtual void OnConnect(global::Liberty.Network.ConnectResult result)
     {
     }
 

@@ -8,7 +8,7 @@ internal sealed class QhullMemory
 	public int MaxSizeCount;
 	public int LargestSize;
 	public int AlignmentMask;
-	public int[] SizeTable;
-	public int[] IndexTable;
+	public int[] SizeTable = [];
+	public int[] IndexTable = [];
 	public QhullSet? TemporaryStack;
 }

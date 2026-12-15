@@ -10,7 +10,7 @@ public class SpawnFormationAction : TriggerAction
 
     public bool HasOrientation;
 
-    public SpawnFormationAction(MissionBase? mission) : base(mission)
+    public SpawnFormationAction(MissionBase mission) : base(mission)
     {
         Name = "";
         HasPosition = false;

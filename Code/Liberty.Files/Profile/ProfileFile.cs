@@ -8,9 +8,12 @@ public sealed class ProfileFile
 {
     private readonly byte[] _buffer;
 
+    private const int ZeroPadding = 8;
+    private const int LineBufferSize = 1024;
+
     private ProfileFile(ReadOnlySpan<byte> text)
     {
-        _buffer = new byte[text.Length + 8];
+        _buffer = new byte[text.Length + ZeroPadding];
         text.CopyTo(_buffer.AsSpan(1));
         MarkSections();
     }
@@ -60,7 +63,7 @@ public sealed class ProfileFile
             return null;
         }
         StringBuilder text = new();
-        byte[] line = new byte[1024];
+        byte[] line = new byte[LineBufferSize];
         for (uint number = 0; ReadLine(section, number, line, (uint)line.Length, true) is uint length and > 0; number++)
         {
             text.Append(Encoding.Latin1.GetString(line, 0, (int)length)).Append('\n');

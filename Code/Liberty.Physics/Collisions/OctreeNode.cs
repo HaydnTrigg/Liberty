@@ -6,7 +6,7 @@ internal class OctreeNode
 {
 	public OctreeNodeData Data;
 
-	public OctreeNode Parent;
+	public OctreeNode? Parent;
 
 	public VectorList<OctreeNode> Children = new VectorList<OctreeNode>();
 

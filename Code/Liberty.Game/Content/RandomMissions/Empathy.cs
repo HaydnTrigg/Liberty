@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Game.Common;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -21,7 +22,7 @@ public static class Empathy
             }
 
             FactionEmpathy entry = new();
-            uint group = unchecked((uint)-1);
+            ReputationGroupId group = ReputationGroupId.None;
             while (ini.ReadValue())
             {
                 if (ini.IsValue("empathy_rate"))
@@ -37,10 +38,10 @@ public static class Empathy
                 }
                 else if (ini.IsValue("event"))
                 {
-                    int @event = 0;
-                    if (NamedValue.Find(s_empathyEvents, 4, ini.GetValueString(0), ref @event))
+                    EmpathyEvent @event = default;
+                    if (Archetype.FindName(s_empathyEvents.AsSpan(), ini.GetValueString(0), ref @event))
                     {
-                        entry.Events[@event] = ini.GetValueFloat(1);
+                        entry.Events[(int)@event] = ini.GetValueFloat(1);
                     }
                 }
             }
@@ -55,9 +56,9 @@ public static class Empathy
         ContentModule.Current._empathy.Clear();
     }
 
-    public static void ApplyBribe(int reputation, float amount, uint group, bool empathy)
+    public static void ApplyBribe(int reputation, float amount, ReputationGroupId group, bool empathy)
     {
-        if (amount == 0.0f || group == unchecked((uint)-1))
+        if (amount == 0.0f || group == ReputationGroupId.None)
         {
             return;
         }
@@ -83,7 +84,7 @@ public static class Empathy
         }
     }
 
-    public static void GetResentfulGroups(uint group, global::System.Span<uint> names, uint count)
+    public static void GetResentfulGroups(ReputationGroupId group, global::System.Span<ReputationGroupId> names, uint count)
     {
         if (!ContentModule.Current._empathy.TryGetValue(group, out FactionEmpathy? entry))
         {
@@ -95,7 +96,7 @@ public static class Empathy
         {
             if (rate == entry.Rates.Count || !(entry.Rates[rate].Rate < 0.0f))
             {
-                names[(int)eventIndex] = unchecked((uint)-1);
+                names[(int)eventIndex] = ReputationGroupId.None;
             }
             else
             {
@@ -105,22 +106,22 @@ public static class Empathy
         }
     }
 
-    public static float GetBribeReputation(int reputation, uint group, float target)
+    public static float GetBribeReputation(int reputation, ReputationGroupId group, float target)
     {
         float current = 0.0f;
         Reputations.GetReputation(reputation, group, ref current);
         return target - current;
     }
 
-    public static float GetForEvent(uint group, int @event)
+    public static float GetForEvent(ReputationGroupId group, EmpathyEvent @event)
     {
-        return ContentModule.Current._empathy.TryGetValue(group, out FactionEmpathy? entry) ? entry.Events[@event] : 0.0f;
+        return ContentModule.Current._empathy.TryGetValue(group, out FactionEmpathy? entry) ? entry.Events[(int)@event] : 0.0f;
     }
 
     public static void Census(CensusWriter census)
     {
-        SortedDictionary<uint, FactionEmpathy> empathy = ContentModule.Current._empathy;
-        foreach ((uint group, FactionEmpathy entry) in empathy)
+        SortedDictionary<ReputationGroupId, FactionEmpathy> empathy = ContentModule.Current._empathy;
+        foreach ((ReputationGroupId group, FactionEmpathy entry) in empathy)
         {
             using CensusScope scope = new(census, $"empathy 0x{group:x8}");
             for (int eventIndex = 0; eventIndex < 4; eventIndex++)
@@ -133,7 +134,7 @@ public static class Empathy
             for (int rateIndex = 0; rateIndex < entry.Rates.Count; rateIndex++)
             {
                 using CensusScope element = new(census, $"[{(uint)rateIndex}]");
-                census.Hex("group", entry.Rates[rateIndex].Group);
+                census.Hex("group", entry.Rates[rateIndex].Group.Value);
                 census.Real("rate", entry.Rates[rateIndex].Rate);
             }
         }
@@ -141,7 +142,7 @@ public static class Empathy
         census.Integer("count", (long)empathy.Count);
     }
 
-    internal static readonly ImmutableArray<NamedValue> s_empathyEvents =
+    private static readonly ImmutableArray<Archetype.NameValue<EmpathyEvent>> s_empathyEvents =
     [
         new() { Name = "object_destruction", Value = EmpathyEvent.ObjectDestruction },
         new() { Name = "random_mission_success", Value = EmpathyEvent.Success },

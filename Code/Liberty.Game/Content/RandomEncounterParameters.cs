@@ -37,7 +37,7 @@ public abstract class RandomEncounterParameters
         public WeightedList<VectorSet<uint>> Choices = new();
     }
 
-    public abstract void Dump(TextWriter? file);
+    public abstract void Dump(TextWriter file);
 
     public void GetShipName(ref string name, List<string>? names)
     {
@@ -55,11 +55,15 @@ public abstract class RandomEncounterParameters
 
     public SystemInfo? System;
 
-    public uint Client;
+    public uint Controller;
 
     public ContentPlayer? Player;
 
-    public int Faction;
+    public SystemInfo RequiredSystem => System ?? throw new InvalidOperationException("The encounter has no system.");
+
+    public ContentPlayer RequiredPlayer => Player ?? throw new InvalidOperationException("The encounter has no player.");
+
+    public ReputationGroupId Faction;
 
     public IdString Pilot = new();
 
@@ -79,11 +83,11 @@ public abstract class RandomEncounterParameters
 
     public string TargetName { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint Target;
+    public ObjectId Target;
 
-    public uint TargetShip;
+    public ObjectId TargetShip;
 
-    public uint LaunchObject;
+    public ObjectId LaunchObject;
 
     public float SpawnAngle;
 
@@ -96,25 +100,25 @@ public abstract class RandomEncounterParameters
     public RandomEncounterParameters()
     {
         System = null;
-        Client = 0;
+        Controller = 0;
         Player = null;
-        Faction = -1;
+        Faction = ReputationGroupId.None;
         ShipsCreated = 0;
         Encounters = 0;
         MinEncounters = 0;
         MaxEncounters = 0;
-        Target = 0;
-        TargetShip = 0;
-        LaunchObject = 0;
+        Target = ObjectId.None;
+        TargetShip = ObjectId.None;
+        LaunchObject = ObjectId.None;
         SpawnAngle = MathConstants.Pi / 2.0f;
         SpawnDistance = 2500.0f;
         EmptyRadius = 7;
         ShipCounter = 0;
     }
 
-    public void CreateShips(in Transform spawn, int count, DirectiveList directives, List<(VectorSet<uint> Value, float Weight)>? classes, List<string>? names, ShipAi.DirectivePriority priority, uint launchObject)
+    public void CreateShips(in Transform spawn, int count, DirectiveList directives, List<(VectorSet<uint> Value, float Weight)>? classes, List<string>? names, ShipAi.DirectivePriority priority, ObjectId launchObject)
     {
-        SystemInfo? system = Player.GetSystem();
+        SystemInfo? system = RequiredPlayer.GetSystem();
         if (system == null)
         {
             return;
@@ -145,10 +149,10 @@ public abstract class RandomEncounterParameters
             string nickname = info.Nickname;
             GetShipName(ref nickname, names);
             info.Nickname = nickname;
-            info.Controller = Client;
+            info.Controller = Controller;
             info.Position = spawn.Translation;
             info.Orientation = spawn.Orientation;
-            info.DespawnTime = (launchObject & 0x3FFFFFFF) == 0 ? NpcDespawnTime.InWing : NpcDespawnTime.Never;
+            info.DespawnTime = !launchObject.IsValid ? NpcDespawnTime.InWing : NpcDespawnTime.Never;
             info.Priority = priority;
             foreach (uint id in Labels)
             {
@@ -177,10 +181,10 @@ public abstract class RandomEncounterParameters
             VectorSet<uint> pickedClasses = new();
             pickedClasses.AddUnique(shipClass.Id);
 
-            NpcShipArchetype? shipArchetype = Factions.PickNpcShipArchetype((uint)Faction, pickedClasses, -1);
+            NpcShipArchetype? shipArchetype = Factions.PickNpcShipArchetype(Faction, pickedClasses, -1);
             if (shipArchetype == null)
             {
-                shipArchetype = Factions.PickNpcShipArchetype((uint)Faction, choice, -1);
+                shipArchetype = Factions.PickNpcShipArchetype(Faction, choice, -1);
             }
             if (shipArchetype == null)
             {
@@ -189,10 +193,10 @@ public abstract class RandomEncounterParameters
             }
 
             NpcReputationInfo reputation = new();
-            NpcNames.PickGender((uint)Faction, reputation);
-            if (NpcNames.Create((uint)Faction, new NpcNameInfo(), reputation, true))
+            NpcNames.PickGender(Faction, reputation);
+            if (NpcNames.Create(Faction, new NpcNameInfo(), reputation, true))
             {
-                NpcShipInfo.PickLooks((uint)Faction, reputation.Gender, info);
+                NpcShipInfo.PickLooks(Faction, reputation.Gender, info);
                 NpcShipInfo.ApplyArchetype(info, shipArchetype, null, null);
                 info.Reputation.Release();
                 NpcReputation.Create(reputation, ref info.Reputation.Object);
@@ -226,7 +230,7 @@ public abstract class RandomEncounterParameters
         turn.SetYRotation(MathConstants.Pi);
 
         DirectiveList directives = new();
-        NpcGotoDirective? directive = (NpcGotoDirective?)NpcDirective.Create(NpcDirectiveType.GotoShip);
+        NpcGotoDirective directive = (NpcGotoDirective)NpcDirective.Require(NpcDirectiveType.GotoShip);
         directive.SetTarget(Target, 200.0f, -1.0f);
         directive.Operation.ForceCruise = false;
         directive.Operation.KeepMoving = true;
@@ -243,7 +247,7 @@ public abstract class RandomEncounterParameters
             Transform placement = Transform.Identity;
             SpaceGeometry.GetRandomPlacement(origin, SpawnAngle, SpawnDistance, ref placement);
 
-            SystemInfo? system = Player.GetSystem();
+            SystemInfo? system = RequiredPlayer.GetSystem();
             if (system != null && EmptyRadius > 0)
             {
                 float radius = (float)EmptyRadius;
@@ -252,7 +256,7 @@ public abstract class RandomEncounterParameters
                 if (!empty)
                 {
                     SpaceObjects.GetEmptyPosition(system.GetId(), placement, radius, radius,
-                        (SpaceObjects.PositionSelectionType)3, ref placement.Translation);
+                        SpaceObjects.PositionSelectionType.Box, ref placement.Translation);
                 }
             }
 
@@ -262,52 +266,10 @@ public abstract class RandomEncounterParameters
                 choices.RemoveAt(choiceIndex);
             }
             spawnAt.Orientation = turn * orientation;
-            CreateShips(spawnAt, -1, directives, null, null, (ShipAi.DirectivePriority)0, LaunchObject);
+            CreateShips(spawnAt, -1, directives, null, null, ShipAi.DirectivePriority.HoldFire, LaunchObject);
         }
 
         Encounters = 0;
-    }
-
-    public static RandomEncounterParameters? Create(string? type)
-    {
-        RandomEncounterParameters? created = null;
-        if (string.Equals(type, TradeLaneAttackParameters.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            created = new TradeLaneAttackParameters();
-        }
-        else if (string.Equals(type, SpaceAttackParameters.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            created = new SpaceAttackParameters();
-        }
-
-        return created;
-    }
-
-    public static RandomEncounterParameters? Create(int type)
-    {
-        switch (type)
-        {
-            case 3:
-                return new TradeLaneAttackParameters();
-            case 2:
-                return new SpaceAttackParameters();
-        }
-        return null;
-    }
-
-    public static RandomEncounterParameterizer? CreateParameterizer(string? type)
-    {
-        RandomEncounterParameterizer? created = null;
-        if (string.Equals(type, TradeLaneAttackParameterizer.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            created = new TradeLaneAttackParameterizer();
-        }
-        else if (string.Equals(type, SpaceAttackParameterizer.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            created = new SpaceAttackParameterizer();
-        }
-
-        return created;
     }
 
     private static void DeleteShips(List<NpcShipInfo> ships)

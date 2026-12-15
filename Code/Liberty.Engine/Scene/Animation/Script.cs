@@ -7,35 +7,28 @@ namespace Liberty.Engine.Scene.Animation;
 
 internal sealed class Script
 {
-    private const AnimationFlags KeptFlags = AnimationFlags.Loop | AnimationFlags.Oscillate | AnimationFlags.TranslationBlendX |
-        AnimationFlags.TranslationBlendY | AnimationFlags.TranslationBlendZ | AnimationFlags.NoTranslationOffset | AnimationFlags.Overlay;
-
     private ChannelObject? _longest;
 
-    public Script(SceneEngine? engine, ScriptArchetype archetype)
+    public Script(ScriptArchetype archetype)
     {
         Archetype = archetype;
-
-        foreach (ChannelMapping mapping in archetype.Channels)
-        {
-            ChannelArchetype? channel = mapping.Archetype;
-            Channels.Add((channel?.DataType ?? 0) switch
-            {
-                ChannelArchetype.Float => new FloatStream(engine, channel),
-                ChannelArchetype.VectorType => new VectorStream(engine, channel),
-                ChannelArchetype.QuaternionType => new QuaternionStream(engine, channel),
-                ChannelArchetype.QuaternionType | ChannelArchetype.VectorType => new FullStream(engine, channel),
-                ChannelArchetype.Event => new ChannelObject(engine, channel),
-                _ => null,
-            });
-        }
     }
 
     public ScriptArchetype Archetype { get; }
 
     public int Root { get; private set; } = SceneEngine.InvalidIndex;
 
-    public List<ChannelObject?> Channels { get; } = [];
+    public List<ChannelObject> Channels { get; } = [];
+
+    private static ChannelObject? CreateChannel(SceneEngine engine, ChannelArchetype? archetype) => archetype == null ? null : archetype.DataType switch
+    {
+        ChannelDataType.Float => new FloatStream(engine, archetype),
+        ChannelDataType.Vector => new VectorStream(engine, archetype),
+        ChannelDataType.Quaternion => new QuaternionStream(engine, archetype),
+        ChannelDataType.VectorAndQuaternion => new FullStream(engine, archetype),
+        ChannelDataType.Event => new ChannelObject(engine, archetype),
+        _ => null,
+    };
 
     public void Connect(SceneEngine engine, int root, IAnimationEventHandler? handler, nint userData, ISet<int> excluded)
     {
@@ -44,11 +37,9 @@ internal sealed class Script
         _longest = null;
         float longestDuration = -1.0f;
 
-        int mappingIndex = 0;
-        for (int index = 0; index < Channels.Count; mappingIndex++)
+        foreach (ChannelMapping mapping in Archetype.Channels)
         {
-            ChannelObject? channel = Channels[index];
-            ChannelMapping mapping = Archetype.Channels[mappingIndex];
+            ChannelObject? channel = CreateChannel(engine, mapping.Archetype);
             bool isExcluded = false;
 
             if (channel == null || !BuildTarget(engine, out Target target, root, mapping, handler, userData, excluded, out isExcluded) ||
@@ -65,18 +56,16 @@ internal sealed class Script
                         Log.Warning($"{Archetype.Name} failed to map OBJECT ({mapping.ParentName}) channel.\n");
                     }
                 }
-
-                Channels.RemoveAt(index);
             }
             else
             {
-                float duration = mapping.Archetype!.Duration;
+                float duration = channel.Duration;
                 if (longestDuration < duration)
                 {
                     _longest = channel;
                     longestDuration = duration;
                 }
-                index++;
+                Channels.Add(channel);
             }
         }
     }
@@ -89,7 +78,7 @@ internal sealed class Script
         }
 
         int child = SceneEngine.InvalidIndex;
-        while ((child = engine.GetInstanceChildNext(root, EngineFlags.None, child)) != SceneEngine.InvalidIndex)
+        while ((child = engine.GetInstanceChildNext(root, child)) != SceneEngine.InvalidIndex)
         {
             if (engine.GetInstancePartName(child).SafeName == name)
             {
@@ -164,25 +153,14 @@ internal sealed class Script
         return result;
     }
 
-    private IEnumerable<ChannelObject> Connected
-    {
-        get
-        {
-            foreach (ChannelObject? channel in Channels)
-            {
-                yield return channel!;
-            }
-        }
-    }
-
-    public int Start(AnimationFlags flags, float time, float scale, float transitionDuration, float weight, float translationScale, Transform? start)
+    public int Start(AnimationOptions options, float time, float scale, float transitionDuration, float weight, float translationScale, Transform? start)
     {
         int result = 0;
 
         StartParameters parameters = new()
         {
-            Flags = flags & KeptFlags,
-            TimeScale = ((flags & AnimationFlags.Backwards) != 0 ? -1.0f : 1.0f) * Math.Abs(scale),
+            Options = options with { Backwards = false },
+            TimeScale = (options.Backwards ? -1.0f : 1.0f) * Math.Abs(scale),
             TransitionDuration = transitionDuration,
             Weight = weight,
             TranslationScale = translationScale,
@@ -190,10 +168,10 @@ internal sealed class Script
             StartTime = time,
         };
 
-        if ((flags & AnimationFlags.Backwards) != 0)
+        if (options.Backwards)
         {
             float duration = -1;
-            foreach (ChannelObject channel in Connected)
+            foreach (ChannelObject channel in Channels)
             {
                 if (duration < 0.0f)
                 {
@@ -206,7 +184,7 @@ internal sealed class Script
             }
         }
 
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             if (!channel.Start(parameters))
             {
@@ -218,7 +196,7 @@ internal sealed class Script
 
     public void Stop()
     {
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             channel.Suspend();
         }
@@ -234,7 +212,7 @@ internal sealed class Script
 
     public ChannelObject? FindChannel(in Target target)
     {
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             if (channel.Target == target)
             {
@@ -246,9 +224,9 @@ internal sealed class Script
 
     public bool AllChannelsFinished(AnimationComponent animation)
     {
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
-            if (channel.DataType != ChannelArchetype.Event && animation.ChannelInUse(channel))
+            if (channel.DataType != ChannelDataType.Event && animation.ChannelInUse(channel))
             {
                 return false;
             }
@@ -260,9 +238,9 @@ internal sealed class Script
 
     public bool GetRootData(out Vector absolute, out Vector offset)
     {
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
-            if ((channel.DataType & ChannelArchetype.VectorType) != 0)
+            if (channel.DataType is ChannelDataType.Vector or ChannelDataType.VectorAndQuaternion)
             {
                 channel.GetCurrentOffset(out absolute, out offset);
                 return true;
@@ -276,7 +254,7 @@ internal sealed class Script
     public void ChangePosition(in Vector position, TargetMap targets)
     {
         Vector newPosition = position;
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             channel.ChangePosition(newPosition);
             ChangePoses(channel, targets, pose => newPosition.CopyTo(pose.Data));
@@ -287,17 +265,17 @@ internal sealed class Script
     {
         Matrix3 newOrientation = orientation;
         Quaternion newRotation = new(orientation);
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             channel.ChangeOrientation(newOrientation);
-            ChangePoses(channel, targets, pose => newRotation.CopyTo(pose.Data.AsSpan(3)));
+            ChangePoses(channel, targets, pose => newRotation.CopyTo(pose.Data.AsSpan(Pose.OrientationOffset)));
         }
     }
 
     public void AdjustStartPosition(in Vector delta, TargetMap targets)
     {
         Vector offset = delta;
-        foreach (ChannelObject channel in Connected)
+        foreach (ChannelObject channel in Channels)
         {
             channel.AdjustStartPosition(offset);
             ChangePoses(channel, targets, pose =>

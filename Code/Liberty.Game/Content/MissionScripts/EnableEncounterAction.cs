@@ -4,7 +4,7 @@ public class EnableEncounterAction : TriggerAction
 {
     public string Encounter { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
-    public EnableEncounterAction(MissionBase? mission) : base(mission)
+    public EnableEncounterAction(MissionBase mission) : base(mission)
     {
         Encounter = "";
     }
@@ -18,9 +18,9 @@ public class EnableEncounterAction : TriggerAction
     {
         foreach (MissionRandomEncounter random in Mission.RandomEncounters)
         {
-            if (random.Name == Encounter)
+            if (random.Name == Encounter && random is { Parameterizer: { } parameterizer, Parameters: { } parameters })
             {
-                random.Parameterizer.Reset(random.Parameters);
+                parameterizer.Reset(parameters);
                 random.Enabled = true;
             }
         }

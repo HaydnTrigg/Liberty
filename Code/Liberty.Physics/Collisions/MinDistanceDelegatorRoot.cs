@@ -7,7 +7,7 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 {
 	public void ObjectIsRemovedFromCollisionDetection(RealObject realObject)
 	{
-		OctreeElement octreeElement = realObject.GetOctreeElement();
+		OctreeElement octreeElement = realObject.RequiredOctreeEntry;
 		for (int collisionIndex = octreeElement.ObjectPairCollisions.Count() - 1; collisionIndex >= 0; collisionIndex--)
 		{
 			Collision collision = octreeElement.ObjectPairCollisions.ElementAt(collisionIndex);
@@ -23,8 +23,8 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 	{
 		FixedArray2<RealObject> objects = default;
 		collision.GetObjects(objects);
-		OctreeElement firstOctreeElement = objects[0].GetOctreeElement();
-		OctreeElement secondOctreeElement = objects[1].GetOctreeElement();
+		OctreeElement firstOctreeElement = objects[0].RequiredOctreeEntry;
+		OctreeElement secondOctreeElement = objects[1].RequiredOctreeEntry;
 		firstOctreeElement.RemoveObjectPairCollision(collision);
 		secondOctreeElement.RemoveObjectPairCollision(collision);
 	}
@@ -32,8 +32,8 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 	public Collision DelegateCollisionsForObject(RealObject baseObject, RealObject collidingObject)
 	{
 		Collision collision;
-		CompactLedge baseLedge = baseObject.GetSurfaceManager().GetSingleConvex();
-		CompactLedge collidingLedge = collidingObject.GetSurfaceManager().GetSingleConvex();
+		CompactLedge? baseLedge = baseObject.GetSurfaceManager().GetSingleConvex();
+		CompactLedge? collidingLedge = collidingObject.GetSurfaceManager().GetSingleConvex();
 
 		if (baseLedge != null && collidingLedge != null)
 		{
@@ -59,8 +59,8 @@ internal class MinDistanceDelegatorRoot : ICollisionDelegatorRoot
 			collision = new ObjectPairWatcher(this, baseObject, collidingObject);
 		}
 
-		OctreeElement baseOctreeElement = baseObject.GetOctreeElement();
-		OctreeElement collidingOctreeElement = collidingObject.GetOctreeElement();
+		OctreeElement baseOctreeElement = baseObject.RequiredOctreeEntry;
+		OctreeElement collidingOctreeElement = collidingObject.RequiredOctreeEntry;
 		baseOctreeElement.AddObjectPairCollision(collision);
 		collidingOctreeElement.AddObjectPairCollision(collision);
 		return collision;

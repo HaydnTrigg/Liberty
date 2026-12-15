@@ -11,11 +11,13 @@ namespace Liberty.Network;
 
 internal static class FrameCodec
 {
+    private const int InflateBufferSize = 16 << 10;
+
     public static byte[] Frame(FrameKind kind, ReadOnlySpan<byte> body)
     {
         byte[] frame = new byte[Protocol.FrameHeaderSize + body.Length];
         BinaryPrimitives.WriteUInt32LittleEndian(frame, (uint)(body.Length + 1));
-        frame[4] = (byte)kind;
+        frame[Protocol.FrameKindOffset] = (byte)kind;
         body.CopyTo(frame.AsSpan(Protocol.FrameHeaderSize));
         return frame;
     }
@@ -42,7 +44,7 @@ internal static class FrameCodec
         }
         byte[] body = new byte[length - 1];
         await stream.ReadExactlyAsync(body, cancellation).ConfigureAwait(false);
-        return ((FrameKind)header[4], body);
+        return ((FrameKind)header[Protocol.FrameKindOffset], body);
     }
 
     public static uint ReadNumber(byte[] body) =>
@@ -50,7 +52,7 @@ internal static class FrameCodec
 
     public static byte[] Hello(byte[] application, string password)
     {
-        byte[] body = new byte[sizeof(ushort) + Protocol.ApplicationSize + sizeof(ushort) + password.Length * 2];
+        byte[] body = new byte[sizeof(ushort) + Protocol.ApplicationSize + sizeof(ushort) + password.Length * sizeof(char)];
         BinaryPrimitives.WriteUInt16LittleEndian(body, Protocol.Version);
         application.CopyTo(body, sizeof(ushort));
         int offset = sizeof(ushort) + Protocol.ApplicationSize;
@@ -73,11 +75,11 @@ internal static class FrameCodec
         application = body[sizeof(ushort)..offset];
         int length = BinaryPrimitives.ReadUInt16LittleEndian(body.AsSpan(offset));
         offset += sizeof(ushort);
-        if (body.Length != offset + length * 2)
+        if (body.Length != offset + length * sizeof(char))
         {
             return false;
         }
-        password = Encoding.Unicode.GetString(body, offset, length * 2);
+        password = Encoding.Unicode.GetString(body, offset, length * sizeof(char));
         return true;
     }
 
@@ -100,7 +102,7 @@ internal static class FrameCodec
         if (contentSize >= Protocol.CompressMinimum)
         {
             using MemoryStream packed = new();
-            packed.WriteByte(1);
+            packed.WriteByte(Protocol.CompressedBatch);
             using (ZLibStream compressor = new(packed, CompressionLevel.Optimal, leaveOpen: true))
             {
                 compressor.Write(content);
@@ -122,7 +124,7 @@ internal static class FrameCodec
         {
             throw new InvalidDataException("an empty batch");
         }
-        ReadOnlySpan<byte> content = (body[0] & 1) != 0 ? Inflate(body) : body.AsSpan(1);
+        ReadOnlySpan<byte> content = (body[0] & Protocol.CompressedBatch) != 0 ? Inflate(body) : body.AsSpan(1);
 
         List<byte[]> messages = [];
         while (!content.IsEmpty)
@@ -148,7 +150,7 @@ internal static class FrameCodec
         using MemoryStream source = new(body, 1, body.Length - 1);
         using ZLibStream decompressor = new(source, CompressionMode.Decompress);
         using MemoryStream content = new();
-        byte[] buffer = new byte[16 << 10];
+        byte[] buffer = new byte[InflateBufferSize];
         int read;
         while ((read = decompressor.Read(buffer)) > 0)
         {

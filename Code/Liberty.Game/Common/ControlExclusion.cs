@@ -1,11 +1,10 @@
 namespace Liberty.Game.Common;
 
-[global::System.Flags]
-public enum ControlExclusion : uint
+public readonly record struct ControlExclusion(bool Behavior, bool Scripted, bool Player)
 {
-    None = 0,
-    Behavior = 0x1,
-    Reserved = 0x2,
-    Player = 0x4,
-    All = Behavior | Reserved | Player,
+    public static ControlExclusion All => new(true, true, true);
+
+    public static ControlExclusion None => default;
+
+    public bool Any => Behavior || Scripted || Player;
 }

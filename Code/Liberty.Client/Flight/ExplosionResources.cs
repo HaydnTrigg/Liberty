@@ -21,7 +21,7 @@ public static class ExplosionResources
         }
         foreach (IdString name in explosion.InnardsDebrisObjects)
         {
-            Archetype.Root? root = Archetype.GetSimple(name.Id);
+            Archetype.Root? root = Archetype.GetSimple(new ArchetypeId(name.Id));
             if (root != null)
             {
                 root.Load();
@@ -46,7 +46,7 @@ public static class ExplosionResources
         }
         foreach (IdString name in explosion.InnardsDebrisObjects)
         {
-            Archetype.Root? root = Archetype.GetSimple(name.Id);
+            Archetype.Root? root = Archetype.GetSimple(new ArchetypeId(name.Id));
             if (root != null)
             {
                 root.Release();

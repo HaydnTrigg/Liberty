@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Game.Server.Players;
 
 namespace Liberty.Game.Server.Space;
@@ -13,21 +14,15 @@ public static class ServerSpace
         {
             foreach (var id in listener.Entered)
             {
-                PhantomMessage message = new PhantomMessage();
-                message.Object = id;
-                message.Phantom = listener;
-                message.System = listener.System;
-                Controllers.SendToAll((int)ControllerMessage.PhantomEnter, message);
+                PhantomEnterMessage message = new PhantomEnterMessage { Object = id, Phantom = listener, System = listener.System };
+                Controllers.SendToAll(message);
             }
             listener.Entered.Clear();
 
             foreach (var id in listener.Left)
             {
-                PhantomMessage message = new PhantomMessage();
-                message.Object = id;
-                message.Phantom = listener;
-                message.System = listener.System;
-                Controllers.SendToAll((int)ControllerMessage.PhantomLeave, message);
+                PhantomLeaveMessage message = new PhantomLeaveMessage { Object = id, Phantom = listener, System = listener.System };
+                Controllers.SendToAll(message);
             }
             listener.Left.Clear();
         }
@@ -43,9 +38,7 @@ public static class ServerSpace
         }
     }
 
-    public const uint IdMask = 0x3FFFFFFF;
-
-    public static ServerObject? FindGameObject(uint id)
+    public static ServerObject? FindGameObject(ObjectId id)
     {
         ServerObject? @object = null;
         StarSystem? system = null;
@@ -69,7 +62,7 @@ public static class ServerSpace
         SystemDatabase.Shutdown();
     }
 
-    public static void RemoveClient(uint client)
+    public static void RemoveClient(ClientId client)
     {
         StarSystem? system = FindStarSystem(ServerModule.Current.Players[client].System);
         if (system != null)
@@ -78,12 +71,12 @@ public static class ServerSpace
         }
     }
 
-    public static void AddJumpedShip(ServerShip? ship)
+    public static void AddJumpedShip(ServerShip ship)
     {
         ServerModule.Current._jumpedShips.Add(ship);
     }
 
-    public static void RemoveJumpedShip(ServerShip? ship)
+    public static void RemoveJumpedShip(ServerShip ship)
     {
         ServerModule.Current._jumpedShips.RemoveAll(jumped => jumped == ship);
     }
@@ -96,17 +89,17 @@ public static class ServerSpace
         foreach (var ship in ServerModule.Current._jumpedShips)
         {
             ShipJumpedMessage message = new ShipJumpedMessage();
-            message.System = ship.GetSystem().GetId();
+            message.System = ship.RequiredSystem.GetId();
             message.Ship = ship.GetId();
             message.Gate = ship.JumpGate;
-            Controllers.SendToAll((int)ControllerMessage.ShipJumped, message);
+            Controllers.SendToAll(message);
         }
         ServerModule.Current._jumpedShips.Clear();
     }
 
-    public static StarSystem? FindStarSystem(uint id)
+    public static StarSystem? FindStarSystem(SystemId id)
     {
-        if ((id & IdMask) == 0)
+        if (!id.IsValid)
         {
             return null;
         }
@@ -114,7 +107,7 @@ public static class ServerSpace
         return ServerModule.Current._systemMap.GetValueOrDefault(id);
     }
 
-    public static void TakeHomelessObject(ServerObject? @object, PhysicsSystem.CreateParameters parameters)
+    public static void TakeHomelessObject(ServerObject @object, PhysicsSystem.CreateParameters parameters)
     {
         for (int index = 0; index < ServerModule.Current._homelessObjects.Count; index++)
         {
@@ -128,7 +121,7 @@ public static class ServerSpace
         }
     }
 
-    public static void DestroyHomelessObject(ServerObject? @object)
+    public static void DestroyHomelessObject(ServerObject @object)
     {
         for (int index = 0; index < ServerModule.Current._homelessObjects.Count; index++)
         {
@@ -139,7 +132,7 @@ public static class ServerSpace
 
                 ObjectDestroyedMessage message = new ObjectDestroyedMessage();
                 message.Object = @object.GetId();
-                Controllers.SendToAll((int)ControllerMessage.ObjectDestroyed, message);
+                Controllers.SendToAll(message);
 
                 @object.Delete();
                 return;
@@ -147,24 +140,23 @@ public static class ServerSpace
         }
     }
 
-    public static void AddHomelessObject(ServerObject? @object, PhysicsSystem.CreateParameters parameters)
+    public static void AddHomelessObject(ServerObject @object, PhysicsSystem.CreateParameters parameters)
     {
-        HomelessObject homeless = new HomelessObject();
-        homeless.Object = @object;
+        HomelessObject homeless = new HomelessObject { Object = @object };
         homeless.Parameters.CopyFrom(parameters);
         ServerModule.Current._homelessObjects.Add(homeless);
     }
 
-    public static void ForgetObject(uint id)
+    public static void ForgetObject(ObjectId id)
     {
         ServerObject? @object = ServerModule.Current._lastFoundObject.Get();
-        if (@object != null && ObjectCast.To<SimpleObject>(@object).GetId() == id)
+        if (@object != null && @object.CommonSimpleObject().GetId() == id)
         {
             ServerModule.Current._lastFoundObject.CopyFrom((ServerObject?)null);
         }
     }
 
-    public static bool FindLiveObject(uint id, ref ServerObject? @object, ref StarSystem? system)
+    public static bool FindLiveObject(ObjectId id, [NotNullWhen(true)] ref ServerObject? @object, ref StarSystem? system)
     {
         if (FindObject(id, ref @object, ref system) && !@object.IsDead())
         {
@@ -174,7 +166,7 @@ public static class ServerSpace
         return false;
     }
 
-    public static SpaceObject? GetLiveObject(uint id)
+    public static SpaceObject? GetLiveObject(ObjectId id)
     {
         ServerObject? @object = FindGameObject(id);
         if (@object != null && @object.IsDead())
@@ -184,12 +176,12 @@ public static class ServerSpace
         return @object;
     }
 
-    public static bool FindObject(uint id, ref ServerObject? @object, ref StarSystem? system)
+    public static bool FindObject(ObjectId id, [NotNullWhen(true)] ref ServerObject? @object, ref StarSystem? system)
     {
         @object = null;
         system = null;
 
-        if ((id & SystemDatabase.SolarIdBit) != 0)
+        if (id.IsStatic)
         {
             if (ServerModule.Current._globalSolarMap.TryGetValue(id, out ServerObject? found))
             {
@@ -221,18 +213,18 @@ public static class ServerSpace
         return false;
     }
 
-    public static void GetLaunchPosition(uint client, ref uint dockObject, ref int dockIndex, ref Vector position, ref Quaternion orientation)
+    public static void GetLaunchPosition(ClientId client, ref ObjectId dockObject, ref int dockIndex, ref Vector position, ref Quaternion orientation)
     {
-        dockObject = 0;
+        dockObject = ObjectId.None;
         dockIndex = -1;
 
         PlayerData player = ServerModule.Current.Players[client];
         StarSystem? system = FindStarSystem(player.System);
         bool docked = false;
 
-        if ((player.LaunchBase & IdMask) != 0)
+        if (player.LaunchBase.IsValid)
         {
-            List<SpaceObject?> docks = new();
+            List<SpaceObject> docks = new();
             if (system != null)
             {
                 system.FindDocking(docks, player.LaunchBase);
@@ -240,9 +232,9 @@ public static class ServerSpace
 
             if (docks.Count != 0)
             {
-                ServerObject? dock = (ServerObject?)docks[0];
+                ServerObject dock = (ServerObject)docks[0];
                 dockObject = dock.GetId();
-                if ((dock.GetObjectType() & ObjectType.DockingRing) != 0)
+                if (dock.GetObjectType() == ObjectType.DockingRing)
                 {
                     dockIndex = 1;
                 }
@@ -252,12 +244,12 @@ public static class ServerSpace
                     FreeTerminalMessage message = new FreeTerminalMessage();
                     message.Client = client;
                     message.Object = dockObject;
-                    Controllers.SendToAll((int)ControllerMessage.FreeTerminal, message);
+                    Controllers.SendToAll(message);
                     dockIndex = ServerModule.Current._freeTerminal == -1 ? 0 : ServerModule.Current._freeTerminal;
                 }
 
                 Matrix3 matrix = default;
-                ObjectCast.To<EquippedObject>(dock).GetLaunchPoint(ref position, ref matrix, dockIndex);
+                ((EquippedObject)dock.CommonSimpleObject()).GetLaunchPoint(ref position, ref matrix, dockIndex);
                 orientation = new Quaternion(matrix);
                 docked = true;
             }
@@ -265,7 +257,7 @@ public static class ServerSpace
             {
                 GameLog.Warning($"No docking rings for base {player.LaunchBase:X}");
 
-                SimpleObject? @base = system != null ? ObjectCast.To<SimpleObject>(system.Find(player.LaunchBase)) : null;
+                SimpleObject? @base = system?.Find(new ObjectId(player.LaunchBase.Value))?.GetCommonObject() as SimpleObject;
                 if (@base != null)
                 {
                     Vector direction = -@base.GetPosition();
@@ -278,15 +270,15 @@ public static class ServerSpace
                 }
             }
 
-            player.LaunchBase = 0;
+            player.LaunchBase = BaseId.None;
         }
         else if (!player.StartingRing.IsEmpty() && system != null)
         {
-            Solar? solar = ObjectCast.To<Solar>(system.FindSolar(player.StartingRing.Id));
+            Solar? solar = system.FindSolar(player.StartingRing.Id)?.GetCommonObject() as Solar;
             if (solar != null)
             {
                 dockObject = solar.GetId();
-                dockIndex = (solar.GetObjectType() & ObjectType.DockingRing) != 0 ? 1 : 0;
+                dockIndex = solar.GetObjectType() == ObjectType.DockingRing ? 1 : 0;
 
                 Matrix3 matrix = default;
                 solar.GetLaunchPoint(ref position, ref matrix, dockIndex);
@@ -302,7 +294,7 @@ public static class ServerSpace
         }
     }
 
-    public static StarSystem? FindObjectSystem(uint id)
+    public static StarSystem? FindObjectSystem(ObjectId id)
     {
         ServerObject? @object = null;
         StarSystem? system = null;

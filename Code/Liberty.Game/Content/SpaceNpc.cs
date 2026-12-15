@@ -4,8 +4,8 @@ namespace Liberty.Game.Content;
 
 public class SpaceNpc
 {
-    public uint Affiliation;
-    public int IndividualName;
+    public ReputationGroupId Affiliation;
+    public StringId IndividualName;
     public IdString NpcShipArchetype = new();
     public Costume Costume = new();
     public uint Voice;
@@ -21,16 +21,16 @@ public class SpaceNpc
 
     public SpaceNpc()
     {
-        Affiliation = unchecked((uint)-1);
-        IndividualName = 0;
+        Affiliation = ReputationGroupId.None;
+        IndividualName = StringId.None;
         Voice = 0;
     }
 
     public static void ReadCostume(ref Costume costume, IniFileReader ini)
     {
-        costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(0), 1);
-        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(1), 0);
-        for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex) && costume.AccessoryCount < 8; valueIndex++)
+        costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(0), CostumePart.Head);
+        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(1), CostumePart.Body);
+        for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
         {
             costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetValueString(valueIndex)));
         }
@@ -63,7 +63,7 @@ public class SpaceNpc
             }
             else if (ini.IsValue("individual_name"))
             {
-                npc.IndividualName = ini.GetValueInt(0);
+                npc.IndividualName = (StringId)ini.GetValueInt(0);
             }
         }
     }

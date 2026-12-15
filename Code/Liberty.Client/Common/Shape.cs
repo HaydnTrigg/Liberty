@@ -2,6 +2,8 @@ namespace Liberty.Client.Common;
 
 public class Shape : LibraryTexture
 {
+    public const int MaxPuffShapes = 8;
+
     public void SetTexture(uint id)
     {
         Set(id);
@@ -24,7 +26,7 @@ public class Shape : LibraryTexture
         global::Liberty.Graphics.Textures.TextureFrame image;
         uint textureWidth = 0;
         uint textureHeight = 0;
-        RenderHost.Textures!.GetFrame(Texture, 0, out image);
+        RenderHost.Textures.GetFrame(Texture, 0, out image);
         RenderHost.Pipeline.GetTextureSize(image.Texture, out textureWidth, out textureHeight);
 
         if (x <= 1.0f && y <= 1.0f)

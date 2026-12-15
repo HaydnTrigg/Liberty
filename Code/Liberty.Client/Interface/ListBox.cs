@@ -1,4 +1,6 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Game.Server;
 
 namespace Liberty.Client.Interface;
 
@@ -19,7 +21,7 @@ public class ListBox : Window3D
         Selectable = true;
     }
 
-    public void SetValue(int index, object? value)
+    public void SetValue(int index, CharacterSet.CharacterInfo? value)
     {
         if (index < Count && index < MaxItems)
         {
@@ -29,9 +31,9 @@ public class ListBox : Window3D
 
     public string? GetText(int index)
     {
-        if (index >= 0 && index < Count && index < MaxItems && Items[index].Value != null)
+        if (index >= 0 && index < Count && index < MaxItems && Items[index].Value is { } line)
         {
-            return Items[index].Value!.GetText();
+            return line.GetText();
         }
         return null;
     }
@@ -58,9 +60,11 @@ public class ListBox : Window3D
 
     public IFont? ListFont;
 
-    public object?[] Values = new object?[256];
+    private IFont RequiredListFont => ListFont ?? throw new InvalidOperationException("The list box has no font.");
 
-    public StringReference[] Items = Arrays.New<StringReference>(256);
+    public CharacterSet.CharacterInfo?[] Values = new CharacterSet.CharacterInfo?[MaxItems];
+
+    public StringReference[] Items = Arrays.New<StringReference>(MaxItems);
 
     public int Top;
 
@@ -87,18 +91,12 @@ public class ListBox : Window3D
             return;
         }
 
-        if (Items[index].Value == null)
-        {
-            Items[index].Value = Font.CreateString();
-        }
-        if (Items[index].Value != null)
-        {
-            Items[index].Value!.SetFont(ListFont);
-            Items[index].Value!.SetText(text);
-        }
+        Font.String line = Items[index].Value ??= Font.CreateString();
+        line.SetFont(ListFont);
+        line.SetText(text);
     }
 
-    public object? GetValue(int index)
+    public CharacterSet.CharacterInfo? GetValue(int index)
     {
         if (index != -1 && index < Count && index < MaxItems)
         {
@@ -107,7 +105,7 @@ public class ListBox : Window3D
         return null;
     }
 
-    public void Add(string? text, object? value)
+    public void Add(string? text, CharacterSet.CharacterInfo? value)
     {
         if (Count >= MaxItems)
         {
@@ -128,10 +126,10 @@ public class ListBox : Window3D
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Reset();
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public ListBox()
@@ -151,7 +149,7 @@ public class ListBox : Window3D
         if (Mouse.Position.X >= screenOrigin.X && Mouse.Position.X <= screenOrigin.X + extent.X &&
             Mouse.Position.Y >= screenOrigin.Y && Mouse.Position.Y <= screenOrigin.Y + extent.Y)
         {
-            int lineHeight = ListFont!.GetHeight();
+            int lineHeight = RequiredListFont.GetHeight();
             int line = FloatToInt((Mouse.Position.Y - screenOrigin.Y) / lineHeight);
             if (line >= 0 && line < Count)
             {
@@ -162,8 +160,8 @@ public class ListBox : Window3D
 
     public override void Draw()
     {
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.Texture2D);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.Texture2D);
 
         Vector origin = Transform.Translation;
         ScreenPoint screenOrigin = Font.ToScreen(origin);
@@ -192,12 +190,12 @@ public class ListBox : Window3D
                 Font.SetColor(InterfaceColors.LightBlueAlpha);
             }
 
-            if (Items[itemIndex].Value != null)
+            if (Items[itemIndex].Value is { } line)
             {
-                string? text = Items[itemIndex].Value!.GetText();
+                string? text = line.GetText();
                 if (text != null)
                 {
-                    TextSize size = ListFont!.GetSize(text, -1);
+                    TextSize size = RequiredListFont.GetSize(text, -1);
                     int cut = 0;
                     if ((int)size.Width > maxWidth)
                     {
@@ -205,10 +203,10 @@ public class ListBox : Window3D
                     }
                     textPosition[0] = linePosition.X;
                     textPosition[1] = linePosition.Y;
-                    Items[itemIndex].Value!.Draw(textPosition, 0.0f, (float)cut);
+                    line.Draw(textPosition, 0.0f, (float)cut);
                 }
             }
-            linePosition.Y += (uint)ListFont!.GetHeight();
+            linePosition.Y += (uint)RequiredListFont.GetHeight();
         }
 
         OpenGl.PushProjection();
@@ -220,7 +218,7 @@ public class ListBox : Window3D
         float frameBottom = screenOrigin.Y + extent.Y;
         if (Frame)
         {
-            OpenGl.Begin(OpenGl.Lines);
+            OpenGl.Begin(PrimitiveMode.Lines);
             OpenGl.Color3ubv(stackalloc byte[] { s_listDark.R, s_listDark.G, s_listDark.B });
             OpenGl.Vertex3f(frameLeft, frameTop, 0.0f);
             OpenGl.Vertex3f(frameRight, frameTop, 0.0f);
@@ -235,9 +233,9 @@ public class ListBox : Window3D
         }
         if (Grid)
         {
-            int step = ListFont!.GetHeight();
+            int step = RequiredListFont.GetHeight();
             OpenGl.Color3ubv(stackalloc byte[] { s_listLight.R, s_listLight.G, s_listLight.B });
-            OpenGl.Begin(OpenGl.Lines);
+            OpenGl.Begin(PrimitiveMode.Lines);
             for (int gridLine = 0; gridLine <= Lines; gridLine++)
             {
                 float gridY = frameTop + gridLine * step;
@@ -266,9 +264,9 @@ public class ListBox : Window3D
         return false;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (!Selectable || mouseEvent!.Type == WindowEvent.Released || mouseEvent.Key != KeyMap.KeyButton0)
+        if (!Selectable || mouseEvent.Type == WindowEventType.Released || mouseEvent.Key != KeyMap.KeyButton0)
         {
             return false;
         }
@@ -283,14 +281,14 @@ public class ListBox : Window3D
             return false;
         }
 
-        if (mouseEvent.Type == WindowEvent.Pressed)
+        if (mouseEvent.Type == WindowEventType.Pressed)
         {
-            Parent.HandleCommand(ControlNotification.ListBoxClicked, null, Selected);
+            Parent.HandleCommand(WindowCommand.ItemClicked, null, Selected);
             return true;
         }
-        if (mouseEvent.Type == WindowEvent.DoubleClicked)
+        if (mouseEvent.Type == WindowEventType.DoubleClicked)
         {
-            Parent.HandleCommand(ControlNotification.ListBoxDoubleClicked, null, Selected);
+            Parent.HandleCommand(WindowCommand.ItemDoubleClicked, null, Selected);
             return true;
         }
         return false;

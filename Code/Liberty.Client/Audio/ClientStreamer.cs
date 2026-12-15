@@ -6,20 +6,17 @@ public static class ClientStreamer
 
     private const uint NormalSequentialScan = 0x00000080 | 0x08000000;
 
-    private const uint PlayFlag = 1;
-
-    private const uint LoopingFlag = 2;
-
     private static byte[] ReadFile(string filename, global::Liberty.Files.FileSystems.FileSystem? parent)
     {
         byte[] contents = global::System.Array.Empty<byte>();
         global::Liberty.Files.FileSystems.OpenDescription descriptor = new(filename, null,
             global::Liberty.Files.FileSystems.OpenDescription.GenericRead, global::Liberty.Files.FileSystems.OpenDescription.FileShareRead,
             global::Liberty.Files.FileSystems.OpenDescription.OpenExisting, NormalSequentialScan);
-        global::Liberty.Files.FileSystems.FileSystem? file = parent;
+        global::Liberty.Files.FileSystems.FileSystem? file;
         nint handle = 0;
         if (parent != null)
         {
+            file = parent;
             handle = parent.OpenChild(descriptor);
             if (handle == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
             {
@@ -52,7 +49,7 @@ public static class ClientStreamer
         return contents;
     }
 
-    public static int Open(string filename, global::Liberty.Files.FileSystems.FileSystem? parent, uint flags = PlayFlag)
+    public static int Open(string filename, global::Liberty.Files.FileSystems.FileSystem? parent, bool play, bool loop)
     {
         if (!ClientStreamer.Started || filename == null)
         {
@@ -71,6 +68,6 @@ public static class ClientStreamer
         {
             return 0;
         }
-        return global::Liberty.Audio.Streamer.Open(contents, (flags & PlayFlag) != 0, (flags & LoopingFlag) != 0, filename);
+        return global::Liberty.Audio.Streamer.Open(contents, play, loop, filename);
     }
 }

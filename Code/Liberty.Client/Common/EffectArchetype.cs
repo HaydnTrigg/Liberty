@@ -15,7 +15,7 @@ public class EffectArchetype
         public float TimeScale;
     }
 
-    public int EffectType;
+    public EffectType EffectType;
 
     public IdString Nickname = new();
 
@@ -43,7 +43,7 @@ public class EffectArchetype
 
     public int ReferenceCount;
 
-    public static void Load(string? file, bool redefine)
+    public static void Load(string file, bool redefine)
     {
         IniFileReader ini = new();
         if (ini.Open(file))
@@ -62,7 +62,7 @@ public class EffectArchetype
                     {
                         if (redefine)
                         {
-                            s_effects[effect.Nickname.Id]!.Redefine(effect);
+                            s_effects[effect.Nickname.Id].Redefine(effect);
                         }
                         else
                         {
@@ -93,7 +93,7 @@ public class EffectArchetype
 
     public static void Shutdown()
     {
-        foreach (EffectArchetype? effect in s_effects.Values)
+        foreach (EffectArchetype effect in s_effects.Values)
         {
             effect.Delete();
         }
@@ -114,7 +114,7 @@ public class EffectArchetype
         {
             using CensusScope scope = new(census, $"effect 0x{id:x8}");
             census.Text("nickname", effect.Nickname.GetString());
-            census.Integer("effect_type", effect.EffectType);
+            census.Integer("effect_type", (int)effect.EffectType);
             census.Text("vis_effect", effect.VisualEffect != null ? effect.VisualEffect.Nickname.Value : null);
             census.Text("vis_generic", effect.GenericEffect != null ? effect.GenericEffect.Nickname.Value : null);
             census.Text("vis_beam", effect.BeamEffect != null ? effect.BeamEffect.Nickname.Value : null);
@@ -130,11 +130,11 @@ public class EffectArchetype
         census.Integer("count", s_effects.Count);
     }
 
-    internal static SortedDictionary<uint, EffectArchetype?> s_effects = [];
+    internal static SortedDictionary<uint, EffectArchetype> s_effects = [];
 
     public EffectArchetype()
     {
-        EffectType = 0;
+        EffectType = EffectType.None;
         VisualEffect = null;
         GenericEffect = null;
         BeamEffect = null;
@@ -171,7 +171,7 @@ public class EffectArchetype
         else if (ini.IsValue("effect_type"))
         {
             EffectType = EffectTypes.FromName(ini.GetValueString());
-            if (EffectType == EffectTypes.Count)
+            if (EffectType == EffectType.Unknown)
             {
                 GameLog.Error("unknown effect type");
             }
@@ -184,7 +184,7 @@ public class EffectArchetype
                 }
                 else
                 {
-                    GameLog.Error($"EffectTypeInfo missing for EffectType ({EffectType})");
+                    GameLog.Error($"EffectTypeInfo missing for EffectType ({(int)EffectType})");
                 }
             }
         }

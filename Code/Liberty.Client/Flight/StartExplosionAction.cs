@@ -8,7 +8,7 @@ public class StartExplosionAction : ClientFuseAction
         LoadedExplosion = null;
     }
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         StartExplosionAction action = new StartExplosionAction();
         action.CopyArchetypeProperties(this);
@@ -52,16 +52,16 @@ public class StartExplosionAction : ClientFuseAction
         PositionOffset = source.PositionOffset;
     }
 
-    public override void Trigger(uint id, ushort subObject)
+    public override void Trigger(ObjectId id, ushort subObject)
     {
         if (!IsTriggered())
         {
             Archetype.Explosion? explosion = Archetype.GetExplosion(Explosion);
-            if (explosion != null && explosion.Process == ExplosionAction.ProcessNone)
+            if (explosion != null && explosion.Process == ExplosionProcess.None)
             {
                 int parent = default;
                 global::Liberty.Engine.Scene.HardpointInfo placement = default;
-                if (Hierarchy.FindHardpointInObjectSpace(Owner!.GetIndex(), Hardpoint, ref parent, ref placement))
+                if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), Hardpoint, ref parent, ref placement))
                 {
                     Hierarchy.HardpointToWorld(parent, ref placement);
                     ObjectAction? action = ExplosionAction.Create(explosion, Owner, placement.Orientation * PositionOffset + placement.Point);

@@ -2,18 +2,18 @@ namespace Liberty.Game.Network;
 
 public class ServerFormationUpdatePacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public PacketVector Offset;
 
     public ServerFormationUpdatePacket()
     {
-        SetType(ServerPacketType.FormationUpdate);
+        SetType(PacketType.FormationUpdate);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteVector(Offset))
         {
             return PacketResult.WriteFailed;
@@ -21,10 +21,10 @@ public class ServerFormationUpdatePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadVector(ref Offset))
         {
             return Cursor.Error;

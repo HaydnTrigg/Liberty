@@ -2,24 +2,24 @@ namespace Liberty.Game.Network;
 
 public class ClientMineAsteroidPacket : Packet
 {
-    public uint SystemId = 0;
+    public SystemId SystemId = SystemId.None;
     public PacketVector Position;
-    public uint CrateId = 0;
-    public uint LootId = 0;
+    public ArchetypeId CrateId = ArchetypeId.None;
+    public ArchetypeId LootId = ArchetypeId.None;
     public uint Count = 0;
 
     public ClientMineAsteroidPacket()
     {
-        SetType(ClientPacketType.MineAsteroid);
+        SetType(PacketType.MineAsteroid);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(SystemId) ||
+            !WriteId(SystemId) ||
             !WriteVector(Position) ||
-            !WriteUInt32(CrateId) ||
-            !WriteUInt32(LootId) ||
+            !WriteId(CrateId) ||
+            !WriteId(LootId) ||
             !WriteUInt32(Count))
         {
             return PacketResult.WriteFailed;
@@ -27,13 +27,13 @@ public class ClientMineAsteroidPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref SystemId) ||
+        if (!ReadId(ref SystemId) ||
             !ReadVector(ref Position) ||
-            !ReadUInt32(ref CrateId) ||
-            !ReadUInt32(ref LootId) ||
+            !ReadId(ref CrateId) ||
+            !ReadId(ref LootId) ||
             !ReadUInt32(ref Count))
         {
             return Cursor.Error;

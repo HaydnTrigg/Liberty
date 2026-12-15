@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.SurfaceManagers;
@@ -73,13 +74,9 @@ internal static class RotationInertiaSolver
 		for (int ledgeIndex = ledges.Count() - 1; ledgeIndex >= 0; ledgeIndex--)
 		{
 			CompactLedge ledge = ledges.ElementAt(ledgeIndex);
-			CompactTriangle triangle;
-			int triangleIndex;
-			for (triangleIndex = 0, triangle = ledge.GetFirstTriangle();
-				triangleIndex < ledge.GetTriangleCount();
-				triangleIndex++, triangle = triangle.GetNextTriangle())
+			for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
 			{
-				solver.IntegrateTriangle(ledge, triangle, xAxis, yAxis, zAxis);
+				solver.IntegrateTriangle(ledge, ledge.GetTriangle(triangleIndex), xAxis, yAxis, zAxis);
 			}
 		}
 		if (solver.Volume < NumericLimits.DoubleEpsilon)

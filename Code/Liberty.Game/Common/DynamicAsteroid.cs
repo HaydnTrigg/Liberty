@@ -4,15 +4,15 @@ public class DynamicAsteroid : GameObject
 {
     public class CreateParameters
     {
-        public uint System;
+        public SystemId System;
     }
 
-    public new static DynamicAsteroid? Cast(GameObject? @object)
+    public static DynamicAsteroid? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.DynamicAsteroid) == GameObject.Class.DynamicAsteroid ? (DynamicAsteroid)@object : null;
+        return @object as DynamicAsteroid;
     }
 
-    public new static DynamicAsteroid? Cast(ICommonObjectLink? @base)
+    public static DynamicAsteroid? Cast(ICommonObjectLink? @base)
     {
         return @base != null ? Cast(@base.CommonObject) : null;
     }
@@ -27,9 +27,9 @@ public class DynamicAsteroid : GameObject
         base.Destruct();
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public void Initialize(DynamicAsteroid.CreateParameters parameters)
@@ -37,7 +37,7 @@ public class DynamicAsteroid : GameObject
         InitializePhysics(parameters.System);
     }
 
-    protected virtual void InitializePhysics(uint system)
+    protected virtual void InitializePhysics(SystemId system)
     {
         PhysicsSystem.CreateParameters parameters = new();
         parameters.CollisionGroup = "DynAst";

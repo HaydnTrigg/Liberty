@@ -54,15 +54,15 @@ public static class CommonCensus
         return index < (uint)CommonCensus.s_classNames.Length ? CommonCensus.s_classNames[index] : "unknown";
     }
 
-    internal static uint ArchetypeId(Archetype.Root? archetype)
+    internal static ArchetypeId ArchetypeIdOf(Archetype.Root? archetype)
     {
-        return archetype != null ? archetype.GetId() : 0;
+        return archetype != null ? archetype.GetId() : ArchetypeId.None;
     }
 
     internal static void WriteEquipmentItem(CensusWriter census, EquipmentItem item)
     {
         census.Integer("id", item.Id);
-        census.Hex("arch", item.ArchetypeId);
+        census.Hex("arch", item.ArchetypeId.Value);
         census.Text("hardpoint", item.Hardpoint);
         census.Flag("equipped", item.Equipped);
         census.Real("status", item.Status);
@@ -72,9 +72,9 @@ public static class CommonCensus
         census.Flag("selected", item.Selected);
     }
 
-    internal static void WriteEquipmentList(CensusWriter census, string? key, IEnumerable<EquipmentItem> items)
+    internal static void WriteEquipmentList(CensusWriter census, string key, IEnumerable<EquipmentItem> items)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", items.Count());
         int index = 0;
         foreach (EquipmentItem item in items)
@@ -84,9 +84,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteFuseIgnitions(CensusWriter census, string? key, Archetype.FuseIgnitionList fuses)
+    internal static void WriteFuseIgnitions(CensusWriter census, string key, Archetype.FuseIgnitionList fuses)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", fuses.Count);
         int index = 0;
         foreach (Archetype.FuseIgnition fuse in fuses)
@@ -98,9 +98,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteDamageObjects(CensusWriter census, string? key, Archetype.DamageObjectInfoList objects)
+    internal static void WriteDamageObjects(CensusWriter census, string key, Archetype.DamageObjectInfoList objects)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", objects.Count);
         int index = 0;
         foreach (Archetype.DamageObjectInfo @object in objects)
@@ -111,9 +111,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteHardpointTypes(CensusWriter census, string? key, IEnumerable<HardpointType> types)
+    internal static void WriteHardpointTypes(CensusWriter census, string key, IEnumerable<HardpointType> types)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", types.Count());
         int index = 0;
         foreach (HardpointType type in types)
@@ -122,9 +122,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteStrings(CensusWriter census, string? key, IEnumerable<CacheString> strings)
+    internal static void WriteStrings(CensusWriter census, string key, IEnumerable<CacheString> strings)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", strings.Count());
         int index = 0;
         foreach (CacheString text in strings)
@@ -133,9 +133,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteStringList(CensusWriter census, string? key, IEnumerable<string> strings)
+    internal static void WriteStringList(CensusWriter census, string key, IEnumerable<string> strings)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", strings.Count());
         int index = 0;
         foreach (string text in strings)
@@ -144,9 +144,9 @@ public static class CommonCensus
         }
     }
 
-    internal static void WriteIds(CensusWriter census, string? key, IEnumerable<uint> ids)
+    internal static void WriteIds(CensusWriter census, string key, IEnumerable<uint> ids)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", ids.Count());
         int index = 0;
         foreach (uint id in ids)
@@ -159,7 +159,7 @@ public static class CommonCensus
     {
         census.Integer("id", group.Id);
         census.Text("obj", group.Part);
-        census.Hex("type", group.Type);
+        census.Hex("type", (uint)group.Type);
         census.Integer("hit_pts", group.HitPoints);
         census.Flag("separable", group.Separable);
         census.Flag("destroy_parent", group.DestroyParent);
@@ -178,7 +178,7 @@ public static class CommonCensus
         CommonCensus.WriteDamageObjects(census, "dmg_obj", group.ParentDamageObjects);
         CommonCensus.WriteDamageObjects(census, "group_dmg_obj", group.GroupDamageObjects);
         CommonCensus.WriteFuseIgnitions(census, "fuse", group.Fuses);
-        census.Hex("linked_equip_type", group.LinkedEquipmentType);
+        census.Hex("linked_equip_type", (uint)group.LinkedEquipmentType);
         census.Real("linked_equip_damage", group.LinkedEquipmentDamage);
     }
 
@@ -240,7 +240,7 @@ public static class CommonCensus
             {
                 Archetype.DockHardpointInfo dock = archetype.DockInfo[dockIndex];
                 using CensusScope element = new(census, $"[{(uint)dockIndex}]");
-                census.Integer("type", dock.Type);
+                census.Integer("type", (long)dock.Type);
                 census.Text("hardpoint", dock.Hardpoint);
                 census.Real("radius", dock.Radius);
                 census.Text("animation", dock.Animation);
@@ -317,10 +317,10 @@ public static class CommonCensus
         census.Real("owner_safe_time", projectile.OwnerSafeTime);
         census.Flag("requires_ammo", projectile.RequiresAmmo);
         census.Flag("force_gun_ori", projectile.ForceGunOrientation);
-        census.Hex("loot_appearance", CommonCensus.ArchetypeId(projectile.LootAppearance));
+        census.Hex("loot_appearance", CommonCensus.ArchetypeIdOf(projectile.LootAppearance).Value);
     }
 
-    internal static void WriteEquipment(CensusWriter census, Archetype.Equipment equipment, SortedSet<uint> motors)
+    internal static void WriteEquipment(CensusWriter census, Archetype.Equipment equipment, SortedSet<ArchetypeId> motors)
     {
         census.Real("volume", equipment.Volume);
         census.Integer("units_per_container", equipment.UnitsPerContainer);
@@ -334,8 +334,8 @@ public static class CommonCensus
                 {
                     Archetype.Commodity commodity = (Archetype.Commodity)equipment;
                     census.Real("decay_per_second", commodity.DecayPerSecond);
-                    census.Hex("loot_appearance", CommonCensus.ArchetypeId(commodity.LootAppearance));
-                    census.Hex("pod_appearance", CommonCensus.ArchetypeId(commodity.PodAppearance));
+                    census.Hex("loot_appearance", CommonCensus.ArchetypeIdOf(commodity.LootAppearance).Value);
+                    census.Hex("pod_appearance", CommonCensus.ArchetypeIdOf(commodity.PodAppearance).Value);
                 }
                 break;
             case Archetype.ClassType.Power:
@@ -373,10 +373,10 @@ public static class CommonCensus
                 census.Real("repair_rate", ((Archetype.RepairDroid)equipment).RepairRate);
                 break;
             case Archetype.ClassType.RepairKit:
-                census.Hex("loot_appearance", CommonCensus.ArchetypeId(((Archetype.RepairKit)equipment).LootAppearance));
+                census.Hex("loot_appearance", CommonCensus.ArchetypeIdOf(((Archetype.RepairKit)equipment).LootAppearance).Value);
                 break;
             case Archetype.ClassType.ShieldBattery:
-                census.Hex("loot_appearance", CommonCensus.ArchetypeId(((Archetype.ShieldBattery)equipment).LootAppearance));
+                census.Hex("loot_appearance", CommonCensus.ArchetypeIdOf(((Archetype.ShieldBattery)equipment).LootAppearance).Value);
                 break;
             case Archetype.ClassType.InternalFxEquip:
                 census.Text("use_animation", ((Archetype.InternalFxEquip)equipment).UseAnimation);
@@ -483,7 +483,7 @@ public static class CommonCensus
                     census.Flag("cruise_disruptor", munition.CruiseDisruptor);
                     if (munition.MotorId.GetId() != 0)
                     {
-                        motors.Add(munition.MotorId.GetId());
+                        motors.Add(new ArchetypeId(munition.MotorId.GetId()));
                     }
                 }
                 break;
@@ -519,7 +519,7 @@ public static class CommonCensus
             this.Function = function;
         }
 
-        public virtual bool Enumerate(Archetype.Root? archetype)
+        public virtual bool Enumerate(Archetype.Root archetype)
         {
             Function(archetype);
             return true;
@@ -528,7 +528,7 @@ public static class CommonCensus
         public global::System.Action<Archetype.Root> Function;
     }
 
-    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator?>? enumerate, global::System.Action<Archetype.Root> function)
+    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator> enumerate, global::System.Action<Archetype.Root> function)
     {
         CommonCensus.ForEachArchetypeEnumerator enumerator = new(function);
         enumerate(enumerator);
@@ -537,13 +537,13 @@ public static class CommonCensus
     internal struct ArchetypeKind
     {
         public string? Name;
-        public global::System.Action<Archetype.IArchetypeEnumerator?> Enumerate;
+        public global::System.Action<Archetype.IArchetypeEnumerator> Enumerate;
     }
 
     internal static void WriteArchetypes(CensusWriter census)
     {
         census.Section("common.archetype");
-        SortedSet<uint> motors = [];
+        SortedSet<ArchetypeId> motors = [];
 
         CommonCensus.ArchetypeKind[] kinds =
         [
@@ -597,7 +597,7 @@ public static class CommonCensus
             census.Integer("count", count);
         }
 
-        foreach (uint id in motors)
+        foreach (ArchetypeId id in motors)
         {
             using CensusScope scope = new(census, $"archetype.motor 0x{id:x8}");
             Archetype.MotorData? motor = Archetype.GetMotor(id);
@@ -614,13 +614,13 @@ public static class CommonCensus
         uint smallId = 1;
         for (; smallId < 0x10000; smallId++)
         {
-            uint id = Archetype.SmallIdToLargeId((ushort)smallId);
-            if (id == 0)
+            ArchetypeId id = Archetype.SmallIdToLargeId((ushort)smallId);
+            if (id == ArchetypeId.None)
             {
                 break;
             }
             string key = $"[{smallId}]";
-            census.Hex(key, id);
+            census.Hex(key, id.Value);
         }
         census.Integer("count", smallId - 1);
     }
@@ -653,7 +653,7 @@ public static class CommonCensus
             census.Real("impulse", explosion.Impulse);
             census.Real("hull_damage", explosion.HullDamage);
             census.Real("energy_damage", explosion.EnergyDamage);
-            census.Integer("process", explosion.Process);
+            census.Integer("process", (int)explosion.Process);
             census.Real("lifetime_min", explosion.LifetimeMin);
             census.Real("lifetime_max", explosion.LifetimeMax);
             {
@@ -690,30 +690,31 @@ public static class CommonCensus
         census.Integer("count", explosions.Count);
     }
 
-    internal static void WriteGoodMap(CensusWriter census, string? key, SortedDictionary<uint, GoodInfo> goods)
+    internal static void WriteGoodMap<TKey>(CensusWriter census, string key, SortedDictionary<TKey, GoodInfo> goods)
+        where TKey : struct, global::System.IFormattable
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", goods.Count);
-        foreach ((uint id, GoodInfo good) in goods)
+        foreach ((TKey id, GoodInfo good) in goods)
         {
             string name = $"0x{id:x8}";
-            census.Hex(name, good.GoodId);
+            census.Hex(name, good.GoodId.Value);
         }
     }
 
     internal static void WriteGoods(CensusWriter census)
     {
         census.Section("common.good");
-        GoodInfoList? goods = GoodList.Get();
+        GoodInfoList goods = GoodList.Get();
         int index = 0;
         foreach (GoodInfo? good in goods.Goods)
         {
             using CensusScope scope = new(census, $"good[{index++}]");
-            census.Hex("id", good.GoodId);
+            census.Hex("id", good.GoodId.Value);
             census.Text("msg_id_prefix", good.CommReferrableState.MessageIdPrefix);
-            census.Integer("category", good.Type);
-            census.Hex("arch", good.ArchetypeId);
-            census.Hex("ship_good", good.ShipArchetypeId);
+            census.Integer("category", (long)good.Type);
+            census.Hex("arch", good.ArchetypeId.Value);
+            census.Hex("ship_good", good.ShipArchetypeId.Value);
             census.Real("price", good.Price);
             census.Real("good_buy_price", good.GoodBuyPrice);
             census.Real("bad_buy_price", good.BadBuyPrice);
@@ -727,11 +728,11 @@ public static class CommonCensus
             census.Text("attachment_archetype", good.AttachmentArchetype.Value);
             census.Integer("ids_name", good.IdsName);
             census.Integer("ids_info", good.IdsInfo);
-            census.Hex("hull", good.HullGoodId);
+            census.Hex("hull", good.HullGoodId.Value);
             CommonCensus.WriteEquipmentList(census, "loadout", good.Loadout.Equip);
             CommonCensus.WriteEquipmentList(census, "addon_mid", good.AddonsMid);
             CommonCensus.WriteEquipmentList(census, "addon_high", good.AddonsHigh);
-            census.Hex("free_ammo_arch", good.FreeAmmoArchetype);
+            census.Hex("free_ammo_arch", good.FreeAmmoArchetype.Value);
             census.Integer("free_ammo_count", good.FreeAmmoCount);
         }
         {
@@ -747,8 +748,8 @@ public static class CommonCensus
     {
         room.Load();
 
-        census.Hex("base", room.BaseId);
-        census.Hex("room", room.RoomId);
+        census.Hex("base", room.BaseId.Value);
+        census.Hex("room", room.RoomId.Value);
         census.Text("nickname", room.Nickname);
         census.Text("file", room.IniFile);
         census.Flag("loaded", room.Loaded);
@@ -811,7 +812,7 @@ public static class CommonCensus
                 using CensusScope element = new(census, $"[{propIndex}]");
                 census.Text("template", roomProp.TemplateName);
                 census.Text("name", roomProp.Name);
-                census.Integer("category", roomProp.Category);
+                census.Integer("category", (int)roomProp.Category);
                 census.Csys("csys", roomProp.Csys);
                 census.Flag("thorn_flag2", roomProp.LitAmbient);
                 census.Flag("thorn_flag4", roomProp.LitDynamic);
@@ -819,7 +820,7 @@ public static class CommonCensus
                 census.Flag("hardpoint", roomProp.Hardpoint);
                 census.Integer("light_group", roomProp.LightGroup);
                 census.Integer("sort_group", roomProp.SortGroup);
-                census.Hex("render_type", roomProp.RenderType);
+                census.Hex("render_type", (uint)roomProp.RenderType);
                 census.Text("loadout", roomProp.Loadout);
                 census.Hex("priority", roomProp.Priority);
                 census.Flag("running_lights", roomProp.RunningLights);
@@ -837,11 +838,11 @@ public static class CommonCensus
                 SetpointProperties properties = setpoint.Properties;
                 census.Flag("valid", properties.Valid);
                 census.Flag("special", properties.Special);
-                census.Integer("occupancy", properties.Occupancy);
+                census.Integer("occupancy", (int)properties.Occupancy);
                 census.Text("role", properties.Role);
                 census.Integer("zone", properties.Zone);
                 census.Text("segment", properties.Segment);
-                census.Integer("posture", properties.Posture);
+                census.Integer("posture", (int)properties.Posture);
             }
         }
         {
@@ -853,8 +854,8 @@ public static class CommonCensus
                 using CensusScope element = new(census, $"[{characterPlacementIndex}]");
                 census.Text("name", placement.Name);
                 census.Csys("csys", placement.Csys);
-                census.Hex("occupancy", placement.Occupancy);
-                census.Integer("posture", placement.Posture);
+                census.Hex("occupancy", (uint)placement.Occupancy);
+                census.Integer("posture", (int)placement.Posture);
                 census.Text("start_script", placement.StartScript);
             }
         }
@@ -884,7 +885,7 @@ public static class CommonCensus
                 census.Text("room_switch", hotspot.RoomSwitch);
                 census.Text("virtual_room", hotspot.VirtualRoom);
                 census.Text("set_virtual_room", hotspot.SetVirtualRoom);
-                census.Integer("behavior", hotspot.Behavior);
+                census.Integer("behavior", (int)hotspot.Behavior);
                 census.Hex("state_read", hotspot.StateRead);
                 for (int transitionIndex = 0; transitionIndex < 4; transitionIndex++)
                 {
@@ -908,7 +909,7 @@ public static class CommonCensus
                 census.Integer("kind", set.Kind);
                 census.Integer("point_count", set.PointCount);
                 census.Integer("line_lights", set.LineLights);
-                for (int pointIndex = 0; pointIndex < set.PointCount && pointIndex < 64; pointIndex++)
+                for (int pointIndex = 0; pointIndex < set.PointCount && pointIndex < FlashLightSetInfo.MaxPoints; pointIndex++)
                 {
                     using CensusScope point = new(census, $"point[{pointIndex}]");
                     census.Text("hardpoint", set.Hardpoints[pointIndex]);
@@ -923,7 +924,7 @@ public static class CommonCensus
             {
                 AmbientScriptInfo script = room.AmbientScripts[ambientScriptIndex];
                 using CensusScope element = new(census, $"[{ambientScriptIndex}]");
-                census.Integer("type", script.Type);
+                census.Integer("type", (long)script.Type);
                 census.Text("name", script.Name);
                 census.Hex("priority", script.Priority);
             }
@@ -934,22 +935,22 @@ public static class CommonCensus
     internal static void WriteBases(CensusWriter census)
     {
         census.Section("common.base");
-        BaseDataList? bases = BaseDataList.Get();
+        BaseDataList bases = BaseDataList.Required;
         int index = 0;
         foreach (BaseData? @base in bases.Bases)
         {
             using CensusScope scope = new(census, $"base[{index++}]");
-            census.Hex("id", @base.BaseId);
-            census.Hex("start_location", @base.StartLocation);
+            census.Hex("id", @base.BaseId.Value);
+            census.Hex("start_location", @base.StartLocation.Value);
             census.Real("price_variance", @base.PriceVariance);
             census.Real("ship_repair_cost", @base.ShipRepairCost);
             {
                 using CensusScope market = new(census, "market");
                 census.Integer("count", @base.Market.Count);
-                foreach ((uint id, MarketGoodInfo good) in @base.Market)
+                foreach ((GoodId id, MarketGoodInfo good) in @base.Market)
                 {
                     using CensusScope element = new(census, $"0x{id:x8}");
-                    census.Hex("good", good.GoodId);
+                    census.Hex("good", good.GoodId.Value);
                     census.Real("price", good.Price);
                     census.Integer("min", good.Minimum);
                     census.Integer("stock", good.Stock);
@@ -974,17 +975,17 @@ public static class CommonCensus
 
         using CensusScope roomMapScope = new(census, "room_map");
         census.Integer("count", bases.RoomMap.Count);
-        foreach ((uint id, RoomData room) in bases.RoomMap)
+        foreach ((RoomId id, RoomData room) in bases.RoomMap)
         {
             string key = $"0x{id:x8}";
-            census.Hex(key, room.BaseId);
+            census.Hex(key, room.BaseId.Value);
         }
     }
 
     internal static void WriteZone(CensusWriter census, Universe.Zone zone)
     {
         census.Hex("id", zone.GetId());
-        census.Hex("system", zone.GetSystem());
+        census.Hex("system", zone.GetSystem().Value);
         census.Vector("pos", zone.GetPosition());
         census.Matrix("orient", zone.GetOrientation());
         census.Integer("shape", (long)zone.GetShape());
@@ -999,7 +1000,7 @@ public static class CommonCensus
         census.Real("damage", zone.GetDamage());
         census.Real("interference", zone.GetInterference());
         {
-            WeightedVector<uint>? population = zone.GetPopulation();
+            WeightedVector<ReputationGroupId>? population = zone.GetPopulation();
             using CensusScope scope = new(census, "population");
             census.Integer("count", population != null ? population.Count : -1);
             if (population != null)
@@ -1007,7 +1008,7 @@ public static class CommonCensus
                 for (int populationIndex = 0; populationIndex < population.Count; populationIndex++)
                 {
                     using CensusScope element = new(census, $"[{(uint)populationIndex}]");
-                    census.Hex("value", population[populationIndex].value);
+                    census.Hex("value", population[populationIndex].value.Value);
                     census.Real("weight", population[populationIndex].weight);
                 }
             }
@@ -1052,12 +1053,12 @@ public static class CommonCensus
                     connection.Zero();
                     system.GetConnection(connectionIndex, connection);
                     using CensusScope element = new(census, $"[{connectionIndex}]");
-                    census.Hex("system", connection.DestinationSystem);
+                    census.Hex("system", connection.DestinationSystem.Value);
                     census.Hex("destination", connection.GateNickname.GetId());
-                    census.Hex("gate", connection.Gate);
+                    census.Hex("gate", connection.Gate.Value);
                     census.Vector("pos", connection.Position);
                     census.Integer("visit", (byte)connection.Visit);
-                    census.Integer("type", connection.Type);
+                    census.Integer("type", (long)connection.Type);
                 }
             }
             {
@@ -1088,13 +1089,13 @@ public static class CommonCensus
                     using CensusScope element = new(census, $"[{objectIndex}]");
                     census.Text("nickname", @object.Nickname);
                     census.Vector("pos", @object.Position);
-                    census.Hex("arch", @object.ArchetypeId);
+                    census.Hex("arch", @object.ArchetypeId.Value);
                     census.Integer("ids_name", @object.IdsName);
                     census.Integer("ids_info", @object.IdsInfo);
                     census.Text("reputation", @object.Reputation);
-                    census.Hex("dock_with", @object.DockWith);
-                    census.Hex("goto_system", @object.GotoSystem);
-                    census.Hex("base", @object.BaseId);
+                    census.Hex("dock_with", @object.DockWith.Value);
+                    census.Hex("goto_system", @object.GotoSystem.Value);
+                    census.Hex("base", @object.BaseId.Value);
                     census.Text("next_ring", @object.NextRing);
                     census.Text("prev_ring", @object.PreviousRing);
                     census.Integer("visit", (byte)@object.Visit);
@@ -1115,25 +1116,25 @@ public static class CommonCensus
             census.Text("nickname", @base.GetNickname());
             census.Integer("strid_name", @base.GetName());
             census.Text("file", @base.GetFile());
-            census.Hex("system", @base.GetSystem());
+            census.Hex("system", @base.GetSystem().Value);
             census.Text("bgcs_base_run_by", @base.GetBaseRunBy());
-            census.Hex("ship_sml_01", @base.GetSmallShip1());
-            census.Hex("ship_sml_02", @base.GetSmallShip2());
-            census.Hex("ship_sml_03", @base.GetSmallShip3());
-            census.Hex("ship_mdm_01", @base.GetMediumShip1());
-            census.Hex("ship_mdm_02", @base.GetMediumShip2());
-            census.Hex("ship_mdm_03", @base.GetMediumShip3());
-            census.Hex("ship_lrg_01", @base.GetLargeShip1());
-            census.Hex("ship_lrg_02", @base.GetLargeShip2());
-            census.Hex("ship_lrg_03", @base.GetLargeShip3());
-            census.Hex("terrain_tiny", @base.GetTerrainTiny());
-            census.Hex("terrain_sml", @base.GetTerrainSmall());
-            census.Hex("terrain_mdm", @base.GetTerrainMedium());
-            census.Hex("terrain_lrg", @base.GetTerrainLarge());
-            census.Hex("terrain_dyna_01", @base.GetTerrainDynamic1());
-            census.Hex("terrain_dyna_02", @base.GetTerrainDynamic2());
+            census.Hex("ship_sml_01", @base.GetSmallShip1().Value);
+            census.Hex("ship_sml_02", @base.GetSmallShip2().Value);
+            census.Hex("ship_sml_03", @base.GetSmallShip3().Value);
+            census.Hex("ship_mdm_01", @base.GetMediumShip1().Value);
+            census.Hex("ship_mdm_02", @base.GetMediumShip2().Value);
+            census.Hex("ship_mdm_03", @base.GetMediumShip3().Value);
+            census.Hex("ship_lrg_01", @base.GetLargeShip1().Value);
+            census.Hex("ship_lrg_02", @base.GetLargeShip2().Value);
+            census.Hex("ship_lrg_03", @base.GetLargeShip3().Value);
+            census.Hex("terrain_tiny", @base.GetTerrainTiny().Value);
+            census.Hex("terrain_sml", @base.GetTerrainSmall().Value);
+            census.Hex("terrain_mdm", @base.GetTerrainMedium().Value);
+            census.Hex("terrain_lrg", @base.GetTerrainLarge().Value);
+            census.Hex("terrain_dyna_01", @base.GetTerrainDynamic1().Value);
+            census.Hex("terrain_dyna_02", @base.GetTerrainDynamic2().Value);
             census.Flag("autosave_forbidden", @base.IsAutosaveForbidden());
-            census.Hex("space_object", @base.GetSpaceObject());
+            census.Hex("space_object", @base.GetSpaceObject().Value);
             census.Integer("visit", (byte)@base.GetVisit());
         }
         using CensusScope baseCountScope = new(census, "base");
@@ -1143,13 +1144,13 @@ public static class CommonCensus
 
     internal class GroupCollector : Reputation.GroupCallback
     {
-        public override bool Process(uint group)
+        public override bool Process(ReputationGroupId group)
         {
             Groups.Add(group);
             return true;
         }
 
-        public List<uint> Groups = [];
+        public List<ReputationGroupId> Groups = [];
     }
 
     internal static void WriteReputation(CensusWriter census)
@@ -1158,7 +1159,7 @@ public static class CommonCensus
 
         CommonCensus.GroupCollector collect = new();
         Reputation.Enumerate(collect);
-        foreach (uint group in collect.Groups)
+        foreach (ReputationGroupId group in collect.Groups)
         {
             using CensusScope scope = new(census, $"group 0x{group:x8}");
             string nickname = "";
@@ -1169,12 +1170,12 @@ public static class CommonCensus
             census.Integer("ids_info", Reputation.GetInfoCard(group));
             census.Flag("story_faction", Reputation.IsStoryFaction(group));
 
-            SortedDictionary<uint, float>? feelings = Reputation.GroupFeelings(group);
+            SortedDictionary<ReputationGroupId, float>? feelings = Reputation.GroupFeelings(group);
             using CensusScope list = new(census, "rep");
             census.Integer("count", feelings != null ? feelings.Count : -1);
             if (feelings != null)
             {
-                foreach ((uint other, float feeling) in feelings)
+                foreach ((ReputationGroupId other, float feeling) in feelings)
                 {
                     census.Real($"0x{other:x8}", feeling);
                 }
@@ -1231,7 +1232,7 @@ public static class CommonCensus
             }
         }
 
-        for (int type = 0; type < 4; type++)
+        for (int type = 0; type < CostumeDescription.PartCount; type++)
         {
             using CensusScope scope = new(census, $"bodypart.{CommonCensus.s_bodyPartKeys[type]}");
             census.Integer("count", costumes.Bodyparts[type].Count);
@@ -1240,7 +1241,7 @@ public static class CommonCensus
                 using CensusScope element = new(census, $"0x{id:x8}");
                 census.Hex("id", part.Id);
                 census.Text("mesh", part.Mesh);
-                census.Integer("gender", part.Gender);
+                census.Integer("gender", (int)part.Gender);
                 census.Integer("switch_table", CommonCensus.IndexIn(costumes.SwitchTables, part.SwitchTable));
             }
         }
@@ -1264,27 +1265,18 @@ public static class CommonCensus
             {
                 using CensusScope element = new(census, $"0x{id:x8}");
                 census.Hex("id", item.Id);
-                census.Integer("gender", item.Gender);
-                for (int type = 0; type < 4; type++)
+                census.Integer("gender", (int)item.Gender);
+                for (int type = 0; type < CostumeDescription.PartCount; type++)
                 {
-                    census.Hex(CommonCensus.s_bodyPartKeys[type], item.Parts[type] != null ? item.Parts[type].Id : 0);
+                    census.Hex(CommonCensus.s_bodyPartKeys[type], item.Parts[type] is { } part ? part.Id : 0);
                 }
                 census.Integer("accessories", item.AccessoryCount);
-                for (int accessoryIndex = 0; accessoryIndex < item.AccessoryCount && accessoryIndex < 8; accessoryIndex++)
+                for (int accessoryIndex = 0; accessoryIndex < item.AccessoryCount && accessoryIndex < Costume.MaxAccessories; accessoryIndex++)
                 {
                     string key = $"accessory[{accessoryIndex}]";
-                    census.Hex(key, item.Accessories[accessoryIndex] != null ? item.Accessories[accessoryIndex].Id : 0);
+                    census.Hex(key, item.Accessories[accessoryIndex] is { } accessory ? accessory.Id : 0);
                 }
             }
-        }
-    }
-
-    internal static class FactionCollector
-    {
-        public static bool Add(uint id, NewCharacterOptions.Faction? faction, object? context)
-        {
-            ((List<uint>)context!).Add(id);
-            return true;
         }
     }
 
@@ -1292,18 +1284,16 @@ public static class CommonCensus
     {
         census.Section("common.newchar");
 
-        List<uint> factions = [];
-        NewCharacterOptions.TheDatabase.EnumerateFactions(CommonCensus.FactionCollector.Add, factions);
         SortedSet<uint> packages = [];
         SortedSet<uint> pilots = [];
-        SortedSet<uint> bases = [];
-        foreach (uint id in factions)
+        SortedSet<BaseId> bases = [];
+        IReadOnlyCollection<NewCharacterOptions.Faction> factions = NewCharacterOptions.TheDatabase.Factions;
+        foreach (NewCharacterOptions.Faction faction in factions)
         {
-            NewCharacterOptions.Faction? faction = NewCharacterOptions.TheDatabase.FindFaction(id);
-            using CensusScope scope = new(census, $"faction 0x{id:x8}");
+            using CensusScope scope = new(census, $"faction 0x{faction.Id:x8}");
             census.Hex("id", faction.Id);
             census.Text("nickname", faction.ReputationGroup);
-            CommonCensus.WriteIds(census, "base", faction.Bases);
+            CommonCensus.WriteIds(census, "base", faction.Bases.Select(@base => @base.Value));
             CommonCensus.WriteIds(census, "package", faction.Packages);
             CommonCensus.WriteIds(census, "pilot", faction.Pilots);
             packages.UnionWith(faction.Packages);
@@ -1342,7 +1332,7 @@ public static class CommonCensus
                 census.Text("voice", pilot.Voice);
             }
         }
-        foreach (uint id in bases)
+        foreach (BaseId id in bases)
         {
             NewCharacterOptions.Base? @base = NewCharacterOptions.TheDatabase.FindBase(id);
             using CensusScope scope = new(census, $"base 0x{id:x8}");
@@ -1357,11 +1347,11 @@ public static class CommonCensus
     internal static void WritePetals(CensusWriter census)
     {
         census.Section("common.petal");
-        PetalInterfaceDatabase? petals = PetalDatabase.Get();
-        for (int category = 0; category < 7; category++)
+        PetalInterfaceDatabase petals = PetalDatabase.Get();
+        for (PetalCategory category = PetalCategory.Room; category <= PetalCategory.Prop; category++)
         {
             SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord> records = petals.GetRecords(category);
-            using CensusScope scope = new(census, $"petal[{category}]");
+            using CensusScope scope = new(census, $"petal[{(int)category}]");
             census.Integer("count", records.Count);
             foreach ((uint id, PetalInterfaceDatabase.PetalRecord record) in records)
             {
@@ -1390,11 +1380,11 @@ public static class CommonCensus
             }
             using CensusScope scope = new(census, $"state_graph[{count}]");
             census.Integer("id", graph.Id);
-            census.Integer("escort", graph.Escort);
+            census.Integer("escort", (long)graph.Kind);
             census.Text("name", graph.Name);
-            for (int fromState = 0; fromState < 21; fromState++)
+            for (int fromState = 0; fromState < Ai.BehaviorTypes.Count; fromState++)
             {
-                for (int toState = 0; toState < 21; toState++)
+                for (int toState = 0; toState < Ai.BehaviorTypes.Count; toState++)
                 {
                     if (graph.Weights[fromState][toState] != 0.0f)
                     {

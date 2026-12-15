@@ -6,25 +6,25 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class WatchVibeCondition : TriggerCondition
 {
-    public int Comparison;
+    public AttitudeComparison Comparison;
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public string OtherObject { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
-    public uint OtherObjectId;
+    public ObjectId OtherObjectId;
 
     public float Value;
 
-    public WatchVibeCondition(MissionBase? mission) : base(mission)
+    public WatchVibeCondition(MissionBase mission) : base(mission)
     {
-        Comparison = 0;
+        Comparison = AttitudeComparison.AtMost;
         Object = "";
         OtherObject = "";
-        ObjectId = 0;
-        OtherObjectId = 0;
+        ObjectId = ObjectId.None;
+        OtherObjectId = ObjectId.None;
         Value = 0.0f;
     }
 
@@ -46,15 +46,15 @@ public class WatchVibeCondition : TriggerCondition
         {
             if (string.Equals(ini.GetValueString(3), "lt", StringComparison.OrdinalIgnoreCase))
             {
-                Comparison = 0;
+                Comparison = AttitudeComparison.AtMost;
             }
             else if (string.Equals(ini.GetValueString(3), "gt", StringComparison.OrdinalIgnoreCase))
             {
-                Comparison = 1;
+                Comparison = AttitudeComparison.AtLeast;
             }
             else if (string.Equals(ini.GetValueString(3), "eq", StringComparison.OrdinalIgnoreCase))
             {
-                Comparison = 2;
+                Comparison = AttitudeComparison.Exactly;
             }
         }
     }
@@ -65,18 +65,18 @@ public class WatchVibeCondition : TriggerCondition
         OtherObjectId = Mission.FindObjectId(OtherObject);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (NicknameId.IsNull(ObjectId))
+        if (!ObjectId.IsValid)
         {
             ObjectId = Mission.FindObjectId(Object);
         }
-        if (NicknameId.IsNull(OtherObjectId))
+        if (!OtherObjectId.IsValid)
         {
             OtherObjectId = Mission.FindObjectId(OtherObject);
         }
 
-        if (NicknameId.IsNull(ObjectId) || NicknameId.IsNull(OtherObjectId))
+        if (!ObjectId.IsValid || !OtherObjectId.IsValid)
         {
             return false;
         }
@@ -91,13 +91,13 @@ public class WatchVibeCondition : TriggerCondition
 
         switch (Comparison)
         {
-            case 0:
+            case AttitudeComparison.AtMost:
                 return attitude <= Value;
 
-            case 1:
+            case AttitudeComparison.AtLeast:
                 return attitude >= Value;
 
-            case 2:
+            case AttitudeComparison.Exactly:
                 return attitude == Value;
         }
         return false;

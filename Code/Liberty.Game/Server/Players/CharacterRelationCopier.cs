@@ -2,13 +2,13 @@ namespace Liberty.Game.Server.Players;
 
 public class CharacterRelationCopier : Reputation.GroupCallback
 {
-    public CharacterRelationCopier(CharacterData target, uint group)
+    public CharacterRelationCopier(CharacterData target, ReputationGroupId group)
     {
         Character = target;
         Affiliation = group;
     }
 
-    public override bool Process(uint group)
+    public override bool Process(ReputationGroupId group)
     {
         Reputation.Relation relation = new Reputation.Relation();
         relation.Group = group;
@@ -23,5 +23,5 @@ public class CharacterRelationCopier : Reputation.GroupCallback
     }
 
     public CharacterData Character;
-    public uint Affiliation;
+    public ReputationGroupId Affiliation;
 }

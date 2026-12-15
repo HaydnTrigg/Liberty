@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Client.Interface;
 
@@ -6,31 +7,31 @@ public static class RichText
 {
     public const string Paragraph = "<RDL><TEXT><PARA/></TEXT></RDL>";
 
-    public static void AddTextModule(string? path)
+    public static void AddTextModule(string path)
     {
         global::Liberty.Files.Text.TextLibrary.AddModule(path);
     }
 
-    public static bool FindString(uint ids, ref string? text, ref uint length)
+    public static bool FindString(StringId ids, [NotNullWhen(true)] ref string? text, ref uint length)
     {
-        return global::Liberty.Files.Text.TextLibrary.FindString(ids, out text, out length);
+        return global::Liberty.Files.Text.TextLibrary.FindString((uint)ids, out text, out length);
     }
 
-    public static bool FindInfocard(uint ids, ref string? text, ref uint length)
+    public static bool FindInfocard(StringId ids, [NotNullWhen(true)] ref string? text, ref uint length)
     {
-        return global::Liberty.Files.Text.TextLibrary.FindInfocard(ids, out text, out length);
+        return global::Liberty.Files.Text.TextLibrary.FindInfocard((uint)ids, out text, out length);
     }
 
-    public static bool ReadInfocard(uint ids, RenderDisplayList list)
+    public static bool ReadInfocard(StringId ids, RenderDisplayList list)
     {
         string? text = null;
         uint length = 0;
         if (FindInfocard(ids, ref text, ref length))
         {
-            if (text!.Length != 0 && text[0] == 0xFEFF)
+            if (text.Length != 0 && text[0] == 0xFEFF)
             {
                 length--;
-                text = text!.Substring(1);
+                text = text.Substring(1);
             }
         }
         else if (!FindString(ids, ref text, ref length))
@@ -46,14 +47,14 @@ public static class RichText
         return true;
     }
 
-    public static bool ReadText(string? text, uint length, RenderDisplayList list, bool pointers)
+    public static bool ReadText(string text, uint length, RenderDisplayList list, bool pointers)
     {
         int start = 0;
         int position = 0;
         int end = (int)length;
         while (position < end)
         {
-            char character = text![position];
+            char character = text[position];
             if (character != '\r' && character != '\n' && character != '\v')
             {
                 position++;
@@ -82,12 +83,12 @@ public static class RichText
         }
         if (start < position)
         {
-            AddLine(list, text!, start, position, pointers);
+            AddLine(list, text, start, position, pointers);
         }
         return true;
     }
 
-    public static void Read(string? text, uint length, RenderDisplayList list, bool pointers)
+    public static void Read(string text, uint length, RenderDisplayList list, bool pointers)
     {
         RdlxReader reader = new();
         if (reader.ReadBuffer(list, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text, 0, (int)length)), length * 2))
@@ -136,7 +137,7 @@ public static class RichText
                 TextRenderAttributes attributes = new(0, 0xFFFFFF);
                 uint mask = 0;
                 RenderDisplayList list = new();
-                ushort id = 0;
+                TextStyle id = TextStyle.None;
                 while (reader.ReadValue())
                 {
                     if (reader.IsValue("name"))
@@ -196,7 +197,7 @@ public static class RichText
 
     public static void RemoveLastParagraph(RenderDisplayList list)
     {
-        int index = list.Nodes.FindLastIndex(entry => entry.Node!.ToParagraphNode() != null);
+        int index = list.Nodes.FindLastIndex(entry => entry.RequiredNode.ToParagraphNode() != null);
         if (index != -1)
         {
             list.Nodes.RemoveAt(index);
@@ -217,10 +218,10 @@ public static class RichText
         }
     }
 
-    internal static ushort StyleId(string? name)
+    internal static TextStyle StyleId(string name)
     {
         ushort crc = 0xFFFF;
-        for (int characterIndex = 0; characterIndex < name!.Length && name[characterIndex] != 0; characterIndex++)
+        for (int characterIndex = 0; characterIndex < name.Length && name[characterIndex] != 0; characterIndex++)
         {
             crc = (ushort)((byte)(crc >> 8) | (crc << 8));
             crc ^= (byte)name[characterIndex];
@@ -228,6 +229,6 @@ public static class RichText
             crc ^= (ushort)((crc << 8) << 4);
             crc ^= (ushort)(((crc & 0xFF) << 4) << 1);
         }
-        return crc;
+        return (TextStyle)crc;
     }
 }

@@ -7,10 +7,6 @@ internal sealed class AudioStream : IDisposable
 {
     private const int BufferCount = 3;
 
-    private const int MinVolume = -10000;
-    private const int MaxVolume = 0;
-    private const int MinPan = -10000;
-    private const int MaxPan = 10000;
 
     private enum State
     {
@@ -145,7 +141,7 @@ internal sealed class AudioStream : IDisposable
 
     public void SetVolume(int centibels)
     {
-        if (centibels is >= MinVolume and <= MaxVolume)
+        if (centibels is >= Positional.SilentCentibels and <= Positional.FullCentibels)
         {
             Volume = centibels;
             ApplyVolume();
@@ -154,7 +150,7 @@ internal sealed class AudioStream : IDisposable
 
     public void SetPan(int centibels)
     {
-        if (centibels is >= MinPan and <= MaxPan)
+        if (centibels is >= -Positional.MaxPanCentibels and <= Positional.MaxPanCentibels)
         {
             Pan = centibels;
             ApplyPan();

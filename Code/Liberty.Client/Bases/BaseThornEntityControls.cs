@@ -1,3 +1,5 @@
+using Liberty.Platform;
+
 namespace Liberty.Client.Bases;
 
 public class BaseThornEntityControls : global::Liberty.Engine.Thorn.ICompoundControl, global::Liberty.Engine.Thorn.ISoundControl, global::Liberty.Engine.Thorn.IIKControl, global::Liberty.Engine.Thorn.IGeoTransformControl, global::Liberty.Engine.Thorn.ICameraControl, global::Liberty.Engine.Thorn.ID3DLightControl, global::Liberty.Engine.Thorn.IParticleSystemControl, global::Liberty.Engine.Thorn.IFogControl, global::Liberty.Engine.Thorn.IReverbControl
@@ -28,7 +30,7 @@ public class BaseThornEntityControls : global::Liberty.Engine.Thorn.ICompoundCon
     {
     }
 
-    public virtual void GetPartTransform(uint targetType, string? targetPart, ref Transform transform)
+    public virtual void GetPartTransform(global::Liberty.Engine.Thorn.ThornTargetType targetType, string? targetPart, ref Transform transform)
     {
     }
 
@@ -50,11 +52,11 @@ public class BaseThornEntityControls : global::Liberty.Engine.Thorn.ICompoundCon
     {
     }
 
-    public virtual void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public virtual void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
     }
 
-    public virtual void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public virtual void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
     }
 
@@ -188,11 +190,11 @@ public class BaseThornEntityControls : global::Liberty.Engine.Thorn.ICompoundCon
     {
     }
 
-    public virtual void SetFogMode(bool table, uint mode)
+    public virtual void SetFogMode(bool table, global::Liberty.Files.FogMode mode)
     {
     }
 
-    public virtual void GetFogMode(ref bool table, ref uint mode)
+    public virtual void GetFogMode(ref bool table, ref global::Liberty.Files.FogMode mode)
     {
     }
 
@@ -200,11 +202,11 @@ public class BaseThornEntityControls : global::Liberty.Engine.Thorn.ICompoundCon
     {
     }
 
-    public virtual void SetReverb(uint environment, float volume, float decay, float damping)
+    public virtual void SetReverb(EaxEnvironment environment, float volume, float decay, float damping)
     {
     }
 
-    public virtual void GetReverb(ref uint environment, ref float volume, ref float decay, ref float damping)
+    public virtual void GetReverb(ref EaxEnvironment environment, ref float volume, ref float decay, ref float damping)
     {
     }
 }

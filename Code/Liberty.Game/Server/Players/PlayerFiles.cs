@@ -63,6 +63,10 @@ public static class PlayerFiles
         return (char)NameChecksum(global::Liberty.Game.Text.ToUtf16(key));
     }
 
+    private const int TagSize = 4;
+
+    private const byte EndOfFileByte = 0x1A;
+
     internal const string SaveGameKey = "Genesis - In the beginning Yahweh created the heavens and the earth.";
 
     public static string MakePath(string? directory, string? name, string? extension)
@@ -127,12 +131,12 @@ public static class PlayerFiles
         return $"{(uint)lower.Length:x2}-{checksum:x8}";
     }
 
-    public static byte[]? ReadSaveGame(string? path)
+    public static byte[]? ReadSaveGame(string path)
     {
         byte[] bytes;
         try
         {
-            bytes = global::System.IO.File.ReadAllBytes(path!);
+            bytes = global::System.IO.File.ReadAllBytes(path);
         }
         catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException or
             global::System.ArgumentException or global::System.NotSupportedException)
@@ -140,10 +144,10 @@ public static class PlayerFiles
             return null;
         }
 
-        global::System.ReadOnlySpan<byte> magic = global::System.MemoryExtensions.AsSpan(bytes, 0, global::System.Math.Min(bytes.Length, 4));
+        global::System.ReadOnlySpan<byte> magic = global::System.MemoryExtensions.AsSpan(bytes, 0, global::System.Math.Min(bytes.Length, TagSize));
         if (global::System.MemoryExtensions.SequenceEqual(magic, "FLS1"u8))
         {
-            byte[] text = bytes[4..];
+            byte[] text = bytes[TagSize..];
             for (int byteIndex = 0; byteIndex < text.Length; byteIndex++)
             {
                 text[byteIndex] ^= (byte)((byteIndex + SaveGameKey[byteIndex & 3]) | 0x80);
@@ -204,14 +208,14 @@ public static class PlayerFiles
         return global::Liberty.Files.Ini.Numbers.FormatG(value);
     }
 
-    public static string TextToHex(string? text)
+    public static string TextToHex(string text)
     {
         string hex = "";
         TextConversions.ToHex(text, ref hex);
         return hex;
     }
 
-    public static string HexToText(string? hex)
+    public static string HexToText(string hex)
     {
         string buffer = "";
         TextConversions.FromHex(hex, ref buffer);
@@ -220,7 +224,7 @@ public static class PlayerFiles
 
     public static byte[] TextModeBytes(byte[] bytes)
     {
-        int end = global::System.Array.IndexOf(bytes, (byte)0x1A);
+        int end = global::System.Array.IndexOf(bytes, EndOfFileByte);
         if (end < 0)
         {
             end = bytes.Length;
@@ -242,7 +246,7 @@ public static class PlayerFiles
 
     public const string FileExtension = "fl";
 
-    public const uint AutosaveStringId = 1628;
+    public const StringId AutosaveStringId = (StringId)1628;
 
     public const string NameKey = "AKL!8167fGBA0712";
 }

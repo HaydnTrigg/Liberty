@@ -12,7 +12,7 @@ public class SpawnShipRelativeAction : TriggerAction
 
     public Transform Offset = Transform.Identity;
 
-    public int Mode;
+    public RelativePlacement Mode;
 
     public bool HasName;
 
@@ -20,9 +20,9 @@ public class SpawnShipRelativeAction : TriggerAction
 
     public float Angle;
 
-    public SpawnShipRelativeAction(MissionBase? mission) : base(mission)
+    public SpawnShipRelativeAction(MissionBase mission) : base(mission)
     {
-        Mode = 0;
+        Mode = RelativePlacement.Point;
         HasName = false;
         Angle = -1.0f;
     }
@@ -33,18 +33,18 @@ public class SpawnShipRelativeAction : TriggerAction
         Objectives.Id = NicknameId.Create(ini.GetValueString(1));
         RelativeObject = ini.GetValueString(2);
 
-        string? kind = ini.GetValueString(3);
+        string kind = ini.GetValueString(3);
         if (string.Equals(kind, "DIRECTIONAL", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 1;
+            Mode = RelativePlacement.Directional;
         }
         else if (string.Equals(kind, "POINT", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 0;
+            Mode = RelativePlacement.Point;
         }
         else if (string.Equals(kind, "RELATIVE", StringComparison.OrdinalIgnoreCase))
         {
-            Mode = 2;
+            Mode = RelativePlacement.Relative;
         }
 
         float z = ini.GetValueFloat(6);
@@ -84,7 +84,7 @@ public class SpawnShipRelativeAction : TriggerAction
                         copy.Ships[0].InitialObjectives.Id = Objectives.Id;
                     }
 
-                    uint objectId = Mission.FindObjectId(RelativeObject);
+                    ObjectId objectId = Mission.FindObjectId(RelativeObject);
                     TriggerAction.PlaceRelative(Mode, objectId, Offset, Angle, ref copy.Transform);
                     if (HasName)
                     {

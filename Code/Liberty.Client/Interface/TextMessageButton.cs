@@ -7,11 +7,11 @@ public class TextMessageButton : TextWindow
         Message = 0;
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent!.Type == WindowEvent.Pressed && mouseEvent.Key == -1 && Parent != null)
+        if (mouseEvent.Type == WindowEventType.Pressed && mouseEvent.Key == -1 && Parent != null)
         {
-            return Parent.HandleCommand(ControlNotification.TextMessageButtonClicked, null, Message);
+            return Parent.HandleCommand(WindowCommand.TextMessageButtonClicked, null, Message);
         }
         return false;
     }
@@ -26,7 +26,7 @@ public class TextMessageButton : TextWindow
     public void Create(Window3D? parent, string? text, float width, float height, int message)
     {
         this.Message = message;
-        Setup(parent, 0);
+        Setup(parent, null);
         this.Width = width;
         this.Height = height;
         SetText(text);

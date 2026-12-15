@@ -4,7 +4,7 @@ public sealed class HudIconMaterial : StandardMaterial
 {
     public override string TypeName => "HUDIconMaterial";
 
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass | MaterialFlags.ApplyPerPrimitive;
+    public override bool AppliesPerPrimitive => true;
 
     public override bool Apply(MaterialContext? context)
     {

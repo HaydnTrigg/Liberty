@@ -7,8 +7,8 @@ internal class SurfaceTemplate
 	public FloatPoint Normal;
 
 	public int LineCount;
-	public ushort[] LineIndices;
-	public sbyte[] LineReversed;
+	public ushort[] LineIndices = [];
+	public sbyte[] LineReversed = [];
 
 	public SurfaceTemplate()
 	{

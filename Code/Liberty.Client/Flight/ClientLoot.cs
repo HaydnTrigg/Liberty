@@ -4,7 +4,7 @@ public class ClientLoot : ClientSimple
 {
     public Archetype.Explosion? TractoredExplosion;
 
-    public ClientLoot() : base((uint)ObjectKind.Loot)
+    public ClientLoot() : base(ObjectKind.Loot)
     {
         TractoredExplosion = null;
     }
@@ -19,13 +19,13 @@ public class ClientLoot : ClientSimple
         base.Destruct();
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Loot, archetype);
-        Loot.Cast(((ICommonObjectLink)this).GetCommonObject())!.Open(archetype);
+        ((Loot)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         ((ICommonObjectLink)this).SetCommonObject(GameObject.Find(id, GameObject.Class.Loot));
         return ((ICommonObjectLink)this).GetCommonObject() != null;
@@ -35,8 +35,8 @@ public class ClientLoot : ClientSimple
     {
         base.OnCreated();
 
-        Archetype.Equipment? archetype = (Archetype.Equipment?)Loot.Cast(((ICommonObjectLink)this).GetCommonObject())!.GetArchetype();
-        ref readonly IdString name = ref archetype!.TractoredExplosion;
+        Archetype.Equipment archetype = (Archetype.Equipment)((Loot)RequiredCommonObject).GetArchetype();
+        ref readonly IdString name = ref archetype.TractoredExplosion;
         if (!name.IsEmpty())
         {
             TractoredExplosion = Archetype.GetExplosion(name);
@@ -46,7 +46,7 @@ public class ClientLoot : ClientSimple
             }
             else
             {
-                GameLog.Warning($"Archtype({Link.CommonObject!.GetArchetype()!.Nickname.GetString()}) tractored_explosion({name.GetString()}) not found.");
+                GameLog.Warning($"Archtype({RequiredCommonObject.GetArchetype().Nickname.GetString()}) tractored_explosion({name.GetString()}) not found.");
             }
         }
 
@@ -59,36 +59,36 @@ public class ClientLoot : ClientSimple
 
         if (OwnerPlayer() == Space.GetClientId())
         {
-            Loot.Cast(((ICommonObjectLink)this).GetCommonObject())!.Update(deltaTime, UpdateFlags.Default);
+            ((Loot)RequiredCommonObject).Update(deltaTime, UpdateLevel.Full);
         }
         else if (!GameMode.IsSinglePlayer())
         {
-            Loot.Cast(((ICommonObjectLink)this).GetCommonObject())!.Update(deltaTime, UpdateFlags.Dumb);
+            ((Loot)RequiredCommonObject).Update(deltaTime, UpdateLevel.Dumb);
         }
     }
 
-    public override void ApplyDamage(DamageList? damage)
+    public override void ApplyDamage(DamageList damage)
     {
         if (GameMode.IsSinglePlayer())
         {
             return;
         }
 
-        Loot? loot = Loot.Cast(((ICommonObjectLink)this).GetCommonObject());
-        foreach (DamageEntry entry in damage!.DamageEntries)
+        Loot loot = (Loot)RequiredCommonObject;
+        foreach (DamageEntry entry in damage.DamageEntries)
         {
             if (entry.SubObjectId == SubObjectIds.Root)
             {
-                loot!.SetHitPoints(entry.Health);
+                loot.SetHitPoints(entry.Health);
             }
             else if (entry.Health > 0.0f)
             {
-                loot!.SetContentsHitPoints(entry.Health);
+                loot.SetContentsHitPoints(entry.Health);
             }
             else
             {
-                loot!.SetUnits(loot.GetUnits() - 1);
-                loot.SetContentsHitPoints(loot.ContentsArchetype()!.HitPoints);
+                loot.SetUnits(loot.GetUnits() - 1);
+                loot.SetContentsHitPoints(loot.RequiredContents.HitPoints);
             }
         }
     }

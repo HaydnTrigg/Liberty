@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
@@ -6,9 +7,12 @@ namespace Liberty.Game.Content.Comms;
 
 public static class GcsHandlers
 {
-    public static GcsHandler? GetHandler(int kind)
+    public static GcsHandler Require(GcsHandlerKind kind) =>
+        GetHandler(kind) ?? throw new InvalidOperationException("No comm handler has this kind.");
+
+    public static GcsHandler? GetHandler(GcsHandlerKind kind)
     {
-        Dictionary<int, GcsHandler> handlers = ContentModule.Current._gcsHandlersByKind;
+        Dictionary<GcsHandlerKind, GcsHandler> handlers = ContentModule.Current._gcsHandlersByKind;
         if (handlers.TryGetValue(kind, out GcsHandler? existing))
         {
             return existing;
@@ -17,15 +21,15 @@ public static class GcsHandlers
         GcsHandler handler;
         switch (kind)
         {
-            case 0:
+            case GcsHandlerKind.Phantom:
                 handler = new GcsPhantomHandler();
                 break;
 
-            case 1:
+            case GcsHandlerKind.Combat:
                 handler = new GcsCombatHandler();
                 break;
 
-            case 2:
+            case GcsHandlerKind.Chatter:
                 handler = new GcsChatterHandler();
                 break;
 
@@ -51,10 +55,10 @@ public static class GcsHandlers
 
     internal const uint HailTimer = 1;
 
-    internal static bool IsGroupInCombat(NpcShip? npc)
+    internal static bool IsGroupInCombat(NpcShip npc)
     {
-        List<NpcDirectives?> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
-        foreach (NpcDirectives? ship in group)
+        List<NpcDirectives> group = NpcGroups.CollectFollowers(npc.GetLeaderId());
+        foreach (NpcDirectives ship in group)
         {
             if (ship.IsInCombat())
             {
@@ -64,7 +68,7 @@ public static class GcsHandlers
         return false;
     }
 
-    internal static void HandleCombatEvent(SystemInfo? system, int kind, uint sender, uint receiver)
+    internal static void HandleCombatEvent(SystemInfo? system, GcsEventKind kind, ObjectId sender, ObjectId receiver)
     {
         GcsSettings.AddHistory(kind, sender, receiver);
 

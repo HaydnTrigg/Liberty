@@ -6,10 +6,10 @@ public abstract class Projectile : SimpleObject
     {
         public CreateParameters()
         {
-            Owner = 0;
+            Owner = ObjectId.None;
         }
 
-        public uint Owner;
+        public ObjectId Owner;
     }
 
     public bool IsAlive()
@@ -21,7 +21,7 @@ public abstract class Projectile : SimpleObject
 
     public new static Projectile? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.ProjectileMask) == GameObject.Class.ProjectileMask ? (Projectile)@object : null;
+        return @object as Projectile;
     }
 
     public new static Projectile? Cast(ICommonObjectLink? @base)
@@ -29,23 +29,23 @@ public abstract class Projectile : SimpleObject
         return @base != null ? Cast(@base.CommonObject) : null;
     }
 
-    public ref readonly uint GetOwner()
+    public ref readonly ObjectId GetOwner()
     {
         return ref Owner;
     }
 
-    public Archetype.Projectile? ProjectileArchetype()
+    public Archetype.Projectile ProjectileArchetype()
     {
-        return (Archetype.Projectile?)archetype;
+        return (Archetype.Projectile)GetArchetype();
     }
 
-    public uint Owner;
+    public ObjectId Owner;
     public float Lifetime;
     public float OwnerSafeTime;
 
     public Projectile(GameObject.Class objectClass) : base(objectClass)
     {
-        Owner = 0;
+        Owner = ObjectId.None;
         OwnerSafeTime = 0.0f;
     }
 
@@ -57,9 +57,9 @@ public abstract class Projectile : SimpleObject
         OwnerSafeTime = ProjectileArchetype().OwnerSafeTime;
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        base.Update(delta, flags);
+        base.Update(delta, level);
         Lifetime -= delta;
         if (OwnerSafeTime > 0.0f)
         {

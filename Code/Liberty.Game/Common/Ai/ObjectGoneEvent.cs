@@ -1,8 +1,8 @@
 namespace Liberty.Game.Common.Ai;
 
-public class ObjectGoneEvent
+public class ObjectGoneEvent : BehaviorEvent
 {
-    public uint Gate;
+    public ObjectId Gate;
     public ObjectType GateType;
-    public uint Ship;
+    public ObjectId Ship;
 }

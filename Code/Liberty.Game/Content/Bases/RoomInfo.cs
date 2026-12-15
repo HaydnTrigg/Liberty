@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 
@@ -9,7 +10,7 @@ public class RoomInfo
     public List<Character> Characters = new();
     public List<Character> ClientCharacters = new();
 
-    public bool HasUser(uint client, uint user)
+    public bool HasUser(ClientId client, uint user)
     {
         foreach (RoomUser entry in Users)
         {
@@ -21,7 +22,7 @@ public class RoomInfo
         return false;
     }
 
-    public bool HasCharacter(uint client, int placement)
+    public bool HasCharacter(ClientId client, int placement)
     {
         foreach (Character character in Characters)
         {
@@ -33,7 +34,7 @@ public class RoomInfo
         return false;
     }
 
-    public void AddUser(uint client, uint user)
+    public void AddUser(ClientId client, uint user)
     {
         foreach (RoomUser roomUser in Users)
         {
@@ -51,7 +52,7 @@ public class RoomInfo
         Users.Add(entry);
     }
 
-    public void RemoveUser(uint client, uint user)
+    public void RemoveUser(ClientId client, uint user)
     {
         for (int index = 0; index < Users.Count; index++)
         {
@@ -67,7 +68,7 @@ public class RoomInfo
         }
     }
 
-    public bool FindCharacter(string fixture, uint client, ref Character? character)
+    public bool FindCharacter(string fixture, ClientId client, [NotNullWhen(true)] ref Character? character)
     {
         foreach (Character candidate in Characters)
         {
@@ -80,7 +81,7 @@ public class RoomInfo
         return false;
     }
 
-    public int CountCharacters(uint client)
+    public int CountCharacters(ClientId client)
     {
         int result = 0;
         foreach (Character character in Characters)

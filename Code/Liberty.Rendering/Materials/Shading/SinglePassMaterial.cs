@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Components;
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -22,23 +23,21 @@ public class SinglePassMaterial : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float3, 0, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, 0, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float, 0, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Ec", "Emissive Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float3, "Sc", "Specular Color", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Sp", "Specular Power", 0.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float, "Oc", "Opacity ", 1.0f, 0.0f, 1.0f),
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
+        AddressUOption("Dt_flags", "Texture U Address Mode"),
+        AddressVOption("Dt_flags", "Texture V Address Mode"),
     ];
 
     private IMaterialAnimation? _animation;
 
     public override string TypeName => "SinglePassMaterial";
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -77,7 +76,7 @@ public class SinglePassMaterial : MaterialBase
         Span<float> transform = new float[16];
         if (_animation != null && _animation.GetTransform(transform))
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
             Pipeline.SetTextureTransform(0, transform);
         }
         return true;
@@ -87,13 +86,13 @@ public class SinglePassMaterial : MaterialBase
     {
         if (_animation != null)
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
         }
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
-        DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options) =>
+        DrawAlphaTested(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
 
     public override void Dispose()
     {

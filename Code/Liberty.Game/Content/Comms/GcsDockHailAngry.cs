@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockHailAngry : GcsLine
 {
-    public GcsDockHailAngry(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsDockHailAngry(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.HailHailee))
         {

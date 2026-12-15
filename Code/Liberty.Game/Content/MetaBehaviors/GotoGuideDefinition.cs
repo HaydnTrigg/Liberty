@@ -5,7 +5,7 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public class GotoGuideDefinition : MetaBehaviorDefinition
 {
-    public int Priority;
+    public ShipAi.DirectivePriority Priority;
     public List<GuideWaypoint> Waypoints = new();
     public Vector Offset;
     public Vector Destination;
@@ -15,7 +15,7 @@ public class GotoGuideDefinition : MetaBehaviorDefinition
 
     public GotoGuideDefinition() : base(MetaBehaviorType.GotoGuide, null)
     {
-        Priority = 0;
+        Priority = ShipAi.DirectivePriority.HoldFire;
         Offset = new Vector(0.0f, 0.0f, 0.0f);
         Destination = new Vector(0.0f, 0.0f, 0.0f);
         Radius = 0;
@@ -42,11 +42,11 @@ public class GotoGuideDefinition : MetaBehaviorDefinition
         {
             if (string.Equals(ini.GetValueString(9), "NORMAL", StringComparison.OrdinalIgnoreCase))
             {
-                Priority = 1;
+                Priority = ShipAi.DirectivePriority.MayFight;
             }
             else if (string.Equals(ini.GetValueString(9), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
             {
-                Priority = 0;
+                Priority = ShipAi.DirectivePriority.HoldFire;
             }
         }
     }

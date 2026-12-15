@@ -15,6 +15,7 @@ internal sealed class Enumerator : IDisposable
     private const int LanInterval = 1500;
     private const int HostInterval = 1000;
     private const int AnswerWait = 3000;
+    private const int ReceiveBufferSize = 4096;
 
     private readonly byte[] _applicationId;
     private readonly Action<HostAnswer> _onFound;
@@ -222,7 +223,7 @@ internal sealed class Enumerator : IDisposable
 
     private async Task ReceiveLoopAsync(Socket udp)
     {
-        byte[] buffer = new byte[4096];
+        byte[] buffer = new byte[ReceiveBufferSize];
         EndPoint anywhere = new IPEndPoint(IPAddress.Any, 0);
         while (true)
         {

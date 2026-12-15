@@ -1,12 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Physics.Simulation;
 
 internal class PhysicsObject
 {
 	internal ObjectType _objectType;
 
-	internal PhysicsObject _nextInCluster;
-	internal PhysicsObject _previousInCluster;
-	internal Cluster _fatherCluster;
+	internal PhysicsObject? _nextInCluster;
+	internal PhysicsObject? _previousInCluster;
+	internal Cluster? _fatherCluster;
 
 	protected void SetType(ObjectType objectType) { _objectType = objectType; }
 
@@ -28,6 +30,7 @@ internal class PhysicsObject
 		this.Initialize(environment);
 	}
 
+	[MemberNotNull(nameof(Environment))]
 	private void Initialize(PhysicsEnvironment environment)
 	{
 		_nextInCluster = _previousInCluster = null; _fatherCluster = null;
@@ -43,6 +46,5 @@ internal class PhysicsObject
 		{
 			_fatherCluster.RemoveObject(this);
 		}
-		Environment = null;
 	}
 }

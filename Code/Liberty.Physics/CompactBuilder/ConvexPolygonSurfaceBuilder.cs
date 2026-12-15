@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
 
@@ -5,13 +6,13 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class ConvexPolygonSurfaceBuilder
 {
-	protected ObjectPolygonTetra Tetras;
-	protected CompactLedge Ledge;
+	protected ObjectPolygonTetra? Tetras;
+	protected CompactLedge? Ledge;
 	protected PointHash PolygonPointHash;
 
-	public CompactLedge GetAndRemoveCompactLedge()
+	public CompactLedge? GetAndRemoveCompactLedge()
 	{
-		CompactLedge ledge;
+		CompactLedge? ledge;
 		ledge = Ledge;
 		Ledge = null;
 		return ledge;
@@ -21,9 +22,8 @@ internal class ConvexPolygonSurfaceBuilder
 	{
 		this.PolygonPointHash = new PointHash(8);
 		this.Tetras = new ObjectPolygonTetra(polygonTemplate);
-		this.Tetras.TemplatePolygon = polygonTemplate;
 		this.Ledge = null;
-		this.InitializeSurfaceManagerPolygon();
+		this.InitializeSurfaceManagerPolygon(this.Tetras);
 	}
 
 	protected ConvexPolygonSurfaceBuilder(LedgePolygonSoupTemplate soupTemplate)
@@ -31,8 +31,6 @@ internal class ConvexPolygonSurfaceBuilder
 		this.Tetras = null;
 		this.Ledge = null;
 		this.PolygonPointHash = new PointHash(8);
-
-		if (soupTemplate == null) return;
 
 		int templateTriangleIndex = 0;
 		VectorList<Triangle> triangles = new VectorList<Triangle>();
@@ -45,17 +43,20 @@ internal class ConvexPolygonSurfaceBuilder
 				PolygonPoint lookupPoint = new PolygonPoint();
 				lookupPoint.BasePoint.Set(in soupTemplate.Triangles[templateTriangleIndex].Points[cornerIndex]);
 
-				if ((newPoints[cornerIndex] = PolygonPointHash.FindPoint(lookupPoint)) == null)
+				PolygonPoint? newPoint = PolygonPointHash.FindPoint(lookupPoint);
+				if (newPoint == null)
 				{
-					newPoints[cornerIndex] = new PolygonPoint();
-					newPoints[cornerIndex].BasePoint.Set(in lookupPoint.BasePoint);
-					PolygonPointHash.AddPoint(newPoints[cornerIndex]);
+					newPoint = new PolygonPoint();
+					newPoint.BasePoint.Set(in lookupPoint.BasePoint);
+					PolygonPointHash.AddPoint(newPoint);
 				}
+				newPoints[cornerIndex] = newPoint;
 			}
 
 			Triangle doubleTriangle = ObjectPolygonTetra.GenerateDoubleTriangle(newPoints[0], newPoints[1], newPoints[2]);
 
 			doubleTriangle.PiercedTriangle = doubleTriangle.OtherSide;
+			Debug.Assert(doubleTriangle.OtherSide != null);
 			doubleTriangle.OtherSide.PiercedTriangle = doubleTriangle;
 			PolygonSurface surface = new PolygonSurface();
 
@@ -66,8 +67,8 @@ internal class ConvexPolygonSurfaceBuilder
 
 		CompactLedge ledge;
 		{
-			CompactLedgeGenerator ledgeGenerator = new CompactLedgeGenerator();
-			ledge = ledgeGenerator.GenerateCompactLedge(triangles);
+			CompactLedgeGenerator ledgeGenerator = new CompactLedgeGenerator(triangles);
+			ledge = ledgeGenerator.GenerateCompactLedge();
 			ledgeGenerator.Delete();
 		}
 		{
@@ -80,9 +81,9 @@ internal class ConvexPolygonSurfaceBuilder
 		return;
 	}
 
-	protected void InitializeSurfaceManagerPolygon()
+	private void InitializeSurfaceManagerPolygon(ObjectPolygonTetra tetras)
 	{
-		string error = this.Tetras.MakeTriangles();
+		string? error = tetras.MakeTriangles();
 
 		if (error != null)
 		{
@@ -91,20 +92,20 @@ internal class ConvexPolygonSurfaceBuilder
 			return;
 		}
 
-		Triangle triangle;
-		for (triangle = this.Tetras.Triangles.First; triangle != null; triangle = triangle.Next)
+		Triangle? triangle;
+		for (triangle = tetras.Triangles.First; triangle != null; triangle = triangle.Next)
 		{
 			triangle.CalculateHesse();
 		}
-		this.Tetras.InsertPierceInfo();
+		tetras.InsertPierceInfo();
 
 		CompactLedge ledge;
 		{
 			VectorList<Triangle> triangles = new VectorList<Triangle>();
-			this.FillListWithAllTriangles(triangles);
+			FillListWithAllTriangles(tetras, triangles);
 			{
-				CompactLedgeGenerator ledgeGenerator = new CompactLedgeGenerator();
-				ledge = ledgeGenerator.GenerateCompactLedge(triangles);
+				CompactLedgeGenerator ledgeGenerator = new CompactLedgeGenerator(triangles);
+				ledge = ledgeGenerator.GenerateCompactLedge();
 				ledgeGenerator.Delete();
 			}
 		}
@@ -112,32 +113,28 @@ internal class ConvexPolygonSurfaceBuilder
 		this.Ledge = ledge;
 	}
 
-	protected void FillListWithAllTriangles(VectorList<Triangle> triangles)
+	private static void FillListWithAllTriangles(ObjectPolygonTetra tetras, VectorList<Triangle> triangles)
 	{
-		Triangle triangle;
-		for (triangle = this.Tetras.Triangles.First; triangle != null; triangle = triangle.Next)
+		Triangle? triangle;
+		for (triangle = tetras.Triangles.First; triangle != null; triangle = triangle.Next)
 		{
 			if (triangle.Flags.IsBackside) continue;
 			triangles.Add(triangle);
 		}
 	}
 
-	internal static CompactLedge ConvertTemplateToLedge(PolygonTemplate polygonTemplate)
+	internal static CompactLedge? ConvertTemplateToLedge(PolygonTemplate polygonTemplate)
 	{
-		if (polygonTemplate == null) return (null);
-
 		ConvexPolygonSurfaceBuilder builder = new ConvexPolygonSurfaceBuilder(polygonTemplate);
-		CompactLedge ledge = builder.GetAndRemoveCompactLedge();
+		CompactLedge? ledge = builder.GetAndRemoveCompactLedge();
 
 		return (ledge);
 	}
 
-	internal static CompactLedge ConvertLedgePolygonSoupTemplateToLedge(LedgePolygonSoupTemplate soupTemplate)
+	internal static CompactLedge? ConvertLedgePolygonSoupTemplateToLedge(LedgePolygonSoupTemplate soupTemplate)
 	{
-		if (soupTemplate == null) return (null);
-
 		ConvexPolygonSurfaceBuilder builder = new ConvexPolygonSurfaceBuilder(soupTemplate);
-		CompactLedge ledge = builder.GetAndRemoveCompactLedge();
+		CompactLedge? ledge = builder.GetAndRemoveCompactLedge();
 		return (ledge);
 	}
 }

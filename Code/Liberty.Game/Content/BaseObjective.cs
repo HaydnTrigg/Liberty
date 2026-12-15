@@ -10,17 +10,17 @@ public class BaseObjective : MissionObjective
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 1;
+        return MissionObjectiveType.Base;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }
 
-    public uint Base;
+    public BaseId Base;
 
     public BaseObjective Clone()
     {
@@ -40,19 +40,19 @@ public class BaseObjective : MissionObjective
         string value = NameLimits.Cut(ini.GetValueString(1), NameLimits.LongName);
         if (MissionObjective.StartsLikeNumber(value))
         {
-            Base = (uint)ini.GetValueInt(1);
+            Base = new BaseId((uint)ini.GetValueInt(1));
         }
         else
         {
             GameApi.GetBaseId(ref Base, value);
         }
-        TextId = (uint)ini.GetValueInt(2);
+        TextId = (StringId)ini.GetValueInt(2);
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
-        file!.Write(Invariant($"{Base}, "));
-        file!.Write(Invariant($"{(int)TextId}"));
+        file.Write(Invariant($"{Base}, "));
+        file.Write(Invariant($"{(int)TextId}"));
     }
 
     public override bool UpdateText()

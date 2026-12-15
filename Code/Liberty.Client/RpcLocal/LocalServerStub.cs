@@ -93,7 +93,7 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
         }
     }
 
-    public override void Connect(string? address, string? password)
+    public override void Connect(string address, string? password)
     {
         RpcLocalModule dll = RpcLocalModule.Current;
         if (dll._queue == null)
@@ -108,7 +108,7 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
         }
     }
 
-    public override void Disconnect(uint client)
+    public override void Disconnect(ClientId client)
     {
         RpcLocalModule dll = RpcLocalModule.Current;
         if (dll._server != null)
@@ -119,17 +119,12 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
         dll._client.Connected = false;
     }
 
-    public override void OnConnect(uint client)
+    public override void OnConnect(ClientId client)
     {
     }
 
-    public override void PushToServer(Packet? packet)
+    public override void PushToServer(Packet packet)
     {
-        if (packet == null)
-        {
-            return;
-        }
-
         RpcLocalModule dll = RpcLocalModule.Current;
         if (dll._queue != null)
         {

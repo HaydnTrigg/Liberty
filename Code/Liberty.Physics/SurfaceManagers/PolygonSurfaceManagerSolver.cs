@@ -39,7 +39,7 @@ internal struct PolygonSurfaceManagerSolver
 			return;
 		}
 
-		CompactLedge hull = node.GetCompactHull();
+		CompactLedge? hull = node.GetCompactHull();
 		if (hull != null)
 		{
 			resultingLedges.Add(hull);

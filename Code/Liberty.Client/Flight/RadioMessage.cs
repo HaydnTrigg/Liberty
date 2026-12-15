@@ -2,24 +2,26 @@ namespace Liberty.Client.Flight;
 
 public class RadioMessage
 {
+    internal const int MaxLines = 16;
+
     public RadioMessage()
     {
         LineCount = 1;
-        Type = 0;
+        Type = StringId.None;
         RadioSilence = 0.0f;
     }
 
-    public uint Sender;
-    public uint Receiver;
+    public ObjectId Sender;
+    public ObjectId Receiver;
     public Costume Costume = new();
     public uint Voice;
-    public uint Name;
-    public uint[] Lines = new uint[16];
+    public StringId Name;
+    public uint[] Lines = new uint[MaxLines];
     public int LineCount;
-    public uint Type;
+    public StringId Type;
     public float Volume;
     public float RadioSilence;
-    public uint Result;
+    public CommResult Result;
 
     public void CopyFrom(RadioMessage other)
     {
@@ -28,7 +30,7 @@ public class RadioMessage
         Costume = other.Costume;
         Voice = other.Voice;
         Name = other.Name;
-        global::System.Array.Copy(other.Lines, Lines, 16);
+        global::System.Array.Copy(other.Lines, Lines, MaxLines);
         LineCount = other.LineCount;
         Type = other.Type;
         Volume = other.Volume;

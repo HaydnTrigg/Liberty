@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Liberty.Platform;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Screens;
 
@@ -15,9 +16,14 @@ public class ChatControl : WindowControl
             this.Id = id;
         }
 
-        internal static ChatControl.RowData? Get(UIFastTable.Row? row)
+        internal static ChatControl.RowData? Get(UIFastTable.Row row)
         {
-            return (ChatControl.RowData?)row!.Data.Target;
+            return (ChatControl.RowData?)row.Data.Target;
+        }
+
+        internal static ChatControl.RowData Require(UIFastTable.Row row)
+        {
+            return Get(row) ?? throw new InvalidOperationException("The row has no chat data.");
         }
 
         public ChatId Id = new();
@@ -40,10 +46,17 @@ public class ChatControl : WindowControl
     internal MessageWindow? _history;
     public RichTextWindow? HistoryTitle;
     public RichTextWindow? BroadcastTitle;
-    public RichTextWindow? PrivateTitle;
-    public UIScrollTable? BroadcastList;
-    public UIScrollTable? PrivateList;
+    private UIScrollTable? _broadcastList;
+    private UIScrollTable? _privateList;
     public ButtonControl? CloseButton;
+
+    private MessageWindow History => _history ?? throw new InvalidOperationException("The chat window has no history.");
+
+    public RichTextWindow PrivateTitle { get => field ?? throw new InvalidOperationException("The chat window has no private title."); private set; }
+
+    public UIScrollTable BroadcastList => _broadcastList ?? throw new InvalidOperationException("The chat window has no broadcast list.");
+
+    public UIScrollTable PrivateList => _privateList ?? throw new InvalidOperationException("The chat window has no private list.");
 
     public ChatControl()
     {
@@ -53,14 +66,13 @@ public class ChatControl : WindowControl
         InactiveIcon = null;
         UpPip = null;
         DownPip = null;
-        SortColumn = 1;
+        SortColumn = Chat.GroupColumn;
         _members = null;
         _history = null;
         HistoryTitle = null;
         BroadcastTitle = null;
-        PrivateTitle = null;
-        BroadcastList = null;
-        PrivateList = null;
+        _broadcastList = null;
+        _privateList = null;
         CloseButton = null;
     }
 
@@ -80,8 +92,8 @@ public class ChatControl : WindowControl
     public void Refresh()
     {
         UpdateRanges();
-        FillPrivate(PrivateList!.GetFirstRow(), (int)PrivateList.GetRowCount());
-        FillBroadcast(BroadcastList!.GetFirstRow(), (int)BroadcastList.GetRowCount());
+        FillPrivate(PrivateList.GetFirstRow(), (int)PrivateList.GetRowCount());
+        FillBroadcast(BroadcastList.GetFirstRow(), (int)BroadcastList.GetRowCount());
     }
 
     public void Open()
@@ -92,22 +104,22 @@ public class ChatControl : WindowControl
         }
         Refresh();
         Show();
-        _history!.Update();
-        _history.Layout();
-        _history.ScrollToEnd();
+        History.Update();
+        History.Layout();
+        History.ScrollToEnd();
         if (Chat.s_messageWindow != null)
         {
             Chat.s_messageWindow.Hide();
         }
     }
 
-    public void Select(UIScrollTable? table)
+    public void Select(UIScrollTable table)
     {
         ChatId id = ChatId.System;
         uint row = 0;
-        if (table!.GetSelection(ref row))
+        if (table.GetSelection(ref row))
         {
-            RowData? rowData = RowData.Get(table.GetRow(row));
+            RowData? rowData = RowData.Get(table.RequireRow(row));
             if (rowData != null)
             {
                 id = rowData.Id;
@@ -132,12 +144,12 @@ public class ChatControl : WindowControl
         {
             if (entry.Key.IsChannel)
             {
-                rows.Add(new Chat.GroupRow { Id = entry.Key, _member = entry.Value });
+                rows.Add(new Chat.GroupRow { Id = entry.Key, Member = entry.Value });
             }
         }
         int channelCount = rows.Count;
 
-        BroadcastList!.ClearSelection();
+        BroadcastList.ClearSelection();
         int rowIndex = 0;
         for (; firstRow + rowIndex < channelCount && rowIndex < count; rowIndex++)
         {
@@ -148,26 +160,26 @@ public class ChatControl : WindowControl
                 continue;
             }
             bool enabled = true;
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Left)));
             if (entry.Id == current)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.RowSelected)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.RowSelected)));
             }
             else
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(Chat.StylePlayer)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Private)));
                 if (entry.Id == ChatId.System)
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.System)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.System)));
                 }
                 else if (entry.Id == ChatId.Local)
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(Chat.StyleLocal)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Local)));
                 }
                 else if (entry.Id == ChatId.Group)
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.System)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.System)));
                     if (Chat.s_groupControl != null)
                     {
                         enabled = Chat.s_groupControl.GroupPlayers.Count != 0;
@@ -175,19 +187,19 @@ public class ChatControl : WindowControl
                 }
                 else if (entry.Id == ChatId.Console)
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(Chat.StyleConsole)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Console)));
                 }
                 else if (entry.Id == ChatId.Universe)
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(Chat.StyleUniverse)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Universe)));
                 }
                 else
                 {
-                    cell.Nodes.Add(new RdlEntry(new StyleNode(Chat.StylePlayer)));
+                    cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Private)));
                 }
             }
 
-            uint tip = 0;
+            StringId tip = StringId.None;
             if (entry.Id == ChatId.System)
             {
                 tip = Chat.IdsTipSystem;
@@ -212,7 +224,7 @@ public class ChatControl : WindowControl
 
             if (!enabled)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.RowInactive)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.RowInactive)));
             }
             cell.Nodes.Add(new RdlEntry(new TextNode("  ", -1)));
             if (enabled)
@@ -231,13 +243,13 @@ public class ChatControl : WindowControl
                 cell.Nodes.Add(new RdlEntry(new ImageNode(InactiveIcon)));
             }
             cell.Nodes.Add(new RdlEntry(new TextNode("  ", -1)));
-            Chat.AppendNodes(cell, entry._member!.Name);
+            Chat.AppendNodes(cell, entry.Member.Name);
 
-            UIFastTable.Row row = BroadcastList.GetRow((uint)rowIndex)!;
+            UIFastTable.Row row = BroadcastList.RequireRow((uint)rowIndex);
             row.Highlight = enabled;
             row.Selectable = enabled;
             row.Line = true;
-            RowData.Get(row)!.Id = entry.Id;
+            RowData.Require(row).Id = entry.Id;
             if (entry.Id == current)
             {
                 BroadcastList.Select((uint)rowIndex);
@@ -247,7 +259,7 @@ public class ChatControl : WindowControl
         for (; rowIndex < count; rowIndex++)
         {
             BroadcastList.ClearCell((uint)rowIndex, 0);
-            UIFastTable.Row row = BroadcastList.GetRow((uint)rowIndex)!;
+            UIFastTable.Row row = BroadcastList.RequireRow((uint)rowIndex);
             row.Highlight = false;
             row.Selectable = false;
             row.Line = false;
@@ -258,32 +270,32 @@ public class ChatControl : WindowControl
     {
         bool current = player.Id == Chat.ChatTarget();
         RenderDisplayList? cell = null;
-        if (PrivateList!.GetCell(row, 0, ref cell))
+        if (PrivateList.GetCell(row, Chat.PlayerColumn, ref cell))
         {
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Left)));
-            cell.Nodes.Add(new RdlEntry(new StyleNode(current ? RichTextStyle.RowSelected : RichTextStyle.Row)));
+            cell.Nodes.Add(new RdlEntry(new StyleNode(current ? TextStyle.RowSelected : TextStyle.Row)));
             if (!otherPlayer)
             {
-                cell.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.RowInactive)));
+                cell.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.RowInactive)));
             }
-            Chat.AppendNodes(cell, player._member!.Name);
-            PrivateList.SetCellSpan(row, 0, true);
-            PrivateList.UpdateCell(row, 0);
+            Chat.AppendNodes(cell, player.Member.Name);
+            PrivateList.SetCellSpan(row, Chat.PlayerColumn, true);
+            PrivateList.UpdateCell(row, Chat.PlayerColumn);
         }
         for (int column = 1; column < Chat.ColumnCount; column++)
         {
             if (PrivateList.GetCell(row, (uint)column, ref cell))
             {
-                cell!.Nodes.Clear();
+                cell.Nodes.Clear();
             }
         }
-        UIFastTable.Row first = PrivateList.GetRow(row)!;
+        UIFastTable.Row first = PrivateList.RequireRow(row);
         first.Highlight = otherPlayer;
         first.Selectable = otherPlayer;
         first.Line = true;
         first.Group = (int)row;
-        RowData.Get(first)!.Id = player.Id;
+        RowData.Require(first).Id = player.Id;
         if (current)
         {
             PrivateList.Select(row);
@@ -295,52 +307,52 @@ public class ChatControl : WindowControl
         {
             return;
         }
-        ushort valueStyle = current ? Chat.StyleSelectedValue : Chat.StyleListValue;
+        TextStyle valueStyle = current ? TextStyle.SelectedValue : TextStyle.ListValue;
         string text;
-        if (PrivateList.GetCell(row, 1, ref cell))
+        if (PrivateList.GetCell(row, Chat.GroupColumn, ref cell))
         {
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
             cell.Nodes.Add(new RdlEntry(new StyleNode(valueStyle)));
-            if (player._member!.GroupId != 0)
+            if (player.Member.GroupId != 0)
             {
-                text = $"{(uint)player._member.GroupId}";
+                text = $"{(uint)player.Member.GroupId}";
                 cell.Nodes.Add(new RdlEntry(new TextNode(text, -1)));
             }
             else
             {
                 cell.Nodes.Add(new RdlEntry(new RdlReferenceNode(NoneText)));
             }
-            PrivateList.SetCellSpan(row, 1, false);
-            PrivateList.UpdateCell(row, 1);
+            PrivateList.SetCellSpan(row, Chat.GroupColumn, false);
+            PrivateList.UpdateCell(row, Chat.GroupColumn);
         }
-        if (PrivateList.GetCell(row, 2, ref cell))
+        if (PrivateList.GetCell(row, Chat.RankColumn, ref cell))
         {
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
             cell.Nodes.Add(new RdlEntry(new StyleNode(valueStyle)));
-            text = $"{(uint)player._member!.Rank}";
+            text = $"{(uint)player.Member.Rank}";
             cell.Nodes.Add(new RdlEntry(new TextNode(text, -1)));
-            PrivateList.SetCellSpan(row, 2, false);
-            PrivateList.UpdateCell(row, 2);
+            PrivateList.SetCellSpan(row, Chat.RankColumn, false);
+            PrivateList.UpdateCell(row, Chat.RankColumn);
         }
-        if (PrivateList.GetCell(row, 3, ref cell))
+        if (PrivateList.GetCell(row, Chat.SystemColumn, ref cell))
         {
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
             cell.Nodes.Add(new RdlEntry(new StyleNode(valueStyle)));
             if (Chat.s_systemNames != null)
             {
-                cell.Nodes.Add(new RdlEntry(new RdlReferenceNode(Chat.s_systemNames.Get(player._member!.System))));
+                cell.Nodes.Add(new RdlEntry(new RdlReferenceNode(Chat.s_systemNames.Get(player.Member.System))));
             }
-            PrivateList.SetCellSpan(row, 3, false);
-            PrivateList.UpdateCell(row, 3);
+            PrivateList.SetCellSpan(row, Chat.SystemColumn, false);
+            PrivateList.UpdateCell(row, Chat.SystemColumn);
         }
         second.Highlight = otherPlayer;
         second.Selectable = otherPlayer;
         second.Line = false;
         second.Group = (int)(row - 1);
-        RowData.Get(second)!.Id = player.Id;
+        RowData.Require(second).Id = player.Id;
     }
 
     public void FillPrivate(int firstRow, int count)
@@ -398,33 +410,33 @@ public class ChatControl : WindowControl
                 playerRow = rows[groupedPlayerCount + selfRows + otherCount++];
             }
             playerRow.Id = id;
-            playerRow._member = entry.Value;
+            playerRow.Member = entry.Value;
         }
         total += otherCount + groupCount;
 
-        Chat.Comparer? comparer = Ascending[SortColumn] ? Chat.s_ascendingComparers[SortColumn]
+        Func<Chat.GroupRow, Chat.GroupRow, int> comparer = Ascending[SortColumn] ? Chat.s_ascendingComparers[SortColumn]
             : Chat.s_descendingComparers[SortColumn];
-        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(selfRows, groupCount), (left, right) => comparer!(left, right));
-        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(groupCount + selfRows, otherCount), (left, right) => comparer!(left, right));
+        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(selfRows, groupCount), comparer);
+        CRuntimeSort.QuickSort<Chat.GroupRow>(rows.AsSpan(groupCount + selfRows, otherCount), comparer);
 
         for (int column = 0; column < Chat.ColumnCount; column++)
         {
             RenderDisplayList? cell = null;
-            if (!PrivateList!.GetCell(0, (uint)column, ref cell))
+            if (!PrivateList.GetCell(0, (uint)column, ref cell))
             {
                 continue;
             }
-            cell!.Nodes.Clear();
+            cell.Nodes.Clear();
             cell.Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
             bool sorted = column == (int)SortColumn;
-            cell.Nodes.Add(new RdlEntry(new StyleNode(sorted ? Chat.StyleColumnSorted : Chat.StyleColumn)));
+            cell.Nodes.Add(new RdlEntry(new StyleNode(sorted ? TextStyle.SmallHeaderActive : TextStyle.SmallHeader)));
             cell.Nodes.Add(new RdlEntry(new RdlReferenceNode(ColumnTitles[column])));
             if (sorted)
             {
                 cell.Nodes.Add(new RdlEntry(new ImageNode(Ascending[column] ? DownPip : UpPip)));
             }
         }
-        UIFastTable.Row header = PrivateList!.GetRow(0)!;
+        UIFastTable.Row header = PrivateList.RequireRow(0);
         header.Highlight = false;
         header.Selectable = false;
         PrivateList.ClearSelection();
@@ -445,14 +457,14 @@ public class ChatControl : WindowControl
             {
                 PrivateList.ClearCell(row, (uint)column);
             }
-            UIFastTable.Row tableRow = PrivateList.GetRow(row)!;
+            UIFastTable.Row tableRow = PrivateList.RequireRow(row);
             tableRow.Highlight = false;
             tableRow.Selectable = false;
             tableRow.Line = first;
             first = false;
         }
 
-        PrivateTitle!.Clear();
+        PrivateTitle.Clear();
         PrivateTitle.Append(new RdlReferenceNode(PrivateTitleText));
         string text = $" ({total})";
         PrivateTitle.Append(new TextNode(text, -1));
@@ -460,7 +472,7 @@ public class ChatControl : WindowControl
 
     public override void OnClose()
     {
-        GdiTextContext context = PrivateList!.GetContext();
+        GdiTextContext context = PrivateList.GetContext();
         context.DestroyImage(UpPip);
         context.DestroyImage(DownPip);
         context.DestroyImage(GroupIcon);
@@ -469,18 +481,18 @@ public class ChatControl : WindowControl
         base.OnClose();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        if (!base.Setup(parent, 0))
+        if (!base.Setup(parent, null))
         {
             return false;
         }
         Offset = new Vector(0.0f, 0.056f, 0.0f);
         SetModel("Interface\\NeuroNet\\Chat\\CHAT_background.cmp", null);
-        Chat.ReadText(BroadcastTitleText, Chat.StyleWindowTitle, 0x6002C, "DEBUG - Broadcast Channels");
-        Chat.ReadText(HistoryTitleText, Chat.StyleWindowTitle, 0x60032, "DEBUG - Chat History");
-        Chat.ReadText(PrivateTitleText, Chat.StyleWindowTitle, 0x60033, "DEBUG - Private Channels");
-        Chat.ReadText(NoneText, 0, 0x60054, "DEBUG - None");
+        Chat.ReadText(BroadcastTitleText, TextStyle.WindowTitle, IdsBroadcastTitle, "DEBUG - Broadcast Channels");
+        Chat.ReadText(HistoryTitleText, TextStyle.WindowTitle, IdsHistoryTitle, "DEBUG - Chat History");
+        Chat.ReadText(PrivateTitleText, TextStyle.WindowTitle, IdsPrivateTitle, "DEBUG - Private Channels");
+        Chat.ReadText(NoneText, TextStyle.None, IdsNone, "DEBUG - None");
         for (int columnIndex = 0; columnIndex < Chat.ColumnCount; columnIndex++)
         {
             if (RichText.ReadInfocard(Chat.s_columnTitles[columnIndex], ColumnTitles[columnIndex]))
@@ -499,20 +511,20 @@ public class ChatControl : WindowControl
             _history.SetOutlineColor(InterfaceColors.LightBlueAlpha);
             _history.SetOutline(false);
             _history.SetFollowEnd(true);
-            _history.GetToolTip()!.TextId = Chat.IdsTipHistory;
+            _history.Tip.TextId = Chat.IdsTipHistory;
             _history.SetHasTip(true);
         }
         CloseButton = CreateButtonControl("BtnCCClose", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-            "ui_select_item", null, new Vector(0.44f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
+            "ui_select_item", null, new Vector(0.44f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
 
         UIFastTable.Create create = new();
         create.Width = Chat.ListWidth;
         create.Height = Chat.BroadcastHeight;
         create.Rows = (uint)Chat.BroadcastRows;
         create.Columns = 1;
-        BroadcastList = (UIScrollTable?)WindowManager.CreateWindow("BroadcastList", "UIScrollTable", this,
+        _broadcastList = (UIScrollTable?)WindowManager.CreateWindow("BroadcastList", "UIScrollTable", this,
             create);
-        if (BroadcastList != null)
+        if (_broadcastList != null)
         {
             BroadcastList.SetPosition(new Vector(Chat.ListX, Chat.BroadcastY, 0.0f));
             BroadcastList.SetLineColor(InterfaceColors.LightBlueAlpha);
@@ -520,10 +532,10 @@ public class ChatControl : WindowControl
             BroadcastList.SetSingleLine(true);
             BroadcastList.SetBorder(false, false, false, true);
             BroadcastList.SetSelectionBar(false);
-            BroadcastList.SetTipMode(UIFastTable.TipRow);
+            BroadcastList.SetTipMode(TableToolTipMode.Row);
             BroadcastList.SetHasTip(true);
             BroadcastList.SetScrollDistance(BroadcastList.GetMargin() * 4.0f);
-            BroadcastList.SetCallback(Chat.BroadcastScrolled, this);
+            BroadcastList.SetCallback(FillBroadcast);
             for (int rowIndex = 0; rowIndex < Chat.BroadcastRows; rowIndex++)
             {
                 UIFastTable.Row? row = BroadcastList.GetRow((uint)rowIndex);
@@ -539,9 +551,9 @@ public class ChatControl : WindowControl
         create.Height = Chat.PrivateHeight;
         create.Rows = (uint)Chat.PrivateRows;
         create.Columns = (uint)Chat.ColumnCount;
-        PrivateList = (UIScrollTable?)WindowManager.CreateWindow("PrivateList", "UIScrollTable", this,
+        _privateList = (UIScrollTable?)WindowManager.CreateWindow("PrivateList", "UIScrollTable", this,
             create);
-        if (PrivateList != null)
+        if (_privateList != null)
         {
             PrivateList.SetPosition(new Vector(Chat.ListX, Chat.PrivateY, 0.0f));
             PrivateList.SetLineColor(InterfaceColors.LightBlueAlpha);
@@ -551,11 +563,11 @@ public class ChatControl : WindowControl
             PrivateList.SetBorder(false, false, false, true);
             PrivateList.SetSelectionBar(false);
             PrivateList.SetMargins(2, 0);
-            PrivateList.SetTipMode(UIFastTable.TipTable);
-            PrivateList.GetToolTip()!.TextId = Chat.IdsTipPrivateList;
+            PrivateList.SetTipMode(TableToolTipMode.Table);
+            PrivateList.Tip.TextId = Chat.IdsTipPrivateList;
             PrivateList.SetHasTip(true);
             PrivateList.SetScrollDistance(PrivateList.GetMargin() * 4.0f);
-            PrivateList.SetCallback(Chat.PrivateScrolled, this);
+            PrivateList.SetCallback(FillPrivate);
             for (int rowIndex = 0; rowIndex < Chat.PrivateRows; rowIndex++)
             {
                 UIFastTable.Row? row = PrivateList.GetRow((uint)rowIndex);
@@ -575,7 +587,7 @@ public class ChatControl : WindowControl
             PrivateList.SetState(state);
         }
 
-        GdiTextContext context = PrivateList!.GetContext();
+        GdiTextContext context = PrivateList.GetContext();
         UpPip = context.CreateImage("interface\\intro\\images\\uppip.bmp");
         DownPip = context.CreateImage("interface\\intro\\images\\DownPip.bmp");
         GroupIcon = context.CreateImage("interface\\intro\\images\\GroupColor.bmp");
@@ -583,13 +595,13 @@ public class ChatControl : WindowControl
         InactiveIcon = context.CreateImage("interface\\intro\\images\\InactiveColor.bmp");
         BroadcastTitle = CreateRichText("BroadcastTitle", Chat.ListWidth, Chat.TitleHeight,
             new Vector(Chat.ListX, Chat.TitleHeight + Chat.BroadcastY, 0.0f), false);
-        BroadcastTitle!.Append(new RdlReferenceNode(BroadcastTitleText));
+        BroadcastTitle.Append(new RdlReferenceNode(BroadcastTitleText));
         HistoryTitle = CreateRichText("HistoryTitle", Chat.ListWidth, Chat.TitleHeight,
             new Vector(Chat.HistoryX, Chat.TitleHeight + Chat.HistoryY, 0.0f), false);
-        HistoryTitle!.Append(new RdlReferenceNode(HistoryTitleText));
+        HistoryTitle.Append(new RdlReferenceNode(HistoryTitleText));
         PrivateTitle = CreateRichText("PrivateTitle", Chat.ListWidth, Chat.TitleHeight,
             new Vector(Chat.ListX, Chat.TitleHeight + Chat.PrivateY, 0.0f), false);
-        PrivateTitle!.Append(new RdlReferenceNode(PrivateTitleText));
+        PrivateTitle.Append(new RdlReferenceNode(PrivateTitleText));
         if (Chat.s_groupMembers != null)
         {
             _members = Chat.s_groupMembers;
@@ -599,10 +611,10 @@ public class ChatControl : WindowControl
         return true;
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        bool fromList = sender == BroadcastList ||
-            sender == PrivateList;
+        bool fromList = sender == _broadcastList ||
+            sender == _privateList;
         switch (command)
         {
             case WindowCommand.Show:
@@ -628,18 +640,18 @@ public class ChatControl : WindowControl
                 }
                 return true;
 
-            case ControlNotification.TableSelected:
-                if (fromList)
+            case WindowCommand.TableSelected:
+                if (fromList && sender is UIScrollTable table)
                 {
-                    Select((UIScrollTable?)sender);
+                    Select(table);
                     return true;
                 }
                 break;
 
-            case ControlNotification.TableClicked:
+            case WindowCommand.ItemClicked:
                 if (fromList)
                 {
-                    if (sender == PrivateList)
+                    if (sender == _privateList)
                     {
                         uint column = (uint)(value & 0xFFFF);
                         if ((value & 0xFFFF0000) == 0 && column < (uint)Chat.ColumnCount)
@@ -659,7 +671,7 @@ public class ChatControl : WindowControl
                 }
                 break;
 
-            case ControlNotification.TableDoubleClicked:
+            case WindowCommand.ItemDoubleClicked:
                 if (fromList)
                 {
                     return true;
@@ -669,7 +681,7 @@ public class ChatControl : WindowControl
         return base.HandleCommand(command, sender, value);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message == ControlNotification.Clicked && sender == CloseButton)
         {
@@ -711,7 +723,12 @@ public class ChatControl : WindowControl
                 }
             }
         }
-        PrivateList!.SetRange(playerCount * 2, 1);
-        BroadcastList!.SetRange(channelCount, 0);
+        PrivateList.SetRange(playerCount * 2, 1);
+        BroadcastList.SetRange(channelCount, 0);
     }
+
+    internal const StringId IdsBroadcastTitle = (StringId)0x6002C;
+    internal const StringId IdsHistoryTitle = (StringId)0x60032;
+    internal const StringId IdsPrivateTitle = (StringId)0x60033;
+    internal const StringId IdsNone = (StringId)0x60054;
 }

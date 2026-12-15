@@ -4,5 +4,5 @@ namespace Liberty.Physics.Collisions;
 
 internal class BallCache
 {
-	public ObjectCache CacheObject;
+	public required ObjectCache CacheObject;
 }

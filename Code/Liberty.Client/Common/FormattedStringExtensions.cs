@@ -1,6 +1,6 @@
 using System;
 using Liberty.Client.Screens;
-using static Liberty.Client.Common.FormattedStringIds;
+using static Liberty.Game.Common.FormattedStringIds;
 
 namespace Liberty.Client.Common;
 
@@ -19,7 +19,7 @@ public static class FormattedStringExtensions
         int position = start;
         characters[position] = '\0';
         buffer = "";
-        if (self.StringId == 0)
+        if (self.StringId == StringId.None)
         {
             return 0;
         }
@@ -75,23 +75,23 @@ public static class FormattedStringExtensions
                 formatIndex += 2;
             }
 
-            FormattedText.Argument? formatValue = self.FindArgument(index, valueType);
+            FormattedText.Argument? formatValue = self.FindArgument(index, (FormattedArgumentType)valueType);
             if (formatValue == null)
             {
                 continue;
             }
 
-            uint value = formatValue.Value is uint bits ? bits : 0;
-            switch (valueType)
+            uint value = formatValue.Number;
+            switch ((FormattedArgumentType)valueType)
             {
-                case 's':
-                    if (value != IdsNone)
+                case FormattedArgumentType.String:
+                    if (formatValue.StringId != IdsNone)
                     {
-                        ResourceStrings.Append(characters, ref position, end, value);
+                        ResourceStrings.Append(characters, ref position, end, formatValue.StringId);
                     }
                     break;
 
-                case 'd':
+                case FormattedArgumentType.Int:
                     {
                         string number = "";
                         NeuroNetInventory.FormatNumber(ref number, (int)value, IdsNumberPrefix);
@@ -105,28 +105,28 @@ public static class FormattedStringExtensions
                     }
                     break;
 
-                case 'S':
-                    if (Universe.GetSystem(value) is Universe.StarSystem system)
+                case FormattedArgumentType.System:
+                    if (Universe.GetSystem(new SystemId(value)) is Universe.StarSystem system)
                     {
                         ResourceStrings.Append(characters, ref position, end, system.GetName());
                     }
                     break;
 
-                case 'B':
-                    if (Universe.GetBase(value) is Universe.Base @base)
+                case FormattedArgumentType.Base:
+                    if (Universe.GetBase(new BaseId(value)) is Universe.Base @base)
                     {
                         ResourceStrings.Append(characters, ref position, end, @base.GetName());
                     }
                     break;
 
-                case 'R':
+                case FormattedArgumentType.ReputationInstance:
                     AppendReputationName((int)value, characters, ref position, end);
                     break;
 
-                case 'F':
+                case FormattedArgumentType.ReputationGroup:
                     {
-                        uint id = Reputation.GetName(value);
-                        if (id == unchecked((uint)-1))
+                        StringId id = Reputation.GetName(new ReputationGroupId(value));
+                        if (id == StringId.Invalid)
                         {
                             break;
                         }
@@ -137,45 +137,45 @@ public static class FormattedStringExtensions
                         }
                         else if (id - IdsFactionFirst < FactionCount)
                         {
-                            ResourceStrings.Append(characters, ref position, end, FactionCount * (uint)variant + (id - IdsFactionFirst) + IdsFactionVariants);
+                            ResourceStrings.Append(characters, ref position, end, IdsFactionVariants + FactionCount * (uint)variant + (id - IdsFactionFirst));
                         }
                     }
                     break;
 
-                case 'G':
-                    if (GoodList.FindById(value) is GoodInfo good)
+                case FormattedArgumentType.Good:
+                    if (GoodList.FindById(new GoodId(value)) is GoodInfo good)
                     {
-                        ResourceStrings.Append(characters, ref position, end, (uint)good.IdsName);
+                        ResourceStrings.Append(characters, ref position, end, good.IdsName);
                     }
                     break;
 
-                case 'N':
-                    if (formatValue.Value != null)
+                case FormattedArgumentType.NavigationMarker:
+                    if (formatValue.Marker != null)
                     {
-                        ResourceStrings.Append(characters, ref position, end, ((FormattedText.NavigationMarker)formatValue.Value).IdsName);
+                        ResourceStrings.Append(characters, ref position, end, formatValue.Marker.IdsName);
                     }
                     break;
 
-                case 'Z':
+                case FormattedArgumentType.Zone:
                     {
                         Universe.Zone? zone = Universe.GetZone(value);
                         if (zone != null)
                         {
-                            uint name = zone.GetName();
+                            StringId name = zone.GetName();
                             if (variant < 0)
                             {
                                 ResourceStrings.Append(characters, ref position, end, name);
                             }
                             else if (name - IdsZoneFirst < ZoneCount)
                             {
-                                ResourceStrings.Append(characters, ref position, end, (uint)(200 * variant) + (name - IdsZoneFirst) + IdsZoneVariants);
+                                ResourceStrings.Append(characters, ref position, end, IdsZoneVariants + (uint)(200 * variant) + (name - IdsZoneFirst));
                             }
                         }
                         else if (value < MapGridCells)
                         {
-                            uint gridLetter = ((value >> 3) & 7) + IdsGridLetters;
-                            uint gridDigit = (value & 7) + IdsGridDigits;
-                            ResourceStrings.Append(characters, ref position, end, variant < 0 ? IdsSector : (uint)(200 * variant) + IdsSectorVariants);
+                            StringId gridLetter = IdsGridLetters + ((value >> 3) & 7);
+                            StringId gridDigit = IdsDigits + (value & 7);
+                            ResourceStrings.Append(characters, ref position, end, variant < 0 ? IdsSector : IdsSectorVariants + (uint)(200 * variant));
                             ResourceStrings.Append(characters, ref position, end, IdsSpace);
                             ResourceStrings.Append(characters, ref position, end, gridDigit);
                             ResourceStrings.Append(characters, ref position, end, gridLetter);
@@ -183,10 +183,9 @@ public static class FormattedStringExtensions
                     }
                     break;
 
-                case '!':
-                    if (formatValue.Value != null)
+                case FormattedArgumentType.Text:
+                    if (formatValue.Text is FormattedText nested)
                     {
-                        FormattedText nested = (FormattedText)formatValue.Value;
                         string text = "";
                         int written = nested.Format(ref text, end - position);
                         global::System.MemoryExtensions.AsSpan(characters, position, written + 1).Clear();
@@ -195,7 +194,7 @@ public static class FormattedStringExtensions
                     }
                     break;
 
-                case 'I':
+                case FormattedArgumentType.Installation:
                     if (value < DescriptionCount)
                     {
                         int variantIndex = variant > 0 ? variant : 0;
@@ -203,7 +202,7 @@ public static class FormattedStringExtensions
                     }
                     break;
 
-                case 'L':
+                case FormattedArgumentType.Loot:
                     if (value < DescriptionCount)
                     {
                         int variantIndex = variant > 0 ? variant : 0;
@@ -215,7 +214,7 @@ public static class FormattedStringExtensions
 
         if (tooLong)
         {
-            GameLog.Warning($"FormattedStringExtensions.Format: string {self.StringId} ({new string(characters, 0, position)}) was too long, please shorten");
+            GameLog.Warning($"FormattedStringExtensions.Format: string {self.StringId:d} ({new string(characters, 0, position)}) was too long, please shorten");
         }
 
         if (position >= end)

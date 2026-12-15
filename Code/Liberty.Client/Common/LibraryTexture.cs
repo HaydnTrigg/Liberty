@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Client.Common;
 
 public class LibraryTexture
@@ -5,7 +6,6 @@ public class LibraryTexture
     public LibraryTexture()
     {
         Texture = 0;
-        HasAlpha = -1;
     }
 
     protected virtual void Destruct()
@@ -19,7 +19,7 @@ public class LibraryTexture
     {
         if (Texture != 0)
         {
-            RenderHost.Textures!.ReleaseTexture(Texture);
+            RenderHost.Textures.ReleaseTexture(Texture);
             Texture = 0;
         }
     }
@@ -31,12 +31,12 @@ public class LibraryTexture
 
     public uint Texture;
 
-    public int HasAlpha;
+    public bool? HasAlpha;
 
-    internal static global::Liberty.Graphics.GraphicsResult GetTextureId(string? name, ref uint id)
+    internal static global::Liberty.Graphics.GraphicsResult GetTextureId(string name, ref uint id)
     {
         uint nameCrc = global::Liberty.Engine.Components.DacomCrc.Compute(name);
-        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures!.GetTextureIdByCrc(nameCrc, true, out uint found);
+        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures.GetTextureIdByCrc(nameCrc, true, out uint found);
         if (result == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             id = found;
@@ -44,18 +44,18 @@ public class LibraryTexture
         return result;
     }
 
-    public static bool QueryAlpha(LibraryTexture? texture)
+    public static bool QueryAlpha(LibraryTexture texture)
     {
-        if (texture!.HasAlpha < 0)
+        if (texture.HasAlpha == null)
         {
             PixelFormatId format = new PixelFormatId();
-            RenderHost.Textures!.GetTextureFormat(texture.Texture, out format.Format);
-            texture.HasAlpha = format.IsCompressed() || format.HasAlpha() ? 1 : 0;
+            RenderHost.Textures.GetTextureFormat(texture.Texture, out format.Format);
+            texture.HasAlpha = format.IsCompressed() || format.HasAlpha();
         }
-        return texture.HasAlpha != 0;
+        return texture.HasAlpha.Value;
     }
 
-    public void Load(string? name)
+    public void Load(string name)
     {
         Release();
 
@@ -73,7 +73,7 @@ public class LibraryTexture
         }
 
         global::Liberty.Graphics.Textures.TextureFrame image;
-        RenderHost.Textures!.GetFrame(Texture, frame, out image);
+        RenderHost.Textures.GetFrame(Texture, frame, out image);
         return image.Texture;
     }
 
@@ -83,7 +83,7 @@ public class LibraryTexture
         Texture = id;
         if (Texture != 0)
         {
-            RenderHost.Textures!.AddReference(Texture, false, out _);
+            RenderHost.Textures.AddReference(Texture, false, out _);
         }
     }
 }

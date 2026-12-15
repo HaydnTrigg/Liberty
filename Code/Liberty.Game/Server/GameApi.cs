@@ -7,12 +7,12 @@ public static class GameApi
 {
     public abstract class CargoEnumerator
     {
-        public abstract void Cargo(uint good, ushort id);
+        public abstract void Cargo(GoodId good, ushort id);
     }
 
-    public static global::Liberty.Game.Content.ContentModule? DllLoadLibrary(string? file)
+    public static global::Liberty.Game.Content.ContentModule? DllLoadLibrary(string file)
     {
-        string path = file!.StartsWith('\\') || (file.Length > 1 && file[1] == ':') ? file :
+        string path = file.StartsWith('\\') || (file.Length > 1 && file[1] == ':') ? file :
             global::System.IO.Path.GetFullPath(PlayerFiles.MakePath(ServerModule.Current._dllPath, file, null));
 
         if (Controllers.IsModule(path, "Content"))
@@ -23,34 +23,34 @@ public static class GameApi
         return null;
     }
 
-    public static void TranslateGoodToMessageIdPrefix(uint good, ref string prefix)
+    public static void TranslateGoodToMessageIdPrefix(GoodId good, ref string prefix)
     {
         GoodInfo? goodInfo = GoodList.FindById(good);
         if (goodInfo == null)
         {
             return;
         }
-        prefix = ((ICommReferrable)goodInfo).GetMessageIdPrefix()!;
+        prefix = ((ICommReferrable)goodInfo).GetMessageIdPrefix();
     }
 
-    public static void TranslateShipToMessageIdPrefix(uint archetypeId, ref string prefix)
+    public static void TranslateShipToMessageIdPrefix(ArchetypeId archetypeId, ref string prefix)
     {
         Archetype.Ship? ship = Archetype.GetShip(archetypeId);
         if (ship == null)
         {
             return;
         }
-        prefix = ((ICommReferrable)ship).GetMessageIdPrefix()!;
+        prefix = ((ICommReferrable)ship).GetMessageIdPrefix();
     }
 
-    public static void TranslateSystemToMessageIdPrefix(uint system, ref string prefix)
+    public static void TranslateSystemToMessageIdPrefix(SystemId system, ref string prefix)
     {
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
         if (universeSystem == null)
         {
             return;
         }
-        prefix = universeSystem.GetMessageIdPrefix()!;
+        prefix = universeSystem.GetMessageIdPrefix();
     }
 
     public static bool SinglePlayer()
@@ -58,9 +58,9 @@ public static class GameApi
         return GameMode.IsSinglePlayer();
     }
 
-    public static void GetShipNameId(uint archetypeId, ref uint name)
+    public static void GetShipNameId(ArchetypeId archetypeId, ref StringId name)
     {
-        if ((archetypeId & 0x3FFFFFFF) == 0)
+        if (!archetypeId.IsValid)
         {
             return;
         }
@@ -73,7 +73,7 @@ public static class GameApi
         name = ship.IdsName;
     }
 
-    public static void FindHardpoint(string? name, uint archetypeId, ref Vector position, ref Matrix3 orientation)
+    public static void FindHardpoint(string? name, ArchetypeId archetypeId, ref Vector position, ref Matrix3 orientation)
     {
         Archetype.Ship? ship = Archetype.GetShip(archetypeId);
         if (ship == null)
@@ -91,7 +91,7 @@ public static class GameApi
         EngineHost.Engine.ReleaseArchetype(archetype);
     }
 
-    public static void GetShipId(ref uint archetypeId, string? nickname)
+    public static void GetShipId(ref ArchetypeId archetypeId, string? nickname)
     {
         if (nickname == null || nickname.Length == 0)
         {
@@ -100,9 +100,9 @@ public static class GameApi
         archetypeId = Archetype.GetShipId(new IdString(nickname));
     }
 
-    public static void GetType(uint archetypeId, ref ObjectType type)
+    public static void GetType(ArchetypeId archetypeId, ref ObjectType type)
     {
-        if ((archetypeId & 0x3FFFFFFF) == 0)
+        if (!archetypeId.IsValid)
         {
             return;
         }
@@ -114,9 +114,9 @@ public static class GameApi
         type = ship.Type;
     }
 
-    public static void GetMaxHitPoints(uint archetypeId, ref int hitPts)
+    public static void GetMaxHitPoints(ArchetypeId archetypeId, ref int hitPts)
     {
-        if ((archetypeId & 0x3FFFFFFF) == 0)
+        if (!archetypeId.IsValid)
         {
             return;
         }
@@ -128,9 +128,9 @@ public static class GameApi
         hitPts = FloatToInt(solar.HitPoints);
     }
 
-    public static void GetGoodProperties(uint good, ref float volume)
+    public static void GetGoodProperties(GoodId good, ref float volume)
     {
-        if ((good & 0x3FFFFFFF) == 0)
+        if (!good.IsValid)
         {
             return;
         }
@@ -143,20 +143,20 @@ public static class GameApi
         volume = equipment.Volume;
     }
 
-    public static void IsCommodity(uint good, ref bool commodity)
+    public static void IsCommodity(GoodId good, ref bool commodity)
     {
         GoodInfo? goodInfo = GoodList.FindById(good);
         if (goodInfo == null)
         {
             return;
         }
-        commodity = goodInfo.Type == 0;
+        commodity = goodInfo.Type == GoodType.Commodity;
     }
 
-    public static void GetCargoHoldSize(uint archetypeId, ref uint volume)
+    public static void GetCargoHoldSize(ArchetypeId archetypeId, ref uint volume)
     {
         volume = 0;
-        if ((archetypeId & 0x3FFFFFFF) == 0)
+        if (!archetypeId.IsValid)
         {
             return;
         }
@@ -197,7 +197,7 @@ public static class GameApi
         equipment.CopyFrom(map.Equipment);
     }
 
-    public static void GetEquipmentId(ref uint archetypeId, string? nickname)
+    public static void GetEquipmentId(ref ArchetypeId archetypeId, string? nickname)
     {
         if (nickname == null || nickname.Length == 0)
         {
@@ -206,7 +206,7 @@ public static class GameApi
         archetypeId = Archetype.GetEquipmentId(new IdString(nickname));
     }
 
-    public static bool GetGoodId(ref uint good, string? nickname)
+    public static bool GetGoodId(ref GoodId good, string? nickname)
     {
         if (nickname == null || nickname.Length == 0)
         {
@@ -218,12 +218,12 @@ public static class GameApi
             return false;
         }
         good = goodInfo.GoodId;
-        return (good & 0x3FFFFFFF) != 0;
+        return good.IsValid;
     }
 
-    public static void TranslateArchetypeToGood(uint archetypeId, ref uint good)
+    public static void TranslateArchetypeToGood(ArchetypeId archetypeId, ref GoodId good)
     {
-        if (archetypeId == 0)
+        if (archetypeId == ArchetypeId.None)
         {
             return;
         }
@@ -245,14 +245,14 @@ public static class GameApi
         {
             return false;
         }
-        CostumeDescription? found = CostumeDescriptions.Get().FindCostume(nickname);
+        CostumeDescription? found = CostumeDescriptions.Required.FindCostume(nickname);
         costumeId = found != null ? (int)found.Id : 0;
         return costumeId != 0;
     }
 
-    public static global::Liberty.Files.FileSystems.FileSystem? GetDataPath()
+    public static global::Liberty.Files.FileSystems.FileSystem GetDataPath()
     {
-        return global::Liberty.Files.FileSystems.DataFolder.Files;
+        return global::Liberty.Files.FileSystems.DataFolder.RequiredFiles;
     }
 
     public static void GetGameTime(ref double seconds)
@@ -260,10 +260,10 @@ public static class GameApi
         seconds = GameServer.GetGameTime();
     }
 
-    public static bool NextSystemId(ref uint system)
+    public static bool NextSystemId(ref SystemId system)
     {
         Universe.StarSystem? universeSystem = Universe.GetFirstSystem();
-        if (system != 0)
+        if (system != SystemId.None)
         {
             while (universeSystem != null)
             {
@@ -284,10 +284,10 @@ public static class GameApi
         return true;
     }
 
-    public static bool NextBaseId(ref uint @base)
+    public static bool NextBaseId(ref BaseId @base)
     {
         Universe.Base? universeBase = Universe.GetFirstBase();
-        if (@base != 0)
+        if (@base != BaseId.None)
         {
             while (universeBase != null)
             {
@@ -308,14 +308,14 @@ public static class GameApi
         return true;
     }
 
-    public static bool GetSystemId(ref uint system, string? nickname)
+    public static bool GetSystemId(ref SystemId system, string? nickname)
     {
         if (nickname == null || nickname.Length == 0)
         {
             return false;
         }
-        uint id = Universe.GetSystemId(nickname);
-        if ((id & 0x3FFFFFFF) == 0)
+        SystemId id = Universe.GetSystemId(nickname);
+        if (!id.IsValid)
         {
             return false;
         }
@@ -323,16 +323,16 @@ public static class GameApi
         return true;
     }
 
-    public static bool GetBaseId(ref uint @base, string? nickname)
+    public static bool GetBaseId(ref BaseId @base, string? nickname)
     {
-        @base = 0;
+        @base = BaseId.None;
         if (nickname == null || nickname.Length == 0)
         {
             return false;
         }
 
-        uint id = Universe.GetBaseId(nickname);
-        if ((id & 0x3FFFFFFF) == 0)
+        BaseId id = Universe.GetBaseId(nickname);
+        if (!id.IsValid)
         {
             return false;
         }
@@ -340,7 +340,7 @@ public static class GameApi
         return true;
     }
 
-    public static void BuildSystemReader(IniFileReader ini, uint system)
+    public static void BuildSystemReader(IniFileReader ini, SystemId system)
     {
         ini.Close();
 
@@ -359,14 +359,14 @@ public static class GameApi
         }
     }
 
-    public static void GetBaseNickname(ref string nickname, uint size, uint @base)
+    public static void GetBaseNickname(ref string nickname, uint size, BaseId @base)
     {
         Universe.Base? universeBase = Universe.GetBase(@base);
         if (universeBase == null)
         {
             return;
         }
-        string? text = universeBase.GetNickname();
+        string text = universeBase.GetNickname() ?? throw new global::System.InvalidOperationException("The base has no nickname.");
         uint needed = (uint)text.Length + 1;
         if (size < needed)
         {
@@ -375,7 +375,7 @@ public static class GameApi
         nickname = text;
     }
 
-    public static void GetBases(uint system, global::System.Span<uint> bases, uint maxBases, ref uint count)
+    public static void GetBases(SystemId system, global::System.Span<BaseId> bases, uint maxBases, ref uint count)
     {
         uint found = 0;
         for (Universe.Base? @base = Universe.GetFirstBase(); @base != null; @base = Universe.GetNextBase())
@@ -388,9 +388,9 @@ public static class GameApi
         count = found;
     }
 
-    public static bool GetSystem(ref uint system, uint @base)
+    public static bool GetSystem(ref SystemId system, BaseId @base)
     {
-        system = 0;
+        system = SystemId.None;
         Universe.Base? universeBase = Universe.GetBase(@base);
         if (universeBase == null)
         {
@@ -400,7 +400,7 @@ public static class GameApi
         return true;
     }
 
-    public static void SetTimer(uint controller, Controllers.TimerExpired expired, float seconds)
+    public static void SetTimer(uint controller, TimerExpiredMessage expired, float seconds)
     {
         if (seconds < 0.0f)
         {
@@ -419,22 +419,22 @@ public static class GameApi
         return NicknameId.Create(nickname);
     }
 
-    public static void Save(uint client, uint slot)
+    public static void Save(ClientId client, StringId description)
     {
         if (GameMode.IsSinglePlayer() && ServerModule.Current.Players.IsLoggedIn(client))
         {
-            if (slot == 1)
+            if (description == FormattedStringIds.IdsSpace)
             {
                 ServerModule.Current.Players[client].Save();
             }
             else
             {
-                ServerModule.Current.Players[client].Save(slot);
+                ServerModule.Current.Players[client].Save(description);
             }
         }
     }
 
-    public static void GetNavMapScale(uint system, ref float scale)
+    public static void GetNavMapScale(SystemId system, ref float scale)
     {
         scale = 0.0f;
         Universe.StarSystem? universeSystem = Universe.GetSystem(system);
@@ -469,7 +469,7 @@ public static class GameApi
 
         for (uint firedIndex = 0; firedIndex < count; firedIndex++)
         {
-            Controllers.SendMessage(fired[firedIndex].Value.Controller, (int)ControllerMessage.TimerExpired, fired[firedIndex].Value.Expired);
+            Controllers.SendMessage(fired[firedIndex].Value.Controller, fired[firedIndex].Value.Expired);
             timers.Remove(fired[firedIndex]);
         }
     }

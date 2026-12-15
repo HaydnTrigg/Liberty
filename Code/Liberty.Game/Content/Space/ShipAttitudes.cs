@@ -7,7 +7,7 @@ namespace Liberty.Game.Content.Space;
 
 public static class ShipAttitudes
 {
-    public static void SetShipAttitude(SystemInfo? system, uint firstShip, uint secondShip, bool group, bool mutual, float attitude)
+    public static void SetShipAttitude(SystemInfo system, ObjectId firstShip, ObjectId secondShip, bool group, bool mutual, float attitude)
     {
         if (!group)
         {
@@ -28,29 +28,29 @@ public static class ShipAttitudes
             return;
         }
 
-        List<NpcDirectives?> firstGroup = CollectGroup(system.FindShip(firstShip));
+        List<NpcDirectives> firstGroup = CollectGroup(system.RequireShip(firstShip));
 
         ObjectType type = ObjectType.None;
 
         SpaceObjects.GetType(secondShip, ref type);
-        if ((type & ObjectType.Ships) != 0)
+        if (type.IsShip)
         {
-            List<NpcDirectives?> secondGroup = CollectGroup(system.FindShip(secondShip));
-            foreach (NpcDirectives? firstNpc in firstGroup)
+            List<NpcDirectives> secondGroup = CollectGroup(system.RequireShip(secondShip));
+            foreach (NpcDirectives firstNpc in firstGroup)
             {
-                foreach (NpcDirectives? secondNpc in secondGroup)
+                foreach (NpcDirectives secondNpc in secondGroup)
                 {
                     if (firstNpc.IsNpcShip())
                     {
-                        Reputations.SetAttitude(firstNpc.Reputation.GetReputation(), GetNpcReputation(secondNpc), attitude);
+                        Reputations.SetAttitude(firstNpc.RequiredReputation.GetReputation(), GetNpcReputation(secondNpc), attitude);
                         if (mutual && secondNpc.IsNpcShip())
                         {
-                            Reputations.SetAttitude(secondNpc.Reputation.GetReputation(), firstNpc.Reputation.GetReputation(), attitude);
+                            Reputations.SetAttitude(secondNpc.RequiredReputation.GetReputation(), firstNpc.RequiredReputation.GetReputation(), attitude);
                         }
                     }
                     else if (mutual && secondNpc.IsNpcShip())
                     {
-                        Reputations.SetAttitude(secondNpc.Reputation.GetReputation(), GetNpcReputation(firstNpc), attitude);
+                        Reputations.SetAttitude(secondNpc.RequiredReputation.GetReputation(), GetNpcReputation(firstNpc), attitude);
                     }
                 }
             }
@@ -63,11 +63,11 @@ public static class ShipAttitudes
         {
             return;
         }
-        foreach (NpcDirectives? firstNpc in firstGroup)
+        foreach (NpcDirectives firstNpc in firstGroup)
         {
             if (firstNpc.IsNpcShip())
             {
-                Reputations.SetAttitude(firstNpc.Reputation.GetReputation(), secondShipReputation, attitude);
+                Reputations.SetAttitude(firstNpc.RequiredReputation.GetReputation(), secondShipReputation, attitude);
             }
             if (mutual)
             {
@@ -76,9 +76,9 @@ public static class ShipAttitudes
         }
     }
 
-    public static bool IsInGroup(NpcDirectives? npc, uint ship)
+    public static bool IsInGroup(NpcDirectives npc, ObjectId ship)
     {
-        NpcDirectives? other = npc.GetSystem().FindShip(ship);
+        NpcDirectives? other = npc.RequiredSystem.FindShip(ship);
 
         if (other == null)
         {
@@ -91,7 +91,7 @@ public static class ShipAttitudes
         return npc.Id == other.Id;
     }
 
-    public static float SetRandomAttitude(uint firstShip, uint secondShip, float min, float max)
+    public static float SetRandomAttitude(ObjectId firstShip, ObjectId secondShip, float min, float max)
     {
         int firstReputation = 0;
         int secondReputation = 0;
@@ -111,7 +111,7 @@ public static class ShipAttitudes
         return attitude;
     }
 
-    public static bool GetShipAttitude(uint firstShip, uint secondShip, ref float attitude)
+    public static bool GetShipAttitude(ObjectId firstShip, ObjectId secondShip, ref float attitude)
     {
         int firstReputation = 0;
         int secondReputation = 0;
@@ -121,23 +121,23 @@ public static class ShipAttitudes
         return Reputations.GetAttitude(firstReputation, secondReputation, ref attitude);
     }
 
-    public static bool IsSolar(uint objectId)
+    public static bool IsSolar(ObjectId objectId)
     {
         ObjectType type = ObjectType.None;
 
-        return SpaceObjects.GetType(objectId, ref type) && (type & ObjectType.Solars) != 0;
+        return SpaceObjects.GetType(objectId, ref type) && type.IsSolar;
     }
 
-    internal static List<NpcDirectives?> CollectGroup(NpcDirectives? npc)
+    internal static List<NpcDirectives> CollectGroup(NpcDirectives npc)
     {
         return npc.GetLeaderId() == -1 ? [npc] : NpcGroups.CollectFollowers(npc.GetLeaderId());
     }
 
-    internal static int GetNpcReputation(NpcDirectives? npc)
+    internal static int GetNpcReputation(NpcDirectives npc)
     {
         if (npc.IsNpcShip())
         {
-            return npc.Reputation.GetReputation();
+            return npc.RequiredReputation.GetReputation();
         }
 
         int reputation = 0;

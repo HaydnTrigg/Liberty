@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Game.Content;
 
 public sealed class CountedReference<T> : global::System.IDisposable where T : class, IReferenceCounted
@@ -28,8 +29,8 @@ public sealed class CountedReference<T> : global::System.IDisposable where T : c
         if (Object != other.Object)
         {
             Release();
-            Object = other.Object;
-            Object!.AddReference();
+            Object = other.Required;
+            Object.AddReference();
         }
     }
 
@@ -49,6 +50,8 @@ public sealed class CountedReference<T> : global::System.IDisposable where T : c
             Object?.AddReference();
         }
     }
+
+    public T Required => Object ?? throw new InvalidOperationException($"The {typeof(T).Name} reference is empty.");
 
     public T? Object;
 }

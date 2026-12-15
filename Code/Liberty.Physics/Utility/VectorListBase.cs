@@ -26,7 +26,7 @@ internal abstract class VectorListBase<T>
 	{
 		Capacity = (ushort)capacity;
 		ElementCount = 0;
-		Elements = capacity != 0 ? new T[capacity] : null;
+		Elements = capacity != 0 ? new T[capacity] : [];
 		ElementsPreallocated = preallocated;
 	}
 

@@ -8,7 +8,7 @@ public class PlayMusicAction : TriggerAction
 
     public bool Cancel;
 
-    public PlayMusicAction(MissionBase? mission) : base(mission)
+    public PlayMusicAction(MissionBase mission) : base(mission)
     {
         Cancel = false;
     }

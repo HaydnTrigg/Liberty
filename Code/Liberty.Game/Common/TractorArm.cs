@@ -1,14 +1,17 @@
+using System;
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class TractorArm
 {
     public enum ArmMode
     {
-        Off = 0,
+        Off,
 
-        Reaching = 1,
+        Reaching,
 
-        Holding = 2,
+        Holding,
     }
 
     public TractorFailureCode GetErrorCode()
@@ -18,7 +21,7 @@ public class TractorArm
 
     public bool IsOn()
     {
-        return (int)Mode != 0;
+        return Mode != ArmMode.Off;
     }
 
     public Loot? GetTarget()
@@ -26,9 +29,11 @@ public class TractorArm
         return Target.Get();
     }
 
+    private Loot RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The tractor arm has no loot.");
+
     protected const float AcquireDelay = 1.0f;
 
-    public TractorEquip? Tractor;
+    public TractorEquip Tractor;
     public TractorArm.ArmMode Mode;
     public Watcher<Loot> Target = new();
 
@@ -37,7 +42,7 @@ public class TractorArm
     public float HoldTimeLeft;
     public TractorFailureCode ErrorCode;
 
-    public TractorArm(TractorEquip? owner)
+    public TractorArm(TractorEquip owner)
     {
         Tractor = owner;
         Mode = ArmMode.Off;
@@ -60,11 +65,11 @@ public class TractorArm
         {
             return;
         }
-        TractorFailureCode code = Tractor!.VerifyTarget(GetTarget());
+        TractorFailureCode code = Tractor.VerifyTarget(GetTarget());
         if (code != TractorFailureCode.Ok)
         {
             ErrorCode = code;
-            Tractor.Notify(INotify.Event.TractorArmFailed, this);
+            Tractor.Notify(new TractorArmFailedNotification(this));
             TurnOff();
             return;
         }
@@ -74,9 +79,9 @@ public class TractorArm
             case ArmMode.Reaching:
             {
                 Vector source = Tractor.GetSourcePosition();
-                Vector targetPosition = GetTarget()!.GetPosition();
+                Vector targetPosition = RequiredTarget.GetPosition();
                 Vector stepVector = targetPosition - (source + Reach);
-                float step = delta * Tractor.TractorArchetype()!.ReachSpeed;
+                float step = delta * Tractor.TractorArchetype().ReachSpeed;
                 float distanceSquared = stepVector.MagnitudeSquared();
                 if (distanceSquared > step * step)
                 {
@@ -86,7 +91,7 @@ public class TractorArm
                 else
                 {
                     Reach = targetPosition - source;
-                    Tractor.Notify(INotify.Event.TractorArmHolding, this);
+                    Tractor.Notify(new TractorArmHoldingNotification(this));
                     Mode = ArmMode.Holding;
                     HoldTimeLeft = AcquireDelay;
                 }
@@ -96,7 +101,7 @@ public class TractorArm
                 HoldTimeLeft -= delta;
                 if (HoldTimeLeft < 0.0f)
                 {
-                    Tractor.Notify(INotify.Event.TractoredLootArrived, this);
+                    Tractor.Notify(new TractoredLootArrivedNotification(this));
                 }
                 break;
             default:
@@ -127,15 +132,15 @@ public class TractorArm
         switch (Mode)
         {
             case ArmMode.Reaching:
-                return Tractor!.GetSourcePosition() + Reach;
+                return Tractor.GetSourcePosition() + Reach;
             case ArmMode.Holding:
-                if (GetTarget() != null)
+                if (GetTarget() is { } loot)
                 {
-                    return GetTarget()!.GetPosition();
+                    return loot.GetPosition();
                 }
-                return Tractor!.GetSourcePosition();
+                return Tractor.GetSourcePosition();
             default:
-                return Tractor!.GetSourcePosition();
+                return Tractor.GetSourcePosition();
         }
     }
 }

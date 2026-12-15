@@ -11,11 +11,11 @@ public class Mission01b : MissionBase
 
     public Mission01b(uint id, Controllers.CreateParameters? parameters) : base(id, parameters)
     {
-        StateNumber = 4;
-        NewStateNumber = 4;
+        State = MissionState.Mission01b;
+        NewState = MissionState.Mission01b;
         Started = false;
-        StoryState = 4;
-        SaveTextId = 32100;
+        StoryState = StoryState.Mission01bAccepted;
+        SaveTextId = (StringId)32100;
 
         IniFileReader ini = new();
         ContentData.OpenIni("Missions\\M01b\\m01b.ini", ini);
@@ -23,20 +23,19 @@ public class Mission01b : MissionBase
         ini.Close();
     }
 
-    public override void OnMessage(int message, object? data)
+    public override void OnMessage(ControllerMessage message)
     {
         switch (message)
         {
-        case (int)ControllerMessage.BaseEnter:
+        case BaseEnterMessage arguments:
         {
-            base.OnMessage(message, data);
+            base.OnMessage(message);
 
-            ControllerArguments arguments = (ControllerArguments)data!;
-            if (OwnerPlayer!.Client == arguments.Client && !Started)
+            if (RequiredOwnerPlayer.Client == arguments.Client && !Started)
             {
                 IdString npc = new();
-                OwnerPlayer.StartMission(Id, 0, in npc, false, 0);
-                Story!.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
+                RequiredOwnerPlayer.StartMission(Id, BaseId.None, in npc, false, StringId.None);
+                RequiredStory.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
                 ContentModule.Current._attackClamp = true;
                 Started = true;
 
@@ -48,28 +47,26 @@ public class Mission01b : MissionBase
             break;
         }
 
-        case (int)ControllerMessage.WriteSave:
+        case WriteSaveMessage save:
         {
-            ContentSaveData save = (ContentSaveData)data!;
-            if (save.Client == OwnerPlayer!.Client && GameApi.SinglePlayer())
+            if (save.Client == RequiredOwnerPlayer.Client && GameApi.SinglePlayer())
             {
-                base.OnMessage(message, data);
-                save.File!.WriteLine();
-                save.File!.WriteLine("[Mission01bSave]");
-                save.File!.WriteLine(Invariant($"MissionStateNum = {StateNumber}"));
-                save.File!.WriteLine();
+                base.OnMessage(message);
+                save.File.WriteLine();
+                save.File.WriteLine("[Mission01bSave]");
+                save.File.WriteLine(Invariant($"MissionStateNum = {(int)State}"));
+                save.File.WriteLine();
             }
             break;
         }
 
-        case (int)ControllerMessage.CharacterLoaded:
+        case CharacterLoadedMessage saved:
         {
-            ContentLoadData saved = (ContentLoadData)data!;
-            if (saved.Client == OwnerPlayer!.Client)
+            if (saved.Client == RequiredOwnerPlayer.Client)
             {
-                base.OnMessage(message, data);
+                base.OnMessage(message);
 
-                IniFileReader ini = saved.Ini!;
+                IniFileReader ini = saved.Ini;
                 IniFileReader.State state = new();
                 ini.GetState(state);
                 ini.Reset();
@@ -81,7 +78,7 @@ public class Mission01b : MissionBase
         }
 
         default:
-            base.OnMessage(message, data);
+            base.OnMessage(message);
             break;
         }
     }
@@ -91,8 +88,8 @@ public class Mission01b : MissionBase
         Started = true;
 
         IdString npc = new();
-        OwnerPlayer!.StartMission(Id, 0, in npc, false, 0);
-        Story!.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
+        RequiredOwnerPlayer.StartMission(Id, BaseId.None, in npc, false, StringId.None);
+        RequiredStory.MissionEvent(MissionOwnerEvent.State, StoryState, Id);
         ContentModule.Current._attackClamp = true;
 
         EndRtc("missions\\m01a\\rtc_success.ini");
@@ -107,7 +104,7 @@ public class Mission01b : MissionBase
             {
                 if (ini.IsValue("MissionStateNum"))
                 {
-                    NewStateNumber = ini.GetValueInt(0);
+                    NewState = (MissionState)ini.GetValueInt(0);
                 }
             }
         }

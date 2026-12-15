@@ -2,7 +2,7 @@ namespace Liberty.Game.Server;
 
 public class ActivateObjectPacket
 {
-    public uint Id;
+    public ObjectId Id;
     public bool Active;
-    public uint Index;
+    public uint DockPointOrShip;
 }

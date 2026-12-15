@@ -4,6 +4,6 @@ public class ServerSetShipArchetypePacket : ValuePacket
 {
     public ServerSetShipArchetypePacket()
     {
-        SetType(ServerPacketType.SetShipArchetype);
+        SetType(PacketType.SetShipArchetype);
     }
 }

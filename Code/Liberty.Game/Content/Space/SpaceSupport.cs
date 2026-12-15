@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Comms;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Players;
@@ -14,16 +15,16 @@ public class SpaceSupport : ContentObject
 {
     public const string Name = "SpaceSupport";
 
-    public void HandleDockRequest(DockRequestMessage? request)
+    public void HandleDockRequest(DockRequestMessage request)
     {
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(request.Target, ref type);
 
-        int index = (type & ObjectType.DockingRing) != 0 ? 0 : -1;
-        int result = DockRequests.RequestDock(request.System, request.Ship, request.Target, ref index, request.NoTimeout);
+        int index = type == ObjectType.DockingRing ? 0 : -1;
+        DockHostResponse result = DockRequests.RequestDock(request.System, request.Ship, request.Target, ref index, request.NoTimeout);
         SystemInfo? system = SystemInfo.Get(request.System);
 
-        if (result != (int)DockHostResponse.Dock)
+        if (result != DockHostResponse.Dock)
         {
             GcsDockEvent @event = new(system);
             if (index != -1)
@@ -34,7 +35,7 @@ public class SpaceSupport : ContentObject
             }
             else
             {
-                VectorSet<uint> classes = DockPoints.GetClassSet(system.FindShip(request.Ship));
+                VectorSet<uint> classes = DockPoints.GetClassSet(SystemInfo.Require(request.System).RequireShip(request.Ship));
                 @event.DockType = DockPoints.GetDockType(request.Target, classes);
             }
             @event.Sender = request.Target;
@@ -46,14 +47,14 @@ public class SpaceSupport : ContentObject
 
         switch (result)
         {
-            case (int)DockHostResponse.ProceedDock:
+            case DockHostResponse.ProceedDock:
             {
                 ObjectType targetType = ObjectType.None;
                 SpaceObjects.GetType(request.Target, ref targetType);
                 SpaceObjects.Dock(request.Ship, request.Target, index, DockHostResponse.ProceedDock);
-                if ((targetType & ObjectType.Gates) == 0)
+                if (!targetType.IsGate)
                 {
-                    bool players = (targetType & (ObjectType.DockingRing | ObjectType.Station)) != 0;
+                    bool players = targetType is ObjectType.DockingRing or ObjectType.Station;
                     WingDocking.DockFollowers(request.System, request.Ship, false, players);
                 }
                 else
@@ -63,7 +64,7 @@ public class SpaceSupport : ContentObject
                 break;
             }
 
-            case (int)DockHostResponse.DockInUse:
+            case DockHostResponse.DockInUse:
             {
                 DockReservation waiting = new();
                 waiting.System = request.System;
@@ -74,10 +75,10 @@ public class SpaceSupport : ContentObject
                 waiting.AtPoint = false;
 
                 bool behindPlayers = true;
-                if (ContentPlayer.FindByShip(waiting.Ship) == null && !WingDocking.HasPlayerInGroup(system, waiting.Ship))
+                if (ContentPlayer.FindByShip(waiting.Ship) == null && !WingDocking.HasPlayerInGroup(SystemInfo.Require(request.System), waiting.Ship))
                 {
-                    NpcShip? npc = system.FindNpcShip(waiting.Ship);
-                    behindPlayers = npc != null && (npc.CreationType == 0 || npc.CreationType == 1);
+                    NpcShip? npc = SystemInfo.Require(request.System).FindNpcShip(waiting.Ship);
+                    behindPlayers = npc != null && (npc.CreationType == NpcCreationType.Mission || npc.CreationType == NpcCreationType.Encounter);
                 }
 
                 LinkedListNode<DockReservation>? before = null;
@@ -103,21 +104,21 @@ public class SpaceSupport : ContentObject
                 break;
             }
 
-            case (int)DockHostResponse.DockDenied:
-            case (int)DockHostResponse.AccessDenied:
-            case (int)DockPoints.DockHostile:
-            case (int)DockHostResponse.Dock:
-                SpaceObjects.Dock(request.Ship, request.Target, index, (DockHostResponse)result);
+            case DockHostResponse.DockDenied:
+            case DockHostResponse.AccessDenied:
+            case DockHostResponse.Hostile:
+            case DockHostResponse.Dock:
+                SpaceObjects.Dock(request.Ship, request.Target, index, result);
                 break;
         }
     }
 
-    public void OnDamage(DamageMessage? info)
+    public void OnDamage(DamageMessage info)
     {
         ReactToDamage(info);
     }
 
-    public void OnKill(ControlledObject? npc, uint killer)
+    public void OnKill(ControlledObject npc, ObjectId killer)
     {
         if (ContentModule.Current._attackClamp)
         {
@@ -131,8 +132,8 @@ public class SpaceSupport : ContentObject
         }
 
         int reputation = 0;
-        SpaceObjects.GetReputation(npc!.Id, ref reputation);
-        uint faction = 0;
+        SpaceObjects.GetReputation(npc.Id, ref reputation);
+        ReputationGroupId faction = default;
         Reputations.GetAffiliation(reputation, ref faction);
 
         float change = Empathy.GetForEvent(faction, EmpathyEvent.ObjectDestruction);
@@ -147,9 +148,9 @@ public class SpaceSupport : ContentObject
         bool multiplayer = !GameApi.SinglePlayer();
         foreach (SystemInfo system in SystemInfo.GetAll().Values)
         {
-            foreach (ContentPlayer? player in system.GetPlayers())
+            foreach (ContentPlayer player in system.GetPlayers())
             {
-                if (player!.Ship != null)
+                if (player.Ship != null)
                 {
                     UpdatePlayerAttitudes(system, player, multiplayer);
                 }
@@ -162,16 +163,15 @@ public class SpaceSupport : ContentObject
     private const float AngerWarn = 25.0f;
     private const float AngerHostile = 50.0f;
     private const double AttitudeEpsilon = 0.01;
-    private const ObjectType AngryTypes = ObjectType.Ships | ObjectType.Satellite | ObjectType.Station | ObjectType.WeaponsPlatform | ObjectType.DestroyableDepot | ObjectType.MissionSatellite;
-    private const ObjectType AttitudeTypes = ObjectType.Ships | ObjectType.DockingRing | ObjectType.JumpGate | ObjectType.TradelaneRing | ObjectType.Station | ObjectType.WeaponsPlatform | ObjectType.DestroyableDepot;
+    private static readonly ObjectTypeSet s_attitudeTypes = [.. ObjectTypeSet.Ships, ObjectType.DockingRing, ObjectType.JumpGate, ObjectType.TradelaneRing, ObjectType.Station, ObjectType.WeaponsPlatform, ObjectType.DestroyableDepot];
     private const float AttitudeRange = 5000.0f;
     private const uint MaxObjects = 32;
     private const float HostileAttitude = -0.6000000238418579f;
 
-    private static void ReactToDamage(DamageMessage? info)
+    private static void ReactToDamage(DamageMessage info)
     {
-        DamageMessage hit = info!.Clone();
-        if ((int)hit.Cause < (int)DamageCause.Gun || (int)hit.Cause > (int)DamageCause.Mine)
+        DamageMessage hit = info.Clone();
+        if (hit.Cause < DamageCause.Gun || hit.Cause > DamageCause.Mine)
         {
             return;
         }
@@ -180,17 +180,17 @@ public class SpaceSupport : ContentObject
             return;
         }
 
-        uint parent = 0;
+        ObjectId parent = ObjectId.None;
         if (SpaceObjects.GetSolarParent(hit.Object, ref parent))
         {
             hit.Object = parent;
         }
 
         ObjectType type = ObjectType.None;
-        if (hit.Object != 0)
+        if (hit.Object != ObjectId.None)
         {
             SpaceObjects.GetType(hit.Object, ref type);
-            if ((type & AngryTypes) == 0)
+            if (!type.IsShip && type is not (ObjectType.Satellite or ObjectType.Station or ObjectType.WeaponsPlatform or ObjectType.DestroyableDepot or ObjectType.MissionSatellite))
             {
                 return;
             }
@@ -198,11 +198,11 @@ public class SpaceSupport : ContentObject
 
         int inflictorReputation = -1;
         SpaceObjects.GetReputation(hit.Inflictor, ref inflictorReputation);
-        uint inflictorFaction = unchecked((uint)(-1));
+        ReputationGroupId inflictorFaction = ReputationGroupId.None;
         Reputations.GetAffiliation(inflictorReputation, ref inflictorFaction);
         int victimReputation = -1;
         SpaceObjects.GetReputation(hit.Object, ref victimReputation);
-        uint victimFaction = unchecked((uint)(-1));
+        ReputationGroupId victimFaction = ReputationGroupId.None;
         Reputations.GetAffiliation(victimReputation, ref victimFaction);
 
         if (type == ObjectType.DestroyableDepot && hit.RelativeHealth <= 0.0f && hit.EquipmentType == EquipType.CargoPod)
@@ -211,7 +211,7 @@ public class SpaceSupport : ContentObject
         }
 
         if (inflictorReputation == -1 || victimReputation == -1 ||
-            (inflictorFaction == unchecked((uint)(-1)) && victimFaction == unchecked((uint)(-1))))
+            (inflictorFaction == ReputationGroupId.None && victimFaction == ReputationGroupId.None))
         {
             return;
         }
@@ -228,8 +228,8 @@ public class SpaceSupport : ContentObject
         double now = 0.0;
         GameApi.GetGameTime(ref now);
 
-        SystemInfo? system = SystemInfo.Get(hit.System);
-        ControlledObject? npc = system!.FindObject(hit.Inflictor);
+        SystemInfo system = SystemInfo.Require(hit.System);
+        ControlledObject? npc = system.FindObject(hit.Inflictor);
         if (npc == null)
         {
             return;
@@ -255,15 +255,15 @@ public class SpaceSupport : ContentObject
         message.Object = hit.Object;
         message.System = system.GetId();
 
-        if ((int)hit.Cause == (int)DamageCause.Missile || (int)hit.Cause == (int)DamageCause.CruiseDisruptor)
+        if (hit.Cause == DamageCause.Missile || hit.Cause == DamageCause.CruiseDisruptor)
         {
             message.Hostile = true;
-            ContentMessage.Send(ObjectIds.All, ContentMessage.FriendlyFire, message);
+            Controllers.SendMessage(ObjectIds.All, message);
             Reputations.SetAttitude(victimReputation, inflictorReputation, ReputationScale.HostileMaximum);
             return;
         }
 
-        float elapsed = (float)(now - attacker!.LastAttackTime);
+        float elapsed = (float)(now - attacker.LastAttackTime);
         attacker.LastAttackTime = (float)now;
         if (attacker.Ship != hit.Object)
         {
@@ -287,7 +287,7 @@ public class SpaceSupport : ContentObject
         {
             attacker.Hostile = true;
             message.Hostile = true;
-            ContentMessage.Send(ObjectIds.All, ContentMessage.FriendlyFire, message);
+            Controllers.SendMessage(ObjectIds.All, message);
             Reputations.SetAttitude(victimReputation, inflictorReputation, ReputationScale.HostileMaximum);
 
             NpcShip? ship = system.FindNpcShip(hit.Object);
@@ -295,7 +295,7 @@ public class SpaceSupport : ContentObject
             {
                 foreach (NpcShip? member in system.Ships)
                 {
-                    if (member!.Leader == ship.Leader)
+                    if (member.Leader == ship.Leader)
                     {
                         int reputation = -1;
                         SpaceObjects.GetReputation(member.GetId(), ref reputation);
@@ -308,7 +308,7 @@ public class SpaceSupport : ContentObject
         {
             attacker.Warned = true;
             message.Hostile = false;
-            ContentMessage.Send(ObjectIds.All, ContentMessage.FriendlyFire, message);
+            Controllers.SendMessage(ObjectIds.All, message);
         }
     }
 
@@ -317,36 +317,36 @@ public class SpaceSupport : ContentObject
         public void Clear()
         {
             Valid = true;
-            Object = 0;
-            Type = 0;
-            Affiliation = unchecked((uint)(-1));
+            Object = ObjectId.None;
+            Type = ObjectType.None;
+            Affiliation = ReputationGroupId.None;
             Reputation = -1;
             IsPlayer = false;
             global::System.Array.Clear(Attitudes);
         }
 
         public bool Valid;
-        public uint Object;
+        public ObjectId Object;
         public Vector Position;
         public ObjectType Type;
-        public uint Affiliation;
+        public ReputationGroupId Affiliation;
         public int Reputation;
         public bool IsPlayer;
         public float[] Attitudes = new float[32];
     }
 
-    private static void ReadReputationObject(SystemInfo system, VectorSet<ContentPlayer?> players, bool multiplayer, uint id, ReputationObject @object)
+    private static void ReadReputationObject(SystemInfo system, VectorSet<ContentPlayer> players, bool multiplayer, ObjectId id, ReputationObject @object)
     {
         @object.Clear();
         @object.Object = id;
-        foreach (ContentPlayer? player in players)
+        foreach (ContentPlayer player in players)
         {
-            if (player!.Ship != null && player.Ship.GetId() == id)
+            if (player.Ship != null && player.Ship.GetId() == id)
             {
                 @object.IsPlayer = true;
             }
         }
-        if (@object.Object == 0)
+        if (@object.Object == ObjectId.None)
         {
             return;
         }
@@ -355,7 +355,7 @@ public class SpaceSupport : ContentObject
         NpcShip? npc = system.FindNpcShip(id);
         if (npc != null)
         {
-            if (!multiplayer && (npc.CreationType == 0 || npc.CreationType == 1))
+            if (!multiplayer && (npc.CreationType == NpcCreationType.Mission || npc.CreationType == NpcCreationType.Encounter))
             {
                 skip = true;
             }
@@ -365,7 +365,7 @@ public class SpaceSupport : ContentObject
             }
         }
 
-        List<uint> leftAlone = system.GetSolars();
+        List<ObjectId> leftAlone = system.GetSolars();
         if ((!multiplayer && leftAlone.Contains(id)) || skip)
         {
             @object.Valid = false;
@@ -374,24 +374,24 @@ public class SpaceSupport : ContentObject
 
         Matrix3 orientation = default;
         bool located = SpaceObjects.GetLocation(@object.Object, ref @object.Position, ref orientation);
-        @object.Type = 0;
+        @object.Type = ObjectType.None;
         SpaceObjects.GetType(@object.Object, ref @object.Type);
         bool hasReputation = true;
-        if ((@object.Type & ObjectType.Solars) == 0 || !(hasReputation = SpaceObjects.GetSolarReputation(@object.Object, ref @object.Reputation)))
+        if (!@object.Type.IsSolar || !(hasReputation = SpaceObjects.GetSolarReputation(@object.Object, ref @object.Reputation)))
         {
             hasReputation = SpaceObjects.GetReputation(@object.Object, ref @object.Reputation);
         }
         bool affiliated = Reputations.GetAffiliation(@object.Reputation, ref @object.Affiliation);
         if (!located || !hasReputation || !affiliated)
         {
-            @object.Object = 0;
+            @object.Object = ObjectId.None;
             @object.Valid = false;
         }
     }
 
     private static bool IsUsable(ReputationObject @object)
     {
-        return @object.Valid && @object.Object != 0;
+        return @object.Valid && @object.Object != ObjectId.None;
     }
 
     private static bool IsNear(ReputationObject first, ReputationObject second)
@@ -399,24 +399,24 @@ public class SpaceSupport : ContentObject
         return global::System.MathF.Sqrt((first.Position - second.Position).MagnitudeSquared()) <= AttitudeRange;
     }
 
-    private static void TakeSides(ReputationObject taker, ReputationObject enemy, ReputationObject friendObject, uint system)
+    private static void TakeSides(ReputationObject taker, ReputationObject enemy, ReputationObject friendObject, SystemId system)
     {
         Reputations.SetAttitude(taker.Reputation, enemy.Reputation, HostileAttitude);
 
-        ShipObjectMessage message = new();
+        HelpMessage message = new();
         message.System = system;
         message.Ship = taker.Object;
         message.Object = friendObject.Object;
-        ContentMessage.Send(ContentModule.Current._spaceSupportId, ContentMessage.Help, message);
+        Controllers.SendMessage(ContentModule.Current._spaceSupportId, message);
     }
 
-    private static void UpdatePlayerAttitudes(SystemInfo system, ContentPlayer? player, bool multiplayer)
+    private static void UpdatePlayerAttitudes(SystemInfo system, ContentPlayer player, bool multiplayer)
     {
-        VectorSet<ContentPlayer?> players = system.GetPlayers();
-        Vector position = player!.Ship!.GetPosition();
-        global::System.Span<uint> ids = stackalloc uint[(int)MaxObjects];
+        VectorSet<ContentPlayer> players = system.GetPlayers();
+        Vector position = player.RequiredShip.GetPosition();
+        global::System.Span<ObjectId> ids = stackalloc ObjectId[(int)MaxObjects];
         uint count = 0;
-        StarSystems.ScanObjects(system.GetId(), ids, MaxObjects, position, AttitudeRange, AttitudeTypes, ref count);
+        StarSystems.ScanObjects(system.GetId(), ids, MaxObjects, position, AttitudeRange, s_attitudeTypes, ref count);
         ReputationObject[] objects = ContentModule.Current._reputationObjects;
 
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
@@ -450,7 +450,7 @@ public class SpaceSupport : ContentObject
         for (uint observerIndex = 0; observerIndex < count; observerIndex++)
         {
             ReputationObject observer = objects[observerIndex];
-            if (!IsUsable(observer) || observer.Affiliation == unchecked((uint)(-1)))
+            if (!IsUsable(observer) || observer.Affiliation == ReputationGroupId.None)
             {
                 continue;
             }
@@ -477,12 +477,12 @@ public class SpaceSupport : ContentObject
                         continue;
                     }
                     if ((liked.IsPlayer && rival.IsPlayer) ||
-                        (liked.Affiliation == unchecked((uint)(-1)) && rival.Affiliation == unchecked((uint)(-1))))
+                        (liked.Affiliation == ReputationGroupId.None && rival.Affiliation == ReputationGroupId.None))
                     {
                         continue;
                     }
-                    if ((observer.Type & ObjectType.TradelaneRing) != 0 &&
-                        ((liked.Type & ObjectType.TradelaneRing) != 0 || (rival.Type & ObjectType.TradelaneRing) != 0))
+                    if (observer.Type == ObjectType.TradelaneRing &&
+                        (liked.Type == ObjectType.TradelaneRing || rival.Type == ObjectType.TradelaneRing))
                     {
                         continue;
                     }
@@ -497,7 +497,7 @@ public class SpaceSupport : ContentObject
                         continue;
                     }
 
-                    bool hostile = rival.Affiliation == unchecked((uint)(-1)) ? liked.Attitudes[rivalIndex] <= ReputationScale.Hostile :
+                    bool hostile = rival.Affiliation == ReputationGroupId.None ? liked.Attitudes[rivalIndex] <= ReputationScale.Hostile :
                         rival.Attitudes[likedIndex] <= ReputationScale.Hostile;
                     if (!hostile)
                     {
@@ -505,7 +505,7 @@ public class SpaceSupport : ContentObject
                     }
 
                     bool observerLikesRival = observerToRival >= ReputationScale.Friendly;
-                    if (liked.Affiliation == unchecked((uint)(-1)))
+                    if (liked.Affiliation == ReputationGroupId.None)
                     {
                         if (!observerLikesRival)
                         {
@@ -536,7 +536,7 @@ public class SpaceSupport : ContentObject
         }
     }
 
-    public NpcShip? PickLeader(List<NpcDirectives?> wing)
+    public NpcShip PickLeader(List<NpcDirectives> wing)
     {
         uint largeShips = NicknameId.Create("LARGE_SHIPS");
         int bestIndex = -1;
@@ -544,12 +544,12 @@ public class SpaceSupport : ContentObject
 
         for (int index = 0; index < wing.Count; index++)
         {
-            if (!wing[index]!.IsNpcShip())
+            if (!wing[index].IsNpcShip())
             {
                 continue;
             }
 
-            NpcShip ship = (NpcShip)wing[index]!;
+            NpcShip ship = (NpcShip)wing[index];
 
             if (best != null)
             {
@@ -565,9 +565,10 @@ public class SpaceSupport : ContentObject
             bestIndex = index;
         }
 
+        NpcShip leader = (NpcShip)wing[bestIndex];
         wing.RemoveAt(bestIndex);
-        wing.Insert(0, best);
-        return best;
+        wing.Insert(0, leader);
+        return leader;
     }
 
     public bool ReplaceLeader(NpcShip? leader)
@@ -577,15 +578,15 @@ public class SpaceSupport : ContentObject
             return false;
         }
 
-        List<NpcDirectives?> followers = NpcGroups.CollectFollowers(leader.GetLeaderId());
-        List<NpcDirectives?> npcs = new();
-        List<NpcDirectives?> players = new();
+        List<NpcDirectives> followers = NpcGroups.CollectFollowers(leader.GetLeaderId());
+        List<NpcDirectives> npcs = new();
+        List<NpcDirectives> players = new();
 
         foreach (NpcDirectives? follower in followers)
         {
             if (NpcDirectives.IsFollower(follower))
             {
-                if (ContentPlayer.FindByShip(follower!.GetId()) == null)
+                if (ContentPlayer.FindByShip(follower.GetId()) == null)
                 {
                     npcs.Add(follower);
                 }
@@ -607,22 +608,17 @@ public class SpaceSupport : ContentObject
 
         npcs.AddRange(players);
 
-        NpcShip? newLeader = PickLeader(npcs);
+        NpcShip newLeader = PickLeader(npcs);
 
-        NpcGroups.FormShips(npcs, leader.Formation, false);
-        newLeader!.CopyDirectives(leader);
+        NpcGroups.FormShips(npcs, leader.RequiredFormation, false);
+        newLeader.CopyDirectives(leader);
         newLeader.SetBehavior(leader.Behavior.Object, true, false);
 
-        NpcShip?[] ships = new NpcShip?[] { newLeader, leader };
-
-        ContentMessage.Send(ObjectIds.All, ContentMessage.NewLeader, ships);
+        Controllers.SendMessage(ObjectIds.All, new NewLeaderMessage { Ships = [newLeader, leader] });
         return true;
     }
-
-    public const ObjectType DockObjectTypes = ObjectType.DockingRing | ObjectType.JumpGate | ObjectType.TradelaneRing | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.Capital | ObjectType.Mining;
-    public const ObjectType LaunchHailTypes = ObjectType.Station | ObjectType.Capital;
     public const int LaunchHailDelay = 30;
-    public const object? AnyPhantom = null;
+    public const Phantom.Listener? AnyPhantom = null;
 
     public static void LeaveLeader(NpcDirectives? ship)
     {
@@ -633,20 +629,20 @@ public class SpaceSupport : ContentObject
         }
     }
 
-    public void UpdateSolarAttitudes(ControllerArguments? arguments)
+    public void UpdateSolarAttitudes(SystemId system, ClientId client)
     {
-        uint ship = 0;
+        ObjectId ship = ObjectId.None;
 
-        Player.GetShip(arguments.Client, ref ship);
-        if (ship == 0)
+        Player.GetShip(client, ref ship);
+        if (ship == ObjectId.None)
         {
             return;
         }
 
-        uint[] objects = new uint[1000];
+        ObjectId[] objects = new ObjectId[1000];
         uint count = 0;
 
-        StarSystems.ScanObjects(arguments.Id, objects, 1000, new Vector(0.0f, 0.0f, 0.0f), float.MaxValue, ObjectType.Solars, ref count);
+        StarSystems.ScanObjects(system, objects, 1000, new Vector(0.0f, 0.0f, 0.0f), float.MaxValue, ObjectTypeSet.Solars, ref count);
 
         int playerReputation = -1;
 
@@ -658,7 +654,7 @@ public class SpaceSupport : ContentObject
         for (uint solarIndex = 0; solarIndex < count; solarIndex++)
         {
             int solarReputation = -1;
-            uint affiliation = unchecked((uint)-1);
+            ReputationGroupId affiliation = ReputationGroupId.None;
 
             if (SpaceObjects.GetSolarReputation(objects[solarIndex], ref solarReputation) &&
                 Reputations.GetAffiliation(solarReputation, ref affiliation))
@@ -683,87 +679,74 @@ public class SpaceSupport : ContentObject
         InitGcs();
     }
 
-    private static global::System.ReadOnlySpan<int> InitGcsMissionKinds => [6, 7, 8, 10, 11, 13, 14, 15, 16];
+    private static global::System.ReadOnlySpan<GcsEventKind> InitGcsMissionKinds =>
+    [
+        GcsEventKind.Damage, GcsEventKind.Kill, GcsEventKind.Insights,
+        GcsEventKind.AllClear, GcsEventKind.NoEngagement, GcsEventKind.CombatDrift,
+        GcsEventKind.Flight, GcsEventKind.FriendlyFire, GcsEventKind.NewLeader,
+    ];
 
     public void InitGcs()
     {
-        ContentModule.Current._gcsHandlers.Add(0);
-        ContentModule.Current._gcsHandlers.Add(1);
-        ContentModule.Current._gcsHandlers.Add(2);
+        ContentModule.Current._gcsHandlers.Add(GcsHandlerKind.Phantom);
+        ContentModule.Current._gcsHandlers.Add(GcsHandlerKind.Combat);
+        ContentModule.Current._gcsHandlers.Add(GcsHandlerKind.Chatter);
 
-        GcsSettings.SetInterval(2, GcsDockInterval);
-        GcsSettings.SetInterval(25, GcsChatterInterval);
+        GcsSettings.SetInterval(GcsEventKind.Docking, GcsDockInterval);
+        GcsSettings.SetInterval(GcsEventKind.Chatter, GcsChatterInterval);
         GcsSettings.SetDefaultInterval(GcsDefaultInterval);
-        GcsSettings.SetChance(7, 0.4f);
-        GcsSettings.SetChance(6, 0.05f);
-        GcsSettings.SetInterval(6, GcsCombatInterval * 2);
-        GcsSettings.SetInterval(7, 0.0f);
-        GcsSettings.SetInterval(8, GcsCombatInterval * 2);
-        GcsSettings.SetInterval(9, GcsCombatInterval);
-        GcsSettings.SetInterval(10, GcsCombatInterval);
-        GcsSettings.SetInterval(11, GcsCombatInterval);
-        GcsSettings.SetInterval(13, GcsCombatInterval);
-        GcsSettings.SetInterval(14, GcsCombatInterval);
-        GcsSettings.SetInterval(15, GcsCombatInterval);
-        GcsSettings.SetInterval(16, GcsCombatInterval);
+        GcsSettings.SetChance(GcsEventKind.Kill, 0.4f);
+        GcsSettings.SetChance(GcsEventKind.Damage, 0.05f);
+        GcsSettings.SetInterval(GcsEventKind.Damage, GcsCombatInterval * 2);
+        GcsSettings.SetInterval(GcsEventKind.Kill, 0.0f);
+        GcsSettings.SetInterval(GcsEventKind.Insights, GcsCombatInterval * 2);
+        GcsSettings.SetInterval(GcsEventKind.Engage, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.AllClear, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.NoEngagement, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.CombatDrift, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.Flight, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.FriendlyFire, GcsCombatInterval);
+        GcsSettings.SetInterval(GcsEventKind.NewLeader, GcsCombatInterval);
 
-        foreach (int kind in InitGcsMissionKinds)
+        foreach (GcsEventKind kind in InitGcsMissionKinds)
         {
             GcsSettings.AddSenderKind(kind);
             GcsSettings.AddReceiverKind(kind);
         }
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
-        switch (message)
+        if (message is DamageMessage or HailMessage or HeartbeatMessage or PhantomMessage or DeathFuseMessage or
+            ObjectDestroyedMessage or TimerExpiredMessage or CombatStateMessage or CombatDriftMessage or ShipObjectMessage or FleeMessage or
+            AngerMessage or NewLeaderMessage)
         {
-        case (int)ControllerMessage.Damage:
-        case (int)ControllerMessage.Hail:
-        case (int)ControllerMessage.Heartbeat:
-        case (int)ControllerMessage.PhantomEnter:
-        case (int)ControllerMessage.PhantomLeave:
-        case (int)ControllerMessage.DeathFuse:
-        case (int)ControllerMessage.ObjectDestroyed:
-        case (int)ControllerMessage.TimerExpired:
-        case ContentMessage.CombatState:
-        case ContentMessage.CombatDrift:
-        case ContentMessage.Help:
-        case ContentMessage.Flee:
-        case ContentMessage.FriendlyFire:
-        case ContentMessage.NewLeader:
-        case ContentMessage.Insights:
-            ContentModule.Current._gcsHandlers.Receive(message, data);
-            break;
+            ContentModule.Current._gcsHandlers.Receive(message);
         }
 
-        if (message == (int)ControllerMessage.CommComplete || message == (int)ControllerMessage.ObjectDestroyed ||
-            message == (int)ControllerMessage.TimerExpired)
+        if (message is CommCompleteMessage or ObjectDestroyedMessage or TimerExpiredMessage)
         {
-            ContentModule.Current._npcShipEvents.Receive(message, data);
+            ContentModule.Current._npcShipEvents.Receive(message);
         }
 
         switch (message)
         {
-        case (int)ControllerMessage.Heartbeat:
-            UpdateSpace((float)data!);
+        case HeartbeatMessage heartbeat:
+            UpdateSpace(heartbeat.Seconds);
             break;
 
-        case (int)ControllerMessage.TimerExpired:
+        case TimerExpiredMessage timer:
         {
-            Controllers.TimerExpired timer = (Controllers.TimerExpired)data!;
             FactionNames.ReleaseNames(timer);
-            ((TimerMessageRouter)ContentModule.Current._messageRouter!).TimerExpired(timer);
+            ((TimerMessageRouter)ContentModule.Current.RequiredMessageRouter).TimerExpired(timer);
             break;
         }
 
-        case (int)ControllerMessage.Damage:
+        case DamageMessage damage:
         {
-            DamageMessage damage = (DamageMessage)data!;
-
             OnDamage(damage);
 
-            NpcDirectives? victim = SystemInfo.Get(damage.System)!.FindShip(damage.Object);
+            NpcDirectives? victim = SystemInfo.Require(damage.System).FindShip(damage.Object);
 
             if (victim != null)
             {
@@ -772,17 +755,16 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.EquipmentLoot:
-            PlayerLoot((EquipmentLootMessage?)data);
+        case EquipmentLootMessage loot:
+            PlayerLoot(loot);
             break;
 
-        case (int)ControllerMessage.ObjectDestroyed:
-            ShipDestroyed(this, (ObjectDestroyedMessage?)data);
+        case ObjectDestroyedMessage destroyed:
+            ShipDestroyed(this, destroyed);
             break;
 
-        case (int)ControllerMessage.CommComplete:
+        case CommCompleteMessage done:
         {
-            CommCompleteMessage done = (CommCompleteMessage)data!;
             SystemInfo? system = SystemInfo.Get(done.System);
 
             if (system != null)
@@ -793,15 +775,14 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.FormationRequest:
+        case FormationRequestMessage request:
         {
-            ShipRequestMessage request = (ShipRequestMessage)data!;
-            SystemInfo? system = SystemInfo.Get(request.System);
-            int response = NpcGroups.JoinFormation(request.Ship, request.Target, system);
+            SystemInfo system = SystemInfo.Require(request.System);
+            FormationRequestResult response = NpcGroups.JoinFormation(request.Ship, request.Target, system);
 
-            if (response == 0)
+            if (response == FormationRequestResult.Joined)
             {
-                NpcDirectives? npc = system!.FindShip(request.Ship);
+                NpcDirectives npc = system.RequireShip(request.Ship);
 
                 NpcGroups.UpdateFormation(npc);
                 SpaceObjects.FormationResponse(request.Ship, FormationRequestResult.Joined);
@@ -809,34 +790,31 @@ public class SpaceSupport : ContentObject
             }
             else
             {
-                SpaceObjects.FormationResponse(request.Ship, (FormationRequestResult)response);
+                SpaceObjects.FormationResponse(request.Ship, response);
             }
             break;
         }
 
-        case (int)ControllerMessage.FormationCancel:
+        case FormationCancelMessage request:
         {
-            ShipRequestMessage request = (ShipRequestMessage)data!;
-            SystemInfo? system = SystemInfo.Get(request.System);
+            SystemInfo system = SystemInfo.Require(request.System);
 
-            LeaveLeader(system!.FindShip(request.Ship));
-            NpcGroups.UpdateFormation(system.FindShip(request.Ship));
+            LeaveLeader(system.FindShip(request.Ship));
+            NpcGroups.UpdateFormation(system.RequireShip(request.Ship));
             if (GameApi.SinglePlayer())
             {
                 ContentPlayer? player = ContentPlayer.FindByShip(request.Ship);
 
-                if (player != null && player.GetManeuver() == 10)
+                if (player != null && player.GetManeuver() == BehaviorType.Formation)
                 {
-                    player.SetManeuver(0);
+                    player.SetManeuver(BehaviorType.Null);
                 }
             }
             break;
         }
 
-        case (int)ControllerMessage.Docked:
+        case DockedMessage docked:
         {
-            DockedMessage docked = (DockedMessage)data!;
-
             if (docked.Landed)
             {
                 DockRequests.CancelDock(docked.Ship, false);
@@ -855,9 +833,8 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.JumpOut:
+        case JumpOutMessage jump:
         {
-            JumpOutMessage jump = (JumpOutMessage)data!;
             SystemInfo? system = SystemInfo.Get(jump.System);
 
             if (system == null)
@@ -865,7 +842,7 @@ public class SpaceSupport : ContentObject
                 break;
             }
             WingDocking.DockFollowers(system.GetId(), jump.Ship, true, false);
-            WingDocking.SetShipLights(jump.Ship, false, false, null);
+            WingDocking.SetShipLights(jump.Ship, false);
 
             LinkedListNode<DockReservation>? entry = ShipQueue.FindDockEntry(ContentModule.Current._dockRequests, jump.Ship);
 
@@ -877,9 +854,8 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.ShipJumped:
+        case ShipJumpedMessage jumped:
         {
-            ShipJumpedMessage jumped = (ShipJumpedMessage)data!;
             SystemInfo? system = SystemInfo.Get(jumped.System);
 
             if (system != null && system.FindNpcShip(jumped.Ship) != null)
@@ -889,17 +865,16 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.SystemExit:
-            PlayerLeft((SystemExitMessage?)data);
+        case SystemExitMessage exit:
+            PlayerLeft(exit);
             break;
 
-        case (int)ControllerMessage.SystemEnter:
-            PlayerEntered((SystemEnterMessage?)data);
+        case SystemEnterMessage enter:
+            PlayerEntered(enter);
             break;
 
-        case (int)ControllerMessage.DockRequest:
+        case DockRequestMessage request:
         {
-            DockRequestMessage request = (DockRequestMessage)data!;
             LinkedListNode<DockReservation>? entry = ShipQueue.FindDockEntry(ContentModule.Current._dockRequests, request.Ship);
 
             if (entry != null)
@@ -910,17 +885,14 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.DockCancel:
+        case DockCancelMessage request:
         {
-            ShipRequestMessage request = (ShipRequestMessage)data!;
-
             DockRequests.CancelDock(request.Ship, true);
             break;
         }
 
-        case (int)ControllerMessage.LaunchComplete:
+        case LaunchCompleteMessage launch:
         {
-            ShipEventMessage launch = (ShipEventMessage)data!;
             LinkedListNode<DockReservation>? entry = ShipQueue.FindDockEntry(ContentModule.Current._dockRequests, launch.Ship);
 
             if (entry != null)
@@ -930,19 +902,17 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.LaneRequest:
-            RequestLane((LaneRequestMessage?)data);
+        case LaneRequestMessage request:
+            RequestLane(request);
             break;
 
-        case (int)ControllerMessage.LaneCancel:
-            DeactivateLane((ShipRequestMessage?)data);
+        case LaneCancelMessage cancel:
+            DeactivateLane(cancel);
             break;
 
-        case (int)ControllerMessage.PlayerShipDestroyed:
+        case ShipDestroyedMessage destroyed:
         {
-            ShipDestroyedMessage destroyed = (ShipDestroyedMessage)data!;
-
-            if (NicknameId.IsNull(destroyed.System) || !ContentPlayer.AnyInSystem(destroyed.System))
+            if (!destroyed.System.IsValid || !ContentPlayer.AnyInSystem(destroyed.System))
             {
                 ClearShipQueue();
             }
@@ -956,14 +926,13 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.PlayerLaunched:
-            PlayerLaunched(this, (PlayerLaunchedMessage?)data);
+        case PlayerLaunchedMessage launched:
+            PlayerLaunched(this, launched);
             break;
 
-        case (int)ControllerMessage.FreeTerminal:
+        case FreeTerminalMessage request:
         {
-            FreeTerminalMessage request = (FreeTerminalMessage)data!;
-            uint ship = 0;
+            ArchetypeId ship = ArchetypeId.None;
 
             Player.GetShipId(request.Client, ref ship);
 
@@ -973,7 +942,7 @@ public class SpaceSupport : ContentObject
             {
                 int terminal = GameApi.SinglePlayer() ? 0 : -1;
 
-                if (DockPoints.PickDockPoint(classes, request.Object, null, ref terminal) == 4)
+                if (DockPoints.PickDockPoint(classes, request.Object, null, ref terminal) == DockHostResponse.ProceedDock)
                 {
                     GameApi.ReportFreeTerminal(terminal);
                 }
@@ -981,31 +950,29 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case (int)ControllerMessage.SystemUnloaded:
-            SystemInfo.Get((uint)data!)!.Deactivate();
+        case SystemUnloadedMessage unloaded:
+            SystemInfo.Require(unloaded.System).Deactivate();
             ContentModule.Current._dockActivations.Clear();
             break;
 
-        case (int)ControllerMessage.SystemLoaded:
-            SystemInfo.Get((uint)data!)!.Activate();
+        case SystemLoadedMessage loaded:
+            SystemInfo.Require(loaded.System).Activate();
             break;
 
-        case (int)ControllerMessage.Maneuver:
+        case ManeuverMessage maneuver:
         {
-            ManeuverMessage maneuver = (ManeuverMessage)data!;
             ContentPlayer? player = ContentPlayer.Find(maneuver.Client);
 
             if (player != null)
             {
-                player.SetManeuver((int)maneuver.Maneuver);
-                player.SetManeuverTarget((int)maneuver.Ship);
+                player.SetManeuver(maneuver.Maneuver);
+                player.SetManeuverTarget(maneuver.Ship);
             }
             break;
         }
 
-        case ContentMessage.FriendlyFire:
+        case AngerMessage anger:
         {
-            AngerMessage anger = (AngerMessage)data!;
             SystemInfo? system = SystemInfo.Get(anger.System);
 
             if (system != null && anger.Hostile)
@@ -1022,23 +989,23 @@ public class SpaceSupport : ContentObject
             break;
         }
 
-        case ContentMessage.NpcCreated:
-            NpcGroups.UpdateFormation((NpcShip?)(ControlledObject?)data);
+        case NpcCreatedMessage created:
+            NpcGroups.UpdateFormation(created.Ship);
             break;
         }
 
-        if (message == (int)ControllerMessage.SystemLoaded || message == (int)ControllerMessage.SystemUnloaded)
+        if (message is SystemLoadedMessage or SystemUnloadedMessage)
         {
-            ContentModule.Current._gcsHandlers.Receive(message, data);
+            ContentModule.Current._gcsHandlers.Receive(message);
         }
-        if (message != ContentMessage.JumpgateActivated)
+        if (message is not JumpgateActivatedMessage)
         {
             DockRequests.UpdateDockActivations();
         }
 
         for (LinkedListNode<NpcShip?>? node = ContentModule.Current._behaviorShips.First; node != null; node = node.Next)
         {
-            node.Value?.UpdateBehavior((uint)message, data);
+            node.Value?.UpdateBehavior(message);
         }
         for (LinkedListNode<NpcShip?>? node = ContentModule.Current._behaviorShips.First; node != null;)
         {
@@ -1060,7 +1027,7 @@ public class SpaceSupport : ContentObject
 
     internal static void UpdateSpace(float delta)
     {
-        SortedDictionary<uint, SystemInfo> systems = SystemInfo.GetAll();
+        SortedDictionary<SystemId, SystemInfo> systems = SystemInfo.GetAll();
 
         foreach (SystemInfo system in systems.Values)
         {
@@ -1075,9 +1042,9 @@ public class SpaceSupport : ContentObject
         ShipQueue.CreateQueuedShips();
         UpdateAttitudes();
 
-        foreach (KeyValuePair<uint, ContentPlayer?> playerEntry in ContentModule.Current._players)
+        foreach (KeyValuePair<ClientId, ContentPlayer> playerEntry in ContentModule.Current._players)
         {
-            if (playerEntry.Value!.Ship != null)
+            if (playerEntry.Value.Ship != null)
             {
                 playerEntry.Value.Ship.Update(delta);
             }
@@ -1097,15 +1064,15 @@ public class SpaceSupport : ContentObject
         ContentModule.Current._queuedNpcShips.Clear();
     }
 
-    internal static void ShipDestroyed(SpaceSupport? support, ObjectDestroyedMessage? destroyed)
+    internal static void ShipDestroyed(SpaceSupport support, ObjectDestroyedMessage destroyed)
     {
-        uint ship = destroyed!.Object;
+        ObjectId ship = destroyed.Object;
 
-        foreach (KeyValuePair<uint, ContentPlayer?> playerEntry in ContentModule.Current._players)
+        foreach (KeyValuePair<ClientId, ContentPlayer> playerEntry in ContentModule.Current._players)
         {
-            if ((uint)playerEntry.Value!.GetManeuverTarget() == ship)
+            if (playerEntry.Value.GetManeuverTarget() == ship)
             {
-                playerEntry.Value.SetManeuverTarget(0);
+                playerEntry.Value.SetManeuverTarget(ObjectId.None);
             }
         }
 
@@ -1119,8 +1086,8 @@ public class SpaceSupport : ContentObject
             {
                 if (npc.InTradeLane())
                 {
-                    uint ring = 0;
-                    uint lane = 0;
+                    ObjectId ring = ObjectId.None;
+                    ObjectId lane = ObjectId.None;
 
                     npc.GetLaneRings(ref ring, ref lane);
                     system.LeaveTradeLane(ship, ring);
@@ -1129,22 +1096,22 @@ public class SpaceSupport : ContentObject
                 NpcShip? npcShip = npc.IsNpcShip() ? (NpcShip)npc : null;
                 bool replaced = false;
 
-                if (destroyed.Type == (uint)DestroyType.Fuse)
+                if (destroyed.Type == DestroyType.Fuse)
                 {
-                    uint player = 0;
-                    uint any = 0;
+                    ObjectId player = ObjectId.None;
+                    ObjectId any = ObjectId.None;
 
                     npc.GetTopThreats(ref player, ref any);
-                    if (player != 0 && player == any)
+                    if (player != ObjectId.None && player == any)
                     {
-                        support!.MakeLoot(system, npc.Id, destroyed.Loot, true);
+                        support.MakeLoot(system, npc.Id, destroyed.Loot, true);
                     }
                     else
                     {
                         destroyed.Loot.Equip.Clear();
                     }
 
-                    support!.OnKill(npc, player != 0 ? player : destroyed.Killer);
+                    support.OnKill(npc, player != ObjectId.None ? player : destroyed.Killer);
                     if (npcShip != null)
                     {
                         replaced = support.ReplaceLeader(npcShip);
@@ -1160,12 +1127,12 @@ public class SpaceSupport : ContentObject
 
                 if (npcShip != null && !replaced && npcShip.GetBehavior() != null)
                 {
-                    npcShip.Behavior.Object!.SetOwner(null);
+                    npcShip.Behavior.Required.SetOwner(null);
                 }
             }
         }
 
-        if (destroyed.OwnerPlayer != 0 && destroyed.Type == (uint)DestroyType.Fuse)
+        if (destroyed.OwnerPlayer != ClientId.None && destroyed.Type == DestroyType.Fuse)
         {
             ClientAudio.MusicSet music = new();
 
@@ -1183,7 +1150,7 @@ public class SpaceSupport : ContentObject
         }
         ContentModule.Current._queuedNpcShips.Remove(ship);
         GateLocks.UnlockGateForNpcs(ship);
-        GateLocks.UnlockGate(ObjectIds.All, ship);
+        GateLocks.UnlockGate(ClientId.All, ship);
         if (system != null)
         {
             system.RemoveShip(ship, true);
@@ -1203,18 +1170,16 @@ public class SpaceSupport : ContentObject
         }
     }
 
-    internal static void PlayerLaunched(SpaceSupport? support, PlayerLaunchedMessage? launched)
+    internal static void PlayerLaunched(SpaceSupport support, PlayerLaunchedMessage launched)
     {
         if (!GameApi.SinglePlayer())
         {
-            ControllerArguments arguments = new() { Id = launched!.System, Client = launched.Client };
-
-            support!.UpdateSolarAttitudes(arguments);
+            support.UpdateSolarAttitudes(launched.System, launched.Client);
         }
 
         ObjectType type = ObjectType.None;
 
-        if (!SpaceObjects.GetType(launched!.DockObject, ref type) || (type & DockObjectTypes) == 0)
+        if (!SpaceObjects.GetType(launched.DockObject, ref type) || !type.IsDockable)
         {
             return;
         }
@@ -1228,9 +1193,9 @@ public class SpaceSupport : ContentObject
         reservation.AtPoint = true;
         ContentModule.Current._dockRequests.AddLast(reservation.Clone());
 
-        if ((type & LaunchHailTypes) != 0)
+        if (type is ObjectType.Station or ObjectType.Capital)
         {
-            ((GcsPhantomHandler)GcsHandlers.GetHandler(0)!).AddPendingHail(reservation.Ship, AnyPhantom, LaunchHailDelay);
+            ((GcsPhantomHandler)GcsHandlers.Require(GcsHandlerKind.Phantom)).AddPendingHail(reservation.Ship, AnyPhantom, LaunchHailDelay);
         }
 
         GcsLaunchEvent @event = new(SystemInfo.Get(launched.System));
@@ -1243,16 +1208,16 @@ public class SpaceSupport : ContentObject
         ContentModule.Current._gcsManager.Handle(@event);
     }
 
-    internal static void PlayerEntered(SystemEnterMessage? entered)
+    internal static void PlayerEntered(SystemEnterMessage entered)
     {
-        SystemInfo? system = SystemInfo.Get(entered!.System);
+        SystemInfo? system = SystemInfo.Get(entered.System);
 
         if (system != null)
         {
-            ContentPlayer? player = ContentPlayer.Find(entered.Client);
+            ContentPlayer player = ContentPlayer.Require(entered.Client);
 
             system.AddPlayer(player);
-            if (player!.Ship != null)
+            if (player.Ship != null)
             {
                 player.Ship.BeingScanned = false;
                 player.Ship.ResetThreats();
@@ -1261,7 +1226,7 @@ public class SpaceSupport : ContentObject
 
         ObjectType type = ObjectType.None;
 
-        if (entered.Gate != 0 && SpaceObjects.GetType(entered.Gate, ref type) && (type & ObjectType.AirlockGate) != 0)
+        if (entered.Gate != ObjectId.None && SpaceObjects.GetType(entered.Gate, ref type) && type == ObjectType.AirlockGate)
         {
             DockReservation reservation = new();
 
@@ -1274,9 +1239,9 @@ public class SpaceSupport : ContentObject
         }
     }
 
-    internal static void PlayerLeft(SystemExitMessage? left)
+    internal static void PlayerLeft(SystemExitMessage left)
     {
-        if (NicknameId.IsNull(left!.System) || !ContentPlayer.AnyInSystem(left.System))
+        if (!left.System.IsValid || !ContentPlayer.AnyInSystem(left.System))
         {
             ClearShipQueue();
         }
@@ -1288,9 +1253,9 @@ public class SpaceSupport : ContentObject
             return;
         }
 
-        ContentPlayer? player = ContentPlayer.Find(left.Client);
+        ContentPlayer player = ContentPlayer.Require(left.Client);
 
-        if (player!.Ship != null)
+        if (player.Ship != null)
         {
             LinkedListNode<DockReservation>? entry = ShipQueue.FindDockEntry(ContentModule.Current._dockRequests, player.Ship.Id);
 
@@ -1302,11 +1267,11 @@ public class SpaceSupport : ContentObject
         system.RemovePlayer(player);
     }
 
-    public void MakeLoot(SystemInfo? system, uint ship, EquipmentItemVector loot, bool phantom)
+    public void MakeLoot(SystemInfo system, ObjectId ship, EquipmentItemVector loot, bool phantom)
     {
         List<EquipmentItem> items = loot.Equip;
 
-        items.SortAsVisualCpp((first, second) => first.GetArchetypeId() < second.GetArchetypeId());
+        items.SortAsVisualCpp((first, second) => first.GetArchetypeId().CompareTo(second.GetArchetypeId()) < 0);
         for (int index = 0; index < items.Count; index++)
         {
             EquipmentItem equipment = items[index];
@@ -1317,26 +1282,26 @@ public class SpaceSupport : ContentObject
             }
         }
 
-        NpcDirectives? npc = system!.FindShip(ship);
+        NpcDirectives? npc = system.FindShip(ship);
 
         if (npc == null)
         {
             return;
         }
 
-        List<ContentPlayer?> players = new();
+        List<ContentPlayer> players = new();
         float worth = 0.0f;
 
         system.GetPlayersNear(npc.GetPosition(), LootPlayerRange, players);
         foreach (ContentPlayer? player in players)
         {
-            worth += player!.GetWorth();
+            worth += player.GetWorth();
         }
 
         foreach (EquipmentItem equipment in items)
         {
             int totalWorth = FloatToInt(worth);
-            uint good = 0;
+            GoodId good = GoodId.None;
             bool commodity = false;
 
             GameApi.TranslateArchetypeToGood(equipment.GetArchetypeId(), ref good);
@@ -1352,7 +1317,7 @@ public class SpaceSupport : ContentObject
             int itemCount = equipment.GetCount();
             int count = 0;
 
-            if (totalWorth >= properties!.MinWorth)
+            if (totalWorth >= properties.MinWorth)
             {
                 int excess = totalWorth - properties.MinWorth;
                 int droppable = 0;
@@ -1382,18 +1347,18 @@ public class SpaceSupport : ContentObject
             equipment.SetCount(count);
         }
 
-        if (phantom && npc.IsNpcShip() && npc.GetAffiliation() != NoPhantomLootAffiliation)
+        if (phantom && npc.IsNpcShip() && npc.GetAffiliation() != ReputationGroupId.Nomads)
         {
-            List<PhantomLoot?> phantoms = new();
+            List<PhantomLoot> phantoms = new();
 
             PhantomLoot.Get(((NpcShip)npc).GetRank(), phantoms);
             foreach (PhantomLoot? lootType in phantoms)
             {
-                if (GameRandom.Chance(lootType!.Chance))
+                if (GameRandom.Chance(lootType.Chance))
                 {
                     EquipmentItem equipment = new();
 
-                    equipment.SetArchetypeId(lootType.Nickname.GetId());
+                    equipment.SetArchetypeId(new ArchetypeId(lootType.Nickname.GetId()));
                     equipment.SetCount((int)GameRandom.Range(lootType.MinDrop, lootType.MaxDrop));
                     items.Add(equipment);
                 }
@@ -1401,9 +1366,9 @@ public class SpaceSupport : ContentObject
         }
     }
 
-    public void PlayerLoot(EquipmentLootMessage? message)
+    public void PlayerLoot(EquipmentLootMessage message)
     {
-        if (ContentPlayer.FindByShip(message!.Inflictor) == null)
+        if (ContentPlayer.FindByShip(message.Inflictor) == null)
         {
             message.Item.SetCount(0);
             return;
@@ -1412,48 +1377,47 @@ public class SpaceSupport : ContentObject
         EquipmentItemVector loot = new();
 
         loot.Equip.Add(message.Item.Clone());
-        MakeLoot(SystemInfo.Get(message.System), message.Object, loot, false);
+        MakeLoot(SystemInfo.Require(message.System), message.Object, loot, false);
         message.Item.CopyFrom(loot.Equip[0]);
     }
 
     internal const float LootPlayerRange = 5000.0f;
-    internal const uint NoPhantomLootAffiliation = 0x62E8;
 
-    public void DeactivateLane(ShipRequestMessage? request)
+    public void DeactivateLane(ShipRequestMessage request)
     {
-        SpaceObjects.Activate(request!.Target, false, (int)request.Ship);
+        SpaceObjects.ActivateLaneRing(request.Target, false, request.Ship);
     }
 
-    public void RequestLane(LaneRequestMessage? request)
+    public void RequestLane(LaneRequestMessage request)
     {
         ObjectType type = ObjectType.None;
-        SpaceObjects.GetType(request!.Target, ref type);
+        SpaceObjects.GetType(request.Target, ref type);
 
-        int response = (int)DockHostResponse.Dock;
-        if ((type & ObjectType.TradelaneRing) != 0)
+        DockHostResponse response = DockHostResponse.Dock;
+        if (type == ObjectType.TradelaneRing)
         {
             ContentPlayer? player = ContentPlayer.FindByShip(request.Ship);
             if (player != null)
             {
-                int result = player.CheckTradeLane(request.Target, request.Parameter);
-                if (result == 1 || result == 2)
+                TradeLaneAccess result = player.CheckTradeLane(request.Target, request.NextRing);
+                if (result == TradeLaneAccess.Denied || result == TradeLaneAccess.OutsideException)
                 {
-                    response = (int)DockHostResponse.AccessDenied;
+                    response = DockHostResponse.AccessDenied;
                 }
             }
 
-            if (response == (int)DockHostResponse.Dock)
+            if (response == DockHostResponse.Dock)
             {
-                response = (int)DockHostResponse.ProceedDock;
+                response = DockHostResponse.ProceedDock;
                 GcsDockEvent @event = new(SystemInfo.Get(request.System), request.Target, request.Ship, response);
                 ContentModule.Current._gcsManager.Handle(@event);
             }
         }
 
         SpaceObjects.LaneResponse(request.Ship, response);
-        if (response == (int)DockHostResponse.ProceedDock)
+        if (response == DockHostResponse.ProceedDock)
         {
-            SpaceObjects.Activate(request.Target, true, (int)request.Ship);
+            SpaceObjects.ActivateLaneRing(request.Target, true, request.Ship);
         }
     }
 }

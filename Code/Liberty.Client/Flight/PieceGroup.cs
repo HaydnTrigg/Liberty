@@ -1,26 +1,30 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
 public class PieceGroup
 {
     public Shape? Shape;
-    public Universe.Zone? Zone;
+    [AllowNull]
+    public Universe.Zone Zone { get => field ?? throw new InvalidOperationException("The band has no zone."); set; }
     public float AmbientIntensity;
     public Vector Diffuse;
     public Vector Ambient;
     public Vector ColorShift;
     public Vector Color;
-    public GroupCell[]? Cells;
+    public GroupCell[] Cells = [];
     public float TextureAspect;
     public int CellCount;
     public float Height;
     public int VertexIncrease;
-    public int CullMode;
+    public BandCullMode CullMode;
     public float NearFraction;
     public int PieceCount;
     public int FirstPiece;
-    public FieldPiece[]? Pieces;
+    public FieldPiece[] Pieces = [];
     public float FadeNearOut;
     public float FadeNearIn;
     public float FadeFarIn;
@@ -30,6 +34,7 @@ public class PieceGroup
     public bool Lit;
     public int UnlitFrames;
 
+    internal const int MaxSuns = 4;
     internal const float LightWrap = 0.75f;
 
     public PieceGroup()
@@ -40,7 +45,7 @@ public class PieceGroup
         Color = new Vector(0.0f, 0.0f, 0.0f);
         Shape = null;
         Zone = null;
-        Cells = null;
+        Cells = [];
         CellCount = 0;
         Height = 1000.0f;
         FadeNearOut = 1500.0f;
@@ -51,18 +56,18 @@ public class PieceGroup
         OffsetPercent = false;
         TextureAspect = 1.0f;
         VertexIncrease = 1;
-        Pieces = null;
+        Pieces = [];
         PieceCount = 0;
-        CullMode = 0;
+        CullMode = BandCullMode.None;
         FirstPiece = 0;
         NearFraction = 1.0f;
     }
 
     protected virtual void Destruct()
     {
-        Cells = null;
+        Cells = [];
         CellCount = 0;
-        Pieces = null;
+        Pieces = [];
         PieceCount = 0;
     }
 
@@ -123,7 +128,7 @@ public class PieceGroup
             }
             else if (ini.IsValue("cull_mode"))
             {
-                CullMode = DoubleToInt(ini.GetValueNumber(0));
+                CullMode = (BandCullMode)DoubleToInt(ini.GetValueNumber(0));
             }
             else if (ini.IsValue("ambient_intensity"))
             {
@@ -137,7 +142,7 @@ public class PieceGroup
         Lit = false;
         UnlitFrames = 0;
 
-        Vector size = Zone!.GetSize();
+        Vector size = Zone.GetSize();
         if (size.Z < 0.1f)
         {
             size.Z = size.X;
@@ -251,9 +256,9 @@ public class PieceGroup
 
     public void LightZone()
     {
-        Vector position = Zone!.GetPosition();
-        global::System.Span<EngineLight?> lights = new EngineLight?[16];
-        int found = GameLight.FindNear(lights, 16, position, 100.0f, false);
+        Vector position = Zone.GetPosition();
+        global::System.Span<EngineLight?> lights = new EngineLight?[GameLight.MaxNearbyLights];
+        int found = GameLight.FindNear(lights, GameLight.MaxNearbyLights, position, 100.0f, false);
         if (found == 0)
         {
             return;
@@ -265,13 +270,13 @@ public class PieceGroup
         light = light + Color;
         light = ColorMath.Modulate(light, Ambient);
 
-        LightZoneSun[] suns = Arrays.New<LightZoneSun>(4);
+        LightZoneSun[] suns = Arrays.New<LightZoneSun>(MaxSuns);
         int sunCount = 0;
-        for (int lightIndex = 0; lightIndex < found && sunCount < 4; lightIndex++)
+        for (int lightIndex = 0; lightIndex < found && sunCount < MaxSuns; lightIndex++)
         {
-            if (lights[lightIndex]!.Type == EngineLight.Directional)
+            if (Require(lights[lightIndex]).Type == LightType.Directional)
             {
-                lights[lightIndex]!.Illuminate(position, ref suns[sunCount].Direction, ref light, ref suns[sunCount].Color);
+                Require(lights[lightIndex]).Illuminate(position, ref suns[sunCount].Direction, ref light, ref suns[sunCount].Color);
                 suns[sunCount].Direction.Normalize();
                 sunCount++;
             }
@@ -284,7 +289,7 @@ public class PieceGroup
             Vector back = light;
             for (int sunIndex = 0; sunIndex < sunCount; sunIndex++)
             {
-                float dot = Vector.Dot(suns[sunIndex].Direction, Cells![cellIndex].Normal);
+                float dot = Vector.Dot(suns[sunIndex].Direction, Cells[cellIndex].Normal);
                 if (dot > -LightWrap)
                 {
                     back = back + ColorMath.Modulate(suns[sunIndex].Color, Diffuse) * ((LightWrap + dot) / (LightWrap + 1.0f));
@@ -297,7 +302,7 @@ public class PieceGroup
             }
             ColorMath.Saturate(ref front);
             ColorMath.Saturate(ref back);
-            Cells![cellIndex].FrontColor = front;
+            Cells[cellIndex].FrontColor = front;
             Cells[cellIndex].BackColor = back;
         }
         Lit = true;
@@ -319,7 +324,7 @@ public class PieceGroup
         float farOut = FadeFarOut * FadeFarOut;
         for (int cellIndex = 0; cellIndex < CellCount; cellIndex++)
         {
-            Cells![cellIndex].UpdateFade(cameraPosition, nearOut, nearIn, farIn, farOut);
+            Cells[cellIndex].UpdateFade(cameraPosition, nearOut, nearIn, farIn, farOut);
         }
     }
 
@@ -346,11 +351,11 @@ public class PieceGroup
         }
         int row = 0;
         int next = 1;
-        int end = Pieces![pieceIndex].End;
-        OpenGl.Begin(OpenGl.Triangles);
+        int end = Pieces[pieceIndex].End;
+        OpenGl.Begin(PrimitiveMode.Triangles);
         for (int side = 0; side < 2; side++)
         {
-            if (side + 1 == CullMode)
+            if ((BandCullMode)(side + 1) == CullMode)
             {
                 continue;
             }
@@ -366,7 +371,7 @@ public class PieceGroup
                 {
                     nextIndex -= CellCount;
                 }
-                GroupCell cellA = Cells![cellIndex];
+                GroupCell cellA = Cells[cellIndex];
                 GroupCell cellB = Cells[nextIndex];
                 bool bothFacing = cellA.Facing && cellB.Facing;
                 if (side == 0 ? bothFacing : !bothFacing)
@@ -379,7 +384,7 @@ public class PieceGroup
                 Vector colorA;
                 if (cellA.Facing)
                 {
-                    if (CullMode == 2)
+                    if (CullMode == BandCullMode.Front)
                     {
                         fadeA = 0.0f;
                     }
@@ -387,7 +392,7 @@ public class PieceGroup
                 }
                 else
                 {
-                    if (CullMode == 1)
+                    if (CullMode == BandCullMode.Behind)
                     {
                         fadeA = 0.0f;
                     }
@@ -396,7 +401,7 @@ public class PieceGroup
                 Vector colorB;
                 if (cellB.Facing)
                 {
-                    if (CullMode == 2)
+                    if (CullMode == BandCullMode.Front)
                     {
                         fadeB = 0.0f;
                     }
@@ -404,7 +409,7 @@ public class PieceGroup
                 }
                 else
                 {
-                    if (CullMode == 1)
+                    if (CullMode == BandCullMode.Behind)
                     {
                         fadeB = 0.0f;
                     }
@@ -451,7 +456,7 @@ public class PieceGroup
         {
             index = 0;
         }
-        return Pieces![index].Position;
+        return Pieces[index].Position;
     }
 
     public float GetPieceRadius(int piece)
@@ -461,7 +466,7 @@ public class PieceGroup
         {
             index = 0;
         }
-        return Pieces![index].Radius;
+        return Pieces[index].Radius;
     }
 
     public void SetLighting(in Vector diffuse, in Vector ambient)

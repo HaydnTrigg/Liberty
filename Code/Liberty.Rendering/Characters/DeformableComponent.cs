@@ -5,6 +5,7 @@ using Liberty.Engine.Scene.Animation;
 using Liberty.Files.FileSystems;
 using Liberty.Files.Profile;
 using Liberty.Platform;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
@@ -16,7 +17,9 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     public float DeformPeriod { get; } = section?.GetUnsigned("DeformRate", 0) is uint rate and not 0 ? 1.0f / rate : 0;
 
-    internal SceneEngine? Engine => _engine;
+    internal SceneEngine Engine => _engine ?? throw new InvalidOperationException("The deformable component is not initialized.");
+
+    private AnimationComponent Animation => _animation ?? throw new InvalidOperationException("The deformable component has no animation component.");
 
     public IDeformableGraphics? Graphics { get; set; }
 
@@ -41,7 +44,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
             return null;
         }
 
-        DeformableObject deformable = new(this, _engine!, _animation!);
+        DeformableObject deformable = new(this, Engine, Animation);
         if (deformable.Create(parts))
         {
             return deformable;
@@ -72,17 +75,16 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         }
         else
         {
-            int index = _engine!.CreateArchetype(PartName.FromName(name), file);
+            int index = Engine.CreateArchetype(PartName.FromName(name), file);
             if (index != SceneEngine.InvalidIndex)
             {
-                object? part = _engine.QueryArchetypeInterface(index, "IVMeshLibrary");
-                if (part == null)
+                if (Engine.GetComponent<RenderManagerComponent>()?.Renderer.QueryArchetype(index, typeof(VMeshPart)) is VMeshPart)
                 {
-                    _engine.ReleaseArchetype(index);
+                    result = new RigidMesh(this, Engine, name, index);
                 }
                 else
                 {
-                    result = new RigidMesh(this, _engine, name, index, part);
+                    Engine.ReleaseArchetype(index);
                 }
             }
         }
@@ -106,8 +108,6 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
     public void DestroyArchetype(int archetype)
     {
     }
-
-    public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
 
     public void CreateInstance(int instance, int archetype)
     {

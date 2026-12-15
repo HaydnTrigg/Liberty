@@ -75,7 +75,7 @@ public class ThornSound : ThornComponent
 
     internal const string TrentLinePrefix = "$BGCS_Trent_";
 
-    public ThornSound(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornSound(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Name = null;
         Speaker = null;
@@ -91,8 +91,8 @@ public class ThornSound : ThornComponent
         Pan = 0;
         MinDistance = 1.0e9f;
         MaxDistance = 1.0e9f;
-        InnerAngle = 360;
-        OuterAngle = 360;
+        InnerAngle = Sound.OpenConeAngle;
+        OuterAngle = Sound.OpenConeAngle;
         OuterAttenuation = 0;
         ReverbMix = 0;
         Frame.Position = new Vector(0.0f, 0.0f, 0.0f);
@@ -137,7 +137,7 @@ public class ThornSound : ThornComponent
         }
     }
 
-    public void LoadVoice(uint voiceId, CharacterObject? character)
+    public void LoadVoice(uint voiceId, CharacterObject character)
     {
         if (!IsVoiceLine || Name == null || Name.Length == 0)
         {
@@ -204,21 +204,15 @@ public class ThornSound : ThornComponent
 
         uint voiceId = 0;
         CharacterObject? character = null;
-        bool found = false;
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            if (components[entityIndex] != null && components[entityIndex].GetSpeaker(Speaker, ref voiceId, ref character))
+            if (components[entityIndex] is ThornComponent component && component.GetSpeaker(Speaker, ref voiceId, ref character))
             {
-                found = true;
-                break;
+                LoadVoice(voiceId, character);
+                return;
             }
         }
-        if (!found)
-        {
-            GameLog.Error($"Speaker name {Speaker} for sound {Name} in script {Script.Name} does not match any entity names, sound cannot play");
-            return;
-        }
-        LoadVoice(voiceId, character);
+        GameLog.Error($"Speaker name {Speaker} for sound {Name} in script {Script.Name} does not match any entity names, sound cannot play");
     }
 
     public bool IsFinished()
@@ -263,7 +257,7 @@ public class ThornSound : ThornComponent
                 PlayOptions parameters = new PlayOptions();
                 parameters.Streamed = false;
                 parameters.Is3d = Spatial;
-                parameters.Loop = (sound.Flags & global::Liberty.Engine.Thorn.ThornEventFlags.LoopSound) != 0;
+                parameters.Loop = sound.Loop;
                 parameters.OffsetMilliseconds = offset;
                 Sound.Play(Archetype, parameters, ref this.Source, false);
             }
@@ -305,74 +299,74 @@ public class ThornSound : ThornComponent
         UpdateSound();
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation))
         {
             ApplyAttenuation(properties.Attenuation);
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Pan) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Pan))
         {
             Pan = properties.Pan;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.MinimumDistance) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.MinimumDistance))
         {
             MinDistance = properties.MinimumDistance;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.MaximumDistance) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.MaximumDistance))
         {
             MaxDistance = properties.MaximumDistance;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.InsideConeAngle) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.InsideConeAngle))
         {
             InnerAngle = properties.InsideConeAngle;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.OutsideConeAngle) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.OutsideConeAngle))
         {
             OuterAngle = properties.OutsideConeAngle;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.OutsideConeAttenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.OutsideConeAttenuation))
         {
             OuterAttenuation = properties.OutsideConeAttenuation;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.ReverbMix) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.ReverbMix))
         {
             ReverbMix = properties.ReverbMix;
         }
         UpdateSound();
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation))
         {
             properties.Attenuation = Attenuation;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Pan) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Pan))
         {
             properties.Pan = Pan;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.MinimumDistance) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.MinimumDistance))
         {
             properties.MinimumDistance = MinDistance;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.MaximumDistance) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.MaximumDistance))
         {
             properties.MaximumDistance = MaxDistance;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.InsideConeAngle) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.InsideConeAngle))
         {
             properties.InsideConeAngle = InnerAngle;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.OutsideConeAngle) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.OutsideConeAngle))
         {
             properties.OutsideConeAngle = OuterAngle;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.OutsideConeAttenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.OutsideConeAttenuation))
         {
             properties.OutsideConeAttenuation = OuterAttenuation;
         }
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.ReverbMix) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.ReverbMix))
         {
             properties.ReverbMix = ReverbMix;
         }

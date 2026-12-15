@@ -8,14 +8,14 @@ public class CharacterProperties
     }
 
     public uint Id = 0;
-    public uint Client = 0;
-    public uint Room = 0;
-    public uint IndividualName = 0;
-    public int Affiliation = -1;
+    public ClientId Client;
+    public RoomId Room;
+    public StringId IndividualName = StringId.None;
+    public ReputationGroupId Affiliation = ReputationGroupId.None;
     public string Name = "";
     public string Placement = "";
-    public int Occupancy = 0;
-    public int Posture = 0;
+    public Occupancy Occupancy = Occupancy.Npc;
+    public Posture Posture = Posture.Stand;
     public Costume Costume = new();
     public string Script = "";
     public int Behavior = -1;
@@ -48,14 +48,14 @@ public class CharacterProperties
     public void Initialize(CharacterDescription description)
     {
         Id = 0;
-        Client = 0;
+        Client = ClientId.None;
         Room = description.Location;
-        IndividualName = (uint)description.IndividualName;
-        Affiliation = (int)description.Affiliation;
+        IndividualName = description.IndividualName;
+        Affiliation = description.Affiliation;
         Name = "";
         Placement = description.PlacementName != null ? description.PlacementName : "";
-        Occupancy = 0;
-        Posture = 0;
+        Occupancy = Occupancy.Npc;
+        Posture = Posture.Stand;
         Costume = description.Costume;
         Script = description.Posture != null ? description.Posture : "";
         Behavior = description.Behavior;

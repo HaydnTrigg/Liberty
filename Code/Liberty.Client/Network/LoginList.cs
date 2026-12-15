@@ -5,8 +5,6 @@ namespace Liberty.Client.Network;
 
 public class LoginList
 {
-    private const uint KeyRead = 0x20019;
-
     public void SetAccount(string account)
     {
         Login(Current).Account = account;
@@ -21,10 +19,10 @@ public class LoginList
 
         RegistryKeyStack keys = new RegistryKeyStack();
         keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
-        if (keys.Open(ClientConfig.RegistryKey, KeyRead) != null)
+        if (keys.Open(ClientConfig.RegistryKey) != null)
         {
             int id = 0;
-            for (int loginNumber = 1; keys.Open($"MP\\Logins\\Login{loginNumber}", KeyRead) != null; loginNumber++)
+            for (int loginNumber = 1; keys.Open($"MP\\Logins\\Login{loginNumber}") != null; loginNumber++)
             {
                 keys.GetInt("id", ref id);
                 LoginInfo login = Login((uint)id);

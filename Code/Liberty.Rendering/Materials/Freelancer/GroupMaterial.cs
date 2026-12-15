@@ -1,3 +1,5 @@
+using Liberty.Files;
+
 namespace Liberty.Rendering.Materials.Freelancer;
 
 internal static class GroupMaterial
@@ -12,15 +14,15 @@ internal static class GroupMaterial
         }
         else
         {
-            context.Material!.Apply(context);
+            context.RequiredMaterial.Apply(context);
         }
     }
 
     public static bool Unapply(MaterialContext context) =>
-        context.Material is BatchedMaterial batched ? batched.SuperUnapply(context) : context.Material!.Unapply(context);
+        context.Material is BatchedMaterial batched ? batched.SuperUnapply(context) : context.RequiredMaterial.Unapply(context);
 
-    public static bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags) =>
+    public static bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options) =>
         context.Material is BatchedMaterial batched
-            ? batched.SuperRender(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags)
-            : context.Material!.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            ? batched.SuperRender(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options)
+            : context.RequiredMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
 }

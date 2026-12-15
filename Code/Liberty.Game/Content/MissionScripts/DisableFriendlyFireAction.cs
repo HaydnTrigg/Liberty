@@ -6,7 +6,7 @@ public class DisableFriendlyFireAction : TriggerAction
 {
     public List<string> Names = new();
 
-    public DisableFriendlyFireAction(MissionBase? mission) : base(mission)
+    public DisableFriendlyFireAction(MissionBase mission) : base(mission)
     {
     }
 

@@ -1,7 +1,8 @@
 namespace Liberty.Game.Content.Encounters;
 
-public static class EncounterPartKind
+public enum EncounterPartKind
 {
-    public const int BonusLoot = 1;
-    public const int CriticalLoot = 2;
+    None,
+    BonusLoot,
+    CriticalLoot,
 }

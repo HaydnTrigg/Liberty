@@ -10,15 +10,15 @@ public sealed class FullStream : ChannelObject
     private Matrix3 _startOrientation = Matrix3.Identity;
     private Vector _startPosition;
 
-    internal FullStream(SceneEngine? engine, ChannelArchetype? archetype) : base(engine, archetype)
+    internal FullStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
     {
     }
 
-    internal FullStream(SceneEngine? engine, IVirtualChannel control) : base(engine, control)
+    internal FullStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
     {
     }
 
-    internal override uint DataType => ChannelArchetype.QuaternionType | ChannelArchetype.VectorType;
+    internal override ChannelDataType DataType => ChannelDataType.VectorAndQuaternion;
 
     internal override Span<float> Result => _lastResult;
 
@@ -30,8 +30,8 @@ public sealed class FullStream : ChannelObject
 
     internal Quaternion Orientation
     {
-        get => Quaternion.From(_lastResult.AsSpan(3));
-        private set => value.CopyTo(_lastResult.AsSpan(3));
+        get => Quaternion.From(_lastResult.AsSpan(Pose.OrientationOffset));
+        private set => value.CopyTo(_lastResult.AsSpan(Pose.OrientationOffset));
     }
 
     private void InterpolateRelative(Span<float> destination, ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
@@ -40,17 +40,17 @@ public sealed class FullStream : ChannelObject
 
         if (Weight != 1.0f)
         {
-            Quaternion.Slerp(Quaternion.Identity, Quaternion.From(destination[3..]), Weight).CopyTo(destination[3..]);
+            Quaternion.Slerp(Quaternion.Identity, Quaternion.From(destination[Pose.OrientationOffset..]), Weight).CopyTo(destination[Pose.OrientationOffset..]);
         }
     }
 
     internal override void InterpolateAndStore(ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
     {
-        Span<float> frame = new float[7];
+        Span<float> frame = new float[Pose.FloatCount];
         InterpolateRelative(frame, baseValue, nextValue, ratio);
 
         Vector framePosition = Vector.From(frame);
-        Quaternion frameOrientation = Quaternion.From(frame[3..]);
+        Quaternion frameOrientation = Quaternion.From(frame[Pose.OrientationOffset..]);
 
         if (Target.Type == TargetType.Object)
         {
@@ -68,7 +68,7 @@ public sealed class FullStream : ChannelObject
     internal override void Blend(Span<float> destination, ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
     {
         Vector.Lerp(Vector.From(baseValue), Vector.From(nextValue), ratio).CopyTo(destination);
-        Quaternion.Slerp(Quaternion.From(baseValue[3..]), Quaternion.From(nextValue[3..]), ratio).CopyTo(destination[3..]);
+        Quaternion.Slerp(Quaternion.From(baseValue[Pose.OrientationOffset..]), Quaternion.From(nextValue[Pose.OrientationOffset..]), ratio).CopyTo(destination[Pose.OrientationOffset..]);
     }
 
     private static Vector Between(ReadOnlySpan<float> baseValue, ReadOnlySpan<float> nextValue, float ratio)
@@ -79,7 +79,7 @@ public sealed class FullStream : ChannelObject
 
     internal override Vector GetTranslation(float interval)
     {
-        ChannelArchetype archetype = Archetype!;
+        ChannelArchetype archetype = RequiredArchetype;
 
         interval *= TimeScale;
 
@@ -100,7 +100,7 @@ public sealed class FullStream : ChannelObject
         Vector startOffset = Between(baseValue, nextValue, ratio);
         startOffset *= Weight * TranslationScale;
 
-        if (overrun && (Flags & AnimationFlags.Loop) != 0)
+        if (overrun && Options.Loop)
         {
             archetype.GetDataAtExtreme(!IsBackwards, out ReadOnlySpan<float> lastValue);
 
@@ -151,7 +151,7 @@ public sealed class FullStream : ChannelObject
         absolute = default;
         offset = default;
 
-        ChannelArchetype archetype = Archetype!;
+        ChannelArchetype archetype = RequiredArchetype;
         ReadOnlySpan<float> baseValue;
         ReadOnlySpan<float> nextValue;
         float ratio;
@@ -170,7 +170,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        Span<float> frame = new float[7];
+        Span<float> frame = new float[Pose.FloatCount];
         InterpolateRelative(frame, baseValue, nextValue, ratio);
 
         offset = Vector.From(frame);
@@ -197,12 +197,12 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        ChannelArchetype archetype = Archetype!;
+        ChannelArchetype archetype = RequiredArchetype;
         ReadOnlySpan<float> baseValue = default;
         ReadOnlySpan<float> nextValue = default;
         float ratio = 0;
 
-        if (parameters.StartTime == 0.0f || (parameters.Flags & AnimationFlags.NoTranslationOffset) != 0 ||
+        if (parameters.StartTime == 0.0f || parameters.Options.NoTranslationOffset ||
             archetype.GetDataPair(PlaybackHead, out baseValue, out nextValue, out ratio) != GeneralResult.Ok)
         {
             if (parameters.Transform is Transform start)
@@ -212,16 +212,16 @@ public sealed class FullStream : ChannelObject
             }
             else
             {
-                _startOrientation = Engine!.GetOrientation(Target.Instance);
+                _startOrientation = Engine.GetOrientation(Target.Instance);
                 _startPosition = Engine.GetPosition(Target.Instance);
             }
         }
         else
         {
-            Span<float> data = new float[7];
+            Span<float> data = new float[Pose.FloatCount];
             InterpolateRelative(data, baseValue, nextValue, ratio);
             Vector positionOffset = Vector.From(data) * (TranslationScale * Weight);
-            Quaternion orientationOffset = Quaternion.From(data[3..]);
+            Quaternion orientationOffset = Quaternion.From(data[Pose.OrientationOffset..]);
 
             if (parameters.Transform is Transform start)
             {
@@ -230,7 +230,7 @@ public sealed class FullStream : ChannelObject
             }
             else
             {
-                _startOrientation = Engine!.GetOrientation(Target.Instance) * new Matrix3(orientationOffset).Transpose();
+                _startOrientation = Engine.GetOrientation(Target.Instance) * new Matrix3(orientationOffset).Transpose();
                 _startPosition = Engine.GetPosition(Target.Instance) - _startOrientation * positionOffset;
             }
         }
@@ -243,7 +243,7 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        if (Archetype!.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
+        if (RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
         {
             return;
         }
@@ -262,18 +262,18 @@ public sealed class FullStream : ChannelObject
             return;
         }
 
-        if (Archetype!.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
+        if (RequiredArchetype.GetDataPair(PlaybackHead, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) != GeneralResult.Ok)
         {
             return;
         }
 
-        Span<float> frame = new float[7];
+        Span<float> frame = new float[Pose.FloatCount];
         InterpolateRelative(frame, baseValue, nextValue, ratio);
 
         Vector positionOffset = Vector.From(frame);
-        Quaternion orientationOffset = Quaternion.From(frame[3..]);
+        Quaternion orientationOffset = Quaternion.From(frame[Pose.OrientationOffset..]);
 
-        Matrix3 relative = orientation * Engine!.GetOrientation(Target.Instance).Transpose();
+        Matrix3 relative = orientation * Engine.GetOrientation(Target.Instance).Transpose();
 
         Matrix3 newStartOrientation = relative * _startOrientation;
 

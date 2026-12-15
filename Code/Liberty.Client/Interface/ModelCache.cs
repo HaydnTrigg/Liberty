@@ -54,13 +54,13 @@ public class ModelCache
         try
         {
             var openDescription = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(openDescription, out fileSystem) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(openDescription, out fileSystem) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
                 return;
 
             ModelLibraries? modelMaterials = ModelLibraryRegister.LoadFrom(fileSystem, file, true, -1);
             int loaded = -1;
             global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = null;
-            if (!Archetype.Load(fileSystem, ref loaded, ref scripts))
+            if (!Archetype.Load(Require(fileSystem), ref loaded, ref scripts))
                 return;
             archetype = loaded;
 

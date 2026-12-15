@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -70,7 +71,7 @@ public class BaseRichTextWindow : WindowControl
 
     public bool AutoScrollBar;
 
-    public int VerticalAlign;
+    public RichTextAlignment VerticalAlign;
 
     public ToolTipInfo Tip = new();
 
@@ -83,14 +84,6 @@ public class BaseRichTextWindow : WindowControl
     public bool FollowEnd;
 
     public Vector TextOffset;
-
-    public const int AlignScroll = 0;
-
-    public const int AlignTop = 1;
-
-    public const int AlignCenter = 2;
-
-    public const int AlignBottom = 3;
 
     public BaseRichTextWindow()
     {
@@ -105,12 +98,12 @@ public class BaseRichTextWindow : WindowControl
         Margin = 0.002f;
         TextHeight = 0;
         Pitch = 0;
-        VerticalAlign = AlignScroll;
+        VerticalAlign = RichTextAlignment.Scroll;
         NoHit = false;
         HasTip = false;
         Tip.Clear();
         Tip.Id = ToolTipObjectId(this);
-        Tip.TextId = 0;
+        Tip.TextId = StringId.None;
         SetFollowEnd(false);
         Width = Height = 0.0f;
         Left = Top = Right = Bottom = 0.0f;
@@ -187,16 +180,16 @@ public class BaseRichTextWindow : WindowControl
         scrollX = ScrollX;
         switch (VerticalAlign)
         {
-            case AlignScroll:
+            case RichTextAlignment.Scroll:
                 scrollY = ScrollY;
                 break;
-            case AlignTop:
+            case RichTextAlignment.Top:
                 scrollY = 0;
                 break;
-            case AlignCenter:
+            case RichTextAlignment.Center:
                 scrollY = -((PixelHeight - TextHeight) / 2);
                 break;
-            case AlignBottom:
+            case RichTextAlignment.Bottom:
                 scrollY = TextHeight - PixelHeight;
                 break;
             default:
@@ -226,7 +219,7 @@ public class BaseRichTextWindow : WindowControl
         FollowEnd = value;
     }
 
-    public void SetVerticalAlign(int value)
+    public void SetVerticalAlign(RichTextAlignment value)
     {
         VerticalAlign = value;
         Invalidate(true, false);
@@ -353,7 +346,7 @@ public class BaseRichTextWindow : WindowControl
             byte[] pixels = new byte[Pitch * TextBitmap.GetHeight()];
             PixelFormatId sourceFormat = new(16, 5, 5, 5, 1);
             PixelFormatId textureFormat = new(16, 5, 5, 5, 1);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref textureFormat.Format, pixels, ref sourceFormat.Format, TextBitmap.GetWidth(),
+            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref textureFormat.Format, pixels, ref sourceFormat.Format, TextBitmap.GetWidth(),
                 TextBitmap.GetHeight(), Pitch, QuadCache.DrawImage);
             global::Liberty.Client.Images.BigImage? instance = global::Liberty.Client.Images.BigImage.Create(imageDescription);
             if (instance != null)
@@ -431,9 +424,9 @@ public class BaseRichTextWindow : WindowControl
         DirtyLayout = false;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
         Left = Top = Right = Bottom = 0.0f;
         ScreenRectangle.Left = ScreenRectangle.Right = ScreenRectangle.Top = ScreenRectangle.Bottom = PixelWidth = PixelHeight = 0;
         TextOffset = default;
@@ -492,13 +485,13 @@ public class BaseRichTextWindow : WindowControl
             Layout();
             switch (VerticalAlign)
             {
-                case AlignBottom:
+                case RichTextAlignment.Bottom:
                     SetOrigin(PixelHeight - TextHeight, -ScrollX);
                     break;
-                case AlignCenter:
+                case RichTextAlignment.Center:
                     SetOrigin((PixelHeight - TextHeight) / 2, -ScrollX);
                     break;
-                case AlignTop:
+                case RichTextAlignment.Top:
                     SetOrigin(0, -ScrollX);
                     break;
             }
@@ -571,38 +564,37 @@ public class BaseRichTextWindow : WindowControl
 
             if (Outline)
             {
-                OpenGl.Disable(OpenGl.DepthTest);
-                OpenGl.Disable(OpenGl.CullFace);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
+                OpenGl.Disable(GlCapability.DepthTest);
+                OpenGl.Disable(GlCapability.CullFace);
+                RenderHost.Pipeline.SetZEnable(false);
+                RenderHost.Pipeline.SetZWriteEnable(false);
+                RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
                 OpenGl.WorldTransform(null, Transform);
                 OpenGl.Color4ubv(OutlineColor);
-                OpenGl.Disable(OpenGl.Texture2D);
-                OpenGl.Begin(OpenGl.LineLoop);
+                OpenGl.Disable(GlCapability.Texture2D);
+                OpenGl.Begin(PrimitiveMode.LineLoop);
                 OpenGl.Vertex3f(0.0f, 0.0f, 0.0f);
                 OpenGl.Vertex3f(GetWidth(), 0.0f, 0.0f);
                 OpenGl.Vertex3f(GetWidth(), -Height, 0.0f);
                 OpenGl.Vertex3f(0.0f, -Height, 0.0f);
                 OpenGl.End();
-                OpenGl.Enable(OpenGl.DepthTest);
-                OpenGl.DepthMask(1);
+                OpenGl.Enable(GlCapability.DepthTest);
+                OpenGl.DepthMask(true);
             }
         }
         DrawOwn();
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.ScrollMoved)
+        if (command == WindowCommand.ScrollMoved)
         {
-            UIScroll? scroll = sender as UIScroll;
-            if (scroll == VerticalScrollBar)
+            if (sender as UIScroll == VerticalScrollBar)
             {
                 int scrollX = 0;
                 int scrollY = 0;
                 GetScroll(ref scrollX, ref scrollY);
-                scrollY = FloatToInt(scroll.GetScrollValue());
+                scrollY = FloatToInt(Require(VerticalScrollBar).GetScrollValue());
                 SetScroll(scrollX, scrollY);
                 return true;
             }
@@ -652,7 +644,7 @@ public class BaseRichTextWindow : WindowControl
         return exact ? result >> 1 : result;
     }
 
-    internal static void RequestToolTip(BaseRichTextWindow? window)
+    internal static void RequestToolTip(BaseRichTextWindow window)
     {
         if (window.HasTip)
         {

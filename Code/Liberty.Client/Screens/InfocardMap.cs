@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Client.Screens;
 
 public static class InfocardMap
 {
+    [MemberNotNull(nameof(s_map))]
     public static void Create()
     {
         if (s_map == null)
@@ -18,14 +20,14 @@ public static class InfocardMap
         s_map = null;
     }
 
-    public static bool Find(int ids, ref InfocardMapEntry? entry)
+    public static bool Find(StringId ids, [NotNullWhen(true)] ref InfocardMapEntry? entry)
     {
         if (s_map == null)
         {
             return false;
         }
 
-        if (!s_map.TryGetValue((uint)ids, out InfocardMapEntry? found))
+        if (!s_map.TryGetValue(ids, out InfocardMapEntry? found))
         {
             return false;
         }
@@ -39,9 +41,9 @@ public static class InfocardMap
         bool createdForCensus = s_map == null;
         Create();
         census.Section("client.infocard_map");
-        foreach ((uint ids, InfocardMapEntry entry) in s_map!)
+        foreach ((StringId ids, InfocardMapEntry entry) in s_map)
         {
-            using CensusScope scope = new(census, $"infocard_map {ids}");
+            using CensusScope scope = new(census, $"infocard_map {ids:d}");
             census.Integer("infocard", entry.Infocard);
             census.Integer("flag1", entry.TradesEquipment);
             census.Integer("flag2", entry.TradesGoods);
@@ -54,9 +56,9 @@ public static class InfocardMap
         }
     }
 
-    internal static SortedDictionary<uint, InfocardMapEntry>? s_map = null;
+    internal static SortedDictionary<StringId, InfocardMapEntry>? s_map = null;
 
-    internal static void Load(SortedDictionary<uint, InfocardMapEntry> entries)
+    internal static void Load(SortedDictionary<StringId, InfocardMapEntry> entries)
     {
         string path = "";
         GamePaths.GetFileSystemPath(ref path, "interface\\InfocardMap.ini", null);
@@ -80,9 +82,9 @@ public static class InfocardMap
                     continue;
                 }
 
-                uint ids = (uint)FloatToInt(ini.GetValueFloat(0));
+                StringId ids = (StringId)FloatToInt(ini.GetValueFloat(0));
                 InfocardMapEntry entry = new();
-                entry.Infocard = (uint)FloatToInt(ini.GetValueFloat(1));
+                entry.Infocard = (StringId)FloatToInt(ini.GetValueFloat(1));
                 entry.TradesEquipment = 1;
                 entry.TradesGoods = 1;
                 entry.TradesShips = 1;

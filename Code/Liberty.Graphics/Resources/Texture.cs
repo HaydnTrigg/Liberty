@@ -25,6 +25,8 @@ internal sealed class Texture : IDisposable
         IsDecoded = decoded;
     }
 
+    private ID3D11Texture2D GpuTexture => _texture ?? throw new InvalidOperationException("The texture is disposed.");
+
     public SurfaceFormat Format { get; }
 
     public int Width { get; }
@@ -72,7 +74,7 @@ internal sealed class Texture : IDisposable
             BindFlags = BindFlags.ShaderResource,
             MiscFlags = cube ? Texture2DDescription.MiscTextureCube : 0,
         };
-        if (!HResult.Check(device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), $"CreateTexture2D({width} x {height} {format})"))
+        if (!HResult.Check(device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), $"CreateTexture2D({width} x {height} {format})") || created == null)
         {
             return null;
         }
@@ -85,7 +87,7 @@ internal sealed class Texture : IDisposable
             MostDetailedMip = 0,
             MipLevels = (uint)levels,
         };
-        if (!HResult.Check(device.Device.CreateShaderResourceView(created!, viewDescription, out result._view), "CreateShaderResourceView(texture)"))
+        if (!HResult.Check(device.Device.CreateShaderResourceView(created, viewDescription, out result._view), "CreateShaderResourceView(texture)"))
         {
             result.Dispose();
             return null;
@@ -112,7 +114,7 @@ internal sealed class Texture : IDisposable
         uint subresource = (uint)Subresource(face, level);
         if (SurfaceFormats.SameBytes(Format, GpuFormat) && !IsDecoded)
         {
-            _device.Context.UpdateSubresource(_texture!, subresource, pixels, (uint)pitch);
+            _device.Context.UpdateSubresource(GpuTexture, subresource, pixels, (uint)pitch);
             return;
         }
 
@@ -126,7 +128,7 @@ internal sealed class Texture : IDisposable
             PixelConversion.Convert(expanded, width, height, width * 4, SurfaceFormats.Layout(SurfaceFormat.A8R8G8B8),
                 pixels, width, height, pitch, SurfaceFormats.Layout(Format), default, default);
         }
-        _device.Context.UpdateSubresource<byte>(_texture!, subresource, expanded, (uint)width * 4);
+        _device.Context.UpdateSubresource<byte>(GpuTexture, subresource, expanded, (uint)width * 4);
     }
 
     public byte[]? Lock(int face, int level, out int pitch)
@@ -170,12 +172,12 @@ internal sealed class Texture : IDisposable
             Usage = Usage.Staging,
             CpuAccessFlags = CpuAccessFlags.Read,
         };
-        if (!HResult.Check(_device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), "CreateTexture2D(texture read back)"))
+        if (!HResult.Check(_device.Device.CreateTexture2D(description, out ID3D11Texture2D? created), "CreateTexture2D(texture read back)") || created == null)
         {
             return;
         }
-        using ID3D11Texture2D staging = created!;
-        _device.Context.CopySubresourceRegion(staging, 0, _texture!, (uint)Subresource(face, level));
+        using ID3D11Texture2D staging = created;
+        _device.Context.CopySubresourceRegion(staging, 0, GpuTexture, (uint)Subresource(face, level));
         int rows = SurfaceFormats.Rows(Format, height);
         if (SurfaceFormats.SameBytes(Format, GpuFormat))
         {

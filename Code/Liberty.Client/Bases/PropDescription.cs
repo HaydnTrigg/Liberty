@@ -1,16 +1,22 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Bases;
 
 public class PropDescription
 {
-    public string Archetype = "";
-    public string Name = "";
-    public int Category;
+    public string? Archetype = "";
+
+    public string RequiredArchetype => Archetype ?? throw new InvalidOperationException("The prop has no template name.");
+    public string? Name = "";
+    public PetalCategory Category;
     public Csys Csys = new();
-    public string Loadout = "";
+    [AllowNull]
+    public string Loadout { get => field ?? throw new InvalidOperationException("The prop has no loadout name."); set; } = "";
 
     public PropDescription()
     {
-        Category = -1;
+        Category = PetalCategory.None;
         Csys.SetIdentity();
     }
 }

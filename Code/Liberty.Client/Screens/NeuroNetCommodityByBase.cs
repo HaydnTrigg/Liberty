@@ -13,27 +13,25 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 {
     public class Row
     {
-        public WindowControl? Price;
-        public WindowControl? Stock;
-        public WindowControl? Base;
-        public WindowControl? System;
+        public required WindowControl Price;
+        public required WindowControl Stock;
+        public required WindowControl Base;
+        public required WindowControl System;
     }
 
     public const int RowCount = 13;
-    public uint ArchetypeId;
-    public WindowControl? CloseButton;
-    public WindowControl?[] ColumnTitles = new WindowControl?[4];
-    public UIScroll? ScrollBar;
-    public int SortOrder;
+    public ArchetypeId ArchetypeId;
+    public CommoditySortOrder SortOrder;
     public int FirstShownBase;
-    public NeuroNetCommodityByBase.Row[] Rows = Arrays.New<NeuroNetCommodityByBase.Row>(13);
+
+    private ControlSet Controls { get => field ?? throw new InvalidOperationException("The commodity window has no controls."); set; }
 
     public class SetupColumn
     {
-        public string? Name;
+        public required string Name;
         public float X;
         public float Width;
-        public uint Ids;
+        public StringId Ids;
     }
 
     private static SetupColumn[] s_setupColumns = new SetupColumn[]
@@ -44,19 +42,19 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         new() { Name = "CommodityByBaseBuySellTitle", X = -0.272f, Width = 0.1f, Ids = IdsStockTitle }
     };
 
-    public override bool Setup(Window3D? owner, object? argument)
+    public override bool Setup(Window3D? owner, IWindowSetup? setup)
     {
-        ArchetypeId = (uint)argument!;
+        ArchetypeId = RequireSetup<CommoditySetup>(setup).ArchetypeId;
         FirstShownBase = 0;
-        SortOrder = 0;
+        SortOrder = CommoditySortOrder.None;
         SetModel("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
         Size.Set(Object);
 
-        TextControl? title = CreateText("CommodityByBaseTitle", "PageHeader", new Vector(-0.417f, 0.258f, 0.0f), null,
-            0.837f, 0.06f, 0, TextBox.AlignCenter, 0, true);
+        TextControl title = CreateText("CommodityByBaseTitle", "PageHeader", new Vector(-0.417f, 0.258f, 0.0f), null,
+            0.837f, 0.06f, StringId.None, TextAlignment.Center, StringId.None, true);
         string text = "";
         ResourceStrings.Load(IdsBasesTitle, ref text, NeuroNet.BufferSize);
-        if (ArchetypeId != 0)
+        if (ArchetypeId != ArchetypeId.None)
         {
             Archetype.Equipment? equipment = Archetype.GetEquipment(ArchetypeId);
             if (equipment != null)
@@ -68,50 +66,16 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
             }
         }
         text = text.ToUpperInvariant();
-        title!.ReplaceText(text);
+        title.ReplaceText(text);
 
-        CloseButton = CreateButtonControl("CommodityByBaseCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db",
-            null, "ui_select_item", null, new Vector(0.401f, 0.237f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f),
-            false, false, (int)ResourceStrings.IdsClose, 0, 0);
-
-        for (int columnIndex = 0; columnIndex < 4; columnIndex++)
-        {
-            SetupColumn column = s_setupColumns[columnIndex];
-            ColumnTitles[columnIndex] = CreateText(column.Name, "SubHeader", new Vector(column.X, 0.19f, 0.0f), null, column.Width, 0.03f,
-                (int)column.Ids, TextBox.AlignNear, 0, true);
-            ColumnTitles[columnIndex]!.SetClickable(true);
-        }
-
-        for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
-        {
-            string name;
-            float rowTop = 0.153f - rowIndex * 0.03f;
-            name = $"CommodityByBasePrice{rowIndex}";
-            Rows[rowIndex].Price = CreateText(name, "ItemName", new Vector(-0.39f, rowTop, 0.0f), null, 0.1f, 0.03f, 0,
-                TextBox.AlignNear, 0, true);
-            Rows[rowIndex].Price!.SetClickable(true);
-            name = $"CommodityByBuySellPrice{rowIndex}";
-            Rows[rowIndex].Stock = CreateText(name, "ItemName", new Vector(-0.272f, rowTop, 0.0f), null, 0.1f, 0.03f, 0,
-                TextBox.AlignNear, 0, true);
-            Rows[rowIndex].Stock!.SetClickable(true);
-            name = $"CommodityByBaseBase{rowIndex}";
-            Rows[rowIndex].Base = CreateText(name, "ItemName", new Vector(-0.099f, rowTop, 0.0f), null, 0.26f, 0.03f, 0,
-                TextBox.AlignNear, 0, true);
-            Rows[rowIndex].Base!.SetClickable(true);
-            name = $"CommodityByBaseSystem{rowIndex}";
-            Rows[rowIndex].System = CreateText(name, "ItemName", new Vector(0.176f, rowTop, 0.0f), null, 0.2f, 0.03f, 0,
-                TextBox.AlignNear, 0, true);
-            Rows[rowIndex].System!.SetClickable(true);
-        }
-        ScrollBar = CreateScroll("CommodityByBaseScroll", new Vector(0.391f, 0.232f, -1.288f), 0.019f, 0.406f, 0, 5, 3,
-            false);
+        Controls = new ControlSet(this);
 
         ListBases(ArchetypeId);
-        SortBy(OrderPrice);
+        SortBy(CommoditySortOrder.Price);
         ((Event.IHandler)this).Add(UserCommand.Cancel);
         SetOffset(new Vector(0.0f, 0.076f, -1.288f));
         MoveTo(Transform.Translation);
-        return base.Setup(Parent, 0);
+        return base.Setup(Parent, null);
     }
 
     public override void Update()
@@ -126,26 +90,26 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         Vector mouseDirection = default;
         MouseRay.PixelDirection(ref mouseDirection);
 
-        for (int columnIndex = 0; columnIndex < 4; columnIndex++)
+        for (int columnIndex = 0; columnIndex < ColumnCount; columnIndex++)
         {
-            WindowControl? title = ColumnTitles[columnIndex];
-            if (title == null || !title.Visible)
+            WindowControl title = Controls.ColumnTitles[columnIndex];
+            if (!title.Visible)
                 continue;
             Rgba color = InterfaceColors.LightBlue;
-            if (SortOrder == columnIndex + 1)
+            if (SortOrder == (CommoditySortOrder)(columnIndex + 1))
                 color = InterfaceColors.Yellow;
             else if (title.HitTest(mouseDirection))
                 color = InterfaceColors.Blink();
             SetColor(title, color);
         }
 
-        foreach (Row row in Rows)
+        foreach (Row row in Controls.Rows)
         {
-            if (row.Base == null || !row.Base.Visible)
+            if (!row.Base.Visible)
                 continue;
             Rgba color = InterfaceColors.LightBlue;
-            if (row.Base.HitTest(mouseDirection) || row.Stock!.HitTest(mouseDirection) || row.Price!.HitTest(mouseDirection) ||
-                row.System!.HitTest(mouseDirection))
+            if (row.Base.HitTest(mouseDirection) || row.Stock.HitTest(mouseDirection) || row.Price.HitTest(mouseDirection) ||
+                row.System.HitTest(mouseDirection))
                 color = InterfaceColors.Blink();
             SetColor(row.Base, color);
             SetColor(row.Stock, color);
@@ -154,12 +118,12 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         }
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
             case ControlNotification.ScrollChanged:
-                if (sender == ScrollBar)
+                if (sender == Controls.ScrollBar)
                 {
                     FirstShownBase = value;
                     FillRows();
@@ -175,37 +139,37 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 
     private bool HandleClick(WindowControl? sender)
     {
-        if (sender == CloseButton)
+        if (sender == Controls.CloseButton)
         {
             WindowManager.Destroy(this);
             KeyMap.SendEvent(UserCommand.Inventory, false);
             return true;
         }
-        for (int columnIndex = 0; columnIndex < 4; columnIndex++)
+        for (int columnIndex = 0; columnIndex < ColumnCount; columnIndex++)
         {
-            if (sender == ColumnTitles[columnIndex])
+            if (sender == Controls.ColumnTitles[columnIndex])
             {
-                SortBy(columnIndex + 1);
+                SortBy((CommoditySortOrder)(columnIndex + 1));
                 return false;
             }
         }
         for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
         {
-            Row row = Rows[rowIndex];
+            Row row = Controls.Rows[rowIndex];
             if (sender == row.Base || sender == row.Price ||
                 sender == row.System ||
                 sender == row.Stock)
             {
-                uint spaceObjectId = Bases().Bases[FirstShownBase + rowIndex].SpaceObjectId;
+                ObjectId spaceObjectId = Bases().Bases[FirstShownBase + rowIndex].SpaceObjectId;
                 WindowManager.Destroy(this);
-                NeuroNetNavMap.SetPendingSystem((int)spaceObjectId, false);
+                NeuroNetNavMap.SetPendingSystem(spaceObjectId);
                 return true;
             }
         }
         return false;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable() || @event != UserCommand.Cancel)
             return false;
@@ -219,24 +183,24 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         int baseCount = bases.Count;
         for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
         {
-            Row row = Rows[rowIndex];
+            Row row = Controls.Rows[rowIndex];
             int baseIndex = FirstShownBase + rowIndex;
             if (baseIndex >= baseCount)
             {
-                row.Base!.Hide();
-                row.Price!.Hide();
-                row.System!.Hide();
-                row.Stock!.Hide();
+                row.Base.Hide();
+                row.Price.Hide();
+                row.System.Hide();
+                row.Stock.Hide();
                 continue;
             }
 
-            row.Base!.Show();
-            row.Price!.Show();
-            row.System!.Show();
-            row.Stock!.Show();
+            row.Base.Show();
+            row.Price.Show();
+            row.System.Show();
+            row.Stock.Show();
             CommodityBase @base = bases[baseIndex];
             string text = "";
-            row.Price.ReplaceText(NeuroNetInventory.FormatNumber(ref text, @base.Price, -1));
+            row.Price.ReplaceText(NeuroNetInventory.FormatNumber(ref text, @base.Price, NeuroNetInventory.IdsCurrencySymbol));
             row.Stock.ReplaceTextIds(@base.Stocked ? IdsStocked : IdsNotStocked);
             row.Base.ReplaceText(BaseName(@base.SpaceObjectId));
             row.System.ReplaceText(SystemName(@base.SpaceObjectId));
@@ -245,18 +209,18 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         int hiddenBaseCount = baseCount - RowCount;
         if (hiddenBaseCount <= 0)
         {
-            ScrollBar!.Active = false;
-            ScrollBar.Visible = false;
+            Controls.ScrollBar.Active = false;
+            Controls.ScrollBar.Visible = false;
         }
         else
         {
-            ScrollBar!.Active = true;
-            ScrollBar.Visible = true;
-            ScrollBar.SetScrollRange(0, hiddenBaseCount + 2);
+            Controls.ScrollBar.Active = true;
+            Controls.ScrollBar.Visible = true;
+            Controls.ScrollBar.SetScrollRange(0, hiddenBaseCount + 2);
         }
     }
 
-    public void SortBy(int order)
+    public void SortBy(CommoditySortOrder order)
     {
         if (SortOrder != order)
         {
@@ -272,10 +236,10 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         base.Destruct();
     }
 
-    public static void AppendBases(RenderDisplayList list, uint archetypeId)
+    public static void AppendBases(RenderDisplayList list, ArchetypeId archetypeId)
     {
         ListBases(archetypeId);
-        SortBases(OrderPrice);
+        SortBases(CommoditySortOrder.Price);
 
         List<CommodityBase> bases = Bases().Bases;
         string buffer = "";
@@ -284,7 +248,7 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
             CommodityBase @base = bases[baseIndex];
             string text;
             text = "\n";
-            text += NeuroNetInventory.FormatNumber(ref buffer, @base.Price, -1);
+            text += NeuroNetInventory.FormatNumber(ref buffer, @base.Price, NeuroNetInventory.IdsCurrencySymbol);
             text += " ";
             text += BaseName(@base.SpaceObjectId);
             text += ", ";
@@ -304,25 +268,21 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
     }
 
     internal static CommodityBases? s_bases;
-    public const int OrderPrice = 1;
-    public const int OrderBase = 2;
-    public const int OrderSystem = 3;
-    public const int OrderStock = 4;
-    internal const uint IdsBasesTitle = 0x3D5;
-    internal const uint IdsPriceTitle = 0x3D6;
-    internal const uint IdsBaseTitle = 0x3CC;
-    internal const uint IdsSystemTitle = 0x3CD;
-    internal const uint IdsStockTitle = 0x3D8;
-    internal const uint IdsStocked = 0x3D9;
-    internal const uint IdsNotStocked = 0x3DA;
-    internal const uint IdsLineStocked = 0x3E5;
-    internal const uint IdsLineBest = 0x3DD;
+    internal const StringId IdsBasesTitle = (StringId)0x3D5;
+    internal const StringId IdsPriceTitle = (StringId)0x3D6;
+    internal const StringId IdsBaseTitle = (StringId)0x3CC;
+    internal const StringId IdsSystemTitle = (StringId)0x3CD;
+    internal const StringId IdsStockTitle = (StringId)0x3D8;
+    internal const StringId IdsStocked = (StringId)0x3D9;
+    internal const StringId IdsNotStocked = (StringId)0x3DA;
+    internal const StringId IdsLineStocked = (StringId)0x3E5;
+    internal const StringId IdsLineBest = (StringId)0x3DD;
 
     public class CommodityBases
     {
         public List<CommodityBase> Bases = [];
-        public Dictionary<uint, string> BaseNames = [];
-        public Dictionary<uint, string> SystemNames = [];
+        public Dictionary<ObjectId, string> BaseNames = [];
+        public Dictionary<ObjectId, string> SystemNames = [];
     }
 
     internal static CommodityBases Bases()
@@ -331,22 +291,22 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         return s_bases;
     }
 
-    internal static string? FindName(Dictionary<uint, string> names, uint id)
+    internal static string FindName(Dictionary<ObjectId, string> names, ObjectId id)
     {
         return names.GetValueOrDefault(id, "???");
     }
 
-    internal static string? BaseName(uint id)
+    internal static string BaseName(ObjectId id)
     {
         return FindName(Bases().BaseNames, id);
     }
 
-    internal static string? SystemName(uint id)
+    internal static string SystemName(ObjectId id)
     {
         return FindName(Bases().SystemNames, id);
     }
 
-    internal static void ListBases(uint archetypeId)
+    internal static void ListBases(ArchetypeId archetypeId)
     {
         CommodityBases list = Bases();
         list.Bases.Clear();
@@ -355,17 +315,17 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 
         for (Universe.Base? @base = Universe.GetFirstBase(); @base != null; @base = Universe.GetNextBase())
         {
-            uint spaceObjectId = @base.GetSpaceObject();
+            ObjectId spaceObjectId = @base.GetSpaceObject();
             Universe.StarSystem? system = Universe.GetSystem(@base.GetSystem());
-            if (system == null || spaceObjectId == 0)
+            if (system == null || spaceObjectId == ObjectId.None)
                 continue;
             if (!NeuroNetNavMap.IsListedName(@base.GetName()))
                 continue;
 
-            VisitFlags visitFlags = VisitFlags.None;
-            Player.GetVisitedState(spaceObjectId, ref visitFlags);
-            visitFlags |= @base.GetVisit();
-            if ((visitFlags & VisitFlags.Commodities) == 0)
+            VisitState visit = default;
+            Player.GetVisitedState(spaceObjectId.Value, ref visit);
+            visit |= @base.GetVisit();
+            if (!visit.HasFlag(VisitState.Commodities))
                 continue;
 
             if (!list.SystemNames.ContainsKey(spaceObjectId))
@@ -381,7 +341,7 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
                 list.BaseNames.Add(spaceObjectId, text);
             }
 
-            BaseData? baseData = BaseDataList.Get()!.GetBaseData(@base.GetId());
+            BaseData? baseData = BaseDataList.Required.GetBaseData(@base.GetId());
             if (baseData == null)
                 continue;
 
@@ -417,12 +377,12 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         return 0;
     }
 
-    internal static void SortBases(int order)
+    internal static void SortBases(CommoditySortOrder order)
     {
         Comparison<CommodityBase> compare;
         switch (order)
         {
-            case OrderPrice:
+            case CommoditySortOrder.Price:
                 compare = (CommodityBase left, CommodityBase right) =>
                 {
                     int comparison = ComparePrice(left, right);
@@ -430,14 +390,14 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
                 };
                 break;
 
-            case OrderBase:
+            case CommoditySortOrder.Base:
                 compare = (CommodityBase left, CommodityBase right) =>
                 {
                     return AsciiLowerCaseComparer.Instance.Compare(BaseName(left.SpaceObjectId), BaseName(right.SpaceObjectId));
                 };
                 break;
 
-            case OrderSystem:
+            case CommoditySortOrder.System:
                 compare = (CommodityBase left, CommodityBase right) =>
                 {
                     int comparison = AsciiLowerCaseComparer.Instance.Compare(SystemName(left.SpaceObjectId), SystemName(right.SpaceObjectId));
@@ -447,7 +407,7 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
                 };
                 break;
 
-            case OrderStock:
+            case CommoditySortOrder.Stock:
             default:
                 compare = (CommodityBase left, CommodityBase right) =>
                 {
@@ -477,8 +437,58 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
             FrameTiming.IsSuspended() || Letterbox.IsOn() || !Mouse.IsEnabled();
     }
 
-    internal static void SetColor(WindowControl? control, in Rgba color)
+    internal static void SetColor(WindowControl control, in Rgba color)
     {
-        control!.SetCustomColor(color, true);
+        control.SetCustomColor(color, true);
+    }
+
+    internal const int ColumnCount = 4;
+
+    private sealed class ControlSet
+    {
+        public readonly ButtonControl CloseButton;
+        public readonly TextControl[] ColumnTitles = new TextControl[ColumnCount];
+        public readonly Row[] Rows = new Row[RowCount];
+        public readonly UIScroll ScrollBar;
+
+        public ControlSet(NeuroNetCommodityByBase window)
+        {
+            CloseButton = window.CreateButtonControl("CommodityByBaseCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db",
+                null, "ui_select_item", null, new Vector(0.401f, 0.237f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f),
+                false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
+
+            for (int columnIndex = 0; columnIndex < ColumnCount; columnIndex++)
+            {
+                SetupColumn column = s_setupColumns[columnIndex];
+                ColumnTitles[columnIndex] = window.CreateText(column.Name, "SubHeader", new Vector(column.X, 0.19f, 0.0f), null, column.Width, 0.03f,
+                    column.Ids, TextAlignment.Near, StringId.None, true);
+                ColumnTitles[columnIndex].SetClickable(true);
+            }
+
+            for (int rowIndex = 0; rowIndex < RowCount; rowIndex++)
+            {
+                string name;
+                float rowTop = 0.153f - rowIndex * 0.03f;
+                name = $"CommodityByBasePrice{rowIndex}";
+                TextControl price = window.CreateText(name, "ItemName", new Vector(-0.39f, rowTop, 0.0f), null, 0.1f, 0.03f, StringId.None,
+                    TextAlignment.Near, StringId.None, true);
+                price.SetClickable(true);
+                name = $"CommodityByBuySellPrice{rowIndex}";
+                TextControl stock = window.CreateText(name, "ItemName", new Vector(-0.272f, rowTop, 0.0f), null, 0.1f, 0.03f, StringId.None,
+                    TextAlignment.Near, StringId.None, true);
+                stock.SetClickable(true);
+                name = $"CommodityByBaseBase{rowIndex}";
+                TextControl baseName = window.CreateText(name, "ItemName", new Vector(-0.099f, rowTop, 0.0f), null, 0.26f, 0.03f, StringId.None,
+                    TextAlignment.Near, StringId.None, true);
+                baseName.SetClickable(true);
+                name = $"CommodityByBaseSystem{rowIndex}";
+                TextControl systemName = window.CreateText(name, "ItemName", new Vector(0.176f, rowTop, 0.0f), null, 0.2f, 0.03f, StringId.None,
+                    TextAlignment.Near, StringId.None, true);
+                systemName.SetClickable(true);
+                Rows[rowIndex] = new Row { Price = price, Stock = stock, Base = baseName, System = systemName };
+            }
+            ScrollBar = window.CreateScroll("CommodityByBaseScroll", new Vector(0.391f, 0.232f, -1.288f), 0.019f, 0.406f, 0, 5, 3,
+                false);
+        }
     }
 }

@@ -7,13 +7,13 @@ public class EffectReference
         Effect = null;
     }
 
-    public void CopyFrom(Effect? other)
+    public void CopyFrom(Effect other)
     {
         if (Effect != other)
         {
             Release();
             Effect = other;
-            Effect!.AddReference();
+            Effect.AddReference();
         }
     }
 

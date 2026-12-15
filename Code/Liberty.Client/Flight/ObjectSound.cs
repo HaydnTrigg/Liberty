@@ -4,6 +4,6 @@ namespace Liberty.Client.Flight;
 
 public class ObjectSound
 {
-    public uint Attacker;
-    public Sound.Source? Source;
+    public ObjectId Attacker;
+    public required Sound.Source Source;
 }

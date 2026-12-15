@@ -8,17 +8,17 @@ public class NpcCharacter
 
     public uint Voice;
 
-    public int IndividualName;
+    public StringId IndividualName;
 
-    public uint Affiliation;
+    public ReputationGroupId Affiliation;
 
     public IdString Nickname = new();
 
     public NpcCharacter()
     {
         Voice = 0;
-        IndividualName = 0;
-        Affiliation = unchecked((uint)-1);
+        IndividualName = StringId.None;
+        Affiliation = ReputationGroupId.None;
     }
 
     public bool ReadValue(IniFileReader ini, ref IdString nickname)
@@ -33,23 +33,23 @@ public class NpcCharacter
         }
         else if (ini.IsValue("head"))
         {
-            Costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(), 1);
+            Costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.Head);
         }
         else if (ini.IsValue("body"))
         {
-            Costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(), 0);
+            Costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.Body);
         }
         else if (ini.IsValue("lefthand"))
         {
-            Costume.LeftHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), 2);
+            Costume.LeftHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.LeftHand);
         }
         else if (ini.IsValue("righthand"))
         {
-            Costume.RightHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), 3);
+            Costume.RightHand = (uint)Gameflow.GetBodyPart(ini.GetValueString(), CostumePart.RightHand);
         }
         else if (ini.IsValue("accessory"))
         {
-            if (Costume.AccessoryCount < 8)
+            if (Costume.AccessoryCount < Costume.MaxAccessories)
             {
                 Costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetValueString()));
             }
@@ -65,7 +65,7 @@ public class NpcCharacter
         }
         else if (ini.IsValue("individual_name"))
         {
-            IndividualName = ini.GetValueInt(0);
+            IndividualName = (StringId)ini.GetValueInt(0);
         }
         else if (ini.IsValue("affiliation"))
         {

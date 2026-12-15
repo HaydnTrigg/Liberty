@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.RandomMissions;
 
 namespace Liberty.Game.Content.Encounters;
@@ -6,14 +7,17 @@ public class EncounterObjectPart : MissionLoot
 {
     public EncounterObjectPart()
     {
-        Kind = 0;
-        Goal = 0;
+        Kind = EncounterPartKind.None;
+        Goal = LootGoal.None;
         CriticalLoot = null;
     }
 
-    public int Kind;
-    public int Goal;
+    public EncounterPartKind Kind;
+    public LootGoal Goal;
     public VignetteCriticalLoot? CriticalLoot;
+
+    public VignetteCriticalLoot RequiredCriticalLoot =>
+        CriticalLoot ?? throw new InvalidOperationException("The part has no critical loot.");
 
     public new EncounterObjectPart Clone()
     {

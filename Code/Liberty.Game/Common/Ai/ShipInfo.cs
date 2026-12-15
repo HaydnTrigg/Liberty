@@ -1,13 +1,16 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common.Ai;
 
 public class ShipInfo
 {
-    public ShipInfo(SpaceObject? observer = null, SpaceObject? ship = null)
+    public ShipInfo(SpaceObject? observer, SpaceObject ship)
     {
         Set(observer, ship);
     }
 
-    public void Set(SpaceObject? observer, SpaceObject? ship)
+    [MemberNotNull(nameof(Ship))]
+    public void Set(SpaceObject? observer, SpaceObject ship)
     {
         Observer = observer;
         Ship = ship;
@@ -17,12 +20,12 @@ public class ShipInfo
         BoxValid = false;
     }
 
-    public SpaceObject? GetShip()
+    public SpaceObject GetShip()
     {
         return Ship;
     }
 
-    public uint GetId()
+    public ObjectId GetId()
     {
         return Ship.GetId();
     }
@@ -152,7 +155,7 @@ public class ShipInfo
     public bool BoundsValid;
     public bool BoxValid;
     public SpaceObject? Observer;
-    public SpaceObject? Ship;
+    public SpaceObject Ship;
 
     public void GetAttitude(ref float mine, ref float theirs)
     {
@@ -160,7 +163,7 @@ public class ShipInfo
         {
             MyAttitude = 0.0f;
             TheirAttitude = 0.0f;
-            if (Observer == null || Ship == null || Observer.GetAttitudeTowardsSymmetrical(ref MyAttitude, Ship, ref TheirAttitude) != 0)
+            if (Observer == null || Observer.GetAttitudeTowardsSymmetrical(ref MyAttitude, Ship, ref TheirAttitude) != ObjectResult.Ok)
             {
                 MyAttitude = 0.0f;
                 TheirAttitude = 0.0f;

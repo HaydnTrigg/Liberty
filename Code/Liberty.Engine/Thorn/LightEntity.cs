@@ -53,7 +53,7 @@ internal sealed class LightEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
         D3DLightControl = Query<ID3DLightControl>(component);

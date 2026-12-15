@@ -21,13 +21,13 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Mouse.SetCursor("Arrow", false);
         CreateStatic("ExitFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp", new Vector(0.0f, 0.0f, -1.0f),
             null, GeneralDialogs.s_origin, false, false, false, true, true, false, 0);
-        Text = CreateText("ExitText", "Normal", new Vector(0.0f, 0.059f, -1.0f), null, 0.36f, 0.03f, (int)GeneralDialogs.IdsNetworkOperation, 1, 0, false);
-        Text!.Block!.SetWrap(true);
+        Text = CreateText("ExitText", "Normal", new Vector(0.0f, 0.059f, -1.0f), null, 0.36f, 0.03f, GeneralDialogs.IdsNetworkOperation, TextAlignment.Center, StringId.None, false);
+        Text.Block.SetWrap(true);
         ZOrder = GeneralDialogs.DialogZOrder;
         Layer = GeneralDialogs.DialogLayer;
         MouseShownBeforePause = NeuroNetPause.Suspend();
@@ -35,7 +35,7 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         KeyMap.PushHandler(this);
         ((Event.IHandler)this).Add(UserCommand.Cancel);
         ((Event.IHandler)this).Add(UserCommand.Enter);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     public override void Draw()
@@ -59,7 +59,7 @@ public class NeuroNetNetworkOperation : WindowControl, Event.IHandler
         GeneralDialogs.ShowDialogAt(this, offset);
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {

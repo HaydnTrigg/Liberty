@@ -6,7 +6,7 @@ public class GiveNeuroNetObjectivesAction : TriggerAction
     {
     }
 
-    public GiveNeuroNetObjectivesAction(MissionBase? mission) : base(mission)
+    public GiveNeuroNetObjectivesAction(MissionBase mission) : base(mission)
     {
     }
 

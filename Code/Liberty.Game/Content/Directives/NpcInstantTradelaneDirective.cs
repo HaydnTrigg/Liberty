@@ -2,20 +2,20 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcInstantTradelaneDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.Dock;
     }
 
     public ShipAi.InstantTradelaneDirective Operation = new();
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         NpcDirective.SetDefaultPriority(Operation, npc);
-        return npc!.SubmitDirective(Operation);
+        return npc.SubmitDirective(Operation);
     }
 
-    public void SetTarget(uint target, uint nextRing)
+    public void SetTarget(ObjectId target, ObjectId nextRing)
     {
         Operation.Target = target;
         Operation.NextRing = nextRing;
@@ -23,15 +23,15 @@ public class NpcInstantTradelaneDirective : NpcDirective
 
     public override void Read(IniFileReader ini)
     {
-        Operation.Target = GameApi.GetNicknameId(ini.GetValueString(0));
+        Operation.Target = ObjectId.FromNickname(ini.GetValueString(0));
 
         if (!ini.IsValueEmpty(1))
         {
-            Operation.NextRing = GameApi.GetNicknameId(ini.GetValueString(1));
+            Operation.NextRing = ObjectId.FromNickname(ini.GetValueString(1));
         }
         else
         {
-            Operation.NextRing = 0;
+            Operation.NextRing = ObjectId.None;
         }
     }
 }

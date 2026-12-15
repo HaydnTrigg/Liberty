@@ -12,7 +12,7 @@ public static class PetalDatabase
         s_database.Destroy();
     }
 
-    public static PetalInterfaceDatabase? Get()
+    public static PetalInterfaceDatabase Get()
     {
         return s_database;
     }

@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Ai;
 
 namespace Liberty.Client.Flight;
 
@@ -23,6 +25,8 @@ public class TradeLane
 
     public void Delete() => Destruct();
 
+    private SpaceObject RequiredRing => Ring.Get() ?? throw new InvalidOperationException("The lane's ring is gone.");
+
     public void SetActive(bool active)
     {
         Active = active;
@@ -34,7 +38,7 @@ public class TradeLane
 
     public TradeLane? Next;
     public TradeLane? Previous;
-    public LinkedList<uint> Ships = [];
+    public LinkedList<ObjectId> Ships = [];
     public Watcher<SpaceObject> Ring = new();
     public bool Side;
     public bool Active;
@@ -46,18 +50,18 @@ public class TradeLane
 
     public class ParticleTunnel : ParticleEffect
     {
-        public ParticleTunnel() : base(0)
+        public ParticleTunnel() : base(EffectType.None)
         {
         }
 
-        public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
             Shown = Space.GetFirstPersonCamera() == camera || Space.GetThirdPersonCamera() == camera ||
                 Space.GetTurretCamera() == camera;
             return Shown;
         }
 
-        public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
             Transform world = default;
             GetWorldTransform(ref world);
@@ -86,7 +90,7 @@ public class TradeLane
 
     internal static ParticleTunnelFactory s_particleTunnelFactory = new();
 
-    internal static Vector GetLanePoint(SpaceObject? ring, bool side)
+    internal static Vector GetLanePoint(SpaceObject ring, bool side)
     {
         if (!s_lanePointsFound)
         {
@@ -101,12 +105,12 @@ public class TradeLane
         return side ? s_rightLanePoint : s_leftLanePoint;
     }
 
-    internal static Vector LanePosition(SpaceObject? ring, bool side)
+    internal static Vector LanePosition(SpaceObject ring, bool side)
     {
         return ring.GetTransform() * GetLanePoint(ring, side);
     }
 
-    internal static void PlayerCameraEffect(ClientShip? ship, in IdString name)
+    internal static void PlayerCameraEffect(ClientShip ship, in IdString name)
     {
         float radius = 0;
         Vector center = default;
@@ -123,7 +127,7 @@ public class TradeLane
             return lane == null ? Head : lane.Next;
         }
 
-        public void Remove(TradeLane? lane)
+        public void Remove(TradeLane lane)
         {
             if (lane.Previous == null)
             {
@@ -144,7 +148,7 @@ public class TradeLane
             Count--;
         }
 
-        public void Insert(TradeLane? lane, TradeLane? before)
+        public void Insert(TradeLane lane, TradeLane? before)
         {
             TradeLane? after;
             if (before == null)
@@ -178,10 +182,10 @@ public class TradeLane
     internal static LaneList s_lanes = new();
     internal static LaneList s_freeLanes = new();
 
-    internal static TradeLane? FindLane(ClientGameObject? ring, bool side, bool create)
+    internal static TradeLane? FindLane(ClientGameObject ring, bool side, bool create)
     {
         TradeLane? lane = null;
-        if (!Solar.Cast(ring).IsLaneRing())
+        if (!ring.RequireCommonObject<Solar>().IsLaneRing())
         {
             return null;
         }
@@ -202,7 +206,7 @@ public class TradeLane
             }
             else
             {
-                lane = s_freeLanes.Head;
+                lane = Require(s_freeLanes.Head);
                 s_freeLanes.Remove(lane);
             }
             lane.Init(ring, side);
@@ -211,17 +215,20 @@ public class TradeLane
         return lane;
     }
 
-    internal static TradeLane? RemoveFromLane(ClientGameObject? @object)
+    private static TradeLane RequireLane(ClientGameObject ring, bool side) =>
+        FindLane(ring, side, true) ?? throw new InvalidOperationException("The object is no lane ring.");
+
+    internal static TradeLane? RemoveFromLane(ClientGameObject @object)
     {
-        ClientShip? ship = (ClientShip?)@object;
+        ClientShip ship = (ClientShip)@object;
         TradeLane? lane = ship.LaneState.Lane;
         if (lane == null)
         {
             return null;
         }
 
-        uint id = ship.GetId();
-        LinkedListNode<uint>? node = lane.Ships.Find(id);
+        ObjectId id = ship.GetId();
+        LinkedListNode<ObjectId>? node = lane.Ships.Find(id);
         if (node != null)
         {
             if (ship.LaneState.Progress.Traveling && lane.Ring.Get() != null)
@@ -252,19 +259,19 @@ public class TradeLane
         }
     }
 
-    internal static ClientTradeLaneEquip? FindLaneEquip(ClientSolar? ring)
+    internal static ClientTradeLaneEquip FindLaneEquip(ClientSolar ring)
     {
-        foreach (ClientEquip? clientEquipment in ring.ClientEquipment)
+        foreach (ClientEquip clientEquipment in ring.ClientEquipment)
         {
             if (TradeLaneEquip.Cast(clientEquipment.Equipment) != null)
             {
                 return (ClientTradeLaneEquip)clientEquipment;
             }
         }
-        return null;
+        throw new InvalidOperationException("The ring has no trade lane equipment.");
     }
 
-    internal static void SetLaneActive(ClientSolar? ring, bool side, bool active)
+    internal static void SetLaneActive(ClientSolar ring, bool side, bool active)
     {
         TradeLane? lane = FindLane(ring, side, false);
         if (lane != null)
@@ -276,20 +283,15 @@ public class TradeLane
     internal static readonly string? s_rightLaneHardpoint = "HpRightLane";
     internal static readonly string? s_leftLaneHardpoint = "HpLeftLane";
 
-    internal static ArchetypeClient.TradeLane? GetLaneArchetype(SpaceObject? ring)
+    internal static ArchetypeClient.TradeLane GetLaneArchetype(SpaceObject ring)
     {
-        Equip? equipment = Solar.Cast((ClientGameObject?)ring).EquipManager.FindFirst(
-            EquipType.TradeLaneEquip);
-        if (equipment == null || equipment.GetArchetype() == null)
-        {
-            return null;
-        }
-        return (ArchetypeClient.TradeLane?)equipment.GetArchetype().ClientObject;
+        return GetLaneArchetype(ring.RequireCommonObject<Solar>().EquipManager.FindFirst(EquipType.TradeLaneEquip));
     }
 
-    internal static ArchetypeClient.TradeLane? GetLaneArchetype(Equip? equipment)
+    internal static ArchetypeClient.TradeLane GetLaneArchetype(Equip? equipment)
     {
-        return (ArchetypeClient.TradeLane?)equipment.GetArchetype().ClientObject;
+        return (ArchetypeClient.TradeLane?)equipment?.GetArchetype().ClientObject ??
+            throw new InvalidOperationException("There is no trade lane equipment with a client archetype.");
     }
 
     internal static Vector s_rightLanePoint;
@@ -306,7 +308,7 @@ public class TradeLane
             Ship? commonShip = Ship.Cast(player);
             if (commonShip != null && !commonShip.IsUsingTradelane())
             {
-                ClientShip? ship = (ClientShip?)player;
+                ClientShip ship = (ClientShip)player;
                 if (ship.LaneState.Progress.Traveling)
                 {
                     TradeLane.RemoveFromLane(ship);
@@ -334,15 +336,17 @@ public class TradeLane
         }
     }
 
-    public static void StartTravel(ClientGameObject? entranceRing, ClientGameObject? exitRing, ClientGameObject? @object, bool entered)
+    public static void StartTravel(ClientGameObject? entranceRing, ClientGameObject? exitRing, ClientGameObject @object, bool entered)
     {
+        ArgumentNullException.ThrowIfNull(entranceRing);
+        ArgumentNullException.ThrowIfNull(exitRing);
         bool forward = true;
-        uint next = 0;
-        bool found = entranceRing.TraverseRings(ref next, forward) >= 0 && next == exitRing.GetId();
+        ObjectId next = ObjectId.None;
+        bool found = entranceRing.TraverseRings(ref next, forward) >= ObjectResult.Ok && next == exitRing.GetId();
         if (!found)
         {
             forward = false;
-            found = entranceRing.TraverseRings(ref next, forward) >= 0 && next == exitRing.GetId();
+            found = entranceRing.TraverseRings(ref next, forward) >= ObjectResult.Ok && next == exitRing.GetId();
             if (!found)
             {
                 GameLog.Error("server passed non-contigious ring information.... start tradlane command ignored");
@@ -350,9 +354,9 @@ public class TradeLane
             }
         }
 
-        ClientGameObject? ring = entered ? exitRing : entranceRing;
-        TradeLane? lane = TradeLane.FindLane(ring, forward, true);
-        ClientShip? ship = (ClientShip?)@object;
+        ClientGameObject ring = entered ? exitRing : entranceRing;
+        TradeLane lane = TradeLane.RequireLane(ring, forward);
+        ClientShip ship = (ClientShip)@object;
         if (ship.LaneState.Lane != null && ship.LaneState.Lane != lane)
         {
             TradeLane.RemoveFromLane(ship);
@@ -370,14 +374,14 @@ public class TradeLane
         lane.Add(ship);
     }
 
-    public static void StopTravel(ClientGameObject? ship)
+    public static void StopTravel(ClientGameObject ship)
     {
         TradeLane.RemoveFromLane(ship);
     }
 
-    public static void ActivateRing(ClientSolar? ring, uint shipId, bool activate)
+    public static void ActivateRing(ClientSolar ring, ObjectId shipId, bool activate)
     {
-        ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(shipId, (int)ObjectKind.Ship);
+        ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(shipId, ObjectKind.Ship);
         if (ship == null)
         {
             return;
@@ -404,7 +408,7 @@ public class TradeLane
         }
 
         bool side = false;
-        if (ring.GetLaneDirection(ship.GetTransform(), ref side) != 0)
+        if (ring.GetLaneDirection(ship.GetTransform(), ref side) != ObjectResult.Ok)
         {
             GameLog.Warning(" couldnt find lane direction for activation effect. ignoring. ");
             return;
@@ -417,7 +421,7 @@ public class TradeLane
         }
     }
 
-    public static bool SetRingState(ClientSolar? ring, bool enable)
+    public static bool SetRingState(ClientSolar ring, bool enable)
     {
         ClientTradeLaneEquip? laneEquipment = TradeLane.FindLaneEquip(ring);
         if (!enable)
@@ -430,7 +434,7 @@ public class TradeLane
         }
         if (laneEquipment.DisableCount != 0)
         {
-            laneEquipment.Owner.Effects.Clear(EffectTypes.LaneTube);
+            laneEquipment.Owner.Effects.Clear(EffectType.LaneTube);
         }
         else
         {
@@ -447,7 +451,7 @@ public class TradeLane
     {
         while (Ships.First != null)
         {
-            ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(Ships.First.Value, (int)ObjectKind.Ship);
+            ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(Ships.First.Value, ObjectKind.Ship);
             if (ship != null)
             {
                 Release(ship);
@@ -457,7 +461,7 @@ public class TradeLane
         ActiveEffect.Stop();
     }
 
-    public void Release(ClientShip? ship)
+    public void Release(ClientShip ship)
     {
         if (ship == Space.GetPlayer())
         {
@@ -480,14 +484,14 @@ public class TradeLane
 
         ClientShip? nearest = UpdateShips();
 
-        Vector point = LanePosition(Ring.Get(), Side);
+        Vector point = LanePosition(RequiredRing, Side);
         if (nearest != null)
         {
             if (!ActiveEffect.Alive() && Active)
             {
-                ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
-                CreateEffectFactory.Basic.Create(archetype.RingActive, Ring.Get(), Ring.Get().GetIndex(),
-                    new Transform(GetLanePoint(Ring.Get(), Side)), ActiveEffect);
+                ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
+                CreateEffectFactory.Basic.Create(archetype.RingActive, RequiredRing, RequiredRing.GetIndex(),
+                    new Transform(GetLanePoint(RequiredRing, Side)), ActiveEffect);
             }
         }
 
@@ -502,22 +506,22 @@ public class TradeLane
 
     public ClientGameObject? NextRing()
     {
-        uint id = 0;
-        if (Ring.Get().TraverseRings(ref id, Side) != 0)
+        ObjectId id = ObjectId.None;
+        if (RequiredRing.TraverseRings(ref id, Side) != ObjectResult.Ok)
         {
             return null;
         }
 
         float health = 1.0f;
-        Ring.Get().GetStatus(ref health);
+        RequiredRing.GetStatus(ref health);
         if (health == 0.0f)
         {
             return null;
         }
-        return ObjectDatabase.FindById(id, (int)ObjectKind.Solar);
+        return ObjectDatabase.FindById(id, ObjectKind.Solar);
     }
 
-    public void Add(ClientShip? ship)
+    public void Add(ClientShip ship)
     {
         ShipLaneState state = ship.LaneState;
         if (state.Lane != null)
@@ -542,7 +546,7 @@ public class TradeLane
         Ships.AddLast(ship.GetId());
     }
 
-    public void Enter(ClientShip? ship)
+    public void Enter(ClientShip ship)
     {
         ShipLaneState state = ship.LaneState;
         if (state.Progress.Entered)
@@ -552,7 +556,7 @@ public class TradeLane
         state.Progress.Splashed = true;
         state.Progress.Entered = true;
 
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         if (ship == Space.GetPlayer() && !archetype.PlayerEnter.IsEmpty())
         {
             CreateEffectFactory.Basic.Create(archetype.PlayerEnter, ship, ship.GetIndex(), Transform.Identity, null);
@@ -563,7 +567,7 @@ public class TradeLane
         }
     }
 
-    public void Travel(ClientShip? ship)
+    public void Travel(ClientShip ship)
     {
         ShipLaneState state = ship.LaneState;
         if (state.Progress.TravelStarted)
@@ -572,10 +576,10 @@ public class TradeLane
         }
         state.Progress.TravelStarted = true;
 
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         if (ship == Space.GetPlayer())
         {
-            Matrix3 orientation = Ring.Get().GetOrientation();
+            Matrix3 orientation = RequiredRing.GetOrientation();
             if (!state.Progress.LaneSide)
             {
                 orientation.SetK(-orientation.GetK());
@@ -589,7 +593,7 @@ public class TradeLane
         }
     }
 
-    public void Splash(ClientShip? ship)
+    public void Splash(ClientShip ship)
     {
         if (ship.LaneState.Progress.Splashed)
         {
@@ -597,19 +601,19 @@ public class TradeLane
         }
         ship.LaneState.Progress.Splashed = true;
 
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         if (ship == Space.GetPlayer() && !archetype.PlayerSplash.IsEmpty())
         {
             PlayerCameraEffect(ship, archetype.PlayerSplash);
         }
         else
         {
-            Transform transform = new Transform(LanePosition(Ring.Get(), ship.LaneState.Progress.LaneSide));
+            Transform transform = new Transform(LanePosition(RequiredRing, ship.LaneState.Progress.LaneSide));
             CreateEffectFactory.Basic.Create(archetype.ShipSplash, transform, new Vector(0.0f, 0.0f, 0.0f), null);
         }
     }
 
-    public void Exit(ClientShip? ship, bool arrive)
+    public void Exit(ClientShip ship, bool arrive)
     {
         if (ship.LaneState.Progress.Exited)
         {
@@ -619,7 +623,7 @@ public class TradeLane
         ship.LaneState.Progress.Exited = true;
 
         bool player = ship == Space.GetPlayer();
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         if (player)
         {
             if (arrive)
@@ -627,8 +631,8 @@ public class TradeLane
                 Solar? solar = Solar.Cast((ClientGameObject?)Ring.Get());
                 if (solar != null)
                 {
-                    uint name = solar.GetTradelaneSpaceName();
-                    if (name != 0)
+                    StringId name = solar.GetTradelaneSpaceName();
+                    if (name != StringId.None)
                     {
                         NeuroNetArrivalText.ShowArrivalLocation(name);
                     }
@@ -651,14 +655,14 @@ public class TradeLane
         }
     }
 
-    public void Disrupt(ClientShip? ship)
+    public void Disrupt(ClientShip ship)
     {
         if (ship.LaneState.Progress.Exited)
         {
             return;
         }
 
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         if (ship == Space.GetPlayer())
         {
             ship.LaneState.TunnelEffect.Stop();
@@ -668,7 +672,7 @@ public class TradeLane
             ship.Effects.Remove(ship.LaneState.LaneEffect);
         }
 
-        ClientSolar? solar = (ClientSolar?)(ClientGameObject?)ship.LaneState.Lane.Ring.Get();
+        ClientSolar solar = (ClientSolar)Require(ship.LaneState.Lane).RequiredRing;
         if (!solar.RingActive)
         {
             if (ship == Space.GetPlayer() && !archetype.PlayerDisrupt.IsEmpty())
@@ -688,13 +692,13 @@ public class TradeLane
         ship.LaneState.Progress.Exited = true;
     }
 
-    public void Init(ClientGameObject? ring, bool laneSide)
+    public void Init(ClientGameObject ring, bool laneSide)
     {
         Active = true;
         Ring.CopyFrom(ring);
         Side = laneSide;
 
-        ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
+        ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
         Fade.Level = 0.0f;
         Fade.Set(0.0f, archetype.ActivationEnd, archetype.ActivationStart);
     }
@@ -703,19 +707,19 @@ public class TradeLane
     {
         ClientShip? nearest = null;
         float nearestDistance = 1.0e7f;
-        for (LinkedListNode<uint>? node = Ships.First; node != null;)
+        for (LinkedListNode<ObjectId>? node = Ships.First; node != null;)
         {
-            LinkedListNode<uint> current = node;
+            LinkedListNode<ObjectId> current = node;
             node = node.Next;
-            ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(current.Value, (int)ObjectKind.Ship);
+            ClientShip? ship = (ClientShip?)ObjectDatabase.FindById(current.Value, ObjectKind.Ship);
             if (ship == null || ship.LaneState.Lane != this)
             {
                 Ships.Remove(current);
                 continue;
             }
 
-            ArchetypeClient.TradeLane? archetype = GetLaneArchetype(Ring.Get());
-            float distance = (ship.GetPosition() - Ring.Get().GetPosition()).Magnitude();
+            ArchetypeClient.TradeLane archetype = GetLaneArchetype(RequiredRing);
+            float distance = (ship.GetPosition() - RequiredRing.GetPosition()).Magnitude();
             float speed = ship.LaneState.Progress.Traveling ? LaneSpeed : ship.GetVelocity().Magnitude();
             float secondsToRing = SecondsToRingWhenStill;
             if (speed > 1.0f)
@@ -756,14 +760,14 @@ public class TradeLane
             }
 
             bool ringSide = true;
-            Ring.Get().GetRingSide(ship.GetTransform(), ref ringSide);
+            RequiredRing.GetRingSide(ship.GetTransform(), ref ringSide);
             if (ship.LaneState.Progress.RingSide != ringSide)
             {
                 Ships.Remove(current);
                 ship.LaneState.Lane = null;
                 if (nextRing != null)
                 {
-                    TradeLane? lane = FindLane(nextRing, Side, true);
+                    TradeLane lane = RequireLane(nextRing, Side);
                     lane.Add(ship);
                 }
                 else

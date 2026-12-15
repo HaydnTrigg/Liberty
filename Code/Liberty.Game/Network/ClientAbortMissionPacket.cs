@@ -4,6 +4,6 @@ public class ClientAbortMissionPacket : Packet
 {
     public ClientAbortMissionPacket()
     {
-        SetType(ClientPacketType.AbortMission);
+        SetType(PacketType.AbortMission);
     }
 }

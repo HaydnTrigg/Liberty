@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
 
@@ -5,7 +6,9 @@ namespace Liberty.Physics.Simulation;
 
 internal class FrictionSystemEnergy : IIndependentController
 {
-	public FrictionSystem OwnerSystem;
+	public readonly FrictionSystem OwnerSystem;
+
+	public FrictionSystemEnergy(FrictionSystem ownerSystem) { OwnerSystem = ownerSystem; }
 
 	public virtual ControllerPriority GetControllerPriority() { return ControllerPriority.EnergyFriction; }
 
@@ -13,7 +16,8 @@ internal class FrictionSystemEnergy : IIndependentController
 	{
 		if ((OwnerSystem._contactPointCount <= 1) && true)
 		{
-			ContactPoint contactPoint = OwnerSystem.GetFirstContactPoint();
+			ContactPoint? contactPoint = OwnerSystem.GetFirstContactPoint();
+			Debug.Assert(contactPoint != null);
 			contactPoint.RecalculateFrictionValues();
 			return;
 		}

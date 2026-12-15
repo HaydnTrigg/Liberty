@@ -6,41 +6,41 @@ public class MarkObjectAction : TriggerAction
 {
     public string Name { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public int Mark;
+    public bool Marked;
 
-    public MarkObjectAction(MissionBase? mission) : base(mission)
+    public MarkObjectAction(MissionBase mission) : base(mission)
     {
         Name = "";
-        Mark = 0;
+        Marked = false;
     }
 
     public override void Read(IniFileReader ini)
     {
         Name = ini.GetValueString(0);
-        Mark = ini.GetValueInt(1);
+        Marked = ini.GetValueBool(1);
     }
 
     public override void Execute()
     {
         uint label = NicknameId.Create(Name);
 
-        LinkedListNode<uint>? node = Mission.LabelObjects.First(label);
+        LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(label);
         if (node != null)
         {
             for (; node != null; node = node.Next)
             {
-                if (!NicknameId.IsNull(node.Value))
+                if (node.Value.IsValid)
                 {
-                    Mission.MarkObject(node.Value, Mark, TriggerAction.GetMissionObjectName(Mission, node.Value));
+                    Mission.MarkObject(node.Value, Marked, TriggerAction.GetMissionObjectName(Mission, node.Value));
                 }
             }
         }
         else
         {
-            uint objectId = Mission.FindObjectId(Name);
-            if (!NicknameId.IsNull(objectId))
+            ObjectId objectId = Mission.FindObjectId(Name);
+            if (objectId.IsValid)
             {
-                Mission.MarkObject(objectId, Mark, Name);
+                Mission.MarkObject(objectId, Marked, Name);
             }
         }
     }

@@ -73,7 +73,7 @@ public interface IButtonScaler
                 instanceTransform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
                 instanceTransform.Orientation.Scale(value);
                 EngineHost.Engine.SetTransform(instance, instanceTransform);
-                EngineHost.Engine.UpdateInstance(instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.UpdateInstance(instance, 0);
             }
         }
 

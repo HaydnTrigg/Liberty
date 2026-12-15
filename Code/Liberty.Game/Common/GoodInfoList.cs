@@ -6,8 +6,8 @@ namespace Liberty.Game.Common;
 public class GoodInfoList
 {
     public List<GoodInfo> Goods = [];
-    public SortedDictionary<uint, GoodInfo> ById = [];
-    public SortedDictionary<uint, GoodInfo> ByArchetype = [];
+    public SortedDictionary<GoodId, GoodInfo> ById = [];
+    public SortedDictionary<ArchetypeId, GoodInfo> ByArchetype = [];
 
     public GoodInfoList()
     {
@@ -24,15 +24,15 @@ public class GoodInfoList
         ByArchetype.Clear();
     }
 
-    private void ReadGoodBlock(IniFileReader? ini, GoodInfo? good)
+    private void ReadGoodBlock(IniFileReader ini, GoodInfo good)
     {
-        uint equipment = 0;
+        ArchetypeId equipment = ArchetypeId.None;
 
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                uint id = NicknameId.Create(ini.GetValueString());
+                GoodId id = GoodId.FromNickname(ini.GetValueString());
                 if (FindById(id) != null)
                 {
                     return;
@@ -50,11 +50,11 @@ public class GoodInfoList
             }
             else if (ini.IsValue("ids_name") || ini.IsValue("name"))
             {
-                good.IdsName = ini.GetValueInt(0);
+                good.IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info") || ini.IsValue("info_desc"))
             {
-                good.IdsInfo = ini.GetValueInt(0);
+                good.IdsInfo = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("category"))
             {
@@ -159,7 +159,7 @@ public class GoodInfoList
                 string slot = "";
                 if (!ini.IsValueEmpty(3))
                 {
-                    slot = ini.GetValueString(3)!;
+                    slot = ini.GetValueString(3);
                 }
 
                 EquipmentItem addon;
@@ -202,7 +202,7 @@ public class GoodInfoList
             }
         }
 
-        if (good.Type == GoodInfo.Commodity || good.Type == GoodInfo.Equipment)
+        if (good.Type == GoodType.Commodity || good.Type == GoodType.Equipment)
         {
             good.ArchetypeId = equipment;
 
@@ -213,13 +213,13 @@ public class GoodInfoList
             }
             else
             {
-                if (good.IdsName == 0)
+                if (good.IdsName == StringId.None)
                 {
-                    good.IdsName = (int)archetype.IdsName;
+                    good.IdsName = archetype.IdsName;
                 }
-                if (good.IdsInfo == 0)
+                if (good.IdsInfo == StringId.None)
                 {
-                    good.IdsInfo = (int)archetype.IdsInfo;
+                    good.IdsInfo = archetype.IdsInfo;
                 }
                 if (archetype.IsAttached())
                 {
@@ -238,7 +238,7 @@ public class GoodInfoList
         }
         else
         {
-            good.ArchetypeId = 0;
+            good.ArchetypeId = ArchetypeId.None;
         }
 
         if (good.ShopArchetype.Value.Length == 0 && good.AttachmentArchetype.Value.Length != 0)
@@ -261,19 +261,19 @@ public class GoodInfoList
                 {
                     GoodInfo good = new GoodInfo();
                     ReadGoodBlock(ini, good);
-                    if (good.GoodId == 0)
+                    if (good.GoodId == GoodId.None)
                     {
                         good.Delete();
                         continue;
                     }
                     Goods.Add(good);
 
-                    uint id = good.GoodId;
-                    uint equipment = good.ArchetypeId;
-                    if (id != 0 && equipment != 0 && id != equipment)
+                    GoodId id = good.GoodId;
+                    ArchetypeId equipment = good.ArchetypeId;
+                    if (id != GoodId.None && equipment != ArchetypeId.None && id.Value != equipment.Value)
                     {
                         IdString nickname = new IdString();
-                        nickname.Id = id;
+                        nickname.Id = id.Value;
                         GameLog.Warning($"Good ({nickname.GetString()}) nickname different from equipment");
                     }
                     ById[id] = good;
@@ -292,22 +292,22 @@ public class GoodInfoList
         }
     }
 
-    public GoodInfo? FindById(uint id)
+    public GoodInfo? FindById(GoodId id)
     {
         return ById.GetValueOrDefault(id);
     }
 
-    public GoodInfo? FindByArchetype(uint id)
+    public GoodInfo? FindByArchetype(ArchetypeId id)
     {
         return ByArchetype.GetValueOrDefault(id);
     }
 
     public GoodInfo? FindByName(string? name)
     {
-        return FindById(NicknameId.Create(name));
+        return FindById(GoodId.FromNickname(name));
     }
 
-    public GoodInfo? FindByShipArchetype(uint shipArchetypeId)
+    public GoodInfo? FindByShipArchetype(ArchetypeId shipArchetypeId)
     {
         foreach (GoodInfo? good in Goods)
         {
@@ -322,14 +322,14 @@ public class GoodInfoList
     internal class GoodCategory
     {
         public string? Name;
-        public int Value;
+        public GoodType Value;
     }
 
     internal static readonly GoodInfoList.GoodCategory[] s_goodCategories =
     [
-        new GoodInfoList.GoodCategory { Name = "Commodity", Value = GoodInfo.Commodity },
-        new GoodInfoList.GoodCategory { Name = "Equipment", Value = GoodInfo.Equipment },
-        new GoodInfoList.GoodCategory { Name = "ShipHull", Value = GoodInfo.ShipHull },
-        new GoodInfoList.GoodCategory { Name = "Ship", Value = GoodInfo.Ship },
+        new GoodInfoList.GoodCategory { Name = "Commodity", Value = GoodType.Commodity },
+        new GoodInfoList.GoodCategory { Name = "Equipment", Value = GoodType.Equipment },
+        new GoodInfoList.GoodCategory { Name = "ShipHull", Value = GoodType.ShipHull },
+        new GoodInfoList.GoodCategory { Name = "Ship", Value = GoodType.Ship },
     ];
 }

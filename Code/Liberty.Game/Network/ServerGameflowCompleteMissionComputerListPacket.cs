@@ -4,6 +4,6 @@ public class ServerGameflowCompleteMissionComputerListPacket : ValuePacket
 {
     public ServerGameflowCompleteMissionComputerListPacket()
     {
-        SetType(ServerPacketType.GameflowCompleteMissionComputerList);
+        SetType(PacketType.GameflowCompleteMissionComputerList);
     }
 }

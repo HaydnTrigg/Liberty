@@ -20,7 +20,7 @@ internal class PolygonSurfaceManager : SurfaceManager
 	}
 
 	public override void GetAllLedgesWithinRadius(in FloatPoint visitorPositionObjectSpace, float radius,
-		CompactLedge rootLedge, CompactLedge otherReferenceLedge,
+		CompactLedge? rootLedge, CompactLedge? otherReferenceLedge,
 		BigVectorList<CompactLedge> resultingLedges)
 	{
 		PolygonSurfaceManagerSolver solver = default;
@@ -60,7 +60,7 @@ internal class PolygonSurfaceManager : SurfaceManager
 			Surface.UpperLimitRadius + centerShift;
 	}
 
-	public override CompactLedge GetSingleConvex()
+	public override CompactLedge? GetSingleConvex()
 	{
 		CompactLedgeTreeNode root = Surface.GetCompactLedgeTreeRoot();
 		if (root.IsTerminal()) return root.GetCompactLedge();

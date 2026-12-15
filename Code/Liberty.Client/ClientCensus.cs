@@ -8,9 +8,9 @@ namespace Liberty.Client;
 
 public static class ClientCensus
 {
-    public static bool Write(string? path)
+    public static bool Write(string path)
     {
-        CensusWriter? census = CensusWriter.Create(path!);
+        CensusWriter? census = CensusWriter.Create(path);
         if (census == null)
         {
             return false;
@@ -50,13 +50,13 @@ public static class ClientCensus
         return census.Close();
     }
 
-    public static void WriteShapeMap(CensusWriter census, string? key, ShapeMap shapes)
+    public static void WriteShapeMap(CensusWriter census, string key, ShapeMap shapes)
     {
-        using CensusScope scope = new(census, key!);
+        using CensusScope scope = new(census, key);
         census.Integer("count", shapes.Count);
         foreach ((string name, Shape shape) in shapes)
         {
-            using CensusScope element = new(census, name!);
+            using CensusScope element = new(census, name);
             census.Real("u0", shape.U0);
             census.Real("v0", shape.V0);
             census.Real("u1", shape.U1);

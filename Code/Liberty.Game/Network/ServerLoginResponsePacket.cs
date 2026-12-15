@@ -1,31 +1,35 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ServerLoginResponsePacket : Packet
 {
-    public byte Response = 0;
+    public LoginResponseCode Response = LoginResponseCode.Banned;
 
     public ServerLoginResponsePacket()
     {
-        SetType(ServerPacketType.LoginResponse);
+        SetType(PacketType.LoginResponse);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteByte(Response))
+            !WriteByte((byte)Response))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadByte(ref Response))
+        byte response = 0;
+        if (!ReadByte(ref response))
         {
             return Cursor.Error;
         }
+        Response = (LoginResponseCode)response;
         return EndRead(ref read);
     }
 }

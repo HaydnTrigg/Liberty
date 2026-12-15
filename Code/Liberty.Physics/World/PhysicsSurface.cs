@@ -10,10 +10,12 @@ public sealed class PhysicsSurface
 {
 	private const int MaxConvexPoints = 8;
 
-	internal CompactSurface _compactSurface;
+	private CompactSurface? _compactSurface;
 	private int _referenceCount;
 
-	private PhysicsSurface(CompactSurface compactSurface)
+	internal CompactSurface CompactSurface => _compactSurface ?? throw new InvalidOperationException("The surface was released.");
+
+	private PhysicsSurface(CompactSurface? compactSurface)
 	{
 		_compactSurface = compactSurface;
 		_referenceCount = 1;

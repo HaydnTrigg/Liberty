@@ -1,3 +1,5 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class Equip
@@ -27,12 +29,12 @@ public class Equip
         return Temporary;
     }
 
-    public Archetype.Equipment? GetArchetype()
+    public Archetype.Equipment GetArchetype()
     {
         return archetype;
     }
 
-    public EquippedObject? GetOwner()
+    public EquippedObject GetOwner()
     {
         return Owner;
     }
@@ -42,9 +44,9 @@ public class Equip
         return Type;
     }
 
-    protected EquippedObject? Owner;
+    protected EquippedObject Owner;
     protected ushort Id;
-    protected Archetype.Equipment? archetype;
+    protected Archetype.Equipment archetype;
     protected bool Active;
     protected bool Destroyed;
     protected bool Temporary;
@@ -52,19 +54,7 @@ public class Equip
     protected INotify? ServerEquip;
     protected INotify? ClientEquip;
 
-    protected Equip()
-    {
-        Owner = null;
-        Id = SubObjectIds.None;
-        archetype = null;
-        Active = false;
-        Temporary = false;
-        Type = 0;
-        ServerEquip = null;
-        ClientEquip = null;
-    }
-
-    public Equip(EquipType type, EquippedObject? owner, ushort id, Archetype.Equipment? archetype, bool temporary)
+    public Equip(EquipType type, EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary)
     {
         this.Owner = owner;
         this.Id = id;
@@ -90,7 +80,7 @@ public class Equip
 
     public virtual bool CanDelete()
     {
-        if (Owner != null && (Owner.ObjectClass & GameObject.Class.Solar) == GameObject.Class.Solar)
+        if (Owner is Solar)
         {
             return false;
         }
@@ -103,14 +93,14 @@ public class Equip
 
     public virtual bool IsLootable()
     {
-        if (archetype!.Lootable)
+        if (archetype.Lootable)
         {
-            return GoodList.GetGoodId(archetype.Nickname.Id) != 0;
+            return GoodList.GetGoodId(archetype.GetId()) != GoodId.None;
         }
         return false;
     }
 
-    public virtual bool Update(float delta, UpdateFlags flags)
+    public virtual bool Update(float delta, UpdateLevel level)
     {
         return !IsDestroyed();
     }
@@ -123,7 +113,7 @@ public class Equip
         }
         item.SetId(Id);
         item.SetStatus(GetRelativeHealth());
-        item.SetArchetypeId(archetype!.Nickname.Id);
+        item.SetArchetypeId(archetype.GetId());
         item.SetCount(1);
         item.SetEquipped(true);
         item.SetTemporary(Temporary);
@@ -143,7 +133,7 @@ public class Equip
         {
             if (!Active)
             {
-                Notify(INotify.Event.EquipActivated, null);
+                Notify(new EquipActivatedNotification());
             }
             Active = true;
         }
@@ -151,7 +141,7 @@ public class Equip
         {
             if (Active)
             {
-                Notify(INotify.Event.EquipDeactivated, null);
+                Notify(new EquipDeactivatedNotification());
             }
             Active = false;
         }
@@ -161,12 +151,12 @@ public class Equip
     public virtual void Destroy()
     {
         Destroyed = true;
-        Notify(INotify.Event.EquipDisconnecting, (long)GetId());
+        Notify(new EquipDisconnectingNotification());
     }
 
     public virtual float GetMaxHitPoints()
     {
-        return archetype!.HitPoints;
+        return archetype.HitPoints;
     }
 
     public virtual float GetHitPoints()
@@ -233,20 +223,20 @@ public class Equip
         }
     }
 
-    public void Notify(INotify.Event @event, object? data)
+    public void Notify(Notification notification)
     {
         if (ServerEquip != null)
         {
-            ServerEquip.Notify(@event, data);
+            ServerEquip.Notify(notification);
         }
         if (ClientEquip != null)
         {
-            ClientEquip.Notify(@event, data);
+            ClientEquip.Notify(notification);
         }
     }
 
     public string IdentifyEquipment()
     {
-        return $"ID(0x{Owner!.GetId():X}) EQ_ID(0x{GetId():X}) EQ_ARCH({archetype!.Nickname.GetString()})";
+        return $"ID(0x{Owner.GetId():X}) EQ_ID(0x{GetId():X}) EQ_ARCH({archetype.Nickname.GetString()})";
     }
 }

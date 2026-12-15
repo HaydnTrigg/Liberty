@@ -1,19 +1,21 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ServerSetMissionMessagePacket : Packet
 {
     public FormattedText Text = new();
-    public uint Kind = 0;
+    public MissionMessageType Kind = MissionMessageType.Failed;
 
     public ServerSetMissionMessagePacket()
     {
-        SetType(ServerPacketType.SetMissionMessage);
+        SetType(PacketType.SetMissionMessage);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Kind) ||
+            !WriteUInt32((uint)Kind) ||
             !WriteFormattedText(Text))
         {
             return PacketResult.WriteFailed;
@@ -21,14 +23,16 @@ public class ServerSetMissionMessagePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Kind) ||
+        uint kind = 0;
+        if (!ReadUInt32(ref kind) ||
             !ReadFormattedText(Text))
         {
             return Cursor.Error;
         }
+        Kind = (MissionMessageType)kind;
         return EndRead(ref read);
     }
 }

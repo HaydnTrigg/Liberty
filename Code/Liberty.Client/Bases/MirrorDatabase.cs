@@ -61,6 +61,11 @@ public class MirrorDatabase<TRecord> where TRecord : class
         return Records[index];
     }
 
+    public TRecord RequireRecordAt(int index)
+    {
+        return RecordAt(index) ?? throw new global::System.InvalidOperationException("MirrorDatabase: no record at the index");
+    }
+
     public bool Remove(uint key)
     {
         for (int recordIndex = 0; recordIndex < Records.Count; recordIndex++)
@@ -95,7 +100,7 @@ public class MirrorDatabase<TRecord> where TRecord : class
 
     public bool Synchronize()
     {
-        if (LoginManager.WaitForAnswer(ref Synchronized, 5.0f, 60.0f) != 1)
+        if (LoginManager.WaitForAnswer(ref Synchronized, 5.0f, 60.0f) != WaitResult.Received)
         {
             GameLog.Warning("Synchronization failed");
             Synchronized = false;

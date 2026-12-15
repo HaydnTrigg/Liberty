@@ -21,7 +21,7 @@ internal class BallSurfaceManager : SurfaceManager
 	public override void GetRotationInertia(ref FloatPoint rotationInertiaOut) { throw PhysicsLog.FatalError(); }
 
 	public override void GetAllLedgesWithinRadius(in FloatPoint observerPositionObject, float radius,
-		CompactLedge rootLedge, CompactLedge otherReferenceLedge,
+		CompactLedge? rootLedge, CompactLedge? otherReferenceLedge,
 		BigVectorList<CompactLedge> resultingLedges)
 	{
 		if (observerPositionObject.SquaredLength() > radius * radius) return;

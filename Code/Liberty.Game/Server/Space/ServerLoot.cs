@@ -20,15 +20,15 @@ public class ServerLoot : ServerObject
         return ObjectType.Loot;
     }
 
-    public override void CreateCommonObject(Archetype.Root? archetype)
+    public override void CreateCommonObject(Archetype.Root archetype)
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Loot);
-        Link.CommonObject.Open(archetype);
-        archetype.CreateInstance(Link.CommonObject);
-        EngineHost.Engine.UpdateInstance(Link.CommonObject.Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        CommonSimpleObject().Open(archetype);
+        archetype.CreateInstance(CommonSimpleObject());
+        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
     }
 
-    public override void LinkCommonObject(uint id)
+    public override void LinkCommonObject(ObjectId id)
     {
     }
 
@@ -39,7 +39,7 @@ public class ServerLoot : ServerObject
             return false;
         }
 
-        Link.CommonObject.Update(delta, CommonSimpleObject().GetOwnerPlayer() == 0 ? UpdateFlags.Default : UpdateFlags.Dumb);
+        CommonSimpleObject().Update(delta, CommonSimpleObject().GetOwnerPlayer() == ClientId.None ? UpdateLevel.Full : UpdateLevel.Dumb);
         UpdateDecay(delta);
         if (IsDead())
         {
@@ -56,8 +56,8 @@ public class ServerLoot : ServerObject
                 SpaceObjectDatabase.Iterator iterator = new SpaceObjectDatabase.Iterator();
                 iterator.Node = null;
                 iterator.List = null;
-                iterator.Types = ObjectType.Ships;
-                for (SpaceObject? @object = StarSystem.Traverse(iterator); @object != null; @object = StarSystem.Traverse(iterator))
+                iterator.Types = ObjectTypeSet.Ships;
+                for (SpaceObject? @object = RequiredSystem.Traverse(iterator); @object != null; @object = RequiredSystem.Traverse(iterator))
                 {
                     if (@object.IsPlayer() && (@object.GetPosition() - GetPosition()).MagnitudeSquared() < radiusSquared)
                     {
@@ -78,16 +78,16 @@ public class ServerLoot : ServerObject
         return !IsDead();
     }
 
-    public override bool ObjectDestroyed(DestroyType type, uint killer)
+    public override bool ObjectDestroyed(DestroyType type, ObjectId killer)
     {
         ObjectDestroyedMessage message = new ObjectDestroyedMessage();
         message.Object = GetId();
         message.Killer = killer;
-        message.System = StarSystem.GetId();
-        message.Type = (uint)type;
-        message.OwnerPlayer = 0;
+        message.System = RequiredSystem.GetId();
+        message.Type = type;
+        message.OwnerPlayer = ClientId.None;
         message.Position = GetPosition();
-        Controllers.SendToAll((int)ControllerMessage.ObjectDestroyed, message);
+        Controllers.SendToAll(message);
 
         base.ObjectDestroyed(type, killer);
         if (type == DestroyType.Fuse)
@@ -102,14 +102,14 @@ public class ServerLoot : ServerObject
     {
         if (IsApplyingDamage())
         {
-            GameLog.Error($"ID(0x{GetId():X}) Arch({Link.CommonObject.GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
+            GameLog.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
         }
 
         SetApplyingDamage(true);
 
         if (damage.DamageEntries.Count != 0)
         {
-            Loot? loot = ObjectCast.To<Loot>(Link.CommonObject);
+            Loot loot = (Loot)CommonSimpleObject();
             foreach (DamageEntry entry in damage.DamageEntries)
             {
                 if (entry.SubObjectId == SubObjectIds.Root)
@@ -123,10 +123,10 @@ public class ServerLoot : ServerObject
                 else
                 {
                     loot.SetUnits(loot.GetUnits() - 1);
-                    loot.SetContentsHitPoints(loot.ContentsArchetype().HitPoints);
+                    loot.SetContentsHitPoints(loot.RequiredContents.HitPoints);
                 }
             }
-            StarSystem.DamageApplied(this, damage);
+            RequiredSystem.DamageApplied(this, damage);
         }
 
         if (damage.IsDestroyed() && !IgnoresDamage(damage) && !IsDead())
@@ -139,8 +139,8 @@ public class ServerLoot : ServerObject
 
     public void UpdateDecay(float delta)
     {
-        Loot? loot = ObjectCast.To<Loot>(Link.CommonObject);
-        Archetype.Equipment? contents = loot.ContentsArchetype();
+        Loot loot = (Loot)CommonSimpleObject();
+        Archetype.Equipment? contents = loot.RequiredContents;
         if (contents.GetClassType() != Archetype.ClassType.Commodity)
         {
             return;
@@ -173,7 +173,7 @@ public class ServerLoot : ServerObject
 
     public void Explode()
     {
-        Archetype.Root? archetype = Link.CommonObject.GetArchetype();
+        Archetype.Root? archetype = CommonSimpleObject().GetArchetype();
         if (archetype.ExplosionArchetype.IsEmpty())
         {
             return;
@@ -182,25 +182,24 @@ public class ServerLoot : ServerObject
         Archetype.Explosion? explosion = Archetype.GetExplosion(archetype.ExplosionArchetype);
         if (IsDamagingExplosion(explosion))
         {
-            ExplosionDamageEvent @event = new ExplosionDamageEvent();
+            ExplosionDamageEvent @event = new ExplosionDamageEvent { Explosion = explosion };
             @event.SourceId = GetId();
             @event.Cause = DamageCause.Explosion;
             @event.Position = GetPosition();
-            @event.Explosion = explosion;
-            StarSystem.Explosion(@event);
+            RequiredSystem.Explosion(@event);
         }
     }
 
     public void DropContents()
     {
-        Loot? loot = ObjectCast.To<Loot>(Link.CommonObject);
+        Loot loot = (Loot)CommonSimpleObject();
         if (loot.GetArchetype().GetClassType() != Archetype.ClassType.CargoPod)
         {
             return;
         }
 
         uint units = loot.GetUnits();
-        uint perLoot = loot.ContentsArchetype().UnitsPerContainer;
+        uint perLoot = loot.RequiredContents.UnitsPerContainer;
         if (units <= perLoot)
         {
             return;
@@ -213,7 +212,7 @@ public class ServerLoot : ServerObject
             LootLaunch launch = new();
             drops.Add(launch);
             launch.Id = idMaker.AllocateObjectId();
-            launch.Contents = loot.ContentsArchetype();
+            launch.Contents = loot.RequiredContents;
             launch.ContentsHitPoints = loot.GetContentsHitPoints();
             launch.Units = units > perLoot ? perLoot : units;
             launch.Crate = launch.Contents.GetLootAppearance();
@@ -233,7 +232,7 @@ public class ServerLoot : ServerObject
 
         if (drops.Count != 0)
         {
-            StarSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(drops), (uint)drops.Count);
+            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(drops), (uint)drops.Count);
         }
     }
 

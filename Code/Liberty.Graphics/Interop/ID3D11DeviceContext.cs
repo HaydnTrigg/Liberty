@@ -13,7 +13,11 @@ public sealed unsafe class ID3D11DeviceContext(nint pointer) : ComObject(pointer
 
     public const uint ClearStencil = 0x2;
 
+    public const uint AllSamples = 0xFFFFFFFF;
+
     private const int MaxBoundObjects = 16;
+
+    private const int MaxRenderTargets = 8;
 
     private void SetObjects<T>(int slot, uint start, ReadOnlySpan<T?> objects) where T : ComObject
     {
@@ -104,11 +108,11 @@ public sealed unsafe class ID3D11DeviceContext(nint pointer) : ComObject(pointer
 
     public void OMSetRenderTargets(ReadOnlySpan<ID3D11RenderTargetView?> views, ID3D11DepthStencilView? depthStencil)
     {
-        if (views.Length > 8)
+        if (views.Length > MaxRenderTargets)
         {
             throw new ArgumentException("at most 8 render targets", nameof(views));
         }
-        nint* pointers = stackalloc nint[8];
+        nint* pointers = stackalloc nint[MaxRenderTargets];
         Direct3D11.Pointers(views, new Span<nint>(pointers, views.Length));
         ((delegate* unmanaged[Stdcall]<nint, uint, nint*, nint, void>)Method(33))(Pointer, (uint)views.Length, views.IsEmpty ? null : pointers,
             depthStencil?.Pointer ?? 0);

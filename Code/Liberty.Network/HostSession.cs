@@ -23,11 +23,15 @@ public sealed class HostSession : IDisposable
     private uint _nextConnectionId = 1;
     private string _name = "";
     private string _password = "";
-    private uint _maxPlayers = 16;
+    private uint _maxPlayers = DefaultMaxPlayers;
     private byte[] _enumerationResponse = [];
     private bool _disposed;
 
     public const int MaxEnumerationResponse = Protocol.MaxEnumerationResponse;
+
+    public const int DefaultMaxPlayers = 16;
+
+    public const int DefaultServerPort = 14041;
 
     public HostSession(byte[] application)
     {
@@ -183,11 +187,11 @@ public sealed class HostSession : IDisposable
         SampleQueues();
         while (_events.TryDequeue(out QueueEntry entry))
         {
-            if (entry.Event != null)
+            if (entry.PingFrom is not Connection pinger)
             {
                 return entry.Event;
             }
-            entry.PingFrom!.SendFrame(FrameCodec.Frame(FrameKind.Pong, entry.PingSequence));
+            pinger.SendFrame(FrameCodec.Frame(FrameKind.Pong, entry.PingSequence));
         }
         return null;
     }
@@ -311,9 +315,9 @@ public sealed class HostSession : IDisposable
                 return;
             }
 
-            await client!.WriteFrameAsync(FrameCodec.Frame(FrameKind.Welcome), timeout.Token).ConfigureAwait(false);
-            _events.Enqueue(new QueueEntry(new NetworkEvent(NetworkEventType.Connected, client.Id), null, 0));
-            client.Start(Received, Closed);
+            await candidate.WriteFrameAsync(FrameCodec.Frame(FrameKind.Welcome), timeout.Token).ConfigureAwait(false);
+            _events.Enqueue(new QueueEntry(new NetworkEvent(NetworkEventType.Connected, candidate.Id), null, 0));
+            candidate.Start(Received, Closed);
         }
         catch (Exception exception) when (exception is SocketException or IOException or OperationCanceledException
             or InvalidDataException or ObjectDisposedException)

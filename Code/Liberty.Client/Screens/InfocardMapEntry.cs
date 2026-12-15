@@ -2,7 +2,7 @@ namespace Liberty.Client.Screens;
 
 public class InfocardMapEntry
 {
-    public uint Infocard;
+    public StringId Infocard;
 
     public int TradesEquipment;
 

@@ -8,10 +8,10 @@ public class GcsLaunchEvent : GcsCommEvent
     {
     }
 
-    public override int GetEventType()
+    public override GcsEventKind GetEventType()
     {
-        return 3;
+        return GcsEventKind.Launch;
     }
 
-    public int DockType;
+    public TerminalType DockType;
 }

@@ -4,6 +4,6 @@ public class ServerSystemSwitchOutPacket : ValuePairPacket
 {
     public ServerSystemSwitchOutPacket()
     {
-        SetType(ServerPacketType.SystemSwitchOut);
+        SetType(PacketType.SystemSwitchOut);
     }
 }

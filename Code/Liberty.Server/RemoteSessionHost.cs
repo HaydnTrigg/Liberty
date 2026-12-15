@@ -2,8 +2,8 @@ namespace Liberty.Server;
 
 public class RemoteSessionHost : SessionHost
 {
-    public override ClientConnection CreateClientConnection()
+    public override ClientConnection CreateClientConnection(uint connection)
     {
-        return new RemoteClientConnection();
+        return new RemoteClientConnection(this, connection);
     }
 }

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class LootBehavior : Behavior
@@ -19,11 +21,11 @@ public class LootBehavior : Behavior
         public void Delete() => Destruct();
     }
 
-    public bool IsWanted(uint good)
+    public bool IsWanted(ArchetypeId equipment)
     {
-        for (int goodIndex = 0; goodIndex < Pilot.Personality.Job.WantedGoodCount; goodIndex++)
+        for (int cargoIndex = 0; cargoIndex < Pilot.Personality.Job.WantedCargoCount; cargoIndex++)
         {
-            if (Pilot.Personality.Job.WantedGoods[goodIndex] == good)
+            if (Pilot.Personality.Job.WantedCargo[cargoIndex] == equipment)
             {
                 return true;
             }
@@ -31,8 +33,8 @@ public class LootBehavior : Behavior
         return false;
     }
 
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
     public bool HasTractor;
     public float TractorRange;
     public LootBehavior.LootTarget Target = new();
@@ -45,34 +47,24 @@ public class LootBehavior : Behavior
         base.Destruct();
     }
 
-    public LootBehavior() : base()
+    public LootBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         Target.Clear();
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Move.Initialize(Owner, Pilot, manager);
-            Face.Initialize(Owner, Pilot, manager);
-        }
-        Target.Clear();
+        Move = new(owner, pilot, manager);
+        Face = new(owner, pilot, manager);
         HasTractor = false;
         TractorRange = 0.0f;
 
         ushort id = SubObjectIds.None;
-        if (initialized && Pilot.Ship.Get().FindEquipment(new global::System.Span<ushort>(ref id), 1, EquipType.Tractor) == 0)
+        if (Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref id), 1, EquipType.Tractor) == ObjectResult.Ok)
         {
             HasTractor = true;
             EquipmentValue range = new EquipmentValue();
-            if (Pilot.Ship.Get().GetEquipmentValue(range, id, EquipmentValueType.Range, 0.0f) == 0)
+            if (Pilot.RequiredShip.GetEquipmentValue(range, id, EquipmentValueType.Range, 0.0f) == ObjectResult.Ok)
             {
                 TractorRange = (float)(range.AsFloat * 0.75);
             }
         }
-        return initialized;
     }
 
     public override void Activate()
@@ -89,9 +81,9 @@ public class LootBehavior : Behavior
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        if (HasTractor && Pilot.Targets.Mode == 2)
+        if (HasTractor && Pilot.Targets.Mode == CombatState.NoTarget)
         {
             if (Target.Object.Get() == null)
             {
@@ -99,40 +91,40 @@ public class LootBehavior : Behavior
             }
             if (Target.Object.Get() != null)
             {
-                return 0;
+                return EvaluateResult.Required;
             }
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
-    public bool IsFree(SpaceObject? candidate)
+    public bool IsFree(SpaceObject candidate)
     {
-        if (Loot.Cast(candidate.GetCommonObject()).GetUnits() <= 1)
+        if (candidate.RequireCommonObject<Loot>().GetUnits() <= 1)
         {
             ScanList? list = null;
-            Pilot.Surroundings.GetScanList(ref list, ObjectType.Ships);
+            Pilot.Surroundings.GetScanList(ref list, ObjectTypeSet.Ships);
             if (list == null)
             {
                 return false;
             }
             for (int shipIndex = 0; shipIndex < list.Count; shipIndex++)
             {
-                SpaceObject? other = list.Objects[shipIndex].Get();
+                SpaceObject other = RequireListed(list, shipIndex);
                 if (other == Pilot.Ship.Get())
                 {
                     continue;
                 }
                 ObjectType type = ObjectType.None;
                 other.QueryObjectType(ref type);
-                if ((type & ObjectType.Ships) == 0)
+                if (!type.IsShip)
                 {
                     continue;
                 }
                 if (Ship.Cast(other.GetCommonObject()) is Ship ship)
                 {
                     BehaviorManager? manager = ship.GetBehaviorInterface();
-                    if (manager != null && manager.CurrentBehavior == 16 &&
-                        candidate == ((LootBehavior)manager.Behaviors[16]).Target.Object.Get())
+                    if (manager != null && manager.CurrentBehavior == BehaviorType.Loot &&
+                        candidate == ((LootBehavior)manager[BehaviorType.Loot]).Target.Object.Get())
                     {
                         return false;
                     }
@@ -144,8 +136,8 @@ public class LootBehavior : Behavior
 
     public bool HasRoom()
     {
-        Ship? ship = Ship.Cast(Pilot.Ship.Get().GetCommonObject());
-        Archetype.Ship? archetype = ship.ShipArchetype();
+        Ship ship = Pilot.RequiredShip.RequireCommonObject<Ship>();
+        Archetype.Ship archetype = ship.ShipArchetype();
         float room = 0.0f;
         if (archetype.HoldSize > 0.0)
         {
@@ -169,7 +161,7 @@ public class LootBehavior : Behavior
         SpaceObject? nearest = null;
         float nearestDistance = 3.402823466e+38f;
         ScanList? list = null;
-        Pilot.Surroundings.GetScanList(ref list, ObjectType.Loot);
+        Pilot.Surroundings.GetScanList(ref list, [ObjectType.Loot]);
         if (list == null)
         {
             return;
@@ -177,37 +169,33 @@ public class LootBehavior : Behavior
 
         for (int lootIndex = 0; lootIndex < list.Count; lootIndex++)
         {
-            SpaceObject? candidate = list.Objects[lootIndex].Get();
+            SpaceObject candidate = RequireListed(list, lootIndex);
             ObjectType type = ObjectType.None;
             candidate.QueryObjectType(ref type);
-            if ((type & ObjectType.Loot) == 0)
+            if (type != ObjectType.Loot)
             {
                 continue;
             }
 
-            Loot? lootObject = Loot.Cast(candidate.GetCommonObject());
+            Loot lootObject = candidate.RequireCommonObject<Loot>();
             if (!lootObject.CanAiTractor())
             {
                 continue;
             }
-            Archetype.ClassType kind = lootObject.ContentsArchetype().GetClassType();
+            Archetype.ClassType kind = lootObject.RequiredContents.GetClassType();
             if (kind == Archetype.ClassType.Commodity)
             {
-                if ((Pilot.Personality.Job.LootPreference & LootPreference.Commodities) == 0)
+                if (!Pilot.Personality.Job.LootPreference.Commodities)
                 {
                     continue;
                 }
-                if (Pilot.Personality.Job.WantedGoodCount > 0)
+                if (Pilot.Personality.Job.WantedCargoCount > 0 && !IsWanted(lootObject.RequiredContents.GetId()))
                 {
-                    uint good = 0;
-                    if (candidate.GetGoodId(ref good) == 0 && !IsWanted(good))
-                    {
-                        continue;
-                    }
+                    continue;
                 }
             }
             else if ((kind == Archetype.ClassType.RepairKit || kind == Archetype.ClassType.ShieldBattery) &&
-                (Pilot.Personality.Job.LootPreference & LootPreference.Potions) == 0)
+                !Pilot.Personality.Job.LootPreference.Potions)
             {
                 continue;
             }
@@ -233,27 +221,22 @@ public class LootBehavior : Behavior
         found.Object.Set(nearest);
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
-
         SpaceObject? lootItem = Target.Object.Get();
         if (lootItem == null)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
         if (!HasRoom())
         {
             Target.Clear();
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
-        if ((Pilot.OwnShip.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) == 0)
+        if (!Pilot.OwnShip.GetObjectType().IsFighterOrFreighter)
         {
-            Vector offset = Pilot.Ship.Get().GetPosition() - lootItem.GetPosition();
+            Vector offset = Pilot.RequiredShip.GetPosition() - lootItem.GetPosition();
             float distanceSquared = offset.MagnitudeSquared();
             if (distanceSquared * FastMath.InverseSquareRoot(distanceSquared) < TractorRange)
             {
@@ -261,27 +244,27 @@ public class LootBehavior : Behavior
                 if (Pilot.Tractor.TractorIn(lootItem))
                 {
                     Target.Clear();
-                    return Result = 2;
+                    return Result = BehaviorStatus.Finished;
                 }
             }
             else
             {
                 Target.Clear();
-                return Result = 2;
+                return Result = BehaviorStatus.Finished;
             }
         }
         else
         {
             Move.SetTarget(lootItem);
             Move.SetArriveDistance(TractorRange);
-            if (Move.Update(DeltaTime) == 1)
+            if (Move.Update(DeltaTime) == IdeaStatus.Done)
             {
                 Move.Stop();
                 Face.FaceObject(lootItem);
-                if (Face.Update(DeltaTime) == 1 && Pilot.Tractor.TractorIn(lootItem))
+                if (Face.Update(DeltaTime) == IdeaStatus.Done && Pilot.Tractor.TractorIn(lootItem))
                 {
                     Target.Clear();
-                    return Result = 2;
+                    return Result = BehaviorStatus.Finished;
                 }
             }
             else
@@ -290,10 +273,10 @@ public class LootBehavior : Behavior
                 Face.Update(DeltaTime);
             }
         }
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         ShipAi.TractorBeamDirective tractor = (ShipAi.TractorBeamDirective)directive;
         Target.Object.Set(Pilot.Surroundings.Find(tractor.Target));
@@ -305,4 +288,7 @@ public class LootBehavior : Behavior
         Directed = false;
         return false;
     }
+
+    private static SpaceObject RequireListed(ScanList list, int index) =>
+        list.Objects[index].Get() ?? throw new InvalidOperationException("A scanned object is gone.");
 }

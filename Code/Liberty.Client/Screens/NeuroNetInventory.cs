@@ -4,52 +4,52 @@ using System.Globalization;
 using System.Linq;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
-using Liberty.Client.Interface;
 using Liberty.Client.Flight;
+using Liberty.Client.Interface;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Screens;
 
 public class NeuroNetInventory : WindowControl
 {
-    public int ShownCategory;
+    public InventoryCategory ShownCategory;
     public InventoryItems Items = new();
     public bool IsDealer;
     public NeuroNetDealer? Dealer;
-    public WindowControl?[] TransferRow = new WindowControl?[7];
-    public WindowControl? TransferPrice;
+    public WindowControl[]? TransferRow;
     public TextControl? Title;
     public int ChosenPrice;
     public int ChosenCount;
-    public uint ChosenArchetypeId;
+    public ArchetypeId ChosenArchetypeId;
     public CacheString FreeHardpoint = new();
-    public RichTextWindow? FactsPane;
-    public RichTextWindow? StatisticNamesPane;
-    public RichTextWindow? StatisticValuesPane;
+    public InformationPanes? Panes;
     public int SelectedRow;
     public EquipmentItemList OpeningEquipment = new();
     public WindowControl? CashText;
     public bool Traded;
     public bool BoughtMountable;
-    public uint LastBoughtGoodId;
+    public GoodId LastBoughtGoodId;
     public bool BoughtCargo;
     public bool BoughtCargoListed;
     public uint FirstShownRow;
     public uint ListedRowCount;
     public int HoverRow;
     public WindowControl? ScrollBar;
-    public WindowControl?[] Tabs = new WindowControl?[5];
-    public WindowControl?[] RowNames = new WindowControl?[5];
-    public WindowControl?[] RowViews = new WindowControl?[5];
-    public WindowControl?[] RowPrices = new WindowControl?[5];
-    public WindowControl?[] RowCounts = new WindowControl?[5];
-    public WindowControl?[] RowButtons = new WindowControl?[5];
-    public StaticControl?[] RowMeshes = new StaticControl?[5];
-    public WindowControl?[] RowDeals = new WindowControl?[5];
-    public CargoBarControl?[] RowDamage = new CargoBarControl?[5];
-    public ToggleButtonControl?[] RowMountToggles = new ToggleButtonControl?[5];
-    public WindowControl?[] RowMissionTexts = new WindowControl?[5];
+    public WindowControl?[] Tabs = new WindowControl?[TabCount];
+    public WindowControl?[] RowNames = new WindowControl?[RowsPerPage];
+    public WindowControl?[] RowViews = new WindowControl?[RowsPerPage];
+    public WindowControl?[] RowPrices = new WindowControl?[RowsPerPage];
+    public WindowControl?[] RowCounts = new WindowControl?[RowsPerPage];
+    public WindowControl?[] RowButtons = new WindowControl?[RowsPerPage];
+    public StaticControl?[] RowMeshes = new StaticControl?[RowsPerPage];
+    public WindowControl?[] RowDeals = new WindowControl?[RowsPerPage];
+    public CargoBarControl?[] RowDamage = new CargoBarControl?[RowsPerPage];
+    public ToggleButtonControl?[] RowMountToggles = new ToggleButtonControl?[RowsPerPage];
+    public WindowControl?[] RowMissionTexts = new WindowControl?[RowsPerPage];
     public WindowControl? JettisonButton;
     public RichTextWindow? InformationText;
+    private RichTextWindow RequiredInformationText =>
+        InformationText ?? throw new InvalidOperationException("The window has no information text.");
     public WindowControl? EmptyCargoBar;
     public WindowControl? FullCargoBar;
     public WindowControl? SelectedCargoBar;
@@ -57,8 +57,8 @@ public class NeuroNetInventory : WindowControl
     public WindowControl? CargoLabel;
     public bool ShowShip;
     public bool RefreshPending;
-    public uint ShownArchetypeId;
-    public int ShownInfocardIds;
+    public ArchetypeId ShownArchetypeId;
+    public StringId ShownInfocardIds;
     public EquipmentItem? SelectedItem;
     public string ScratchText = "";
     public string CargoToolTipFormat = "";
@@ -66,7 +66,9 @@ public class NeuroNetInventory : WindowControl
     public int ShownCollisionGroupsVersion;
     public int PendingVolume;
     public float JettisonTimer;
-    public WindowControl?[] JettisonDialog = new WindowControl?[8];
+    private WindowControl[]? _jettisonDialog;
+    private WindowControl[] JettisonDialog =>
+        _jettisonDialog ?? throw new InvalidOperationException("The window has no jettison dialog.");
     public int JettisonCount;
     public int JettisonMaximum;
     public WindowControl? InfocardTitle;
@@ -74,17 +76,6 @@ public class NeuroNetInventory : WindowControl
     public EquipmentItem MissingAmmoItem = new();
     public WindowControl? TradeRouteText;
     public WindowControl? TradeRouteButton;
-
-    public const int CategoryWeapons = 0;
-    public const int CategoryAmmo = 1;
-    public const int CategoryEquipment = 2;
-    public const int CategoryInternal = 3;
-    public const int CategoryCommodities = 4;
-    public const int CategoryNotTraded = 5;
-    public const int DealerNone = 0;
-    public const int DealerCommodities = 1;
-    public const int DealerShips = 2;
-    public const int DealerEquipment = 3;
 
     public NeuroNetInventory()
     {
@@ -144,23 +135,15 @@ public class NeuroNetInventory : WindowControl
         RefreshPending = false;
         IsDealer = false;
         Dealer = null;
-        for (int transferIndex = 0; transferIndex < TransferRow.Length; transferIndex++)
-        {
-            TransferRow[transferIndex] = null;
-        }
+        TransferRow = null;
         ChosenPrice = 0;
         ChosenCount = 0;
         PendingVolume = 0;
-        ChosenArchetypeId = 0;
+        ChosenArchetypeId = ArchetypeId.None;
         CargoLabel = null;
         JettisonTimer = 0.0f;
-        FactsPane = null;
-        StatisticNamesPane = null;
-        StatisticValuesPane = null;
-        for (int controlIndex = 0; controlIndex < JettisonDialog.Length; controlIndex++)
-        {
-            JettisonDialog[controlIndex] = null;
-        }
+        Panes = null;
+        _jettisonDialog = null;
         JettisonCount = 1;
         JettisonMaximum = 1;
         InfocardTitle = null;
@@ -169,8 +152,8 @@ public class NeuroNetInventory : WindowControl
         Traded = false;
         BoughtCargo = false;
         BoughtCargoListed = false;
-        ShownArchetypeId = 0;
-        ShownInfocardIds = 0;
+        ShownArchetypeId = ArchetypeId.None;
+        ShownInfocardIds = StringId.None;
         TradeRouteButton = null;
         TradeRouteText = null;
     }
@@ -189,34 +172,34 @@ public class NeuroNetInventory : WindowControl
             SetModel("Interface\\NeuroNet\\Inventory\\INV_biginforcard.cmp", null);
             Size = new WindowSize(0.66f, 0.397f, 0.0f);
             MouseAreaOffset = new Vector(0.64f, -0.398f, 0.0f);
-            if (Dealer.Mode == DealerCommodities)
+            if (Dealer.Mode == DealerKind.Commodities)
             {
                 commodityTab = showTabs = false;
                 priceOffset = 0.0f;
             }
-            else if (Dealer.Mode == DealerEquipment)
+            else if (Dealer.Mode == DealerKind.Equipment)
                 commodityTab = false;
         }
         else if (!IsDealer)
         {
             SetModel("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
             CloseButton = CreateButtonControl("Inventory_Close", "Interface\\NeuroNet\\Inventory\\x.3db", null,
-                "ui_select_item", null, new Vector(0.401f, 0.237f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
+                "ui_select_item", null, new Vector(0.401f, 0.237f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
             Size.Set(Object);
             origin = new Vector(-0.43f, 0.258f, 0.0f);
             tabOrigin = new Vector(-0.43f, 0.244f, 0.0f);
             standalone = true;
         }
-        if (Player.GetShipArchetype() == 0 && Dealer == null)
+        if (Player.GetShipArchetype() == ArchetypeId.None && Dealer == null)
             commodityTab = showTabs = false;
 
         if (standalone)
-            CreateText("PlayerTitle", "PageHeader", new Vector(-0.42f, 0.261f, 0.0f), null, 0.839f, 0.03f, 0x213F, 1,
-                0, true);
+            CreateText("PlayerTitle", "PageHeader", new Vector(-0.42f, 0.261f, 0.0f), null, 0.839f, 0.03f, IdsInventoryTitle, TextAlignment.Center,
+                StringId.None, true);
         else
-            CreateText("PlayerTitle", "PageHeader", origin + new Vector(0.219f, -0.039f, 0.0f), null, 0.394f, 0.03f, 0x213F, 1, 0, false);
-        CreateText("PlayerCash", "SubHeader", origin + new Vector(0.219f, -0.072f, 0.0f), null, 0.394f, 0.03f, 0, 1,
-            0, false);
+            CreateText("PlayerTitle", "PageHeader", origin + new Vector(0.219f, -0.039f, 0.0f), null, 0.394f, 0.03f, IdsInventoryTitle, TextAlignment.Center, StringId.None, false);
+        CreateText("PlayerCash", "SubHeader", origin + new Vector(0.219f, -0.072f, 0.0f), null, 0.394f, 0.03f, StringId.None, TextAlignment.Center,
+            StringId.None, false);
 
         for (int rowIndex = 0; rowIndex < RowsPerPage; rowIndex++)
         {
@@ -224,30 +207,30 @@ public class NeuroNetInventory : WindowControl
             float rowOffset = rowIndex * -0.068f;
             name = $"ItemButton{row}";
             CreateButton(name, "ui_item_select", origin + new Vector(0.067f, rowOffset - 0.131f, 0.0f), new Vector(0.035f, 0.0335f, 0.0f),
-                false, 0, 0, 0);
+                false, StringId.None, UserCommand.None);
             name = $"ItemView0{row}";
             CreateButton(name, "ui_item_select", origin + new Vector(0.248f, rowOffset - 0.131f, 0.0f), new Vector(0.138f, 0.034f, 0.0f),
-                false, 0, 0, 0);
+                false, StringId.None, UserCommand.None);
             name = $"ItemMesh{row}";
             CreateStatic(name, "equipment\\models\\weapons\\li_rad_launcher.cmp", origin + new Vector(0.067f, rowOffset - 0.131f, 0.0f),
                 null, new Vector(0.036f, 0.041f, 0.0f), false, false, false, true, true, true, 0x50);
             name = $"ItemName0{row}";
-            CreateText(name, "ItemName", origin + new Vector(0.256f, rowOffset - 0.118f, 0.0f), null, 0.27f, 0.04f, 0, 0, 0,
+            CreateText(name, "ItemName", origin + new Vector(0.256f, rowOffset - 0.118f, 0.0f), null, 0.27f, 0.04f, StringId.None, TextAlignment.Near, StringId.None,
                 false);
             name = $"ItemQuantity0{row}";
-            CreateText(name, "ItemName", origin + new Vector(0.171f, rowOffset - 0.148f, 0.0f), null, 0.1f, 0.04f, 0, 0, 0xBCF,
+            CreateText(name, "ItemName", origin + new Vector(0.171f, rowOffset - 0.148f, 0.0f), null, 0.1f, 0.04f, StringId.None, TextAlignment.Near, IdsQuantityTip,
                 false);
             name = $"EquipToggle{row}";
             CreateToggleButton(name, "Interface\\neuronet\\inventory\\unmount.3db",
                 "Interface\\neuronet\\inventory\\mount.3db", null, null, origin + new Vector(0.047f, rowOffset - 0.11f, 0.001f),
-                null, new Vector(0.012f, 0.012f, 0.0f), false, false, 0x426, 0x425);
+                null, new Vector(0.012f, 0.012f, 0.0f), false, false, IdsUnmountedTip, IdsMountedTip);
             name = $"ItemDamage{row}";
             CreateCargobar(name, "", origin + new Vector(0.067f, rowOffset - 0.158f, 0.001f), null, new Vector(0.03f, 0.003f, 0.0f),
-                0x43C, InterfaceColors.Green);
+                NeuroNetRepair.IdsHealthTip, InterfaceColors.Green);
             name = $"ItemPrice0{row}";
             CreateText(name, "ItemName", origin + new Vector(priceOffset + 0.293f, rowOffset - 0.152f, 0.0f), null, 0.12f, 0.04f,
-                0xBD4, 2, 0xBD4, false);
-            if (Dealer != null && Dealer.Mode == DealerCommodities)
+                IdsUnitSellPrice, TextAlignment.Far, IdsUnitSellPrice, false);
+            if (Dealer != null && Dealer.Mode == DealerKind.Commodities)
             {
                 name = $"ItemGoodDeal0{row}";
                 CreateStatic(name, "Interface\\NeuroNet\\Inventory\\INV_green_square.3db",
@@ -256,7 +239,7 @@ public class NeuroNetInventory : WindowControl
             }
             name = $"CargoMissionText{row}";
             RowMissionTexts[rowIndex] = CreateText(name, "ItemName", origin + new Vector(0.183f, rowOffset - 0.131f, 0.0f), null, 0.17f,
-                0.04f, 0, 2, 0, true);
+                0.04f, StringId.None, TextAlignment.Far, StringId.None, true);
         }
         if (standalone)
             CreateRichText("InfoCard_Info", 0.36f, 0.31f, new Vector(0.027f, 0.151f, 0.0f), true);
@@ -266,84 +249,86 @@ public class NeuroNetInventory : WindowControl
         {
             CreateButtonControl("Filter_Weapons", "Interface\\NeuroNet\\Inventory\\weaponsicon.3db", null,
                 "ui_filter_select", null, tabOrigin + new Vector(0.226f, -0.463f, 0.0f), null, new Vector(0.017f, 0.017f, 0.0f),
-                false, false, 0x2135, 0, 0);
+                false, false, IdsWeaponsTip, StringId.None, UserCommand.None);
             CreateButtonControl("Filter_Ammo", "Interface\\NeuroNet\\Inventory\\ammo.3db", null, "ui_filter_select",
                 null, tabOrigin + new Vector(0.26f, -0.463f, 0.0f), null, new Vector(0.017f, 0.017f, 0.0f), false, false,
-                0x214A, 0, 0);
+                IdsAmmunitionTip, StringId.None, UserCommand.None);
             CreateButtonControl("Filter_Equipment", "Interface\\NeuroNet\\Inventory\\equipmenticon.3db", null,
                 "ui_filter_select", null, tabOrigin + new Vector(0.294f, -0.463f, 0.0f), null, new Vector(0.017f, 0.017f, 0.0f),
-                false, false, 0x2142, 0, 0);
+                false, false, IdsExternalEquipmentTip, StringId.None, UserCommand.None);
             CreateButtonControl("Filter_CargoBay", "Interface\\NeuroNet\\Inventory\\cargobay.3db", null,
                 "ui_filter_select", null, tabOrigin + new Vector(0.33f, -0.463f, 0.0f), null, new Vector(0.017f, 0.017f, 0.0f),
-                false, false, 0x2141, 0, 0);
+                false, false, IdsInternalEquipmentTip, StringId.None, UserCommand.None);
         }
         if (commodityTab)
             CreateButtonControl("Filter_Commodity", "Interface\\NeuroNet\\Inventory\\commodities.3db", null,
                 "ui_filter_select", null, tabOrigin + new Vector(0.364f, -0.463f, 0.0f), null, new Vector(0.017f, 0.017f, 0.0f),
-                false, false, 0x2138, 0, 0);
+                false, false, IdsCommoditiesTip, StringId.None, UserCommand.None);
         if (standalone)
         {
             TradeRouteButton = CreateButton("TradeRouteButton", "ui_item_select", origin + new Vector(0.641f, -0.455f, 0.0f),
-                new Vector(0.146f, 0.026f, 0.0f), false, 0x3D4, 0, 0);
+                new Vector(0.146f, 0.026f, 0.0f), false, IdsTradeRoutesTip, UserCommand.None);
             TradeRouteText = CreateText("TradeRouteText", "ButtonText", origin + new Vector(0.54f, -0.433f, 0.0f), null,
-                0.201f, 0.06f, 0x3DC, 1, 0, true);
+                0.201f, 0.06f, IdsTradeRoutes, TextAlignment.Center, StringId.None, true);
         }
 
-        if (Player.GetShipArchetype() != 0)
+        if (Player.GetShipArchetype() != ArchetypeId.None)
         {
             Vector barPosition = tabOrigin + new Vector(0.0984f, -0.453f, 0.0f);
             FullCargoBar = CreateStatic("Full_Cargobar", "Interface\\NeuroNet\\Inventory\\cargofull.3db", barPosition,
                 null, new Vector(0.06f, 0.014f, 0.0f), false, false, false, true, false, false, 0);
-            FullCargoBar!.ToolTip = 0x43B;
+            FullCargoBar.ToolTip = IdsCargoSpace;
             EmptyCargoBar = CreateStatic("Empty_Cargobar", "Interface\\NeuroNet\\Inventory\\cargoempty.3db", barPosition,
                 null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-            EmptyCargoBar!.Hide();
+            EmptyCargoBar.Hide();
             SelectedCargoBar = CreateStatic("SelectedCargobar", "Interface\\NeuroNet\\Inventory\\cargoselected.3db",
                 barPosition, null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false, 0);
-            SelectedCargoBar!.Hide();
+            SelectedCargoBar.Hide();
             CargoLabel = CreateText("CargoLabel", "Normal", tabOrigin + new Vector(0.166f, -0.489f, 0.0f), null, 0.26f, 0.06f,
-                0x43B, 0, 0, false);
+                IdsCargoSpace, TextAlignment.Near, StringId.None, false);
         }
         CreateShipView("ShipView_Control", new Vector(0.0f, 0.0f, 0.0f), origin + new Vector(0.25f, -0.245f, 0.0f),
             new Vector(0.0f, 0.0f, 0.0f), new Vector(0.13f, -0.147f, 0.0f), null, InterfaceColors.LightBlueAlpha,
-            new Rgba(0xFF, 0xFF, 0xFF, 0xFF))!.Hide();
-        if (Player.GetShipArchetype() != 0)
+            new Rgba(0xFF, 0xFF, 0xFF, 0xFF)).Hide();
+        if (Player.GetShipArchetype() != ArchetypeId.None)
         {
             if (standalone)
                 InfocardTitle = CreateText("Infocard_Title", "SubHeader", new Vector(0.027f, 0.202f, 0.0f), null, 0.364f, 0.016f,
-                    0x387, 1, 0, true);
-            else if (Dealer != null && Dealer.Mode != DealerCommodities)
+                    IdsShipInfocard, TextAlignment.Center, StringId.None, true);
+            else if (Dealer != null && Dealer.Mode != DealerKind.Commodities)
                 CreateButtonControl("ShipView_Info", "Interface\\NeuroNet\\Inventory\\question.3db", null,
                     "ui_open_infocard", null, new Vector(0.478f, -0.424f, 0.388f), null, new Vector(0.012f, 0.012f, 0.0f), false,
-                    false, 0xBC4, 0, 0);
+                    false, IdsShipInfocardTip, StringId.None, UserCommand.None);
         }
-        if (LocationController.Instance.CurrentBase != 0)
+        if (LocationController.Instance.CurrentBase != BaseId.None)
             return;
 
         CreateButtonControl("JettisonButton", "Interface\\NeuroNet\\Inventory\\INV_dump.3db", null, "ui_item_select",
-            null, origin + new Vector(0.42f, -0.076f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0xBC6, 0, 0);
-        JettisonDialog[0] = CreateText("Inv_Jettison_Title", "SubHeader", origin + new Vector(0.62f, -0.121f, 0.0f), null,
-            0.26f, 0.016f, 0x638, 1, 0, false);
-        UIScroll? slider = CreateScroll("JettisonQuantitySlider", origin + new Vector(0.494f, -0.182f, 0.0f), 0.253f, 0.019f,
+            null, origin + new Vector(0.42f, -0.076f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsJettisonTip, StringId.None, UserCommand.None);
+        WindowControl[] dialog = new WindowControl[JettisonSlotCount];
+        dialog[JettisonTitleSlot] = CreateText("Inv_Jettison_Title", "SubHeader", origin + new Vector(0.62f, -0.121f, 0.0f), null,
+            0.26f, 0.016f, IdsJettisonQuestion, TextAlignment.Center, StringId.None, false);
+        UIScroll slider = CreateScroll("JettisonQuantitySlider", origin + new Vector(0.494f, -0.182f, 0.0f), 0.253f, 0.019f,
             0, RowsPerPage, 1, true);
-        JettisonDialog[1] = slider;
-        slider!.Discrete = true;
+        dialog[JettisonSliderSlot] = slider;
+        slider.Discrete = true;
         slider.Page = 1.0f;
-        JettisonDialog[2] = CreateText("JettisonQuantityText", "Normal", origin + new Vector(0.706f, -0.258f, 0.0f), null,
-            0.384f, 0.06f, 0x47A, 0, 0, false);
-        EditControl? jettisonEdit = CreateEdit("JettisonQuantityEdit", "Normal", origin + new Vector(0.864f, -0.258f, 0.0f),
-            null, 0.384f, 0.06f, 0, 0, 0);
-        JettisonDialog[3] = jettisonEdit;
-        jettisonEdit!.StartEditing(8);
+        dialog[JettisonQuantityTextSlot] = CreateText("JettisonQuantityText", "Normal", origin + new Vector(0.706f, -0.258f, 0.0f), null,
+            0.384f, 0.06f, IdsQuantityLabel, TextAlignment.Near, StringId.None, false);
+        EditControl jettisonEdit = CreateEdit("JettisonQuantityEdit", "Normal", origin + new Vector(0.864f, -0.258f, 0.0f),
+            null, 0.384f, 0.06f, StringId.None, TextAlignment.Near, StringId.None);
+        dialog[JettisonQuantityEditSlot] = jettisonEdit;
+        jettisonEdit.StartEditing(8);
         jettisonEdit.SetDigitsOnly();
-        JettisonDialog[4] = CreateButton("JettisonCancelButton", "ui_item_select", origin + new Vector(0.621f, -0.319f, 0.0f),
-            new Vector(0.104f, 0.026f, 0.0f), false, 0x639, 0, 0);
-        JettisonDialog[5] = CreateText("JettisonCancelText", "ButtonText", origin + new Vector(0.52f, -0.297f, 0.0f), null,
-            0.201f, 0.06f, (int)ResourceStrings.IdsCancel, 1, 0, true);
-        JettisonDialog[6] = CreateButton("JettisonAcceptButton", "ui_item_select", origin + new Vector(0.621f, -0.391f, 0.0f),
-            new Vector(0.104f, 0.026f, 0.0f), false, 0x63A, 0, 0);
-        JettisonDialog[7] = CreateText("JettisonAcceptText", "ButtonText", origin + new Vector(0.52f, -0.369f, 0.0f), null,
-            0.201f, 0.06f, 0x2146, 1, 0, true);
+        dialog[JettisonCancelButtonSlot] = CreateButton("JettisonCancelButton", "ui_item_select", origin + new Vector(0.621f, -0.319f, 0.0f),
+            new Vector(0.104f, 0.026f, 0.0f), false, IdsCancelJettisonTip, UserCommand.None);
+        dialog[JettisonCancelTextSlot] = CreateText("JettisonCancelText", "ButtonText", origin + new Vector(0.52f, -0.297f, 0.0f), null,
+            0.201f, 0.06f, ResourceStrings.IdsCancel, TextAlignment.Center, StringId.None, true);
+        dialog[JettisonAcceptButtonSlot] = CreateButton("JettisonAcceptButton", "ui_item_select", origin + new Vector(0.621f, -0.391f, 0.0f),
+            new Vector(0.104f, 0.026f, 0.0f), false, IdsAcceptJettisonTip, UserCommand.None);
+        dialog[JettisonAcceptTextSlot] = CreateText("JettisonAcceptText", "ButtonText", origin + new Vector(0.52f, -0.369f, 0.0f), null,
+            0.201f, 0.06f, IdsJettison, TextAlignment.Center, StringId.None, true);
+        _jettisonDialog = dialog;
         JettisonCount = 1;
         JettisonMaximum = 100;
         ShowJettisonDialog(false);
@@ -357,22 +342,22 @@ public class NeuroNetInventory : WindowControl
         ShowJettisonDialog(false);
         if (Dealer != null)
         {
-            Dealer.ShownArchetypeId = 0;
-            Dealer.ShownInfocardIds = 0;
+            Dealer.ShownArchetypeId = ArchetypeId.None;
+            Dealer.ShownInfocardIds = StringId.None;
         }
     }
 
     public void ShowJettisonDialog(bool show)
     {
-        if (JettisonDialog[0] == null)
+        if (_jettisonDialog == null)
             return;
 
-        foreach (WindowControl? control in JettisonDialog)
+        foreach (WindowControl control in _jettisonDialog)
         {
             if (show)
-                control!.Show();
+                control.Show();
             else
-                control!.Hide();
+                control.Hide();
         }
         if (InformationText != null && InfocardTitle != null)
         {
@@ -444,7 +429,7 @@ public class NeuroNetInventory : WindowControl
             return;
 
         int freedVolume = 0;
-        if (PendingVolume == 0 && Dealer != null && Dealer.ChosenArchetypeId != 0)
+        if (PendingVolume == 0 && Dealer != null && Dealer.ChosenArchetypeId != ArchetypeId.None)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(Dealer.ChosenArchetypeId);
             if (archetype != null)
@@ -452,7 +437,7 @@ public class NeuroNetInventory : WindowControl
                 if (SelectedRow != -1)
                 {
                     PendingVolume = FloatToInt(Dealer.Quantity * archetype.Volume);
-                    if (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment)
+                    if (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment)
                     {
                         EquipmentItem? item = GetSelectedItem();
                         if (IsDealer || (item != null && item.IsEquipped()))
@@ -464,7 +449,7 @@ public class NeuroNetInventory : WindowControl
                     PendingVolume = 0;
                     if (FreeHardpoint.Value.Length == 0)
                         freedVolume = FloatToInt(Dealer.Quantity * archetype.Volume);
-                    if (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment)
+                    if (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment)
                         freedVolume = 0;
                 }
             }
@@ -501,86 +486,86 @@ public class NeuroNetInventory : WindowControl
                 end = freeEdge;
                 freeEdge = width * freedVolumeShare + freeEdge;
             }
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+            RenderHost.Pipeline.SetZEnable(true);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+            RenderHost.Pipeline.SetZWriteEnable(true);
             OpenGl.WorldTransform(null, new Transform(bar.Transform.Orientation, bar.Transform.Translation + bar.Offset));
-            OpenGl.Disable(OpenGl.Texture2D);
-            OpenGl.Enable(OpenGl.Blend);
-            OpenGl.BlendFunction(OpenGl.One, global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor);
+            OpenGl.Disable(GlCapability.Texture2D);
+            OpenGl.Enable(GlCapability.Blend);
+            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
             OpenGl.Color4ub(0, 0, 0, 10);
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.Vertex3f(end, size.Y, 0.001f);
             OpenGl.Vertex3f(end, -size.Y, 0.001f);
             OpenGl.Vertex3f(-size.X, -size.Y, 0.001f);
             OpenGl.Vertex3f(-size.X, size.Y, 0.001f);
             OpenGl.End();
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            RenderHost.Pipeline.SetZWriteEnable(false);
             bar = SelectedCargoBar;
-            RenderHost.Renderer.RenderInstance(WindowManager.Camera, bar.Object.Instance, 1.0f, 0, null, null);
+            RenderHost.Renderer.RenderInstance(WindowManager.Camera, bar.Object.Instance, 1.0f, default, null, null);
         }
 
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
+        RenderHost.Pipeline.SetZEnable(true);
+        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+        RenderHost.Pipeline.SetZWriteEnable(true);
         OpenGl.WorldTransform(null, new Transform(bar.Transform.Orientation, bar.Transform.Translation + bar.Offset));
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.One, global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
         OpenGl.Color4ub(0, 0, 0, 10);
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(freeEdge, size.Y, 0.001f);
         OpenGl.Vertex3f(freeEdge, -size.Y, 0.001f);
         OpenGl.Vertex3f(-size.X, -size.Y, 0.001f);
         OpenGl.Vertex3f(-size.X, size.Y, 0.001f);
         OpenGl.End();
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        RenderHost.Renderer.RenderInstance(WindowManager.Camera, EmptyCargoBar.Object.Instance, 1.0f, 0, null, null);
+        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        RenderHost.Renderer.RenderInstance(WindowManager.Camera, EmptyCargoBar.Object.Instance, 1.0f, default, null, null);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
             case ControlNotification.HandlesToolTip:
             {
                 WindowControl? control = sender;
-                if (control == FullCargoBar)
+                if (FullCargoBar is { } cargoBar && control == cargoBar)
                 {
                     float capacity = 0.0f, used = 0.0f;
                     Items.GetCargo(ref capacity, ref used);
-                    ResourceStrings.Load(0x49B, ref CargoToolTipFormat, 255);
+                    ResourceStrings.Load(IdsCargoSpaceFormat, ref CargoToolTipFormat, 255);
                     ScratchText = ResourceFormat.FormatWide(CargoToolTipFormat, FloatToInt(capacity - used), FloatToInt(capacity));
                     using ToolTipInfo tip = new();
                     tip.Text.Assign(ScratchText);
-                    tip.Id = 0x43B;
-                    tip.TextId = 0x43B;
-                    tip.Position = EngineHost.Engine.GetTransform(FullCargoBar!.Object.Instance).Translation;
-                    tip.Offset = FullCargoBar.Size;
+                    tip.Id = (int)IdsCargoSpace;
+                    tip.TextId = IdsCargoSpace;
+                    tip.Position = EngineHost.Engine.GetTransform(cargoBar.Object.Instance).Translation;
+                    tip.Offset = cargoBar.Size;
                     tip.HasPosition = true;
                     Liberty.Client.Screens.ToolTip.RequestTip(tip);
                     return true;
                 }
                 for (int rowIndex = 0; rowIndex < RowsPerPage; rowIndex++)
                 {
-                    if (control != RowButtons[rowIndex])
+                    if (RowButtons[rowIndex] is not { } button || control != button)
                         continue;
-                    if (RowMountToggles[rowIndex] == null || !RowMountToggles[rowIndex]!.Visible || control!.ToolTip == 0)
+                    ToggleButtonControl? mountToggle = RowMountToggles[rowIndex];
+                    if (mountToggle == null || !mountToggle.Visible || button.ToolTip == StringId.None)
                         return false;
 
-                    bool state = RowMountToggles[rowIndex]!.State;
+                    bool state = mountToggle.State;
                     string toolTipText = "";
                     string mountStateText = "";
-                    ResourceStrings.Load((uint)control.ToolTip, ref toolTipText, NeuroNet.BufferSize);
-                    ResourceStrings.Load(state ? 0x52Au : 0x52Bu, ref mountStateText, NeuroNet.BufferSize);
+                    ResourceStrings.Load(button.ToolTip, ref toolTipText, NeuroNet.BufferSize);
+                    ResourceStrings.Load(state ? IdsMounted : IdsInCargo, ref mountStateText, NeuroNet.BufferSize);
                     toolTipText += mountStateText;
                     using ToolTipInfo tip = new();
                     tip.Text.Assign(toolTipText);
-                    tip.TextId = (uint)ToolTipObjectId(control);
                     tip.Id = 0;
-                    tip.Position = ((WireButtonControl)control).Center.Translation;
-                    tip.Offset = RowButtons[rowIndex]!.Size;
+                    tip.Position = ((WireButtonControl)button).Center.Translation;
+                    tip.Offset = button.Size;
                     tip.HasPosition = true;
                     Liberty.Client.Screens.ToolTip.RequestTip(tip);
                     return true;
@@ -602,9 +587,9 @@ public class NeuroNetInventory : WindowControl
                         else if (HoverRow == (int)FirstShownRow + rowIndex)
                             HoverRow = -1;
                         if (control != RowButtons[rowIndex])
-                            RowButtons[rowIndex]!.HandleMessage(message, null, 0);
+                            Require(RowButtons[rowIndex]).HandleMessage(message, null, 0);
                         if (control != RowViews[rowIndex])
-                            RowViews[rowIndex]!.HandleMessage(message, null, 0);
+                            Require(RowViews[rowIndex]).HandleMessage(message, null, 0);
                         break;
                     }
                 }
@@ -617,13 +602,13 @@ public class NeuroNetInventory : WindowControl
                     FirstShownRow = (uint)value;
                     break;
                 }
-                if (sender != JettisonDialog[1])
+                if (sender != _jettisonDialog?[JettisonSliderSlot])
                     break;
                 JettisonCount = value;
                 if (JettisonCount < 0)
                     JettisonCount = 0;
                 ScratchText = $"{JettisonCount}";
-                JettisonDialog[3]!.ReplaceText(ScratchText);
+                JettisonDialog[JettisonQuantityEditSlot].ReplaceText(ScratchText);
                 break;
 
             case ControlNotification.StaticClicked:
@@ -637,24 +622,24 @@ public class NeuroNetInventory : WindowControl
                 }
                 if (control == TradeRouteButton)
                 {
-                    if (ShownCategory == CategoryCommodities && SelectedRow != -1)
+                    if (ShownCategory == InventoryCategory.Commodities && SelectedRow != -1)
                     {
                         EquipmentItem? item = GetSelectedItem();
                         if (item != null)
                         {
-                            uint archetypeId = item.GetArchetypeId();
+                            ArchetypeId archetypeId = item.GetArchetypeId();
                             NeuroNet.CloseWindow();
-                            WindowManager.CreateWindow("NN_CommodityByBase", "NN_CommodityByBase", null, archetypeId);
+                            WindowManager.CreateWindow("NN_CommodityByBase", "NN_CommodityByBase", null, new CommoditySetup(archetypeId));
                         }
                     }
                     return true;
                 }
-                if (control == JettisonDialog[4])
+                if (control == _jettisonDialog?[JettisonCancelButtonSlot])
                 {
                     ShowJettisonDialog(false);
                     return true;
                 }
-                if (control == JettisonDialog[6])
+                if (control == _jettisonDialog?[JettisonAcceptButtonSlot])
                 {
                     ShowJettisonDialog(false);
                     JettisonChosen(this);
@@ -671,26 +656,26 @@ public class NeuroNetInventory : WindowControl
                             Dealer.Deselect();
                         break;
                     }
-                    if (control == RowMountToggles[rowIndex])
+                    if (RowMountToggles[rowIndex] is { } mountToggle && control == mountToggle)
                     {
                         SelectRow(rowIndex);
-                        bool state = RowMountToggles[rowIndex]!.State;
+                        bool state = mountToggle.State;
                         EquipmentItem? item = GetSelectedItem();
                         if (item != null)
                             MountItem(item, state);
                         break;
                     }
                 }
-                if (control == Tabs[1])
-                    SelectCategory(CategoryInternal, true);
-                else if (control == Tabs[0])
-                    SelectCategory(CategoryWeapons, true);
-                else if (control == Tabs[2])
-                    SelectCategory(CategoryEquipment, true);
-                else if (control == Tabs[3])
-                    SelectCategory(CategoryCommodities, true);
-                else if (control == Tabs[4])
-                    SelectCategory(CategoryAmmo, true);
+                if (control == Tabs[CargoBayTab])
+                    SelectCategory(InventoryCategory.Internal, true);
+                else if (control == Tabs[WeaponsTab])
+                    SelectCategory(InventoryCategory.Weapons, true);
+                else if (control == Tabs[EquipmentTab])
+                    SelectCategory(InventoryCategory.Equipment, true);
+                else if (control == Tabs[CommodityTab])
+                    SelectCategory(InventoryCategory.Commodities, true);
+                else if (control == Tabs[AmmoTab])
+                    SelectCategory(InventoryCategory.Ammo, true);
                 else if (control == JettisonButton)
                     Jettison();
                 else if (control == Items.InformationButton)
@@ -710,7 +695,7 @@ public class NeuroNetInventory : WindowControl
     {
         if (text == null)
         {
-            JettisonDialog[1]!.SetScrollPosition(1);
+            JettisonDialog[JettisonSliderSlot].SetScrollPosition(1);
         }
         else
         {
@@ -724,31 +709,31 @@ public class NeuroNetInventory : WindowControl
                 JettisonCount = JettisonMaximum;
             ScratchText = $"{JettisonCount}";
             if (!string.Equals(text, ScratchText, StringComparison.OrdinalIgnoreCase))
-                JettisonDialog[3]!.ReplaceText(ScratchText);
-            JettisonDialog[1]!.SetScrollPosition(JettisonCount);
+                JettisonDialog[JettisonQuantityEditSlot].ReplaceText(ScratchText);
+            JettisonDialog[JettisonSliderSlot].SetScrollPosition(JettisonCount);
         }
         FollowDealerShip();
     }
 
     public void FollowDealerShip()
     {
-        if (Dealer != null && Dealer.Mode == DealerShips && Dealer.Items.ShipView != null &&
+        if (Dealer != null && Dealer.Mode == DealerKind.Ships && Dealer.Items.ShipView != null &&
             GetSelectedItem() != null)
         {
             Dealer.Deselect();
             Dealer.Items.ShipView.Deselect();
-            Dealer.Items.ShipView.Select(Items.ShipView!.Selected);
+            Dealer.Items.ShipView.Select(Items.RequiredShipView.Selected);
         }
     }
 
-    public void ShowDealerPackage(uint good)
+    public void ShowDealerPackage(GoodId good)
     {
         if (Dealer != null)
             Dealer.ShowPackage(good);
         FollowDealerShip();
     }
 
-    public void SetDealerMode(int mode)
+    public void SetDealerMode(DealerKind mode)
     {
         if (Dealer != null)
         {
@@ -759,29 +744,26 @@ public class NeuroNetInventory : WindowControl
 
     public void OpenWithDealer()
     {
-        int mode = Dealer != null ? Dealer.Mode : DealerNone;
+        DealerKind mode = Dealer != null ? Dealer.Mode : DealerKind.None;
         if (Dealer != null)
         {
             Dealer.HandleCommand(WindowCommand.Show, null, 0);
         }
         switch (mode)
         {
-            case DealerCommodities:
-                SelectCategory(CategoryCommodities, true);
+            case DealerKind.Commodities:
+                SelectCategory(InventoryCategory.Commodities, true);
                 break;
-            case DealerShips:
-            case DealerEquipment:
-                SelectCategory(CategoryWeapons, true);
+            case DealerKind.Ships:
+            case DealerKind.Equipment:
+                SelectCategory(InventoryCategory.Weapons, true);
                 break;
         }
-        OpeningEquipment.CopyFrom(Player.GetEquipment()!);
+        OpeningEquipment.CopyFrom(Player.GetEquipment());
         Items.ShipArchetypeId = Player.GetShipArchetype();
         Items.SetShip(Player.GetEquipment(), true);
         if (Dealer != null)
-        {
-            for (int transferIndex = 0; transferIndex < 7; transferIndex++)
-                TransferRow[transferIndex] = Dealer.TransferRow[transferIndex];
-        }
+            TransferRow = Dealer.TransferRow;
         FillList(Items.Equipment, true);
         if (Parent != null)
             KeyMap.SendEvent(UserCommand.Inventory, false);
@@ -798,14 +780,14 @@ public class NeuroNetInventory : WindowControl
         if (Dealer != null && Dealer.Visible)
         {
             Dealer.Hide();
-            Dealer.Mode = DealerNone;
+            Dealer.Mode = DealerKind.None;
         }
         Items.SetShip(Player.GetEquipment(), true);
         WindowManager.SetParent(this, null);
         WindowManager.Destroy(this);
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         if (command == WindowCommand.Hide)
         {
@@ -821,7 +803,7 @@ public class NeuroNetInventory : WindowControl
             if (Dealer != null)
             {
                 Dealer.Update();
-                if (Dealer.Mode == DealerShips)
+                if (Dealer.Mode == DealerKind.Ships)
                 {
                     Dealer.ResetTradeIn();
                     Update();
@@ -844,7 +826,7 @@ public class NeuroNetInventory : WindowControl
         Dealer.Items.SetShip(Player.GetEquipment(), false);
         EquipmentItemList oldEquipment = Dealer.Items.Equipment;
         LocationMarket? market = null;
-        if (LocationController.Instance.CurrentBase > 0)
+        if (LocationController.Instance.CurrentBase != BaseId.None)
             market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
         List<PricedItem> pricedItems = [];
         foreach (EquipmentItem item in oldEquipment.Equip)
@@ -852,9 +834,9 @@ public class NeuroNetInventory : WindowControl
             PricedItem entry = new() { Id = item.Id, Price = 1e8f };
             if (market != null)
             {
-                uint goodId = GoodList.GetGoodId(item.GetArchetypeId());
-                Archetype.ClassType type = Archetype.GetEquipment(item.GetArchetypeId())!.GetClassType();
-                if (goodId == 0 || type == Archetype.ClassType.Engine || type == Archetype.ClassType.Scanner || type == Archetype.ClassType.Tractor ||
+                GoodId goodId = GoodList.GetGoodId(item.GetArchetypeId());
+                Archetype.ClassType type = Archetype.RequireEquipment(item.GetArchetypeId()).GetClassType();
+                if (goodId == GoodId.None || type == Archetype.ClassType.Engine || type == Archetype.ClassType.Scanner || type == Archetype.ClassType.Tractor ||
                     type == Archetype.ClassType.Power)
                 {
                     entry.Id = 0;
@@ -879,7 +861,7 @@ public class NeuroNetInventory : WindowControl
             if (item == null)
                 continue;
 
-            CacheString hardpoint = new CacheString(Items.ShipView!.FindFreeHardpoint(item, false));
+            CacheString hardpoint = new CacheString(Items.RequiredShipView.FindFreeHardpoint(item, false));
             if (hardpoint.Value.Length == 0)
                 hardpoint = EquipmentItem.CargoBayHardpointName;
             int moveCount = item.Count;
@@ -899,7 +881,7 @@ public class NeuroNetInventory : WindowControl
             {
                 float capacity = 0.0f, used = 0.0f;
                 Items.GetCargo(ref capacity, ref used);
-                float volume = item.GetArchetypeId() != 0 ? GetArchetypeVolume(item.GetArchetypeId()) : 0.0f;
+                float volume = item.GetArchetypeId() != ArchetypeId.None ? GetArchetypeVolume(item.GetArchetypeId()) : 0.0f;
                 if (volume > 0.0f)
                 {
                     int fitCount = FloatToInt((capacity - used) / volume);
@@ -921,10 +903,10 @@ public class NeuroNetInventory : WindowControl
         if (RefreshPending)
         {
             FindControls();
-            NeuroNetMainButton.Opened!.DestroyBackground();
+            NeuroNetMainButton.Required.DestroyBackground();
         }
         FillList(Items.Equipment, true);
-        if (Player.GetShipArchetype() == 0 && ScrollBar != null)
+        if (Player.GetShipArchetype() == ArchetypeId.None && ScrollBar != null)
             ScrollBar.SetScrollRange(0, 0);
         if (JettisonTimer > 0.0f)
         {
@@ -934,7 +916,7 @@ public class NeuroNetInventory : WindowControl
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         WindowManager.SetParent(this, parent);
         WindowManager.Open(this);
@@ -977,28 +959,33 @@ public class NeuroNetInventory : WindowControl
         }
         for (int rowIndex = 0; rowIndex < RowsPerPage; rowIndex++)
         {
-            if (RowDeals[rowIndex] != null)
-                RowDeals[rowIndex]!.PickOrder = 100;
-            if (RowMissionTexts[rowIndex] != null)
-                RowMissionTexts[rowIndex]!.PickOrder = 100;
-            if (RowDamage[rowIndex] != null)
-                RowDamage[rowIndex]!.Frame = false;
-            if (RowMountToggles[rowIndex] != null)
+            WindowControl? deal = RowDeals[rowIndex];
+            if (deal != null)
+                deal.PickOrder = 100;
+            WindowControl? missionText = RowMissionTexts[rowIndex];
+            if (missionText != null)
+                missionText.PickOrder = 100;
+            CargoBarControl? damage = RowDamage[rowIndex];
+            if (damage != null)
+                damage.Frame = false;
+            ToggleButtonControl? mountToggle = RowMountToggles[rowIndex];
+            if (mountToggle != null)
             {
-                RowMountToggles[rowIndex]!.PickOrder = 100;
-                RowMountToggles[rowIndex]!.SetDrawDisabled(true);
+                mountToggle.PickOrder = 100;
+                mountToggle.SetDrawDisabled(true);
             }
-            if (RowButtons[rowIndex] != null)
-                RowButtons[rowIndex]!.SetDrawWire(true);
+            WindowControl? button = RowButtons[rowIndex];
+            if (button != null)
+                button.SetDrawWire(true);
         }
 
         InformationText = (RichTextWindow?)FindChild("InfoCard_Info");
 
-        Tabs[0] = FindChild("Filter_Weapons");
-        Tabs[1] = FindChild("Filter_CargoBay");
-        Tabs[2] = FindChild("Filter_Equipment");
-        Tabs[3] = FindChild("Filter_Commodity");
-        Tabs[4] = FindChild("Filter_Ammo");
+        Tabs[WeaponsTab] = FindChild("Filter_Weapons");
+        Tabs[CargoBayTab] = FindChild("Filter_CargoBay");
+        Tabs[EquipmentTab] = FindChild("Filter_Equipment");
+        Tabs[CommodityTab] = FindChild("Filter_Commodity");
+        Tabs[AmmoTab] = FindChild("Filter_Ammo");
 
         Items.InformationButton = FindChild("ShipView_Info");
         Items.ShipView = (ShipViewControl?)FindChild("ShipView_Control");
@@ -1008,26 +995,27 @@ public class NeuroNetInventory : WindowControl
         Items.ShipArchetypeId = Player.GetShipArchetype();
         Items.SetShip(Player.GetEquipment(), true);
         if (!IsDealer)
-            Items.ShipView!.ListHardpoints();
+            Items.RequiredShipView.ListHardpoints();
         FillList(Items.Equipment, true);
         Title = (TextControl?)FindChild("PlayerTitle");
         if (!IsDealer && Dealer == null)
             ShowShip = true;
     }
 
-    public void ShowInformation(uint archetypeId, int ids)
+    public void ShowInformation(ArchetypeId archetypeId, StringId ids)
     {
-        if (JettisonDialog[0] != null && JettisonDialog[0]!.Visible)
+        if (_jettisonDialog != null && _jettisonDialog[JettisonTitleSlot].Visible)
             return;
         if (InformationText == null && Dealer != null)
             InformationText = Dealer.InformationText;
 
-        if (archetypeId == 0)
+        InformationPanes? panes = Panes;
+        if (archetypeId == ArchetypeId.None)
         {
-            ShownArchetypeId = 0;
-            if (ids == 0)
+            ShownArchetypeId = ArchetypeId.None;
+            if (ids == StringId.None)
             {
-                ShownInfocardIds = 0;
+                ShownInfocardIds = StringId.None;
                 ForgetOtherInformation(this);
                 return;
             }
@@ -1035,28 +1023,28 @@ public class NeuroNetInventory : WindowControl
             if (ShownInfocardIds == ids)
                 return;
             ShownInfocardIds = ids;
-            RenderDisplayList infocard = InfocardText((uint)ShownInfocardIds);
-            if (FactsPane != null)
+            RenderDisplayList infocard = InfocardText(ShownInfocardIds);
+            if (panes != null)
             {
-                FactsPane.Hide();
-                StatisticNamesPane!.Hide();
-                StatisticValuesPane!.Hide();
-                InformationText!.Show();
+                panes.Facts.Hide();
+                panes.StatisticNames.Hide();
+                panes.StatisticValues.Hide();
+                RequiredInformationText.Show();
             }
             else if (InfocardTitle != null)
-                InfocardTitle.ReplaceTextIds(0x388);
-            SetRichText(InformationText, infocard);
+                InfocardTitle.ReplaceTextIds(IdsItemInfocard);
+            SetRichText(RequiredInformationText, infocard);
             return;
         }
 
         if (ShownArchetypeId == archetypeId)
             return;
         ShownArchetypeId = archetypeId;
-        ShownInfocardIds = 0;
+        ShownInfocardIds = StringId.None;
         ForgetOtherInformation(this);
 
-        uint textIds = 0;
-        uint moreIds = 0;
+        StringId textIds = StringId.None;
+        StringId moreIds = StringId.None;
         bool cargo = false;
         if (ShowShip)
         {
@@ -1065,15 +1053,15 @@ public class NeuroNetInventory : WindowControl
             {
                 textIds = ship.IdsInfo1;
                 moreIds = ship.IdsInfo;
-                if ((IsDealer || Dealer != null) && FactsPane != null)
+                if ((IsDealer || Dealer != null) && panes != null)
                 {
-                    FactsPane.Show();
-                    StatisticNamesPane!.Show();
-                    StatisticValuesPane!.Show();
-                    InformationText!.Hide();
-                    SetRichText(FactsPane, InfocardText(ship.IdsInfo1));
-                    SetRichText(StatisticNamesPane, InfocardText(ship.IdsInfo2));
-                    SetRichText(StatisticValuesPane, InfocardText(ship.IdsInfo3));
+                    panes.Facts.Show();
+                    panes.StatisticNames.Show();
+                    panes.StatisticValues.Show();
+                    RequiredInformationText.Hide();
+                    SetRichText(panes.Facts, InfocardText(ship.IdsInfo1));
+                    SetRichText(panes.StatisticNames, InfocardText(ship.IdsInfo2));
+                    SetRichText(panes.StatisticValues, InfocardText(ship.IdsInfo3));
                     return;
                 }
             }
@@ -1086,8 +1074,8 @@ public class NeuroNetInventory : WindowControl
             {
                 Archetype.Gun? gun = null;
                 Archetype.ShieldGenerator? shield = null;
-                cargo = HardpointTypes.OfEquipment(archetypeId, ref gun, ref shield) == (int)HardpointType.Cargo;
-                textIds = (uint)good.IdsInfo;
+                cargo = HardpointTypes.OfEquipment(archetypeId, ref gun, ref shield) == HardpointType.Cargo;
+                textIds = good.IdsInfo;
             }
             else if (archetype != null)
             {
@@ -1098,14 +1086,14 @@ public class NeuroNetInventory : WindowControl
             return;
 
         RenderDisplayList list = new();
-        list.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
-        if (textIds != 0)
+        list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+        if (textIds != StringId.None)
             RichText.ReadInfocard(textIds, list);
-        if (moreIds != 0)
+        if (moreIds != StringId.None)
             RichText.ReadInfocard(moreIds, list);
 
         bool showPanes = false;
-        if (!ShowShip && FactsPane != null)
+        if (!ShowShip && panes != null)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
             if (archetype != null)
@@ -1130,41 +1118,41 @@ public class NeuroNetInventory : WindowControl
             }
         }
 
-        if (showPanes)
+        if (showPanes && panes != null)
         {
-            FactsPane!.Show();
-            StatisticNamesPane!.Show();
-            StatisticValuesPane!.Show();
+            panes.Facts.Show();
+            panes.StatisticNames.Show();
+            panes.StatisticValues.Show();
             InformationText.Hide();
-            SetRichText(FactsPane, list);
+            SetRichText(panes.Facts, list);
 
             RenderDisplayList statisticNameLines = new();
-            statisticNameLines.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Heading)));
-            RichText.ReadInfocard(0x6E1, statisticNameLines);
+            statisticNameLines.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Heading)));
+            RichText.ReadInfocard(IdsStatistics, statisticNameLines);
             RichText.Read("\n", 1, statisticNameLines, false);
-            statisticNameLines.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+            statisticNameLines.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
             AppendEquipmentStatistics(statisticNameLines, archetypeId, true, false);
-            SetRichText(StatisticNamesPane, statisticNameLines);
+            SetRichText(panes.StatisticNames, statisticNameLines);
 
             RenderDisplayList statisticValueLines = new();
-            statisticValueLines.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+            statisticValueLines.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
             RichText.Read("\n", 1, statisticValueLines, false);
             AppendEquipmentStatistics(statisticValueLines, archetypeId, false, true);
-            SetRichText(StatisticValuesPane, statisticValueLines);
+            SetRichText(panes.StatisticValues, statisticValueLines);
         }
         else
         {
-            if (FactsPane != null)
+            if (panes != null)
             {
-                FactsPane.Hide();
-                StatisticNamesPane!.Hide();
-                StatisticValuesPane!.Hide();
+                panes.Facts.Hide();
+                panes.StatisticNames.Hide();
+                panes.StatisticValues.Hide();
                 InformationText.Show();
             }
             else if (ShowShip)
-                InfocardTitle?.ReplaceTextIds(0x387);
+                InfocardTitle?.ReplaceTextIds(IdsShipInfocard);
             else
-                InfocardTitle?.ReplaceTextIds(0x388);
+                InfocardTitle?.ReplaceTextIds(IdsItemInfocard);
             if (cargo && (IsDealer || Dealer != null))
                 NeuroNetCommodityByBase.AppendBases(list, archetypeId);
             else if (!ShowShip)
@@ -1173,32 +1161,31 @@ public class NeuroNetInventory : WindowControl
         }
     }
 
-    public bool AddRow(ref uint listedCount, uint archetypeId, int category, int itemCount, int price, int health, bool mountable, bool mounted, bool noPrice, byte highlighted, int ids, bool showCount)
+    public bool AddRow(ref uint listedCount, ArchetypeId archetypeId, InventoryCategory category, int itemCount, int price, int health, bool mountable, bool mounted, bool noPrice, byte highlighted, StringId ids, bool showCount)
     {
-        if (archetypeId == 0 && ids == 0)
+        if (archetypeId == ArchetypeId.None && ids == StringId.None)
             return false;
 
-        bool mirrorToTransfer = (IsDealer || Dealer != null) && TransferRow[2] != null && TransferRow[3] != null &&
-            TransferRow[4] != null && TransferRow[5] != null && TransferRow[6] != null;
+        WindowControl[]? transfer = IsDealer || Dealer != null ? TransferRow : null;
         bool chosen = false;
-        if (category != ShownCategory && category != -1)
+        if (category != ShownCategory && category != InventoryCategory.All)
             return chosen;
 
         chosen = listedCount == (uint)SelectedRow;
         if (!chosen)
-            mirrorToTransfer = false;
-        if (archetypeId == 0)
+            transfer = null;
+        if (archetypeId == ArchetypeId.None)
         {
-            mirrorToTransfer = false;
+            transfer = null;
             if (chosen)
             {
                 if (Dealer == null)
-                    ChosenArchetypeId = 0;
+                    ChosenArchetypeId = ArchetypeId.None;
                 else
-                    Dealer.ChosenArchetypeId = 0;
+                    Dealer.ChosenArchetypeId = ArchetypeId.None;
             }
         }
-        else if (mirrorToTransfer)
+        else if (transfer != null)
         {
             NeuroNetInventory keeper = Dealer != null ? Dealer : this;
             keeper.ChosenCount = itemCount;
@@ -1207,20 +1194,29 @@ public class NeuroNetInventory : WindowControl
         }
 
         GoodInfo? good = null;
-        if (archetypeId != 0)
+        if (archetypeId != ArchetypeId.None)
             good = GoodList.FindByArchetype(archetypeId);
-        if (good == null && ids == 0)
+        if (good == null && ids == StringId.None)
             return false;
 
         uint pageRow = listedCount - FirstShownRow;
         if (pageRow < (uint)RowsPerPage)
         {
-            if (RowNames[pageRow] != null)
+            WindowControl? name = RowNames[pageRow];
+            WindowControl? counts = RowCounts[pageRow];
+            WindowControl? priceText = RowPrices[pageRow];
+            WindowControl? deal = RowDeals[pageRow];
+            WindowControl? missionText = RowMissionTexts[pageRow];
+            CargoBarControl? damage = RowDamage[pageRow];
+            ToggleButtonControl? mountToggle = RowMountToggles[pageRow];
+            WindowControl? view = RowViews[pageRow];
+            WindowControl? button = RowButtons[pageRow];
+            if (name != null)
             {
-                if (archetypeId == 0)
+                if (archetypeId == ArchetypeId.None)
                 {
-                    if (ids != 0)
-                        RowNames[pageRow]!.ReplaceTextIds(0x38A);
+                    if (ids != StringId.None)
+                        name.ReplaceTextIds(IdsBlankName);
                 }
                 else
                 {
@@ -1228,41 +1224,41 @@ public class NeuroNetInventory : WindowControl
                     if (archetype != null)
                     {
                         int hardpointClass = 0;
-                        if (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment)
+                        if (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment)
                             hardpointClass = GetHardpointClass(GetBestHardpointType(archetype));
                         if (hardpointClass == 0)
                         {
-                            RowNames[pageRow]!.ReplaceTextIds(archetype.IdsName);
-                            if (mirrorToTransfer)
-                                TransferRow[3]!.ReplaceTextIds(archetype.IdsName);
+                            name.ReplaceTextIds(archetype.IdsName);
+                            if (transfer != null)
+                                transfer[TransferNameSlot].ReplaceTextIds(archetype.IdsName);
                         }
                         else
                         {
                             string nameText = "";
                             string namePart = "";
                             ResourceStrings.Load(archetype.IdsName, ref nameText, NeuroNet.BufferSize);
-                            ResourceStrings.Load(0x3DF, ref namePart, NeuroNet.BufferSize);
+                            ResourceStrings.Load(IdsClassPrefix, ref namePart, NeuroNet.BufferSize);
                             nameText += namePart;
                             namePart = hardpointClass.ToString(CultureInfo.InvariantCulture);
                             nameText += namePart;
-                            ResourceStrings.Load(0x3E0, ref namePart, NeuroNet.BufferSize);
+                            ResourceStrings.Load(IdsClassSuffix, ref namePart, NeuroNet.BufferSize);
                             nameText += namePart;
-                            RowNames[pageRow]!.ReplaceText(nameText);
-                            if (mirrorToTransfer)
-                                TransferRow[3]!.ReplaceText(nameText);
+                            name.ReplaceText(nameText);
+                            if (transfer != null)
+                                transfer[TransferNameSlot].ReplaceText(nameText);
                         }
                     }
                     else
-                        RowNames[pageRow]!.ReplaceTextIds(0);
+                        name.ReplaceTextIds(StringId.None);
                 }
-                RowNames[pageRow]!.SetSelected(chosen);
+                name.SetSelected(chosen);
             }
 
-            if (RowCounts[pageRow] != null)
+            if (counts != null)
             {
                 if (IsDealer)
                 {
-                    if (((NeuroNetDealer)this).Mode != DealerShips)
+                    if (((NeuroNetDealer)this).Mode != DealerKind.Ships)
                         itemCount = 0;
                     else if (good != null && !good.MultiCount)
                         itemCount = 0;
@@ -1270,174 +1266,174 @@ public class NeuroNetInventory : WindowControl
                 if (itemCount > 0 || showCount)
                 {
                     ScratchText = $"{itemCount}";
-                    RowCounts[pageRow]!.ReplaceText(ScratchText);
-                    RowCounts[pageRow]!.SetSelected(chosen);
-                    RowCounts[pageRow]!.Show();
+                    counts.ReplaceText(ScratchText);
+                    counts.SetSelected(chosen);
+                    counts.Show();
                 }
                 else
-                    RowCounts[pageRow]!.ReplaceText("");
-                if (ShownCategory == CategoryInternal)
+                    counts.ReplaceText("");
+                if (ShownCategory == InventoryCategory.Internal)
                 {
                     bool hideCount = !(archetypeId == RepairItems.NanobotsId || archetypeId == RepairItems.BatteriesId || IsDealer);
-                    RowCounts[pageRow]!.SetShown(!hideCount);
+                    counts.SetShown(!hideCount);
                 }
-                if (ids != 0)
+                if (ids != StringId.None)
                 {
-                    RowCounts[pageRow]!.ReplaceTextIds((uint)ids);
-                    RowCounts[pageRow]!.Show();
-                    RowCounts[pageRow]!.SetSelected(chosen);
+                    counts.ReplaceTextIds(ids);
+                    counts.Show();
+                    counts.SetSelected(chosen);
                 }
-                else if (!IsDealer && (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment))
-                    RowCounts[pageRow]!.Hide();
+                else if (!IsDealer && (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment))
+                    counts.Hide();
             }
 
-            if (RowPrices[pageRow] != null)
+            if (priceText != null)
             {
                 if (price > 0 && !noPrice)
                 {
                     string text = ScratchText;
-                    FormatNumber(ref text, price, -1);
+                    FormatNumber(ref text, price, IdsCurrencySymbol);
                     ScratchText = text;
-                    RowPrices[pageRow]!.ReplaceText(ScratchText);
-                    RowPrices[pageRow]!.SetSelected(chosen);
-                    if (mirrorToTransfer)
+                    priceText.ReplaceText(ScratchText);
+                    priceText.SetSelected(chosen);
+                    if (transfer != null)
                     {
-                        TransferRow[5]!.ReplaceText(ScratchText);
+                        transfer[TransferPriceSlot].ReplaceText(ScratchText);
                         bool otherDealer;
                         if (IsDealer)
-                            otherDealer = ((NeuroNetDealer)this).Mode != DealerCommodities;
+                            otherDealer = ((NeuroNetDealer)this).Mode != DealerKind.Commodities;
                         else
-                            otherDealer = Dealer != null && Dealer.Mode != DealerCommodities;
+                            otherDealer = Dealer != null && Dealer.Mode != DealerKind.Commodities;
                         if (otherDealer)
-                            TransferRow[6]!.Hide();
+                            transfer[TransferDealSlot].Hide();
                         else
-                            TransferRow[6]!.Show();
+                            transfer[TransferDealSlot].Show();
                     }
-                    if (RowDeals[pageRow] != null)
-                        RowDeals[pageRow]!.Active = true;
+                    if (deal != null)
+                        deal.Active = true;
                 }
                 else
                 {
-                    RowPrices[pageRow]!.ReplaceText("");
-                    if (RowDeals[pageRow] != null)
-                        RowDeals[pageRow]!.Active = false;
-                    if (mirrorToTransfer)
+                    priceText.ReplaceText("");
+                    if (deal != null)
+                        deal.Active = false;
+                    if (transfer != null)
                     {
-                        TransferRow[5]!.ReplaceText("");
-                        TransferRow[6]!.Active = false;
+                        transfer[TransferPriceSlot].ReplaceText("");
+                        transfer[TransferDealSlot].Active = false;
                     }
                 }
             }
-            if (RowMissionTexts[pageRow] != null)
+            if (missionText != null)
             {
                 if (noPrice)
-                    RowMissionTexts[pageRow]!.ReplaceTextIds(0x576);
+                    missionText.ReplaceTextIds(IdsMissionCargo);
                 else
-                    RowMissionTexts[pageRow]!.ReplaceText("");
+                    missionText.ReplaceText("");
             }
 
-            if (RowDamage[pageRow] != null)
+            if (damage != null)
             {
-                RowDamage[pageRow]!.SetAmount(100, health);
+                damage.SetAmount(100, health);
                 Rgba color = new Rgba();
-                if (health >= 70)
+                if (health >= NeuroNetRepair.GoodHealthPercent)
                     color.SetRgba(0x4B, 0xC2, 0x30, 0xFF);
-                else if (health >= 30)
+                else if (health >= NeuroNetRepair.DamagedHealthPercent)
                     color.SetRgba(0xF5, 0xEA, 0x26, 0xFF);
                 else
                     color.SetRgba(0xFF, 0x26, 0x26, 0xFF);
-                RowDamage[pageRow]!.Color = color;
-                if (mirrorToTransfer)
+                damage.Color = color;
+                if (transfer != null)
                 {
-                    CargoBarControl transferDamage = (CargoBarControl)TransferRow[4]!;
+                    CargoBarControl transferDamage = (CargoBarControl)transfer[TransferHealthSlot];
                     transferDamage.SetAmount(100, health);
                     transferDamage.Color = color;
                 }
             }
 
-            if (RowMountToggles[pageRow] != null)
+            if (mountToggle != null)
             {
                 if (archetypeId == RepairItems.NanobotsId || archetypeId == RepairItems.BatteriesId)
                     mountable = false;
-                else if (!mounted && (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment))
+                else if (!mounted && (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment))
                 {
-                    if (good == null || Items.ShipView!.FindFreeHardpoint(good.GoodId, false) == null)
+                    if (good == null || Items.RequiredShipView.FindFreeHardpoint(good.GoodId, false) == null)
                         mountable = false;
                 }
-                RowMountToggles[pageRow]!.SetShown(mountable);
+                mountToggle.SetShown(mountable);
                 if (mountable)
-                    RowMountToggles[pageRow]!.SetState(mounted);
+                    mountToggle.SetState(mounted);
             }
 
-            if (RowDeals[pageRow] != null && good != null)
+            if (deal != null && good != null)
             {
-                int dealIcon = 0;
-                int toolTipIds = 0;
-                if (LocationController.Instance.CurrentBase > 0)
+                DealIcon dealIcon = DealIcon.SellGood;
+                StringId toolTipIds = StringId.None;
+                if (LocationController.Instance.CurrentBase != BaseId.None)
                 {
-                    LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
+                    LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
                     if (Dealer != null)
                     {
-                        float value = market!.GetPrice(good.GoodId);
+                        float value = market.GetPrice(good.GoodId);
                         if (value >= good.GoodSellPrice)
                         {
-                            toolTipIds = 0x41A;
-                            dealIcon = 0;
+                            toolTipIds = IdsGoodSellPriceTip;
+                            dealIcon = DealIcon.SellGood;
                         }
                         else if (value > good.BadSellPrice)
                         {
-                            toolTipIds = 0x41C;
-                            dealIcon = 2;
+                            toolTipIds = IdsAverageSellPriceTip;
+                            dealIcon = DealIcon.SellAverage;
                         }
                         else
                         {
-                            toolTipIds = 0x41B;
-                            dealIcon = 1;
+                            toolTipIds = IdsBadSellPriceTip;
+                            dealIcon = DealIcon.SellBad;
                         }
                     }
                     else
                     {
-                        float value = market!.GetPrice(GoodList.GetGoodId(archetypeId));
+                        float value = market.GetPrice(GoodList.GetGoodId(archetypeId));
                         if (value <= good.GoodBuyPrice)
                         {
-                            toolTipIds = 0x417;
-                            dealIcon = 3;
+                            toolTipIds = IdsGoodBuyPriceTip;
+                            dealIcon = DealIcon.BuyGood;
                         }
                         else if (value < good.BadBuyPrice)
                         {
-                            toolTipIds = 0x419;
-                            dealIcon = 5;
+                            toolTipIds = IdsAverageBuyPriceTip;
+                            dealIcon = DealIcon.BuyAverage;
                         }
                         else
                         {
-                            toolTipIds = 0x418;
-                            dealIcon = 4;
+                            toolTipIds = IdsBadBuyPriceTip;
+                            dealIcon = DealIcon.BuyBad;
                         }
                     }
                 }
-                RowDeals[pageRow]!.SetModel(s_dealIcons[dealIcon], null);
-                RowDeals[pageRow]!.SetToolTip(toolTipIds);
-                if (mirrorToTransfer)
+                deal.SetModel(s_dealIcons[(int)dealIcon], null);
+                deal.SetToolTip(toolTipIds);
+                if (transfer != null)
                 {
-                    TransferRow[6]!.SetToolTip(toolTipIds);
-                    TransferRow[6]!.SetModel(s_dealIcons[dealIcon], null);
+                    transfer[TransferDealSlot].SetToolTip(toolTipIds);
+                    transfer[TransferDealSlot].SetModel(s_dealIcons[(int)dealIcon], null);
                 }
             }
-            if (RowViews[pageRow] != null)
-                RowViews[pageRow]!.SetSelected(chosen);
+            if (view != null)
+                view.SetSelected(chosen);
 
             StaticControl? mesh = RowMeshes[pageRow];
-            if (mesh != null && RowButtons[pageRow] != null)
+            if (mesh != null && button != null)
             {
-                int toolTipIds = 0;
+                StringId toolTipIds = StringId.None;
                 if (good != null)
                 {
                     string? icon = good.ItemIcon.Value;
                     if (icon != null)
                     {
                         mesh.SetModel(icon, null);
-                        if (mirrorToTransfer)
-                            TransferRow[2]!.SetModel(icon, null);
+                        if (transfer != null)
+                            transfer[TransferMeshSlot].SetModel(icon, null);
                     }
                     toolTipIds = good.IdsName;
                 }
@@ -1445,35 +1441,34 @@ public class NeuroNetInventory : WindowControl
                     mesh.SetInstance(global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
                 mesh.SetRenderFlags(false, true, false, true);
                 mesh.SetSelected(chosen);
-                RowButtons[pageRow]!.SetSelected(chosen);
-                RowButtons[pageRow]!.SetToolTip(toolTipIds);
+                button.SetSelected(chosen);
+                button.SetToolTip(toolTipIds);
             }
 
-            if (RowButtons[pageRow] != null && RowViews[pageRow] != null && RowNames[pageRow] != null &&
-                RowPrices[pageRow] != null && RowCounts[pageRow] != null)
+            if (button != null && view != null && name != null && priceText != null && counts != null)
             {
                 bool dimmed = highlighted == 0 && !chosen;
                 Rgba grayColor = new Rgba(0x80, 0x80, 0x80, 0xFF);
-                RowButtons[pageRow]!.SetCustomColor(grayColor, dimmed);
-                RowViews[pageRow]!.SetCustomColor(grayColor, dimmed);
+                button.SetCustomColor(grayColor, dimmed);
+                view.SetCustomColor(grayColor, dimmed);
                 Rgba lightGrayColor = new Rgba(0xC0, 0xC0, 0xC0, 0xFF);
-                RowPrices[pageRow]!.SetCustomColor(lightGrayColor, dimmed);
-                if (archetypeId == 0)
+                priceText.SetCustomColor(lightGrayColor, dimmed);
+                if (archetypeId == ArchetypeId.None)
                     dimmed = true;
-                RowNames[pageRow]!.SetCustomColor(lightGrayColor, dimmed);
-                if (ids != 0)
+                name.SetCustomColor(lightGrayColor, dimmed);
+                if (ids != StringId.None)
                     dimmed = true;
-                RowCounts[pageRow]!.SetCustomColor(lightGrayColor, dimmed);
+                counts.SetCustomColor(lightGrayColor, dimmed);
             }
         }
         ++listedCount;
         return chosen;
     }
 
-    public void FillList(EquipmentItemList? list, bool ownShip)
+    public void FillList(EquipmentItemList list, bool ownShip)
     {
-        int mode = Dealer != null ? Dealer.Mode : DealerNone;
-        if (ownShip && Player.GetShipArchetype() != 0)
+        DealerKind mode = Dealer != null ? Dealer.Mode : DealerKind.None;
+        if (ownShip && Player.GetShipArchetype() != ArchetypeId.None)
         {
             if (ListedEquipmentVersion != Player.GetEquipmentVersion())
             {
@@ -1483,12 +1478,12 @@ public class NeuroNetInventory : WindowControl
                     Items.ShipView.SetEquipment(Player.GetEquipment());
                 Items.Sort(Player.GetEquipment());
                 SelectedItem = null;
-                if (Dealer != null && Dealer.Mode == DealerEquipment && Dealer.Inventory != null)
+                if (Dealer != null && Dealer.Mode == DealerKind.Equipment && Dealer.Inventory != null)
                     Dealer.UpdateFreeHardpoint();
                 if (BoughtMountable)
                 {
                     BoughtMountable = false;
-                    if (Items.ShipView!.FindFreeHardpoint(LastBoughtGoodId, false) == null && Dealer != null)
+                    if (Items.RequiredShipView.FindFreeHardpoint(LastBoughtGoodId, false) == null && Dealer != null)
                         Dealer.Deselect();
                 }
                 if (BoughtCargo)
@@ -1505,12 +1500,12 @@ public class NeuroNetInventory : WindowControl
                 {
                     Items.ShipView.SetEquipment(null);
                     Items.ShipView.SetInstance(-1, true);
-                    Items.ShipView.SetShip(ship.Nickname.GetId(), true, true);
+                    Items.ShipView.SetShip(ship.GetId(), true, true);
                 }
                 if (Items.ShipView != null)
                     Items.ShipView.SetEquipment(Player.GetEquipment());
                 Items.Sort(Player.GetEquipment());
-                if (mode == DealerEquipment)
+                if (mode == DealerKind.Equipment)
                 {
                     ShipObject? @object = ShipObject.GetPlayer();
                     if (@object != null)
@@ -1524,7 +1519,7 @@ public class NeuroNetInventory : WindowControl
         if (CashText != null)
         {
             string cashText = ScratchText;
-            FormatNumber(ref cashText, Player.GetCash(), (int)ResourceStrings.IdsCreditsPrefix);
+            FormatNumber(ref cashText, Player.GetCash(), ResourceStrings.IdsCreditsPrefix);
             ScratchText = cashText;
             CashText.ReplaceText(ScratchText);
         }
@@ -1533,29 +1528,30 @@ public class NeuroNetInventory : WindowControl
         EquipmentItem? chosenItem = null;
         EquipmentItem? hoveredItem = null;
         LocationMarket? market = null;
-        if (LocationController.Instance.CurrentBase > 0)
+        if (LocationController.Instance.CurrentBase != BaseId.None)
             market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
-        bool shipMode = IsDealer && ((NeuroNetDealer)this).Mode == DealerShips;
+        bool shipMode = IsDealer && ((NeuroNetDealer)this).Mode == DealerKind.Ships;
         int rowToChoose = -1;
         int emptyHardpointGroup = -1;
 
         if (!IsDealer)
         {
-            int hardpointCount = Items.ShipView!.GetHardpointCount();
+            ShipViewControl shipView = Items.RequiredShipView;
+            int hardpointCount = shipView.GetHardpointCount();
             for (int hardpointIndex = 0; hardpointIndex < hardpointCount; hardpointIndex++)
             {
-                ShipViewHardpoint? hardpoint = Items.ShipView.GetHardpoint(hardpointIndex);
+                ShipViewHardpoint? hardpoint = shipView.GetHardpoint(hardpointIndex);
                 if (hardpoint == null)
                     continue;
 
-                uint archetypeId = 0;
+                ArchetypeId archetypeId = ArchetypeId.None;
                 int price = 0;
                 int health = 0;
                 bool mountable = false;
                 bool mounted = false;
                 bool temporary = false;
-                int category = hardpoint.Kind == HardpointTypes.KindEquipment ? CategoryEquipment : CategoryWeapons;
-                EquipmentItem? item = list!.FindEquipmentItem((CacheString)hardpoint.Name);
+                InventoryCategory category = hardpoint.Kind == HardpointKind.Equipment ? InventoryCategory.Equipment : InventoryCategory.Weapons;
+                EquipmentItem? item = list.FindEquipmentItem((CacheString)hardpoint.Name);
                 GoodInfo? good = null;
                 if (item != null)
                 {
@@ -1585,30 +1581,30 @@ public class NeuroNetInventory : WindowControl
                 if (chosenItem == null && added)
                 {
                     chosenItem = item;
-                    if (archetypeId == 0)
+                    if (archetypeId == ArchetypeId.None)
                         emptyHardpointGroup = hardpoint.Group;
                 }
             }
         }
 
-        foreach (EquipmentItem item in list!.Equip)
+        foreach (EquipmentItem item in list.Equip)
         {
             GoodInfo? good = GoodList.FindByArchetype(item.GetArchetypeId());
-            int category = GetCategory(item.GetArchetypeId());
+            InventoryCategory category = GetCategory(item.GetArchetypeId());
             int price = 0;
             if (good != null && market != null)
             {
                 TransactionType? transactionType = market.GetTransactionType(good.GoodId);
                 if (transactionType == TransactionType.BuysAndSells || transactionType == TransactionType.BuysOnly)
                 {
-                    if (category == CategoryCommodities)
+                    if (category == InventoryCategory.Commodities)
                         price = FloatToInt(market.GetPrice(good.GoodId));
                     else
                         price = FloatToInt(market.GetPrice(good.GoodId) * item.GetStatus());
-                    if (transactionType == TransactionType.BuysAndSells && category != CategoryCommodities && !good.MultiCount &&
+                    if (transactionType == TransactionType.BuysAndSells && category != InventoryCategory.Commodities && !good.MultiCount &&
                         OpeningEquipment.FindEquipmentItem(item.GetId()) != null)
                         price = UsedPrice(price);
-                    else if (shipMode && category != CategoryCommodities && !good.MultiCount)
+                    else if (shipMode && category != InventoryCategory.Commodities && !good.MultiCount)
                     {
                         NeuroNetInventory? partner = ((NeuroNetDealer)this).Inventory;
                         if (partner != null && partner.OpeningEquipment.FindEquipmentItem(item.GetId()) != null)
@@ -1619,31 +1615,31 @@ public class NeuroNetInventory : WindowControl
             int health = FloatToInt(item.Status * 100.0f);
             bool mountable = false;
             bool mounted = false;
-            if (good != null && category != CategoryAmmo && category != CategoryCommodities)
+            if (good != null && category != InventoryCategory.Ammo && category != InventoryCategory.Commodities)
             {
                 mountable = true;
                 mounted = item.IsEquipped();
             }
             if (shipMode)
-                category = -1;
+                category = InventoryCategory.All;
 
             bool added = false;
-            if ((category != CategoryWeapons && category != CategoryEquipment) || !mounted)
+            if ((category != InventoryCategory.Weapons && category != InventoryCategory.Equipment) || !mounted)
             {
                 if (ItemIdToChoose != SubObjectIds.None && item.GetId() == ItemIdToChoose)
                     rowToChoose = (int)rowCount;
                 bool unusable = false;
-                if (!mounted && !IsDealer && good != null && (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment))
+                if (!mounted && !IsDealer && good != null && (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment))
                 {
-                    if (Items.ShipView!.FindFreeHardpoint(good.GoodId, true) == null)
+                    if (Items.RequiredShipView.FindFreeHardpoint(good.GoodId, true) == null)
                         unusable = true;
                 }
-                else if (ShownCategory == CategoryAmmo)
+                else if (ShownCategory == InventoryCategory.Ammo)
                     unusable = !HasLauncherFor(list, item.GetArchetypeId());
                 if ((category == ShownCategory || shipMode) && rowCount == (uint)HoverRow && hoveredItem == null)
                     hoveredItem = item;
                 added = AddRow(ref rowCount, item.GetArchetypeId(), category, item.GetCount(), price, health, mountable, mounted,
-                    item.GetTemporary(), (byte)(!unusable ? 1 : 0), 0, false);
+                    item.GetTemporary(), (byte)(!unusable ? 1 : 0), StringId.None, false);
             }
             if (chosenItem == null && added)
             {
@@ -1651,17 +1647,17 @@ public class NeuroNetInventory : WindowControl
             }
         }
 
-        List<uint> listedAmmo = [];
+        List<ArchetypeId> listedAmmo = [];
         foreach (EquipmentItem item in list.Equip)
         {
-            uint ammoId = GetLauncherAmmo(item.GetArchetypeId());
-            if (ammoId == 0 || list.FindMatchingCargo(ammoId, 0, 1.0f) != null)
+            ArchetypeId ammoId = GetLauncherAmmo(item.GetArchetypeId());
+            if (ammoId == ArchetypeId.None || list.FindMatchingCargo(ammoId, 0, 1.0f) != null)
                 continue;
             if (listedAmmo.Contains(ammoId))
                 continue;
-            if ((ShownCategory == CategoryAmmo || shipMode) && rowCount == (uint)HoverRow && hoveredItem == null)
+            if ((ShownCategory == InventoryCategory.Ammo || shipMode) && rowCount == (uint)HoverRow && hoveredItem == null)
                 hoveredItem = item;
-            bool added = AddRow(ref rowCount, ammoId, CategoryAmmo, 0, 0, 100, false, false, false, 0, 0, true);
+            bool added = AddRow(ref rowCount, ammoId, InventoryCategory.Ammo, 0, 0, 100, false, false, false, 0, StringId.None, true);
             listedAmmo.Add(ammoId);
             if (chosenItem == null && added)
             {
@@ -1674,7 +1670,7 @@ public class NeuroNetInventory : WindowControl
         if (hoveredItem != null)
         {
             PendingVolume = FloatToInt(hoveredItem.GetCargoSpaceOccupied());
-            if ((ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment) && (IsDealer || hoveredItem.IsEquipped()))
+            if ((ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment) && (IsDealer || hoveredItem.IsEquipped()))
                 PendingVolume = 0;
         }
         UpdateRows(rowCount);
@@ -1726,23 +1722,23 @@ public class NeuroNetInventory : WindowControl
             if (Dealer != null)
                 Dealer.ShowShip = false;
             if (IsDealer)
-                ((NeuroNetDealer)this).Inventory!.ShowShip = false;
+                ((NeuroNetDealer)this).RequiredInventory.ShowShip = false;
         }
         if (!IsDealer && Dealer == null && SelectedRow == -1)
             ShowShip = true;
         if (ShowShip)
-            ShowInformation(Items.ShipArchetypeId, 0);
+            ShowInformation(Items.ShipArchetypeId, StringId.None);
         else if (!shipMode && SelectedRow != -1)
         {
             if (emptyHardpointGroup != -1)
-                ShowInformation(0, s_emptyHardpointInfocardIds[emptyHardpointGroup]);
+                ShowInformation(ArchetypeId.None, s_emptyHardpointInfocardIds[emptyHardpointGroup]);
             else
-                ShowInformation(chosenItem != null ? chosenItem.GetArchetypeId() : 0, 0);
+                ShowInformation(chosenItem != null ? chosenItem.GetArchetypeId() : ArchetypeId.None, StringId.None);
         }
         else if (SelectedRow == -1 && Dealer != null && Dealer.SelectedRow == -1)
         {
-            if (Dealer.Mode == DealerShips)
-                ShowInformation(0, 0x487);
+            if (Dealer.Mode == DealerKind.Ships)
+                ShowInformation(ArchetypeId.None, IdsMovedCargo);
             else
                 ClearInformation();
         }
@@ -1766,42 +1762,32 @@ public class NeuroNetInventory : WindowControl
             EquipmentItem? selectedItem = GetSelectedItem();
             if (selectedItem != null)
                 quantity = selectedItem.Count;
-            if (quantity > 1)
-                Dealer.QuantitySlider!.SetScrollRange(1, quantity);
-            Dealer.Quantity = quantity;
-            Dealer.QuantitySlider!.SetScrollPosition(quantity);
-            Dealer.ScratchText = $"{Dealer.Quantity}";
-            Dealer.QuantityEdit!.ReplaceText(Dealer.ScratchText);
+            Dealer.SelectQuantity(quantity);
         }
         EquipmentItem? item = GetSelectedItem();
         Items.Show(item);
         if (Dealer != null)
         {
             Dealer.Deselect();
-            Dealer.ShownArchetypeId = 0;
-            Dealer.ShownInfocardIds = 0;
+            Dealer.ShownArchetypeId = ArchetypeId.None;
+            Dealer.ShownInfocardIds = StringId.None;
         }
     }
 
-    public int GetCategory(EquipmentItem? item)
+    public InventoryCategory GetCategory(EquipmentItem? item)
     {
         if (item == null)
-            return CategoryNotTraded;
+            return InventoryCategory.NotTraded;
         return GetCategory(item.GetArchetypeId());
     }
 
     public void UpdateTabs()
     {
-        if (Tabs[1] != null)
-            Tabs[1]!.SetSelected(ShownCategory == CategoryInternal);
-        if (Tabs[0] != null)
-            Tabs[0]!.SetSelected(ShownCategory == CategoryWeapons);
-        if (Tabs[2] != null)
-            Tabs[2]!.SetSelected(ShownCategory == CategoryEquipment);
-        if (Tabs[3] != null)
-            Tabs[3]!.SetSelected(ShownCategory == CategoryCommodities);
-        if (Tabs[4] != null)
-            Tabs[4]!.SetSelected(ShownCategory == CategoryAmmo);
+        Tabs[CargoBayTab]?.SetSelected(ShownCategory == InventoryCategory.Internal);
+        Tabs[WeaponsTab]?.SetSelected(ShownCategory == InventoryCategory.Weapons);
+        Tabs[EquipmentTab]?.SetSelected(ShownCategory == InventoryCategory.Equipment);
+        Tabs[CommodityTab]?.SetSelected(ShownCategory == InventoryCategory.Commodities);
+        Tabs[AmmoTab]?.SetSelected(ShownCategory == InventoryCategory.Ammo);
     }
 
     public void Jettison()
@@ -1822,10 +1808,10 @@ public class NeuroNetInventory : WindowControl
         else
         {
             ShowJettisonDialog(true);
-            JettisonDialog[1]!.SetScrollRange(1, JettisonMaximum);
-            JettisonDialog[1]!.SetScrollPosition(JettisonCount);
+            JettisonDialog[JettisonSliderSlot].SetScrollRange(1, JettisonMaximum);
+            JettisonDialog[JettisonSliderSlot].SetScrollPosition(JettisonCount);
             ScratchText = $"{JettisonCount}";
-            JettisonDialog[3]!.ReplaceText(ScratchText);
+            JettisonDialog[JettisonQuantityEditSlot].ReplaceText(ScratchText);
         }
     }
 
@@ -1846,17 +1832,18 @@ public class NeuroNetInventory : WindowControl
             SelectedItem = null;
         }
 
-        bool allCategories = IsDealer && ((NeuroNetDealer)this).Mode == DealerShips;
+        bool allCategories = IsDealer && ((NeuroNetDealer)this).Mode == DealerKind.Ships;
         int row = 0;
         if (!IsDealer)
         {
-            int hardpointCount = Items.ShipView!.GetHardpointCount();
+            ShipViewControl shipView = Items.RequiredShipView;
+            int hardpointCount = shipView.GetHardpointCount();
             for (int hardpointIndex = 0; hardpointIndex < hardpointCount; hardpointIndex++)
             {
-                ShipViewHardpoint? hardpoint = Items.ShipView.GetHardpoint(hardpointIndex);
+                ShipViewHardpoint? hardpoint = shipView.GetHardpoint(hardpointIndex);
                 if (hardpoint == null)
                     continue;
-                int category = hardpoint.Kind == HardpointTypes.KindEquipment ? CategoryEquipment : CategoryWeapons;
+                InventoryCategory category = hardpoint.Kind == HardpointKind.Equipment ? InventoryCategory.Equipment : InventoryCategory.Weapons;
                 if (allCategories || category == ShownCategory)
                 {
                     EquipmentItem? item = Items.Equipment.FindEquipmentItem((CacheString)hardpoint.Name);
@@ -1868,10 +1855,10 @@ public class NeuroNetInventory : WindowControl
         }
         foreach (EquipmentItem item in Items.Equipment.Equip)
         {
-            int category = GetCategory(item);
-            if (category == CategoryNotTraded || (!allCategories && category != ShownCategory))
+            InventoryCategory category = GetCategory(item);
+            if (category == InventoryCategory.NotTraded || (!allCategories && category != ShownCategory))
                 continue;
-            if (!item.IsEquipped() || (ShownCategory != CategoryWeapons && ShownCategory != CategoryEquipment))
+            if (!item.IsEquipped() || (ShownCategory != InventoryCategory.Weapons && ShownCategory != InventoryCategory.Equipment))
             {
                 if (row == SelectedRow)
                     return SelectedItem = item;
@@ -1894,7 +1881,7 @@ public class NeuroNetInventory : WindowControl
 
         item.MakeInternal();
         item.SetEquipped(false);
-        string? hardpoint = Items.ShipView!.FindFreeHardpoint(item, false);
+        string? hardpoint = Items.RequiredShipView.FindFreeHardpoint(item, false);
         if (hardpoint == null)
             hardpoint = EquipmentItem.CargoBayHardpointName.Value;
         if (Items.Install(item, (CacheString)hardpoint, quantity, true))
@@ -1909,39 +1896,39 @@ public class NeuroNetInventory : WindowControl
             ClearRichText(InformationText);
         if (Dealer != null && Dealer.InformationText != null)
             ClearRichText(Dealer.InformationText);
-        if (FactsPane != null)
+        if (Panes != null)
         {
-            ClearRichText(FactsPane);
-            ClearRichText(StatisticNamesPane);
-            ClearRichText(StatisticValuesPane);
+            ClearRichText(Panes.Facts);
+            ClearRichText(Panes.StatisticNames);
+            ClearRichText(Panes.StatisticValues);
         }
-        ShownArchetypeId = 0;
+        ShownArchetypeId = ArchetypeId.None;
         if (Dealer != null)
-            Dealer.ShownArchetypeId = 0;
+            Dealer.ShownArchetypeId = ArchetypeId.None;
     }
 
     public void Buy(uint amount)
     {
         if (amount == 0 || Dealer == null)
             return;
-        uint goodId = Dealer.GetChosenGood();
+        GoodId goodId = Dealer.GetChosenGood();
         GoodInfo? goodInfo = GoodList.FindById(goodId);
         if (goodInfo == null)
             return;
 
-        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
-        LocationMarketGood? stock = market!.FindGood(goodId);
+        LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
+        LocationMarketGood? stock = market.FindGood(goodId);
         if (stock != null && stock.Count > 0)
         {
             if ((uint)stock.Count < amount)
                 amount = (uint)stock.Count;
             stock.Count -= (int)amount;
-            if (stock.Count == 0 && FactsPane != null)
+            if (stock.Count == 0 && Panes != null)
                 ClearInformation();
 
-            uint archetypeId = goodInfo.ArchetypeId;
+            ArchetypeId archetypeId = goodInfo.ArchetypeId;
             bool carried = true;
-            if (Dealer.Mode == DealerEquipment)
+            if (Dealer.Mode == DealerKind.Equipment)
             {
                 if (FreeHardpoint.Value.Length != 0)
                 {
@@ -1952,7 +1939,7 @@ public class NeuroNetInventory : WindowControl
                     Messaging.Say(VoiceLine("mounted"));
                     Items.PlaySound(archetypeId);
                 }
-                else if (GetCategory(archetypeId) != CategoryInternal || amount != 1 || archetypeId == RepairItems.NanobotsId ||
+                else if (GetCategory(archetypeId) != InventoryCategory.Internal || amount != 1 || archetypeId == RepairItems.NanobotsId ||
                     archetypeId == RepairItems.BatteriesId || IsClassMounted(archetypeId))
                 {
                     Player.RequestAddCargo(archetypeId, (int)amount, 1.0f);
@@ -1969,13 +1956,13 @@ public class NeuroNetInventory : WindowControl
             Player.RequestRemoveCash((int)((uint)GetPriceWithAmmo(stock.Entry.GoodId) * amount));
             Traded = true;
 
-            if (goodInfo.FreeAmmoArchetype != 0 && goodInfo.FreeAmmoCount > 0)
+            if (goodInfo.FreeAmmoArchetype != ArchetypeId.None && goodInfo.FreeAmmoCount > 0)
             {
                 float volume = carried ? GetArchetypeVolume(archetypeId) : 0.0f;
                 float ammoVolume = 0.0f;
                 Archetype.Equipment? ammoArchetype = Archetype.GetEquipment(goodInfo.FreeAmmoArchetype);
                 int ammoCount = goodInfo.FreeAmmoCount;
-                uint ammoGood = GoodList.GetGoodId(goodInfo.FreeAmmoArchetype);
+                GoodId ammoGood = GoodList.GetGoodId(goodInfo.FreeAmmoArchetype);
                 LocationMarketGood? ammoStock = null;
                 if (ammoArchetype != null)
                 {
@@ -2010,10 +1997,10 @@ public class NeuroNetInventory : WindowControl
                 }
             }
         }
-        if (Dealer.Mode != DealerShips)
+        if (Dealer.Mode != DealerKind.Ships)
         {
             LastBoughtGoodId = goodId;
-            if (ShownCategory == CategoryWeapons || ShownCategory == CategoryEquipment)
+            if (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment)
                 BoughtMountable = true;
             else
                 BoughtCargo = true;
@@ -2028,11 +2015,11 @@ public class NeuroNetInventory : WindowControl
         if (item == null)
             return;
 
-        if (ShownCategory == CategoryWeapons)
+        if (ShownCategory == InventoryCategory.Weapons)
             WeaponGroups.Instance.RemoveWeapon(item.Hardpoint.Value);
-        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
-        uint goodId = GoodList.GetGoodId(item.GetArchetypeId());
-        LocationMarketGood? marketGood = market!.FindGood(goodId);
+        LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
+        GoodId goodId = GoodList.GetGoodId(item.GetArchetypeId());
+        LocationMarketGood? marketGood = market.FindGood(goodId);
         if (marketGood != null)
         {
             uint heldCount = (uint)item.Count;
@@ -2040,7 +2027,7 @@ public class NeuroNetInventory : WindowControl
                 amount = heldCount;
             marketGood.Count += (int)amount;
             int paid;
-            if (GetCategory(item.GetArchetypeId()) != CategoryCommodities &&
+            if (GetCategory(item.GetArchetypeId()) != InventoryCategory.Commodities &&
                 !GoodList.IsCombinable(item.GetArchetypeId()) && OpeningEquipment.FindEquipmentItem(item.GetId()) != null)
             {
                 paid = (int)((uint)UsedPrice(FloatToInt(market.GetPrice(marketGood.Entry.GoodId) * item.GetStatus())) * amount);
@@ -2051,13 +2038,13 @@ public class NeuroNetInventory : WindowControl
             Traded = true;
             Player.RequestRemoveItem(item.GetId(), (int)amount);
             Items.SetShip(Player.GetEquipment(), true);
-            if (amount == heldCount && FactsPane != null)
+            if (amount == heldCount && Panes != null)
                 ClearInformation();
         }
         NavBar.SetRepairDisabled(false);
     }
 
-    public int GetPriceWithAmmo(uint goodId)
+    public int GetPriceWithAmmo(GoodId goodId)
     {
         LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
         if (market == null)
@@ -2065,9 +2052,9 @@ public class NeuroNetInventory : WindowControl
 
         int price = FloatToInt(market.GetPrice(goodId));
         GoodInfo? goodInfo = GoodList.FindById(goodId);
-        if (goodInfo != null && goodInfo.FreeAmmoArchetype != 0 && goodInfo.FreeAmmoCount > 0)
+        if (goodInfo != null && goodInfo.FreeAmmoArchetype != ArchetypeId.None && goodInfo.FreeAmmoCount > 0)
         {
-            uint ammoGoodId = GoodList.GetGoodId(goodInfo.FreeAmmoArchetype);
+            GoodId ammoGoodId = GoodList.GetGoodId(goodInfo.FreeAmmoArchetype);
             int ammoPrice = FloatToInt(market.GetPrice(ammoGoodId));
             int ammoCount = goodInfo.FreeAmmoCount;
             LocationMarketGood? stock = market.FindGood(ammoGoodId);
@@ -2076,7 +2063,7 @@ public class NeuroNetInventory : WindowControl
             else if (stock.Count < ammoCount)
                 ammoCount = stock.Count;
 
-            InventoryItems playerItems = IsDealer ? ((NeuroNetDealer)this).Inventory!.Items : Items;
+            InventoryItems playerItems = IsDealer ? ((NeuroNetDealer)this).RequiredInventory.Items : Items;
             float volume = GetGoodVolume(goodId);
             float ammoVolume = GetGoodVolume(ammoGoodId);
             if (volume > 0.0f && ammoVolume > 0.0f)
@@ -2100,7 +2087,7 @@ public class NeuroNetInventory : WindowControl
         return price;
     }
 
-    public void SelectCategory(int category, bool dealerToo)
+    public void SelectCategory(InventoryCategory category, bool dealerToo)
     {
         ShownCategory = category;
         if (Dealer == null && !IsDealer)
@@ -2112,7 +2099,7 @@ public class NeuroNetInventory : WindowControl
         Deselect();
         if (ScrollBar != null)
             ScrollBar.SetScrollPosition(0);
-        if (Dealer != null && dealerToo && Dealer.Mode != DealerCommodities)
+        if (Dealer != null && dealerToo && Dealer.Mode != DealerKind.Commodities)
         {
             Dealer.SelectCategory(ShownCategory, true);
             Dealer.Deselect();
@@ -2129,54 +2116,64 @@ public class NeuroNetInventory : WindowControl
             bool noTrade = true;
             if (Dealer != null)
             {
-                if (Dealer.Mode == DealerEquipment)
+                if (Dealer.Mode == DealerKind.Equipment)
                 {
-                    if (ShownCategory != CategoryCommodities)
+                    if (ShownCategory != InventoryCategory.Commodities)
                         noTrade = false;
                 }
-                else if (Dealer.Mode == DealerCommodities && ShownCategory == CategoryCommodities)
+                else if (Dealer.Mode == DealerKind.Commodities && ShownCategory == InventoryCategory.Commodities)
                     noTrade = false;
-                if (Dealer.Mode == DealerShips)
+                if (Dealer.Mode == DealerKind.Ships)
                     noTrade = false;
             }
             if (IsDealer)
                 noTrade = false;
 
-            if (RowNames[rowIndex] != null)
-                RowNames[rowIndex]!.SetShown(!empty);
-            if (RowPrices[rowIndex] != null)
-                RowPrices[rowIndex]!.SetShown(!(noDealer || noTrade));
-            if (RowCounts[rowIndex] != null && empty)
-                RowCounts[rowIndex]!.Hide();
-            if (RowDeals[rowIndex] != null)
-                RowDeals[rowIndex]!.SetShown(!(noDealer || noTrade));
-            if (RowDamage[rowIndex] != null)
-                RowDamage[rowIndex]!.SetShown(!empty);
-            if (RowMissionTexts[rowIndex] != null)
-                RowMissionTexts[rowIndex]!.SetShown(!empty);
-            if (RowMountToggles[rowIndex] != null)
+            WindowControl? name = RowNames[rowIndex];
+            if (name != null)
+                name.SetShown(!empty);
+            WindowControl? price = RowPrices[rowIndex];
+            if (price != null)
+                price.SetShown(!(noDealer || noTrade));
+            WindowControl? counts = RowCounts[rowIndex];
+            if (counts != null && empty)
+                counts.Hide();
+            WindowControl? deal = RowDeals[rowIndex];
+            if (deal != null)
+                deal.SetShown(!(noDealer || noTrade));
+            CargoBarControl? damage = RowDamage[rowIndex];
+            if (damage != null)
+                damage.SetShown(!empty);
+            WindowControl? missionText = RowMissionTexts[rowIndex];
+            if (missionText != null)
+                missionText.SetShown(!empty);
+            ToggleButtonControl? mountToggle = RowMountToggles[rowIndex];
+            if (mountToggle != null)
             {
-                if (empty || ShownCategory == CategoryCommodities || ShownCategory == CategoryAmmo)
-                    RowMountToggles[rowIndex]!.Hide();
+                if (empty || ShownCategory == InventoryCategory.Commodities || ShownCategory == InventoryCategory.Ammo)
+                    mountToggle.Hide();
                 if (IsDealer)
                 {
-                    if (((NeuroNetDealer)this).Mode != DealerShips)
-                        RowMountToggles[rowIndex]!.Active = false;
+                    if (((NeuroNetDealer)this).Mode != DealerKind.Ships)
+                        mountToggle.Active = false;
                 }
                 else if (!Player.IsDocked())
-                    RowMountToggles[rowIndex]!.Active = false;
+                    mountToggle.Active = false;
             }
-            if (RowViews[rowIndex] != null && RowButtons[rowIndex] != null && RowMeshes[rowIndex] != null)
+            WindowControl? view = RowViews[rowIndex];
+            WindowControl? button = RowButtons[rowIndex];
+            StaticControl? mesh = RowMeshes[rowIndex];
+            if (view != null && button != null && mesh != null)
             {
-                RowButtons[rowIndex]!.Show();
-                RowMeshes[rowIndex]!.SetShown(!empty);
-                RowViews[rowIndex]!.Show();
-                RowViews[rowIndex]!.Active = !empty;
-                RowButtons[rowIndex]!.Active = !empty;
+                button.Show();
+                mesh.SetShown(!empty);
+                view.Show();
+                view.Active = !empty;
+                button.Active = !empty;
                 if (empty)
                 {
-                    RowViews[rowIndex]!.SetToolTip(0);
-                    RowButtons[rowIndex]!.SetToolTip(0);
+                    view.SetToolTip(StringId.None);
+                    button.SetToolTip(StringId.None);
                 }
             }
         }
@@ -2185,8 +2182,8 @@ public class NeuroNetInventory : WindowControl
         {
             EquipmentItem? item = GetSelectedItem();
             bool temporary = item != null && item.GetTemporary();
-            if (ShownCategory == CategoryCommodities && SelectedRow != -1 && !temporary && !IsScanner() &&
-                (JettisonDialog[0] == null || !JettisonDialog[0]!.Visible))
+            if (ShownCategory == InventoryCategory.Commodities && SelectedRow != -1 && !temporary && !IsScanner() &&
+                (_jettisonDialog == null || !_jettisonDialog[JettisonTitleSlot].Visible))
             {
                 TradeRouteButton.Show();
                 TradeRouteText.Show();
@@ -2197,15 +2194,15 @@ public class NeuroNetInventory : WindowControl
         }
     }
 
-    public void MountItem(EquipmentItem? item, bool unmount)
+    public void MountItem(EquipmentItem item, bool unmount)
     {
-        int category = GetCategory(item);
-        if (category != CategoryWeapons && category != CategoryEquipment)
+        InventoryCategory category = GetCategory(item);
+        if (category != InventoryCategory.Weapons && category != InventoryCategory.Equipment)
         {
-            bool throughServer = Dealer != null && Dealer.Mode == DealerEquipment;
+            bool throughServer = Dealer != null && Dealer.Mode == DealerKind.Equipment;
             if (!unmount)
             {
-                Archetype.Equipment? archetype = Archetype.GetEquipment(item!.GetArchetypeId());
+                Archetype.Equipment? archetype = Archetype.GetEquipment(item.GetArchetypeId());
                 if (archetype != null)
                 {
                     Archetype.ClassType type = archetype.GetClassType();
@@ -2228,16 +2225,16 @@ public class NeuroNetInventory : WindowControl
                     item.SetEquipped(true);
             }
             else if (throughServer)
-                Player.RequestModifyItem(item!.Id, item.Hardpoint, item.Count, item.GetStatus(), false);
+                Player.RequestModifyItem(item.Id, item.Hardpoint, item.Count, item.GetStatus(), false);
             else
-                item!.SetEquipped(false);
+                item.SetEquipped(false);
             return;
         }
 
-        ItemIdToChoose = item!.Id;
+        ItemIdToChoose = item.Id;
         if (unmount)
         {
-            float volume = item.GetArchetypeId() != 0 ? GetArchetypeVolume(item.GetArchetypeId()) : 0.0f;
+            float volume = item.GetArchetypeId() != ArchetypeId.None ? GetArchetypeVolume(item.GetArchetypeId()) : 0.0f;
             int itemCount = item.Count;
             if (itemCount < 1)
                 itemCount = 1;
@@ -2249,15 +2246,15 @@ public class NeuroNetInventory : WindowControl
                 Messaging.Say(VoiceLine("insufficient_cargo_space"));
                 return;
             }
-            InterfaceSound.PlayOrRestart(InterfaceSound.EquipDetach);
-            if (category == CategoryWeapons)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.EquipDetach);
+            if (category == InventoryCategory.Weapons)
                 WeaponGroups.Instance.RemoveWeapon(item.Hardpoint.Value);
             item.MakeInternal();
             item.SetEquipped(false);
         }
         else
         {
-            string? hardpoint = Items.ShipView!.FindFreeHardpoint(item, false);
+            string? hardpoint = Items.RequiredShipView.FindFreeHardpoint(item, false);
             if (hardpoint == null)
             {
                 Messaging.Say(VoiceLine("no_place_to_mount"));
@@ -2274,21 +2271,21 @@ public class NeuroNetInventory : WindowControl
         Items.Show(item);
         if (Dealer != null)
         {
-            if (Dealer.Mode != DealerEquipment)
+            if (Dealer.Mode != DealerKind.Equipment)
                 Items.UpdateView();
             else
                 SendEquipment(Items.Equipment);
         }
         else if (unmount && IsDealer)
         {
-            if (((NeuroNetDealer)this).Mode == DealerShips)
+            if (((NeuroNetDealer)this).Mode == DealerKind.Ships)
                 Items.UpdateView();
         }
         else
             SendEquipment(Items.Equipment);
     }
 
-    public bool IsClassMounted(uint archetypeId)
+    public bool IsClassMounted(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
         if (archetype == null)
@@ -2311,14 +2308,9 @@ public class NeuroNetInventory : WindowControl
             Dealer.MoveTo(position);
     }
 
-    public static string? FormatNumber(ref string buffer, int value, int prefix)
+    public static string? FormatNumber(ref string buffer, int value, StringId prefix)
     {
-        if (prefix < 0)
-            prefix = 0x2140;
-        else if (prefix == 0)
-            buffer = "";
-        if (prefix != 0)
-            ResourceStrings.Load((uint)prefix, ref buffer, 255);
+        ResourceStrings.Load(prefix, ref buffer, 255);
         if (value == 0)
             return buffer += "0";
         if (value < 0)
@@ -2347,7 +2339,7 @@ public class NeuroNetInventory : WindowControl
         return buffer;
     }
 
-    public static void OpenDealer(int mode, uint good)
+    public static void OpenDealer(DealerKind mode, GoodId good)
     {
         if (WindowManager.Find("NN_Dealer") != null)
             return;
@@ -2363,16 +2355,17 @@ public class NeuroNetInventory : WindowControl
             created = true;
         }
         NeuroNet.SetWindowPosition(UserCommand.Inventory, new Vector(-0.64f, 0.33f, -1.288f));
-        NeuroNetMainButton.Opened!.UseBigInfocard();
+        NeuroNetMainButton.Required.UseBigInfocard();
 
-        NeuroNetInventory inventory = (NeuroNetInventory)window.AsControl()!;
+        NeuroNetInventory inventory = (NeuroNetInventory)window;
         Window3D? dealer = WindowManager.CreateWindow("NN_Dealer", "NN_Dealer", inventory.Parent, null);
         if (dealer != null)
         {
             dealer.Hide();
-            inventory.Dealer = (NeuroNetDealer?)dealer.AsControl();
+            NeuroNetDealer dealerWindow = (NeuroNetDealer)dealer;
+            inventory.Dealer = dealerWindow;
             inventory.SetDealerMode(mode);
-            inventory.Dealer!.FindControls();
+            dealerWindow.FindControls();
             if (created)
                 inventory.FindControls();
             if (inventory.Dealer != null)
@@ -2387,15 +2380,15 @@ public class NeuroNetInventory : WindowControl
 
     public static void OpenShipDealer(uint index)
     {
-        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
+        LocationMarket market = LocationController.Instance.RequireMarket(LocationController.Instance.CurrentBase);
         List<LocationMarketGood> goods = [];
-        market!.FindGoods(goods, GoodInfo.Ship);
+        market.FindGoods(goods, GoodType.Ship);
         if (goods.Count == 0)
             return;
 
-        LocationMarketGood? good = goods[0];
+        LocationMarketGood good = goods[0];
         uint packageIndex = 0;
-        foreach (LocationMarketGood? package in goods)
+        foreach (LocationMarketGood package in goods)
         {
             if (packageIndex++ == index)
             {
@@ -2403,23 +2396,23 @@ public class NeuroNetInventory : WindowControl
                 break;
             }
         }
-        OpenDealer(DealerShips, good!.Entry.GoodId);
+        OpenDealer(DealerKind.Ships, good.Entry.GoodId);
     }
 
-    public static int GetCategory(uint archetypeId)
+    public static InventoryCategory GetCategory(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
-        if (archetype == null || archetype.IdsName == 0)
-            return CategoryNotTraded;
+        if (archetype == null || archetype.IdsName == StringId.None)
+            return InventoryCategory.NotTraded;
 
-        if (LocationController.Instance.CurrentBase != 0)
+        if (LocationController.Instance.CurrentBase != BaseId.None)
         {
             LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
             if (market != null && market.GetPrice(GoodList.GetGoodId(archetypeId)) == 0.0f)
-                return CategoryNotTraded;
+                return InventoryCategory.NotTraded;
         }
         if (GoodList.FindById(GoodList.GetGoodId(archetypeId)) == null)
-            return CategoryNotTraded;
+            return InventoryCategory.NotTraded;
 
         switch (archetype.GetHardpointType())
         {
@@ -2450,9 +2443,9 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.TurretSpecial10:
             case HardpointType.TorpedoSpecial1:
             case HardpointType.TorpedoSpecial2:
-                return CategoryWeapons;
+                return InventoryCategory.Weapons;
             case HardpointType.Ammo:
-                return CategoryAmmo;
+                return InventoryCategory.Ammo;
             case HardpointType.ShieldGenerator:
             case HardpointType.FighterShieldGenerator:
             case HardpointType.EliteShieldGenerator:
@@ -2488,15 +2481,15 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.FreighterShieldSpecial8:
             case HardpointType.FreighterShieldSpecial9:
             case HardpointType.FreighterShieldSpecial10:
-                return CategoryEquipment;
+                return InventoryCategory.Equipment;
             case HardpointType.Internal:
-                return CategoryInternal;
+                return InventoryCategory.Internal;
             default:
-                return CategoryCommodities;
+                return InventoryCategory.Commodities;
         }
     }
 
-    public static bool HasLauncherFor(EquipmentItemList list, uint ammoId)
+    public static bool HasLauncherFor(EquipmentItemList list, ArchetypeId ammoId)
     {
         foreach (EquipmentItem item in list.Equip)
         {
@@ -2510,7 +2503,7 @@ public class NeuroNetInventory : WindowControl
             if (launcher.ProjectileArchetype.IsEmpty())
                 continue;
             Archetype.Equipment? ammo = Archetype.GetEquipmentByName(launcher.ProjectileArchetype);
-            if (ammo != null && ammo.Nickname.GetId() == ammoId)
+            if (ammo != null && ammo.GetId() == ammoId)
                 return true;
         }
         return false;
@@ -2518,13 +2511,13 @@ public class NeuroNetInventory : WindowControl
 
     public static float GetBaseFeeling()
     {
-        uint faction = 0;
+        ReputationGroupId faction = default;
         if (!GetBaseFaction(ref faction))
             return 1.0f;
 
         int reputation = Player.GetReputation();
         float feeling = 0;
-        if (Reputation.Vibe.GetGroupFeelingsTowards(reputation, faction, ref feeling) == 0)
+        if (Reputation.Vibe.GetGroupFeelingsTowards(reputation, faction, ref feeling))
             return feeling;
         return 1.0f;
     }
@@ -2535,8 +2528,8 @@ public class NeuroNetInventory : WindowControl
         if (dealer == null)
             return;
 
-        uint faction = 0;
-        if (!GetBaseFaction(ref faction) || faction == unchecked((uint)(-1)))
+        ReputationGroupId faction = default;
+        if (!GetBaseFaction(ref faction) || faction == ReputationGroupId.None)
             return;
         foreach (ReputationRelation feeling in feelings)
         {
@@ -2555,13 +2548,13 @@ public class NeuroNetInventory : WindowControl
         return NicknameId.Create(name);
     }
 
-    internal static int s_inventoryTab = CategoryWeapons;
-    internal static readonly string?[] s_dealIcons = new string?[] { "Interface\\NeuroNet\\Inventory\\INV_green_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_red_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_yellow_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_green_square.3db", "Interface\\NeuroNet\\Inventory\\INV_red_square.3db", "Interface\\NeuroNet\\Inventory\\INV_yellow_square.3db" };
-    internal static readonly int[] s_emptyHardpointInfocardIds = new int[] { 0x38B, 0x38C, 0x394, 0x38F, 0x38D, 0x38E, 0x390, 0x391, 0x392, 0x393 };
+    internal static InventoryCategory s_inventoryTab = InventoryCategory.Weapons;
+    internal static readonly string[] s_dealIcons = new string[] { "Interface\\NeuroNet\\Inventory\\INV_green_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_red_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_yellow_circle.3db", "Interface\\NeuroNet\\Inventory\\INV_green_square.3db", "Interface\\NeuroNet\\Inventory\\INV_red_square.3db", "Interface\\NeuroNet\\Inventory\\INV_yellow_square.3db" };
+    internal static readonly StringId[] s_emptyHardpointInfocardIds = [(StringId)0x38B, (StringId)0x38C, (StringId)0x394, (StringId)0x38F, (StringId)0x38D, (StringId)0x38E, (StringId)0x390, (StringId)0x391, (StringId)0x392, (StringId)0x393];
 
-    internal static HardpointType GetBestHardpointType(Archetype.Equipment? archetype)
+    internal static HardpointType GetBestHardpointType(Archetype.Equipment archetype)
     {
-        HardpointType type = archetype!.GetHardpointType();
+        HardpointType type = archetype.GetHardpointType();
         if (archetype.GetClassType() == Archetype.ClassType.Gun)
         {
             Archetype.Gun gun = (Archetype.Gun)archetype;
@@ -2644,7 +2637,7 @@ public class NeuroNetInventory : WindowControl
         }
     }
 
-    internal static uint GetHardpointClassName(HardpointType type)
+    internal static StringId GetHardpointClassName(HardpointType type)
     {
         switch (type)
         {
@@ -2658,7 +2651,7 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.GunSpecial8:
             case HardpointType.GunSpecial9:
             case HardpointType.GunSpecial10:
-                return 0x395;
+                return IdsGunClass;
             case HardpointType.TurretSpecial1:
             case HardpointType.TurretSpecial2:
             case HardpointType.TurretSpecial3:
@@ -2669,7 +2662,7 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.TurretSpecial8:
             case HardpointType.TurretSpecial9:
             case HardpointType.TurretSpecial10:
-                return 0x396;
+                return IdsTurretClass;
             case HardpointType.FighterShieldSpecial1:
             case HardpointType.FighterShieldSpecial2:
             case HardpointType.FighterShieldSpecial3:
@@ -2680,7 +2673,7 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.FighterShieldSpecial8:
             case HardpointType.FighterShieldSpecial9:
             case HardpointType.FighterShieldSpecial10:
-                return 0x397;
+                return IdsFighterShieldClass;
             case HardpointType.EliteShieldSpecial1:
             case HardpointType.EliteShieldSpecial2:
             case HardpointType.EliteShieldSpecial3:
@@ -2691,7 +2684,7 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.EliteShieldSpecial8:
             case HardpointType.EliteShieldSpecial9:
             case HardpointType.EliteShieldSpecial10:
-                return 0x398;
+                return IdsEliteShieldClass;
             case HardpointType.FreighterShieldSpecial1:
             case HardpointType.FreighterShieldSpecial2:
             case HardpointType.FreighterShieldSpecial3:
@@ -2702,27 +2695,27 @@ public class NeuroNetInventory : WindowControl
             case HardpointType.FreighterShieldSpecial8:
             case HardpointType.FreighterShieldSpecial9:
             case HardpointType.FreighterShieldSpecial10:
-                return 0x399;
+                return IdsFreighterShieldClass;
             default:
-                return 0;
+                return StringId.None;
         }
     }
 
-    internal static uint GetLauncherAmmo(uint archetypeId)
+    internal static ArchetypeId GetLauncherAmmo(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
         if (archetype == null)
-            return 0;
+            return ArchetypeId.None;
         Archetype.ClassType type = archetype.GetClassType();
         if (type != Archetype.ClassType.Gun && type != Archetype.ClassType.MineDropper && type != Archetype.ClassType.CounterMeasureDropper)
-            return 0;
+            return ArchetypeId.None;
         Archetype.Launcher launcher = (Archetype.Launcher)archetype;
         if (launcher.ProjectileArchetype.IsEmpty())
-            return 0;
-        return launcher.ProjectileArchetype.GetId();
+            return ArchetypeId.None;
+        return new ArchetypeId(launcher.ProjectileArchetype.GetId());
     }
 
-    internal static bool FiresWithoutAmmo(uint archetypeId)
+    internal static bool FiresWithoutAmmo(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
         if (archetype == null || archetype.GetClassType() != Archetype.ClassType.Gun)
@@ -2735,16 +2728,16 @@ public class NeuroNetInventory : WindowControl
         return ammo != null && !ammo.RequiresAmmo;
     }
 
-    internal static float GetArchetypeVolume(uint archetypeId)
+    internal static float GetArchetypeVolume(ArchetypeId archetypeId)
     {
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
         return archetype != null ? archetype.Volume : 0.0f;
     }
 
-    internal static float GetGoodVolume(uint good)
+    internal static float GetGoodVolume(GoodId good)
     {
-        uint archetypeId = GoodList.GetArchetypeId(good);
-        return archetypeId != 0 ? GetArchetypeVolume(archetypeId) : 0.0f;
+        ArchetypeId archetypeId = GoodList.GetArchetypeId(good);
+        return archetypeId != ArchetypeId.None ? GetArchetypeVolume(archetypeId) : 0.0f;
     }
 
     internal static int UsedPrice(int price)
@@ -2765,20 +2758,20 @@ public class NeuroNetInventory : WindowControl
         }
     }
 
-    internal static void SetRichText(RichTextWindow? window, RenderDisplayList list)
+    internal static void SetRichText(RichTextWindow window, RenderDisplayList list)
     {
-        window!.SetScroll(0, 0);
+        window.SetScroll(0, 0);
         window.Clear();
         window.Append(list);
     }
 
-    internal static bool GetBaseFaction(ref uint faction)
+    internal static bool GetBaseFaction(ref ReputationGroupId faction)
     {
         Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
         if (system == null)
             return false;
 
-        uint @base = Player.GetBase();
+        BaseId @base = Player.GetBase();
         Universe.StarSystem.SystemObject systemObject = new();
         uint count = system.GetObjectCount();
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
@@ -2786,7 +2779,7 @@ public class NeuroNetInventory : WindowControl
             if (system.GetObject((int)objectIndex, systemObject) && systemObject.DockWith == @base)
             {
                 string reputation = systemObject.Reputation;
-                faction = Reputation.GetId(reputation.Length > 15 ? reputation[..15] : reputation);
+                faction = Reputation.GetId(reputation.Length > KnowledgeMap.ReputationNameLength ? reputation[..KnowledgeMap.ReputationNameLength] : reputation);
                 return true;
             }
         }
@@ -2813,30 +2806,32 @@ public class NeuroNetInventory : WindowControl
     {
         if (inventory.Dealer != null)
         {
-            inventory.Dealer.ShownArchetypeId = 0;
-            inventory.Dealer.ShownInfocardIds = 0;
+            inventory.Dealer.ShownArchetypeId = ArchetypeId.None;
+            inventory.Dealer.ShownInfocardIds = StringId.None;
         }
         if (inventory.IsDealer)
         {
-            NeuroNetInventory? partner = ((NeuroNetDealer)inventory).Inventory;
-            partner!.ShownArchetypeId = 0;
-            partner.ShownInfocardIds = 0;
+            NeuroNetInventory partner = ((NeuroNetDealer)inventory).RequiredInventory;
+            partner.ShownArchetypeId = ArchetypeId.None;
+            partner.ShownInfocardIds = StringId.None;
         }
     }
 
-    internal static RenderDisplayList InfocardText(uint ids)
+    internal static RenderDisplayList InfocardText(StringId ids)
     {
         RenderDisplayList list = new();
-        list.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+        list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
         RichText.ReadInfocard(ids, list);
         return list;
     }
 
-    internal static void ClearRichText(RichTextWindow? window)
+    internal static void ClearRichText(RichTextWindow window)
     {
-        window!.SetScroll(0, 0);
+        window.SetScroll(0, 0);
         window.Clear();
     }
+
+    public sealed record InformationPanes(RichTextWindow Facts, RichTextWindow StatisticNames, RichTextWindow StatisticValues);
 
     public class PricedItem
     {
@@ -2858,7 +2853,7 @@ public class NeuroNetInventory : WindowControl
         return true;
     }
 
-    internal static void AppendStatisticLine(RenderDisplayList list, bool labels, uint label, string? value)
+    internal static void AppendStatisticLine(RenderDisplayList list, bool labels, StringId label, string? value)
     {
         string line = "";
         if (labels)
@@ -2879,7 +2874,7 @@ public class NeuroNetInventory : WindowControl
         return text;
     }
 
-    internal static string? UnitValueLine(ref string text, int value, uint unit)
+    internal static string? UnitValueLine(ref string text, int value, StringId unit)
     {
         text = value.ToString(CultureInfo.InvariantCulture);
         string unitText = "";
@@ -2891,12 +2886,12 @@ public class NeuroNetInventory : WindowControl
 
     internal static void AppendClassLine(RenderDisplayList list, HardpointType type, bool labels, bool values, ref string text)
     {
-        uint label = GetHardpointClassName(type);
-        if (label != 0)
+        StringId label = GetHardpointClassName(type);
+        if (label != StringId.None)
             AppendStatisticLine(list, labels, label, values ? IntegerValueLine(ref text, GetHardpointClass(type)) : null);
     }
 
-    internal static void AppendEquipmentStatistics(RenderDisplayList list, uint archetypeId, bool labels, bool values)
+    internal static void AppendEquipmentStatistics(RenderDisplayList list, ArchetypeId archetypeId, bool labels, bool values)
     {
         string text = "";
         Archetype.Equipment? archetype = Archetype.GetEquipment(archetypeId);
@@ -2925,10 +2920,10 @@ public class NeuroNetInventory : WindowControl
                         energyDamage = explosion.EnergyDamage;
                     }
                 }
-                AppendStatisticLine(list, labels, 0x6CF, values ? IntegerValueLine(ref text, FloatToInt(hullDamage)) : null);
-                AppendStatisticLine(list, labels, 0x6D0, values ?
+                AppendStatisticLine(list, labels, IdsHullDamage, values ? IntegerValueLine(ref text, FloatToInt(hullDamage)) : null);
+                AppendStatisticLine(list, labels, IdsShieldDamage, values ?
                     IntegerValueLine(ref text, FloatToInt(hullDamage * ShieldConstants.HullDamageFactor + energyDamage)) : null);
-                AppendStatisticLine(list, labels, 0x3B1, values ? UnitValueLine(ref text, FloatToInt(mine.TopSpeed), 0x6E0) : null);
+                AppendStatisticLine(list, labels, IdsTopSpeed, values ? UnitValueLine(ref text, FloatToInt(mine.TopSpeed), IdsMetersPerSecond) : null);
                 return;
             }
 
@@ -2954,29 +2949,29 @@ public class NeuroNetInventory : WindowControl
                     }
                 }
                 float totalHullDamage = hullDamage + munition.HullDamage;
-                AppendStatisticLine(list, labels, 0x6CF, values ? IntegerValueLine(ref text, FloatToInt(totalHullDamage)) : null);
-                AppendStatisticLine(list, labels, 0x6D0, values ? IntegerValueLine(ref text,
+                AppendStatisticLine(list, labels, IdsHullDamage, values ? IntegerValueLine(ref text, FloatToInt(totalHullDamage)) : null);
+                AppendStatisticLine(list, labels, IdsShieldDamage, values ? IntegerValueLine(ref text,
                     FloatToInt((energyDamage + munition.EnergyDamage) + totalHullDamage * ShieldConstants.HullDamageFactor)) : null);
 
                 float range = munition.LifeTime * gun.MuzzleVelocity;
                 float speed = gun.MuzzleVelocity;
                 if (!munition.MotorId.IsEmpty())
                 {
-                    Archetype.MotorData? motor = Archetype.GetMotor(munition.MotorId.GetId());
+                    Archetype.MotorData? motor = Archetype.GetMotor(new ArchetypeId(munition.MotorId.GetId()));
                     if (motor != null && motor.Lifetime > 0.0f)
                     {
                         range = munition.SeekerRange;
                         speed += (motor.Lifetime - motor.Delay) * motor.Acceleration;
                     }
                 }
-                AppendStatisticLine(list, labels, 0x6D1, values ? UnitValueLine(ref text, FloatToInt(range), 0x6DF) : null);
-                AppendStatisticLine(list, labels, 0x6D2, values ? UnitValueLine(ref text, FloatToInt(speed), 0x6E0) : null);
+                AppendStatisticLine(list, labels, IdsRange, values ? UnitValueLine(ref text, FloatToInt(range), IdsMeters) : null);
+                AppendStatisticLine(list, labels, IdsProjectileSpeed, values ? UnitValueLine(ref text, FloatToInt(speed), IdsMetersPerSecond) : null);
                 float refireRate = gun.RefireDelay > 0.0f ? 1.0f / gun.RefireDelay : 0.0f;
-                AppendStatisticLine(list, labels, 0x6D3, values ? DecimalValueLine(ref text, refireRate) : null);
+                AppendStatisticLine(list, labels, IdsRefireRate, values ? DecimalValueLine(ref text, refireRate) : null);
                 if (munition.Seeker != Archetype.Munition.SeekerType.None)
-                    AppendStatisticLine(list, labels, 0x3D1, values ? DecimalValueLine(ref text, munition.MaxAngularVelocity) : null);
+                    AppendStatisticLine(list, labels, IdsTurnRate, values ? DecimalValueLine(ref text, munition.MaxAngularVelocity) : null);
                 else
-                    AppendStatisticLine(list, labels, 0x6D4, values ? IntegerValueLine(ref text, FloatToInt(gun.PowerUsage)) : null);
+                    AppendStatisticLine(list, labels, IdsEnergyUsage, values ? IntegerValueLine(ref text, FloatToInt(gun.PowerUsage)) : null);
                 break;
             }
 
@@ -2989,26 +2984,26 @@ public class NeuroNetInventory : WindowControl
                 if (explosion == null)
                     return;
                 float hullDamage = explosion.HullDamage;
-                AppendStatisticLine(list, labels, 0x6CF, values ? IntegerValueLine(ref text, FloatToInt(hullDamage)) : null);
-                AppendStatisticLine(list, labels, 0x6D0, values ? IntegerValueLine(ref text,
+                AppendStatisticLine(list, labels, IdsHullDamage, values ? IntegerValueLine(ref text, FloatToInt(hullDamage)) : null);
+                AppendStatisticLine(list, labels, IdsShieldDamage, values ? IntegerValueLine(ref text,
                     FloatToInt(hullDamage * ShieldConstants.HullDamageFactor + explosion.EnergyDamage)) : null);
-                AppendStatisticLine(list, labels, 0x6D5, values ? UnitValueLine(ref text, FloatToInt(explosion.Radius), 0x6DF) : null);
+                AppendStatisticLine(list, labels, IdsExplosionRange, values ? UnitValueLine(ref text, FloatToInt(explosion.Radius), IdsMeters) : null);
                 break;
             }
 
             case Archetype.ClassType.RepairKit:
-                AppendStatisticLine(list, labels, 0x6DD, values ? IntegerValueLine(ref text, FloatToInt(archetype.HitPoints)) : null);
+                AppendStatisticLine(list, labels, IdsRepairCapacity, values ? IntegerValueLine(ref text, FloatToInt(archetype.HitPoints)) : null);
                 break;
 
             case Archetype.ClassType.ShieldBattery:
-                AppendStatisticLine(list, labels, 0x6DE, values ? IntegerValueLine(ref text, FloatToInt(archetype.HitPoints)) : null);
+                AppendStatisticLine(list, labels, IdsEnergyCapacity, values ? IntegerValueLine(ref text, FloatToInt(archetype.HitPoints)) : null);
                 break;
 
             case Archetype.ClassType.Thruster:
             {
                 Archetype.Thruster thruster = (Archetype.Thruster)archetype;
-                AppendStatisticLine(list, labels, 0x3C6, values ? IntegerValueLine(ref text, FloatToInt(thruster.PowerUsage)) : null);
-                AppendStatisticLine(list, labels, 0x6DC, values ?
+                AppendStatisticLine(list, labels, IdsThrusterDrain, values ? IntegerValueLine(ref text, FloatToInt(thruster.PowerUsage)) : null);
+                AppendStatisticLine(list, labels, IdsThrusterTopSpeed, values ?
                     DecimalValueLine(ref text, (thruster.MaxForce + 48000.0f) * (1.0f / 600.0f)) : null);
                 break;
             }
@@ -3017,9 +3012,9 @@ public class NeuroNetInventory : WindowControl
             {
                 Archetype.ShieldGenerator shield = (Archetype.ShieldGenerator)archetype;
                 AppendClassLine(list, archetype.GetHardpointType(), labels, values, ref text);
-                AppendStatisticLine(list, labels, 0x6D8, values ? IntegerValueLine(ref text, FloatToInt(shield.MaxCapacity)) : null);
-                AppendStatisticLine(list, labels, 0x6D9, values ? IntegerValueLine(ref text, FloatToInt(shield.RegenerationRate)) : null);
-                AppendStatisticLine(list, labels, 0x6DA, values ? IntegerValueLine(ref text, FloatToInt(shield.RebuildPowerDraw)) : null);
+                AppendStatisticLine(list, labels, IdsShieldCapacity, values ? IntegerValueLine(ref text, FloatToInt(shield.MaxCapacity)) : null);
+                AppendStatisticLine(list, labels, IdsRegenerationRate, values ? IntegerValueLine(ref text, FloatToInt(shield.RegenerationRate)) : null);
+                AppendStatisticLine(list, labels, IdsRegenerationPowerDrain, values ? IntegerValueLine(ref text, FloatToInt(shield.RebuildPowerDraw)) : null);
                 break;
             }
 
@@ -3037,16 +3032,105 @@ public class NeuroNetInventory : WindowControl
                 }
                 else
                     countermeasure = (Archetype.CounterMeasure)archetype;
-                AppendStatisticLine(list, labels, 0x6D6, values ? UnitValueLine(ref text, FloatToInt(countermeasure.Range), 0x6DF) : null);
+                AppendStatisticLine(list, labels, IdsDecoyRange, values ? UnitValueLine(ref text, FloatToInt(countermeasure.Range), IdsMeters) : null);
                 if (values)
                     text = countermeasure.DiversionPercentage.ToString(CultureInfo.InvariantCulture) + "%\n";
-                AppendStatisticLine(list, labels, 0x6D7, values ? text : null);
+                AppendStatisticLine(list, labels, IdsDecoyEffectiveness, values ? text : null);
                 break;
             }
 
             default:
-                AppendStatisticLine(list, false, 0, null);
+                AppendStatisticLine(list, false, StringId.None, null);
                 break;
         }
     }
+
+    internal const int TransferButtonSlot = 0;
+    internal const int TransferViewSlot = 1;
+    internal const int TransferMeshSlot = 2;
+    internal const int TransferNameSlot = 3;
+    internal const int TransferHealthSlot = 4;
+    internal const int TransferPriceSlot = 5;
+    internal const int TransferDealSlot = 6;
+    internal const int TransferSlotCount = 7;
+    internal const int JettisonTitleSlot = 0;
+    internal const int JettisonSliderSlot = 1;
+    internal const int JettisonQuantityTextSlot = 2;
+    internal const int JettisonQuantityEditSlot = 3;
+    internal const int JettisonCancelButtonSlot = 4;
+    internal const int JettisonCancelTextSlot = 5;
+    internal const int JettisonAcceptButtonSlot = 6;
+    internal const int JettisonAcceptTextSlot = 7;
+    internal const int JettisonSlotCount = 8;
+    internal const int WeaponsTab = 0;
+    internal const int CargoBayTab = 1;
+    internal const int EquipmentTab = 2;
+    internal const int CommodityTab = 3;
+    internal const int AmmoTab = 4;
+    internal const int TabCount = 5;
+
+    internal const StringId IdsCargoSpace = (StringId)0x43B;
+    internal const StringId IdsQuantityTip = (StringId)0xBCF;
+    internal const StringId IdsUnitSellPrice = (StringId)0xBD4;
+    internal const StringId IdsQuantityLabel = (StringId)0x47A;
+    internal const StringId IdsInventoryTitle = (StringId)0x213F;
+    internal const StringId IdsWeaponsTip = (StringId)0x2135;
+    internal const StringId IdsAmmunitionTip = (StringId)0x214A;
+    internal const StringId IdsExternalEquipmentTip = (StringId)0x2142;
+    internal const StringId IdsInternalEquipmentTip = (StringId)0x2141;
+    internal const StringId IdsCommoditiesTip = (StringId)0x2138;
+    internal const StringId IdsTradeRoutesTip = (StringId)0x3D4;
+    internal const StringId IdsTradeRoutes = (StringId)0x3DC;
+    internal const StringId IdsShipInfocardTip = (StringId)0xBC4;
+    internal const StringId IdsJettisonTip = (StringId)0xBC6;
+    internal const StringId IdsJettisonQuestion = (StringId)0x638;
+    internal const StringId IdsCancelJettisonTip = (StringId)0x639;
+    internal const StringId IdsAcceptJettisonTip = (StringId)0x63A;
+    internal const StringId IdsJettison = (StringId)0x2146;
+    internal const StringId IdsMountedTip = (StringId)0x425;
+    internal const StringId IdsUnmountedTip = (StringId)0x426;
+    internal const StringId IdsShipInfocard = (StringId)0x387;
+    internal const StringId IdsItemInfocard = (StringId)0x388;
+    internal const StringId IdsBlankName = (StringId)0x38A;
+    internal const StringId IdsMissionCargo = (StringId)0x576;
+    internal const StringId IdsCargoSpaceFormat = (StringId)0x49B;
+    internal const StringId IdsMounted = (StringId)0x52A;
+    internal const StringId IdsInCargo = (StringId)0x52B;
+    internal const StringId IdsMovedCargo = (StringId)0x487;
+    internal const StringId IdsStatistics = (StringId)0x6E1;
+    internal const StringId IdsClassPrefix = (StringId)0x3DF;
+    internal const StringId IdsClassSuffix = (StringId)0x3E0;
+    internal const StringId IdsGoodBuyPriceTip = (StringId)0x417;
+    internal const StringId IdsBadBuyPriceTip = (StringId)0x418;
+    internal const StringId IdsAverageBuyPriceTip = (StringId)0x419;
+    internal const StringId IdsGoodSellPriceTip = (StringId)0x41A;
+    internal const StringId IdsBadSellPriceTip = (StringId)0x41B;
+    internal const StringId IdsAverageSellPriceTip = (StringId)0x41C;
+    internal const StringId IdsGunClass = (StringId)0x395;
+    internal const StringId IdsTurretClass = (StringId)0x396;
+    internal const StringId IdsFighterShieldClass = (StringId)0x397;
+    internal const StringId IdsEliteShieldClass = (StringId)0x398;
+    internal const StringId IdsFreighterShieldClass = (StringId)0x399;
+    internal const StringId IdsHullDamage = (StringId)0x6CF;
+    internal const StringId IdsShieldDamage = (StringId)0x6D0;
+    internal const StringId IdsRange = (StringId)0x6D1;
+    internal const StringId IdsProjectileSpeed = (StringId)0x6D2;
+    internal const StringId IdsRefireRate = (StringId)0x6D3;
+    internal const StringId IdsEnergyUsage = (StringId)0x6D4;
+    internal const StringId IdsExplosionRange = (StringId)0x6D5;
+    internal const StringId IdsDecoyRange = (StringId)0x6D6;
+    internal const StringId IdsDecoyEffectiveness = (StringId)0x6D7;
+    internal const StringId IdsShieldCapacity = (StringId)0x6D8;
+    internal const StringId IdsRegenerationRate = (StringId)0x6D9;
+    internal const StringId IdsRegenerationPowerDrain = (StringId)0x6DA;
+    internal const StringId IdsThrusterTopSpeed = (StringId)0x6DC;
+    internal const StringId IdsRepairCapacity = (StringId)0x6DD;
+    internal const StringId IdsEnergyCapacity = (StringId)0x6DE;
+    internal const StringId IdsThrusterDrain = (StringId)0x3C6;
+    internal const StringId IdsTurnRate = (StringId)0x3D1;
+    internal const StringId IdsTopSpeed = (StringId)0x3B1;
+    internal const StringId IdsMeters = (StringId)0x6DF;
+    internal const StringId IdsMetersPerSecond = (StringId)0x6E0;
+
+    internal const StringId IdsCurrencySymbol = (StringId)0x2140;
 }

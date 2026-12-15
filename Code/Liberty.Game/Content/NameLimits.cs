@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Content;
 
 public static class NameLimits
@@ -16,8 +18,9 @@ public static class NameLimits
 
     public const int Line = 255;
 
-    public static string Cut(string? text, int maxLength)
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? Cut(string? text, int maxLength)
     {
-        return text is null || text.Length <= maxLength ? text! : text.Substring(0, maxLength);
+        return text is null || text.Length <= maxLength ? text : text.Substring(0, maxLength);
     }
 }

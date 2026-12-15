@@ -4,12 +4,11 @@ public class MunitionImpact
 {
     public MunitionImpact()
     {
-        AttackerId = 0;
-        Munition = null;
+        AttackerId = ObjectId.None;
         SubObject = SubObjectIds.None;
     }
 
-    public uint AttackerId;
-    public Archetype.Munition? Munition;
+    public ObjectId AttackerId;
+    public required Archetype.Munition Munition;
     public ushort SubObject;
 }

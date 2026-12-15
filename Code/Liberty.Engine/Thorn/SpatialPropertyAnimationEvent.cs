@@ -34,7 +34,7 @@ internal sealed class SpatialPropertyAnimationEvent() : TypedEvent<ThornSpatialP
 
     public override bool Update(uint now, List<ScriptEntity> entities)
     {
-        if (EventData.PropertyMask != 0)
+        if (!EventData.AnimatedProperties.IsEmpty)
         {
             float percent = GetPercent(now);
             float step = GetStep(percent, ref _lastPercent);
@@ -57,17 +57,17 @@ internal sealed class SpatialPropertyAnimationEvent() : TypedEvent<ThornSpatialP
                     }
                 }
 
-                if ((EventData.PropertyMask & (1u << (int)SpatialPropertyIndex.Position)) != 0)
+                if (EventData.AnimatedProperties.Contains(SpatialPropertyIndex.Position))
                 {
                     entity.SetPosition(Interpolate(_startProperties.Transform.Translation, EventData.TargetProperties.Transform.Translation, step));
                 }
 
-                if ((EventData.PropertyMask & (1u << (int)SpatialPropertyIndex.Orientation)) != 0)
+                if (EventData.AnimatedProperties.Contains(SpatialPropertyIndex.Orientation))
                 {
                     entity.SetOrientation(new Matrix3(Quaternion.Slerp(_startProperties.Orientation, EventData.TargetProperties.Orientation, step)));
                 }
 
-                if ((EventData.PropertyMask & (1u << (int)SpatialPropertyIndex.AxisRotation)) != 0)
+                if (EventData.AnimatedProperties.Contains(SpatialPropertyIndex.AxisRotation))
                 {
                     float stepAngle = percent * EventData.AxisRotationAngle - _axisAngle;
                     _axisAngle += stepAngle;
@@ -102,9 +102,10 @@ internal sealed class SpatialPropertyAnimationEvent() : TypedEvent<ThornSpatialP
 
     protected override void SetProperties(ThornSpatialPropertyAnimationEvent spatial)
     {
-        EventData.PropertyMask = spatial.PropertyMask;
+        EventData.AnimatedProperties = spatial.AnimatedProperties;
+        EventData.QuaternionOrientation = spatial.QuaternionOrientation;
         EventData.TargetProperties.Transform = spatial.TargetProperties.Transform;
-        EventData.TargetProperties.Orientation = (EventData.Flags & ThornEventFlags.QuaternionOrientation) != 0 ? spatial.TargetProperties.Orientation :
+        EventData.TargetProperties.Orientation = EventData.QuaternionOrientation ? spatial.TargetProperties.Orientation :
             new Quaternion(spatial.TargetProperties.Transform.Orientation);
         EventData.TargetPart = spatial.TargetPart;
         EventData.TargetType = spatial.TargetType;
@@ -115,9 +116,10 @@ internal sealed class SpatialPropertyAnimationEvent() : TypedEvent<ThornSpatialP
 
     protected override void ClearProperties()
     {
-        EventData.PropertyMask = 0;
+        EventData.AnimatedProperties = default;
+        EventData.QuaternionOrientation = false;
         EventData.TargetPart = null;
-        EventData.TargetType = ThornTarget.Root;
+        EventData.TargetType = ThornTargetType.Root;
         EventData.AxisRotationAngle = 0.0f;
         EventData.AxisRotationAxis = Axis.Y;
         _axisAngle = 0.0f;

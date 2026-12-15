@@ -10,12 +10,12 @@ public class IdsObjective : MissionObjective
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 3;
+        return MissionObjectiveType.Ids;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }
@@ -34,12 +34,12 @@ public class IdsObjective : MissionObjective
 
     public override void Read(IniFileReader ini)
     {
-        TextId = (uint)ini.GetValueInt(1);
+        TextId = (StringId)ini.GetValueInt(1);
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
-        file!.Write(Invariant($"{(int)TextId}"));
+        file.Write(Invariant($"{(int)TextId}"));
     }
 
     public override bool UpdateText()

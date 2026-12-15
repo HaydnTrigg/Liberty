@@ -9,8 +9,8 @@ public class DamageList
     {
         Destroyed = false;
         Cause = DamageCause.Unknown;
-        InflictorId = 0;
-        InflictorOwnerPlayer = 0;
+        InflictorId = ObjectId.None;
+        InflictorOwnerPlayer = ClientId.None;
     }
 
     public DamageCause GetCause()
@@ -18,12 +18,12 @@ public class DamageList
         return Cause;
     }
 
-    public uint GetInflictorId()
+    public ObjectId GetInflictorId()
     {
         return InflictorId;
     }
 
-    public uint GetInflictorOwnerPlayer()
+    public ClientId GetInflictorOwnerPlayer()
     {
         return InflictorOwnerPlayer;
     }
@@ -35,7 +35,7 @@ public class DamageList
 
     public bool IsInflictorAPlayer()
     {
-        return InflictorOwnerPlayer != 0;
+        return InflictorOwnerPlayer != ClientId.None;
     }
 
     public void SetCause(DamageCause newCause)
@@ -48,12 +48,12 @@ public class DamageList
         Destroyed = newDestroyed;
     }
 
-    public void SetInflictorId(uint id)
+    public void SetInflictorId(ObjectId id)
     {
         InflictorId = id;
     }
 
-    public void SetInflictorOwnerPlayer(uint player)
+    public void SetInflictorOwnerPlayer(ClientId player)
     {
         InflictorOwnerPlayer = player;
     }
@@ -61,8 +61,8 @@ public class DamageList
     public List<DamageEntry> DamageEntries = [];
     public bool Destroyed;
     public DamageCause Cause;
-    public uint InflictorId;
-    public uint InflictorOwnerPlayer;
+    public ObjectId InflictorId;
+    public ClientId InflictorOwnerPlayer;
 
     public DamageList Clone()
     {

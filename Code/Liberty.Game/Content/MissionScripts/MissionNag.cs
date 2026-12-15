@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Comms;
@@ -12,12 +13,12 @@ public abstract class MissionNag
 {
     public MissionNag()
     {
-        Speaker = 0;
-        Client = 0;
-        System = 0;
+        Speaker = ObjectId.None;
+        Client = ClientId.None;
+        System = SystemId.None;
         Voice = 0;
         LastLine = 0;
-        IndividualName = 0;
+        IndividualName = StringId.None;
         Done = false;
     }
 
@@ -27,25 +28,15 @@ public abstract class MissionNag
 
     public void Delete() => Destruct();
 
-    public abstract void HandleEvent(int @event, object? data);
+    public abstract void HandleEvent(ControllerMessage message);
 
-    public bool Wants(int @event)
-    {
-        foreach (uint wanted in Events)
-        {
-            if (wanted == (uint)@event)
-            {
-                return true;
-            }
-        }
-        return false;
-    }
+    public bool Wants(ControllerMessage message) => Events.Contains(message.GetType());
 
-    public uint Speaker;
+    public ObjectId Speaker;
 
-    public uint Client;
+    public ClientId Client;
 
-    public uint System;
+    public SystemId System;
 
     public Costume? Costume;
 
@@ -53,13 +44,13 @@ public abstract class MissionNag
 
     public uint LastLine;
 
-    public int IndividualName;
+    public StringId IndividualName;
 
     public bool Done;
 
-    public List<uint> Events = new();
+    public List<Type> Events = new();
 
-    public virtual void Say(string? lineName)
+    public virtual void Say(string lineName)
     {
         ContentPlayer? player = ContentPlayer.Find(Client);
         if (player == null)
@@ -67,13 +58,13 @@ public abstract class MissionNag
             return;
         }
 
-        uint ship = player.GetShipId();
-        if (!NicknameId.IsNull(ship) && ShipAi.GetBehaviorId(ship) == BehaviorTypes.Dock)
+        ObjectId ship = player.GetShipId();
+        if (ship.IsValid && ShipAi.GetBehaviorId(ship) == BehaviorType.Dock)
         {
             return;
         }
 
-        if (NicknameId.IsNull(Speaker))
+        if (!Speaker.IsValid)
         {
             string nickname = lineName + "_01-";
             LastLine = GameApi.GetNicknameId(nickname);
@@ -89,20 +80,20 @@ public abstract class MissionNag
 
         ContentPlayer? receiver = ContentPlayer.Find(Client);
         SystemInfo? info = SystemInfo.Get(System);
-        if (info == null || receiver == null || NicknameId.IsNull(receiver.GetShipId()))
+        if (info == null || receiver == null || !receiver.GetShipId().IsValid)
         {
             return;
         }
 
-        uint objectSystem = 0;
+        SystemId objectSystem = SystemId.None;
         SpaceObjects.GetSystem(Speaker, ref objectSystem);
-        if (!NicknameId.IsNull(objectSystem) && objectSystem == receiver.GetSystemId())
+        if (objectSystem.IsValid && objectSystem == receiver.GetSystemId())
         {
-            info.SendComm(Speaker, receiver.GetShipId(), LastLine, 0, 0, null, 0.5f);
+            info.SendComm(Speaker, receiver.GetShipId(), LastLine, 0, StringId.None, null, 0.5f);
         }
         else
         {
-            info.SendComm(0, receiver.GetShipId(), LastLine, Voice, (uint)IndividualName, Costume, 0.5f);
+            info.SendComm(ObjectId.None, receiver.GetShipId(), LastLine, Voice, IndividualName, Costume, 0.5f);
         }
     }
 }

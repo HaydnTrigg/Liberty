@@ -46,8 +46,8 @@ internal sealed class TransitionNode : MotionNode
             return;
         }
 
-        Span<float> sourceValue = new float[7];
-        Span<float> destinationValue = new float[7];
+        Span<float> sourceValue = new float[Pose.FloatCount];
+        Span<float> destinationValue = new float[Pose.FloatCount];
 
         sourceNode.Evaluate(sourceValue, stack);
         destinationNode.Evaluate(destinationValue, stack);
@@ -67,15 +67,15 @@ internal sealed class TransitionNode : MotionNode
             {
                 Vector position = Vector.From(destination);
                 float height = 0.0f;
-                if ((channel.Flags & AnimationFlags.TranslationBlendX) != 0)
+                if (channel.Options.TranslationBlendX)
                 {
                     height = position.X;
                 }
-                else if ((channel.Flags & AnimationFlags.TranslationBlendY) != 0)
+                else if (channel.Options.TranslationBlendY)
                 {
                     height = position.Y;
                 }
-                else if ((channel.Flags & AnimationFlags.TranslationBlendZ) != 0)
+                else if (channel.Options.TranslationBlendZ)
                 {
                     height = position.Z;
                 }
@@ -84,15 +84,15 @@ internal sealed class TransitionNode : MotionNode
 
                 position = StartPosition + offset;
 
-                if ((channel.Flags & AnimationFlags.TranslationBlendX) != 0)
+                if (channel.Options.TranslationBlendX)
                 {
                     position.X = height;
                 }
-                else if ((channel.Flags & AnimationFlags.TranslationBlendY) != 0)
+                else if (channel.Options.TranslationBlendY)
                 {
                     position.Y = height;
                 }
-                else if ((channel.Flags & AnimationFlags.TranslationBlendZ) != 0)
+                else if (channel.Options.TranslationBlendZ)
                 {
                     position.Z = height;
                 }
@@ -106,21 +106,21 @@ internal sealed class TransitionNode : MotionNode
                 case 1:
                     destination[0] = ChannelObject.Interpolate(sourcePose.Data[0], destinationPose.Data[0], fraction);
                     break;
-                case 3:
+                case Vector.FloatCount:
                     Vector.Lerp(Vector.From(sourcePose.Data), Vector.From(destinationPose.Data), fraction).CopyTo(destination);
                     break;
-                case 4:
+                case Quaternion.FloatCount:
                     Quaternion.Slerp(Quaternion.From(sourcePose.Data), Quaternion.From(destinationPose.Data), fraction).CopyTo(destination);
                     break;
-                case 7:
+                case Pose.FloatCount:
                     Vector.Lerp(Vector.From(sourcePose.Data), Vector.From(destinationPose.Data), fraction).CopyTo(destination);
-                    Quaternion.Slerp(Quaternion.From(sourcePose.Data.AsSpan(3)), Quaternion.From(destinationPose.Data.AsSpan(3)), fraction).CopyTo(destination[3..]);
+                    Quaternion.Slerp(Quaternion.From(sourcePose.Data.AsSpan(Pose.OrientationOffset)), Quaternion.From(destinationPose.Data.AsSpan(Pose.OrientationOffset)), fraction).CopyTo(destination[Pose.OrientationOffset..]);
                     break;
             }
         }
     }
 
-    public override Vector GetTranslation(float interval) => Previous!.GetTranslation(interval);
+    public override Vector GetTranslation(float interval) => RequiredPrevious.GetTranslation(interval);
 
     private static float Ramp(int progress)
     {

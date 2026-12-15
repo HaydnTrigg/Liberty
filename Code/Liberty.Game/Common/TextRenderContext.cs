@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -7,6 +8,7 @@ public abstract class TextRenderContext
     public class FontDescription
     {
         public string? Name;
+
 
         public int Height;
         public bool Bold;
@@ -55,7 +57,7 @@ public abstract class TextRenderContext
 
     public abstract void ExecuteText(string? text, bool render, int length);
 
-    public abstract void ExecuteImage(TextRenderContext.Image? image, bool render);
+    public abstract void ExecuteImage(TextRenderContext.Image image, bool render);
 
     public abstract void SetClipRectangle(in global::Liberty.Platform.Interop.Rect rectangle);
 

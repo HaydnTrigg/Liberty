@@ -5,6 +5,8 @@ namespace Liberty.Game.Server;
 
 public class PlayerGroup
 {
+    public const int MaximumMembers = 8;
+
     public uint GetId()
     {
         return Id;
@@ -12,12 +14,12 @@ public class PlayerGroup
 
     public bool IsFull()
     {
-        return Members.Count >= 8;
+        return Members.Count >= MaximumMembers;
     }
 
     protected uint Id;
-    protected global::System.Collections.Generic.SortedSet<uint> Members = new();
-    protected global::System.Collections.Generic.SortedSet<uint> Invites = new();
+    protected global::System.Collections.Generic.SortedSet<ClientId> Members = new();
+    protected global::System.Collections.Generic.SortedSet<ClientId> Invites = new();
 
     public PlayerGroup()
     {
@@ -35,21 +37,21 @@ public class PlayerGroup
 
     public void Delete() => Destruct();
 
-    public void AddMember(uint client)
+    public void AddMember(ClientId client)
     {
         PlayerData player = ServerModule.Current.Players[client];
 
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             ServerChat.SendGroupMessage(member, GroupMessageType.MemberAdded, client);
         }
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             ServerChat.SendGroupMessage(client, GroupMessageType.MemberAdded, member);
         }
 
         uint mission = 0;
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             if (ServerModule.Current.Players[member].MissionId != 0)
             {
@@ -57,10 +59,10 @@ public class PlayerGroup
                 break;
             }
         }
-        uint setBy = 0;
-        foreach (uint member in Members)
+        ClientId setBy = ClientId.None;
+        foreach (ClientId member in Members)
         {
-            if (ServerModule.Current.Players[member].MissionSetBy != 0)
+            if (ServerModule.Current.Players[member].MissionSetBy != ClientId.None)
             {
                 setBy = ServerModule.Current.Players[member].MissionSetBy;
                 break;
@@ -71,53 +73,51 @@ public class PlayerGroup
         {
             mission = player.MissionId;
             setBy = player.MissionSetBy;
-            foreach (uint member in Members)
+            foreach (ClientId member in Members)
             {
                 ServerModule.Current.Players[member].MissionId = mission;
                 ServerModule.Current.Players[member].MissionSetBy = setBy;
-                ServerModule.Current._client.SendGroupMission(member, mission, setBy);
+                ServerModule.Current.Client.SendGroupMission(member, mission, setBy);
             }
         }
         else
         {
             player.MissionId = mission;
             player.MissionSetBy = setBy;
-            ServerModule.Current._client.SendGroupMission(client, mission, setBy);
+            ServerModule.Current.Client.SendGroupMission(client, mission, setBy);
         }
 
         Members.Add(client);
         ServerModule.Current.Players.SendGroupId(client, Id);
         player.Group = this;
 
-        uint who = client;
-        Controllers.SendToAll((int)ControllerMessage.GroupMemberAdded, who);
+        Controllers.SendToAll(new GroupMemberAddedMessage { Client = client });
 
         SetShipGroup(player, Id);
     }
 
-    public void RemoveMember(uint client)
+    public void RemoveMember(ClientId client)
     {
         if (!Members.Contains(client))
         {
             return;
         }
 
-        uint who = client;
-        Controllers.SendToAll((int)ControllerMessage.GroupMemberRemoved, who);
+        Controllers.SendToAll(new GroupMemberRemovedMessage { Client = client });
         Members.Remove(client);
 
         PlayerData player = ServerModule.Current.Players[client];
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             ServerChat.SendGroupMessage(member, GroupMessageType.MemberLeft, client);
         }
         ServerChat.SendGroupMessage(client, GroupMessageType.YouLeft, client);
 
         player.MissionId = 0;
-        player.MissionSetBy = 0;
-        ServerModule.Current._client.SendGroupMission(client, 0, 0);
+        player.MissionSetBy = ClientId.None;
+        ServerModule.Current.Client.SendGroupMission(client, 0, ClientId.None);
         ServerMissionObjectives objectives = new ServerMissionObjectives();
-        ServerModule.Current._client.SendSetMissionObjectives(client, objectives);
+        ServerModule.Current.Client.SendSetMissionObjectives(client, objectives);
 
         ServerModule.Current.Players.SendGroupId(client, 0);
         player.Group = null;
@@ -130,27 +130,27 @@ public class PlayerGroup
         return (uint)Members.Count;
     }
 
-    public bool IsMember(uint client)
+    public bool IsMember(ClientId client)
     {
         return Members.Contains(client);
     }
 
-    public void AddInvite(uint client)
+    public void AddInvite(ClientId client)
     {
         Invites.Add(client);
     }
 
-    public void RemoveInvite(uint client)
+    public void RemoveInvite(ClientId client)
     {
         Invites.Remove(client);
     }
 
-    public bool IsInvited(uint client)
+    public bool IsInvited(ClientId client)
     {
         return Invites.Contains(client);
     }
 
-    public void HandleClientLogout(uint client)
+    public void HandleClientLogout(ClientId client)
     {
         RemoveInvite(client);
         RemoveMember(client);
@@ -163,40 +163,40 @@ public class PlayerGroup
 
     public void DeliverChat(uint size, byte[]? rdl)
     {
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
-            ServerModule.Current._chatClient.DispatchChat(member, ChatId.Group, size, rdl);
+            ServerModule.Current.ChatClient.DispatchChat(member, ChatId.Group, size, rdl);
         }
     }
 
     public void SetMissionMessage(SetMissionMessage message)
     {
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
-            ServerModule.Current._client.SendSetMissionMessage(member, message);
+            ServerModule.Current.Client.SendSetMissionMessage(member, message);
         }
     }
 
-    public void StoreMemberList(global::System.Collections.Generic.List<uint> members)
+    public void StoreMemberList(global::System.Collections.Generic.List<ClientId> members)
     {
         members.AddRange(Members);
     }
 
     public void RewardMembers(int money)
     {
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             ServerModule.Current.Players[member].AdjustCash(money, true);
         }
     }
 
-    public uint GetMember(int index)
+    public ClientId GetMember(int index)
     {
         if (index < 0 || (uint)index >= (uint)Members.Count)
         {
-            return 0;
+            return ClientId.None;
         }
-        foreach (uint member in Members)
+        foreach (ClientId member in Members)
         {
             if (index == 0)
             {
@@ -204,7 +204,7 @@ public class PlayerGroup
             }
             index--;
         }
-        return 0;
+        return ClientId.None;
     }
 
     internal static void SetShipGroup(PlayerData player, uint group)
@@ -217,7 +217,7 @@ public class PlayerGroup
         }
 
         SpaceObject found = @object;
-        Ship? ship = ObjectCast.To<Ship>(found.GetCommonObject());
+        Ship? ship = found.GetCommonObject() as Ship;
         if (ship == null)
         {
             return;

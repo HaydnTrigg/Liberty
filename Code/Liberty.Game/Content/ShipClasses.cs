@@ -88,7 +88,7 @@ public static class ShipClasses
             }
 
             VectorSet<uint> classes = new();
-            uint archetype = 0;
+            ArchetypeId archetype = ArchetypeId.None;
             while (ini.ReadValue())
             {
                 if (ini.IsValue("nickname"))
@@ -97,7 +97,7 @@ public static class ShipClasses
                 }
                 else if (ini.IsValue("mission_property"))
                 {
-                    string? property = ini.GetValueString();
+                    string property = ini.GetValueString();
                     if (string.Equals(property, "can_use_berths", StringComparison.OrdinalIgnoreCase))
                     {
                         classes.AddUnique(ShipClasses.CanUseBerths);
@@ -118,7 +118,7 @@ public static class ShipClasses
         ContentModule.Current._shipPropertiesRead = true;
     }
 
-    public static bool Get(uint shipArchetype, VectorSet<uint> classes)
+    public static bool Get(ArchetypeId shipArchetype, VectorSet<uint> classes)
     {
         if (!ContentModule.Current._shipProperties.TryGetValue(shipArchetype, out List<uint>? properties))
         {
@@ -133,7 +133,7 @@ public static class ShipClasses
         return ContentModule.Current._shipClasses;
     }
 
-    public static SortedDictionary<uint, List<uint>> CensusProperties()
+    public static SortedDictionary<ArchetypeId, List<uint>> CensusProperties()
     {
         return ContentModule.Current._shipProperties;
     }

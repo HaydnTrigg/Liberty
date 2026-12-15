@@ -11,7 +11,7 @@ internal class IndexedPointHash : ValueHash
 
 	public FloatPoint? FindPoint(in FloatPoint point)
 	{
-		object found = FindElement(point, (uint)PointToIndex(in point));
+		object? found = FindElement(point, (uint)PointToIndex(in point));
 		return found != null ? (FloatPoint)found : null;
 	}
 

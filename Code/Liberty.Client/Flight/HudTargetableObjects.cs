@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Client.Common;
@@ -11,7 +13,9 @@ namespace Liberty.Client.Flight;
 public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 {
     public ScannerEquip? Scanner;
-    public ScanList? ScannerList;
+    [AllowNull]
+    public ScanList ScannerList { get => field ?? throw new InvalidOperationException("No scanner has listed objects."); set; }
+    private static ClientGameObject RequiredPlayerShip => Space.GetPlayer() ?? throw new InvalidOperationException("The player has no ship.");
     public List<TargetablePlace> Places = [];
     public TargetablePlace WaypointPlace = new();
     public TargetablePlace ObjectivePlace = new();
@@ -19,11 +23,11 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     public float HoverSize;
     public PickResult Pick = new();
     public SimpleObject? PickedObject;
-    public TextControl? RangeText;
-    public WindowControl? MissileAlarm;
-    public WindowControl? TrailingIndicator;
-    public WindowControl? RadiationAlarm;
-    public StaticControl? LagIndicator;
+    public TextControl RangeText;
+    public WindowControl MissileAlarm;
+    public WindowControl TrailingIndicator;
+    public WindowControl RadiationAlarm;
+    public StaticControl LagIndicator;
     public float AlarmTime;
     public float AlarmPeriod;
     public bool AlarmOff;
@@ -35,7 +39,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     public float LagTime;
     public bool LagOff;
     public ushort ClickTargetSubObject;
-    public uint ClickTargetId;
+    public ObjectId ClickTargetId;
     public bool AlarmSaid;
     public Object3D TargetArrowModel = new();
     public Object3D TargetArrowHatModel = new();
@@ -79,7 +83,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     public ButtonIcon? PlayerArrowBackground;
     public TextBlock WaypointLabel = new();
     public TextBlock ObjectiveLabel = new();
-    public uint NameObjectId;
+    public ObjectId NameObjectId;
     public int NameUnits;
     public int NameVisited;
     public float NameTime;
@@ -89,22 +93,21 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     public TextBlock RankLabel = new();
     public IFont? SmallFont;
     public IFont? PlayerNameFont;
-    public SortedDictionary<uint, TextBlock> PlayerLabels = [];
+    public SortedDictionary<ObjectId, TextBlock> PlayerLabels = [];
     public List<LeadMark> LeadMarks = [];
     public Vector Aim;
     public bool AimAtMark;
-    public int AimAttitude;
-    public uint LastTargetId;
+    public Standing AimStanding;
+    public ObjectId LastTargetId;
     public float ZoomTime;
     public bool ClickTaken;
 
     public HudItemState ItemState { get; } = new();
 
-    internal const uint IdsObjectiveLabel = 0x443;
-    internal const uint IdsRangeText = 0x453;
-    internal const uint IdsMissileAlert = 0x4D0;
-    internal const uint IdsTrailAlert = 0x616;
-    internal const uint IdsRadiationAlert = 0x617;
+    internal const StringId IdsRangeText = (StringId)0x453;
+    internal const StringId IdsMissileAlert = (StringId)0x4D0;
+    internal const StringId IdsTrailAlert = (StringId)0x616;
+    internal const StringId IdsRadiationAlert = (StringId)0x617;
 
     internal const float MarkMinSize = 10.0f;
     internal const float MarkMaxSize = 100.0f;
@@ -128,7 +131,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     internal const float LeadReachExact = 0.001f;
     internal const float HostilePickSlack = 0.003f;
     internal static readonly Rgba s_arrowBackColor = new(0x0C, 0x3E, 0x7A, 0xFF);
-    internal static uint s_hoverObjectId = 0;
+    internal static ObjectId s_hoverObjectId = ObjectId.None;
     internal static TargetablePlace? s_hoverPlace;
 
     internal static bool ClampToScreen(ref Vector screen)
@@ -159,11 +162,11 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         return !clamped;
     }
 
-    internal static float SurfaceDistance(SimpleObject? @object, ClientGameObject? player)
+    internal static float SurfaceDistance(SimpleObject @object, ClientGameObject player)
     {
         Vector center = default;
-        float radius = @object!.GetPhysicalRadius(ref center);
-        return global::System.MathF.Abs((center - player!.GetPosition()).Magnitude() - radius);
+        float radius = @object.GetPhysicalRadius(ref center);
+        return global::System.MathF.Abs((center - player.GetPosition()).Magnitude() - radius);
     }
 
     internal static SimpleObject? ParentOf(SimpleObject? @object)
@@ -171,7 +174,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         Solar? solar = Solar.Cast(@object);
         if (solar != null && !solar.GetParentNickname().IsEmpty())
         {
-            ClientGameObject? parent = ObjectDatabase.FindById(solar.GetParentNickname().GetId(), (int)ObjectKind.Solar);
+            ClientGameObject? parent = ObjectDatabase.FindById(new ObjectId(solar.GetParentNickname().GetId()), ObjectKind.Solar);
             if (parent != null)
             {
                 return Solar.Cast(parent.Link.CommonObject);
@@ -187,37 +190,37 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         block.SetText(text);
     }
 
-    internal static void DrawLabel(TextControl? control, TextBlock? block, in Vector position)
+    internal static void DrawLabel(TextControl control, TextBlock? block, in Vector position)
     {
-        TextBlock? old = control!.GetBlock();
+        TextBlock? old = control.GetBlock();
         control.SetBlock(block);
         control.MoveTo(position);
         control.Draw();
         control.SetBlock(old);
     }
 
-    internal static Rgba MarkColor(SpaceObject? @object)
+    internal static Rgba MarkColor(SpaceObject @object)
     {
         Rgba color = InterfaceColors.LightBlue;
         ObjectType type = ObjectType.None;
-        if (@object!.QueryObjectType(ref type) == 0)
+        if (@object.QueryObjectType(ref type) == ObjectResult.Ok)
         {
-            if ((type & ObjectType.Waypoint) != 0)
+            if (type == ObjectType.Waypoint)
             {
                 color = InterfaceColors.Waypoint;
             }
-            else if ((type & ObjectType.Loot) != 0)
+            else if (type == ObjectType.Loot)
             {
                 color = InterfaceColors.White;
             }
-            else if ((type & (ObjectType.Guided | ObjectType.Mine)) != 0)
+            else if (type is ObjectType.Guided or ObjectType.Mine)
             {
                 color = InterfaceColors.Red;
             }
             else
             {
                 ClientGameObject? player = Space.GetPlayer();
-                if (player != null && player.Kind == (int)ObjectKind.Ship)
+                if (player != null && player.Kind == ObjectKind.Ship)
                 {
                     color = NeuroNet.GetObjectColor(player, (ClientGameObject?)@object);
                 }
@@ -228,20 +231,20 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
     public class Bars
     {
-        public Bars(SpaceObject? @object)
+        public Bars(SpaceObject @object)
         {
             HasHullBar = false;
             HasShieldBar = false;
             Health = 0.0f;
             ShieldRatio = 0.0f;
-            SimpleObject? simple = SimpleObject.Cast(@object!.GetCommonObject());
+            SimpleObject? simple = SimpleObject.Cast(@object.GetCommonObject());
             if (simple == null)
             {
                 return;
             }
             Solar? solar = Solar.Cast(simple);
-            HasHullBar = (solar == null || solar.SolarArchetype() == null || solar.SolarArchetype()!.Destructible) &&
-                (simple.Type & (ObjectType.Moon | ObjectType.Planet)) == 0;
+            HasHullBar = (solar == null || solar.archetype == null || solar.SolarArchetype().Destructible) &&
+                simple.Type is not (ObjectType.Moon or ObjectType.Planet);
             Health = simple.GetRelativeHealth();
             EquippedObject? equipped = EquippedObject.Cast(simple);
             if (equipped != null)
@@ -275,7 +278,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 Vertex(rect[0], rect[3]);
             }
 
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.Color4ub(0, 0, 0, 0xFF);
             if (HasHullBar)
             {
@@ -298,14 +301,14 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             OpenGl.End();
             if (HasHullBar)
             {
-                OpenGl.Begin(OpenGl.LineLoop);
+                OpenGl.Begin(PrimitiveMode.LineLoop);
                 OpenGl.Color4ub((byte)(InterfaceColors.Red.R * 3 / 4), (byte)(InterfaceColors.Red.G * 3 / 4), (byte)(InterfaceColors.Red.B * 3 / 4), 0xFF);
                 Quad(hullBar, 1.0f);
                 OpenGl.End();
             }
             if (HasShieldBar)
             {
-                OpenGl.Begin(OpenGl.LineLoop);
+                OpenGl.Begin(PrimitiveMode.LineLoop);
                 OpenGl.Color4ub((byte)(InterfaceColors.Blue.R * 3 / 4), (byte)(InterfaceColors.Blue.G * 3 / 4), (byte)(InterfaceColors.Blue.B * 3 / 4), 0xFF);
                 Quad(shieldBar, 1.0f);
                 OpenGl.End();
@@ -357,17 +360,17 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         return (screen - mouse).Magnitude() <= -size / depth * WindowManager.Camera.PixelsPerUnitX;
     }
 
-    internal static ref readonly Transform CameraTransform(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    internal static ref readonly Transform CameraTransform(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        return ref ((EngineCamera)camera!).Transform;
+        return ref ((EngineCamera)camera).Transform;
     }
 
-    internal static void AddLeadMark(List<LeadMark> marks, Ship? ship, SpaceObject? @object)
+    internal static void AddLeadMark(List<LeadMark> marks, Ship ship, SpaceObject? @object)
     {
         Vector lead = default;
         Vector screen = default;
-        if (ship!.GetTargetLeadFirePosition(@object, ref lead) &&
-            ((EngineCamera)EngineCamera.GetCurrent()!).VectorToScreen(ref screen, lead))
+        if (ship.GetTargetLeadFirePosition(@object, ref lead) &&
+            ((EngineCamera)Require(EngineCamera.GetCurrent())).VectorToScreen(ref screen, lead))
         {
             marks.Add(new LeadMark(@object, lead, screen));
         }
@@ -382,11 +385,12 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     }
 
     public static HudTargetableObjects? Current;
+    public static HudTargetableObjects Required => Current ?? throw new InvalidOperationException("There is no list of targets.");
 
     public HudTargetableObjects()
     {
         Current = this;
-        Setup(null, 0);
+        Setup(null, null);
         Name = "Targetable_Objects";
         Type = "Targetable_Objects";
         WaypointPlace.Waypoint = true;
@@ -409,12 +413,12 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         LagTime = LagPeriod;
         LagOff = false;
         ClickTargetSubObject = SubObjectIds.None;
-        ClickTargetId = 0;
+        ClickTargetId = ObjectId.None;
         AlarmSaid = false;
 
         RangeText = CreateText("ReticleRangeText", "HudSmall", new Vector(0.003f, 0.0f, 0.0f), null, LabelWidth, 0.03f,
-            (int)IdsRangeText, 1, 0, false);
-        RangeText!.Hide();
+            IdsRangeText, TextAlignment.Center, StringId.None, false);
+        RangeText.Hide();
         RangeText.SetCustomColor(InterfaceColors.White, true);
 
         Vector alertSize = new Vector(0.018f, 0.018f, 0.0f);
@@ -427,19 +431,19 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             new Vector(0.126f, 0.177f, -0.6f), null, alertSize, false, false, false, true, false, false, 0);
         LagIndicator = CreateStatic("LagAlert", "Interface\\multiplayer\\MULTI_lag.3db", new Vector(-0.126f, 0.177f, -0.6f),
             null, alertSize, false, false, false, true, false, false, 0);
-        (WindowControl? window, uint toolTip)[] alerts =
+        (WindowControl window, StringId toolTip)[] alerts =
         {
             (MissileAlarm, IdsMissileAlert),
             (TrailingIndicator, IdsTrailAlert),
             (RadiationAlarm, IdsRadiationAlert),
-            (LagIndicator, 0),
+            (LagIndicator, StringId.None),
         };
         foreach (var alert in alerts)
         {
-            ((StaticControl)alert.window!).SetColors(InterfaceColors.Red, InterfaceColors.Red);
-            if (alert.toolTip != 0)
+            ((StaticControl)alert.window).SetColors(InterfaceColors.Red, InterfaceColors.Red);
+            if (alert.toolTip != StringId.None)
             {
-                alert.window.SetToolTip((int)alert.toolTip);
+                alert.window.SetToolTip(alert.toolTip);
             }
             alert.window.Hide();
         }
@@ -517,21 +521,21 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             buffer = "";
         }
         SetUpLabel(WaypointLabel, SmallFont, WaypointReticleWidth * 2.0f, buffer);
-        if (ResourceStrings.Load(IdsObjectiveLabel, ref buffer, 128) == 0)
+        if (ResourceStrings.Load(HudContactList.IdsMissionWaypoint, ref buffer, 128) == 0)
         {
             buffer = "";
         }
         SetUpLabel(ObjectiveLabel, SmallFont, WaypointReticleWidth * 2.0f, buffer);
 
-        NameObjectId = 0;
+        NameObjectId = ObjectId.None;
         NameUnits = -1;
         NameVisited = -1;
         Rank = -1;
         NameTime = 0.0f;
         Aim = new Vector(0.0f, 0.0f, 0.0f);
         AimAtMark = false;
-        AimAttitude = 0;
-        LastTargetId = 0;
+        AimStanding = Standing.Neutral;
+        LastTargetId = ObjectId.None;
         ZoomTime = 0.0f;
         ClickTaken = false;
     }
@@ -584,15 +588,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         Scanner = null;
         if (ItemState.Target.Get() != null)
         {
-            Ship? ship = Ship.Cast(((ClientGameObject)ItemState.Target.Get()!).Link.CommonObject);
-            Scanner = ScannerEquip.Cast(ship!.EquipManager.FindFirst(EquipType.Scanner));
+            Ship ship = (Ship)ItemState.RequiredTarget.RequiredCommonObject;
+            Scanner = ScannerEquip.Cast(ship.EquipManager.FindFirst(EquipType.Scanner));
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         MoveTo(Transform.Translation);
-        if (!base.Setup(parent, argument))
+        if (!base.Setup(parent, setup))
         {
             return false;
         }
@@ -607,24 +611,23 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
     public void HideIndicators()
     {
-        MissileAlarm!.Hide();
-        TrailingIndicator!.Hide();
-        RadiationAlarm!.Hide();
-        LagIndicator!.Hide();
+        MissileAlarm.Hide();
+        TrailingIndicator.Hide();
+        RadiationAlarm.Hide();
+        LagIndicator.Hide();
     }
 
     public virtual void Render(float delta)
     {
-        if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled() || Space.GetPlayer() == null)
+        if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled() || Space.GetPlayer() is not { } player)
         {
             HideIndicators();
             return;
         }
 
         s_hoverPlace = null;
-        ClientGameObject? player = Space.GetPlayer();
         Pick = PickResult.PickScreen(EngineCamera.GetCurrent(), (float)Mouse.Position.X,
-            (float)Mouse.Position.Y, player!.Link.CommonObject, true);
+            (float)Mouse.Position.Y, player.Link.CommonObject, true);
         foreach (var mark in LeadMarks)
         {
             mark.Delete();
@@ -659,7 +662,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         }
 
         Window3D? over = WindowManager.GetMouseOver();
-        int attitude = 0;
+        Standing standing = Standing.Neutral;
         bool cross = true;
         if (over == null)
         {
@@ -667,10 +670,10 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 if (PickedObject != null)
                 {
-                    ClientGameObject? @object = ObjectDatabase.FindById(PickedObject.GetId(), (int)ObjectKind.Any);
+                    ClientGameObject? @object = ObjectDatabase.FindById(PickedObject.GetId(), ObjectKind.Any);
                     if (@object != null)
                     {
-                        attitude = NeuroNet.GetAttitude(ClientShip.Cast(player), @object);
+                        standing = NeuroNet.GetStanding(ClientShip.Cast(player), @object);
                         cross = false;
                     }
                     if (limited && SurfaceDistance(PickedObject, player) > reach)
@@ -686,19 +689,19 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             }
             else
             {
-                ClientGameObject? @object = (ClientGameObject?)ScannerList!.Objects[HoverIndex].Get();
+                ClientGameObject? @object = (ClientGameObject?)ScannerList.Objects[HoverIndex].Get();
                 if (@object != null)
                 {
                     Solar? solar = Solar.Cast(@object.Link.CommonObject);
                     if (solar != null && !solar.GetParentNickname().IsEmpty())
                     {
-                        ClientGameObject? parent = ObjectDatabase.FindById(solar.GetParentNickname().GetId(), (int)ObjectKind.Solar);
+                        ClientGameObject? parent = ObjectDatabase.FindById(new ObjectId(solar.GetParentNickname().GetId()), ObjectKind.Solar);
                         if (parent != null)
                         {
                             @object = parent;
                         }
                     }
-                    attitude = NeuroNet.GetAttitude(ClientShip.Cast(player), @object);
+                    standing = NeuroNet.GetStanding(ClientShip.Cast(player), @object);
                     EquippedObject? hoveredEquipped = EquippedObject.Cast(@object.Link.CommonObject);
                     if (hoveredEquipped == null || !hoveredEquipped.IsCloaked())
                     {
@@ -720,29 +723,29 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     Mouse.SetCursor("Cross", false);
                 }
             }
-            else if (attitude == -1)
+            else if (standing == Standing.Hostile)
             {
                 Mouse.SetCursor("hostile", false);
             }
-            else if (attitude == 0)
+            else if (standing == Standing.Neutral)
             {
                 Mouse.SetCursor("neutral", false);
             }
-            else if (attitude == 1)
+            else if (standing == Standing.Friendly)
             {
                 Mouse.SetCursor("friendly", false);
             }
             if (AimAtMark)
             {
-                if (AimAttitude == -1)
+                if (AimStanding == Standing.Hostile)
                 {
                     Mouse.SetCursor("fire", false);
                 }
-                else if (AimAttitude == 0)
+                else if (AimStanding == Standing.Neutral)
                 {
                     Mouse.SetCursor("fire_neutral", false);
                 }
-                else if (AimAttitude == 1)
+                else if (AimStanding == Standing.Friendly)
                 {
                     Mouse.SetCursor("fire_friendly", false);
                 }
@@ -772,21 +775,21 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             if (HudObjectInfo.IsUnvisitedSolar(PickedObject))
             {
                 tip.TextId = HudObjectInfo.GetTypeName(PickedObject);
-                if (tip.TextId != 0)
+                if (tip.TextId != StringId.None)
                 {
-                    tip.Id = (int)~PickedObject.GetId();
+                    tip.Id = (int)~PickedObject.GetId().Value;
                     Liberty.Client.Screens.ToolTip.RequestTip(tip);
                 }
             }
-            else if (HudObjectText.Get(PickedObject, tip.Text, PickedObject.GetOwnerPlayer() != 0 ? 1 : 2, true))
+            else if (HudObjectText.Get(PickedObject, tip.Text, PickedObject.GetOwnerPlayer() != ClientId.None ? ObjectTextLines.Details : ObjectTextLines.Both, true))
             {
-                tip.Id = (int)PickedObject.GetId();
+                tip.Id = (int)PickedObject.GetId().Value;
                 tip.TextId = ObjectNames.GetNameResourceId(PickedObject);
                 Liberty.Client.Screens.ToolTip.RequestTip(tip);
             }
             return;
         }
-        ClientGameObject? hoveredObject = (ClientGameObject?)ScannerList!.Objects[HoverIndex].Get();
+        ClientGameObject? hoveredObject = (ClientGameObject?)ScannerList.Objects[HoverIndex].Get();
         if (hoveredObject == null)
         {
             return;
@@ -809,15 +812,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         if (HudObjectInfo.IsUnvisitedSolar(simple))
         {
             tip.TextId = HudObjectInfo.GetTypeName(simple);
-            if (tip.TextId != 0)
+            if (tip.TextId != StringId.None)
             {
-                tip.Id = (int)simple.GetId();
+                tip.Id = (int)simple.GetId().Value;
                 Liberty.Client.Screens.ToolTip.RequestTip(tip);
             }
         }
-        else if (HudObjectText.Get(simple, tip.Text, simple.GetOwnerPlayer() != 0 ? 1 : 2, true))
+        else if (HudObjectText.Get(simple, tip.Text, simple.GetOwnerPlayer() != ClientId.None ? ObjectTextLines.Details : ObjectTextLines.Both, true))
         {
-            tip.Id = (int)simple.GetId();
+            tip.Id = (int)simple.GetId().Value;
             tip.TextId = ObjectNames.GetNameResourceId(simple);
             Liberty.Client.Screens.ToolTip.RequestTip(tip);
         }
@@ -825,15 +828,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
     public bool GetScreenPlace(in Vector position, float radius, ref Vector screen, ref float size, ref float distance)
     {
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
-        Vector view = camera!.InverseTransform.RotateTranslate(position);
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
+        Vector view = camera.InverseTransform.RotateTranslate(position);
         bool onScreen = false;
         if (-view.Z >= camera.ZNear && ((EngineCamera)camera).VectorToScreen(ref screen, position))
         {
             onScreen = ClampToScreen(ref screen);
             screen.Z = 0.0f;
         }
-        distance = (Space.GetPlayer()!.GetPosition() - position).Magnitude();
+        distance = (RequiredPlayerShip.GetPosition() - position).Magnitude();
         if (onScreen)
         {
             float radii = distance / radius * 10.0f;
@@ -853,14 +856,14 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
     public void MakePlaces()
     {
-        ScannerList = Scanner!.ScanList;
+        ScannerList = Require(Scanner).ScanList;
         Places.Clear();
         ClientGameObject? player = Space.GetPlayer();
         Ship? ship = player != null ? Ship.Cast(player.Link.CommonObject) : null;
 
         WaypointPlace.OnScreen = false;
         WaypointPlace.InSystem = false;
-        WaypointPlace.Id = 0;
+        WaypointPlace.Id = ObjectId.None;
         if (Player.GetWaypointCount() > 0)
         {
             PlayerWaypoint? waypoint = Player.GetWaypoint(0);
@@ -868,14 +871,14 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 Vector position = waypoint.Position;
                 float radius = 40.0f;
-                if (waypoint.ObjectId != 0)
+                if (waypoint.ObjectId != ObjectId.None)
                 {
-                    ClientGameObject? @object = ObjectDatabase.FindById(waypoint.ObjectId, (int)ObjectKind.Any);
+                    ClientGameObject? @object = ObjectDatabase.FindById(waypoint.ObjectId, ObjectKind.Any);
                     if (@object != null)
                     {
                         WaypointPlace.Id = waypoint.ObjectId;
-                        radius = @object.Link.CommonObject!.Radius;
-                        position = @object.Link.CommonObject.Transform.Translation;
+                        radius = @object.RequiredCommonObject.Radius;
+                        position = @object.RequiredCommonObject.Transform.Translation;
                     }
                 }
                 WaypointPlace.InSystem = true;
@@ -891,18 +894,18 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
         ObjectivePlace.OnScreen = false;
         ObjectivePlace.InSystem = false;
-        ObjectivePlace.Id = 0;
+        ObjectivePlace.Id = ObjectId.None;
         if (Player.GetObjectiveCount() > 0)
         {
             MissionObjective? objective = Player.GetObjective(0);
             Vector position = default;
-            uint system = 0;
+            SystemId system = SystemId.None;
             if (objective != null && objective.GetLocation(ref position, ref system) && system == Player.GetSystem())
             {
                 ObjectivePlace.InSystem = true;
                 ObjectivePlace.WorldPosition = position;
                 ClientGameObject? @object = objective.GetObject();
-                ObjectivePlace.Id = @object != null ? @object.GetId() : 0;
+                ObjectivePlace.Id = @object != null ? @object.GetId() : ObjectId.None;
                 ObjectivePlace.OnScreen = GetScreenPlace(position, 40.0f, ref ObjectivePlace.Position, ref ObjectivePlace.Radius,
                     ref ObjectivePlace.Distance);
                 if (ObjectivePlace.Radius < 30.0f)
@@ -935,7 +938,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             place.Waypoint = WaypointPlace.InSystem && @object.GetId() == WaypointPlace.Id;
             place.Id = @object.GetId();
             ObjectType type = ObjectType.None;
-            if (@object.QueryObjectType(ref type) != 0)
+            if (@object.QueryObjectType(ref type) != ObjectResult.Ok)
             {
                 continue;
             }
@@ -944,24 +947,24 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 place.PlayerShip = true;
             }
-            if ((type & (ObjectType.Asteroid | ObjectType.NonTargetable)) != 0)
+            if (type is ObjectType.Asteroid or ObjectType.NonTargetable)
             {
                 continue;
             }
-            int kind = (int)ObjectKind.Any;
-            if ((type & ObjectType.Ships) != 0)
+            ObjectKind kind = ObjectKind.Any;
+            if (type.IsShip)
             {
-                kind = (int)ObjectKind.Ship;
+                kind = ObjectKind.Ship;
             }
-            else if ((type & ObjectType.Solars) != 0)
+            else if (type.IsSolar)
             {
-                kind = (int)ObjectKind.Solar;
+                kind = ObjectKind.Solar;
             }
-            else if ((type & ObjectType.Loot) != 0)
+            else if (type == ObjectType.Loot)
             {
-                kind = (int)ObjectKind.Loot;
+                kind = ObjectKind.Loot;
             }
-            if (kind != (int)ObjectKind.Any)
+            if (kind != ObjectKind.Any)
             {
                 ClientSimple? databaseObject = (ClientSimple?)ObjectDatabase.FindById(@object.GetId(), kind);
                 if (databaseObject != null)
@@ -971,7 +974,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             }
 
             Vector position = @object.GetCenterOfMass();
-            float radius = @object.GetCommonObject()!.HierarchyRadius();
+            float radius = @object.RequiredCommonObject.HierarchyRadius();
             Vector screen = default;
             float size = 0.0f;
             float distance = 0.0f;
@@ -1007,18 +1010,18 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             return;
         }
 
-        if (ship == null)
+        if (player == null || ship == null)
         {
             return;
         }
         SimpleObject? simple = SimpleObject.Cast(Pick.Object);
-        if (simple == null || (simple.Type & (ObjectType.Asteroid | ObjectType.NonTargetable)) != 0)
+        if (simple == null || simple.Type is ObjectType.Asteroid or ObjectType.NonTargetable)
         {
             return;
         }
         Vector center = default;
         float pickRadius = simple.GetPhysicalRadius(ref center);
-        float pickDistance = (center - player!.GetPosition()).Magnitude();
+        float pickDistance = (center - player.GetPosition()).Magnitude();
         if (!(pickDistance / pickRadius < PickRadii))
         {
             return;
@@ -1029,7 +1032,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             return;
         }
         PickedObject = simple;
-        uint id = simple.GetId();
+        ObjectId id = simple.GetId();
         for (int entryIndex = 0; entryIndex < ScannerList.Count; entryIndex++)
         {
             SpaceObject? listedObject = ScannerList.Objects[entryIndex].Get();
@@ -1055,20 +1058,20 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             return;
         }
         SpaceObject? target = ship.GetTarget();
-        uint targetId = target != null ? target.GetId() : 0;
+        ObjectId targetId = target != null ? target.GetId() : ObjectId.None;
 
-        OpenGl.Disable(OpenGl.Lighting);
-        OpenGl.Disable(OpenGl.Texture2D);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Disable(OpenGl.DepthTest);
-        OpenGl.Disable(OpenGl.Fog);
+        OpenGl.Disable(GlCapability.Lighting);
+        OpenGl.Disable(GlCapability.Texture2D);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Disable(GlCapability.Fog);
         EngineLight.DisableAll();
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, 0xFFFFFFFFu);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+        RenderHost.Pipeline.SetAmbient(0xFFFFFFFFu);
+        RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
 
-        for (int entryIndex = 0; entryIndex < ScannerList!.Count; entryIndex++)
+        for (int entryIndex = 0; entryIndex < ScannerList.Count; entryIndex++)
         {
             SpaceObject? @object = ScannerList.Objects[entryIndex].Get();
             if (@object == null)
@@ -1076,7 +1079,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 continue;
             }
             TargetablePlace place = Places[entryIndex];
-            if (place.Type == 0 || @object.GetId() == targetId || place.Objective)
+            if (place.Type == ObjectType.None || @object.GetId() == targetId || place.Objective)
             {
                 continue;
             }
@@ -1084,15 +1087,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             Rgba color = InterfaceColors.LightBlue;
             ObjectType flags = place.Type;
             bool hostile = false;
-            if (player.Kind == (int)ObjectKind.Ship)
+            if (player.Kind == ObjectKind.Ship)
             {
                 color = NeuroNet.GetObjectColor(player, (ClientGameObject?)@object);
-                if (NeuroNet.GetAttitude(player, (ClientGameObject?)@object) == -1)
+                if (NeuroNet.GetStanding(player, (ClientGameObject?)@object) == Standing.Hostile)
                 {
                     hostile = true;
                 }
             }
-            if ((flags & ObjectType.Loot) != 0)
+            if (flags == ObjectType.Loot)
             {
                 color = InterfaceColors.White;
             }
@@ -1110,7 +1113,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     color = InterfaceColors.Yellow;
                 }
                 float alpha = 1.25f - place.Distance * 0.0004f;
-                if ((flags & ObjectType.Loot) != 0)
+                if (flags == ObjectType.Loot)
                 {
                     alpha *= 0.5f;
                 }
@@ -1124,7 +1127,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 }
                 color.A = (byte)FloatToInt(color.A * alpha);
             }
-            if ((flags & (ObjectType.Ships | ObjectType.Loot)) != 0 || place.Objective || place.Listed)
+            if (flags.IsShip || flags == ObjectType.Loot || place.Objective || place.Listed)
             {
                 DrawMark(place, color, hostile, place.Listed);
             }
@@ -1133,14 +1136,14 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 continue;
             }
-            if ((flags & ObjectType.Ships) != 0)
+            if (flags.IsShip)
             {
                 if (!hostile)
                 {
                     continue;
                 }
             }
-            else if ((flags & ObjectType.Guided) != 0)
+            else if (flags == ObjectType.Guided)
             {
                 SpaceObject? itsTarget = null;
                 @object.GetTarget(ref itsTarget);
@@ -1149,7 +1152,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     continue;
                 }
             }
-            else if ((flags & ObjectType.Mine) == 0)
+            else if (flags != ObjectType.Mine)
             {
                 continue;
             }
@@ -1252,8 +1255,8 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
     public void DrawPlaces()
     {
-        RangeText!.Show();
-        s_hoverObjectId = 0;
+        RangeText.Show();
+        s_hoverObjectId = ObjectId.None;
         OpenGl.SetCamera(WindowManager.Camera);
         ClientGameObject? player = Space.GetPlayer();
         if (Scanner != null && player != null)
@@ -1269,7 +1272,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             bool targetAtMarkedPlace = false;
             bool targetListed = false;
             SpaceObject? target = ship.GetTarget();
-            uint targetId = 0;
+            ObjectId targetId = ObjectId.None;
             if (target != null)
             {
                 targetId = target.GetId();
@@ -1289,7 +1292,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             }
             else
             {
-                LastTargetId = 0;
+                LastTargetId = ObjectId.None;
             }
 
             if (!waypointTarget && WaypointPlace.InSystem)
@@ -1323,7 +1326,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 }
             }
 
-            for (int entryIndex = 0; entryIndex < ScannerList!.Count; entryIndex++)
+            for (int entryIndex = 0; entryIndex < ScannerList.Count; entryIndex++)
             {
                 SpaceObject? @object = ScannerList.Objects[entryIndex].Get();
                 TargetablePlace place = Places[entryIndex];
@@ -1365,9 +1368,9 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 {
                     label = new TextBlock();
                     PlayerLabels.Add(other.GetId(), label);
-                    uint shortName = 0;
-                    uint affiliation = 0;
-                    if (Reputation.Vibe.GetAffiliation(other.GetVibe(), ref affiliation, false) == 0)
+                    StringId shortName = StringId.None;
+                    ReputationGroupId affiliation = default;
+                    if (Reputation.Vibe.GetAffiliation(other.GetVibe(), ref affiliation, false))
                     {
                         shortName = Reputation.GetShortName(affiliation);
                     }
@@ -1390,9 +1393,9 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     TargetablePlace place = new();
                     target.QueryObjectType(ref place.Type);
                     place.WorldPosition = target.GetPosition();
-                    if ((place.Type & (ObjectType.Solars | ObjectType.Ships | ObjectType.Loot)) != 0)
+                    if (place.Type.IsSolar || place.Type.IsShip || place.Type == ObjectType.Loot)
                     {
-                        ClientSimple? simple = ObjectDatabase.FindById(target.GetId(), (int)ObjectKind.Any) as ClientSimple;
+                        ClientSimple? simple = ObjectDatabase.FindById(target.GetId(), ObjectKind.Any) as ClientSimple;
                         if (simple != null)
                         {
                             place.Listed = simple.Listed;
@@ -1404,7 +1407,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                         place.PlayerShip = true;
                     }
                     Vector position = target.GetCenterOfMass();
-                    float radius = target.GetCommonObject()!.HierarchyRadius();
+                    float radius = target.RequiredCommonObject.HierarchyRadius();
                     Vector screen = default;
                     float size = 0.0f;
                     float distance = 0.0f;
@@ -1452,29 +1455,29 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             int thousands = range / 1000;
             text = $"{thousands}.{(range - thousands * 1000) / 100} K";
         }
-        RangeText!.SetTextAscii(text);
+        RangeText.SetTextAscii(text);
         RangeText.MoveTo(position);
         RangeText.Draw();
     }
 
-    public void DrawTargetPlace(SpaceObject? @object, TargetablePlace? place)
+    public void DrawTargetPlace(SpaceObject @object, TargetablePlace place)
     {
-        ObjectType flags = place!.Type;
-        if ((flags & ObjectType.Ships) != 0)
+        ObjectType flags = place.Type;
+        if (flags.IsShip)
         {
-            Ship? targetShip = Ship.Cast(@object!.GetCommonObject());
+            Ship? targetShip = Ship.Cast(@object.GetCommonObject());
             if (targetShip == null)
             {
                 return;
             }
-            uint affiliation = 0;
-            if (Reputation.Vibe.GetAffiliation(targetShip.GetVibe(), ref affiliation, false) != 0)
+            ReputationGroupId affiliation = default;
+            if (!Reputation.Vibe.GetAffiliation(targetShip.GetVibe(), ref affiliation, false))
             {
                 return;
             }
         }
         bool marked = false;
-        if (HudContactList.IsWaypointOrObjective(@object!.GetId()))
+        if (HudContactList.IsWaypointOrObjective(@object.GetId()))
         {
             flags = ObjectType.Waypoint;
             marked = true;
@@ -1490,7 +1493,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         {
             if (ZoomTime == 0.0f)
             {
-                InterfaceSound.PlayOrRestart(InterfaceSound.TargetExpandBrackets);
+                InterfaceSound.PlayOrRestart(InterfaceSoundId.TargetExpandBrackets);
             }
             ZoomTime += (float)FrameTiming.GetDelta();
             float zoom = ZoomTime / ZoomDuration;
@@ -1511,7 +1514,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         transform.Orientation.Scale(scale);
         transform.Translation = position;
 
-        bool waypoint = (flags & ObjectType.Waypoint) != 0;
+        bool waypoint = flags == ObjectType.Waypoint;
         Rgba color = waypoint || place.Objective ? InterfaceColors.Waypoint : MarkColor(@object);
         if (speaking)
         {
@@ -1558,7 +1561,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         bars.Draw(ReticleHullBar, ReticleShieldBar, false);
 
         float height = ReticleBox[3];
-        if ((place.Type & ObjectType.Waypoint) != 0)
+        if (place.Type == ObjectType.Waypoint)
         {
             Vector waypointRangePosition = position;
             waypointRangePosition.Y = scale * (height * 0.4f) + position.Y;
@@ -1574,13 +1577,13 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         float closing = 0.0f;
         if (@object.GetCommonObject() != null)
         {
-            closing = @object.GetCommonObject()!.HierarchyRadius();
+            closing = @object.RequiredCommonObject.HierarchyRadius();
         }
         DrawDistance(closing, FloatToInt(place.Distance), rangePosition);
 
         Ship? ship = Ship.Cast(@object.GetCommonObject());
         SimpleObject? simple = SimpleObject.Cast(@object.GetCommonObject());
-        bool isPlayer = ship != null && ship.OwnerPlayer != 0;
+        bool isPlayer = ship != null && ship.OwnerPlayer != ClientId.None;
         if (simple != null)
         {
             int units = 1;
@@ -1590,14 +1593,14 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 units = (int)loot.Units;
             }
             int visited = HudObjectInfo.IsUnvisitedSolar(simple) ? 0 : 1;
-            bool ring = (simple.Type & ObjectType.TradelaneRing) != 0;
-            bool gate = (simple.Type & ObjectType.JumpGate) != 0;
+            bool ring = simple.Type == ObjectType.TradelaneRing;
+            bool gate = simple.Type == ObjectType.JumpGate;
             if (NameObjectId != simple.GetId() || NameUnits != units || visited != NameVisited)
             {
                 EquippedObject? equipped = EquippedObject.Cast(simple);
                 bool based = equipped != null && equipped.IsBase();
                 WString name = new();
-                if (HudObjectText.Get(simple, name, ship != null || based || ring || gate ? 1 : 0, false))
+                if (HudObjectText.Get(simple, name, ship != null || based || ring || gate ? ObjectTextLines.Details : ObjectTextLines.Name, false))
                 {
                     string text = "";
                     if (ship == null)
@@ -1618,10 +1621,10 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     }
                     else
                     {
-                        uint affiliation = 0;
-                        if (Reputation.Vibe.GetAffiliation(ship.GetVibe(), ref affiliation, false) == 0)
+                        ReputationGroupId affiliation = default;
+                        if (Reputation.Vibe.GetAffiliation(ship.GetVibe(), ref affiliation, false))
                         {
-                            uint shortName = Reputation.GetShortName(affiliation);
+                            StringId shortName = Reputation.GetShortName(affiliation);
                             if (HudObjectText.IsShownFaction(shortName))
                             {
                                 HudObjectText.AppendFaction(ref text, shortName);
@@ -1646,7 +1649,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 {
                     NameUnits = -1;
                     NameVisited = -1;
-                    NameObjectId = 0;
+                    NameObjectId = ObjectId.None;
                     NameTime = 0.0f;
                     (isPlayer ? PlayerNameLabel : NameLabel).Clear();
                 }
@@ -1656,7 +1659,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 NameTime += (float)FrameTiming.GetDelta();
                 if (NameTime > 10.0f)
                 {
-                    NameObjectId = 0;
+                    NameObjectId = ObjectId.None;
                 }
             }
             Vector named = position;
@@ -1691,16 +1694,16 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             ranked.X = ReticleBox[2] * 0.37f * scale + ranked.X;
             DrawLabel(RangeText, RankLabel, ranked);
         }
-        if ((place.Type & ObjectType.Solars) == 0)
+        if (!place.Type.IsSolar)
         {
-            AddLeadMark(LeadMarks, Ship.Cast(player!.Link.CommonObject), @object);
+            AddLeadMark(LeadMarks, (Ship)RequiredPlayerShip.RequiredCommonObject, @object);
         }
     }
 
-    public void DrawEdgeArrow(TargetablePlace? place)
+    public void DrawEdgeArrow(TargetablePlace place)
     {
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
-        Vector local = CameraTransform(camera).InverseRotateTranslate(place!.WorldPosition);
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
+        Vector local = CameraTransform(camera).InverseRotateTranslate(place.WorldPosition);
         Vector edge = EdgePoint(local, ArrowDepth, EdgeArrowReach, EdgeArrowReach);
         if (WaypointArrow != null && WaypointArrowBackground != null)
         {
@@ -1710,21 +1713,21 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         if (IsMouseOn(edge, ArrowDepth, ArrowMouseSize))
         {
             s_hoverPlace = place;
-            s_hoverObjectId = 0;
+            s_hoverObjectId = ObjectId.None;
         }
     }
 
-    public void DrawObjectArrow(SpaceObject? @object, TargetablePlace? place, bool selected)
+    public void DrawObjectArrow(SpaceObject @object, TargetablePlace place, bool selected)
     {
-        if ((place!.Type & ObjectType.Ships) != 0)
+        if (place.Type.IsShip)
         {
-            Ship? ship = Ship.Cast(@object!.GetCommonObject());
+            Ship? ship = Ship.Cast(@object.GetCommonObject());
             if (ship == null)
             {
                 return;
             }
-            uint affiliation = 0;
-            if (Reputation.Vibe.GetAffiliation(ship.GetVibe(), ref affiliation, false) != 0)
+            ReputationGroupId affiliation = default;
+            if (!Reputation.Vibe.GetAffiliation(ship.GetVibe(), ref affiliation, false))
             {
                 return;
             }
@@ -1732,10 +1735,10 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
 
         ObjectType flags = place.Type;
         bool playerShip = place.PlayerShip;
-        bool loot = (flags & ObjectType.Loot) != 0;
-        bool speaking = HudReceiver.IsSpeaker(@object!.GetId());
+        bool loot = flags == ObjectType.Loot;
+        bool speaking = HudReceiver.IsSpeaker(@object.GetId());
         bool listedOrObjective = place.Listed || place.Objective;
-        bool waypoint = (flags & ObjectType.Waypoint) != 0;
+        bool waypoint = flags == ObjectType.Waypoint;
         float attitude = 0.0f;
         if (Space.GetPlayer() != null)
         {
@@ -1748,7 +1751,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 return;
             }
-            if ((flags & (ObjectType.Planet | ObjectType.DockingRing | ObjectType.JumpGate)) != 0 || place.Objective || place.Waypoint)
+            if (flags is ObjectType.Planet or ObjectType.DockingRing or ObjectType.JumpGate || place.Objective || place.Waypoint)
             {
                 return;
             }
@@ -1782,8 +1785,8 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         byte alpha = (byte)FloatToInt(fade * 255.0f);
         Rgba dark = s_arrowBackColor;
         dark.A = alpha;
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
         EngineLight.DisableAll();
         Rgba color = waypoint ? InterfaceColors.Waypoint : MarkColor(@object);
         if (speaking)
@@ -1792,7 +1795,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         }
         color.A = alpha;
 
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
         Vector local = CameraTransform(camera).InverseRotateTranslate(@object.GetCenterOfMass());
         Transform arrow = default;
         Matrix3 rotate = OrientationMatrices.FromYawPitchRoll(new Vector(0.0f, 0.0f, 180.0f));
@@ -1849,7 +1852,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 if (IsMouseOn(arrow.Translation, ArrowDepth, ArrowMouseSize))
                 {
                     s_hoverPlace = place;
-                    s_hoverObjectId = 0;
+                    s_hoverObjectId = ObjectId.None;
                 }
             }
         }
@@ -1885,7 +1888,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         }
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable() || WindowManager.GetMouseOver() != null || @event != UserCommand.Button0)
         {
@@ -1895,21 +1898,21 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         {
             return false;
         }
-        if (KeyMap.GetState()!.Down)
+        if (KeyMap.GetState().Down)
         {
             ClickTaken = ChooseClickTarget(true);
             return false;
         }
-        if (KeyMap.GetState()!.DoubleClick)
+        if (KeyMap.GetState().DoubleClick)
         {
             return false;
         }
-        if (ClickTargetId == 0 && !ClickTaken)
+        if (ClickTargetId == ObjectId.None && !ClickTaken)
         {
             ChooseClickTarget(false);
         }
         ClickTaken = false;
-        if (ClickTargetId == 0)
+        if (ClickTargetId == ObjectId.None)
         {
             return false;
         }
@@ -1920,19 +1923,19 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     public bool ChooseClickTarget(bool test)
     {
         ClickTargetSubObject = SubObjectIds.None;
-        ClickTargetId = 0;
+        ClickTargetId = ObjectId.None;
         ClientGameObject? player = Space.GetPlayer();
         if (player == null)
         {
             return false;
         }
         GameObject? playerObject = player.Link.CommonObject;
-        if (playerObject == null || (playerObject.ObjectClass & GameObject.Class.Ship) != GameObject.Class.Ship)
+        if (playerObject is not Ship)
         {
             return false;
         }
 
-        if (s_hoverObjectId != 0)
+        if (s_hoverObjectId != ObjectId.None)
         {
             ClickTargetId = s_hoverObjectId;
             ClickTargetSubObject = SubObjectIds.None;
@@ -1990,18 +1993,17 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             return !test;
         }
 
-        if (HoverIndex >= 0 && ScannerList!.Objects[HoverIndex].Get() != null)
+        if (HoverIndex >= 0 && ScannerList.Objects[HoverIndex].Get() is { } @object)
         {
-            SpaceObject? @object = ScannerList.Objects[HoverIndex].Get();
-            ClickTargetId = @object!.GetId();
+            ClickTargetId = @object.GetId();
             ClickTargetSubObject = SubObjectIds.None;
             GameObject? picked = @object.GetCommonObject();
-            if (picked != null && (picked.ObjectClass & GameObject.Class.Solar) == GameObject.Class.Solar)
+            if (picked is Solar)
             {
                 Solar solar = (Solar)picked;
                 if (!solar.GetParentNickname().IsEmpty())
                 {
-                    ClientGameObject? parent = ObjectDatabase.FindById(solar.GetParentNickname().GetId(), (int)ObjectKind.Solar);
+                    ClientGameObject? parent = ObjectDatabase.FindById(new ObjectId(solar.GetParentNickname().GetId()), ObjectKind.Solar);
                     if (parent != null)
                     {
                         ClickTargetId = parent.GetId();
@@ -2012,11 +2014,11 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         else
         {
             float nearest = float.MaxValue;
-            global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
+            global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
             PickResult picked = PickResult.PickScreen(camera, (float)Mouse.Position.X,
                 (float)Mouse.Position.Y, playerObject, true);
             GetPickTarget(picked, ref ClickTargetId, ref ClickTargetSubObject);
-            if (ClickTargetId != 0)
+            if (ClickTargetId != ObjectId.None)
             {
                 nearest = picked.Distance * picked.Distance;
             }
@@ -2026,22 +2028,22 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 if (ring != null)
                 {
                     ClickTargetId = ring.GetId();
-                    nearest = (ring.GetPosition() - camera!.Position).MagnitudeSquared();
+                    nearest = (ring.GetPosition() - camera.Position).MagnitudeSquared();
                 }
             }
             ClientGameObject? hostile = FindHostileUnderMouse();
-            if (hostile != null && (hostile.GetPosition() - camera!.Position).MagnitudeSquared() < nearest)
+            if (hostile != null && (hostile.GetPosition() - camera.Position).MagnitudeSquared() < nearest)
             {
                 ClickTargetId = hostile.GetId();
                 GameLog.Warning("Used Hostile Pick Assistance!");
             }
         }
-        return ClickTargetId != 0;
+        return ClickTargetId != ObjectId.None;
     }
 
-    public void GetPickTarget(PickResult pick, ref uint id, ref ushort subObject)
+    public void GetPickTarget(PickResult pick, ref ObjectId id, ref ushort subObject)
     {
-        id = 0;
+        id = ObjectId.None;
         subObject = SubObjectIds.None;
         ClientGameObject? player = Space.GetPlayer();
         Ship? ship = player != null ? Ship.Cast(player.Link.CommonObject) : null;
@@ -2071,9 +2073,9 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 outOfRange = true;
             }
         }
-        if (!outOfRange && (simple.Type & (ObjectType.Asteroid | ObjectType.NonTargetable)) == 0)
+        if (!outOfRange && simple.Type is not (ObjectType.Asteroid or ObjectType.NonTargetable))
         {
-            if ((simple.Type & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0)
+            if (simple.Type.IsPlanetary)
             {
                 id = simple.GetId();
             }
@@ -2096,7 +2098,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         Solar? solar = Solar.Cast(equipped);
         if (solar != null && !solar.GetParentNickname().IsEmpty())
         {
-            ClientGameObject? parent = ObjectDatabase.FindById(solar.GetParentNickname().GetId(), (int)ObjectKind.Solar);
+            ClientGameObject? parent = ObjectDatabase.FindById(new ObjectId(solar.GetParentNickname().GetId()), ObjectKind.Solar);
             if (parent != null)
             {
                 id = parent.GetId();
@@ -2114,15 +2116,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
     {
         ClientGameObject? found = null;
         float nearest = 1e20f;
-        for (ClientGameObject? @object = ObjectDatabase.First((int)ObjectKind.Solar); @object != null; @object = @object.Next)
+        for (ClientGameObject? @object = ObjectDatabase.First(ObjectKind.Solar); @object != null; @object = @object.Next)
         {
             SimpleObject? simple = SimpleObject.Cast(@object.Link.CommonObject);
-            if (simple == null || (simple.Type & ObjectType.TradelaneRing) == 0)
+            if (simple == null || simple.Type != ObjectType.TradelaneRing)
             {
                 continue;
             }
             Vector position = @object.GetCenterOfMass();
-            float radius = @object.Link.CommonObject!.HierarchyRadius();
+            float radius = @object.RequiredCommonObject.HierarchyRadius();
             Vector screen = default;
             float size = 0.0f;
             float distance = 0.0f;
@@ -2158,7 +2160,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         float halfHeight = DisplayManager.ScreenHeight * 0.5f;
         float mouseX = (Mouse.Position.X - halfWidth) / DisplayManager.ScreenWidth;
         float mouseY = (Mouse.Position.Y - halfHeight) / DisplayManager.ScreenHeight;
-        for (int entryIndex = 0; entryIndex < ScannerList!.Count; entryIndex++)
+        for (int entryIndex = 0; entryIndex < ScannerList.Count; entryIndex++)
         {
             ClientGameObject? @object = (ClientGameObject?)ScannerList.Objects[entryIndex].Get();
             if (@object == null)
@@ -2166,7 +2168,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 continue;
             }
             TargetablePlace place = Places[entryIndex];
-            if (place.OnScreen && (place.Type & ObjectType.Fighter) != 0 && NeuroNet.GetAttitude(player, @object) == -1)
+            if (place.OnScreen && place.Type == ObjectType.Fighter && NeuroNet.GetStanding(player, @object) == Standing.Hostile)
             {
                 float offsetX = mouseX - (place.Position.X - halfWidth) / DisplayManager.ScreenWidth;
                 float offsetY = mouseY - (place.Position.Y - halfHeight) / DisplayManager.ScreenHeight;
@@ -2188,19 +2190,19 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         {
             return;
         }
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
-        for (ClientGameObject? @object = ObjectDatabase.First((int)ObjectKind.DynamicAsteroid); @object != null; @object = @object.Next)
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
+        for (ClientGameObject? @object = ObjectDatabase.First(ObjectKind.DynamicAsteroid); @object != null; @object = @object.Next)
         {
             if (@object.IsVanished())
             {
                 continue;
             }
-            if (!PhysicsSystem.GetCollisionState(@object.Link.CommonObject))
+            if (!PhysicsSystem.GetCollisionState(@object.RequiredCommonObject))
             {
                 continue;
             }
             Vector screen = new Vector(0.0f, 0.0f, 0.0f);
-            if (!((EngineCamera)camera!).VectorToScreen(ref screen, @object.GetPosition()))
+            if (!((EngineCamera)camera).VectorToScreen(ref screen, @object.GetPosition()))
             {
                 continue;
             }
@@ -2208,15 +2210,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 continue;
             }
-            AddLeadMark(LeadMarks, Ship.Cast(player.Link.CommonObject), @object);
+            AddLeadMark(LeadMarks, (Ship)RequiredPlayerShip.RequiredCommonObject, @object);
         }
     }
 
     public void DrawLeadMarks()
     {
-        ClientGameObject? player = Space.GetPlayer();
+        ClientGameObject player = RequiredPlayerShip;
         SpaceObject? target = null;
-        player!.GetTarget(ref target);
+        player.GetTarget(ref target);
         uint argb = Rgba.ToArgb(InterfaceColors.Red);
         uint rgb = argb & 0x00FFFFFF;
         foreach (var mark in LeadMarks)
@@ -2233,7 +2235,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
             {
                 size = DisplayManager.ScreenWidth * LeadMarkUnit * 6.0f;
             }
-            else if ((type & ((ObjectType.Ships & ~ObjectType.Capital) | ObjectType.Guided | ObjectType.Mine)) != 0)
+            else if ((type.IsShip && type != ObjectType.Capital) || type is ObjectType.Guided or ObjectType.Mine)
             {
                 size = DisplayManager.ScreenWidth * LeadMarkUnit * 2.0f;
             }
@@ -2255,8 +2257,8 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         {
             return;
         }
-        AimAttitude = 0;
-        uint targetId = 0;
+        AimStanding = Standing.Neutral;
+        ObjectId targetId = ObjectId.None;
         SpaceObject? target = null;
         player.GetTarget(ref target);
         if (target != null)
@@ -2267,40 +2269,40 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         bool stopAt = false;
         SimpleObject? simple = Pick.Object != null ? SimpleObject.Cast(Pick.Object) : null;
         if (simple != null && simple.GetVelocity().MagnitudeSquared() < 25.0f &&
-            (simple.Type & (ObjectType.Solars | ObjectType.Ships | ObjectType.Loot)) != 0)
+            (simple.Type.IsSolar || simple.Type.IsShip || simple.Type == ObjectType.Loot))
         {
             stopAt = true;
-            ClientGameObject? @object = ObjectDatabase.FindById(simple.GetId(), (int)ObjectKind.Any);
+            ClientGameObject? @object = ObjectDatabase.FindById(simple.GetId(), ObjectKind.Any);
             if (@object != null)
             {
-                AimAttitude = NeuroNet.GetAttitude(player, @object);
+                AimStanding = NeuroNet.GetStanding(player, @object);
             }
         }
 
-        global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
+        global::Liberty.Engine.Cameras.IRenderCamera camera = Require(EngineCamera.GetCurrent());
         LeadMark? found = null;
         float nearest = float.MaxValue;
         float range = stopAt ? Pick.Distance * Pick.Distance : float.MaxValue;
-        int attitude = 0;
+        Standing standing = Standing.Neutral;
         float halfWidth = DisplayManager.ScreenWidth * 0.5f;
         float halfHeight = DisplayManager.ScreenHeight * 0.5f;
         float mouseX = (Mouse.Position.X - halfWidth) / DisplayManager.ScreenWidth;
         float mouseY = (Mouse.Position.Y - halfHeight) / DisplayManager.ScreenHeight;
         foreach (var mark in LeadMarks)
         {
-            float reach = mark.Object.Get()!.GetId() == targetId ? LeadReachTarget : LeadReach;
+            float reach = mark.RequiredObject.GetId() == targetId ? LeadReachTarget : LeadReach;
             float offsetX = mouseX - (mark.ScreenPosition.X - halfWidth) / DisplayManager.ScreenWidth;
             float offsetY = mouseY - (mark.ScreenPosition.Y - halfHeight) / DisplayManager.ScreenHeight;
             float mouseDistance = offsetX * offsetX + offsetY * offsetY;
             if (mouseDistance < reach)
             {
-                float distance = (mark.Lead - camera!.Position).MagnitudeSquared();
+                float distance = (mark.Lead - camera.Position).MagnitudeSquared();
                 if (distance < range)
                 {
                     range = distance;
                     nearest = mouseDistance;
                     found = mark;
-                    attitude = NeuroNet.GetAttitude(player, (ClientGameObject?)mark.Object.Get());
+                    standing = NeuroNet.GetStanding(player, (ClientGameObject?)mark.Object.Get());
                 }
             }
         }
@@ -2309,23 +2311,23 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         Vector ray = default;
         if (found != null)
         {
-            AimAttitude = attitude;
+            AimStanding = standing;
             if ((ClientConfig.GetOption(ConfigOption.Player) <= 0 || ClientConfig.GetOption(ConfigOption.AutoAim) != 5) &&
                 nearest < LeadReachExact)
             {
                 Aim = found.Lead;
                 return;
             }
-            camera!.ScreenToPoint(ref ray, (float)Mouse.Position.X, (float)Mouse.Position.Y);
+            camera.ScreenToPoint(ref ray, (float)Mouse.Position.X, (float)Mouse.Position.Y);
             ray.Normalize();
             Aim = ray * (found.Lead - camera.Position).Magnitude() + camera.Position;
         }
         else
         {
-            camera!.ScreenToPoint(ref ray, (float)Mouse.Position.X, (float)Mouse.Position.Y);
+            camera.ScreenToPoint(ref ray, (float)Mouse.Position.X, (float)Mouse.Position.Y);
             ray.Normalize();
             float gunRange = 0.0f;
-            if (!Ship.Cast(player.Link.CommonObject)!.GetFarthestActiveGunRange(ref gunRange))
+            if (!((Ship)RequiredPlayerShip.RequiredCommonObject).GetFarthestActiveGunRange(ref gunRange))
             {
                 gunRange = 1e10f;
             }
@@ -2364,7 +2366,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 trailed = true;
             }
         }
-        TrailingIndicator!.SetShown(trailed && !TrailOff);
+        TrailingIndicator.SetShown(trailed && !TrailOff);
     }
 
     private static uint s_incomingTorpedoLineId;
@@ -2403,15 +2405,15 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         ClientGameObject? player = Space.GetPlayer();
         if (player != null)
         {
-            for (int entryIndex = 0; entryIndex < ScannerList!.Count; entryIndex++)
+            for (int entryIndex = 0; entryIndex < ScannerList.Count; entryIndex++)
             {
                 ClientGameObject? @object = (ClientGameObject?)ScannerList.Objects[entryIndex].Get();
-                if (@object == null || (Places[entryIndex].Type & ObjectType.Guided) == 0)
+                if (@object == null || Places[entryIndex].Type != ObjectType.Guided)
                 {
                     continue;
                 }
                 SpaceObject? target = null;
-                if (@object.GetTarget(ref target) != 0 || target == null || target.GetId() != player.GetId())
+                if (@object.GetTarget(ref target) != ObjectResult.Ok || target == null || target.GetId() != player.GetId())
                 {
                     continue;
                 }
@@ -2424,7 +2426,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                     {
                         AlarmSaid = true;
                         Archetype.Munition? munition =
-                            (Archetype.Munition?)@object.Link.CommonObject!.GetArchetype();
+                            (Archetype.Munition?)@object.RequiredCommonObject.GetArchetype();
                         if (munition != null && munition.HardpointType == HardpointType.Torpedo)
                         {
                             Messaging.Say(s_incomingTorpedoLineId);
@@ -2437,7 +2439,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
                 }
             }
         }
-        MissileAlarm!.SetShown(incoming && !AlarmOff);
+        MissileAlarm.SetShown(incoming && !AlarmOff);
         AlarmSaid = incoming;
         if (!incoming)
         {
@@ -2446,7 +2448,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         }
         if (blink)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.IncomingMissile);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.IncomingMissile);
         }
         AlarmPeriod = global::System.MathF.Sqrt(nearest) * 0.001f;
         if (AlarmPeriod < AlarmMinPeriod)
@@ -2464,7 +2466,7 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         }
         RadiationTime -= RadiationPeriod;
         RadiationOff = !RadiationOff;
-        RadiationAlarm!.SetShown(HudWarnings.InRadiation() && !RadiationOff);
+        RadiationAlarm.SetShown(HudWarnings.InRadiation() && !RadiationOff);
     }
 
     public void UpdateLagIndicator()
@@ -2483,12 +2485,12 @@ public class HudTargetableObjects : WindowControl, IHudItem, Event.IHandler
         if (SessionClient.GetPingDelay() > 1200)
         {
             LagOff = !LagOff;
-            LagIndicator!.SetColors(InterfaceColors.Red, InterfaceColors.Red);
+            LagIndicator.SetColors(InterfaceColors.Red, InterfaceColors.Red);
         }
         else
         {
             LagOff = false;
-            LagIndicator!.SetColors(InterfaceColors.Yellow, InterfaceColors.Yellow);
+            LagIndicator.SetColors(InterfaceColors.Yellow, InterfaceColors.Yellow);
         }
         LagIndicator.SetShown(lag && !LagOff);
     }

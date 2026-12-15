@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class DodgeIdea : BaseIdea, IDirectionPicker
@@ -19,7 +21,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
     public float TimeToNextDodge;
     public float TurnThrottle;
     public float Throttle;
-    public int Style;
+    public DodgeStyle Style;
     public Vector SlideDirection;
     public float SlideThrottle;
     public Vector CorkscrewThrottle;
@@ -36,7 +38,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
 
     public void Delete() => Destruct();
 
-    public DodgeIdea()
+    public DodgeIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         IntervalTime = 5.0f;
         IntervalVariance = 0.0f;
@@ -59,21 +61,11 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
         RollFlip = false;
         AfterburnerEngaged = false;
         SpeedFactor = 1.0f;
-        Style = 1;
+        Style = DodgeStyle.RandomTurn;
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public override IdeaStatus Update(float deltaTime)
     {
-        return base.Initialize(ship, pilotState, manager);
-    }
-
-    public override int Update(float deltaTime)
-    {
-        if (Owner == null)
-        {
-            return 3;
-        }
-
         PathfindManager.Goal avoid = Manager.PathfindManager.SteeringGoal;
         TimeToNextDodge -= deltaTime;
         float angle = 0.0f;
@@ -83,7 +75,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
             TimeToNextDodge = IntervalTime - IntervalVariance * IntervalTime * intervalRandom;
             DistanceFactor = GameRandom.NextSingle() * DistanceVariance + 1.0f;
             Vector zoneDirection = default;
-            if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection) == 0)
+            if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection))
             {
                 Matrix3 towardZone = TurnHelper.GetOrientation(Pilot.OwnShip.GetOrientation(), zoneDirection,
                     null);
@@ -93,7 +85,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
             {
                 switch (Style)
                 {
-                    case 2:
+                    case DodgeStyle.Slide:
                     {
                         Vector randomDirection = RandomPoints.VectorOfLength(1.0f);
                         if (Vector.Dot(randomDirection, SlideDirection) > 0.7f)
@@ -107,7 +99,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                         break;
                     }
 
-                    case 1:
+                    case DodgeStyle.RandomTurn:
                     {
                         float cone = (1.0f - GameRandom.NextSingle() * ConeAngleVariance) * ConeAngle;
                         Matrix3 dodgeFrame = new Matrix3();
@@ -149,7 +141,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                         break;
                     }
 
-                    case 0:
+                    case DodgeStyle.Waggle:
                     {
                         float cone = (1.0f - GameRandom.NextSingle() * ConeAngleVariance) * ConeAngle;
                         float rollRandom = GameRandom.NextSingle();
@@ -159,22 +151,22 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                         DodgeOrientation = TurnHelper.GetOrientation(Pilot.OwnShip.GetOrientation(), ahead, worldUp);
                         switch (((IDirectionPicker)this).PickDirection())
                         {
-                            case 1:
+                            case PickedDirection.Left:
                                 DodgeOrientation.YRotateRight(cone);
                                 DodgeOrientation.XRotateRight(roll);
                                 break;
 
-                            case 2:
+                            case PickedDirection.Right:
                                 DodgeOrientation.YRotateRight(-cone);
                                 DodgeOrientation.XRotateRight(roll);
                                 break;
 
-                            case 3:
+                            case PickedDirection.Up:
                                 DodgeOrientation.XRotateRight(cone);
                                 DodgeOrientation.YRotateRight(roll);
                                 break;
 
-                            case 4:
+                            case PickedDirection.Down:
                                 DodgeOrientation.XRotateRight(-cone);
                                 DodgeOrientation.YRotateRight(roll);
                                 break;
@@ -182,7 +174,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                         break;
                     }
 
-                    case 3:
+                    case DodgeStyle.Corkscrew:
                         if (RollFlip)
                         {
                             CorkscrewThrottle.Z = -CorkscrewThrottle.Z;
@@ -192,19 +184,19 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
             }
         }
 
-        if (avoid.Flags == 2)
+        if (avoid.Mode == SteeringMode.Point)
         {
             DodgeOrientation = TurnHelper.GetOrientation(Pilot.OwnShip.GetOrientation(), avoid.Point - Pilot.OwnShip.GetCenter(),
                 null);
         }
 
         float throttle = Throttle;
-        if (Threat.Get() != null && !Pilot.OwnShip.IsPlayer())
+        if (Threat.Get() is { } threat && !Pilot.OwnShip.IsPlayer())
         {
-            float threatDistance = TurnHelper.GetDistance(Pilot.OwnShip, Threat.Get());
+            float threatDistance = TurnHelper.GetDistance(Pilot.OwnShip, threat);
             if (HasThreat)
             {
-                float speed = TurnHelper.GetSpeed(Threat.Get(), 1.0f, 1);
+                float speed = TurnHelper.GetSpeed(threat, 1.0f, MotionEstimate.ThrustEquipType.Normal);
                 float scaledHoldDistance = DistanceFactor * HoldDistance;
                 if (threatDistance > scaledHoldDistance + 5.0)
                 {
@@ -212,13 +204,13 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                 }
                 else if (threatDistance < scaledHoldDistance - 5.0)
                 {
-                    speed = TurnHelper.GetSpeed(Owner, 1.0f, 1);
+                    speed = TurnHelper.GetSpeed(Owner, 1.0f, MotionEstimate.ThrustEquipType.Normal);
                 }
                 if (speed < 50.0)
                 {
                     speed = 50.0f;
                 }
-                throttle = TurnHelper.GetProjectedThrottle(Owner, speed, 1);
+                throttle = TurnHelper.GetProjectedThrottle(Owner, speed, MotionEstimate.ThrustEquipType.Normal);
             }
         }
 
@@ -236,12 +228,12 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
             }
             AfterburnerEngaged = false;
         }
-        Pilot.Thrust.SetThrottle(throttle, ThrustManager.EngineThrottle);
+        Pilot.Thrust.SetThrottle(throttle, ThrottleType.Engine);
 
         switch (Style)
         {
-            case 2:
-                if (avoid.Flags == 0)
+            case DodgeStyle.Slide:
+                if (avoid.Mode == SteeringMode.None)
                 {
                     if (global::System.Math.Abs((double)Vector.Dot(Pilot.OwnShip.GetOrientation().GetK(), SlideDirection)) < 0.9999f)
                     {
@@ -265,8 +257,8 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                 }
                 break;
 
-            case 0:
-            case 1:
+            case DodgeStyle.Waggle:
+            case DodgeStyle.RandomTurn:
             {
                 Vector turn = TurnHelper.GetAngularThrottle(Pilot.OwnShip.GetOrientation(), DodgeOrientation, out angle);
                 turn = turn * TurnThrottle;
@@ -280,12 +272,12 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
                 break;
             }
 
-            case 3:
+            case DodgeStyle.Corkscrew:
                 Pilot.Thrust.SetAxisThrottle(TurnHelper.Rotate(Pilot.OwnShip.GetOrientation(), CorkscrewThrottle.X,
                     CorkscrewThrottle.Y, CorkscrewThrottle.Z));
                 break;
         }
-        return 0;
+        return IdeaStatus.Running;
     }
 
     public override void Stop()
@@ -319,7 +311,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
         TurnThrottle = throttle;
     }
 
-    public void SetStyle(int style)
+    public void SetStyle(DodgeStyle style)
     {
         Style = style;
     }

@@ -7,21 +7,23 @@ namespace Liberty.Game;
 
 public sealed class MD5Hash
 {
+    private const int DigestSize = 16;
+
     private readonly uint[] _state = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
     private readonly MemoryStream _message = new();
 
     public void XorReversed(MD5Hash other)
     {
-        Span<byte> mine = stackalloc byte[16];
-        Span<byte> theirs = stackalloc byte[16];
+        Span<byte> mine = stackalloc byte[DigestSize];
+        Span<byte> theirs = stackalloc byte[DigestSize];
         for (int index = 0; index < 4; index++)
         {
             BinaryPrimitives.WriteUInt32LittleEndian(mine[(index * 4)..], _state[index]);
             BinaryPrimitives.WriteUInt32LittleEndian(theirs[(index * 4)..], other._state[index]);
         }
-        for (int index = 0; index < 16; index++)
+        for (int index = 0; index < DigestSize; index++)
         {
-            mine[index] ^= theirs[15 - index];
+            mine[index] ^= theirs[DigestSize - 1 - index];
         }
         for (int index = 0; index < 4; index++)
         {
@@ -36,7 +38,7 @@ public sealed class MD5Hash
 
     public void ComputeValue()
     {
-        Span<byte> digest = stackalloc byte[16];
+        Span<byte> digest = stackalloc byte[DigestSize];
         MD5.HashData(_message.GetBuffer().AsSpan(0, (int)_message.Length), digest);
         for (int index = 0; index < 4; index++)
         {
@@ -59,7 +61,7 @@ public sealed class MD5Hash
                 }
                 position++;
             }
-            while (position < hash.Length && hash[position] is ' ' or (>= (char)9 and <= (char)13))
+            while (position < hash.Length && hash[position] is ' ' or (>= '\t' and <= '\r'))
             {
                 position++;
             }

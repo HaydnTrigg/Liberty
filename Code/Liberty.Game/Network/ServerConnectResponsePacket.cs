@@ -4,6 +4,6 @@ public class ServerConnectResponsePacket : ValuePacket
 {
     public ServerConnectResponsePacket()
     {
-        SetType(ServerPacketType.ConnectResponse);
+        SetType(PacketType.ConnectResponse);
     }
 }

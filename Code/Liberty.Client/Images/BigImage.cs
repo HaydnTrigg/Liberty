@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 namespace Liberty.Client.Images;
 
 public class BigImage : UpdatableBigImageBase
@@ -13,8 +15,18 @@ public class BigImage : UpdatableBigImageBase
         public bool FullHeight;
     }
 
-    protected global::Liberty.Graphics.RenderPipeline? RenderPipeline;
-    protected global::Liberty.Graphics.Textures.TextureLibrary? TextureLibrary;
+    [AllowNull]
+    protected global::Liberty.Graphics.RenderPipeline RenderPipeline
+    {
+        get => field ?? throw new InvalidOperationException("The image has no pipeline.");
+        set;
+    }
+    [AllowNull]
+    protected global::Liberty.Graphics.Textures.TextureLibrary TextureLibrary
+    {
+        get => field ?? throw new InvalidOperationException("The image has no texture library.");
+        set;
+    }
     protected uint[] Textures = [];
     protected BigImageUv[] Uvs = [];
     protected uint ColumnCount;
@@ -50,7 +62,7 @@ public class BigImage : UpdatableBigImageBase
         {
             if (texture != 0)
             {
-                RenderPipeline!.DestroyTexture(texture);
+                RenderPipeline.DestroyTexture(texture);
             }
         }
 
@@ -60,7 +72,7 @@ public class BigImage : UpdatableBigImageBase
 
     public void Delete() => Destruct();
 
-    public global::Liberty.Files.FileSystems.GeneralResult Initialize(BigImageDescription? description)
+    public global::Liberty.Files.FileSystems.GeneralResult Initialize(BigImageDescription description)
     {
         RenderCallback = description.RenderCallback;
 
@@ -70,9 +82,9 @@ public class BigImage : UpdatableBigImageBase
         }
 
         RenderPipeline = description.RenderPipeline;
-        RenderPipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureSquareOnly, out SquareTexturesOnly);
-        RenderPipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxWidth, out MaxWidth);
-        RenderPipeline!.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxHeight, out MaxHeight);
+        RenderPipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureSquareOnly, out SquareTexturesOnly);
+        RenderPipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxWidth, out MaxWidth);
+        RenderPipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureMaxHeight, out MaxHeight);
 
         TextureLibrary = description.TextureLibrary;
 
@@ -108,7 +120,7 @@ public class BigImage : UpdatableBigImageBase
 
     protected bool CreateTextures(ref global::Liberty.Graphics.PixelFormat destinationFormat, ref global::Liberty.Graphics.PixelFormat sourceFormat, global::System.Span<byte> bits, int imageWidth, int imageHeight, int stride)
     {
-        if (TextureLibrary!.ChooseFormat(destinationFormat, out global::Liberty.Graphics.PixelFormat chosenFormat) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (TextureLibrary.ChooseFormat(destinationFormat, out global::Liberty.Graphics.PixelFormat chosenFormat) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
             return false;
         }
@@ -151,16 +163,16 @@ public class BigImage : UpdatableBigImageBase
                     }
                 }
 
-                if (RenderPipeline!.CreateTexture((int)textureWidth, (int)textureHeight, TextureFormat, 1, out texture) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (RenderPipeline.CreateTexture((int)textureWidth, (int)textureHeight, TextureFormat, 1, out texture) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
                     GameLog.Warning($"Failed to allocate {imageWidth} by {imageHeight}, 16 bpp texture.");
                     return false;
                 }
 
-                if (RenderPipeline!.SetTextureLevel(texture, 0, (int)tile.Width, (int)tile.Height, stride, sourceFormat, bits[tile.Offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (RenderPipeline.SetTextureLevel(texture, 0, (int)tile.Width, (int)tile.Height, stride, sourceFormat, bits[tile.Offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
                     GameLog.Warning(" failed to set texture level data ");
-                    RenderPipeline!.DestroyTexture(texture);
+                    RenderPipeline.DestroyTexture(texture);
                     texture = 0;
                     return false;
                 }
@@ -219,7 +231,7 @@ public class BigImage : UpdatableBigImageBase
         }
     }
 
-    public override void RenderRects(global::Liberty.Platform.Interop.Rect? source, global::Liberty.Platform.Interop.Rect? destination)
+    public override void RenderRects(global::Liberty.Platform.Interop.Rect? source, global::Liberty.Platform.Interop.Rect destination)
     {
         global::Liberty.Platform.Interop.Rect sourceRectangle = new global::Liberty.Platform.Interop.Rect();
         if (source != null)
@@ -238,17 +250,17 @@ public class BigImage : UpdatableBigImageBase
             return;
         }
 
-        float xScale = (float)(destination!.Value.Right - destination!.Value.Left) / (float)(sourceRectangle.Right - sourceRectangle.Left);
-        float yScale = (float)(destination!.Value.Bottom - destination!.Value.Top) / (float)(sourceRectangle.Bottom - sourceRectangle.Top);
+        float xScale = (float)(destination.Right - destination.Left) / (float)(sourceRectangle.Right - sourceRectangle.Left);
+        float yScale = (float)(destination.Bottom - destination.Top) / (float)(sourceRectangle.Bottom - sourceRectangle.Top);
 
-        float tileLeft = (float)destination!.Value.Left;
+        float tileLeft = (float)destination.Left;
 
         for (uint column = 0; column < ColumnCount; column++)
         {
             float textureURange = Uvs[(int)(4 * column + 1)].U - Uvs[(int)(4 * column)].U;
             float tileWidth = (float)GetColumnWidth(column) * xScale * textureURange;
 
-            float tileTop = (float)destination!.Value.Top;
+            float tileTop = (float)destination.Top;
 
             for (uint row = 0; row < RowCount; row++)
             {
@@ -310,7 +322,7 @@ public class BigImage : UpdatableBigImageBase
             {
                 BigImage.Tile tile = GetTile(column, row, byteDepth, stride);
 
-                if (RenderPipeline!.SetTextureLevel(Textures[(int)(column + row * ColumnCount)], 0, (int)tile.Width, (int)tile.Height, stride, format, bits[tile.Offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
+                if (RenderPipeline.SetTextureLevel(Textures[(int)(column + row * ColumnCount)], 0, (int)tile.Width, (int)tile.Height, stride, format, bits[tile.Offset..], default, default) != global::Liberty.Graphics.GraphicsResult.Ok)
                 {
                     GameLog.Notice(" failed to set texture level data ");
                     return global::Liberty.Files.FileSystems.GeneralResult.Generic;

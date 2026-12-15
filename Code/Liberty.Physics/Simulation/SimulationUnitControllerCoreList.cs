@@ -5,6 +5,6 @@ namespace Liberty.Physics.Simulation;
 
 internal class SimulationUnitControllerCoreList
 {
-	public IController Controller;
+	public required IController Controller;
 	public CoreList2 CoresControlledBy = new CoreList2();
 }

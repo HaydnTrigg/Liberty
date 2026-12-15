@@ -7,18 +7,14 @@ internal class SimulationUnitsManager
 {
 	public const int SlotCount = 100;
 
-	public SimulationUnit[] UnitSlots = new SimulationUnit[SlotCount];
-	public SimulationUnit StillSlot;
+	public SimulationUnit?[] UnitSlots = new SimulationUnit?[SlotCount];
+	public SimulationUnit? StillSlot;
 
-	public SimulationUnitsManager()
-	{
-		UnitSlots[0] = null;
-		StillSlot = null;
-	}
+	public SimulationUnitsManager() { }
 
-	public void AddUnitToSlot(SimulationUnit simulationUnit, ref SimulationUnit slot)
+	public void AddUnitToSlot(SimulationUnit simulationUnit, ref SimulationUnit? slot)
 	{
-		SimulationUnit firstUnit = slot;
+		SimulationUnit? firstUnit = slot;
 		simulationUnit.NextUnit = firstUnit;
 		if (firstUnit != null)
 		{
@@ -30,13 +26,13 @@ internal class SimulationUnitsManager
 
 	public void AddUnitToManager(SimulationUnit simulationUnit)
 	{
-		ref SimulationUnit slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
+		ref SimulationUnit? slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
 		AddUnitToSlot(simulationUnit, ref slot);
 	}
 
-	public void RemoveUnitFromSlot(SimulationUnit simulationUnit, ref SimulationUnit slot)
+	public void RemoveUnitFromSlot(SimulationUnit simulationUnit, ref SimulationUnit? slot)
 	{
-		SimulationUnit previousUnit, nextUnit;
+		SimulationUnit? previousUnit, nextUnit;
 		previousUnit = simulationUnit.PreviousUnit;
 		nextUnit = simulationUnit.NextUnit;
 
@@ -56,16 +52,16 @@ internal class SimulationUnitsManager
 
 	public void RemoveUnitFromManager(SimulationUnit simulationUnit)
 	{
-		ref SimulationUnit slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
+		ref SimulationUnit? slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
 		RemoveUnitFromSlot(simulationUnit, ref slot);
 	}
 
 	public void SimulateUnitsPsi(PhysicsEnvironment environment, VectorList<Core> touchedCores)
 	{
-		SimulationUnit unit;
-		SimulationUnit nextUnit;
-		SimulationUnit secondNextUnit;
-		SimulationUnit thirdNextUnit;
+		SimulationUnit? unit;
+		SimulationUnit? nextUnit;
+		SimulationUnit? secondNextUnit;
+		SimulationUnit? thirdNextUnit;
 
 		SimulationUnitsManager manager = this;
 		SimulationEvent simulationEvent = new SimulationEvent(environment);

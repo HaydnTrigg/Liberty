@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Client.Interface;
 
 public class Window3D : LinkTree<Window3D>
@@ -66,9 +67,15 @@ public class Window3D : LinkTree<Window3D>
         MoveTo(placement.Translation);
     }
 
-    public virtual bool Setup(Window3D? parent, object? argument)
+    public virtual bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         return SetupOwn(parent);
+    }
+
+    protected static T RequireSetup<T>(IWindowSetup? setup)
+        where T : class, IWindowSetup
+    {
+        return (T)(setup ?? throw new InvalidOperationException($"The window needs a {typeof(T).Name}."));
     }
 
     public bool SetupOwn(Window3D? parent)
@@ -148,7 +155,7 @@ public class Window3D : LinkTree<Window3D>
         return false;
     }
 
-    public virtual bool OnMouseButton(WindowEvent? mouseEvent)
+    public virtual bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (Parent != null)
         {
@@ -167,7 +174,7 @@ public class Window3D : LinkTree<Window3D>
         return false;
     }
 
-    public virtual bool HandleCommand(int command, WindowControl? sender, int value)
+    public virtual bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         return false;
     }
@@ -203,7 +210,7 @@ public class Window3D : LinkTree<Window3D>
 
     public string? Type;
 
-    public string Name = "";
+    public string? Name = "";
 
     public Window3D? NextCapture;
 
@@ -240,7 +247,7 @@ public class Window3D : LinkTree<Window3D>
         }
         for (int windowIndex = 0; windowIndex < list.Count; windowIndex++)
         {
-            list.Windows[windowIndex]!.Draw();
+            list.Windows[windowIndex].Draw();
         }
     }
 }

@@ -16,7 +16,7 @@ public class CostumeDescriptions
         return id;
     }
 
-    public string? GetPartMesh(int type, uint id)
+    public string? GetPartMesh(CostumePart type, uint id)
     {
         string? mesh = null;
         Bodypart? found = FindBodypart(type, id);
@@ -44,12 +44,12 @@ public class CostumeDescriptions
 
     public void Delete() => Destruct();
 
-    public Bodypart? FindBodypart(int type, uint id)
+    public Bodypart? FindBodypart(CostumePart type, uint id)
     {
-        return Bodyparts[type].GetValueOrDefault(id);
+        return Bodyparts[(int)type].GetValueOrDefault(id);
     }
 
-    public Bodypart? FindBodypart(int type, string? name)
+    public Bodypart? FindBodypart(CostumePart type, string? name)
     {
         return FindBodypart(type, NameToId(name));
     }
@@ -96,22 +96,22 @@ public class CostumeDescriptions
         uint[] accessories = new uint[found.AccessoryCount];
         for (int accessoryIndex = 0; accessoryIndex < accessories.Length; accessoryIndex++)
         {
-            accessories[accessoryIndex] = found.Accessories[accessoryIndex].GetNameCrc();
+            accessories[accessoryIndex] = found.Accessory(accessoryIndex).GetNameCrc();
         }
         result.SetAccessories(accessories);
     }
 
-    public int GetCostumeGender(in Costume costume)
+    public Gender GetCostumeGender(in Costume costume)
     {
-        int gender = 0;
+        Gender gender = Gender.None;
         global::System.Span<uint> parts = [costume.Body, costume.Head, costume.LeftHand, costume.RightHand];
-        for (int type = 0; type < 4; type++)
+        for (CostumePart type = CostumePart.Body; type <= CostumePart.RightHand; type++)
         {
-            if (parts[type] == 0)
+            if (parts[(int)type] == 0)
             {
                 continue;
             }
-            Bodypart? part = FindBodypart(type, parts[type]);
+            Bodypart? part = FindBodypart(type, parts[(int)type]);
             if (part == null)
             {
                 continue;
@@ -124,7 +124,7 @@ public class CostumeDescriptions
         return gender;
     }
 
-    private void LoadBodypart(int type, int gender, DetailSwitchTable? table, IniFileReader? ini)
+    private void LoadBodypart(CostumePart type, Gender gender, DetailSwitchTable? table, IniFileReader ini)
     {
         string nickname = "";
         string mesh = "";
@@ -151,10 +151,10 @@ public class CostumeDescriptions
 
         Bodypart part = new Bodypart();
         part.Initialize(nickname, mesh, gender, table);
-        Bodyparts[type].TryAdd(part.Id, part);
+        Bodyparts[(int)type].TryAdd(part.Id, part);
     }
 
-    private void LoadAccessory(IniFileReader? ini)
+    private void LoadAccessory(IniFileReader ini)
     {
         string nickname = "";
         string mesh = "";
@@ -181,7 +181,7 @@ public class CostumeDescriptions
             }
             else if (ini.IsValue("material_library"))
             {
-                materials.Add(ini.GetValueString()!);
+                materials.Add(ini.GetValueString());
             }
         }
 
@@ -190,7 +190,7 @@ public class CostumeDescriptions
         Accessories.TryAdd(item.Id, item);
     }
 
-    public void LoadBodyparts(string? file)
+    public void LoadBodyparts(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
@@ -200,12 +200,12 @@ public class CostumeDescriptions
         }
 
         DetailSwitchTable? table = null;
-        int gender = 0;
+        Gender gender = Gender.None;
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("Skeleton"))
             {
-                gender = 0;
+                gender = Gender.None;
                 while (ini.ReadValue())
                 {
                     if (ini.IsValue("nomotion"))
@@ -217,15 +217,15 @@ public class CostumeDescriptions
                         string? sex = ini.GetValueString();
                         if (string.Equals(sex, "none", StringComparison.OrdinalIgnoreCase))
                         {
-                            gender = 0;
+                            gender = Gender.None;
                         }
                         else if (string.Equals(sex, "male", StringComparison.OrdinalIgnoreCase))
                         {
-                            gender = 1;
+                            gender = Gender.Male;
                         }
                         else if (string.Equals(sex, "female", StringComparison.OrdinalIgnoreCase))
                         {
-                            gender = 2;
+                            gender = Gender.Female;
                         }
                     }
                 }
@@ -260,8 +260,7 @@ public class CostumeDescriptions
             }
             else
             {
-                int type = GetPartType(ini.GetHeader());
-                if (type != -1)
+                if (TryGetPart(ini.GetHeader(), out CostumePart type))
                 {
                     LoadBodypart(type, gender, table, ini);
                 }
@@ -274,7 +273,7 @@ public class CostumeDescriptions
         ini.Close();
     }
 
-    public void LoadCostumes(string? file)
+    public void LoadCostumes(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
@@ -298,7 +297,7 @@ public class CostumeDescriptions
                 if (ini.IsValue("nickname"))
                 {
                     string? name = ini.GetValueString();
-                    nickname = name!;
+                    nickname = name;
                     description.Id = NameToId(name);
                 }
                 else if (ini.IsValue("accessory"))
@@ -309,7 +308,7 @@ public class CostumeDescriptions
                     {
                         GameLog.Warning($"Cannot find accessory {name} for costume {nickname}");
                     }
-                    else if (description.AccessoryCount >= 8)
+                    else if (description.AccessoryCount >= Costume.MaxAccessories)
                     {
                         GameLog.Warning($"Too many accessories for costume {nickname}, {name} ignored");
                     }
@@ -321,8 +320,7 @@ public class CostumeDescriptions
                 else
                 {
                     string? typeName = ini.GetValueName();
-                    int type = GetPartType(typeName);
-                    if (type == -1)
+                    if (!TryGetPart(typeName, out CostumePart type))
                     {
                         GameLog.Warning($"Invalid part type {typeName} for costume {nickname}");
                         continue;
@@ -345,13 +343,13 @@ public class CostumeDescriptions
         ini.Close();
     }
 
-    public static bool AdjustGender(ref int gender, int partGender)
+    public static bool AdjustGender(ref Gender gender, Gender partGender)
     {
-        if (partGender == 0)
+        if (partGender == Gender.None)
         {
             return true;
         }
-        if (gender == 0)
+        if (gender == Gender.None)
         {
             gender = partGender;
             return true;
@@ -359,7 +357,7 @@ public class CostumeDescriptions
         return gender == partGender;
     }
 
-    public static void LoadBodypartFile(string? fileName)
+    public static void LoadBodypartFile(string fileName)
     {
         if (s_descriptions == null)
         {
@@ -368,7 +366,7 @@ public class CostumeDescriptions
         s_descriptions.LoadBodyparts(fileName);
     }
 
-    public static void LoadCostumeFile(string? fileName)
+    public static void LoadCostumeFile(string fileName)
     {
         if (s_descriptions == null)
         {
@@ -388,6 +386,8 @@ public class CostumeDescriptions
         return s_descriptions;
     }
 
+    public static CostumeDescriptions Required => s_descriptions ?? throw new InvalidOperationException("No costume descriptions were read.");
+
     internal static CostumeDescriptions? s_descriptions;
 
     internal static readonly string?[] s_partTypeNames = ["Body", "Head", "LeftHand", "RightHand"];
@@ -402,19 +402,19 @@ public class CostumeDescriptions
         return NicknameId.Create(name);
     }
 
-    internal static int GetPartType(string? name)
+    internal static bool TryGetPart(string? name, out CostumePart part)
     {
-        for (int type = 0; type < 4; type++)
+        for (part = CostumePart.Body; part <= CostumePart.RightHand; part++)
         {
-            if (string.Equals(CostumeDescriptions.s_partTypeNames[type], name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(CostumeDescriptions.s_partTypeNames[(int)part], name, StringComparison.OrdinalIgnoreCase))
             {
-                return type;
+                return true;
             }
         }
-        return -1;
+        return false;
     }
 
-    internal static void AddName(List<string> names, string? name)
+    internal static void AddName(List<string> names, string name)
     {
         foreach (string known in names)
         {
@@ -423,6 +423,6 @@ public class CostumeDescriptions
                 return;
             }
         }
-        names.Add(name!);
+        names.Add(name);
     }
 }

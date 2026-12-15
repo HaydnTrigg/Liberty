@@ -1,3 +1,4 @@
+using Liberty.Engine.Mathematics;
 using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Simulation;
@@ -15,7 +16,7 @@ internal class AnomalyLimits
 	public AnomalyLimits()
 	{
 		MaxVelocity = 2000.0f;
-		MaxAngularVelocityPerPsi = (float)(NumericLimits.Pi * 0.5f);
+		MaxAngularVelocityPerPsi = (float)(MathConstants.Pi * 0.5f);
 		MaxCollisionsPerPsi = 70000;
 	}
 

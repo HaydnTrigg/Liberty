@@ -9,7 +9,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsPlayerLine : GcsCopyableLine
 {
-    public List<uint> Clients = new();
+    public List<ClientId> Clients = new();
 
     public GcsPlayerLine Clone()
     {
@@ -33,18 +33,18 @@ public class GcsPlayerLine : GcsCopyableLine
         Clients.AddRange(other.Clients);
     }
 
-    public GcsPlayerLine(SystemInfo? system) : base(system, 0, 0)
+    public GcsPlayerLine(SystemInfo? system) : base(system, ObjectId.None, ObjectId.None)
     {
     }
 
     public override bool CanSend()
     {
-        foreach (uint client in Clients)
+        foreach (ClientId client in Clients)
         {
             ContentPlayer? player = ContentPlayer.Find(client);
             if (player != null && player.HasShip())
             {
-                if (Sender != 0 && !SpaceObjects.ExistsAndAlive(Sender))
+                if (Sender != ObjectId.None && !SpaceObjects.ExistsAndAlive(Sender))
                 {
                     return false;
                 }
@@ -72,7 +72,7 @@ public class GcsPlayerLine : GcsCopyableLine
         }
 
         ContentPlayer? player = null;
-        foreach (uint client in Clients)
+        foreach (ClientId client in Clients)
         {
             player = ContentPlayer.Find(client);
             if (player == null)
@@ -95,15 +95,15 @@ public class GcsPlayerLine : GcsCopyableLine
         {
             float time = GetLength() + GcsLineParts.RecordExtraTime;
             uint line = Lines[^1];
-            uint ship = player.GetShipId();
-            uint id = System.GetId();
+            ObjectId ship = player.GetShipId();
+            SystemId id = RequiredSystem.GetId();
             ContentModule.Current._gcsManager.AddRecord(id, Sender, ship, line, time);
         }
     }
 
     public override bool IsDone(CommCompleteMessage done)
     {
-        foreach (uint client in Clients)
+        foreach (ClientId client in Clients)
         {
             ContentPlayer? player = ContentPlayer.FindByShip(done.Receiver);
             if (player != null && player.Client == client && Sender == done.Sender && Lines[^1] == done.Line)
@@ -114,7 +114,7 @@ public class GcsPlayerLine : GcsCopyableLine
         return false;
     }
 
-    public override GcsCopyableLine? CloneLine()
+    public override GcsCopyableLine CloneLine()
     {
         return Clone();
     }

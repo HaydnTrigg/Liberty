@@ -4,6 +4,6 @@ public class ClientRequestSetCashPacket : ValuePacket
 {
     public ClientRequestSetCashPacket()
     {
-        SetType(ClientPacketType.RequestSetCash);
+        SetType(PacketType.RequestSetCash);
     }
 }

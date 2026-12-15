@@ -43,6 +43,6 @@ internal static class SoundDecoder
         {
             pcm = pcm[..(length * channels)];
         }
-        return new DecodedSound(channels, 16, rate, MemoryMarshal.AsBytes(pcm).ToArray());
+        return new DecodedSound(channels, SourcePcm.SampleBits, rate, MemoryMarshal.AsBytes(pcm).ToArray());
     }
 }

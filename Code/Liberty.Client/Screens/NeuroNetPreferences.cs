@@ -15,62 +15,13 @@ public class NeuroNetPreferences : WindowControl
     public bool ApplyOptionsWhenRead;
     public uint ChosenWidth;
     public bool ChosenIs32Bit;
-    public StaticControl? Box;
-    public TextControl? ScreenTitle;
-    public Window3D? CloseButton;
-    public ButtonControl? KeymapButton;
-    public ButtonControl? InterfaceButton;
-    public ButtonControl? VideoButton;
-    public ButtonControl? AudioButton;
-    public Window3D? CreditsButton;
-    public ButtonControl? MainMenuButton;
-    public TextControl?[] TabTexts = new TextControl?[4];
-    public TextControl? CreditsText;
-    public TextControl? MainMenuText;
-    public TextControl?[] CommandTexts = new TextControl?[13];
-    public TextControl?[] KeyTexts = new TextControl?[13];
-    public TextControl?[] SecondKeyTexts = new TextControl?[13];
-    public WireStaticControl?[] RowFrames = new WireStaticControl?[14];
-    public WireButtonControl?[] KeyButtons = new WireButtonControl?[13];
-    public WireButtonControl?[] SecondKeyButtons = new WireButtonControl?[13];
-    public UIScroll? KeymapScroll;
-    public Window3D? KeymapPrimaryHeading;
-    public Window3D? KeymapSecondaryHeading;
-    public WireButtonControl?[] GroupButtons = new WireButtonControl?[3];
-    public TextControl?[] GroupTexts = new TextControl?[3];
-    public Window3D? SetKeyFrame;
-    public TextControl? SetKeyTopText;
-    public TextControl? SetKeyMiddleText;
-    public TextControl? SetKeyBottomText;
-    public WireButtonControl? SetKeyOverwriteButton;
-    public WireButtonControl? SetKeyCancelButton;
-    public WindowControl? SetKeyOverwriteText;
-    public WindowControl? SetKeyCancelText;
     public List<PreferenceOption> InterfaceOptions = [];
     public List<PreferenceOption> AudioOptions = [];
     public List<PreferenceOption> VideoOptions = [];
-    public WindowControl?[] DisplayModeControls = new WindowControl?[4];
-    public TextControl?[] OptionTitleTexts = new TextControl?[14];
-    public TextControl?[] OptionTexts = new TextControl?[14];
-    public ToggleButtonControl?[] OptionToggles = new ToggleButtonControl?[14];
-    public TextControl?[] OptionToggleTexts = new TextControl?[14];
-    public UIScroll?[] OptionScrolls = new UIScroll?[14];
-    public TextControl?[] OptionScrollTextsLeft = new TextControl?[14];
-    public TextControl?[] OptionScrollTextsRight = new TextControl?[14];
-    public TextControl?[] OptionSmallTexts = new TextControl?[14];
-    public WireButtonControl?[] OptionSmallButtons = new WireButtonControl?[14];
-    public TextControl?[] OptionSmallButtonTexts = new TextControl?[14];
-    public Window3D? OptionStaticBar;
-    public WireButtonControl? CancelButton;
-    public TextControl? CancelText;
-    public WireButtonControl? DefaultsButton;
-    public TextControl? DefaultsText;
     public float[] OptionValuesWhenShown = [];
-    public UIScroll? OptionsScroll;
     public int FirstShownOption;
-    public BaseRichTextWindow? CreditsMessage;
-    public int ShownPage;
-    public int PressedButton;
+    public PreferencesButton ShownPage;
+    public PreferencesButton PressedButton;
     public List<PreferenceKey>[] KeyGroups = [[], [], []];
     public int ShownGroup;
     public double TabSlide;
@@ -86,7 +37,7 @@ public class NeuroNetPreferences : WindowControl
     public bool KeyFound;
     public int FoundRow;
     public int FoundGroup;
-    public int FoundCommand;
+    public UserCommand FoundCommand;
     public double ModelTurnDegrees;
     public bool PageChosen;
     public bool TurnedOver;
@@ -96,13 +47,15 @@ public class NeuroNetPreferences : WindowControl
     public bool DisplayIs32Bit;
     public double ConfirmSecondsLeft;
     public bool SpreadingDetail;
-    public PreferenceResolution[] Resolutions = new PreferenceResolution[10];
-    public bool[] ResolutionAvailable = new bool[10];
+    public PreferenceResolution[] Resolutions = new PreferenceResolution[ResolutionCount];
+    public bool[] ResolutionAvailable = new bool[ResolutionCount];
     public int OfferedCount;
-    public int[] OfferedIndex = new int[10];
+    public int[] OfferedIndex = new int[ResolutionCount];
     public bool Offers32BitModes;
 
-    public override bool Setup(Window3D? parent, object? argument)
+    private ControlSet Controls { get => field ?? throw new InvalidOperationException("The preferences window has no controls."); set; }
+
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         SettingUp = true;
         ApplyOptionsWhenRead = false;
@@ -119,22 +72,18 @@ public class NeuroNetPreferences : WindowControl
         PageChanged = false;
         KeyFound = false;
         QuestionShown = false;
-        Box = null;
-        CloseButton = null;
-        CreditsButton = null;
-        CreditsText = null;
 
-        int index, buttonIndex;
-        for (index = 0; index < 5; index++)
+        int index;
+        for (index = 0; index < ResolutionsPerDepth; index++)
         {
             Resolutions[index].Width = s_resolutionWidths[index];
             Resolutions[index].Height = s_resolutionHeights[index];
             Resolutions[index].BitsPerPixel = 16;
-            Resolutions[index + 5].Width = s_resolutionWidths[index];
-            Resolutions[index + 5].Height = s_resolutionHeights[index];
-            Resolutions[index + 5].BitsPerPixel = 32;
+            Resolutions[index + ResolutionsPerDepth].Width = s_resolutionWidths[index];
+            Resolutions[index + ResolutionsPerDepth].Height = s_resolutionHeights[index];
+            Resolutions[index + ResolutionsPerDepth].BitsPerPixel = 32;
         }
-        for (index = 0; index < 10; index++)
+        for (index = 0; index < ResolutionCount; index++)
         {
             ResolutionAvailable[index] = false;
             OfferedIndex[index] = -1;
@@ -144,26 +93,12 @@ public class NeuroNetPreferences : WindowControl
 
         ShownGroup = 0;
         WindowManager.NeuroNetDialogOpen = true;
-        InGame = (int)argument! == 0;
+        InGame = RequireSetup<PreferencesSetup>(setup).InGame;
         if (InGame)
         {
             MouseShownBeforePause = NeuroNetPause.Suspend();
         }
-        ShownPage = PageKeys;
-
-        Vector zero = new Vector(0.0f, 0.0f, 0.0f);
-        if (InGame)
-        {
-            CreateStatic("Options_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f),
-                null, zero, false, false, false, true, true, false, 0);
-            CreateStatic("OptionsBox", "Interface\\NeuroNet\\Inventory\\FRONT_options_box2.cmp",
-                new Vector(0.0f, -0.075f, -1.0f), null, zero, false, false, false, true, true, false, 0);
-        }
-        else
-        {
-            Box = CreateStatic("big box", "Interface\\NeuroNet\\Inventory\\FRONT_shortoptions_box2.cmp",
-                new Vector(0.15f, -0.051f, -1.0f), null, zero, false, false, false, true, true, false, 0);
-        }
+        ShownPage = PreferencesButton.Keys;
 
         ChosenWidth = 0;
         DisplayWidth = 0;
@@ -175,245 +110,19 @@ public class NeuroNetPreferences : WindowControl
             ChosenIs32Bit = false;
         }
 
-        if (InGame)
-        {
-            CloseButton = CreateButtonControl("PreferencesCloseButton", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.43f, 0.231f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
-            ScreenTitle = CreateText("Screen Title", "PageHeader", new Vector(-0.09f, 0.247f, 0.0f), null, 0.481f, 0.06f,
-                (int)IdsOptions, 1, 0, true);
-        }
-        else
-        {
-            ScreenTitle = CreateText("Screen Title", "PageHeader", new Vector(-0.09f, 0.279f, 0.0f), null, 0.481f, 0.06f,
-                (int)IdsOptions, 1, 0, true);
-        }
-        ScreenTitle!.Color = InterfaceColors.LightBlue;
-
-        float tabX = -0.3f;
-        float top = 0.205f;
-        float step = 0.077f;
-        if (!InGame)
-        {
-            tabX = -0.33f;
-            top = 0.21f;
-            step = 0.085f;
-        }
-        const string ButtonModel = "Interface\\NeuroNet\\Inventory\\FRONT_button.cmp";
-        InterfaceButton = CreateButtonControl("interfaceButton", ButtonModel, null, "ui_select_item", null,
-            new Vector(tabX, top, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, 0, 0, 0);
-        KeymapButton = CreateButtonControl("keymapButton", ButtonModel, null, "ui_select_item", null,
-            new Vector(tabX, top - step, 0.0f), null, new Vector(0.13f, 0.025f, 0.0f), false, false, 0, 0, 0);
-        VideoButton = CreateButtonControl("VideoButton", ButtonModel, null, "ui_select_item", null,
-            new Vector(tabX, top - step * 2, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, 0, 0, 0);
-        AudioButton = CreateButtonControl("AudioButton", ButtonModel, null, "ui_select_item", null,
-            new Vector(tabX, top - step * 3, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, 0, 0, 0);
-        if (!InGame)
-        {
-            CreditsButton = CreateButtonControl("CreditsButton", ButtonModel, null, "ui_select_item", null,
-                new Vector(tabX, top - step * 4, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, 0, 0, 0);
-        }
-        MainMenuButton = CreateButtonControl("MainMenuButton", ButtonModel, null, "ui_select_item", null,
-            new Vector(tabX, top - step * 6, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, 0, 0, 0);
-
-        tabX = (float)(tabX - 0.13);
-        TabTexts[1] = CreateText("InterfaceText", "ButtonText", new Vector(tabX, (float)(top + 0.015), 0.0f), null, 0.258f, 0.03f, (int)IdsGeneral, 1, 0, true);
-        TabTexts[1]!.SetClickable(true);
-        TabTexts[0] = CreateText("keymapText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step), 0.0f), null, 0.258f, 0.03f,
-            (int)IdsControls, 1, 0, true);
-        TabTexts[0]!.SetClickable(true);
-        TabTexts[2] = CreateText("VideoText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 2), 0.0f), null, 0.258f, 0.03f,
-            (int)IdsPerformance, 1, 0, true);
-        TabTexts[2]!.SetClickable(true);
-        TabTexts[3] = CreateText("AudioText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 3), 0.0f), null, 0.258f, 0.03f,
-            (int)IdsAudio, 1, 0, true);
-        TabTexts[3]!.SetClickable(true);
-        if (!InGame)
-        {
-            CreditsText = CreateText("CreditsText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 4), 0.0f), null, 0.258f,
-                0.03f, (int)IdsCredits, 1, 0, true);
-            CreditsText!.SetClickable(true);
-            MainMenuText = CreateText("mainMenuText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 6), 0.0f), null, 0.258f,
-                0.03f, (int)IdsMainMenu, 1, 0, true);
-        }
-        else
-        {
-            MainMenuText = CreateText("mainMenuText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 6), 0.0f), null, 0.258f,
-                0.03f, (int)ResourceStrings.IdsReturnToGame, 1, 0, true);
-        }
-        MainMenuText!.SetClickable(true);
-        MainMenuText!.Color = InterfaceColors.LightBlue;
-
-        top = 0.195f;
-        if (!InGame)
-        {
-            top = 0.205f;
-        }
         ReadOptions(s_optionsFile);
-        string name;
-        for (index = 0; index < OptionRowCount; index++)
-        {
-            float rowY = top - index * 0.035f;
-            name = $"opt_titleText {index}";
-            OptionTitleTexts[index] = CreateText(name, "PageHeader", new Vector(-0.03f, rowY, 0.0f), null, 0.215f, 0.03f, 0,
-                0, 0, false);
-            name = $"opt_text {index}";
-            OptionTexts[index] = CreateText(name, "SubHeader", new Vector(0.0f, rowY, 0.0f), null, 0.215f, 0.03f, 0, 0, 0,
-                false);
-            OptionTexts[index]!.SetClickable(true);
-            OptionTexts[index]!.MouseBlink = false;
-            name = $"opt_toggle {index}";
-            OptionToggles[index] = CreateToggleButton(name, "Interface\\NeuroNet\\Inventory\\check.3db",
-                "Interface\\NeuroNet\\Inventory\\repairblackbox.3db", "ui_shipview_select", null,
-                new Vector(0.415f, rowY, 0.0f), null, new Vector(0.015f, 0.015f, 0.0f), false, false, (int)IdsEnabled,
-                (int)IdsDisabled);
-            OptionToggles[index]!.SetDrawWire(true);
-            OptionToggles[index]!.CustomColor = InterfaceColors.Gray;
-            name = $"opt_toggleText {index}";
-            OptionToggleTexts[index] = CreateText(name, "SubHeader", new Vector(0.28f, rowY - 0.003f, 0.0f), null, 0.22f, 0.03f, 0, 2, 0, false);
-            name = $"opt_scroll {index}";
-            OptionScrolls[index] = CreateScroll(name, new Vector(0.19f, top + 0.007f - index * 0.035f, -1.0f), 0.24f, 0.014f, 0, 100, 1,
-                true);
-            OptionScrolls[index]!.SetScrollRange(0, 100);
-            MakeDiscrete(OptionScrolls[index]);
-            name = $"opt_smallText {index}";
-            OptionSmallTexts[index] = CreateText(name, "HudSmall", new Vector(0.133f, rowY, 0.0f), null, 0.11f, 0.02f, 0, 2, 0,
-                false);
-            name = $"opt_scrollTextLeft {index}";
-            OptionScrollTextsLeft[index] = CreateText(name, "ToolTip", new Vector(0.26f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, 0,
-                0, 0, false);
-            name = $"opt_scrollTextRight {index}";
-            OptionScrollTextsRight[index] = CreateText(name, "ToolTip", new Vector(0.359f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, 0, 2, 0, false);
-            name = $"opt_smallBtn {index}";
-            OptionSmallButtons[index] = CreateButton(name, "ui_select_item", new Vector(0.32f, rowY, 0.0f), new Vector(0.09f, 0.011f, 0.0f),
-                false, 0, 0, 0);
-            OptionSmallButtons[index]!.Color = InterfaceColors.Gray;
-            OptionSmallButtons[index]!.Flush = true;
-            name = $"opt_smallBtnText {index}";
-            OptionSmallButtonTexts[index] = CreateText(name, "ItemName", new Vector(0.32f, rowY - 0.003f, 0.0f), null, 0.18f, 0.03f, 0, 1, 0, false);
-        }
-
+        ReadKeyGroups(s_keysFile);
         FirstShownOption = 0;
-        OptionsScroll = CreateScroll("opt_rows_scroll", new Vector(0.445f, top + 0.015f, -1.0f), 0.015f,
-            OptionRowCount * 0.035f - 0.005f, 0, OptionRowCount - 1, OptionRowCount, false);
-        OptionsScroll!.Hide();
-
-        OptionStaticBar = CreateWireStatic("opt_static_bar", new Vector(0.31f, 0.31f, -1.0f), new Vector(0.53f, 0.0295f, 0.0f), false,
-            0, WireControls.Top);
-        CancelButton = CreateButton("opt_cancel_btn", "ui_select_item", new Vector(0.301f, -0.295f, 0.0f),
-            new Vector(0.07f, 0.015f, 0.0f), false, 0, 0, 0);
-        DefaultsButton = CreateButton("opt_set_defaults_btn", "ui_select_item", new Vector(-0.015f, -0.295f, 0.0f),
-            new Vector(0.07f, 0.015f, 0.0f), false, 0, 0, 0);
-        CancelButton!.Color = InterfaceColors.Gray;
-        DefaultsButton!.Color = InterfaceColors.Gray;
-        CancelText = CreateText("opt_cancel_txt", "ItemName", new Vector(0.301f, -0.297f, 0.0f), null, 0.27f, 0.03f, (int)ResourceStrings.IdsCancel, 1, 0, false);
-        DefaultsText = CreateText("opt_set_defaults_txt", "ItemName", new Vector(-0.015f, -0.297f, 0.0f), null, 0.27f,
-            0.03f, (int)IdsDefault, 1, 0, false);
-        UICycle? cycle = CreateCycle("video_mode_cycle", new Vector(0.415f, 0.219f, -1.0f), 0.012f, 0.025f, 0, 0, 0, false);
-        DisplayModeControls[0] = cycle;
-        DisplayModeControls[1] = CreateWireStatic("video_mode_box", new Vector(0.604f, 0.412f, -1.0f), new Vector(0.22f, 0.025f, 0.0f),
-            false, 0, WireControls.AllSides);
-        DisplayModeControls[2] = CreateWireStatic("video_mode_box2", new Vector(0.842f, 0.412f, -1.0f), new Vector(0.013f, 0.025f, 0.0f),
-            false, 0, WireControls.AllSides);
-        DisplayModeControls[3] = CreateText("video_mode_text", "ItemName", new Vector(0.301f, 0.202f, 0.0f), null, 0.219f, 0.03f,
-            0, 1, 0, false);
-        MakeDiscrete(cycle);
-        DisplayModeControls[3]!.SetClickable(true);
+        Controls = new ControlSet(this);
         SetChanged(false);
         HideAudioPage();
         HideVideoPage();
-
-        ReadKeyGroups(s_keysFile);
-        KeymapScroll = CreateScroll("keymap_scroll", new Vector(0.415f, 0.135f, -1.0f), 0.015f, 0.39f, 0,
-            KeyGroups[0].Count, KeyRowCount, false);
-        for (buttonIndex = 0; buttonIndex < 3; buttonIndex++)
-        {
-            name = $"IGroup_Btn_Row{buttonIndex}";
-            GroupButtons[buttonIndex] = CreateButton(name, "ui_select_item", new Vector((float)(buttonIndex * 0.175 - 0.03), 0.19f, 0.0f),
-                new Vector(0.07f, 0.015f, 0.0f), false, 0, 0, WireControls.AllSides);
-            GroupButtons[buttonIndex]!.BlinkOver = false;
-        }
-        GroupTexts[0] = CreateText("IGroup_Txt_Row1", "ItemName", new Vector(-0.028f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
-            (int)IdsShipControls, 1, 0, false);
-        GroupTexts[1] = CreateText("IGroup_Txt_Row2", "ItemName", new Vector(0.148f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
-            (int)IdsUserInterface, 1, 0, false);
-        GroupTexts[2] = CreateText("IGroup_Txt_Row3", "ItemName", new Vector(0.324f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
-            (int)IdsMultiplayer, 1, 0, false);
-        for (index = 0; index < 3; index++)
-        {
-            GroupTexts[index]!.SetClickable(true);
-        }
-        for (buttonIndex = 0; buttonIndex < KeyRowCount; buttonIndex++)
-        {
-            name = $"IBtn_Row{buttonIndex}";
-            KeyButtons[buttonIndex] = CreateButton(name, "ui_select_item", new Vector(0.34f, (float)(0.1745 - (buttonIndex - 1) * 0.059), -1.0f),
-                new Vector(0.15f, 0.0295f, 0.0f), false, 0, 0, WireControls.Right | WireControls.Left);
-            KeyButtons[buttonIndex]!.BlinkOver = false;
-            name = $"IBtn_alt_Row{buttonIndex}";
-            SecondKeyButtons[buttonIndex] = CreateButton(name, "ui_select_item", new Vector(0.64f, (float)(0.1745 - (buttonIndex - 1) * 0.059), -1.0f),
-                new Vector(0.15f, 0.0295f, 0.0f), false, 0, 0, 0);
-            SecondKeyButtons[buttonIndex]!.Sides = 0;
-            name = $"ICommand_Row{buttonIndex}";
-            CommandTexts[buttonIndex] = CreateText(name, "ItemName", new Vector(-0.014f, (float)(0.128f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
-                0.196f, 0.03f, 0, 0, 0, false);
-            CommandTexts[buttonIndex]!.SetClickable(true);
-            CommandTexts[buttonIndex]!.MouseBlink = false;
-            name = $"IKey_Row{buttonIndex}";
-            KeyTexts[buttonIndex] = CreateText(name, "ItemName", new Vector(0.17f, (float)(0.133f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
-                0.145f, 0.017f, 0, 1, 0, false);
-            name = $"IKey_alt_Row{buttonIndex}";
-            SecondKeyTexts[buttonIndex] = CreateText(name, "ItemName", new Vector(0.316f, (float)(0.133f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
-                0.145f, 0.017f, 0, 1, 0, false);
-            KeyTexts[buttonIndex]!.SetClickable(true);
-            SecondKeyTexts[buttonIndex]!.SetClickable(true);
-        }
-        KeymapPrimaryHeading = CreateText("keymap_col1", "ItemName", new Vector(0.17f, 0.153f, 0.0f), null, 0.145f, 0.017f, (int)IdsPrimary, 1, 0, false);
-        KeymapSecondaryHeading = CreateText("keymap_col2", "ItemName", new Vector(0.316f, 0.153f, 0.0f), null, 0.145f, 0.017f, (int)IdsSecondary, 1, 0, false);
-        for (index = 0; index < OptionRowCount; index++)
-        {
-            name = $"Istatics_Row{index}";
-            RowFrames[index] = CreateWireStatic(name, new Vector(0.287f, (float)(0.1745 - (index - 1) * 0.059), -1.0f),
-                new Vector(0.53f, 0.0295f, 0.0f), false, 0, WireControls.Top);
-        }
-        RowFrames[13]!.Flush = true;
         FillKeyRows(0);
         HideKeyMapPage();
-
-        RichTextWindow? credits = CreateRichText("CreditsMessageText", 0.5f, 0.44f, new Vector(-0.113f, 0.208f, -1.0f), false);
-        CreditsMessage = credits;
-        credits!.Clear();
-        RenderDisplayList infocards = new RenderDisplayList();
-        for (index = 0; index < 20; index++)
-        {
-            credits.Append(new ParagraphNode());
-        }
-        for (uint ids = IdsCreditsFirst; ids <= IdsCreditsLast; ids++)
-        {
-            RichText.ReadInfocard(ids, infocards);
-        }
-        credits.Append(infocards);
-        infocards.Delete();
         if (!InGame)
         {
             HideCredits(this);
         }
-
-        SetKeyFrame = CreateStatic("SetKeyFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp",
-            new Vector(0.0f, 0.0f, -1.0f), null, zero, false, false, false, true, true, false, 0);
-        SetKeyTopText = CreateText("SetKeyFrameText1", "ConfirmText", new Vector(-0.011f, 0.08f, 0.0f), null, 0.27f, 0.03f,
-            (int)IdsPressNewKeyFor, 1, 0, false);
-        SetKeyMiddleText = CreateText("SetKeyFrameText2", "ConfirmText", new Vector(-0.011f, 0.04f, 0.0f), null, 0.27f, 0.03f,
-            0, 1, 0, false);
-        SetKeyBottomText = CreateText("SetKeyFrameText3", "ConfirmText", new Vector(-0.011f, -0.006f, 0.0f), null, 0.27f, 0.03f,
-            0, 1, 0, false);
-        SetKeyOverwriteButton = CreateButton("SetKeyOverwriteBtn", "ui_select_item", new Vector(-0.112f, -0.07f, 0.0f),
-            new Vector(0.1f, 0.021f, 0.0f), false, 0, 0, 0);
-        SetKeyCancelButton = CreateButton("SetKeyCancelBtn", "ui_select_item", new Vector(0.112f, -0.07f, 0.0f),
-            new Vector(0.1f, 0.021f, 0.0f), false, 0, 0, 0);
-        SetKeyCancelButton!.Flush = true;
-        SetKeyOverwriteText = CreateText("keymap_keyBtnText1", "ButtonText", new Vector(-0.112f, -0.07f, 0.0f), null, 0.27f, 0.03f,
-            (int)IdsContinue, 1, 0, false);
-        SetKeyCancelText = CreateText("keymap_keyBtnText2", "ButtonText", new Vector(0.112f, -0.07f, 0.0f), null, 0.27f, 0.03f,
-            (int)ResourceStrings.IdsCancel, 1, 0, false);
         HidePrompt(this);
 
         HideRows(false);
@@ -426,9 +135,9 @@ public class NeuroNetPreferences : WindowControl
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         MoveTo(Transform.Translation);
         ZOrder = 100;
-        Layer = 6;
+        Layer = GeneralDialogs.DialogLayer;
         SettingUp = false;
-        if (!base.Setup(parent, argument))
+        if (!base.Setup(parent, setup))
         {
             Closed = true;
             return false;
@@ -441,22 +150,22 @@ public class NeuroNetPreferences : WindowControl
         base.Update();
         double delta = FrameTiming.GetDelta();
 
-        Window3D?[] tabButtons = new Window3D?[] { InterfaceButton, KeymapButton, VideoButton, AudioButton, CreditsButton, MainMenuButton };
-        Window3D?[] tabTexts = new Window3D?[] { TabTexts[1], TabTexts[0], TabTexts[2], TabTexts[3], CreditsText, MainMenuText };
         void SlideTabs()
         {
-            for (int tabIndex = 0; tabIndex < 6; tabIndex++)
+            (Window3D Button, Window3D Text)[] tabs = Controls.SlidingTabs;
+            for (int tabIndex = 0; tabIndex < tabs.Length; tabIndex++)
             {
-                double offsetX = (6 - tabIndex) * 0.1 + TabSlide;
+                (Window3D button, Window3D text) = tabs[tabIndex];
+                double offsetX = (tabs.Length - tabIndex) * 0.1 + TabSlide;
                 if (offsetX > 0.0)
                 {
-                    tabButtons[tabIndex]!.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
-                    tabTexts[tabIndex]!.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
+                    button.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
+                    text.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
                 }
                 else
                 {
-                    tabButtons[tabIndex]!.MoveTo(new Vector((float)offsetX, 0.0f, 0.0f));
-                    tabTexts[tabIndex]!.MoveTo(new Vector((float)offsetX, 0.0f, 0.0f));
+                    button.MoveTo(new Vector((float)offsetX, 0.0f, 0.0f));
+                    text.MoveTo(new Vector((float)offsetX, 0.0f, 0.0f));
                 }
             }
         }
@@ -473,16 +182,16 @@ public class NeuroNetPreferences : WindowControl
                 ShowInterfacePage();
                 ShowInterfacePage();
                 PageChosen = false;
-                Box!.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
+                Controls.Box.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
                 TabSlide = 1.0;
             }
             else
             {
-                Box!.MoveTo(new Vector((float)(TabSlide * -1.2), 0.0f, 0.0f));
+                Controls.Box.MoveTo(new Vector((float)(TabSlide * -1.2), 0.0f, 0.0f));
             }
             if (TabSlide > -0.8 && TabSlide < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
         else if (SlidingOut && !InGame)
@@ -495,20 +204,20 @@ public class NeuroNetPreferences : WindowControl
             SlideTabs();
             if (TabSlide + 0.6 > 0.0)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
             if (TabSlide < -1.0)
             {
-                for (int tabIndex = 0; tabIndex < 6; tabIndex++)
+                foreach ((Window3D button, Window3D text) in Controls.SlidingTabs)
                 {
-                    tabButtons[tabIndex]!.Hide();
-                    tabTexts[tabIndex]!.Hide();
+                    button.Hide();
+                    text.Hide();
                 }
                 Closed = true;
                 WindowManager.NeuroNetDialogOpen = false;
                 return;
             }
-            Box!.MoveTo(new Vector((float)(TabSlide * -1.2), 0.0f, 0.0f));
+            Controls.Box.MoveTo(new Vector((float)(TabSlide * -1.2), 0.0f, 0.0f));
         }
 
         if (!InGame)
@@ -528,8 +237,8 @@ public class NeuroNetPreferences : WindowControl
                     PageChosen = false;
                 }
                 Matrix3 orientation = OrientationMatrices.FromYawPitchRoll(new Vector((float)(TurnedOver ? ModelTurnDegrees + 180.0 : ModelTurnDegrees), 0.0f, 0.0f));
-                EngineHost.Engine.SetOrientation(Box!.Object.GetInstance(), orientation);
-                EngineHost.Engine.UpdateInstance(Box.Object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+                EngineHost.Engine.SetOrientation(Controls.Box.Object.GetInstance(), orientation);
+                EngineHost.Engine.UpdateInstance(Controls.Box.Object.GetInstance(), 0);
             }
         }
         else
@@ -538,10 +247,10 @@ public class NeuroNetPreferences : WindowControl
             PageChosen = false;
         }
 
-        if (ShownPage == PageCredits && !PageChosen)
+        if (ShownPage == PreferencesButton.Credits && !PageChosen)
         {
             CreditsScrollPosition += delta * CreditsScrollSpeed;
-            CreditsMessage!.SetScroll(0, DoubleToInt(CreditsScrollPosition));
+            Controls.CreditsMessage.SetScroll(0, DoubleToInt(CreditsScrollPosition));
         }
 
         if (ConfirmingDisplay)
@@ -553,7 +262,7 @@ public class NeuroNetPreferences : WindowControl
                 return;
             }
             string text = ConfirmSecondsLeft.ToString("F0", CultureInfo.InvariantCulture);
-            SetKeyBottomText!.ReplaceText(text);
+            Controls.SetKeyBottomText.ReplaceText(text);
         }
     }
 
@@ -564,7 +273,7 @@ public class NeuroNetPreferences : WindowControl
         {
             if (window.Visible)
             {
-                if (window.AsControl() == SetKeyFrame)
+                if (window.AsControl() == Controls.SetKeyFrame)
                 {
                     NeuroNet.FlushControls();
                 }
@@ -575,57 +284,57 @@ public class NeuroNetPreferences : WindowControl
 
     public void HideRows(bool hide)
     {
-        if (ShownPage == PageKeys)
+        if (ShownPage == PreferencesButton.Keys)
         {
             for (int rowIndex = 0; rowIndex < KeyRowCount; rowIndex++)
             {
                 if (hide)
                 {
-                    KeyButtons[rowIndex]!.Hide();
-                    SecondKeyButtons[rowIndex]!.Hide();
-                    KeyTexts[rowIndex]!.SetClickable(false);
-                    SecondKeyTexts[rowIndex]!.SetClickable(false);
-                    CommandTexts[rowIndex]!.Hide();
-                    KeyTexts[rowIndex]!.Hide();
-                    SecondKeyTexts[rowIndex]!.Hide();
-                    RowFrames[rowIndex]!.Hide();
+                    Controls.KeyButtons[rowIndex].Hide();
+                    Controls.SecondKeyButtons[rowIndex].Hide();
+                    Controls.KeyTexts[rowIndex].SetClickable(false);
+                    Controls.SecondKeyTexts[rowIndex].SetClickable(false);
+                    Controls.CommandTexts[rowIndex].Hide();
+                    Controls.KeyTexts[rowIndex].Hide();
+                    Controls.SecondKeyTexts[rowIndex].Hide();
+                    Controls.RowFrames[rowIndex].Hide();
                 }
                 else
                 {
-                    KeyButtons[rowIndex]!.Show();
-                    SecondKeyButtons[rowIndex]!.Show();
-                    CommandTexts[rowIndex]!.Show();
-                    KeyTexts[rowIndex]!.Show();
-                    SecondKeyTexts[rowIndex]!.Show();
-                    RowFrames[rowIndex]!.Show();
-                    KeyTexts[rowIndex]!.SetClickable(true);
-                    SecondKeyTexts[rowIndex]!.SetClickable(true);
+                    Controls.KeyButtons[rowIndex].Show();
+                    Controls.SecondKeyButtons[rowIndex].Show();
+                    Controls.CommandTexts[rowIndex].Show();
+                    Controls.KeyTexts[rowIndex].Show();
+                    Controls.SecondKeyTexts[rowIndex].Show();
+                    Controls.RowFrames[rowIndex].Show();
+                    Controls.KeyTexts[rowIndex].SetClickable(true);
+                    Controls.SecondKeyTexts[rowIndex].SetClickable(true);
                 }
             }
             if (!hide)
             {
-                KeymapScroll!.Show();
-                RowFrames[13]!.Show();
+                Controls.KeymapScroll.Show();
+                Controls.RowFrames[OptionRowCount - 1].Show();
                 return;
             }
-            KeymapScroll!.Hide();
-            RowFrames[13]!.Hide();
+            Controls.KeymapScroll.Hide();
+            Controls.RowFrames[OptionRowCount - 1].Hide();
         }
-        else if (ShownPage == PageInterface || ShownPage == PageAudio || ShownPage == PageVideo)
+        else if (ShownPage == PreferencesButton.Interface || ShownPage == PreferencesButton.Audio || ShownPage == PreferencesButton.Video)
         {
             for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
             {
                 if (hide)
                 {
-                    OptionToggles[rowIndex]!.Hide();
-                    OptionScrolls[rowIndex]!.Hide();
-                    OptionSmallButtons[rowIndex]!.Hide();
-                    OptionSmallButtonTexts[rowIndex]!.Hide();
-                    OptionTexts[rowIndex]!.SetClickable(false);
+                    Controls.OptionToggles[rowIndex].Hide();
+                    Controls.OptionScrolls[rowIndex].Hide();
+                    Controls.OptionSmallButtons[rowIndex].Hide();
+                    Controls.OptionSmallButtonTexts[rowIndex].Hide();
+                    Controls.OptionTexts[rowIndex].SetClickable(false);
                 }
                 else
                 {
-                    OptionTexts[rowIndex]!.SetClickable(true);
+                    Controls.OptionTexts[rowIndex].SetClickable(true);
                 }
             }
             if (!hide)
@@ -633,39 +342,39 @@ public class NeuroNetPreferences : WindowControl
                 ScrollOptions(FirstShownOption);
                 return;
             }
-            OptionsScroll!.Hide();
+            Controls.OptionsScroll.Hide();
         }
         if (hide)
         {
-            CreditsMessage!.Hide();
+            Controls.CreditsMessage.Hide();
         }
     }
 
     public void ShowPrompt()
     {
-        SetTextResource(SetKeyOverwriteText, IdsContinue);
-        SetTextResource(SetKeyCancelText, ResourceStrings.IdsCancel);
-        SetKeyFrame!.Show();
+        SetTextResource(Controls.SetKeyOverwriteText, IdsContinue);
+        SetTextResource(Controls.SetKeyCancelText, ResourceStrings.IdsCancel);
+        Controls.SetKeyFrame.Show();
         HideRows(true);
-        SetKeyOverwriteButton!.Show();
-        SetKeyCancelButton!.Show();
-        SetKeyOverwriteText!.Show();
-        SetKeyCancelText!.Show();
-        SetKeyTopText!.Show();
+        Controls.SetKeyOverwriteButton.Show();
+        Controls.SetKeyCancelButton.Show();
+        Controls.SetKeyOverwriteText.Show();
+        Controls.SetKeyCancelText.Show();
+        Controls.SetKeyTopText.Show();
         if (ConfirmingDisplay || AwaitingKey)
         {
-            SetKeyMiddleText!.Show();
-            SetKeyBottomText!.Show();
+            Controls.SetKeyMiddleText.Show();
+            Controls.SetKeyBottomText.Show();
         }
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message == ControlNotification.TextMouseOver || message == ControlNotification.MouseOver)
         {
-            if (ShownPage != PageKeys)
+            if (ShownPage != PreferencesButton.Keys)
             {
-                if (ShownPage == PageInterface && (sender == DisplayModeControls[0] || sender == DisplayModeControls[3]))
+                if (ShownPage == PreferencesButton.Interface && (sender == Controls.DisplayModeCycle || sender == Controls.DisplayModeText))
                 {
                     for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                     {
@@ -679,10 +388,10 @@ public class NeuroNetPreferences : WindowControl
                 {
                     for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                     {
-                        if (sender == OptionTexts[rowIndex] || sender == OptionToggles[rowIndex] ||
-                            sender == OptionToggleTexts[rowIndex] || sender == OptionScrolls[rowIndex] ||
-                            sender == OptionSmallTexts[rowIndex] || sender == OptionSmallButtons[rowIndex] ||
-                            sender == OptionSmallButtonTexts[rowIndex])
+                        if (sender == Controls.OptionTexts[rowIndex] || sender == Controls.OptionToggles[rowIndex] ||
+                            sender == Controls.OptionToggleTexts[rowIndex] || sender == Controls.OptionScrolls[rowIndex] ||
+                            sender == Controls.OptionSmallTexts[rowIndex] || sender == Controls.OptionSmallButtons[rowIndex] ||
+                            sender == Controls.OptionSmallButtonTexts[rowIndex])
                         {
                             ShowRowTip(rowIndex);
                         }
@@ -693,11 +402,11 @@ public class NeuroNetPreferences : WindowControl
             {
                 for (int rowIndex = 0; rowIndex < KeyRowCount; rowIndex++)
                 {
-                    if (sender == KeyTexts[rowIndex] || sender == SecondKeyTexts[rowIndex])
+                    if (sender == Controls.KeyTexts[rowIndex] || sender == Controls.SecondKeyTexts[rowIndex])
                     {
                         Rollover.ShowAt(IdsKeyAssignmentTip, 0.0f, 0.2f);
                     }
-                    else if (sender == CommandTexts[rowIndex])
+                    else if (sender == Controls.CommandTexts[rowIndex])
                     {
                         ShowRowTip(rowIndex);
                     }
@@ -717,9 +426,9 @@ public class NeuroNetPreferences : WindowControl
         {
             if (message == ControlNotification.Clicked)
             {
-                if (sender == SetKeyOverwriteButton)
+                if (sender == Controls.SetKeyOverwriteButton)
                 {
-                    if (ShownPage == PageKeys)
+                    if (ShownPage == PreferencesButton.Keys)
                     {
                         KeyMap.SaveUser(KeyMap.GetUserPath());
                     }
@@ -744,7 +453,7 @@ public class NeuroNetPreferences : WindowControl
                     PerformanceOptions.Save(s_perfOptionsFile);
                     return true;
                 }
-                if (sender == SetKeyCancelButton)
+                if (sender == Controls.SetKeyCancelButton)
                 {
                     Cancel();
                     return true;
@@ -755,22 +464,22 @@ public class NeuroNetPreferences : WindowControl
         {
             if (message == ControlNotification.Clicked)
             {
-                if (sender == SetKeyOverwriteButton)
+                if (sender == Controls.SetKeyOverwriteButton)
                 {
                     ConfirmingDisplay = false;
                     HidePrompt(this);
                     HideRows(false);
                     for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                     {
-                        OptionTexts[rowIndex]!.SetClickable(true);
+                        Controls.OptionTexts[rowIndex].SetClickable(true);
                     }
                     DisplayWidth = ChosenWidth;
                     DisplayIs32Bit = ChosenIs32Bit;
                     LayoutRows(IdsOptionResolution);
-                    UpdateChanged(-1, -1.0f);
+                    UpdateChanged(StringId.Invalid, -1.0f);
                     return true;
                 }
-                if (sender == SetKeyCancelButton)
+                if (sender == Controls.SetKeyCancelButton)
                 {
                     SetResolution(DisplayWidth, DisplayIs32Bit);
                     ConfirmingDisplay = false;
@@ -778,12 +487,12 @@ public class NeuroNetPreferences : WindowControl
                     HideRows(false);
                     for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                     {
-                        OptionTexts[rowIndex]!.SetClickable(true);
+                        Controls.OptionTexts[rowIndex].SetClickable(true);
                     }
                     ChosenWidth = DisplayWidth;
                     ChosenIs32Bit = DisplayIs32Bit;
                     LayoutRows(IdsOptionResolution);
-                    UpdateChanged(-1, -1.0f);
+                    UpdateChanged(StringId.Invalid, -1.0f);
                     return true;
                 }
             }
@@ -792,7 +501,7 @@ public class NeuroNetPreferences : WindowControl
         {
             if (message == ControlNotification.Clicked)
             {
-                if (sender == SetKeyOverwriteButton)
+                if (sender == Controls.SetKeyOverwriteButton)
                 {
                     KeyBinding replacedKey = AwaitingSecondKey ? AwaitedKeyRow.SecondKey : AwaitedKeyRow.FirstKey;
                     if (KeyFound)
@@ -801,22 +510,22 @@ public class NeuroNetPreferences : WindowControl
                         PreferenceKey other = others[FoundRow];
                         KeyBinding taken = FoundSecondKey ? other.SecondKey : other.FirstKey;
                         KeyMap.SetKey(AwaitedKeyRow.CommandId, taken.Key, taken.Modifiers, replacedKey.Key, replacedKey.Modifiers);
-                        KeyMap.SetKey(FoundCommand, 0, 0, taken.Key, taken.Modifiers);
+                        KeyMap.SetKey(FoundCommand, 0, default, taken.Key, taken.Modifiers);
                         EndKeyWait(this);
                         SetChanged(true);
                         ReadKeyGroups(s_keysFile);
-                        FillKeyRows(KeymapScroll!.GetScrollPosition());
+                        FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
                         KeyFound = false;
                         return true;
                     }
-                    KeyMap.SetKey(AwaitedKeyRow.CommandId, 0, 0, replacedKey.Key, replacedKey.Modifiers);
+                    KeyMap.SetKey(AwaitedKeyRow.CommandId, 0, default, replacedKey.Key, replacedKey.Modifiers);
                     SetChanged(true);
                     ReadKeyGroups(s_keysFile);
-                    FillKeyRows(KeymapScroll!.GetScrollPosition());
+                    FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
                     EndKeyWait(this);
                     return true;
                 }
-                if (sender == SetKeyCancelButton)
+                if (sender == Controls.SetKeyCancelButton)
                 {
                     EndKeyWait(this);
                     return true;
@@ -830,25 +539,25 @@ public class NeuroNetPreferences : WindowControl
                 case ControlNotification.Clicked:
                     switch (ShownPage)
                     {
-                        case PageKeys:
+                        case PreferencesButton.Keys:
                             {
-                                for (int groupIndex = 0; groupIndex < 3; groupIndex++)
+                                for (int groupIndex = 0; groupIndex < KeyGroupCount; groupIndex++)
                                 {
-                                    if (sender == GroupButtons[groupIndex])
+                                    if (sender == Controls.GroupButtons[groupIndex])
                                     {
                                         ChooseKeyGroup(groupIndex);
                                     }
                                 }
                                 string? userPath = KeyMap.GetUserPath();
                                 string? defaultPath = KeyMap.GetDefaultPath();
-                                if (sender == DefaultsButton)
+                                if (sender == Controls.DefaultsButton)
                                 {
                                     KeyMap.LoadUser(defaultPath);
                                     SetChanged(true);
                                     ReadKeyGroups(s_keysFile);
-                                    FillKeyRows(KeymapScroll!.GetScrollPosition());
+                                    FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
                                 }
-                                else if (sender == CancelButton)
+                                else if (sender == Controls.CancelButton)
                                 {
                                     if (KeyMap.LoadUser(userPath) == 0)
                                     {
@@ -856,36 +565,36 @@ public class NeuroNetPreferences : WindowControl
                                     }
                                     SetChanged(false);
                                     ReadKeyGroups(s_keysFile);
-                                    FillKeyRows(KeymapScroll!.GetScrollPosition());
+                                    FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
                                 }
                                 else
                                 {
                                     for (int rowIndex = 0; rowIndex < KeyRowCount; rowIndex++)
                                     {
-                                        if (sender == KeyButtons[rowIndex])
+                                        if (sender == Controls.KeyButtons[rowIndex])
                                         {
-                                            AwaitKey(KeymapScroll!.GetScrollPosition() + rowIndex, false);
+                                            AwaitKey(Controls.KeymapScroll.GetScrollPosition() + rowIndex, false);
                                         }
-                                        else if (sender == SecondKeyButtons[rowIndex])
+                                        else if (sender == Controls.SecondKeyButtons[rowIndex])
                                         {
-                                            AwaitKey(KeymapScroll!.GetScrollPosition() + rowIndex, true);
+                                            AwaitKey(Controls.KeymapScroll.GetScrollPosition() + rowIndex, true);
                                         }
                                     }
                                 }
                             }
                             break;
-                        case PageInterface:
-                        case PageAudio:
-                        case PageVideo:
+                        case PreferencesButton.Interface:
+                        case PreferencesButton.Audio:
+                        case PreferencesButton.Video:
                             {
-                                List<PreferenceOption> options = ShownPage == PageInterface ? InterfaceOptions :
-                                    ShownPage == PageAudio ? AudioOptions : VideoOptions;
-                                if (sender == CancelButton)
+                                List<PreferenceOption> options = ShownPage == PreferencesButton.Interface ? InterfaceOptions :
+                                    ShownPage == PreferencesButton.Audio ? AudioOptions : VideoOptions;
+                                if (sender == Controls.CancelButton)
                                 {
                                     RestoreRowValues();
                                     SetChanged(false);
                                 }
-                                else if (sender == DefaultsButton)
+                                else if (sender == Controls.DefaultsButton)
                                 {
                                     for (int optionIndex = 0; optionIndex < options.Count; optionIndex++)
                                     {
@@ -903,16 +612,16 @@ public class NeuroNetPreferences : WindowControl
                                             SetCheckOption(option.Ids, option.DefaultPercent, -1);
                                         }
                                     }
-                                    PerformanceOptions.CallbackClass? detail = PerformanceOptions.FindCallback("default_graphics");
-                                    SetSliderOption(IdsOptionGraphicsDetail, FloatToInt(detail!.Applied * 100.0f), -1);
-                                    if (ShownPage == PageInterface)
+                                    PerformanceOptions.CallbackClass detail = PerformanceOptions.RequireCallback("default_graphics");
+                                    SetSliderOption(IdsOptionGraphicsDetail, FloatToInt(detail.Applied * 100.0f), -1);
+                                    if (ShownPage == PreferencesButton.Interface)
                                     {
                                         uint geometry = 0;
                                         RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
                                         uint ability = 0;
                                         RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
                                         ability >>= 20;
-                                        LayoutRows(-1);
+                                        LayoutRows(StringId.Invalid);
                                         uint width;
                                         int depth;
                                         if (geometry != 0)
@@ -927,7 +636,7 @@ public class NeuroNetPreferences : WindowControl
                                         }
                                         ChosenWidth = width;
                                         int position = -1;
-                                        for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+                                        for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
                                         {
                                             if (ResolutionAvailable[resolutionIndex] && Resolutions[resolutionIndex].Width == width && Resolutions[resolutionIndex].BitsPerPixel == depth)
                                             {
@@ -942,26 +651,26 @@ public class NeuroNetPreferences : WindowControl
                                         int row = FindInterfaceRow(this, IdsOptionResolution);
                                         if (row >= 0)
                                         {
-                                            DisplayModeControls[0]!.SetScrollRange(0, OfferedCount - 1);
-                                            DisplayModeControls[0]!.SetScrollPosition(position);
+                                            Controls.DisplayModeCycle.SetScrollRange(0, OfferedCount - 1);
+                                            Controls.DisplayModeCycle.SetScrollPosition(position);
                                             SetSliderOption(IdsOptionResolution, position, row);
                                         }
                                     }
                                     else
                                     {
-                                        LayoutRows(-1);
+                                        LayoutRows(StringId.Invalid);
                                     }
-                                    UpdateChanged(-1, -1.0f);
+                                    UpdateChanged(StringId.Invalid, -1.0f);
                                 }
                                 else
                                 {
                                     for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                                     {
-                                        if (sender == OptionToggles[rowIndex])
+                                        if (sender == Controls.OptionToggles[rowIndex])
                                         {
-                                            SetCheckOption(GetPageOption(this, rowIndex).Ids, OptionToggles[rowIndex]!.State ? 1 : 0, rowIndex);
+                                            SetCheckOption(GetPageOption(this, rowIndex).Ids, Controls.OptionToggles[rowIndex].State ? 1 : 0, rowIndex);
                                         }
-                                        else if (ShownPage == PageInterface && sender == OptionSmallButtons[rowIndex])
+                                        else if (ShownPage == PreferencesButton.Interface && sender == Controls.OptionSmallButtons[rowIndex])
                                         {
                                             SetCheckOption(GetPageOption(this, rowIndex).Ids, 0, rowIndex);
                                         }
@@ -969,59 +678,59 @@ public class NeuroNetPreferences : WindowControl
                                 }
                             }
                             break;
-                        case PageCredits:
-                            if (sender == DefaultsButton)
+                        case PreferencesButton.Credits:
+                            if (sender == Controls.DefaultsButton)
                             {
                                 CreditsScrollPosition = 0.0;
                             }
                             break;
                     }
 
-                    if (sender == KeymapButton)
+                    if (sender == Controls.KeymapButton)
                     {
-                        Press(this, PageKeys);
+                        Press(this, PreferencesButton.Keys);
                     }
-                    else if (sender == InterfaceButton)
+                    else if (sender == Controls.InterfaceButton)
                     {
-                        Press(this, PageInterface);
+                        Press(this, PreferencesButton.Interface);
                     }
-                    else if (sender == AudioButton)
+                    else if (sender == Controls.AudioButton)
                     {
-                        Press(this, PageAudio);
+                        Press(this, PreferencesButton.Audio);
                     }
-                    else if (sender == VideoButton)
+                    else if (sender == Controls.VideoButton)
                     {
-                        Press(this, PageVideo);
+                        Press(this, PreferencesButton.Video);
                     }
-                    else if (sender == CreditsButton)
+                    else if (sender == Controls.CreditsButton)
                     {
-                        Press(this, PageCredits);
+                        Press(this, PreferencesButton.Credits);
                     }
-                    if (sender == CloseButton || sender == MainMenuButton)
+                    if (sender == Controls.CloseButton || sender == Controls.MainMenuButton)
                     {
-                        Press(this, ButtonAccept);
+                        Press(this, PreferencesButton.Accept);
                     }
                     break;
 
                 case ControlNotification.ReleasedOutside:
-                    if (ShownPage == PageAudio)
+                    if (ShownPage == PreferencesButton.Audio)
                     {
                         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                         {
-                            if (sender == OptionScrolls[rowIndex])
+                            if (sender == Controls.OptionScrolls[rowIndex])
                             {
-                                int ids = GetPageOption(this, rowIndex).Ids;
+                                StringId ids = GetPageOption(this, rowIndex).Ids;
                                 if (ids == IdsOptionVoiceVolume)
                                 {
-                                    InterfaceSound.Stop(InterfaceSound.VoiceTest);
+                                    InterfaceSound.Stop(InterfaceSoundId.VoiceTest);
                                 }
                                 if (ids == IdsOptionSoundEffectsVolume)
                                 {
-                                    InterfaceSound.Stop(InterfaceSound.EffectsTest);
+                                    InterfaceSound.Stop(InterfaceSoundId.EffectsTest);
                                 }
                                 if (ids == IdsOptionMusicVolume)
                                 {
-                                    InterfaceSound.Stop(InterfaceSound.MusicTest);
+                                    InterfaceSound.Stop(InterfaceSoundId.MusicTest);
                                 }
                             }
                         }
@@ -1029,7 +738,7 @@ public class NeuroNetPreferences : WindowControl
                     break;
 
                 case ControlNotification.ScrollChanged:
-                    if (sender == OptionsScroll)
+                    if (sender == Controls.OptionsScroll)
                     {
                         if (value != FirstShownOption)
                         {
@@ -1039,38 +748,38 @@ public class NeuroNetPreferences : WindowControl
                     }
                     switch (ShownPage)
                     {
-                        case PageKeys:
-                            if (sender == KeymapScroll)
+                        case PreferencesButton.Keys:
+                            if (sender == Controls.KeymapScroll)
                             {
                                 FillKeyRows(value);
                             }
                             break;
-                        case PageInterface:
+                        case PreferencesButton.Interface:
                             for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                             {
-                                if (sender == OptionScrolls[rowIndex])
+                                if (sender == Controls.OptionScrolls[rowIndex])
                                 {
                                     SetSliderOption(GetPageOption(this, rowIndex).Ids, value, rowIndex);
                                 }
                             }
-                            if (sender == DisplayModeControls[0])
+                            if (sender == Controls.DisplayModeCycle)
                             {
                                 SetSliderOption(IdsOptionResolution, value, FindInterfaceRow(this, IdsOptionResolution));
                             }
                             break;
-                        case PageAudio:
+                        case PreferencesButton.Audio:
                             for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                             {
-                                if (sender == OptionScrolls[rowIndex])
+                                if (sender == Controls.OptionScrolls[rowIndex])
                                 {
                                     SetSliderOption(GetPageOption(this, rowIndex).Ids, value, rowIndex);
                                 }
                             }
                             break;
-                        case PageVideo:
+                        case PreferencesButton.Video:
                             for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                             {
-                                if (sender == OptionScrolls[rowIndex])
+                                if (sender == Controls.OptionScrolls[rowIndex])
                                 {
                                     SetSliderOption(GetPageOption(this, rowIndex).Ids, value, rowIndex);
                                 }
@@ -1127,42 +836,42 @@ public class NeuroNetPreferences : WindowControl
             KeyMap.SetKey(AwaitedKeyRow.CommandId, key, modifiers, replacedKey.Key, replacedKey.Modifiers);
             SetChanged(true);
             ReadKeyGroups(s_keysFile);
-            FillKeyRows(KeymapScroll!.GetScrollPosition());
+            FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
             EndKeyWait(this);
             return true;
         }
 
         for (int keyRowIndex = 0; keyRowIndex < KeyRowCount; keyRowIndex++)
         {
-            KeyButtons[keyRowIndex]!.Hide();
-            SecondKeyButtons[keyRowIndex]!.Hide();
-            RowFrames[keyRowIndex]!.Hide();
+            Controls.KeyButtons[keyRowIndex].Hide();
+            Controls.SecondKeyButtons[keyRowIndex].Hide();
+            Controls.RowFrames[keyRowIndex].Hide();
         }
         string name = "";
         PreferenceKey other = GetGroupKeys(FoundGroup)[FoundRow];
         KeyMap.GetKeyName(FoundSecondKey ? other.SecondKey : other.FirstKey, ref name, 256);
-        SetKeyTopText!.SetText(name);
-        SetTextResource(SetKeyMiddleText, IdsAlreadyMappedTo);
-        SetTextResource(SetKeyBottomText, (uint)other.NameIds);
-        SetTextResource(SetKeyOverwriteText, IdsContinue);
+        Controls.SetKeyTopText.SetText(name);
+        SetTextResource(Controls.SetKeyMiddleText, IdsAlreadyMappedTo);
+        SetTextResource(Controls.SetKeyBottomText, other.NameIds);
+        SetTextResource(Controls.SetKeyOverwriteText, IdsContinue);
         ShowPrompt();
         return true;
     }
 
-    public override bool HandleCommand(int message, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand message, WindowControl? sender, int value)
     {
         return false;
     }
 
-    public override bool OnMouseButton(WindowEvent? @event)
+    public override bool OnMouseButton(WindowEvent @event)
     {
         if (AwaitingKey)
         {
-            if (@event!.Key == KeyMap.KeyButton0)
+            if (@event.Key == KeyMap.KeyButton0)
             {
                 return true;
             }
-            if (@event.Type != WindowEvent.Pressed || TakeKey(@event.Key, 0))
+            if (@event.Type != WindowEventType.Pressed || TakeKey(@event.Key, default))
             {
                 return true;
             }
@@ -1181,7 +890,7 @@ public class NeuroNetPreferences : WindowControl
             KeyModifiers held = KeyMap.GetModifiers();
             if (key == VirtualKeys.F4)
             {
-                if (held == KeyModifiers.Alt)
+                if (held == new KeyModifiers(Alt: true))
                 {
                     return false;
                 }
@@ -1195,18 +904,18 @@ public class NeuroNetPreferences : WindowControl
                 EndKeyWait(this);
                 return true;
             }
-            KeyModifiers modifiers = KeyModifiers.None;
-            if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & 0x8000) != 0)
+            KeyModifiers modifiers = default;
+            if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
             {
-                modifiers = KeyModifiers.Shift;
+                modifiers.Shift = true;
             }
-            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Control) & 0x8000) != 0)
+            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Control) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
             {
-                modifiers = KeyModifiers.Control;
+                modifiers.Control = true;
             }
-            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Menu) & 0x8000) != 0)
+            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Menu) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
             {
-                modifiers = KeyModifiers.Alt;
+                modifiers.Alt = true;
             }
             TakeKey(key, modifiers);
             return true;
@@ -1221,14 +930,14 @@ public class NeuroNetPreferences : WindowControl
             Cancel();
             return true;
         }
-        Press(this, ButtonClose);
+        Press(this, PreferencesButton.Close);
         StopTestSounds();
         return true;
     }
 
     public List<PreferenceKey> GetGroupKeys(int group)
     {
-        if (group >= 0 && group < 3)
+        if (group >= 0 && group < KeyGroupCount)
         {
             return [.. KeyGroups[group].Select(key => key.Clone())];
         }
@@ -1244,187 +953,187 @@ public class NeuroNetPreferences : WindowControl
     {
         ShownGroup = index;
         int count = GetShownGroupKeys().Count;
-        KeymapScroll!.SetScrollPosition(0);
-        KeymapScroll.SetScrollRange(0, count - 1);
+        Controls.KeymapScroll.SetScrollPosition(0);
+        Controls.KeymapScroll.SetScrollRange(0, count - 1);
         for (int rowIndex = 0; rowIndex < KeyRowCount; rowIndex++)
         {
             if (rowIndex < count)
             {
-                KeyButtons[rowIndex]!.Enabled = true;
-                SecondKeyButtons[rowIndex]!.Enabled = true;
-                CommandTexts[rowIndex]!.Show();
-                KeyTexts[rowIndex]!.Show();
-                SecondKeyTexts[rowIndex]!.Show();
+                Controls.KeyButtons[rowIndex].Enabled = true;
+                Controls.SecondKeyButtons[rowIndex].Enabled = true;
+                Controls.CommandTexts[rowIndex].Show();
+                Controls.KeyTexts[rowIndex].Show();
+                Controls.SecondKeyTexts[rowIndex].Show();
             }
             else
             {
-                KeyButtons[rowIndex]!.Enabled = false;
-                SecondKeyButtons[rowIndex]!.Enabled = false;
-                CommandTexts[rowIndex]!.Hide();
-                KeyTexts[rowIndex]!.Hide();
-                SecondKeyTexts[rowIndex]!.Hide();
+                Controls.KeyButtons[rowIndex].Enabled = false;
+                Controls.SecondKeyButtons[rowIndex].Enabled = false;
+                Controls.CommandTexts[rowIndex].Hide();
+                Controls.KeyTexts[rowIndex].Hide();
+                Controls.SecondKeyTexts[rowIndex].Hide();
             }
         }
         FillKeyRows(0);
         if (count <= KeyRowCount)
         {
-            KeymapScroll.Hide();
+            Controls.KeymapScroll.Hide();
         }
         else
         {
-            KeymapScroll.Show();
+            Controls.KeymapScroll.Show();
         }
-        for (int groupIndex = 0; groupIndex < 3; groupIndex++)
+        for (int groupIndex = 0; groupIndex < KeyGroupCount; groupIndex++)
         {
             if (groupIndex != index)
             {
-                GroupTexts[groupIndex]!.Color = InterfaceColors.LightBlue;
+                Controls.GroupTexts[groupIndex].Color = InterfaceColors.LightBlue;
             }
         }
-        GroupTexts[index]!.Color = InterfaceColors.Yellow;
+        Controls.GroupTexts[index].Color = InterfaceColors.Yellow;
     }
 
     public void ShowKeyMapPage()
     {
-        if (ShownPage == PageKeys && !PageChosen)
+        if (ShownPage == PreferencesButton.Keys && !PageChosen)
         {
             return;
         }
         if (!PageChosen)
         {
-            ShownPage = PageKeys;
+            ShownPage = PreferencesButton.Keys;
             PageChosen = true;
-            TabTexts[0]!.Color = InterfaceColors.Yellow;
+            Controls.TabTexts[(int)PreferencesButton.Keys].Color = InterfaceColors.Yellow;
             return;
         }
         ChooseKeyGroup(0);
         int index;
         for (index = 0; index < KeyRowCount; index++)
         {
-            CommandTexts[index]!.Show();
-            KeyTexts[index]!.Show();
-            KeyButtons[index]!.Show();
-            SecondKeyTexts[index]!.Show();
-            SecondKeyButtons[index]!.Show();
+            Controls.CommandTexts[index].Show();
+            Controls.KeyTexts[index].Show();
+            Controls.KeyButtons[index].Show();
+            Controls.SecondKeyTexts[index].Show();
+            Controls.SecondKeyButtons[index].Show();
         }
         for (index = 0; index < OptionRowCount; index++)
         {
-            RowFrames[index]!.Show();
+            Controls.RowFrames[index].Show();
         }
-        for (index = 0; index < 3; index++)
+        for (index = 0; index < KeyGroupCount; index++)
         {
-            GroupTexts[index]!.Show();
-            GroupButtons[index]!.Show();
+            Controls.GroupTexts[index].Show();
+            Controls.GroupButtons[index].Show();
         }
-        KeymapPrimaryHeading!.Show();
-        KeymapSecondaryHeading!.Show();
-        CancelButton!.Show();
-        CancelText!.Show();
-        DefaultsButton!.Show();
-        DefaultsText!.Show();
-        ScreenTitle!.Show();
-        SetTextResource(ScreenTitle, IdsControlOptions);
+        Controls.KeymapPrimaryHeading.Show();
+        Controls.KeymapSecondaryHeading.Show();
+        Controls.CancelButton.Show();
+        Controls.CancelText.Show();
+        Controls.DefaultsButton.Show();
+        Controls.DefaultsText.Show();
+        Controls.ScreenTitle.Show();
+        SetTextResource(Controls.ScreenTitle, IdsControlOptions);
         HideRows(false);
-        CreditsMessage!.Hide();
+        Controls.CreditsMessage.Hide();
     }
 
     public void ShowInterfacePage()
     {
-        if (ShownPage == PageInterface && !PageChosen)
+        if (ShownPage == PreferencesButton.Interface && !PageChosen)
         {
             return;
         }
         if (!PageChosen)
         {
-            ShownPage = PageInterface;
+            ShownPage = PreferencesButton.Interface;
             PageChosen = true;
-            TabTexts[1]!.Color = InterfaceColors.Yellow;
+            Controls.TabTexts[(int)PreferencesButton.Interface].Color = InterfaceColors.Yellow;
             return;
         }
         ScrollOptions(0);
         ReadRowValues();
         SetChanged(false);
-        CancelButton!.Show();
-        CancelText!.Show();
-        DefaultsButton!.Show();
-        DefaultsText!.Show();
-        ScreenTitle!.Show();
-        SetTextResource(ScreenTitle, IdsGeneralOptions);
+        Controls.CancelButton.Show();
+        Controls.CancelText.Show();
+        Controls.DefaultsButton.Show();
+        Controls.DefaultsText.Show();
+        Controls.ScreenTitle.Show();
+        SetTextResource(Controls.ScreenTitle, IdsGeneralOptions);
         HideRows(false);
         FindResolutions();
     }
 
     public void ShowVideoPage()
     {
-        if (ShownPage == PageVideo && !PageChosen)
+        if (ShownPage == PreferencesButton.Video && !PageChosen)
         {
             return;
         }
         if (!PageChosen)
         {
-            ShownPage = PageVideo;
+            ShownPage = PreferencesButton.Video;
             PageChosen = true;
-            TabTexts[2]!.Color = InterfaceColors.Yellow;
+            Controls.TabTexts[(int)PreferencesButton.Video].Color = InterfaceColors.Yellow;
             return;
         }
         ScrollOptions(0);
         ReadRowValues();
         SetChanged(false);
-        CancelButton!.Show();
-        CancelText!.Show();
-        DefaultsButton!.Show();
-        DefaultsText!.Show();
-        ScreenTitle!.Show();
-        OptionStaticBar!.Show();
-        SetTextResource(ScreenTitle, IdsPerformanceOptions);
+        Controls.CancelButton.Show();
+        Controls.CancelText.Show();
+        Controls.DefaultsButton.Show();
+        Controls.DefaultsText.Show();
+        Controls.ScreenTitle.Show();
+        Controls.OptionStaticBar.Show();
+        SetTextResource(Controls.ScreenTitle, IdsPerformanceOptions);
         HideRows(false);
     }
 
     public void ShowAudioPage()
     {
-        if (ShownPage == PageAudio && !PageChosen)
+        if (ShownPage == PreferencesButton.Audio && !PageChosen)
         {
             return;
         }
         if (!PageChosen)
         {
-            ShownPage = PageAudio;
+            ShownPage = PreferencesButton.Audio;
             PageChosen = true;
-            TabTexts[3]!.Color = InterfaceColors.Yellow;
+            Controls.TabTexts[(int)PreferencesButton.Audio].Color = InterfaceColors.Yellow;
             return;
         }
         ScrollOptions(0);
         ReadRowValues();
         SetChanged(false);
-        CancelButton!.Show();
-        CancelText!.Show();
-        DefaultsButton!.Show();
-        DefaultsText!.Show();
-        ScreenTitle!.Show();
-        SetTextResource(ScreenTitle, IdsAudioOptions);
+        Controls.CancelButton.Show();
+        Controls.CancelText.Show();
+        Controls.DefaultsButton.Show();
+        Controls.DefaultsText.Show();
+        Controls.ScreenTitle.Show();
+        SetTextResource(Controls.ScreenTitle, IdsAudioOptions);
         HideRows(false);
     }
 
     public void ShowCreditsPage()
     {
-        if (ShownPage == PageCredits && !PageChosen)
+        if (ShownPage == PreferencesButton.Credits && !PageChosen)
         {
             return;
         }
         if (!PageChosen)
         {
-            ShownPage = PageCredits;
+            ShownPage = PreferencesButton.Credits;
             PageChosen = true;
-            CreditsText!.Color = InterfaceColors.Yellow;
+            Controls.CreditsText.Color = InterfaceColors.Yellow;
             return;
         }
-        SetTextResource(DefaultsText, IdsReplay);
+        SetTextResource(Controls.DefaultsText, IdsReplay);
         CreditsScrollPosition = 0.0;
-        CreditsMessage!.Show();
-        DefaultsButton!.Show();
-        DefaultsText!.Show();
-        ScreenTitle!.Show();
-        SetTextResource(ScreenTitle, IdsCredits);
+        Controls.CreditsMessage.Show();
+        Controls.DefaultsButton.Show();
+        Controls.DefaultsText.Show();
+        Controls.ScreenTitle.Show();
+        SetTextResource(Controls.ScreenTitle, IdsCredits);
         HideRows(false);
     }
 
@@ -1438,30 +1147,30 @@ public class NeuroNetPreferences : WindowControl
         int index;
         for (index = 0; index < KeyRowCount; index++)
         {
-            CommandTexts[index]!.Hide();
-            KeyTexts[index]!.Hide();
-            SecondKeyTexts[index]!.Hide();
-            KeyButtons[index]!.Hide();
-            SecondKeyButtons[index]!.Hide();
+            Controls.CommandTexts[index].Hide();
+            Controls.KeyTexts[index].Hide();
+            Controls.SecondKeyTexts[index].Hide();
+            Controls.KeyButtons[index].Hide();
+            Controls.SecondKeyButtons[index].Hide();
         }
         for (index = 0; index < OptionRowCount; index++)
         {
-            RowFrames[index]!.Hide();
+            Controls.RowFrames[index].Hide();
         }
-        for (index = 0; index < 3; index++)
+        for (index = 0; index < KeyGroupCount; index++)
         {
-            GroupTexts[index]!.Hide();
-            GroupButtons[index]!.Hide();
+            Controls.GroupTexts[index].Hide();
+            Controls.GroupButtons[index].Hide();
         }
-        KeymapPrimaryHeading!.Hide();
-        KeymapSecondaryHeading!.Hide();
-        KeymapScroll!.Hide();
-        CancelButton!.Hide();
-        CancelText!.Hide();
-        DefaultsButton!.Hide();
-        DefaultsText!.Hide();
-        ScreenTitle!.Hide();
-        TabTexts[0]!.Color = InterfaceColors.LightBlue;
+        Controls.KeymapPrimaryHeading.Hide();
+        Controls.KeymapSecondaryHeading.Hide();
+        Controls.KeymapScroll.Hide();
+        Controls.CancelButton.Hide();
+        Controls.CancelText.Hide();
+        Controls.DefaultsButton.Hide();
+        Controls.DefaultsText.Hide();
+        Controls.ScreenTitle.Hide();
+        Controls.TabTexts[(int)PreferencesButton.Keys].Color = InterfaceColors.LightBlue;
     }
 
     public void HideInterfacePage()
@@ -1473,29 +1182,29 @@ public class NeuroNetPreferences : WindowControl
         }
         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
         {
-            OptionTitleTexts[rowIndex]!.Hide();
-            OptionTexts[rowIndex]!.Hide();
-            OptionToggles[rowIndex]!.Hide();
-            OptionScrolls[rowIndex]!.Hide();
-            OptionSmallTexts[rowIndex]!.Hide();
-            OptionScrollTextsLeft[rowIndex]!.Hide();
-            OptionScrollTextsRight[rowIndex]!.Hide();
-            OptionSmallButtons[rowIndex]!.Hide();
-            OptionSmallButtonTexts[rowIndex]!.Hide();
-            OptionToggleTexts[rowIndex]!.Hide();
-            OptionToggles[rowIndex]!.Enabled = true;
+            Controls.OptionTitleTexts[rowIndex].Hide();
+            Controls.OptionTexts[rowIndex].Hide();
+            Controls.OptionToggles[rowIndex].Hide();
+            Controls.OptionScrolls[rowIndex].Hide();
+            Controls.OptionSmallTexts[rowIndex].Hide();
+            Controls.OptionScrollTextsLeft[rowIndex].Hide();
+            Controls.OptionScrollTextsRight[rowIndex].Hide();
+            Controls.OptionSmallButtons[rowIndex].Hide();
+            Controls.OptionSmallButtonTexts[rowIndex].Hide();
+            Controls.OptionToggleTexts[rowIndex].Hide();
+            Controls.OptionToggles[rowIndex].Enabled = true;
         }
-        DisplayModeControls[0]!.Hide();
-        DisplayModeControls[1]!.Hide();
-        DisplayModeControls[2]!.Hide();
-        DisplayModeControls[3]!.Hide();
-        OptionsScroll!.Hide();
-        ScreenTitle!.Hide();
-        CancelButton!.Hide();
-        CancelText!.Hide();
-        DefaultsButton!.Hide();
-        DefaultsText!.Hide();
-        TabTexts[1]!.Color = InterfaceColors.LightBlue;
+        Controls.DisplayModeCycle.Hide();
+        Controls.DisplayModeBox.Hide();
+        Controls.DisplayModeCycleBox.Hide();
+        Controls.DisplayModeText.Hide();
+        Controls.OptionsScroll.Hide();
+        Controls.ScreenTitle.Hide();
+        Controls.CancelButton.Hide();
+        Controls.CancelText.Hide();
+        Controls.DefaultsButton.Hide();
+        Controls.DefaultsText.Hide();
+        Controls.TabTexts[(int)PreferencesButton.Interface].Color = InterfaceColors.LightBlue;
     }
 
     public void HideVideoPage()
@@ -1507,25 +1216,25 @@ public class NeuroNetPreferences : WindowControl
         }
         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
         {
-            OptionTitleTexts[rowIndex]!.Hide();
-            OptionTexts[rowIndex]!.Hide();
-            OptionToggles[rowIndex]!.Hide();
-            OptionScrolls[rowIndex]!.Hide();
-            OptionSmallTexts[rowIndex]!.Hide();
-            OptionScrollTextsLeft[rowIndex]!.Hide();
-            OptionScrollTextsRight[rowIndex]!.Hide();
-            OptionSmallButtons[rowIndex]!.Hide();
-            OptionSmallButtonTexts[rowIndex]!.Hide();
-            OptionToggleTexts[rowIndex]!.Hide();
+            Controls.OptionTitleTexts[rowIndex].Hide();
+            Controls.OptionTexts[rowIndex].Hide();
+            Controls.OptionToggles[rowIndex].Hide();
+            Controls.OptionScrolls[rowIndex].Hide();
+            Controls.OptionSmallTexts[rowIndex].Hide();
+            Controls.OptionScrollTextsLeft[rowIndex].Hide();
+            Controls.OptionScrollTextsRight[rowIndex].Hide();
+            Controls.OptionSmallButtons[rowIndex].Hide();
+            Controls.OptionSmallButtonTexts[rowIndex].Hide();
+            Controls.OptionToggleTexts[rowIndex].Hide();
         }
-        OptionsScroll!.Hide();
-        ScreenTitle!.Hide();
-        CancelButton!.Hide();
-        CancelText!.Hide();
-        DefaultsButton!.Hide();
-        DefaultsText!.Hide();
-        OptionStaticBar!.Hide();
-        TabTexts[2]!.Color = InterfaceColors.LightBlue;
+        Controls.OptionsScroll.Hide();
+        Controls.ScreenTitle.Hide();
+        Controls.CancelButton.Hide();
+        Controls.CancelText.Hide();
+        Controls.DefaultsButton.Hide();
+        Controls.DefaultsText.Hide();
+        Controls.OptionStaticBar.Hide();
+        Controls.TabTexts[(int)PreferencesButton.Video].Color = InterfaceColors.LightBlue;
     }
 
     public void HideAudioPage()
@@ -1537,70 +1246,70 @@ public class NeuroNetPreferences : WindowControl
         }
         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
         {
-            OptionTitleTexts[rowIndex]!.Hide();
-            OptionTexts[rowIndex]!.Hide();
-            OptionToggles[rowIndex]!.Hide();
-            OptionScrolls[rowIndex]!.Hide();
-            OptionSmallTexts[rowIndex]!.Hide();
-            OptionScrollTextsLeft[rowIndex]!.Hide();
-            OptionScrollTextsRight[rowIndex]!.Hide();
-            OptionSmallButtons[rowIndex]!.Hide();
-            OptionSmallButtonTexts[rowIndex]!.Hide();
-            OptionToggleTexts[rowIndex]!.Hide();
+            Controls.OptionTitleTexts[rowIndex].Hide();
+            Controls.OptionTexts[rowIndex].Hide();
+            Controls.OptionToggles[rowIndex].Hide();
+            Controls.OptionScrolls[rowIndex].Hide();
+            Controls.OptionSmallTexts[rowIndex].Hide();
+            Controls.OptionScrollTextsLeft[rowIndex].Hide();
+            Controls.OptionScrollTextsRight[rowIndex].Hide();
+            Controls.OptionSmallButtons[rowIndex].Hide();
+            Controls.OptionSmallButtonTexts[rowIndex].Hide();
+            Controls.OptionToggleTexts[rowIndex].Hide();
         }
-        OptionsScroll!.Hide();
-        ScreenTitle!.Hide();
-        CancelButton!.Hide();
-        CancelText!.Hide();
-        DefaultsButton!.Hide();
-        DefaultsText!.Hide();
-        TabTexts[3]!.Color = InterfaceColors.LightBlue;
+        Controls.OptionsScroll.Hide();
+        Controls.ScreenTitle.Hide();
+        Controls.CancelButton.Hide();
+        Controls.CancelText.Hide();
+        Controls.DefaultsButton.Hide();
+        Controls.DefaultsText.Hide();
+        Controls.TabTexts[(int)PreferencesButton.Audio].Color = InterfaceColors.LightBlue;
     }
 
     public bool TabCenter(int tab, ref global::Liberty.Platform.Interop.Point center)
     {
-        ButtonControl?[] buttons = new ButtonControl?[] { KeymapButton, InterfaceButton, VideoButton, AudioButton };
-        if (tab < 0 || tab >= buttons.Length || buttons[tab] == null)
+        ButtonControl[] buttons = [Controls.KeymapButton, Controls.InterfaceButton, Controls.VideoButton, Controls.AudioButton];
+        if (tab < 0 || tab >= buttons.Length)
         {
             return false;
         }
-        return MouseRay.WorldToPixel(buttons[tab]!.MouseAreaTransform().Translation, ref center);
+        return MouseRay.WorldToPixel(buttons[tab].MouseAreaTransform().Translation, ref center);
     }
 
     public void PressButton()
     {
-        if (PressedButton != ButtonAccept && PressedButton != ButtonClose)
+        if (PressedButton != PreferencesButton.Accept && PressedButton != PreferencesButton.Close)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.WindowOpen);
-            InterfaceSound.PlayOrRestart(InterfaceSound.NavMapExpand);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.WindowOpen);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.NavMapExpand);
         }
         switch (PressedButton)
         {
-            case PageKeys:
+            case PreferencesButton.Keys:
                 ShowKeyMapPage();
                 return;
-            case PageInterface:
+            case PreferencesButton.Interface:
                 ShowInterfacePage();
                 return;
-            case PageVideo:
+            case PreferencesButton.Video:
                 ShowVideoPage();
                 return;
-            case PageAudio:
+            case PreferencesButton.Audio:
                 ShowAudioPage();
                 return;
-            case PageCredits:
+            case PreferencesButton.Credits:
                 ShowCreditsPage();
                 return;
-            case ButtonAccept:
+            case PreferencesButton.Accept:
                 if (!InGame)
                 {
                     SlidingOut = true;
                     TabSlide = 0.0;
-                    KeymapButton!.Enabled = false;
-                    InterfaceButton!.Enabled = false;
-                    VideoButton!.Enabled = false;
-                    AudioButton!.Enabled = false;
-                    MainMenuButton!.Enabled = false;
+                    Controls.KeymapButton.Enabled = false;
+                    Controls.InterfaceButton.Enabled = false;
+                    Controls.VideoButton.Enabled = false;
+                    Controls.AudioButton.Enabled = false;
+                    Controls.MainMenuButton.Enabled = false;
                     HideShownPage(this);
                     PerformanceOptions.Save(s_perfOptionsFile);
                     return;
@@ -1611,7 +1320,7 @@ public class NeuroNetPreferences : WindowControl
                 PerformanceOptions.Save(s_perfOptionsFile);
                 WindowManager.Destroy(this);
                 return;
-            case ButtonClose:
+            case PreferencesButton.Close:
                 Closed = true;
                 WindowManager.NeuroNetDialogOpen = false;
                 if (InGame)
@@ -1624,9 +1333,9 @@ public class NeuroNetPreferences : WindowControl
         }
     }
 
-    public bool FindDisplayMode(DisplayMode? mode, uint width, uint height, int bitsPerPixel)
+    public bool FindDisplayMode(DisplayMode mode, uint width, uint height, int bitsPerPixel)
     {
-        mode!.Width = 0;
+        mode.Width = 0;
         mode.Height = 0;
         uint count = 0;
         RenderHost.Pipeline.GetDisplayModeCount(out count);
@@ -1646,7 +1355,7 @@ public class NeuroNetPreferences : WindowControl
             {
                 continue;
             }
-            uint formatBits = PixelFormatDescription.Of(displayMode.PixelFormat)!.BitsPerPixel;
+            uint formatBits = PixelFormatDescription.Of(displayMode.PixelFormat).BitsPerPixel;
             if (bitsPerPixel > 0)
             {
                 if ((uint)bitsPerPixel != formatBits)
@@ -1668,7 +1377,7 @@ public class NeuroNetPreferences : WindowControl
         return mode.Width > 0 && mode.Height > 0;
     }
 
-    public void ReadKeyGroups(string? file)
+    public void ReadKeyGroups(string file)
     {
         foreach (List<PreferenceKey> keys in KeyGroups)
         {
@@ -1697,18 +1406,18 @@ public class NeuroNetPreferences : WindowControl
                 {
                     PreferenceKey key = new PreferenceKey();
                     key.FirstKey.Key = -1;
-                    key.FirstKey.Modifiers = KeyModifiers.None;
-                    key.CommandId = 0;
-                    key.BoundKeys = 1;
-                    key.NameIds = (int)IdsSelectMove;
-                    key.DescriptionIds = (int)IdsSelectMoveInfo;
+                    key.FirstKey.Modifiers = default;
+                    key.CommandId = UserCommand.None;
+                    key.BoundKeys = BoundKeys.FirstKeyOnly;
+                    key.NameIds = IdsSelectMove;
+                    key.DescriptionIds = IdsSelectMoveInfo;
                     key.Changeable = false;
                     KeyGroups[1].Add(key);
                 }
             }
             if (ini.IsHeader("Key"))
             {
-                int commandId = -1;
+                UserCommand commandId = UserCommand.Blank;
                 while (ini.ReadValue())
                 {
                     if (ini.IsValue("id"))
@@ -1724,7 +1433,7 @@ public class NeuroNetPreferences : WindowControl
                         }
                         else
                         {
-                            commandId = -1;
+                            commandId = UserCommand.Blank;
                         }
                     }
                 }
@@ -1734,30 +1443,30 @@ public class NeuroNetPreferences : WindowControl
         ini.Close();
     }
 
-    public void AddKeyRow(int commandId, int group)
+    public void AddKeyRow(UserCommand commandId, int group)
     {
         if (group < 0 || group > 3)
         {
             return;
         }
         PreferenceKey key = new PreferenceKey();
-        int nameIds = -1;
-        int descriptionIds = -1;
+        StringId nameIds = StringId.Invalid;
+        StringId descriptionIds = StringId.Invalid;
         key.Changeable = true;
         if (commandId >= 0)
         {
             if (KeyMap.GetKey(commandId, key.FirstKey))
             {
-                key.BoundKeys = KeyMap.GetAltKey(commandId, key.SecondKey) ? 2 : 1;
+                key.BoundKeys = KeyMap.GetAltKey(commandId, key.SecondKey) ? BoundKeys.Both : BoundKeys.FirstKeyOnly;
             }
             else
             {
-                key.BoundKeys = 3;
+                key.BoundKeys = BoundKeys.None;
             }
             KeyCommand? command = KeyMap.FindCommand(commandId);
             if (command != null)
             {
-                if (command.IdsName != 0)
+                if (command.IdsName != StringId.None)
                 {
                     nameIds = command.IdsName;
                     if (commandId == UserCommand.Pause)
@@ -1765,7 +1474,7 @@ public class NeuroNetPreferences : WindowControl
                         key.Changeable = false;
                     }
                 }
-                if (command.IdsInfo != 0)
+                if (command.IdsInfo != StringId.None)
                 {
                     descriptionIds = command.IdsInfo;
                 }
@@ -1774,12 +1483,12 @@ public class NeuroNetPreferences : WindowControl
         }
         else
         {
-            key.BoundKeys = 0;
-            key.CommandId = 0;
+            key.BoundKeys = BoundKeys.NoCommand;
+            key.CommandId = UserCommand.None;
         }
         key.NameIds = nameIds;
         key.DescriptionIds = descriptionIds;
-        if (group < 3)
+        if (group < KeyGroupCount)
         {
             KeyGroups[group].Add(key);
         }
@@ -1800,10 +1509,10 @@ public class NeuroNetPreferences : WindowControl
                 continue;
             }
             PreferenceKey key = keys[firstKey + rowIndex];
-            TextControl firstText = KeyTexts[rowIndex]!;
-            TextControl secondText = SecondKeyTexts[rowIndex]!;
-            CommandTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-            KeyButtons[rowIndex]!.Sides = WireControls.Right | WireControls.Left;
+            TextControl firstText = Controls.KeyTexts[rowIndex];
+            TextControl secondText = Controls.SecondKeyTexts[rowIndex];
+            Controls.CommandTexts[rowIndex].Color = InterfaceColors.LightBlue;
+            Controls.KeyButtons[rowIndex].Sides = FrameSides.LeftAndRight;
             if (key.Changeable)
             {
                 firstText.Color = InterfaceColors.LightBlue;
@@ -1816,7 +1525,7 @@ public class NeuroNetPreferences : WindowControl
             }
             switch (key.BoundKeys)
             {
-                case 1:
+                case BoundKeys.FirstKeyOnly:
                     KeyMap.GetKeyName(key.FirstKey, ref name, 256);
                     firstText.SetText(name);
                     if (key.Changeable)
@@ -1828,7 +1537,7 @@ public class NeuroNetPreferences : WindowControl
                         secondText.SetText(name);
                     }
                     break;
-                case 2:
+                case BoundKeys.Both:
                     KeyMap.GetKeyName(key.FirstKey, ref name, 256);
                     firstText.SetText(name);
                     KeyMap.GetKeyName(key.SecondKey, ref name, 256);
@@ -1839,13 +1548,13 @@ public class NeuroNetPreferences : WindowControl
                     secondText.SetText("");
                     break;
             }
-            if (key.NameIds > 0)
+            if (key.NameIds is not (StringId.None or StringId.Invalid))
             {
-                SetTextResource(CommandTexts[rowIndex], (uint)key.NameIds);
+                SetTextResource(Controls.CommandTexts[rowIndex], key.NameIds);
             }
             else
             {
-                CommandTexts[rowIndex]!.ReplaceText("");
+                Controls.CommandTexts[rowIndex].ReplaceText("");
             }
         }
     }
@@ -1854,44 +1563,44 @@ public class NeuroNetPreferences : WindowControl
     {
         List<PreferenceKey> keys = GetShownGroupKeys();
         PreferenceKey key = keys[row];
-        if (key.BoundKeys == 0 || !key.Changeable)
+        if (key.BoundKeys == BoundKeys.NoCommand || !key.Changeable)
         {
             return;
         }
         AwaitingKey = true;
         WindowManager.SetCapture(this);
         AwaitedKeyRow.CopyFrom(key);
-        SetTextResource(SetKeyTopText, IdsPressNewKeyFor);
-        SetTextResource(SetKeyMiddleText, (uint)key.NameIds);
-        SetTextResource(SetKeyOverwriteText, IdsClear);
-        SetTextResource(SetKeyCancelText, ResourceStrings.IdsCancel);
+        SetTextResource(Controls.SetKeyTopText, IdsPressNewKeyFor);
+        SetTextResource(Controls.SetKeyMiddleText, key.NameIds);
+        SetTextResource(Controls.SetKeyOverwriteText, IdsClear);
+        SetTextResource(Controls.SetKeyCancelText, ResourceStrings.IdsCancel);
         HideRows(true);
-        SetKeyFrame!.Show();
-        SetKeyTopText!.Show();
-        SetKeyMiddleText!.Show();
-        SetKeyCancelButton!.Show();
-        SetKeyCancelText!.Show();
+        Controls.SetKeyFrame.Show();
+        Controls.SetKeyTopText.Show();
+        Controls.SetKeyMiddleText.Show();
+        Controls.SetKeyCancelButton.Show();
+        Controls.SetKeyCancelText.Show();
         if (secondKey)
         {
             AwaitingSecondKey = true;
-            if (key.BoundKeys == 2)
+            if (key.BoundKeys == BoundKeys.Both)
             {
-                SetKeyOverwriteButton!.Show();
-                SetKeyOverwriteText!.Show();
+                Controls.SetKeyOverwriteButton.Show();
+                Controls.SetKeyOverwriteText.Show();
             }
         }
         else
         {
             AwaitingSecondKey = false;
-            if (key.BoundKeys != 3)
+            if (key.BoundKeys != BoundKeys.None)
             {
-                SetKeyOverwriteButton!.Show();
-                SetKeyOverwriteText!.Show();
+                Controls.SetKeyOverwriteButton.Show();
+                Controls.SetKeyOverwriteText.Show();
             }
         }
     }
 
-    public bool ReadOptions(string? file)
+    public bool ReadOptions(string file)
     {
         IniFileReader ini = new IniFileReader();
         bool opened = ini.Open(file);
@@ -1984,8 +1693,8 @@ public class NeuroNetPreferences : WindowControl
         }
 
         SetSliderOption(IdsOptionGraphicsDetail, detailPercent, -1);
-        PerformanceOptions.CallbackClass? advanced = PerformanceOptions.FindCallback("advanced_graphics");
-        advanced!.SetValue(0.0f);
+        PerformanceOptions.CallbackClass advanced = PerformanceOptions.RequireCallback("advanced_graphics");
+        advanced.SetValue(0.0f);
         advanced.Update();
     }
 
@@ -1993,11 +1702,11 @@ public class NeuroNetPreferences : WindowControl
     {
         switch (ShownPage)
         {
-            case PageInterface:
+            case PreferencesButton.Interface:
                 return InterfaceOptions;
-            case PageVideo:
+            case PreferencesButton.Video:
                 return VideoOptions;
-            case PageAudio:
+            case PreferencesButton.Audio:
                 return AudioOptions;
         }
         return null;
@@ -2010,7 +1719,7 @@ public class NeuroNetPreferences : WindowControl
         {
             return 0;
         }
-        int rows = ShownPage == PageVideo ? options.Count : OptionRowCount;
+        int rows = ShownPage == PreferencesButton.Video ? options.Count : OptionRowCount;
         int count = options.Count;
         return rows < count ? rows : count;
     }
@@ -2020,25 +1729,25 @@ public class NeuroNetPreferences : WindowControl
         int offeredCount = OfferedOptionCount();
         int lastFirstOption = offeredCount > OptionRowCount ? offeredCount - OptionRowCount : 0;
         FirstShownOption = global::System.Math.Clamp(firstOption, 0, lastFirstOption);
-        OptionsScroll!.SetScrollRange(0, offeredCount > 0 ? offeredCount - 1 : 0);
-        OptionsScroll.SetScrollPosition(FirstShownOption);
+        Controls.OptionsScroll.SetScrollRange(0, offeredCount > 0 ? offeredCount - 1 : 0);
+        Controls.OptionsScroll.SetScrollPosition(FirstShownOption);
         if (lastFirstOption > 0)
         {
-            OptionsScroll.Show();
+            Controls.OptionsScroll.Show();
         }
         else
         {
-            OptionsScroll.Hide();
+            Controls.OptionsScroll.Hide();
         }
-        if (ShownPage == PageVideo && FirstShownOption > 0)
+        if (ShownPage == PreferencesButton.Video && FirstShownOption > 0)
         {
-            OptionStaticBar!.Hide();
+            Controls.OptionStaticBar.Hide();
         }
-        else if (ShownPage == PageVideo)
+        else if (ShownPage == PreferencesButton.Video)
         {
-            OptionStaticBar!.Show();
+            Controls.OptionStaticBar.Show();
         }
-        LayoutRows(-1);
+        LayoutRows(StringId.Invalid);
     }
 
     public void ReadRowValues()
@@ -2064,12 +1773,12 @@ public class NeuroNetPreferences : WindowControl
             }
             else if (option.IsSlider)
             {
-                WindowControl? slider = option.Ids == IdsOptionResolution ? DisplayModeControls[0] : OptionScrolls[rowIndex];
-                OptionValuesWhenShown[optionIndex] = (float)(uint)slider!.GetScrollPosition();
+                WindowControl slider = option.Ids == IdsOptionResolution ? Controls.DisplayModeCycle : Controls.OptionScrolls[rowIndex];
+                OptionValuesWhenShown[optionIndex] = (float)(uint)slider.GetScrollPosition();
             }
             else
             {
-                OptionValuesWhenShown[optionIndex] = OptionToggles[rowIndex]!.State ? 1.0f : 0.0f;
+                OptionValuesWhenShown[optionIndex] = Controls.OptionToggles[rowIndex].State ? 1.0f : 0.0f;
             }
         }
         StopTestSounds();
@@ -2111,48 +1820,48 @@ public class NeuroNetPreferences : WindowControl
                 {
                     if (DisplayWidth != ChosenWidth || DisplayIs32Bit != ChosenIs32Bit)
                     {
-                        for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+                        for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
                         {
                             if (ResolutionAvailable[resolutionIndex] && Resolutions[resolutionIndex].Width == DisplayWidth &&
                                 DisplayIs32Bit == (Resolutions[resolutionIndex].BitsPerPixel == 32))
                             {
-                                DisplayModeControls[0]!.SetScrollPosition(OfferedIndex[resolutionIndex]);
+                                Controls.DisplayModeCycle.SetScrollPosition(OfferedIndex[resolutionIndex]);
                                 SetSliderOption(IdsOptionResolution, OfferedIndex[resolutionIndex], rowIndex);
                             }
                         }
                     }
                 }
-                else if ((float)(uint)OptionScrolls[rowIndex]!.GetScrollPosition() != OptionValuesWhenShown[optionIndex])
+                else if ((float)(uint)Controls.OptionScrolls[rowIndex].GetScrollPosition() != OptionValuesWhenShown[optionIndex])
                 {
                     int value = FloatToInt(OptionValuesWhenShown[optionIndex]);
-                    OptionScrolls[rowIndex]!.SetScrollPosition(value);
+                    Controls.OptionScrolls[rowIndex].SetScrollPosition(value);
                     SetSliderOption(option.Ids, value, rowIndex);
                 }
             }
-            else if (OptionToggleTexts[rowIndex]!.Visible)
+            else if (Controls.OptionToggleTexts[rowIndex].Visible)
             {
                 bool enabled = OptionValuesWhenShown[optionIndex] >= 0.999;
-                OptionToggles[rowIndex]!.SetState(enabled);
+                Controls.OptionToggles[rowIndex].SetState(enabled);
                 SetCheckOption(option.Ids, enabled ? 0 : 1, rowIndex);
             }
         }
         StopTestSounds();
     }
 
-    public void LayoutRows(int ids)
+    public void LayoutRows(StringId ids)
     {
         if (!ApplyOptionsWhenRead)
         {
-            OptionScrolls[0]!.SetSize(0.24f, 0.014f);
-            OptionScrolls[0]!.MoveTo(new Vector(0.0f, 0.0f, 0.0f));
-            OptionTexts[0]!.SetFont("SubHeader");
-            OptionTexts[0]!.SetWidth(0.215f);
+            Controls.OptionScrolls[0].SetSize(0.24f, 0.014f);
+            Controls.OptionScrolls[0].MoveTo(new Vector(0.0f, 0.0f, 0.0f));
+            Controls.OptionTexts[0].SetFont("SubHeader");
+            Controls.OptionTexts[0].SetWidth(0.215f);
         }
         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
         {
             if (!ApplyOptionsWhenRead)
             {
-                OptionToggles[rowIndex]!.Enabled = true;
+                Controls.OptionToggles[rowIndex].Enabled = true;
             }
             PreferenceOption option = GetPageOption(this, rowIndex);
 
@@ -2183,71 +1892,71 @@ public class NeuroNetPreferences : WindowControl
                     disabled = true;
                 }
             }
-            if (ids != -1 && ids != option.Ids)
+            if (ids != StringId.Invalid && ids != option.Ids)
             {
                 continue;
             }
 
-            OptionScrolls[rowIndex]!.SetScrollRange(0, 100);
-            OptionToggles[rowIndex]!.Hide();
-            OptionTitleTexts[rowIndex]!.Hide();
-            OptionScrolls[rowIndex]!.Hide();
-            OptionSmallTexts[rowIndex]!.Hide();
-            OptionScrollTextsLeft[rowIndex]!.Hide();
-            OptionScrollTextsRight[rowIndex]!.Hide();
-            OptionSmallButtons[rowIndex]!.Hide();
-            OptionSmallButtonTexts[rowIndex]!.Hide();
-            OptionToggleTexts[rowIndex]!.Hide();
-            if (option.Ids == -1)
+            Controls.OptionScrolls[rowIndex].SetScrollRange(0, 100);
+            Controls.OptionToggles[rowIndex].Hide();
+            Controls.OptionTitleTexts[rowIndex].Hide();
+            Controls.OptionScrolls[rowIndex].Hide();
+            Controls.OptionSmallTexts[rowIndex].Hide();
+            Controls.OptionScrollTextsLeft[rowIndex].Hide();
+            Controls.OptionScrollTextsRight[rowIndex].Hide();
+            Controls.OptionSmallButtons[rowIndex].Hide();
+            Controls.OptionSmallButtonTexts[rowIndex].Hide();
+            Controls.OptionToggleTexts[rowIndex].Hide();
+            if (option.Ids == StringId.Invalid)
             {
-                OptionTexts[rowIndex]!.Hide();
+                Controls.OptionTexts[rowIndex].Hide();
                 continue;
             }
             if (option.NameOnly)
             {
-                OptionTexts[rowIndex]!.Hide();
-                SetTextResource(OptionTitleTexts[rowIndex], (uint)option.Ids);
-                OptionTitleTexts[rowIndex]!.Show();
+                Controls.OptionTexts[rowIndex].Hide();
+                SetTextResource(Controls.OptionTitleTexts[rowIndex], option.Ids);
+                Controls.OptionTitleTexts[rowIndex].Show();
                 continue;
             }
             if (disabled)
             {
-                OptionTexts[rowIndex]!.Hide();
+                Controls.OptionTexts[rowIndex].Hide();
                 continue;
             }
 
             if (option.GrayInGame && InGame)
             {
-                OptionTexts[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionSmallButtonTexts[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionSmallButtons[rowIndex]!.HasColor = true;
-                OptionSmallButtons[rowIndex]!.Enabled = false;
-                OptionToggleTexts[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionToggles[rowIndex]!.UseCustomColor = true;
-                OptionToggles[rowIndex]!.Enabled = false;
-                OptionScrollTextsLeft[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionScrollTextsRight[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionSmallTexts[rowIndex]!.Color = InterfaceColors.Gray;
-                OptionScrolls[rowIndex]!.UseColor = true;
-                OptionScrolls[rowIndex]!.Enabled = false;
+                Controls.OptionTexts[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionSmallButtonTexts[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionSmallButtons[rowIndex].HasColor = true;
+                Controls.OptionSmallButtons[rowIndex].Enabled = false;
+                Controls.OptionToggleTexts[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionToggles[rowIndex].UseCustomColor = true;
+                Controls.OptionToggles[rowIndex].Enabled = false;
+                Controls.OptionScrollTextsLeft[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionScrollTextsRight[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionSmallTexts[rowIndex].Color = InterfaceColors.Gray;
+                Controls.OptionScrolls[rowIndex].UseColor = true;
+                Controls.OptionScrolls[rowIndex].Enabled = false;
             }
             else
             {
-                OptionTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionSmallButtonTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionSmallButtons[rowIndex]!.HasColor = false;
-                OptionSmallButtons[rowIndex]!.Enabled = true;
-                OptionToggleTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionToggles[rowIndex]!.UseCustomColor = false;
-                OptionToggles[rowIndex]!.Enabled = true;
-                OptionScrollTextsLeft[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionScrollTextsRight[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionSmallTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-                OptionScrolls[rowIndex]!.UseColor = false;
-                OptionScrolls[rowIndex]!.Enabled = true;
+                Controls.OptionTexts[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionSmallButtonTexts[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionSmallButtons[rowIndex].HasColor = false;
+                Controls.OptionSmallButtons[rowIndex].Enabled = true;
+                Controls.OptionToggleTexts[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionToggles[rowIndex].UseCustomColor = false;
+                Controls.OptionToggles[rowIndex].Enabled = true;
+                Controls.OptionScrollTextsLeft[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionScrollTextsRight[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionSmallTexts[rowIndex].Color = InterfaceColors.LightBlue;
+                Controls.OptionScrolls[rowIndex].UseColor = false;
+                Controls.OptionScrolls[rowIndex].Enabled = true;
             }
-            OptionTexts[rowIndex]!.Show();
-            SetTextResource(OptionTexts[rowIndex], (uint)option.Ids);
+            Controls.OptionTexts[rowIndex].Show();
+            SetTextResource(Controls.OptionTexts[rowIndex], option.Ids);
 
             PerformanceOptions.CallbackClass? callback = PerformanceOptions.FindCallback(option.Ids);
             if (callback != null)
@@ -2255,16 +1964,16 @@ public class NeuroNetPreferences : WindowControl
                 float applied = callback.Applied;
                 if (option.IsSlider)
                 {
-                    OptionScrolls[rowIndex]!.SetScrollPosition(DoubleToInt(applied * 100.0f));
-                    OptionScrolls[rowIndex]!.Show();
+                    Controls.OptionScrolls[rowIndex].SetScrollPosition(DoubleToInt(applied * 100.0f));
+                    Controls.OptionScrolls[rowIndex].Show();
                 }
                 else
                 {
                     bool enabled = applied > 0.999;
-                    OptionToggles[rowIndex]!.SetState(!enabled);
-                    OptionToggles[rowIndex]!.Show();
-                    SetTextResource(OptionToggleTexts[rowIndex], enabled ? IdsEnabled : IdsDisabled);
-                    OptionToggleTexts[rowIndex]!.Show();
+                    Controls.OptionToggles[rowIndex].SetState(!enabled);
+                    Controls.OptionToggles[rowIndex].Show();
+                    SetTextResource(Controls.OptionToggleTexts[rowIndex], enabled ? IdsEnabled : IdsDisabled);
+                    Controls.OptionToggleTexts[rowIndex].Show();
                 }
             }
 
@@ -2274,22 +1983,22 @@ public class NeuroNetPreferences : WindowControl
                     if (callback != null)
                     {
                         string gamma = callback.Applied.ToString("F2", CultureInfo.InvariantCulture);
-                        OptionSmallTexts[rowIndex]!.ReplaceText(gamma);
-                        OptionSmallTexts[rowIndex]!.Show();
+                        Controls.OptionSmallTexts[rowIndex].ReplaceText(gamma);
+                        Controls.OptionSmallTexts[rowIndex].Show();
                     }
                     break;
                 case IdsOptionResolution:
                     {
                         float rowOffset = -rowIndex * 0.035f;
-                        DisplayModeControls[0]!.MoveTo(new Vector(0.0f, rowOffset, 0.0f));
-                        DisplayModeControls[1]!.MoveTo(new Vector(0.0f, rowOffset * 2, 0.0f));
-                        DisplayModeControls[2]!.MoveTo(new Vector(0.0f, rowOffset * 2, 0.0f));
-                        DisplayModeControls[3]!.MoveTo(new Vector(0.0f, rowOffset, 0.0f));
-                        DisplayModeControls[0]!.SetScrollRange(0, OfferedCount - 1);
+                        Controls.DisplayModeCycle.MoveTo(new Vector(0.0f, rowOffset, 0.0f));
+                        Controls.DisplayModeBox.MoveTo(new Vector(0.0f, rowOffset * 2, 0.0f));
+                        Controls.DisplayModeCycleBox.MoveTo(new Vector(0.0f, rowOffset * 2, 0.0f));
+                        Controls.DisplayModeText.MoveTo(new Vector(0.0f, rowOffset, 0.0f));
+                        Controls.DisplayModeCycle.SetScrollRange(0, OfferedCount - 1);
                         DisplayMode mode = ClientConfig.Current.Display;
                         bool found = false;
                         string resolution = "";
-                        for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+                        for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
                         {
                             if (ResolutionAvailable[resolutionIndex])
                             {
@@ -2300,7 +2009,7 @@ public class NeuroNetPreferences : WindowControl
                                     ChosenWidth = candidate.Width;
                                     ChosenIs32Bit = candidate.BitsPerPixel == 32;
                                     FormatResolution(ref resolution, candidate.Width, candidate.Height, false, false);
-                                    DisplayModeControls[0]!.SetScrollPosition(OfferedIndex[resolutionIndex]);
+                                    Controls.DisplayModeCycle.SetScrollPosition(OfferedIndex[resolutionIndex]);
                                     found = true;
                                 }
                             }
@@ -2311,89 +2020,89 @@ public class NeuroNetPreferences : WindowControl
                             ChosenWidth = mode.Width;
                             ChosenIs32Bit = mode.ColorBpp == 32;
                             FormatResolution(ref resolution, mode.Width, mode.Height, false, false);
-                            DisplayModeControls[0]!.SetScrollPosition(0);
+                            Controls.DisplayModeCycle.SetScrollPosition(0);
                         }
                         if (Offers32BitModes)
                         {
                             resolution += ChosenIs32Bit ? " x 32" : " x 16";
                         }
-                        DisplayModeControls[3]!.ReplaceText(resolution);
-                        DisplayModeControls[0]!.Show();
-                        DisplayModeControls[1]!.Show();
-                        DisplayModeControls[2]!.Show();
-                        DisplayModeControls[3]!.Show();
+                        Controls.DisplayModeText.ReplaceText(resolution);
+                        Controls.DisplayModeCycle.Show();
+                        Controls.DisplayModeBox.Show();
+                        Controls.DisplayModeCycleBox.Show();
+                        Controls.DisplayModeText.Show();
                     }
                     break;
                 case IdsOptionApplyDisplay:
-                    OptionSmallButtons[rowIndex]!.Show();
-                    OptionSmallButtonTexts[rowIndex]!.Show();
-                    SetTextResource(OptionSmallButtonTexts[rowIndex], IdsApply);
+                    Controls.OptionSmallButtons[rowIndex].Show();
+                    Controls.OptionSmallButtonTexts[rowIndex].Show();
+                    SetTextResource(Controls.OptionSmallButtonTexts[rowIndex], IdsApply);
                     if (ChosenWidth == DisplayWidth && ChosenIs32Bit == DisplayIs32Bit)
                     {
-                        OptionSmallButtonTexts[rowIndex]!.Color = InterfaceColors.Gray;
-                        OptionSmallButtons[rowIndex]!.HasColor = true;
-                        OptionSmallButtons[rowIndex]!.Enabled = false;
+                        Controls.OptionSmallButtonTexts[rowIndex].Color = InterfaceColors.Gray;
+                        Controls.OptionSmallButtons[rowIndex].HasColor = true;
+                        Controls.OptionSmallButtons[rowIndex].Enabled = false;
                     }
                     else
                     {
-                        OptionSmallButtonTexts[rowIndex]!.Color = InterfaceColors.LightBlue;
-                        OptionSmallButtons[rowIndex]!.HasColor = false;
-                        OptionSmallButtons[rowIndex]!.Enabled = true;
+                        Controls.OptionSmallButtonTexts[rowIndex].Color = InterfaceColors.LightBlue;
+                        Controls.OptionSmallButtons[rowIndex].HasColor = false;
+                        Controls.OptionSmallButtons[rowIndex].Enabled = true;
                     }
                     break;
                 case IdsOptionDifficulty:
                     {
-                        float scale = callback!.Applied;
-                        OptionScrolls[rowIndex]!.SetScrollRange(0, 3);
-                        OptionScrolls[rowIndex]!.SetScrollPosition(DoubleToInt(scale * 2));
-                        OptionScrolls[rowIndex]!.Show();
+                        float scale = PerformanceOptions.RequireCallback(option.Ids).Applied;
+                        Controls.OptionScrolls[rowIndex].SetScrollRange(0, 3);
+                        Controls.OptionScrolls[rowIndex].SetScrollPosition(DoubleToInt(scale * 2));
+                        Controls.OptionScrolls[rowIndex].Show();
                         string name = "";
                         int step = FloatToInt(scale * 2);
                         if (step >= 0 && step < 4)
                         {
                             ResourceStrings.Load(s_difficultyIds[step], ref name, 64);
                         }
-                        OptionSmallTexts[rowIndex]!.ReplaceText(name);
-                        OptionSmallTexts[rowIndex]!.Show();
+                        Controls.OptionSmallTexts[rowIndex].ReplaceText(name);
+                        Controls.OptionSmallTexts[rowIndex].Show();
                     }
                     break;
                 case IdsOptionMaxSounds:
                     if (callback != null)
                     {
-                        OptionScrolls[rowIndex]!.SetScrollRange(8, 32);
+                        Controls.OptionScrolls[rowIndex].SetScrollRange(8, 32);
                         float sounds = (float)PerformanceOptions.GetMaxSubmittedSounds();
-                        OptionScrolls[rowIndex]!.SetScrollPosition(DoubleToInt(sounds));
-                        OptionScrolls[rowIndex]!.Show();
+                        Controls.OptionScrolls[rowIndex].SetScrollPosition(DoubleToInt(sounds));
+                        Controls.OptionScrolls[rowIndex].Show();
                         string count = sounds.ToString("F0", CultureInfo.InvariantCulture);
-                        OptionSmallTexts[rowIndex]!.ReplaceText(count);
-                        OptionSmallTexts[rowIndex]!.Show();
+                        Controls.OptionSmallTexts[rowIndex].ReplaceText(count);
+                        Controls.OptionSmallTexts[rowIndex].Show();
                     }
                     break;
                 case IdsOptionGraphicsDetail:
-                    OptionScrolls[rowIndex]!.SetSize(0.353f, 0.018f);
-                    OptionScrolls[rowIndex]!.MoveTo(new Vector(-0.11f, 0.0f, 0.0f));
+                    Controls.OptionScrolls[rowIndex].SetSize(0.353f, 0.018f);
+                    Controls.OptionScrolls[rowIndex].MoveTo(new Vector(-0.11f, 0.0f, 0.0f));
                     if (!SpreadingDetail)
                     {
-                        float applied = PerformanceOptions.FindCallback("general_graphics")!.Applied;
-                        OptionScrolls[rowIndex]!.SetScrollPosition(DoubleToInt(applied * 100.0f));
+                        float applied = PerformanceOptions.RequireCallback("general_graphics").Applied;
+                        Controls.OptionScrolls[rowIndex].SetScrollPosition(DoubleToInt(applied * 100.0f));
                     }
-                    OptionScrolls[rowIndex]!.Show();
-                    OptionTexts[rowIndex]!.SetWidth(0.185f);
-                    OptionTexts[rowIndex]!.SetFont("PageHeader");
+                    Controls.OptionScrolls[rowIndex].Show();
+                    Controls.OptionTexts[rowIndex].SetWidth(0.185f);
+                    Controls.OptionTexts[rowIndex].SetFont("PageHeader");
                     break;
                 default:
                     if (callback == null)
                     {
-                        OptionTexts[rowIndex]!.Hide();
-                        SetTextResource(OptionTexts[rowIndex], (uint)option.Ids);
-                        OptionTexts[rowIndex]!.Show();
+                        Controls.OptionTexts[rowIndex].Hide();
+                        SetTextResource(Controls.OptionTexts[rowIndex], option.Ids);
+                        Controls.OptionTexts[rowIndex].Show();
                     }
                     break;
             }
         }
     }
 
-    public void SetSliderOption(int ids, int value, int row)
+    public void SetSliderOption(StringId ids, int value, int row)
     {
         if (ids == IdsOptionGamma)
         {
@@ -2422,23 +2131,23 @@ public class NeuroNetPreferences : WindowControl
             option.Update();
             if (ids == IdsOptionSoundEffectsVolume)
             {
-                option = PerformanceOptions.FindCallback(IdsOptionInterfaceVolume);
-                option!.SetValue(percent);
+                option = PerformanceOptions.RequireCallback(IdsOptionInterfaceVolume);
+                option.SetValue(percent);
                 option.Update();
             }
             else if (ids == IdsOptionMusicVolume)
             {
-                option = PerformanceOptions.FindCallback(IdsOptionAmbientVolume);
-                option!.SetValue(percent);
+                option = PerformanceOptions.RequireCallback(IdsOptionAmbientVolume);
+                option.SetValue(percent);
                 option.Update();
             }
             else if (ids == IdsOptionAsteroids)
             {
-                option = PerformanceOptions.FindCallback(IdsOptionNebula);
-                option!.SetValue(percent);
+                option = PerformanceOptions.RequireCallback(IdsOptionNebula);
+                option.SetValue(percent);
                 option.Update();
-                option = PerformanceOptions.FindCallback(IdsOptionSunEffect);
-                option!.SetValue(percent);
+                option = PerformanceOptions.RequireCallback(IdsOptionSunEffect);
+                option.SetValue(percent);
                 option.Update();
             }
         }
@@ -2451,9 +2160,10 @@ public class NeuroNetPreferences : WindowControl
                     float scale = (float)(value * 0.5);
                     if (PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.DifficultyScale) != scale)
                     {
-                        option!.SetValue(scale);
-                        option.Update();
-                        if (ClientMain.Server != null && Player.ClientId != 0)
+                        PerformanceOptions.CallbackClass difficulty = PerformanceOptions.RequireCallback(ids);
+                        difficulty.SetValue(scale);
+                        difficulty.Update();
+                        if (ClientMain.HasServer && Player.ClientId != ClientId.None)
                         {
                             ClientMain.Server.RequestDifficultyScale(scale, Player.ClientId);
                         }
@@ -2464,14 +2174,14 @@ public class NeuroNetPreferences : WindowControl
                         {
                             ResourceStrings.Load(s_difficultyIds[value], ref text, 64);
                         }
-                        OptionSmallTexts[row]!.ReplaceText(text);
+                        Controls.OptionSmallTexts[row].ReplaceText(text);
                     }
                 }
                 break;
             case IdsOptionSoundEffectsVolume:
                 if (row >= 0)
                 {
-                    InterfaceSound.PlayLooped(InterfaceSound.EffectsTest);
+                    InterfaceSound.PlayLooped(InterfaceSoundId.EffectsTest);
                 }
                 break;
             case IdsOptionMusicVolume:
@@ -2480,11 +2190,11 @@ public class NeuroNetPreferences : WindowControl
                     Sound.Source? music = null;
                     if (!Sound.GetMusic(ref music))
                     {
-                        InterfaceSound.PlayLooped(InterfaceSound.MusicTest);
+                        InterfaceSound.PlayLooped(InterfaceSoundId.MusicTest);
                     }
                     else
                     {
-                        music!.Release();
+                        music.Release();
                     }
                 }
                 break;
@@ -2495,7 +2205,7 @@ public class NeuroNetPreferences : WindowControl
                         return;
                     }
                     int index = 0;
-                    for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+                    for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
                     {
                         if (OfferedIndex[resolutionIndex] == value)
                         {
@@ -2511,7 +2221,7 @@ public class NeuroNetPreferences : WindowControl
                     FormatResolution(ref text, mode.Width, mode.Height, Offers32BitModes, ChosenIs32Bit);
                     if (row >= 0)
                     {
-                        DisplayModeControls[3]!.ReplaceText(text);
+                        Controls.DisplayModeText.ReplaceText(text);
                         LayoutRows(IdsOptionApplyDisplay);
                     }
                 }
@@ -2520,32 +2230,32 @@ public class NeuroNetPreferences : WindowControl
                 if (row >= 0)
                 {
                     text = (value * 0.01f).ToString("F2", CultureInfo.InvariantCulture);
-                    OptionSmallTexts[row]!.ReplaceText(text);
+                    Controls.OptionSmallTexts[row].ReplaceText(text);
                 }
                 break;
             case IdsOptionVoiceVolume:
                 if (row >= 0)
                 {
-                    InterfaceSound.PlayLooped(InterfaceSound.VoiceTest);
+                    InterfaceSound.PlayLooped(InterfaceSoundId.VoiceTest);
                 }
                 break;
             case IdsOptionAmbientVolume:
                 if (row >= 0)
                 {
-                    InterfaceSound.PlayLooped(InterfaceSound.AmbianceTest);
+                    InterfaceSound.PlayLooped(InterfaceSoundId.AmbianceTest);
                 }
                 break;
             case IdsOptionInterfaceVolume:
                 if (row >= 0)
                 {
-                    InterfaceSound.PlayLooped(InterfaceSound.InterfaceTest);
+                    InterfaceSound.PlayLooped(InterfaceSoundId.InterfaceTest);
                 }
                 break;
             case IdsOptionMaxSounds:
                 if (row >= 0)
                 {
                     text = value.ToString(CultureInfo.InvariantCulture);
-                    OptionSmallTexts[row]!.ReplaceText(text);
+                    Controls.OptionSmallTexts[row].ReplaceText(text);
                 }
                 break;
             case IdsOptionGraphicsDetail:
@@ -2583,8 +2293,8 @@ public class NeuroNetPreferences : WindowControl
                             SetCheckOption(VideoOptions[optionIndex].Ids, 0, -1);
                         }
                     }
-                    PerformanceOptions.CallbackClass? detail = PerformanceOptions.FindCallback("general_graphics");
-                    detail!.SetValue((float)(value * 0.01));
+                    PerformanceOptions.CallbackClass detail = PerformanceOptions.RequireCallback("general_graphics");
+                    detail.SetValue((float)(value * 0.01));
                     detail.Update();
                     if (ApplyOptionsWhenRead)
                     {
@@ -2593,13 +2303,13 @@ public class NeuroNetPreferences : WindowControl
                     else
                     {
                         SpreadingDetail = true;
-                        LayoutRows(-1);
+                        LayoutRows(StringId.Invalid);
                         SpreadingDetail = false;
                     }
                 }
                 break;
         }
-        UpdateChanged(-1, -1.0f);
+        UpdateChanged(StringId.Invalid, -1.0f);
     }
 
     public bool SetResolution(uint width, bool is32Bit)
@@ -2611,7 +2321,7 @@ public class NeuroNetPreferences : WindowControl
         mode.Width = 0;
         mode.Height = 0;
         mode.ColorBpp = depth;
-        for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+        for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
         {
             if (ResolutionAvailable[resolutionIndex] && width == Resolutions[resolutionIndex].Width && depth == Resolutions[resolutionIndex].BitsPerPixel)
             {
@@ -2631,7 +2341,7 @@ public class NeuroNetPreferences : WindowControl
         return false;
     }
 
-    public void SetCheckOption(int ids, int value, int row)
+    public void SetCheckOption(StringId ids, int value, int row)
     {
         if (ids == IdsOptionGamma)
         {
@@ -2659,7 +2369,7 @@ public class NeuroNetPreferences : WindowControl
             option.Update();
             if (!ApplyOptionsWhenRead && row >= 0)
             {
-                SetTextResource(OptionToggleTexts[row], value != 0 ? IdsEnabled : IdsDisabled);
+                SetTextResource(Controls.OptionToggleTexts[row], value != 0 ? IdsEnabled : IdsDisabled);
             }
         }
 
@@ -2670,24 +2380,24 @@ public class NeuroNetPreferences : WindowControl
                 ConfirmingDisplay = true;
                 string text = "";
                 ResourceStrings.Load(IdsKeepSettings, ref text, 64);
-                SetKeyTopText!.SetText(text);
+                Controls.SetKeyTopText.SetText(text);
                 ResourceStrings.Load(IdsRevertingIn, ref text, 64);
-                SetKeyMiddleText!.SetText(text);
+                Controls.SetKeyMiddleText.SetText(text);
                 ShowPrompt();
                 for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
                 {
-                    OptionTexts[rowIndex]!.SetClickable(false);
+                    Controls.OptionTexts[rowIndex].SetClickable(false);
                 }
             }
             else
             {
-                LayoutRows(-1);
+                LayoutRows(StringId.Invalid);
             }
         }
         UpdateChanged(ids, (float)value);
     }
 
-    public void UpdateChanged(int ids, float value)
+    public void UpdateChanged(StringId ids, float value)
     {
         if (ApplyOptionsWhenRead)
         {
@@ -2717,7 +2427,7 @@ public class NeuroNetPreferences : WindowControl
                 {
                     continue;
                 }
-                float position = (float)(uint)OptionScrolls[rowIndex]!.GetScrollPosition();
+                float position = (float)(uint)Controls.OptionScrolls[rowIndex].GetScrollPosition();
                 if (FloatToInt(OptionValuesWhenShown[optionIndex]) != FloatToInt(position))
                 {
                     changed = true;
@@ -2725,7 +2435,7 @@ public class NeuroNetPreferences : WindowControl
             }
             else
             {
-                if (!OptionToggles[rowIndex]!.Visible)
+                if (!Controls.OptionToggles[rowIndex].Visible)
                 {
                     continue;
                 }
@@ -2738,7 +2448,7 @@ public class NeuroNetPreferences : WindowControl
                 }
                 else
                 {
-                    int toggleValue = OptionToggles[rowIndex]!.State ? 1 : 0;
+                    int toggleValue = Controls.OptionToggles[rowIndex].State ? 1 : 0;
                     if ((float)toggleValue != OptionValuesWhenShown[optionIndex])
                     {
                         changed = true;
@@ -2752,33 +2462,33 @@ public class NeuroNetPreferences : WindowControl
     public void SetChanged(bool changed)
     {
         PageChanged = changed;
-        CancelText!.Color = changed ? InterfaceColors.LightBlue : InterfaceColors.Gray;
-        CancelButton!.HasColor = !changed;
-        CancelButton.Enabled = changed;
+        Controls.CancelText.Color = changed ? InterfaceColors.LightBlue : InterfaceColors.Gray;
+        Controls.CancelButton.HasColor = !changed;
+        Controls.CancelButton.Enabled = changed;
     }
 
     public void ShowRowTip(int row)
     {
-        if (ShownPage == PageKeys)
+        if (ShownPage == PreferencesButton.Keys)
         {
-            int firstShownKey = KeymapScroll!.GetScrollPosition();
-            int descriptionIds = 0;
-            if (ShownGroup >= 0 && ShownGroup < 3)
+            int firstShownKey = Controls.KeymapScroll.GetScrollPosition();
+            StringId descriptionIds = StringId.None;
+            if (ShownGroup >= 0 && ShownGroup < KeyGroupCount)
             {
                 descriptionIds = KeyGroups[ShownGroup][firstShownKey + row].DescriptionIds;
             }
-            if (descriptionIds > 0)
+            if (descriptionIds is not (StringId.None or StringId.Invalid))
             {
                 ShowTip(descriptionIds);
             }
             return;
         }
-        if (ShownPage != PageInterface && ShownPage != PageVideo && ShownPage != PageAudio)
+        if (ShownPage != PreferencesButton.Interface && ShownPage != PreferencesButton.Video && ShownPage != PreferencesButton.Audio)
         {
             return;
         }
         PreferenceOption option = GetPageOption(this, row);
-        if (option.ToolTipIds > 0 && !AwaitingKey && !ConfirmingDisplay)
+        if (option.ToolTipIds is not (StringId.None or StringId.Invalid) && !AwaitingKey && !ConfirmingDisplay)
         {
             ShowTip(option.ToolTipIds);
         }
@@ -2794,7 +2504,7 @@ public class NeuroNetPreferences : WindowControl
         ability >>= 20;
         Offers32BitModes = ability >= 17;
         OfferedCount = 0;
-        for (int resolutionIndex = 0; resolutionIndex < 10; resolutionIndex++)
+        for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
         {
             OfferedIndex[resolutionIndex] = -1;
             ResolutionAvailable[resolutionIndex] = FindDisplayMode(mode, Resolutions[resolutionIndex].Width, Resolutions[resolutionIndex].Height, Resolutions[resolutionIndex].BitsPerPixel);
@@ -2833,8 +2543,8 @@ public class NeuroNetPreferences : WindowControl
                 ConfirmingDisplay = true;
                 string text = "";
                 ResourceStrings.Load(IdsRevertingIn, ref text, 64);
-                SetKeyMiddleText!.SetText(text);
-                CreditsMessage!.Hide();
+                Controls.SetKeyMiddleText.SetText(text);
+                Controls.CreditsMessage.Hide();
             }
             else
             {
@@ -2843,22 +2553,22 @@ public class NeuroNetPreferences : WindowControl
         }
         string title = "";
         ResourceStrings.Load(IdsKeepSettings, ref title, 64);
-        SetKeyTopText!.SetText(title);
+        Controls.SetKeyTopText.SetText(title);
         ShowPrompt();
-        SetTextResource(SetKeyOverwriteText, ResourceStrings.IdsYes);
-        SetTextResource(SetKeyCancelText, ResourceStrings.IdsNo);
+        SetTextResource(Controls.SetKeyOverwriteText, ResourceStrings.IdsYes);
+        SetTextResource(Controls.SetKeyCancelText, ResourceStrings.IdsNo);
     }
 
     public void Cancel()
     {
-        if (ShownPage == PageKeys)
+        if (ShownPage == PreferencesButton.Keys)
         {
             if (KeyMap.LoadUser(KeyMap.GetUserPath()) == 0)
             {
                 KeyMap.LoadUser(KeyMap.GetDefaultPath());
             }
             ReadKeyGroups(s_keysFile);
-            FillKeyRows(KeymapScroll!.GetScrollPosition());
+            FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
         }
         else
         {
@@ -2946,7 +2656,7 @@ public class NeuroNetPreferences : WindowControl
             census.Integer("count", page.options.Count);
         }
 
-        for (int group = 0; group < 3; group++)
+        for (int group = 0; group < KeyGroupCount; group++)
         {
             using CensusScope scope = new CensusScope(census, $"key_group[{group}]");
             List<PreferenceKey> keys = window.KeyGroups[group];
@@ -2955,13 +2665,13 @@ public class NeuroNetPreferences : WindowControl
                 PreferenceKey key = keys[keyIndex];
                 using CensusScope row = new CensusScope(census, $"key[{(uint)keyIndex}]");
                 census.Integer("first.key", key.FirstKey.Key);
-                census.Hex("first.modifiers", (uint)key.FirstKey.Modifiers);
+                census.Hex("first.modifiers", key.FirstKey.Modifiers.CensusValue);
                 census.Integer("second.key", key.SecondKey.Key);
-                census.Hex("second.modifiers", (uint)key.SecondKey.Modifiers);
+                census.Hex("second.modifiers", key.SecondKey.Modifiers.CensusValue);
                 census.Integer("ids", key.NameIds);
                 census.Integer("info", key.DescriptionIds);
-                census.Integer("id", key.CommandId);
-                census.Integer("kind", key.BoundKeys);
+                census.Integer("id", (int)key.CommandId);
+                census.Integer("kind", (int)key.BoundKeys);
                 census.Flag("changeable", key.Changeable);
             }
             census.Integer("key.count", keys.Count);
@@ -2972,80 +2682,73 @@ public class NeuroNetPreferences : WindowControl
     internal const double ConfirmDuration = 10.0;
     internal const double TurnDegreesPerSecond = 360.0;
     internal const double CreditsScrollSpeed = 20.0;
-    public const int PageKeys = 0;
-    public const int PageInterface = 1;
-    public const int PageVideo = 2;
-    public const int PageAudio = 3;
-    public const int PageCredits = 4;
-    public const int ButtonAccept = 5;
-    public const int ButtonClose = 6;
-    public const int IdsOptionGamma = 1332;
-    public const int IdsOptionResolution = 1334;
-    public const int IdsOptionSoundEffectsVolume = 1336;
-    public const int IdsOptionMusicVolume = 1337;
-    public const int IdsOptionAsteroids = 1404;
-    public const int IdsOptionNebula = 1405;
-    public const int IdsOptionApplyDisplay = 1406;
-    public const int IdsOptionDifficulty = 1407;
-    public const int IdsOptionVoiceVolume = 1409;
-    public const int IdsOptionInterfaceVolume = 1411;
-    public const int IdsOptionAmbientVolume = 1412;
-    public const int IdsOptionSunEffect = 1482;
-    public const int IdsOptionEnvironmentMaps = 1623;
-    public const int IdsOptionDither = 1663;
-    public const int IdsOptionMaxSounds = 1671;
-    public const int IdsOptionGraphicsDetail = 1895;
-    internal static readonly string? s_optionsFile = "../Data/interface/optlist.ini";
-    internal static readonly string? s_keysFile = "../Data/interface/keylist.ini";
-    internal static readonly string? s_perfOptionsFile = "PerfOptions.ini";
+    public const StringId IdsOptionGamma = (StringId)1332;
+    public const StringId IdsOptionResolution = (StringId)1334;
+    public const StringId IdsOptionSoundEffectsVolume = (StringId)1336;
+    public const StringId IdsOptionMusicVolume = (StringId)1337;
+    public const StringId IdsOptionAsteroids = (StringId)1404;
+    public const StringId IdsOptionNebula = (StringId)1405;
+    public const StringId IdsOptionApplyDisplay = (StringId)1406;
+    public const StringId IdsOptionDifficulty = (StringId)1407;
+    public const StringId IdsOptionVoiceVolume = (StringId)1409;
+    public const StringId IdsOptionInterfaceVolume = (StringId)1411;
+    public const StringId IdsOptionAmbientVolume = (StringId)1412;
+    public const StringId IdsOptionSunEffect = (StringId)1482;
+    public const StringId IdsOptionEnvironmentMaps = (StringId)1623;
+    public const StringId IdsOptionDither = (StringId)1663;
+    public const StringId IdsOptionMaxSounds = (StringId)1671;
+    public const StringId IdsOptionGraphicsDetail = (StringId)1895;
+    internal static readonly string s_optionsFile = "../Data/interface/optlist.ini";
+    internal static readonly string s_keysFile = "../Data/interface/keylist.ini";
+    internal static readonly string s_perfOptionsFile = "PerfOptions.ini";
     internal const int OptionRowCount = 14;
     internal const int KeyRowCount = 13;
-    internal const uint IdsOptions = 0x4F8;
-    internal const uint IdsGeneral = 0x52E;
-    internal const uint IdsControls = 0x52F;
-    internal const uint IdsPerformance = 0x5E2;
-    internal const uint IdsAudio = 0x5E3;
-    internal const uint IdsCredits = 0x532;
-    internal const uint IdsMainMenu = 0x533;
-    internal const uint IdsControlOptions = 0x691;
-    internal const uint IdsGeneralOptions = 0x68E;
-    internal const uint IdsPerformanceOptions = 0x68D;
-    internal const uint IdsAudioOptions = 0x68F;
-    internal const uint IdsEnabled = 0x65F;
-    internal const uint IdsDisabled = 0x67A;
-    internal const uint IdsDefault = 0x5E4;
-    internal const uint IdsReplay = 0x765;
-    internal const uint IdsApply = 0x60B;
-    internal static readonly uint[] s_difficultyIds = new uint[] { 0x702, 0x703, 0x704, 0x705 };
-    internal const uint IdsShipControls = 0x76E;
-    internal const uint IdsUserInterface = 0x76F;
-    internal const uint IdsMultiplayer = 0x770;
-    internal const uint IdsPrimary = 0x763;
-    internal const uint IdsSecondary = 0x764;
-    internal const uint IdsKeyAssignmentTip = 0x68C;
-    internal const uint IdsSelectMove = 0xC2E;
-    internal const uint IdsSelectMoveInfo = 0xCF7;
-    internal const uint IdsPressNewKeyFor = 0x5E6;
-    internal const uint IdsAlreadyMappedTo = 0x5EB;
-    internal const uint IdsContinue = 0x5E8;
-    internal const uint IdsClear = 0x698;
-    internal const uint IdsKeepSettings = 0x778;
-    internal const uint IdsRevertingIn = 0x779;
-    internal const uint IdsCreditsFirst = 0x6003F;
-    internal const uint IdsCreditsLast = 0x60048;
+    internal const StringId IdsOptions = (StringId)0x4F8;
+    internal const StringId IdsGeneral = (StringId)0x52E;
+    internal const StringId IdsControls = (StringId)0x52F;
+    internal const StringId IdsPerformance = (StringId)0x5E2;
+    internal const StringId IdsAudio = (StringId)0x5E3;
+    internal const StringId IdsCredits = (StringId)0x532;
+    internal const StringId IdsMainMenu = (StringId)0x533;
+    internal const StringId IdsControlOptions = (StringId)0x691;
+    internal const StringId IdsGeneralOptions = (StringId)0x68E;
+    internal const StringId IdsPerformanceOptions = (StringId)0x68D;
+    internal const StringId IdsAudioOptions = (StringId)0x68F;
+    internal const StringId IdsEnabled = (StringId)0x65F;
+    internal const StringId IdsDisabled = (StringId)0x67A;
+    internal const StringId IdsDefault = (StringId)0x5E4;
+    internal const StringId IdsReplay = (StringId)0x765;
+    internal const StringId IdsApply = (StringId)0x60B;
+    internal static readonly StringId[] s_difficultyIds = [(StringId)0x702, (StringId)0x703, (StringId)0x704, (StringId)0x705];
+    internal const StringId IdsShipControls = (StringId)0x76E;
+    internal const StringId IdsUserInterface = (StringId)0x76F;
+    internal const StringId IdsMultiplayer = (StringId)0x770;
+    internal const StringId IdsPrimary = (StringId)0x763;
+    internal const StringId IdsSecondary = (StringId)0x764;
+    internal const StringId IdsKeyAssignmentTip = (StringId)0x68C;
+    internal const StringId IdsSelectMove = (StringId)0xC2E;
+    internal const StringId IdsSelectMoveInfo = (StringId)0xCF7;
+    internal const StringId IdsPressNewKeyFor = (StringId)0x5E6;
+    internal const StringId IdsAlreadyMappedTo = (StringId)0x5EB;
+    internal const StringId IdsContinue = (StringId)0x5E8;
+    internal const StringId IdsClear = (StringId)0x698;
+    internal const StringId IdsKeepSettings = (StringId)0x778;
+    internal const StringId IdsRevertingIn = (StringId)0x779;
+    internal const StringId IdsCreditsFirst = (StringId)0x6003F;
+    internal const StringId IdsCreditsLast = (StringId)0x60048;
     internal static readonly uint[] s_resolutionWidths = new uint[] { 800, 1024, 1152, 1280, 1600 };
     internal static readonly uint[] s_resolutionHeights = new uint[] { 600, 768, 864, 960, 1200 };
 
-    internal static void SetTextResource(WindowControl? control, uint ids)
+    internal static void SetTextResource(WindowControl control, StringId ids)
     {
         string text = "";
         ResourceStrings.Load(ids, ref text, 64);
-        control!.ReplaceText(text);
+        control.ReplaceText(text);
     }
 
-    internal static void MakeDiscrete(UIScroll? scroll)
+    internal static void MakeDiscrete(UIScroll scroll)
     {
-        scroll!.Discrete = true;
+        scroll.Discrete = true;
         scroll.Page = 1.0f;
     }
 
@@ -3054,19 +2757,19 @@ public class NeuroNetPreferences : WindowControl
         text = !showDepth ? $"{width} x {height}" : is32Bit ? $"{width} x {height} x 32" : $"{width} x {height} x 16";
     }
 
-    internal static void ShowTip(int ids)
+    internal static void ShowTip(StringId ids)
     {
         using ToolTipInfo tip = new();
-        tip.Id = ids;
-        tip.TextId = (uint)ids;
+        tip.Id = (int)ids;
+        tip.TextId = ids;
         Rollover.ShowTipAt(tip, 0.0f, 0.2f);
     }
 
     internal static void StopTestSounds()
     {
-        InterfaceSound.Stop(InterfaceSound.VoiceTest);
-        InterfaceSound.Stop(InterfaceSound.EffectsTest);
-        InterfaceSound.Stop(InterfaceSound.MusicTest);
+        InterfaceSound.Stop(InterfaceSoundId.VoiceTest);
+        InterfaceSound.Stop(InterfaceSoundId.EffectsTest);
+        InterfaceSound.Stop(InterfaceSoundId.MusicTest);
     }
 
     internal static PreferenceOption GetPageOption(NeuroNetPreferences window, int row)
@@ -3094,7 +2797,7 @@ public class NeuroNetPreferences : WindowControl
         return callback.Applied > 0.999f ? 1.0f : 0.0f;
     }
 
-    internal static int FindInterfaceRow(NeuroNetPreferences window, int ids)
+    internal static int FindInterfaceRow(NeuroNetPreferences window, StringId ids)
     {
         for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
         {
@@ -3140,14 +2843,14 @@ public class NeuroNetPreferences : WindowControl
 
     internal static void HidePrompt(NeuroNetPreferences window)
     {
-        window.SetKeyTopText!.Hide();
-        window.SetKeyMiddleText!.Hide();
-        window.SetKeyBottomText!.Hide();
-        window.SetKeyOverwriteText!.Hide();
-        window.SetKeyCancelText!.Hide();
-        window.SetKeyOverwriteButton!.Hide();
-        window.SetKeyCancelButton!.Hide();
-        window.SetKeyFrame!.Hide();
+        window.Controls.SetKeyTopText.Hide();
+        window.Controls.SetKeyMiddleText.Hide();
+        window.Controls.SetKeyBottomText.Hide();
+        window.Controls.SetKeyOverwriteText.Hide();
+        window.Controls.SetKeyCancelText.Hide();
+        window.Controls.SetKeyOverwriteButton.Hide();
+        window.Controls.SetKeyCancelButton.Hide();
+        window.Controls.SetKeyFrame.Hide();
     }
 
     internal static void EndKeyWait(NeuroNetPreferences window)
@@ -3158,39 +2861,39 @@ public class NeuroNetPreferences : WindowControl
         window.HideRows(false);
         for (int rowIndex = 0; rowIndex < KeyRowCount; rowIndex++)
         {
-            window.KeyButtons[rowIndex]!.Show();
-            window.SecondKeyButtons[rowIndex]!.Show();
-            window.RowFrames[rowIndex]!.Show();
+            window.Controls.KeyButtons[rowIndex].Show();
+            window.Controls.SecondKeyButtons[rowIndex].Show();
+            window.Controls.RowFrames[rowIndex].Show();
         }
     }
 
     internal static void HideCredits(NeuroNetPreferences window)
     {
-        window.CreditsMessage!.Hide();
-        window.CreditsText!.Color = InterfaceColors.LightBlue;
-        SetTextResource(window.DefaultsText, IdsDefault);
-        window.DefaultsButton!.Hide();
-        window.DefaultsText!.Hide();
-        window.ScreenTitle!.Hide();
+        window.Controls.CreditsMessage.Hide();
+        window.Controls.CreditsText.Color = InterfaceColors.LightBlue;
+        SetTextResource(window.Controls.DefaultsText, IdsDefault);
+        window.Controls.DefaultsButton.Hide();
+        window.Controls.DefaultsText.Hide();
+        window.Controls.ScreenTitle.Hide();
     }
 
     internal static void HideShownPage(NeuroNetPreferences window)
     {
         switch (window.ShownPage)
         {
-            case PageKeys:
+            case PreferencesButton.Keys:
                 window.HideKeyMapPage();
                 break;
-            case PageInterface:
+            case PreferencesButton.Interface:
                 window.HideInterfacePage();
                 break;
-            case PageVideo:
+            case PreferencesButton.Video:
                 window.HideVideoPage();
                 break;
-            case PageAudio:
+            case PreferencesButton.Audio:
                 window.HideAudioPage();
                 break;
-            case PageCredits:
+            case PreferencesButton.Credits:
                 HideCredits(window);
                 break;
         }
@@ -3200,25 +2903,25 @@ public class NeuroNetPreferences : WindowControl
     {
         switch (window.ShownPage)
         {
-            case PageKeys:
+            case PreferencesButton.Keys:
                 window.ShowKeyMapPage();
                 break;
-            case PageInterface:
+            case PreferencesButton.Interface:
                 window.ShowInterfacePage();
                 break;
-            case PageVideo:
+            case PreferencesButton.Video:
                 window.ShowVideoPage();
                 break;
-            case PageAudio:
+            case PreferencesButton.Audio:
                 window.ShowAudioPage();
                 break;
-            case PageCredits:
+            case PreferencesButton.Credits:
                 window.ShowCreditsPage();
                 break;
         }
     }
 
-    internal static void Press(NeuroNetPreferences window, int button)
+    internal static void Press(NeuroNetPreferences window, PreferencesButton button)
     {
         if (window.ShownPage != button)
         {
@@ -3227,6 +2930,325 @@ public class NeuroNetPreferences : WindowControl
             if (!window.PageChanged)
             {
                 window.PressButton();
+            }
+        }
+    }
+
+    internal const int ResolutionCount = 10;
+    internal const int ResolutionsPerDepth = 5;
+    internal const int KeyGroupCount = 3;
+    internal const int TabTextCount = 4;
+
+    private sealed class ControlSet
+    {
+        public StaticControl Box { get => field ?? throw new InvalidOperationException("The window in the game has no options box."); }
+        public readonly TextControl ScreenTitle;
+        public readonly Window3D? CloseButton;
+        public readonly ButtonControl KeymapButton;
+        public readonly ButtonControl InterfaceButton;
+        public readonly ButtonControl VideoButton;
+        public readonly ButtonControl AudioButton;
+        public readonly Window3D? CreditsButton;
+        public readonly ButtonControl MainMenuButton;
+        public readonly TextControl[] TabTexts = new TextControl[TabTextCount];
+        private readonly TextControl? _creditsText;
+        public TextControl CreditsText => _creditsText ?? throw new InvalidOperationException("The window in the game has no credits tab.");
+        public readonly TextControl MainMenuText;
+        public readonly TextControl[] CommandTexts = new TextControl[KeyRowCount];
+        public readonly TextControl[] KeyTexts = new TextControl[KeyRowCount];
+        public readonly TextControl[] SecondKeyTexts = new TextControl[KeyRowCount];
+        public readonly WireStaticControl[] RowFrames = new WireStaticControl[OptionRowCount];
+        public readonly WireButtonControl[] KeyButtons = new WireButtonControl[KeyRowCount];
+        public readonly WireButtonControl[] SecondKeyButtons = new WireButtonControl[KeyRowCount];
+        public readonly UIScroll KeymapScroll;
+        public readonly Window3D KeymapPrimaryHeading;
+        public readonly Window3D KeymapSecondaryHeading;
+        public readonly WireButtonControl[] GroupButtons = new WireButtonControl[KeyGroupCount];
+        public readonly TextControl[] GroupTexts = new TextControl[KeyGroupCount];
+        public readonly Window3D SetKeyFrame;
+        public readonly TextControl SetKeyTopText;
+        public readonly TextControl SetKeyMiddleText;
+        public readonly TextControl SetKeyBottomText;
+        public readonly WireButtonControl SetKeyOverwriteButton;
+        public readonly WireButtonControl SetKeyCancelButton;
+        public readonly WindowControl SetKeyOverwriteText;
+        public readonly WindowControl SetKeyCancelText;
+        public readonly UICycle DisplayModeCycle;
+        public readonly WireStaticControl DisplayModeBox;
+        public readonly WireStaticControl DisplayModeCycleBox;
+        public readonly TextControl DisplayModeText;
+        public readonly TextControl[] OptionTitleTexts = new TextControl[OptionRowCount];
+        public readonly TextControl[] OptionTexts = new TextControl[OptionRowCount];
+        public readonly ToggleButtonControl[] OptionToggles = new ToggleButtonControl[OptionRowCount];
+        public readonly TextControl[] OptionToggleTexts = new TextControl[OptionRowCount];
+        public readonly UIScroll[] OptionScrolls = new UIScroll[OptionRowCount];
+        public readonly TextControl[] OptionScrollTextsLeft = new TextControl[OptionRowCount];
+        public readonly TextControl[] OptionScrollTextsRight = new TextControl[OptionRowCount];
+        public readonly TextControl[] OptionSmallTexts = new TextControl[OptionRowCount];
+        public readonly WireButtonControl[] OptionSmallButtons = new WireButtonControl[OptionRowCount];
+        public readonly TextControl[] OptionSmallButtonTexts = new TextControl[OptionRowCount];
+        public readonly Window3D OptionStaticBar;
+        public readonly WireButtonControl CancelButton;
+        public readonly TextControl CancelText;
+        public readonly WireButtonControl DefaultsButton;
+        public readonly TextControl DefaultsText;
+        public readonly UIScroll OptionsScroll;
+        public readonly BaseRichTextWindow CreditsMessage;
+        public readonly (Window3D Button, Window3D Text)[] SlidingTabs = [];
+
+        public ControlSet(NeuroNetPreferences window)
+        {
+            int index, buttonIndex;
+            string name;
+            Vector zero = new Vector(0.0f, 0.0f, 0.0f);
+            if (window.InGame)
+            {
+                window.CreateStatic("Options_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f),
+                    null, zero, false, false, false, true, true, false, 0);
+                window.CreateStatic("OptionsBox", "Interface\\NeuroNet\\Inventory\\FRONT_options_box2.cmp",
+                    new Vector(0.0f, -0.075f, -1.0f), null, zero, false, false, false, true, true, false, 0);
+            }
+            else
+            {
+                Box = window.CreateStatic("big box", "Interface\\NeuroNet\\Inventory\\FRONT_shortoptions_box2.cmp",
+                    new Vector(0.15f, -0.051f, -1.0f), null, zero, false, false, false, true, true, false, 0);
+            }
+
+            if (window.InGame)
+            {
+                CloseButton = window.CreateButtonControl("PreferencesCloseButton", "Interface\\NeuroNet\\Inventory\\X.3db", null,
+                    "ui_select_item", null, new Vector(0.43f, 0.231f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
+                ScreenTitle = window.CreateText("Screen Title", "PageHeader", new Vector(-0.09f, 0.247f, 0.0f), null, 0.481f, 0.06f,
+                    IdsOptions, TextAlignment.Center, StringId.None, true);
+            }
+            else
+            {
+                ScreenTitle = window.CreateText("Screen Title", "PageHeader", new Vector(-0.09f, 0.279f, 0.0f), null, 0.481f, 0.06f,
+                    IdsOptions, TextAlignment.Center, StringId.None, true);
+            }
+            ScreenTitle.Color = InterfaceColors.LightBlue;
+
+            float tabX = -0.3f;
+            float top = 0.205f;
+            float step = 0.077f;
+            if (!window.InGame)
+            {
+                tabX = -0.33f;
+                top = 0.21f;
+                step = 0.085f;
+            }
+            const string ButtonModel = "Interface\\NeuroNet\\Inventory\\FRONT_button.cmp";
+            InterfaceButton = window.CreateButtonControl("interfaceButton", ButtonModel, null, "ui_select_item", null,
+                new Vector(tabX, top, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+            KeymapButton = window.CreateButtonControl("keymapButton", ButtonModel, null, "ui_select_item", null,
+                new Vector(tabX, top - step, 0.0f), null, new Vector(0.13f, 0.025f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+            VideoButton = window.CreateButtonControl("VideoButton", ButtonModel, null, "ui_select_item", null,
+                new Vector(tabX, top - step * 2, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+            AudioButton = window.CreateButtonControl("AudioButton", ButtonModel, null, "ui_select_item", null,
+                new Vector(tabX, top - step * 3, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+            if (!window.InGame)
+            {
+                CreditsButton = window.CreateButtonControl("CreditsButton", ButtonModel, null, "ui_select_item", null,
+                    new Vector(tabX, top - step * 4, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+            }
+            MainMenuButton = window.CreateButtonControl("MainMenuButton", ButtonModel, null, "ui_select_item", null,
+                new Vector(tabX, top - step * 6, 0.0f), null, new Vector(0.13f, 0.026f, 0.0f), false, false, StringId.None, StringId.None, UserCommand.None);
+
+            tabX = (float)(tabX - 0.13);
+            TabTexts[(int)PreferencesButton.Interface] = window.CreateText("InterfaceText", "ButtonText", new Vector(tabX, (float)(top + 0.015), 0.0f), null, 0.258f, 0.03f, IdsGeneral, TextAlignment.Center, StringId.None, true);
+            TabTexts[(int)PreferencesButton.Interface].SetClickable(true);
+            TabTexts[(int)PreferencesButton.Keys] = window.CreateText("keymapText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step), 0.0f), null, 0.258f, 0.03f,
+                IdsControls, TextAlignment.Center, StringId.None, true);
+            TabTexts[(int)PreferencesButton.Keys].SetClickable(true);
+            TabTexts[(int)PreferencesButton.Video] = window.CreateText("VideoText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 2), 0.0f), null, 0.258f, 0.03f,
+                IdsPerformance, TextAlignment.Center, StringId.None, true);
+            TabTexts[(int)PreferencesButton.Video].SetClickable(true);
+            TabTexts[(int)PreferencesButton.Audio] = window.CreateText("AudioText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 3), 0.0f), null, 0.258f, 0.03f,
+                IdsAudio, TextAlignment.Center, StringId.None, true);
+            TabTexts[(int)PreferencesButton.Audio].SetClickable(true);
+            if (!window.InGame)
+            {
+                _creditsText = window.CreateText("CreditsText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 4), 0.0f), null, 0.258f,
+                    0.03f, IdsCredits, TextAlignment.Center, StringId.None, true);
+                _creditsText.SetClickable(true);
+                MainMenuText = window.CreateText("mainMenuText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 6), 0.0f), null, 0.258f,
+                    0.03f, IdsMainMenu, TextAlignment.Center, StringId.None, true);
+            }
+            else
+            {
+                MainMenuText = window.CreateText("mainMenuText", "ButtonText", new Vector(tabX, (float)(top + 0.015 - step * 6), 0.0f), null, 0.258f,
+                    0.03f, ResourceStrings.IdsReturnToGame, TextAlignment.Center, StringId.None, true);
+            }
+            MainMenuText.SetClickable(true);
+            MainMenuText.Color = InterfaceColors.LightBlue;
+
+            top = 0.195f;
+            if (!window.InGame)
+            {
+                top = 0.205f;
+            }
+            for (index = 0; index < OptionRowCount; index++)
+            {
+                float rowY = top - index * 0.035f;
+                name = $"opt_titleText {index}";
+                OptionTitleTexts[index] = window.CreateText(name, "PageHeader", new Vector(-0.03f, rowY, 0.0f), null, 0.215f, 0.03f, StringId.None,
+                    TextAlignment.Near, StringId.None, false);
+                name = $"opt_text {index}";
+                OptionTexts[index] = window.CreateText(name, "SubHeader", new Vector(0.0f, rowY, 0.0f), null, 0.215f, 0.03f, StringId.None, TextAlignment.Near, StringId.None,
+                    false);
+                OptionTexts[index].SetClickable(true);
+                OptionTexts[index].MouseBlink = false;
+                name = $"opt_toggle {index}";
+                OptionToggles[index] = window.CreateToggleButton(name, "Interface\\NeuroNet\\Inventory\\check.3db",
+                    "Interface\\NeuroNet\\Inventory\\repairblackbox.3db", "ui_shipview_select", null,
+                    new Vector(0.415f, rowY, 0.0f), null, new Vector(0.015f, 0.015f, 0.0f), false, false, IdsEnabled,
+                    IdsDisabled);
+                OptionToggles[index].SetDrawWire(true);
+                OptionToggles[index].CustomColor = InterfaceColors.Gray;
+                name = $"opt_toggleText {index}";
+                OptionToggleTexts[index] = window.CreateText(name, "SubHeader", new Vector(0.28f, rowY - 0.003f, 0.0f), null, 0.22f, 0.03f, StringId.None, TextAlignment.Far, StringId.None, false);
+                name = $"opt_scroll {index}";
+                OptionScrolls[index] = window.CreateScroll(name, new Vector(0.19f, top + 0.007f - index * 0.035f, -1.0f), 0.24f, 0.014f, 0, 100, 1,
+                    true);
+                OptionScrolls[index].SetScrollRange(0, 100);
+                MakeDiscrete(OptionScrolls[index]);
+                name = $"opt_smallText {index}";
+                OptionSmallTexts[index] = window.CreateText(name, "HudSmall", new Vector(0.133f, rowY, 0.0f), null, 0.11f, 0.02f, StringId.None, TextAlignment.Far, StringId.None,
+                    false);
+                name = $"opt_scrollTextLeft {index}";
+                OptionScrollTextsLeft[index] = window.CreateText(name, "ToolTip", new Vector(0.26f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, StringId.None,
+                    TextAlignment.Near, StringId.None, false);
+                name = $"opt_scrollTextRight {index}";
+                OptionScrollTextsRight[index] = window.CreateText(name, "ToolTip", new Vector(0.359f, rowY + 0.017f, 0.0f), null, 0.11f, 0.02f, StringId.None, TextAlignment.Far, StringId.None, false);
+                name = $"opt_smallBtn {index}";
+                OptionSmallButtons[index] = window.CreateButton(name, "ui_select_item", new Vector(0.32f, rowY, 0.0f), new Vector(0.09f, 0.011f, 0.0f),
+                    false, StringId.None, UserCommand.None);
+                OptionSmallButtons[index].Color = InterfaceColors.Gray;
+                OptionSmallButtons[index].Flush = true;
+                name = $"opt_smallBtnText {index}";
+                OptionSmallButtonTexts[index] = window.CreateText(name, "ItemName", new Vector(0.32f, rowY - 0.003f, 0.0f), null, 0.18f, 0.03f, StringId.None, TextAlignment.Center, StringId.None, false);
+            }
+
+            OptionsScroll = window.CreateScroll("opt_rows_scroll", new Vector(0.445f, top + 0.015f, -1.0f), 0.015f,
+                OptionRowCount * 0.035f - 0.005f, 0, OptionRowCount - 1, OptionRowCount, false);
+            OptionsScroll.Hide();
+
+            OptionStaticBar = window.CreateWireStatic("opt_static_bar", new Vector(0.31f, 0.31f, -1.0f), new Vector(0.53f, 0.0295f, 0.0f), false,
+                StringId.None, FrameSides.TopOnly);
+            CancelButton = window.CreateButton("opt_cancel_btn", "ui_select_item", new Vector(0.301f, -0.295f, 0.0f),
+                new Vector(0.07f, 0.015f, 0.0f), false, StringId.None, UserCommand.None);
+            DefaultsButton = window.CreateButton("opt_set_defaults_btn", "ui_select_item", new Vector(-0.015f, -0.295f, 0.0f),
+                new Vector(0.07f, 0.015f, 0.0f), false, StringId.None, UserCommand.None);
+            CancelButton.Color = InterfaceColors.Gray;
+            DefaultsButton.Color = InterfaceColors.Gray;
+            CancelText = window.CreateText("opt_cancel_txt", "ItemName", new Vector(0.301f, -0.297f, 0.0f), null, 0.27f, 0.03f, ResourceStrings.IdsCancel, TextAlignment.Center, StringId.None, false);
+            DefaultsText = window.CreateText("opt_set_defaults_txt", "ItemName", new Vector(-0.015f, -0.297f, 0.0f), null, 0.27f,
+                0.03f, IdsDefault, TextAlignment.Center, StringId.None, false);
+            DisplayModeCycle = window.CreateCycle("video_mode_cycle", new Vector(0.415f, 0.219f, -1.0f), 0.012f, 0.025f, 0, 0, 0, false);
+            DisplayModeBox = window.CreateWireStatic("video_mode_box", new Vector(0.604f, 0.412f, -1.0f), new Vector(0.22f, 0.025f, 0.0f),
+                false, StringId.None);
+            DisplayModeCycleBox = window.CreateWireStatic("video_mode_box2", new Vector(0.842f, 0.412f, -1.0f), new Vector(0.013f, 0.025f, 0.0f),
+                false, StringId.None);
+            DisplayModeText = window.CreateText("video_mode_text", "ItemName", new Vector(0.301f, 0.202f, 0.0f), null, 0.219f, 0.03f,
+                StringId.None, TextAlignment.Center, StringId.None, false);
+            MakeDiscrete(DisplayModeCycle);
+            DisplayModeText.SetClickable(true);
+            KeymapScroll = window.CreateScroll("keymap_scroll", new Vector(0.415f, 0.135f, -1.0f), 0.015f, 0.39f, 0,
+                window.KeyGroups[0].Count, KeyRowCount, false);
+            for (buttonIndex = 0; buttonIndex < KeyGroupCount; buttonIndex++)
+            {
+                name = $"IGroup_Btn_Row{buttonIndex}";
+                GroupButtons[buttonIndex] = window.CreateButton(name, "ui_select_item", new Vector((float)(buttonIndex * 0.175 - 0.03), 0.19f, 0.0f),
+                    new Vector(0.07f, 0.015f, 0.0f), false, StringId.None, UserCommand.None);
+                GroupButtons[buttonIndex].BlinkOver = false;
+            }
+            GroupTexts[0] = window.CreateText("IGroup_Txt_Row1", "ItemName", new Vector(-0.028f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
+                IdsShipControls, TextAlignment.Center, StringId.None, false);
+            GroupTexts[1] = window.CreateText("IGroup_Txt_Row2", "ItemName", new Vector(0.148f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
+                IdsUserInterface, TextAlignment.Center, StringId.None, false);
+            GroupTexts[2] = window.CreateText("IGroup_Txt_Row3", "ItemName", new Vector(0.324f, 0.1875f, 0.0f), null, 0.125f, 0.0295f,
+                IdsMultiplayer, TextAlignment.Center, StringId.None, false);
+            for (index = 0; index < KeyGroupCount; index++)
+            {
+                GroupTexts[index].SetClickable(true);
+            }
+            for (buttonIndex = 0; buttonIndex < KeyRowCount; buttonIndex++)
+            {
+                name = $"IBtn_Row{buttonIndex}";
+                KeyButtons[buttonIndex] = window.CreateButton(name, "ui_select_item", new Vector(0.34f, (float)(0.1745 - (buttonIndex - 1) * 0.059), -1.0f),
+                    new Vector(0.15f, 0.0295f, 0.0f), false, StringId.None, UserCommand.None, FrameSides.LeftAndRight);
+                KeyButtons[buttonIndex].BlinkOver = false;
+                name = $"IBtn_alt_Row{buttonIndex}";
+                SecondKeyButtons[buttonIndex] = window.CreateButton(name, "ui_select_item", new Vector(0.64f, (float)(0.1745 - (buttonIndex - 1) * 0.059), -1.0f),
+                    new Vector(0.15f, 0.0295f, 0.0f), false, StringId.None, UserCommand.None);
+                SecondKeyButtons[buttonIndex].Sides = default;
+                name = $"ICommand_Row{buttonIndex}";
+                CommandTexts[buttonIndex] = window.CreateText(name, "ItemName", new Vector(-0.014f, (float)(0.128f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
+                    0.196f, 0.03f, StringId.None, TextAlignment.Near, StringId.None, false);
+                CommandTexts[buttonIndex].SetClickable(true);
+                CommandTexts[buttonIndex].MouseBlink = false;
+                name = $"IKey_Row{buttonIndex}";
+                KeyTexts[buttonIndex] = window.CreateText(name, "ItemName", new Vector(0.17f, (float)(0.133f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
+                    0.145f, 0.017f, StringId.None, TextAlignment.Center, StringId.None, false);
+                name = $"IKey_alt_Row{buttonIndex}";
+                SecondKeyTexts[buttonIndex] = window.CreateText(name, "ItemName", new Vector(0.316f, (float)(0.133f - (buttonIndex + 0.5) * 0.0295f), 0.0f), null,
+                    0.145f, 0.017f, StringId.None, TextAlignment.Center, StringId.None, false);
+                KeyTexts[buttonIndex].SetClickable(true);
+                SecondKeyTexts[buttonIndex].SetClickable(true);
+            }
+            KeymapPrimaryHeading = window.CreateText("keymap_col1", "ItemName", new Vector(0.17f, 0.153f, 0.0f), null, 0.145f, 0.017f, IdsPrimary, TextAlignment.Center, StringId.None, false);
+            KeymapSecondaryHeading = window.CreateText("keymap_col2", "ItemName", new Vector(0.316f, 0.153f, 0.0f), null, 0.145f, 0.017f, IdsSecondary, TextAlignment.Center, StringId.None, false);
+            for (index = 0; index < OptionRowCount; index++)
+            {
+                name = $"Istatics_Row{index}";
+                RowFrames[index] = window.CreateWireStatic(name, new Vector(0.287f, (float)(0.1745 - (index - 1) * 0.059), -1.0f),
+                    new Vector(0.53f, 0.0295f, 0.0f), false, StringId.None, FrameSides.TopOnly);
+            }
+            RowFrames[OptionRowCount - 1].Flush = true;
+
+            RichTextWindow credits = window.CreateRichText("CreditsMessageText", 0.5f, 0.44f, new Vector(-0.113f, 0.208f, -1.0f), false);
+            CreditsMessage = credits;
+            credits.Clear();
+            RenderDisplayList infocards = new RenderDisplayList();
+            for (index = 0; index < 20; index++)
+            {
+                credits.Append(new ParagraphNode());
+            }
+            for (StringId ids = IdsCreditsFirst; ids <= IdsCreditsLast; ids++)
+            {
+                RichText.ReadInfocard(ids, infocards);
+            }
+            credits.Append(infocards);
+            infocards.Delete();
+
+            SetKeyFrame = window.CreateStatic("SetKeyFrame", "Interface\\NeuroNet\\Options\\alt-f4window.cmp",
+                new Vector(0.0f, 0.0f, -1.0f), null, zero, false, false, false, true, true, false, 0);
+            SetKeyTopText = window.CreateText("SetKeyFrameText1", "ConfirmText", new Vector(-0.011f, 0.08f, 0.0f), null, 0.27f, 0.03f,
+                IdsPressNewKeyFor, TextAlignment.Center, StringId.None, false);
+            SetKeyMiddleText = window.CreateText("SetKeyFrameText2", "ConfirmText", new Vector(-0.011f, 0.04f, 0.0f), null, 0.27f, 0.03f,
+                StringId.None, TextAlignment.Center, StringId.None, false);
+            SetKeyBottomText = window.CreateText("SetKeyFrameText3", "ConfirmText", new Vector(-0.011f, -0.006f, 0.0f), null, 0.27f, 0.03f,
+                StringId.None, TextAlignment.Center, StringId.None, false);
+            SetKeyOverwriteButton = window.CreateButton("SetKeyOverwriteBtn", "ui_select_item", new Vector(-0.112f, -0.07f, 0.0f),
+                new Vector(0.1f, 0.021f, 0.0f), false, StringId.None, UserCommand.None);
+            SetKeyCancelButton = window.CreateButton("SetKeyCancelBtn", "ui_select_item", new Vector(0.112f, -0.07f, 0.0f),
+                new Vector(0.1f, 0.021f, 0.0f), false, StringId.None, UserCommand.None);
+            SetKeyCancelButton.Flush = true;
+            SetKeyOverwriteText = window.CreateText("keymap_keyBtnText1", "ButtonText", new Vector(-0.112f, -0.07f, 0.0f), null, 0.27f, 0.03f,
+                IdsContinue, TextAlignment.Center, StringId.None, false);
+            SetKeyCancelText = window.CreateText("keymap_keyBtnText2", "ButtonText", new Vector(0.112f, -0.07f, 0.0f), null, 0.27f, 0.03f,
+                ResourceStrings.IdsCancel, TextAlignment.Center, StringId.None, false);
+            if (CreditsButton != null)
+            {
+                SlidingTabs =
+                [
+                    (InterfaceButton, TabTexts[(int)PreferencesButton.Interface]),
+                    (KeymapButton, TabTexts[(int)PreferencesButton.Keys]),
+                    (VideoButton, TabTexts[(int)PreferencesButton.Video]),
+                    (AudioButton, TabTexts[(int)PreferencesButton.Audio]),
+                    (CreditsButton, CreditsText),
+                    (MainMenuButton, MainMenuText),
+                ];
             }
         }
     }

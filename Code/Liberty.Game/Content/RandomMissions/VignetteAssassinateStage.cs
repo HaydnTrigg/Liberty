@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Content.Encounters;
@@ -18,9 +19,9 @@ public class VignetteAssassinateStage : VignetteStage
         return false;
     }
 
-    public override VignetteStage? Next()
+    public override VignetteStage Next()
     {
-        return null;
+        throw new InvalidOperationException("No stage follows.");
     }
 
     public bool AssassinateShip;
@@ -143,32 +144,32 @@ public class VignetteAssassinateStage : VignetteStage
 
     public override bool Create(VignetteParameters parameters, CountedReference<EncounterDescription> description)
     {
-        CountedReference<BattleEncounterDescription> battle = new(new BattleEncounterDescription(AssassinateShip ? 2 : 3));
-        ((IReferenceCounted)battle.Object!).Release();
-        battle.Object.Spawner.Active = true;
+        CountedReference<BattleEncounterDescription> battle = new(new BattleEncounterDescription(AssassinateShip ? EncounterKind.AssassinateShip : EncounterKind.AssassinateSolar));
+        ((IReferenceCounted)battle.Required).Release();
+        battle.Required.Spawner.Active = true;
 
         if (AssassinateShip)
         {
             if (BringBackLoot)
             {
-                battle.Object.MissionType = 4;
+                battle.Required.MissionType = MissionKind.CapturePrisoner;
             }
             else if (TractorInLoot)
             {
-                battle.Object.MissionType = 5;
+                battle.Required.MissionType = MissionKind.TractorLoot;
             }
             else if (DestroyLoot)
             {
-                battle.Object.MissionType = 3;
+                battle.Required.MissionType = MissionKind.DestroyContraband;
             }
             else
             {
-                battle.Object.MissionType = 2;
+                battle.Required.MissionType = MissionKind.Assassinate;
             }
         }
         else
         {
-            battle.Object.MissionType = 0;
+            battle.Required.MissionType = MissionKind.KillShips;
         }
 
         VignetteParameters parametersCopy = parameters.Clone();
@@ -185,8 +186,8 @@ public class VignetteAssassinateStage : VignetteStage
                 battle.Release();
                 return false;
             }
-            battle.Object.Npc.Gender = 1;
-            if (!NpcNames.Create(parametersCopy.EnemyGroup, new NpcNameInfo(), battle.Object.Npc, true))
+            battle.Required.Npc.Gender = Gender.Male;
+            if (!NpcNames.Create(parametersCopy.EnemyGroup, new NpcNameInfo(), battle.Required.Npc, true))
             {
                 battle.Release();
                 return false;
@@ -227,9 +228,9 @@ public class VignetteAssassinateStage : VignetteStage
         bool succeeded = true;
         if (PreBattle)
         {
-            succeeded &= CreatePreBattle(parametersCopy, battle.Object.PreBattle, difficulty, battle.Object.Npc);
+            succeeded &= CreatePreBattle(parametersCopy, battle.Required.PreBattle, difficulty, battle.Required.Npc);
         }
-        succeeded &= CreateMainBattle(parametersCopy, battle.Object.MainBattle, difficulty, battle.Object.MainSolars, battle.Object.Npc);
+        succeeded &= CreateMainBattle(parametersCopy, battle.Required.MainBattle, difficulty, battle.Required.MainSolars, battle.Required.Npc);
 
         description.CopyFrom(battle);
         battle.Release();
@@ -243,8 +244,8 @@ public class VignetteAssassinateStage : VignetteStage
         spawner.Active = true;
         spawner.Position = parameters.Position;
 
-        VectorSet<uint> kinds = new();
-        kinds.AddUnique(1);
+        VectorSet<SolarKind> kinds = new();
+        kinds.AddUnique(SolarKind.Defensive);
 
         SolarFormation? formation = VignetteTables.PickSolarFormation(kinds);
         if (formation == null)
@@ -257,13 +258,13 @@ public class VignetteAssassinateStage : VignetteStage
 
         float amount = parameters.Difficulty * 0.25f;
         float weight = amount / count;
-        KillableSolar? solar = KillableSolar.Pick(parameters.EnemyGroup, 1, zone, weight);
+        KillableSolar? solar = KillableSolar.Pick(parameters.EnemyGroup, SolarKind.Defensive, zone, weight);
         if (solar == null)
         {
             return false;
         }
 
-        List<(KillableSolar? solar, float weight)> solars = new();
+        List<(KillableSolar solar, float weight)> solars = new();
         solars.Add((solar, weight));
         VignetteStage.AddSolarGroups(parameters, parameters.EnemyGroup, amount, formation, solars, false, false, spawner.Groups);
         return true;
@@ -272,7 +273,7 @@ public class VignetteAssassinateStage : VignetteStage
     public bool CreatePreBattle(VignetteParameters parameters, PreBattleSpawner spawner, float difficulty, NpcReputationInfo? targetName)
     {
         bool succeeded = true;
-        int endKind = 0;
+        PreBattleEnd endKind = PreBattleEnd.None;
         int endValue = -1;
         Vector position = parameters.Position +
             RandomPoints.InsideRing(VignetteStage.PreBattleDistance, VignetteStage.PreBattleDistance - 500.0f, 300.0f);
@@ -283,7 +284,7 @@ public class VignetteAssassinateStage : VignetteStage
         {
             if (PreBattleWaveRuns)
             {
-                endKind = 2;
+                endKind = PreBattleEnd.ShipCount;
                 endValue = 1;
             }
 
@@ -308,12 +309,12 @@ public class VignetteAssassinateStage : VignetteStage
                 {
                     if (PreBattleWaveRuns)
                     {
-                        endKind = 2;
+                        endKind = PreBattleEnd.ShipCount;
                         endValue = 1;
                     }
                     else
                     {
-                        endKind = 0;
+                        endKind = PreBattleEnd.None;
                     }
                 }
                 VignetteTables.PickShipChoice(wave.Choice, difficulty, parameters.EnemyGroup);
@@ -346,7 +347,7 @@ public class VignetteAssassinateStage : VignetteStage
                     wave.SpawnKind = ShipGroupSpawnKind.WithPrevious;
                 }
 
-                endKind = 3;
+                endKind = PreBattleEnd.BigShipHealth;
                 endValue = 99;
                 VignetteTables.PickShipChoice(wave.Choice, difficulty * 1.5f, parameters.EnemyGroup);
                 succeeded &= VignetteStage.CreateVignetteWave(parameters, spawner, wave, position, false, targetName);

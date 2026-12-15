@@ -6,9 +6,9 @@ public class EquippedObjectCreateInfo
 {
     public EquippedObjectCreateInfo()
     {
-        Id = 0;
-        ArchetypeId = 0;
-        Base = 0;
+        Id = ObjectId.None;
+        ArchetypeId = ArchetypeId.None;
+        Base = BaseId.None;
         Vibe = -1;
         VoiceId = 0;
         HitPoints = -1;
@@ -18,9 +18,9 @@ public class EquippedObjectCreateInfo
 
     public virtual void Clear()
     {
-        Id = 0;
-        ArchetypeId = 0;
-        Base = 0;
+        Id = ObjectId.None;
+        ArchetypeId = ArchetypeId.None;
+        Base = BaseId.None;
         Vibe = -1;
         VoiceId = 0;
         Loadout = 0;
@@ -29,9 +29,9 @@ public class EquippedObjectCreateInfo
         CollisionGroups.Clear();
     }
 
-    public uint Id;
-    public uint ArchetypeId;
-    public uint Base;
+    public ObjectId Id;
+    public ArchetypeId ArchetypeId;
+    public BaseId Base;
     public int Vibe;
     public Costume Costume = new();
     public uint VoiceId;

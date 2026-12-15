@@ -7,26 +7,26 @@ public static class DepthSort
 {
     public abstract class Item
     {
-        public abstract void Render(global::Liberty.Engine.Cameras.IRenderCamera? camera);
+        public abstract void Render(global::Liberty.Engine.Cameras.IRenderCamera camera);
 
         public float DistanceSquared;
     }
 
     public class ObjectItem : DepthSort.Item
     {
-        public ObjectItem(float distanceSquared, ClientGameObject? @object, ObjectLod lod)
+        public ObjectItem(float distanceSquared, ClientGameObject @object, ObjectLod lod)
         {
             this.Object = @object;
             this.Lod = lod;
             this.DistanceSquared = distanceSquared;
         }
 
-        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera camera)
         {
-            Object!.Draw(camera, Lod.Clone(), null);
+            Object.Draw(camera, Lod.Clone(), null);
         }
 
-        public ClientGameObject? Object;
+        public ClientGameObject Object;
         public ObjectLod Lod = new();
     }
 
@@ -50,41 +50,41 @@ public static class DepthSort
             }
         }
 
-        public void AddNear(DepthSort.Item? item)
+        public void AddNear(DepthSort.Item item)
         {
-            Add((int)ListIndex.Near, item);
+            Add(ListIndex.Near, item);
         }
 
-        public void AddFar(DepthSort.Item? item)
+        public void AddFar(DepthSort.Item item)
         {
-            Add((int)ListIndex.Far, item);
+            Add(ListIndex.Far, item);
         }
 
-        public void AddObject(ClientGameObject? @object, EngineCamera? camera)
+        public void AddObject(ClientGameObject @object, EngineCamera camera)
         {
-            Vector offset = @object!.GetPosition() - camera!.Position;
+            Vector offset = @object.GetPosition() - camera.Position;
             float distanceSquared = offset.X * offset.X + offset.Y * offset.Y + offset.Z * offset.Z;
 
             if (distanceSquared >= CameraDistances.FadeDistance * CameraDistances.FadeDistance)
             {
-                if (@object.Kind == (int)ObjectKind.Solar && CameraNebula.State != CameraNebula.Inside)
+                if (@object.Kind == ObjectKind.Solar && CameraNebula.State != NebulaView.Inside)
                 {
                     camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
                     ObjectLod farLod = @object.GetLod(camera, null);
                     camera.SetClip(camera.ZNear, FarDistance);
-                    if (farLod.Visibility >= MinVisibility && farLod.Level < 2)
+                    if (farLod.Visibility >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible && farLod.Level < LodLevel.BeyondLodRange)
                     {
                         float immersion = 0.0f;
                         if (@object.GetZone(ref immersion) == null)
                         {
-                            Add((int)ListIndex.Far, new ObjectItem(distanceSquared, @object, farLod.Clone()));
+                            Add(ListIndex.Far, new ObjectItem(distanceSquared, @object, farLod.Clone()));
                         }
                     }
                 }
                 return;
             }
 
-            if (@object.Kind == (int)ObjectKind.Solar && (Solar.Cast(@object)!.Type & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0 &&
+            if (@object.Kind == ObjectKind.Solar && ((Solar)@object.RequiredCommonObject).Type.IsPlanetary &&
                 ((ClientSolar)@object).Star == null)
             {
                 Vector center = default;
@@ -92,7 +92,7 @@ public static class DepthSort
                 distanceSquared -= radius * radius;
             }
 
-            int list = (int)ListIndex.Near;
+            ListIndex list = ListIndex.Near;
             if (CameraNebula.Current != null)
             {
                 float immersion = 0.0f;
@@ -106,17 +106,17 @@ public static class DepthSort
                 }
                 else if (immersion > 0.0f)
                 {
-                    list = (int)ListIndex.Nebula;
+                    list = ListIndex.Nebula;
                 }
 
-                if (CameraNebula.State == CameraNebula.Inside)
+                if (CameraNebula.State == NebulaView.Inside)
                 {
                     if (immersion <= 0.0f)
                     {
                         return;
                     }
                 }
-                else if (CameraNebula.State == CameraNebula.None)
+                else if (CameraNebula.State == NebulaView.None)
                 {
                     if (immersion >= 1.0f)
                     {
@@ -130,18 +130,18 @@ public static class DepthSort
             }
 
             ObjectLod lod = @object.GetLod(camera, null);
-            if (lod.Visibility < MinVisibility || lod.Level >= 2)
+            if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
             {
                 return;
             }
 
             if (distanceSquared < NearDistanceSquared)
             {
-                list = CameraNebula.State != CameraNebula.None ? (int)ListIndex.Nebula : (int)ListIndex.Near;
+                list = CameraNebula.State != NebulaView.None ? ListIndex.Nebula : ListIndex.Near;
             }
 
             EquippedObject? equipped = EquippedObject.Cast(@object);
-            if (equipped != null && equipped.EquippedArchetype() != null && equipped.EquippedArchetype()!.Nomad)
+            if (equipped != null && equipped.archetype != null && equipped.EquippedArchetype().Nomad)
             {
                 list += (int)ListIndex.Nomad;
             }
@@ -149,7 +149,7 @@ public static class DepthSort
             Add(list, new ObjectItem(distanceSquared, @object, lod.Clone()));
         }
 
-        public void AddObjects(int kind, EngineCamera? camera)
+        public void AddObjects(ObjectKind kind, EngineCamera camera)
         {
             for (ClientGameObject? @object = ObjectDatabase.First(kind); @object != null; @object = @object.Next)
             {
@@ -157,16 +157,16 @@ public static class DepthSort
             }
         }
 
-        public void DrawList(EngineCamera? camera, int list, bool noDepth)
+        public void DrawList(EngineCamera camera, ListIndex list, bool noDepth)
         {
             OpenGl.PerspectiveCamera(camera);
-            foreach (DepthSort.Item? item in s_lists[list])
+            foreach (DepthSort.Item? item in s_lists[(int)list])
             {
                 if (noDepth)
                 {
                     SetDepth(false);
                 }
-                item!.Render(camera);
+                item.Render(camera);
                 RenderHost.Batcher.Flush(true);
             }
             if (noDepth)
@@ -175,96 +175,95 @@ public static class DepthSort
             }
         }
 
-        public void DrawFar(EngineCamera? camera)
+        public void DrawFar(EngineCamera camera)
         {
             if (s_lists[(int)ListIndex.Far].Count != 0)
             {
                 SetDepth(false);
-                camera!.SetClip(camera.ZNear, CameraDistances.MaxZFar);
-                DrawList(camera, (int)ListIndex.Far, true);
+                camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
+                DrawList(camera, ListIndex.Far, true);
             }
         }
 
-        public void Draw(EngineCamera? camera)
+        public void Draw(EngineCamera camera)
         {
-            camera!.SetClip(camera.ZNear, FarDistance);
+            camera.SetClip(camera.ZNear, FarDistance);
             SetDepth(true);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
 
-            if (CameraNebula.State == CameraNebula.None)
+            if (CameraNebula.State == NebulaView.None)
             {
                 if (CameraNebula.Current != null)
                 {
                     camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
-                    CameraNebula.Current.DrawExterior(camera);
+                    CameraNebula.RequiredCurrent.DrawExterior(camera);
                     camera.SetClip(camera.ZNear, FarDistance);
-                    DrawList(camera, (int)ListIndex.Nebula, false);
+                    DrawList(camera, ListIndex.Nebula, false);
                     camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
-                    CameraNebula.Current.DrawInterior(camera);
+                    CameraNebula.RequiredCurrent.DrawInterior(camera);
                     camera.SetClip(camera.ZNear, FarDistance);
                 }
-                DrawList(camera, (int)ListIndex.Near, false);
+                DrawList(camera, ListIndex.Near, false);
                 PlanetaryRings.DrawClouds(camera);
                 AsteroidFields.Draw(camera);
-                DrawList(camera, (int)ListIndex.Nomad, false);
+                DrawList(camera, ListIndex.Nomad, false);
                 return;
             }
 
-            DrawList(camera, (int)ListIndex.Near, false);
-            DrawList(camera, (int)ListIndex.Nomad, false);
-            if (CameraNebula.State == CameraNebula.Near)
+            DrawList(camera, ListIndex.Near, false);
+            DrawList(camera, ListIndex.Nomad, false);
+            if (CameraNebula.State == NebulaView.Near)
             {
                 camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
-                CameraNebula.Current!.DrawExterior(camera);
+                CameraNebula.RequiredCurrent.DrawExterior(camera);
                 camera.SetClip(camera.ZNear, FarDistance);
             }
-            CameraNebula.Current!.DrawFog(camera);
+            CameraNebula.RequiredCurrent.DrawFog(camera);
 
-            foreach (StarEffects.Star? star in StarEffects.GetStars()!)
+            foreach (StarEffects.Star star in StarEffects.GetStars())
             {
-                float size = CameraNebula.Current.GetSunBurnthroughScaler();
-                float alpha = CameraNebula.Current.GetSunBurnthroughIntensity() * CameraNebula.Current.GetFogAmount();
-                star!.DrawParts(camera, alpha, size);
+                float size = CameraNebula.RequiredCurrent.GetSunBurnthroughScaler();
+                float alpha = CameraNebula.RequiredCurrent.GetSunBurnthroughIntensity() * CameraNebula.RequiredCurrent.GetFogAmount();
+                star.DrawParts(camera, alpha, size);
             }
 
-            if (CameraNebula.State == CameraNebula.Near)
+            if (CameraNebula.State == NebulaView.Near)
             {
                 camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
-                CameraNebula.Current.DrawInterior(camera);
+                CameraNebula.RequiredCurrent.DrawInterior(camera);
                 camera.SetClip(camera.ZNear, FarDistance);
             }
-            DrawList(camera, (int)ListIndex.Nebula, false);
-            CameraNebula.Current.DrawZoneShell(camera);
+            DrawList(camera, ListIndex.Nebula, false);
+            CameraNebula.RequiredCurrent.DrawZoneShell(camera);
             AsteroidFields.Draw(camera);
-            DrawList(camera, (int)ListIndex.NomadNebula, false);
-            CameraNebula.Current.DrawClouds(camera);
+            DrawList(camera, ListIndex.NomadNebula, false);
+            CameraNebula.RequiredCurrent.DrawClouds(camera);
         }
 
         internal const float HiddenImmersion = 0.25f;
         internal const float NearDistanceSquared = (float)(200.0f * 200.0f);
-        internal const ushort MinVisibility = 3;
 
-        internal static void Add(int list, DepthSort.Item? item)
+        internal static void Add(ListIndex list, DepthSort.Item item)
         {
-            s_lists[list].Add(item!);
+            s_lists[(int)list].Add(item);
         }
 
         internal static void SetDepth(bool enabled)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, enabled ? 1u : 0u);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, enabled ? 1u : 0u);
+            RenderHost.Pipeline.SetZEnable(enabled);
+            RenderHost.Pipeline.SetZWriteEnable(enabled);
         }
     }
     public static DepthSort.ItemLists Lists = new();
 
     public enum ListIndex
     {
-        Near = 0,
-        Nebula = 1,
-        Far = 2,
-        Nomad = 3,
-        NomadNebula = 4,
-        Count = 5,
+        Near,
+        Nebula,
+        Far,
+        Nomad,
+        NomadNebula,
+        Count,
     }
 
     internal static List<DepthSort.Item>[] s_lists = Arrays.New((int)ListIndex.Count, () => new List<DepthSort.Item>());

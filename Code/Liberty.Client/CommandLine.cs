@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Liberty.Client;
 
@@ -7,19 +8,14 @@ public class CommandLine
     public const int MaxWords = 16;
     public const int MaxLineLength = 511;
 
-    public CommandLine()
-    {
-        Count = 0;
-    }
+    public uint Count => (uint)Words.Length;
+    public string[] Words = [];
 
-    public uint Count;
-    public string?[] Words = new string?[MaxWords];
-
-    public void Parse(string? line)
+    public void Parse(string line)
     {
-        Count = 0;
+        List<string> words = [];
         char[] text = new char[MaxLineLength + 1];
-        line!.AsSpan(0, Math.Min(line.Length, MaxLineLength)).CopyTo(text);
+        line.AsSpan(0, Math.Min(line.Length, MaxLineLength)).CopyTo(text);
         int position = 0;
         for (;;)
         {
@@ -61,11 +57,12 @@ public class CommandLine
                 character = text[position];
             }
             text[wordStart + length] = '\0';
-            if (text[wordStart] == '\0' || Count == (uint)Words.Length)
+            if (text[wordStart] == '\0' || words.Count == MaxWords)
             {
                 break;
             }
-            Words[Count++] = new string(text, wordStart, length);
+            words.Add(new string(text, wordStart, length));
         }
+        Words = [.. words];
     }
 }

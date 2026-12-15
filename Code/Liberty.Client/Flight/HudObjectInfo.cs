@@ -4,12 +4,12 @@ namespace Liberty.Client.Flight;
 
 public static class HudObjectInfo
 {
-    public static void GetShieldPoints(EquippedObject? @object, out float capacity, out float strength, out bool active)
+    public static void GetShieldPoints(EquippedObject @object, out float capacity, out float strength, out bool active)
     {
         capacity = 0.0f;
         strength = 0.0f;
         active = false;
-        if (@object!.GetId() == NoShieldsId())
+        if (@object.GetId() == NoShieldsId())
             return;
 
         EquipTraverser traverser = new EquipTraverser(EquipType.Shield);
@@ -38,78 +38,73 @@ public static class HudObjectInfo
         }
     }
 
-    public static bool IsUnvisitedSolar(SimpleObject? @object)
+    public static bool IsUnvisitedSolar(SimpleObject @object)
     {
-        ClientGameObject? client = ObjectDatabase.FindById(@object!.GetId(), (int)ObjectKind.Any);
+        ClientGameObject? client = ObjectDatabase.FindById(@object.GetId(), ObjectKind.Any);
         if (client != null)
         {
             ObjectType type = ObjectType.None;
             client.QueryObjectType(ref type);
-            if ((type & (ObjectType.Solars | ObjectType.Ships | ObjectType.Loot)) != 0 && ((ClientSimple)client).Listed)
+            if ((type.IsSolar || type.IsShip || type == ObjectType.Loot) && ((ClientSimple)client).Listed)
                 return false;
         }
         Solar? solar = Solar.Cast((GameObject?)@object);
         if (solar != null)
         {
-            VisitFlags visit = solar.GetVisitValue();
-            VisitFlags state = VisitFlags.None;
-            Player.GetVisitedState(@object.GetId(), ref state);
-            if (((state | visit) & VisitFlags.Seen) == 0)
+            VisitState visit = solar.GetVisitValue();
+            VisitState state = default;
+            Player.GetVisitedState(@object.GetId().Value, ref state);
+            if (!state.HasFlag(VisitState.Seen) && !visit.HasFlag(VisitState.Seen))
                 return true;
         }
         return false;
     }
 
-    public static VisitFlags GetVisitFlags(SimpleObject? @object)
+    public static VisitState GetVisitState(SimpleObject? @object)
     {
         Solar? solar = Solar.Cast((GameObject?)@object);
         if (solar != null)
         {
-            VisitFlags visit = solar.GetVisitValue();
-            VisitFlags state = VisitFlags.None;
-            Player.GetVisitedState(solar.GetId(), ref state);
+            VisitState visit = solar.GetVisitValue();
+            VisitState state = default;
+            Player.GetVisitedState(solar.GetId().Value, ref state);
             return state | visit;
         }
-        return VisitFlags.Seen;
+        return VisitState.Seen;
     }
 
-    public static uint GetTypeName(SimpleObject? @object)
+    public static StringId GetTypeName(SimpleObject @object)
     {
-        ObjectType type = @object!.GetObjectType();
-        if ((type & ObjectType.Moon) != 0)
-            return IdsTypeMoon;
-        if ((type & ObjectType.Planet) != 0)
-            return IdsTypePlanet;
-        if ((type & ObjectType.Sun) != 0)
-            return IdsTypeSun;
-        if ((type & (ObjectType.Satellite | ObjectType.MissionSatellite)) != 0)
-            return IdsTypeSatellite;
-        if ((type & ObjectType.JumpGate) != 0)
-            return IdsTypeJumpGate;
-        if ((type & ObjectType.TradelaneRing) != 0)
-            return IdsTypeTradelaneRing;
-        if ((type & ObjectType.Station) != 0)
-            return IdsTypeStation;
-        return IdsTypeOther;
+        return @object.GetObjectType() switch
+        {
+            ObjectType.Moon => IdsTypeMoon,
+            ObjectType.Planet => IdsTypePlanet,
+            ObjectType.Sun => IdsTypeSun,
+            ObjectType.Satellite or ObjectType.MissionSatellite => IdsTypeSatellite,
+            ObjectType.JumpGate => IdsTypeJumpGate,
+            ObjectType.TradelaneRing => IdsTypeTradelaneRing,
+            ObjectType.Station => IdsTypeStation,
+            _ => IdsTypeOther,
+        };
     }
 
-    internal const uint IdsTypeMoon = 1184;
-    internal const uint IdsTypePlanet = 1185;
-    internal const uint IdsTypeSun = 1186;
-    internal const uint IdsTypeSatellite = 1187;
-    internal const uint IdsTypeJumpGate = 1188;
-    internal const uint IdsTypeTradelaneRing = 1189;
-    internal const uint IdsTypeStation = 1190;
-    internal const uint IdsTypeOther = 1191;
+    internal const StringId IdsTypeMoon = (StringId)1184;
+    internal const StringId IdsTypePlanet = (StringId)1185;
+    internal const StringId IdsTypeSun = (StringId)1186;
+    internal const StringId IdsTypeSatellite = (StringId)1187;
+    internal const StringId IdsTypeJumpGate = (StringId)1188;
+    internal const StringId IdsTypeTradelaneRing = (StringId)1189;
+    internal const StringId IdsTypeStation = (StringId)1190;
+    internal const StringId IdsTypeOther = (StringId)1191;
 
-    internal static uint s_noShieldsId;
+    internal static ObjectId s_noShieldsId;
     internal static bool s_noShieldsIdMade;
 
-    internal static uint NoShieldsId()
+    internal static ObjectId NoShieldsId()
     {
         if (!s_noShieldsIdMade)
         {
-            s_noShieldsId = NicknameId.Create("Ku07_02");
+            s_noShieldsId = ObjectId.FromNickname("Ku07_02");
             s_noShieldsIdMade = true;
         }
         return s_noShieldsId;

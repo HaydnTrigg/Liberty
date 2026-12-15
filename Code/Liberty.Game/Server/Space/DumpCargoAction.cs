@@ -4,7 +4,7 @@ public class DumpCargoAction : ServerFuseAction
 {
     protected internal CacheString OriginHardpoint = new();
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DumpCargoAction action = new DumpCargoAction();
         action.CopyArchetypeProperties(this);
@@ -23,13 +23,13 @@ public class DumpCargoAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
-            Owner.DumpCargo(OriginHardpoint, damage);
-            Owner.ApplyDamageList(damage);
+            RequiredOwner.DumpCargo(OriginHardpoint, damage);
+            RequiredOwner.ApplyDamageList(damage);
         }
         base.Trigger(@object, subObject);
     }

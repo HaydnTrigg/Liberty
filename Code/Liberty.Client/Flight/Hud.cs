@@ -1,7 +1,9 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Game.Common.Ai;
+using Liberty.Game.Server;
 
 namespace Liberty.Client.Flight;
 
@@ -28,7 +30,7 @@ public static class Hud
                         else if (ini.IsValue("static_txm"))
                             HudReceiver.StaticTexture.Load(ini.GetValueString());
                         else if (ini.IsValue("static_blend"))
-                            HudReceiver.StaticBlend = FloatToInt(ini.GetValueFloat(0));
+                            HudReceiver.StaticBlend = (StaticBlendMode)FloatToInt(ini.GetValueFloat(0));
                     }
                     continue;
                 }
@@ -113,7 +115,7 @@ public static class Hud
         }
     }
 
-    public static void TargetObject(uint id, ushort subObject)
+    public static void TargetObject(ObjectId id, ushort subObject)
     {
         ShipKeyCommand command = new ShipKeyCommand();
         command.Event = UserCommand.SetTarget;
@@ -137,11 +139,11 @@ public static class Hud
         return HudWaypoint.Current != null && HudWaypoint.Current.GetObject() != null ? 1 : 0;
     }
 
-    public static ClientGameObject? GetObject(int index)
+    public static ClientGameObject GetObject(int index)
     {
-        if (index == 0 && HudWaypoint.Current != null)
-            return HudWaypoint.Current.GetObject();
-        return null;
+        if (index == 0 && HudWaypoint.Current != null && HudWaypoint.Current.GetObject() is { } waypoint)
+            return waypoint;
+        throw new InvalidOperationException("The HUD shows no object at the index.");
     }
 
     public static global::Liberty.Engine.Cameras.ViewPane GetScreenRect(in Vector topLeft, in Vector bottomRight)
@@ -176,7 +178,7 @@ public static class Hud
     public static void ToggleHidden()
     {
         s_hidden = !s_hidden;
-        InterfaceSound.PlayOrRestart(InterfaceSound.ToggleMouseFlight);
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.ToggleMouseFlight);
     }
 
     public static void SetButtonsShown(bool shown)
@@ -199,7 +201,7 @@ public static class Hud
         if (Letterbox.IsOn() || (ship != null && ship.IsUsingTradelane()))
             held = true;
 
-        if (((Mouse.Buttons & 1) == 1 || s_hidden) && !held)
+        if ((Mouse.LeftDown || s_hidden) && !held)
         {
             if (!s_leftButtonPressed && !s_hidden)
                 return;
@@ -244,7 +246,7 @@ public static class Hud
             if (player != null)
             {
                 BehaviorManager? manager = player.GetBehaviorInterface();
-                if (manager != null && manager.CurrentBehavior == BehaviorTypes.DrasticEvade && HudManeuvers.Instance != null)
+                if (manager != null && manager.CurrentBehavior == BehaviorType.DrasticEvade && HudManeuvers.Instance != null)
                     HudManeuvers.Instance.EndMouseSteering();
             }
         }
@@ -256,24 +258,18 @@ public static class Hud
             s_leftButtonPressed = true;
     }
 
+    public static InterfaceState InterfaceState => s_interfaceState;
+
     public static void SetInterfaceState(InterfaceState state)
     {
         s_interfaceState = state;
     }
 
-    public static bool HasInterfaceState(InterfaceState bits)
+    public static void UpdateInterfaceState(InterfaceState state)
     {
-        return (s_interfaceState & bits) != 0;
-    }
-
-    public static void SetInterfaceStateBits(InterfaceState bits, bool set)
-    {
-        if (set)
-            s_interfaceState |= bits;
-        else
-            s_interfaceState &= ~bits;
-        if (ClientMain.Server != null)
-            ClientMain.Server.SetInterfaceState(Player.ClientId, (int)s_interfaceState);
+        s_interfaceState = state;
+        if (ClientMain.HasServer)
+            ClientMain.Server.SetInterfaceState(Player.ClientId, state);
     }
 
     public static void WriteCensus(CensusWriter census)
@@ -284,7 +280,7 @@ public static class Hud
 
         census.Section("client.hud");
         census.Text("hud.file", ClientCensus.DataPath(s_file));
-        census.Integer("hud.static_blend", HudReceiver.StaticBlend);
+        census.Integer("hud.static_blend", (int)HudReceiver.StaticBlend);
         ClientCensus.WriteShapeMap(census, "hud.shape", s_shapes);
         int index = 0;
         for (IHudItem? item = s_firstItem; item != null; item = item.Next)
@@ -294,7 +290,7 @@ public static class Hud
             if (item is HudButton button)
             {
                 census.Text("action", button.Action);
-                census.Integer("event", button.ActionEvent);
+                census.Integer("event", (int)button.ActionEvent);
                 census.Vector("object_pos", button.Base.Translation);
             }
             else if (item is HudSteer steer)
@@ -333,7 +329,7 @@ public static class Hud
     internal static ShapeMap s_shapes = new();
     internal const float SteerDelay = 0.25f;
     internal const float SteerDistance = 50.0f;
-    internal static InterfaceState s_interfaceState = InterfaceState.TargetOpen | InterfaceState.StatusOpen;
+    internal static InterfaceState s_interfaceState = InterfaceState.Default;
     internal static bool s_hidden = false;
     internal static float s_steerTime = 0.0f;
     internal static bool s_steering = false;

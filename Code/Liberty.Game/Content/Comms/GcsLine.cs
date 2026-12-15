@@ -8,15 +8,15 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsLine
 {
-    public GcsLine(SystemInfo? system, uint sender, uint receiver)
+    public GcsLine(SystemInfo? system, ObjectId sender, ObjectId receiver)
     {
         Sender = sender;
         Receiver = receiver;
         Voice = 0;
         CostumeId = 0;
         System = system;
-        TextId = 0;
-        SenderNameId = 0;
+        TextId = StringId.None;
+        SenderNameId = StringId.None;
     }
 
     protected virtual void Destruct()
@@ -25,9 +25,9 @@ public class GcsLine
 
     public void Delete() => Destruct();
 
-    public uint Sender;
+    public ObjectId Sender;
 
-    public uint Receiver;
+    public ObjectId Receiver;
 
     public uint Voice;
 
@@ -37,13 +37,15 @@ public class GcsLine
 
     public SystemInfo? System;
 
-    public uint TextId;
+    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The comm line has no system.");
 
-    public uint SenderNameId;
+    public StringId TextId;
+
+    public StringId SenderNameId;
 
     public virtual bool CanSend()
     {
-        return TextId != 0 && System != null && System.FindObject(Sender) != null && Lines.Count != 0;
+        return TextId != StringId.None && System != null && System.FindObject(Sender) != null && Lines.Count != 0;
     }
 
     public virtual void Send()
@@ -68,14 +70,14 @@ public class GcsLine
         {
             float time = GetLength() + GcsLineParts.RecordExtraTime;
             uint line = Lines[^1];
-            uint id = System.GetId();
+            SystemId id = RequiredSystem.GetId();
             ContentModule.Current._gcsManager.AddRecord(id, Sender, Receiver, line, time);
         }
     }
 
     public virtual bool IsDone(CommCompleteMessage done)
     {
-        return System.GetId() == done.System && Receiver == done.Receiver && Sender == done.Sender &&
+        return RequiredSystem.GetId() == done.System && Receiver == done.Receiver && Sender == done.Sender &&
             Lines[^1] == done.Line;
     }
 
@@ -112,7 +114,7 @@ public class GcsLine
         VoiceInfo? info = VoiceProperties.FindVoice(line.Voice);
         SpaceObjects.GetType(line.Sender, ref type);
 
-        VoiceFlags flags = (type & ObjectType.Ships) != 0 ? VoiceFlags.CombatLevel1 : VoiceFlags.CombatDock;
+        VoiceFlags flags = type.IsShip ? VoiceFlags.CombatLevel1 : VoiceFlags.CombatDock;
         if (info == null || !info.Has(flags))
         {
             line.System = null;
@@ -121,7 +123,7 @@ public class GcsLine
         return true;
     }
 
-    public const uint TextBase = 19000;
+    public const StringId TextBase = (StringId)19000;
 
     public static void DrawSingleVariant()
     {

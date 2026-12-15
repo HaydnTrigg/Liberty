@@ -1,3 +1,4 @@
+using System;
 using Liberty.Files.Utf;
 
 namespace Liberty.Files.FileSystems;
@@ -34,12 +35,12 @@ public static class FileSystemFactory
             return created != null ? GeneralResult.Ok : GeneralResult.FileError;
         }
 
-        if (DiskFileSystem.Create(description.WithImplementation("DOS"), null, 0, out FileSystem? file) != GeneralResult.Ok)
+        if (DiskFileSystem.Create(description.WithImplementation("DOS"), null, 0, out FileSystem? file) != GeneralResult.Ok || file == null)
         {
             return GeneralResult.FileError;
         }
-        created = UtfFileSystem.Open(name, file!, 0);
-        file!.Release();
+        created = UtfFileSystem.Open(name, file, 0);
+        file.Release();
         return created != null ? GeneralResult.Ok : GeneralResult.FileError;
     }
 }

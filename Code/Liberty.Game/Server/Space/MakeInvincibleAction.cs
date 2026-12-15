@@ -9,7 +9,7 @@ public class MakeInvincibleAction : ServerFuseAction
 
     protected internal bool TurnOn;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         MakeInvincibleAction action = new MakeInvincibleAction();
         action.CopyArchetypeProperties(this);
@@ -28,16 +28,16 @@ public class MakeInvincibleAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             Invulnerability invulnerability = default;
-            invulnerability.Id = 4;
+            invulnerability.Id = InvincibilityReason.Fuse;
             invulnerability.Invulnerable = TurnOn;
             invulnerability.PlayerProof = TurnOn;
             invulnerability.MaxHitPointsLoss = TurnOn ? 0.0f : 1.0f;
-            Owner.SetInvulnerability(invulnerability);
+            RequiredOwner.SetInvulnerability(invulnerability);
         }
         base.Trigger(@object, subObject);
     }

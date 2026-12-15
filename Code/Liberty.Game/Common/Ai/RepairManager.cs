@@ -2,12 +2,12 @@ namespace Liberty.Game.Common.Ai;
 
 public class RepairManager : ReadOnlySpaceObject.CargoEnumerator
 {
-    public PilotState? Pilot;
+    public readonly PilotState Pilot;
     public HullHelper Hull = new();
     public ShieldHelper Shield = new();
     public float TimeSinceCargoCount;
 
-    public override bool Cargo(ushort id, Archetype.Equipment? archetype, uint count)
+    public override bool Cargo(ushort id, Archetype.Equipment archetype, uint count)
     {
         Archetype.ClassType type = archetype.GetClassType();
         if (type == Archetype.ClassType.RepairKit)
@@ -23,17 +23,17 @@ public class RepairManager : ReadOnlySpaceObject.CargoEnumerator
         return true;
     }
 
-    public void Initialize(PilotState? pilot)
+    public RepairManager(PilotState pilot)
     {
-        if (pilot.Ship.Get() == null)
-        {
-            return;
-        }
         Pilot = pilot;
+    }
+
+    public void Initialize()
+    {
         TimeSinceCargoCount = 0.0f;
         Hull.Count = 0;
         Shield.Count = 0;
-        Pilot.Ship.Get().EnumerateCargo(this);
+        Pilot.RequiredShip.EnumerateCargo(this);
     }
 
     public void Update(float deltaTime)
@@ -44,24 +44,21 @@ public class RepairManager : ReadOnlySpaceObject.CargoEnumerator
             TimeSinceCargoCount = 0.0f;
             Hull.Count = 0;
             Shield.Count = 0;
-            Pilot.Ship.Get().EnumerateCargo(this);
+            Pilot.RequiredShip.EnumerateCargo(this);
         }
-        Hull.Update(deltaTime, Pilot.Ship.Get());
-        Shield.Update(deltaTime, Pilot.Ship.Get());
+        Hull.Update(deltaTime, Pilot.RequiredShip);
+        Shield.Update(deltaTime, Pilot.RequiredShip);
     }
 
     public void SetPersonality()
     {
-        if (Pilot != null)
-        {
-            ShipAi.Personality personality = PilotState.GetPersonalitySource(Pilot).Personality;
-            Hull.PreDelay = personality.Repair.UseHullRepairPreDelay;
-            Hull.PostDelay = personality.Repair.UseHullRepairPostDelay;
-            Hull.AtDamagePercent = personality.Repair.UseHullRepairAtDamagePercent;
-            Shield.PreDelay = personality.Repair.UseShieldRepairPreDelay;
-            Shield.PostDelay = personality.Repair.UseShieldRepairPostDelay;
-            Shield.AtDamagePercent = personality.Repair.UseShieldRepairAtDamagePercent;
-        }
+        ShipAi.Personality personality = PilotState.GetPersonalitySource(Pilot).Personality;
+        Hull.PreDelay = personality.Repair.UseHullRepairPreDelay;
+        Hull.PostDelay = personality.Repair.UseHullRepairPostDelay;
+        Hull.AtDamagePercent = personality.Repair.UseHullRepairAtDamagePercent;
+        Shield.PreDelay = personality.Repair.UseShieldRepairPreDelay;
+        Shield.PostDelay = personality.Repair.UseShieldRepairPostDelay;
+        Shield.AtDamagePercent = personality.Repair.UseShieldRepairAtDamagePercent;
     }
 
     internal const float CargoCountInterval = 3.0f;

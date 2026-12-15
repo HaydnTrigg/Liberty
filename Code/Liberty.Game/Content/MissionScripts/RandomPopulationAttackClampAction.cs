@@ -4,7 +4,7 @@ public class RandomPopulationAttackClampAction : TriggerAction
 {
     public bool Enabled;
 
-    public RandomPopulationAttackClampAction(MissionBase? mission) : base(mission)
+    public RandomPopulationAttackClampAction(MissionBase mission) : base(mission)
     {
     }
 

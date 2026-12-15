@@ -80,11 +80,11 @@ public class UIWindowDeform : Window3D
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)argument;
+        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)setup;
 
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         if (sizeParameters != null)
         {
             BoxWidth = sizeParameters.Width;
@@ -142,12 +142,10 @@ public class UIWindowDeform : Window3D
             global::System.Span<int> meshes = stackalloc int[4];
             OpenGl.SetCamera(Camera);
             OpenGl.SetViewportToCamera(Camera);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode,
-                global::Liberty.Graphics.D3D8Values.CullClockwise);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction,
-                global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
+            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
             Character.Deformable?.Deform(meshes, 0.0f);
-            Character.Deformable?.Render(Camera, null, 0);
+            Character.Deformable?.Render(Camera, null);
             OpenGl.SetCamera(WindowManager.Camera);
             OpenGl.SetViewportToCamera(WindowManager.Camera);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Liberty.Engine.Mathematics;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Meshes;
 

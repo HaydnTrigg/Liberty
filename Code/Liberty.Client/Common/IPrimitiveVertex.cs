@@ -2,7 +2,7 @@ namespace Liberty.Client.Common;
 
 public interface IPrimitiveVertex
 {
-    static abstract global::Liberty.Graphics.VertexFormat FvfVertexTypeFlags { get; }
+    static abstract global::Liberty.Platform.VertexFormat FvfVertexTypeFlags { get; }
 
     Vector Position { get; set; }
 

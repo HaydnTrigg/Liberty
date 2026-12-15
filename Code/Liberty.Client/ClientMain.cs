@@ -1,7 +1,9 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Text;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
@@ -22,7 +24,7 @@ public static class ClientMain
 
     public static bool InIntro()
     {
-        return CurrentEnvironment != null && CurrentEnvironment.GetKind() == EnvironmentIntro;
+        return CurrentEnvironment != null && CurrentEnvironment.GetKind() == GameEnvironmentKind.Intro;
     }
 
     public static bool PumpMessages(ref int exitCode)
@@ -53,7 +55,7 @@ public static class ClientMain
         }
     }
 
-    internal static int GetInitialState()
+    internal static GameState GetInitialState()
     {
         bool named = LoginManager.Instance.GetAccountName().Length != 0 && LoginManager.Instance.CharacterName.Length != 0;
         if (!named || !(GameMode.IsSinglePlayer() || LoginManager.IsServerValid(LoginManager.Instance.Server)))
@@ -199,7 +201,7 @@ public static class ClientMain
         return false;
     }
 
-    internal static GameEnvironment? SwitchEnvironment(int state, GameEnvironment? current)
+    internal static GameEnvironment? SwitchEnvironment(GameState state, GameEnvironment? current)
     {
         GameEnvironment? environment = current;
         LoadingProgress.Refresh();
@@ -278,7 +280,7 @@ public static class ClientMain
                 }
                 if (environment != null)
                 {
-                    if (environment.GetKind() != EnvironmentIntro)
+                    if (environment.GetKind() != GameEnvironmentKind.Intro)
                     {
                         fromIntro = false;
                     }
@@ -319,17 +321,17 @@ public static class ClientMain
 
     internal static void Update(double elapsed)
     {
-        int state = GameState.None;
+        GameState state = GameState.None;
         if (!FrameTiming.IsGameSuspended())
         {
             Timing.UpdateGlobalTime(elapsed);
         }
 
         bool serverChanged = false;
-        if (s_lastServer != Server)
+        if (s_lastServer != s_server)
         {
             serverChanged = true;
-            s_lastServer = Server;
+            s_lastServer = s_server;
         }
 
         if (!ReturnToIntro && !GameMode.IsSinglePlayer() && ServerConnectionLost)
@@ -343,23 +345,23 @@ public static class ClientMain
             ListServer.Disconnect();
             if (!Intro.InServerSelect())
             {
-                Intro.SetReturnMode(Intro.ReturnServerList);
+                Intro.SetReturnMode(IntroReturnMode.ServerList);
                 ReturnToIntro = true;
             }
         }
 
         WindowManager.Update(elapsed);
-        if (Server != null && !FrameTiming.IsGameSuspended())
+        if (HasServer && !FrameTiming.IsGameSuspended())
         {
             Server.Update();
             Server.ElapseTime((float)elapsed);
         }
 
-        if (serverChanged && Server == null && CurrentEnvironment != Intro.Get())
+        if (serverChanged && !HasServer && CurrentEnvironment != Intro.Get())
         {
             if (!GameMode.IsSinglePlayer())
             {
-                Intro.SetReturnMode(Intro.ReturnServerList);
+                Intro.SetReturnMode(IntroReturnMode.ServerList);
             }
             ReturnToIntro = true;
         }
@@ -373,12 +375,12 @@ public static class ClientMain
             state = GameState.Intro;
             ReturnToIntro = false;
         }
-        if (s_pendingState != 0)
+        if (s_pendingState != GameState.None)
         {
             state = s_pendingState;
             s_pendingState = GameState.None;
         }
-        if (state != 0)
+        if (state != GameState.None)
         {
             CurrentEnvironment = SwitchEnvironment(state, CurrentEnvironment);
         }
@@ -392,9 +394,15 @@ public static class ClientMain
     {
         for (uint wordIndex = 0; wordIndex < commandLine.Count; wordIndex++)
         {
-            string word = commandLine.Words[wordIndex]!;
+            string word = commandLine.Words[wordIndex];
             if (!word.StartsWith('+') && !word.StartsWith('-'))
             {
+                continue;
+            }
+
+            if (string.Equals(word, "--no-sound", StringComparison.OrdinalIgnoreCase))
+            {
+                global::Liberty.Audio.SoundManager.Muted = true;
                 continue;
             }
 
@@ -428,11 +436,14 @@ public static class ClientMain
         return (((major << 8) | (minor & 0xFF)) << 16) | (build & 0xFFFF);
     }
 
-    internal static int Run(nint instance, string? commandLineText)
+    private static string FolderOf(string path) =>
+        Path.GetDirectoryName(path) ?? throw new InvalidOperationException($"The path {path} names no folder.");
+
+    internal static int Run(nint instance, string commandLineText)
     {
         int result = 1;
-        string exePath = Environment.ProcessPath!;
-        Directory.SetCurrentDirectory(Path.GetDirectoryName(exePath)!);
+        string exePath = Require(Environment.ProcessPath);
+        Directory.SetCurrentDirectory(FolderOf(exePath));
 
         if (!Path.Exists("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM"))
         {
@@ -504,7 +515,7 @@ public static class ClientMain
         Mouse.HandleEvents();
     }
 
-    internal static bool GetMachineWarnings(WString text)
+    internal static bool GetMachineWarnings(StringBuilder text)
     {
         global::Liberty.Platform.MemoryStatus status = global::Liberty.Platform.Platform.GetMemoryStatus();
         int physicalMegabytes = (int)(status.TotalPhysical >> 20);
@@ -515,15 +526,15 @@ public static class ClientMain
             if (!ClientConfig.Current.SkipMachineWarnings)
             {
                 LoadText(LowMemoryTextId, ref buffer, 256);
-                text.AddAssign(buffer);
-                text.AddAssign("\n\n");
+                text.Append(buffer);
+                text.Append("\n\n");
             }
         }
         else if (availableVirtualMegabytes < MinVirtualMegabytes)
         {
             LoadText(LowVirtualMemoryTextId, ref buffer, 256);
-            text.AddAssign(buffer);
-            text.AddAssign("\n\n");
+            text.Append(buffer);
+            text.Append("\n\n");
         }
 
         if (!ClientConfig.Current.SkipMachineWarnings)
@@ -532,16 +543,16 @@ public static class ClientMain
             RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceSupportLevel, out level);
             if (level != 0)
             {
-                uint[] supportLevelTextIds = [0, 0xCD, 0xCE, 0xCF];
+                StringId[] supportLevelTextIds = [StringId.None, (StringId)0xCD, (StringId)0xCE, (StringId)0xCF];
                 LoadText(supportLevelTextIds[level], ref buffer, 256);
-                text.AddAssign(buffer);
-                text.AddAssign("\n\n");
+                text.Append(buffer);
+                text.Append("\n\n");
             }
         }
-        return text.Length() != 0;
+        return text.Length != 0;
     }
 
-    internal static bool MachineWarningDialog(nint dialog, uint message, nuint wordParameter, object? warningText)
+    internal static bool MachineWarningDialog(nint dialog, uint message, nuint wordParameter, string warningText)
     {
         string text = "";
         switch (message)
@@ -555,11 +566,11 @@ public static class ClientMain
                     case OkButtonId:
                     case YesButtonId:
                         ClientConfig.Current.SkipMachineWarnings = @checked == ButtonUnchecked;
-                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, 1);
+                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, OkButtonId);
                         return true;
                     case CancelButtonId:
                     case NoButtonId:
-                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, 2);
+                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, CancelButtonId);
                         return true;
                 }
                 break;
@@ -570,7 +581,7 @@ public static class ClientMain
                 LoadText(WarningCaptionTextId, ref text, 256);
                 global::Liberty.Platform.Interop.User32.SetWindowTextW(dialog, text);
                 global::Liberty.Platform.Interop.User32.SetWindowTextW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, WarningsTextControlId), ((WString)warningText!).Value);
+                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, WarningsTextControlId), warningText);
 
                 nint item = global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, ShowWarningsControlId);
                 LoadText(ShowWarningsTextId, ref text, 256);
@@ -596,7 +607,7 @@ public static class ClientMain
 
     internal static bool MachineWarnings(nint window)
     {
-        WString warnings = new();
+        StringBuilder warnings = new();
         if (!GetMachineWarnings(warnings))
         {
             return true;
@@ -604,12 +615,12 @@ public static class ClientMain
 
         global::Liberty.Platform.Cursor.Show(true);
         nint answer = global::Liberty.Platform.Dialog.Run(ExeModule, s_machineWarningsTemplate, window,
-            MachineWarningDialog, warnings);
+            (dialog, message, wordParameter) => MachineWarningDialog(dialog, message, wordParameter, warnings.ToString()));
         global::Liberty.Platform.Cursor.Show(false);
         return answer == 1;
     }
 
-    internal static void FatalError(uint id, string? text)
+    internal static void FatalError(StringId id, string? text)
     {
         string caption = "";
         string message = "";
@@ -625,7 +636,7 @@ public static class ClientMain
         global::System.Environment.Exit(1);
     }
 
-    internal static bool CriticalWarning(uint id, string? text)
+    internal static bool CriticalWarning(StringId id, string? text)
     {
         string caption = "";
         string message = "";
@@ -646,7 +657,7 @@ public static class ClientMain
         return true;
     }
 
-    internal static void LoadData(string? file)
+    internal static void LoadData(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -745,11 +756,11 @@ public static class ClientMain
             GameLog.Error($"could not find DATA directory ({ClientConfig.Current.DataPath})");
             return false;
         }
-        if (EngineHost.Hardpoint == null)
+        if (!EngineHost.HasHardpoint)
         {
             return MissingComponent("EngineHost.Hardpoint");
         }
-        if (RenderHost.Textures == null)
+        if (RenderHost.FindTextures() == null)
         {
             return MissingComponent("RenderHost.Textures");
         }
@@ -838,14 +849,8 @@ public static class ClientMain
         LoadingProgress.Refresh();
 
         DataConfigPump pump = new();
-        int result = DataConfig.Startup(ClientConfig.Current.IniFile, ArchetypeClient.Factory.Instance, pump);
-        if (result == 1)
+        if (!DataConfig.Startup(ClientConfig.Current.IniFile, ArchetypeClient.Factory.Instance, pump))
         {
-            return false;
-        }
-        if (result != 0)
-        {
-            GameLog.Error("DataConfig.Startup failed: the game's data could not be loaded.");
             return false;
         }
         LoadingProgress.Refresh();
@@ -898,7 +903,7 @@ public static class ClientMain
     internal static readonly global::Liberty.Platform.WindowHandlers s_windowHandlers =
         new(WindowMessage, KeyMessage, BeforePump);
 
-    internal static void LoadText(uint textId, ref string buffer, int maxLength)
+    internal static void LoadText(StringId textId, ref string buffer, int maxLength)
     {
         if (ResourceStrings.Load(textId, ref buffer, maxLength) == 0)
         {
@@ -906,7 +911,7 @@ public static class ClientMain
         }
     }
 
-    internal static void FormatError(ref string message, int size, uint id, string? fallback, string? text)
+    internal static void FormatError(ref string message, int size, StringId id, string fallback, string? text)
     {
         if (ResourceStrings.Load(id, ref message, size) == 0)
         {
@@ -926,7 +931,7 @@ public static class ClientMain
         return false;
     }
 
-    internal static void DrawStartupScreen(string? file)
+    internal static void DrawStartupScreen(string file)
     {
         Image image = new();
         OpenGl.SetViewportToCamera(null);
@@ -937,7 +942,7 @@ public static class ClientMain
             {
                 if (DisplayManager.BeginScene())
                 {
-                    OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+                    OpenGl.Clear(color: true, depth: true);
                     image.Draw();
                     DisplayManager.EndScene();
                     DisplayManager.SwapBuffers();
@@ -948,7 +953,7 @@ public static class ClientMain
         image.Delete();
     }
 
-    internal static bool PlayMovie(string? path)
+    internal static bool PlayMovie(string path)
     {
         global::Liberty.Video.MoviePlayer? movie = global::Liberty.Video.MoviePlayer.Open(path);
         MoviePicture picture = new();
@@ -985,7 +990,7 @@ public static class ClientMain
             ((Event.IHandler)this).Add(UserCommand.ScreenShot);
         }
 
-        public virtual bool Handle(int @event)
+        public virtual bool Handle(UserCommand @event)
         {
             switch (@event)
             {
@@ -1007,14 +1012,13 @@ public static class ClientMain
 
     public class DataConfigPump : DataConfig.ProgressCallback
     {
-        public override int Progress()
+        public override bool Progress()
         {
             int exitCode = 0;
-            return PumpMessages(ref exitCode) ? 0 : 1;
+            return PumpMessages(ref exitCode);
         }
     }
 
-    internal const int EnvironmentIntro = 2;
     private const int HitTestClient = 1;
     private const int ScreenSaveCommand = 0xF140;
     private const int CloseCommand = 0xF060;
@@ -1032,15 +1036,16 @@ public static class ClientMain
     private const uint MessageBoxIconQuestion = 0x00000020;
     private const uint MessageBoxIconExclamation = 0x00000030;
     private const uint MessageBoxSetForeground = 0x00010000;
-    internal const uint LowMemoryTextId = 0xCB;
-    internal const uint LowVirtualMemoryTextId = 0xD6;
-    internal const uint FatalCaptionTextId = 0xD1;
-    internal const uint WarningCaptionTextId = 0xD2;
-    internal const uint No3DCardTextId = 0xC9;
-    internal const uint NoDirectXTextId = 0xD7;
-    internal const uint ShowWarningsTextId = 0x86;
-    internal const uint ShowWarningsNoteTextId = 0x87;
-    internal const uint ConnectionLostTextId = 0x737;
+    internal const StringId LowMemoryTextId = (StringId)0xCB;
+    internal const StringId LowVirtualMemoryTextId = (StringId)0xD6;
+    internal const StringId FatalCaptionTextId = (StringId)0xD1;
+    internal const StringId WarningCaptionTextId = (StringId)0xD2;
+    internal const StringId No3DCardTextId = (StringId)0xC9;
+    internal const StringId NoDirectXTextId = (StringId)0xD7;
+    internal const StringId ShowWarningsTextId = (StringId)0x86;
+    internal const StringId ShowWarningsNoteTextId = (StringId)0x87;
+    internal const StringId ConnectionLostTextId = (StringId)0x737;
+    internal const StringId FileOpenFailedTextId = (StringId)200;
     internal const int WarningsTextControlId = 0x83;
     internal const int ShowWarningsControlId = 0x84;
     internal const int ShowWarningsNoteControlId = 0x85;
@@ -1056,9 +1061,10 @@ public static class ClientMain
     internal const int GameIconId = 32512;
     internal const int MinPhysicalMegabytes = 120;
     internal const int MinVirtualMegabytes = 400;
+    private static IServer? s_server;
     internal static IServer? s_lastServer;
     internal static Window3D? s_rootWindow;
-    internal static int s_pendingState = GameState.None;
+    internal static GameState s_pendingState = GameState.None;
     internal static bool s_mainLoopRunning = false;
     internal static bool s_quitRequested = false;
     internal static CharacterId s_characterId = new();
@@ -1072,6 +1078,13 @@ public static class ClientMain
     public static bool ServerConnected = false;
     public static bool ServerConnectionLost = false;
     public static bool ReturnToIntro = false;
-    public static IServer? Server;
+    [AllowNull]
+    public static IServer Server
+    {
+        get => s_server ?? throw new InvalidOperationException("The client has no server.");
+        set => s_server = value;
+    }
+
+    public static bool HasServer => s_server != null;
     public static IChatServer? ChatServer;
 }

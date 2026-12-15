@@ -19,14 +19,14 @@ public class UICycle : UIScroll
             DrawArrow(UpArrow, true, true);
         }
 
-        if (Repeat == -1)
+        if (Repeat == ScrollArrow.None)
             return;
 
         if (RepeatDelay < 0.0f)
         {
-            if (Repeat == 0 || Repeat == 1)
+            if (Repeat == ScrollArrow.Up || Repeat == ScrollArrow.Down)
             {
-                ScrollPosition += Repeat == 1 ? Step : -Step;
+                ScrollPosition += Repeat == ScrollArrow.Down ? Step : -Step;
                 if (Discrete)
                     Maximum -= 1.0f;
                 Clamp();
@@ -43,27 +43,27 @@ public class UICycle : UIScroll
         }
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (!Enabled || mouseEvent!.Key != KeyMap.KeyButton0)
+        if (!Enabled || mouseEvent.Key != KeyMap.KeyButton0)
             return false;
 
         Vector point = ToPlane(WindowManager.GetMousePosition());
 
-        Repeat = -1;
+        Repeat = ScrollArrow.None;
         if (!OnBar(point))
             return OnMouseButtonOwn(mouseEvent);
 
-        if (mouseEvent.Type == WindowEvent.Pressed)
+        if (mouseEvent.Type == WindowEventType.Pressed)
         {
             if (UpArrow.Contains(point))
             {
-                Repeat = 0;
+                Repeat = ScrollArrow.Up;
                 ScrollPosition -= Step;
             }
             else if (Down.Contains(point))
             {
-                Repeat = 1;
+                Repeat = ScrollArrow.Down;
                 ScrollPosition += Step;
             }
             else

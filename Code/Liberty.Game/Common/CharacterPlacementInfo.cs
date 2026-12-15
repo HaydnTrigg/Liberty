@@ -5,9 +5,10 @@ namespace Liberty.Game.Common;
 public class CharacterPlacementInfo
 {
     public string? Name;
+    public string RequiredName => Name ?? throw new InvalidOperationException("The placement has no name.");
     public Csys Csys = new();
-    public uint Occupancy;
-    public int Posture;
+    public Occupancy Occupancy;
+    public Posture Posture;
     public string? StartScript;
 
     public CharacterPlacementInfo()
@@ -27,8 +28,8 @@ public class CharacterPlacementInfo
         Name = null;
         StartScript = null;
         Csys.SetIdentity();
-        Occupancy = unchecked((uint)-1);
-        Posture = -1;
+        Occupancy = Occupancy.None;
+        Posture = Posture.None;
     }
 
     public void Destroy()

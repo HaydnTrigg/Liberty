@@ -14,7 +14,7 @@ public class MetaBehaviorDefinition : MetaBehaviorInfo
 
     public string Line { get; set => field = NameLimits.Cut(value, NameLimits.Line); } = "";
 
-    public MetaBehaviorDefinition(int type, NpcShip? owner) : base(type, owner)
+    public MetaBehaviorDefinition(MetaBehaviorType type, NpcShip? owner) : base(type, owner)
     {
     }
 }

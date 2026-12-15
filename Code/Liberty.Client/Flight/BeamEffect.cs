@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Flight;
@@ -26,7 +27,7 @@ public class BeamEffect : Effect
     public float FadeTimeLeft;
     public float PassTime;
 
-    public BeamEffect(int kind) : base(kind)
+    public BeamEffect(EffectType kind) : base(kind)
     {
         BeamLook = null;
         Shown = false;
@@ -47,13 +48,14 @@ public class BeamEffect : Effect
 
     public override bool StartEffect(EffectArchetype? archetype)
     {
-        BeamLook = archetype.BeamEffect;
+        EffectArchetype started = archetype ?? throw new InvalidOperationException("A beam effect has no archetype.");
+        BeamLook = started.BeamEffect;
         if (BeamLook == null)
         {
             return false;
         }
 
-        Kind = EffectTypes.CodeProjectileEffect;
+        Kind = EffectType.CodeProjectileEffect;
         EffectTypeInfo? effectType = EffectTypes.Get(Kind);
         if (effectType != null)
         {
@@ -89,7 +91,7 @@ public class BeamEffect : Effect
         }
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (s_texture != null)
         {
@@ -101,7 +103,7 @@ public class BeamEffect : Effect
                 float depth = -view.Z;
                 if (depth + radius > camera.ZNear)
                 {
-                    EffectTypeInfo? effectType = EffectTypes.Get(Kind);
+                    EffectTypeInfo effectType = EffectTypes.Require(Kind);
                     float distance = (effectType.DrawDistanceRange[1] - effectType.DrawDistanceRange[0]) * (1.0f - EffectSystem.GetMinimumPriority()) + effectType.DrawDistanceRange[0];
                     if (depth - radius < distance)
                     {
@@ -148,34 +150,34 @@ public class BeamEffect : Effect
         return true;
     }
 
-    public static void DrawBatch(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void DrawBatch(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         global::Liberty.Graphics.RenderPipeline? pipeline = RenderHost.Pipeline;
-        pipeline.SetStageState(0, global::Liberty.Graphics.StageState.TextureCoordinateIndex, 0);
+        pipeline.SetTextureCoordinateIndex(0, 0);
         RenderStateLists.ApplyToStage(pipeline, 0, RenderStateLists.ModulateStage);
         RenderStateLists.ApplyToStage(pipeline, 1, RenderStateLists.DisabledStage);
         RenderStateLists.Apply(pipeline, RenderStateLists.VertexColor);
-        pipeline.SetTexture(0, s_texture.GetPipelineHandle(0));
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Clipping, 1u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZEnable, 1u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 1u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.SourceBlend, global::Liberty.Graphics.D3D8Values.BlendOne);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DestinationBlend, global::Liberty.Graphics.D3D8Values.BlendOne);
-        uint lighting;
+        pipeline.SetTexture(0, Require(s_texture).GetPipelineHandle(0));
+        pipeline.SetClipping(true);
+        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+        pipeline.SetZEnable(true);
+        pipeline.SetZWriteEnable(false);
+        pipeline.SetAlphaBlendEnable(true);
+        pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.One);
+        pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.One);
+        global::Liberty.Graphics.StateValue lighting;
         pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, 0u);
-        global::Liberty.Rendering.PipelineExtensions.SetModelView(pipeline!, camera.InverseTransform);
+        pipeline.SetLighting(false);
+        global::Liberty.Rendering.PipelineExtensions.SetModelView(pipeline, camera.InverseTransform);
 
         Builder.SetPipeline(pipeline);
         Builder.EndIndexed();
         Builder.SetPipeline(null);
 
         pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaBlendEnable, 0u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullClockwise);
+        pipeline.SetAlphaBlendEnable(false);
+        pipeline.SetZWriteEnable(true);
+        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
         RenderStateLists.Apply(pipeline, RenderStateLists.NoVertexColor);
     }
 
@@ -206,12 +208,12 @@ public class BeamEffect : Effect
 
         if (!Hit && traveled != 0.0f)
         {
-            switch (BeamLook.Type)
+            switch (RequiredLook.Type)
             {
-                case 0:
+                case BeamType.Spear:
                     DrawSpear(world, traveled, fade);
                     break;
-                case 1:
+                case BeamType.Bolt:
                     DrawBolt(world, traveled, fade);
                     break;
             }
@@ -222,18 +224,18 @@ public class BeamEffect : Effect
 
     public void DrawSpear(in Transform world, float traveled, float fade)
     {
-        float width = BeamLook.CoreWidth;
+        float width = RequiredLook.CoreWidth;
         if (traveled == 0.0f && PlayerShot && !Space.IsInside())
         {
-            width = BeamLook.FlashSize;
+            width = RequiredLook.FlashSize;
         }
-        float head = BeamLook.HeadWidth;
+        float head = RequiredLook.HeadWidth;
         if (head < width)
         {
             head = width;
         }
-        float tip = BeamLook.TipLength - width;
-        float tail = BeamLook.TailLength - width;
+        float tip = RequiredLook.TipLength - width;
+        float tail = RequiredLook.TailLength - width;
 
         Vector coreX = new Vector(width, 0.0f, 0.0f);
         Vector coreY = new Vector(0.0f, width, 0.0f);
@@ -254,17 +256,17 @@ public class BeamEffect : Effect
         Vector tailPoint = world * back;
 
         float headStart = 0.0f, headEnd = 0.0f;
-        TextureRange(BeamLook.HeadTexture, 0.0f, 0.5f, 0.5f, 1.0f, ref headStart, ref headEnd);
+        TextureRange(RequiredLook.HeadTexture == BeamHeadTexture.Ball, 0.0f, 0.5f, 0.5f, 1.0f, ref headStart, ref headEnd);
         float middle = (headStart + headEnd) * 0.5f;
         float trailStart = 0.0f, trailEnd = 0.0f;
-        TextureRange(BeamLook.TrailTexture, 0.0f, 0.45f, 0.55f, 1.0f, ref trailStart, ref trailEnd);
-        float headBrightness = fade * BeamLook.HeadBrightness;
-        float trailBrightness = fade * BeamLook.TrailBrightness;
+        TextureRange(RequiredLook.TrailTexture == BeamTrailTexture.Thin, 0.0f, 0.45f, 0.55f, 1.0f, ref trailStart, ref trailEnd);
+        float headBrightness = fade * RequiredLook.HeadBrightness;
+        float trailBrightness = fade * RequiredLook.TrailBrightness;
 
-        Builder.Color3f(headBrightness * BeamLook.CoreColor.X, headBrightness * BeamLook.CoreColor.Y, headBrightness * BeamLook.CoreColor.Z);
+        Builder.Color3f(headBrightness * RequiredLook.CoreColor.X, headBrightness * RequiredLook.CoreColor.Y, headBrightness * RequiredLook.CoreColor.Z);
         Builder.TexCoord2f(0.75f, middle);
         ushort headCenterVertex = Builder.Vertex3f(center.X, center.Y, center.Z);
-        Builder.Color3f(headBrightness * BeamLook.OuterColor.X, headBrightness * BeamLook.OuterColor.Y, headBrightness * BeamLook.OuterColor.Z);
+        Builder.Color3f(headBrightness * RequiredLook.OuterColor.X, headBrightness * RequiredLook.OuterColor.Y, headBrightness * RequiredLook.OuterColor.Z);
         Builder.TexCoord2f(0.5f, headStart);
         ushort headRightVertex = Builder.Vertex3f(headRight.X, headRight.Y, headRight.Z);
         Builder.TexCoord2f(0.5f, headEnd);
@@ -274,16 +276,16 @@ public class BeamEffect : Effect
         Builder.TexCoord2f(1.0f, headStart);
         ushort headDownVertex = Builder.Vertex3f(headDown.X, headDown.Y, headDown.Z);
 
-        Builder.Color3f(trailBrightness * BeamLook.CoreColor.X, trailBrightness * BeamLook.CoreColor.Y, trailBrightness * BeamLook.CoreColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.CoreColor.X, trailBrightness * RequiredLook.CoreColor.Y, trailBrightness * RequiredLook.CoreColor.Z);
         Builder.TexCoord2f(0.0f, trailStart);
         ushort trailCenterVertex = Builder.Vertex3f(center.X, center.Y, center.Z);
-        Builder.Color3f(trailBrightness * BeamLook.TipColor.X, trailBrightness * BeamLook.TipColor.Y, trailBrightness * BeamLook.TipColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.TipColor.X, trailBrightness * RequiredLook.TipColor.Y, trailBrightness * RequiredLook.TipColor.Z);
         Builder.TexCoord2f(0.25f, trailEnd);
         ushort tipVertex = Builder.Vertex3f(tipPoint.X, tipPoint.Y, tipPoint.Z);
-        Builder.Color3f(trailBrightness * BeamLook.TailColor.X, trailBrightness * BeamLook.TailColor.Y, trailBrightness * BeamLook.TailColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.TailColor.X, trailBrightness * RequiredLook.TailColor.Y, trailBrightness * RequiredLook.TailColor.Z);
         Builder.TexCoord2f(0.25f, trailEnd);
         ushort tailVertex = Builder.Vertex3f(tailPoint.X, tailPoint.Y, tailPoint.Z);
-        Builder.Color3f(trailBrightness * BeamLook.OuterColor.X, trailBrightness * BeamLook.OuterColor.Y, trailBrightness * BeamLook.OuterColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.OuterColor.X, trailBrightness * RequiredLook.OuterColor.Y, trailBrightness * RequiredLook.OuterColor.Z);
         Builder.TexCoord2f(0.25f, trailStart);
         ushort coreRightVertex = Builder.Vertex3f(coreRight.X, coreRight.Y, coreRight.Z);
         ushort coreLeftVertex = Builder.Vertex3f(coreLeft.X, coreLeft.Y, coreLeft.Z);
@@ -306,19 +308,19 @@ public class BeamEffect : Effect
 
     public void DrawBolt(in Transform world, float traveled, float fade)
     {
-        float width = BeamLook.CoreWidth;
+        float width = RequiredLook.CoreWidth;
         if (traveled == 0.0f)
         {
-            width = BeamLook.FlashSize;
+            width = RequiredLook.FlashSize;
         }
-        float head = BeamLook.HeadWidth;
+        float head = RequiredLook.HeadWidth;
         if (head < width)
         {
             head = width;
         }
-        float tip = BeamLook.TipLength - width;
-        float tail = BeamLook.TailLength - width;
-        float core = BeamLook.CoreLength;
+        float tip = RequiredLook.TipLength - width;
+        float tail = RequiredLook.TailLength - width;
+        float core = RequiredLook.CoreLength;
         if (tip < 0.0f)
         {
             tip = 0.0f;
@@ -357,17 +359,17 @@ public class BeamEffect : Effect
         Vector coreEndDown = world * (-coreY + offset);
 
         float headStart = 0.0f, headEnd = 0.0f;
-        TextureRange(BeamLook.HeadTexture, 0.0f, 0.5f, 0.5f, 1.0f, ref headStart, ref headEnd);
+        TextureRange(RequiredLook.HeadTexture == BeamHeadTexture.Ball, 0.0f, 0.5f, 0.5f, 1.0f, ref headStart, ref headEnd);
         float middle = (headStart + headEnd) * 0.5f;
         float trailStart = 0.0f, trailEnd = 0.0f;
-        TextureRange(BeamLook.TrailTexture, 0.0f, 0.45f, 0.55f, 1.0f, ref trailStart, ref trailEnd);
-        float headBrightness = fade * BeamLook.HeadBrightness;
-        float trailBrightness = fade * BeamLook.TrailBrightness;
+        TextureRange(RequiredLook.TrailTexture == BeamTrailTexture.Thin, 0.0f, 0.45f, 0.55f, 1.0f, ref trailStart, ref trailEnd);
+        float headBrightness = fade * RequiredLook.HeadBrightness;
+        float trailBrightness = fade * RequiredLook.TrailBrightness;
 
-        Builder.Color3f(headBrightness * BeamLook.CoreColor.X, headBrightness * BeamLook.CoreColor.Y, headBrightness * BeamLook.CoreColor.Z);
+        Builder.Color3f(headBrightness * RequiredLook.CoreColor.X, headBrightness * RequiredLook.CoreColor.Y, headBrightness * RequiredLook.CoreColor.Z);
         Builder.TexCoord2f(0.75f, middle);
         ushort headCenterVertex = Builder.Vertex3f(center.X, center.Y, center.Z);
-        Builder.Color3f(headBrightness * BeamLook.OuterColor.X, headBrightness * BeamLook.OuterColor.Y, headBrightness * BeamLook.OuterColor.Z);
+        Builder.Color3f(headBrightness * RequiredLook.OuterColor.X, headBrightness * RequiredLook.OuterColor.Y, headBrightness * RequiredLook.OuterColor.Z);
         Builder.TexCoord2f(0.5f, headStart);
         ushort headRightVertex = Builder.Vertex3f(headRight.X, headRight.Y, headRight.Z);
         Builder.TexCoord2f(1.0f, headStart);
@@ -377,27 +379,27 @@ public class BeamEffect : Effect
         Builder.TexCoord2f(0.5f, headEnd);
         ushort headDownVertex = Builder.Vertex3f(headDown.X, headDown.Y, headDown.Z);
 
-        Builder.Color3f(trailBrightness * BeamLook.CoreColor.X, trailBrightness * BeamLook.CoreColor.Y, trailBrightness * BeamLook.CoreColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.CoreColor.X, trailBrightness * RequiredLook.CoreColor.Y, trailBrightness * RequiredLook.CoreColor.Z);
         Builder.TexCoord2f(0.0f, trailEnd);
         ushort trailCenterVertex = Builder.Vertex3f(center.X, center.Y, center.Z);
-        Builder.Color3f(trailBrightness * BeamLook.TipColor.X, trailBrightness * BeamLook.TipColor.Y, trailBrightness * BeamLook.TipColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.TipColor.X, trailBrightness * RequiredLook.TipColor.Y, trailBrightness * RequiredLook.TipColor.Z);
         Builder.TexCoord2f(0.25f, trailStart);
         ushort tipVertex = Builder.Vertex3f(tipPoint.X, tipPoint.Y, tipPoint.Z);
-        Builder.Color3f(trailBrightness * BeamLook.OuterColor.X, trailBrightness * BeamLook.OuterColor.Y, trailBrightness * BeamLook.OuterColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.OuterColor.X, trailBrightness * RequiredLook.OuterColor.Y, trailBrightness * RequiredLook.OuterColor.Z);
         Builder.TexCoord2f(0.25f, trailEnd);
         ushort coreRightVertex = Builder.Vertex3f(coreRight.X, coreRight.Y, coreRight.Z);
         ushort coreLeftVertex = Builder.Vertex3f(coreLeft.X, coreLeft.Y, coreLeft.Z);
         ushort coreUpVertex = Builder.Vertex3f(coreUp.X, coreUp.Y, coreUp.Z);
         ushort coreDownVertex = Builder.Vertex3f(coreDown.X, coreDown.Y, coreDown.Z);
-        Builder.Color3f(trailBrightness * BeamLook.SecondaryCoreColor.X, trailBrightness * BeamLook.SecondaryCoreColor.Y,
-            trailBrightness * BeamLook.SecondaryCoreColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.SecondaryCoreColor.X, trailBrightness * RequiredLook.SecondaryCoreColor.Y,
+            trailBrightness * RequiredLook.SecondaryCoreColor.Z);
         Builder.TexCoord2f(0.0f, trailStart);
         ushort coreEndVertex = Builder.Vertex3f(coreEnd.X, coreEnd.Y, coreEnd.Z);
-        Builder.Color3f(trailBrightness * BeamLook.TailColor.X, trailBrightness * BeamLook.TailColor.Y, trailBrightness * BeamLook.TailColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.TailColor.X, trailBrightness * RequiredLook.TailColor.Y, trailBrightness * RequiredLook.TailColor.Z);
         Builder.TexCoord2f(0.25f, trailEnd);
         ushort tailVertex = Builder.Vertex3f(tailPoint.X, tailPoint.Y, tailPoint.Z);
-        Builder.Color3f(trailBrightness * BeamLook.SecondaryOuterColor.X, trailBrightness * BeamLook.SecondaryOuterColor.Y,
-            trailBrightness * BeamLook.SecondaryOuterColor.Z);
+        Builder.Color3f(trailBrightness * RequiredLook.SecondaryOuterColor.X, trailBrightness * RequiredLook.SecondaryOuterColor.Y,
+            trailBrightness * RequiredLook.SecondaryOuterColor.Z);
         Builder.TexCoord2f(0.25f, trailStart);
         ushort coreEndRightVertex = Builder.Vertex3f(coreEndRight.X, coreEndRight.Y, coreEndRight.Z);
         ushort coreEndLeftVertex = Builder.Vertex3f(coreEndLeft.X, coreEndLeft.Y, coreEndLeft.Z);
@@ -441,11 +443,12 @@ public class BeamEffect : Effect
 
     internal const float FadeTime = 0.3f;
     internal static Shape? s_texture;
+    private BeamArchetype RequiredLook => BeamLook ?? throw new InvalidOperationException("The beam effect has no look.");
     internal static int s_aliveCount = 0;
 
-    internal static void TextureRange(int type, float firstStart, float firstEnd, float secondStart, float secondEnd, ref float start, ref float end)
+    internal static void TextureRange(bool first, float firstStart, float firstEnd, float secondStart, float secondEnd, ref float start, ref float end)
     {
-        if (type == 1)
+        if (first)
         {
             start = firstStart;
             end = firstEnd;

@@ -2,29 +2,29 @@ namespace Liberty.Game.Network;
 
 public class ServerPlayerListPacket : Packet
 {
-    public uint Action = 3;
+    public PlayerListAction Action = PlayerListAction.None;
     public string? Name;
-    public uint Player = 0;
+    public ClientId Player;
     public bool Quiet = false;
 
     public ServerPlayerListPacket()
     {
-        SetType(ServerPacketType.PlayerList);
+        SetType(PacketType.PlayerList);
     }
 
-    public void SetName(string? name, uint player)
+    public void SetName(string? name, ClientId player)
     {
         this.Player = player;
         Name = name != null ? Text.BeforeNul(name) : null;
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         string terminated = Name != null ? Name + '\0' : "";
         byte length = (byte)terminated.Length;
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Action) ||
-            !WriteUInt32(Player) ||
+            !WriteUInt32((uint)Action) ||
+            !WriteId(Player) ||
             !WriteBool(Quiet) ||
             !WriteByte(length) ||
             !WriteChars(terminated, length))
@@ -34,17 +34,19 @@ public class ServerPlayerListPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte length = 0;
-        if (!ReadUInt32(ref Action) ||
-            !ReadUInt32(ref Player) ||
+        uint action = 0;
+        if (!ReadUInt32(ref action) ||
+            !ReadId(ref Player) ||
             !ReadBool(ref Quiet) ||
             !ReadByte(ref length))
         {
             return Cursor.Error;
         }
+        Action = (PlayerListAction)action;
         if (length > 0)
         {
             string text = "";

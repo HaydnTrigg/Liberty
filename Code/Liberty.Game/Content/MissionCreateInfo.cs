@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Game.Content;
 
 public class MissionCreateInfo
@@ -19,6 +20,9 @@ public class MissionCreateInfo
     }
 
     public MissionCreator? Creator;
+
+    public MissionCreator RequiredCreator =>
+        Creator ?? throw new InvalidOperationException("The mission has no creator.");
 
     public Controllers.CreateParameters? Parameters;
 

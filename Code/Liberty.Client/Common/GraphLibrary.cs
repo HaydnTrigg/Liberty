@@ -20,7 +20,7 @@ public static class GraphLibrary
         return graph;
     }
 
-    public static void Load(string? file)
+    public static void Load(string file)
     {
         Graph.Point[] points = new Graph.Point[MaxPoints];
 
@@ -53,7 +53,7 @@ public static class GraphLibrary
                 }
 
                 Graph.ElementType type = ParseElementType(ini.GetValueText());
-                if (type == 0)
+                if (type == Graph.ElementType.None)
                 {
                     ReportError(ini.GetValueText(), "Error: invalid IGraph type");
                     continue;
@@ -134,7 +134,7 @@ public static class GraphLibrary
             census.Integer("point.count", graph.Curve.Count);
             for (uint pointIndex = 0; pointIndex < graph.Curve.Count; pointIndex++)
             {
-                ref readonly Graph.Point point = ref graph.Curve.Points![pointIndex];
+                ref readonly Graph.Point point = ref graph.Curve.RequiredPoints[pointIndex];
                 using CensusScope element = new(census, $"point[{pointIndex}]");
                 census.Real("t", point.Input);
                 if (graph.Curve.Type == Graph.ElementType.Float)
@@ -158,7 +158,7 @@ public static class GraphLibrary
         public LibraryGraph()
         {
             InputRange = new Graph.Range(false, 0.0f, 0.0f);
-            Curve.Type = (Graph.ElementType)0;
+            Curve.Type = Graph.ElementType.None;
             Curve.Count = 0;
             Curve.Points = null;
         }
@@ -170,7 +170,7 @@ public static class GraphLibrary
 
         public void Delete() => Destruct();
 
-        public override string? GetName()
+        public override string GetName()
         {
             return Nickname;
         }
@@ -180,7 +180,7 @@ public static class GraphLibrary
             ++ReferenceCount;
         }
 
-        public bool Init(string? nickname)
+        public bool Init(string nickname)
         {
             if (ReferenceCount == 0 && Curve.Points == null)
             {
@@ -253,10 +253,10 @@ public static class GraphLibrary
                 global::System.MemoryExtensions.AsSpan(curve.Points, 0, (int)curve.Count).CopyTo(Curve.Points);
             }
 
-            InputRange.Low = InputRange.High = Curve.Points![0].Input;
+            InputRange.Low = InputRange.High = Curve.RequiredPoints[0].Input;
             for (uint pointIndex = 1; pointIndex < Curve.Count; pointIndex++)
             {
-                float input = Curve.Points[pointIndex].Input;
+                float input = Curve.RequiredPoints[pointIndex].Input;
                 InputRange.Low = input < InputRange.Low ? input : InputRange.Low;
                 InputRange.High = InputRange.High < input ? input : InputRange.High;
             }
@@ -276,11 +276,11 @@ public static class GraphLibrary
 
             int lower = 0;
             int upper = (int)Curve.Count - 1;
-            if (position <= Curve.Points![0].Input)
+            if (position <= Curve.RequiredPoints[0].Input)
             {
                 upper = 0;
             }
-            else if (position >= Curve.Points[upper].Input)
+            else if (position >= Curve.RequiredPoints[upper].Input)
             {
                 lower = upper;
             }
@@ -289,7 +289,7 @@ public static class GraphLibrary
                 while (upper - lower > 1)
                 {
                     int middle = (lower + upper) / 2;
-                    if (position < Curve.Points[middle].Input)
+                    if (position < Curve.RequiredPoints[middle].Input)
                     {
                         upper = middle;
                     }
@@ -310,8 +310,8 @@ public static class GraphLibrary
             int lowerIndex = 0;
             int upperIndex = 0;
             float position = Locate(input, sourceRange, ref lowerIndex, ref upperIndex);
-            ref readonly Graph.Point lower = ref Curve.Points![lowerIndex];
-            ref readonly Graph.Point upper = ref Curve.Points[upperIndex];
+            ref readonly Graph.Point lower = ref Curve.RequiredPoints[lowerIndex];
+            ref readonly Graph.Point upper = ref Curve.RequiredPoints[upperIndex];
 
             float span = upper.Input - lower.Input;
             float lowerShare = span > 0.0f ? (upper.Input - position) / span : 1.0f;
@@ -323,8 +323,8 @@ public static class GraphLibrary
             int lowerIndex = 0;
             int upperIndex = 0;
             float position = Locate(input, sourceRange, ref lowerIndex, ref upperIndex);
-            ref readonly Graph.Point lower = ref Curve.Points![lowerIndex];
-            ref readonly Graph.Point upper = ref Curve.Points[upperIndex];
+            ref readonly Graph.Point lower = ref Curve.RequiredPoints[lowerIndex];
+            ref readonly Graph.Point upper = ref Curve.RequiredPoints[upperIndex];
 
             float span = upper.Input - lower.Input;
             float upperShare = span > 0.0f ? (position - lower.Input) / span : 1.0f;
@@ -344,7 +344,7 @@ public static class GraphLibrary
 
     internal static void ReportError(string? text, string? caption)
     {
-        global::Liberty.Platform.Interop.User32.MessageBoxW(0, text!, caption!, 0);
+        global::Liberty.Platform.Interop.User32.MessageBoxW(0, text, caption, 0);
     }
 
     internal static Graph.ElementType ParseElementType(string? value)
@@ -364,7 +364,7 @@ public static class GraphLibrary
             return Graph.ElementType.Integer;
         }
 
-        return (Graph.ElementType)0;
+        return Graph.ElementType.None;
     }
 
     internal static LibraryGraph? FindGraph(string? nickname)
@@ -380,7 +380,7 @@ public static class GraphLibrary
         return null;
     }
 
-    internal static LibraryGraph? CreateGraph(string? nickname)
+    internal static LibraryGraph? CreateGraph(string nickname)
     {
         if (FindGraph(nickname) != null)
         {

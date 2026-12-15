@@ -4,7 +4,7 @@ namespace Liberty.Game.Common;
 
 public class Bodypart
 {
-    public int GetGender()
+    public Gender GetGender()
     {
         return Gender;
     }
@@ -24,19 +24,21 @@ public class Bodypart
         return SwitchTable;
     }
 
+    public DetailSwitchTable RequiredSwitchTable => SwitchTable ?? throw new global::System.InvalidOperationException("The body part has no level of detail table.");
+
     public uint Id;
     public string Mesh = "";
-    public int Gender;
+    public Gender Gender;
     public DetailSwitchTable? SwitchTable;
 
     public Bodypart()
     {
         Id = 0;
-        Gender = 0;
+        Gender = Gender.None;
         SwitchTable = null;
     }
 
-    public void Initialize(string? name, string? meshName, int partGender, DetailSwitchTable? table)
+    public void Initialize(string? name, string meshName, Gender partGender, DetailSwitchTable? table)
     {
         Id = CostumeDescriptions.NameToId(name);
         Mesh = meshName;

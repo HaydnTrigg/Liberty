@@ -4,29 +4,29 @@ public class GuideWaypoint
 {
     public GuideWaypoint()
     {
-        Kind = 1;
-        StartRing = 0;
-        EndRing = 0;
+        Kind = GuideWaypointKind.StraightFlight;
+        StartRing = ObjectId.None;
+        EndRing = ObjectId.None;
     }
 
     public GuideWaypoint(in Vector start, in Vector end)
     {
-        Kind = 1;
+        Kind = GuideWaypointKind.StraightFlight;
         Start = start;
         End = end;
-        StartRing = 0;
-        EndRing = 0;
+        StartRing = ObjectId.None;
+        EndRing = ObjectId.None;
     }
 
-    public int Kind;
+    public GuideWaypointKind Kind;
 
     public Vector Start;
 
     public Vector End;
 
-    public uint StartRing;
+    public ObjectId StartRing;
 
-    public uint EndRing;
+    public ObjectId EndRing;
 
     public GuideWaypoint Clone()
     {

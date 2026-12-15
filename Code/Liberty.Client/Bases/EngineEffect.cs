@@ -23,7 +23,7 @@ public class EngineEffect
     {
         if (Effect.Effect != null)
         {
-            Effect.Effect.RemoveNodes(global::Liberty.Rendering.Alchemy.FxNodeKinds.Emitter);
+            Effect.Effect.RemoveEmitters();
         }
         Finishing = true;
         Lifetime = 0.0f;
@@ -39,7 +39,7 @@ public class EngineEffect
 
     public float Lifetime = 0.0f;
 
-    public void Start(uint engine, float time, int part, in Vector position, in Matrix3 orientation)
+    public void Start(ArchetypeId engine, float time, int part, in Vector position, in Matrix3 orientation)
     {
         Effect.Stop();
         Instance = part;
@@ -48,10 +48,10 @@ public class EngineEffect
         Frame.Orientation = orientation;
         Frame.Position = position;
 
-        Archetype.Equipment? equipment = Archetype.GetEquipment(engine);
+        Archetype.Equipment equipment = Archetype.RequireEquipment(engine);
         if (equipment.GetClassType() == Archetype.ClassType.Engine)
         {
-            IdString flame = ((ArchetypeClient.Engine)equipment.ClientObject).FlameEffect;
+            IdString flame = equipment.RequireClientObject<ArchetypeClient.Engine>().FlameEffect;
             if (!flame.IsEmpty())
             {
                 EffectArchetype? effectArchetype = EffectArchetype.Find(flame.Id);
@@ -95,7 +95,7 @@ public class EngineEffect
                 }
             }
         }
-        else if (effect.LacksNodes(global::Liberty.Rendering.Alchemy.FxNodeKinds.Appearance))
+        else if (!effect.HasAppearances())
         {
             Effect.Stop();
         }

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -22,7 +23,7 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public RoomInfo RoomAt(uint location)
+    public RoomInfo RoomAt(RoomId location)
     {
         if (!Rooms.TryGetValue(location, out RoomInfo? room))
         {
@@ -32,19 +33,19 @@ public class BaseInfo : ICommReferrable
         return room;
     }
 
-    public Character? PlaceCharacter(Character character, uint location)
+    public Character PlaceCharacter(Character character, RoomId location)
     {
         Character placed = character.Clone();
         RoomAt(location).Characters.Insert(0, placed);
         return placed;
     }
 
-    public uint Base;
+    public BaseId Base;
     public int LoadCount;
-    public uint LocalFaction;
+    public ReputationGroupId LocalFaction;
     public WeightedVector<BaseFaction> Factions = new();
     public OfferCount Offers = new();
-    public SortedDictionary<uint, RoomInfo> Rooms = new();
+    public SortedDictionary<RoomId, RoomInfo> Rooms = new();
     public Dictionary<uint, NpcRecord> Npcs = new();
     public List<Scene> RunningScenes = new();
     public List<MissionBaseRoom> MissionRooms = new();
@@ -68,21 +69,21 @@ public class BaseInfo : ICommReferrable
 
     public void Delete() => Destruct();
 
-    public BaseInfo(uint @base)
+    public BaseInfo(BaseId @base)
     {
         this.Base = @base;
         LoadCount = 0;
-        LocalFaction = unchecked((uint)-1);
+        LocalFaction = ReputationGroupId.None;
     }
 
-    public SystemInfo? GetSystem()
+    public SystemInfo GetSystem()
     {
-        uint system = 0;
+        SystemId system = SystemId.None;
         if (GameApi.GetSystem(ref system, Base))
         {
-            return SystemInfo.Get(system);
+            return SystemInfo.Require(system);
         }
-        return null;
+        throw new InvalidOperationException($"The base {Base.Value} is in no system.");
     }
 
     public void ReadMissionBase(IniFileReader ini)
@@ -200,7 +201,7 @@ public class BaseInfo : ICommReferrable
                     }
                 }
 
-                if ((missionRoom.Room & 0x3FFFFFFF) != 0)
+                if (missionRoom.Room.IsValid)
                 {
                     MissionRooms.Add(missionRoom);
                 }
@@ -258,7 +259,7 @@ public class BaseInfo : ICommReferrable
             return;
         }
 
-        uint[] ids = new uint[count];
+        GoodId[] ids = new GoodId[count];
         Markets.GetCommoditiesForSale(Base, ids, ref count);
         for (int commodityIndex = 0; commodityIndex < count; commodityIndex++)
         {
@@ -276,7 +277,7 @@ public class BaseInfo : ICommReferrable
             return;
         }
 
-        uint[] ids = new uint[count];
+        GoodId[] ids = new GoodId[count];
         Markets.GetCommoditiesInDemand(Base, ids, ref count);
         for (int commodityIndex = 0; commodityIndex < count; commodityIndex++)
         {
@@ -286,7 +287,7 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public BaseFaction? FindFaction(uint faction)
+    public BaseFaction? FindFaction(ReputationGroupId faction)
     {
         foreach ((BaseFaction entry, float _) in Factions)
         {
@@ -298,12 +299,15 @@ public class BaseInfo : ICommReferrable
         return null;
     }
 
-    public RoomInfo? FindRoom(uint location)
+    public RoomInfo? FindRoom(RoomId location)
     {
         return Rooms.GetValueOrDefault(location);
     }
 
-    public int GetRoomDensity(uint room)
+    public RoomInfo RequireRoom(RoomId location) =>
+        FindRoom(location) ?? throw new InvalidOperationException($"No character stands in the room {location}.");
+
+    public int GetRoomDensity(RoomId room)
     {
         foreach (MissionBaseRoom missionRoom in MissionRooms)
         {
@@ -315,17 +319,17 @@ public class BaseInfo : ICommReferrable
         return 0;
     }
 
-    public uint FindDockObject(ref Vector position)
+    public ObjectId FindDockObject(ref Vector position)
     {
         DockObjectFinder finder = new(Base, ref position);
-        StarSystems.EnumerateObjects(GetSystem()!.GetId(), finder);
+        StarSystems.EnumerateObjects(GetSystem().GetId(), finder);
         position = finder.Position;
         return finder.DockObject;
     }
 
     public static void ClearAll()
     {
-        SortedDictionary<uint, BaseInfo> baseInfos = ContentModule.Current._baseInfos;
+        SortedDictionary<BaseId, BaseInfo> baseInfos = ContentModule.Current._baseInfos;
         foreach (BaseInfo info in baseInfos.Values)
         {
             info.Delete();
@@ -339,14 +343,17 @@ public class BaseInfo : ICommReferrable
         CreateAll();
     }
 
-    public static BaseInfo? Find(uint @base)
+    public static BaseInfo? Find(BaseId @base)
     {
         return ContentModule.Current._baseInfos.GetValueOrDefault(@base);
     }
+
+    public static BaseInfo Require(BaseId @base) =>
+        Find(@base) ?? throw new InvalidOperationException($"The base {@base.Value} is not known.");
     internal const float DefaultFactionWeight = -1.0f;
     internal const float DefaultMissionWeight = 1.0f;
 
-    internal static void FindBaseSection(IniFileReader ini, uint @base)
+    internal static void FindBaseSection(IniFileReader ini, BaseId @base)
     {
         if (!ContentData.OpenIni("missions\\mBases.ini", ini))
         {
@@ -374,7 +381,7 @@ public class BaseInfo : ICommReferrable
 
     internal static void CreateAll()
     {
-        uint @base = 0;
+        BaseId @base = BaseId.None;
         while (GameApi.NextBaseId(ref @base))
         {
             ContentModule.Current._baseInfos.TryAdd(@base, new BaseInfo(@base));
@@ -403,16 +410,16 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public Character? AddCharacter(CharacterInfo info)
+    public Character AddCharacter(CharacterInfo info)
     {
         Character character = new();
         character.Create(info);
-        Character? result = PlaceCharacter(character, info.Location);
+        Character result = PlaceCharacter(character, info.Location);
         character.Delete();
         return result;
     }
 
-    public void ReleaseCharacter(Character? character, List<SceneActor>? keptActors)
+    public void ReleaseCharacter(Character character, List<SceneActor>? keptActors)
     {
         if (--character.References != 0)
         {
@@ -431,7 +438,7 @@ public class BaseInfo : ICommReferrable
         }
 
         RoomInfo room = Rooms[character.Location];
-        if (character.Offer.Type != Offer.None)
+        if (character.Offer.Content != null)
         {
             character.SetBehavior(Character.NoBehavior);
         }
@@ -442,7 +449,7 @@ public class BaseInfo : ICommReferrable
         room.Characters.Remove(character);
     }
 
-    public bool FindCharacter(ref Character? character, uint handle)
+    public bool FindCharacter([NotNullWhen(true)] ref Character? character, uint handle)
     {
         foreach (RoomInfo room in Rooms.Values)
         {
@@ -459,7 +466,7 @@ public class BaseInfo : ICommReferrable
         return false;
     }
 
-    public void AddClient(uint client)
+    public void AddClient(ClientId client)
     {
         foreach (MissionBaseRoom missionRoom in MissionRooms)
         {
@@ -483,22 +490,23 @@ public class BaseInfo : ICommReferrable
                 }
 
                 CharacterInfo info = new();
-                info.IndividualName = fixture.Npc!.IndividualName;
-                info.Affiliation = fixture.Npc.Affiliation;
+                NpcRecord npc = fixture.Npc ?? throw new InvalidOperationException("No NPC stands at the fixture.");
+                info.IndividualName = npc.IndividualName;
+                info.Affiliation = npc.Affiliation;
                 info.Client = client;
                 info.Location = missionRoom.Room;
                 info.Placement = fixture.Placement;
                 info.Fixture = fixture.Type;
                 info.Posture = fixture.Name;
-                info.Costume = fixture.Npc.Costume;
-                info.Nickname = fixture.Npc.Nickname;
-                info.Voice = fixture.Npc.Voice;
+                info.Costume = npc.Costume;
+                info.Nickname = npc.Nickname;
+                info.Voice = npc.Voice;
 
-                Character? clientCharacter = AddCharacter(info);
-                FindRoom(missionRoom.Room)!.ClientCharacters.Add(clientCharacter);
+                Character clientCharacter = AddCharacter(info);
+                RequireRoom(missionRoom.Room).ClientCharacters.Add(clientCharacter);
 
                 Offer offer = new();
-                fixture.Npc.MakeOffer(offer, ContentPlayer.Find(client));
+                npc.MakeOffer(offer, ContentPlayer.Require(client));
                 clientCharacter.SetOffer(offer);
                 CharacterScripts.StartCharacterScript(clientCharacter);
                 offer.Delete();
@@ -506,7 +514,7 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public void RemoveClient(uint client)
+    public void RemoveClient(ClientId client)
     {
         foreach (RoomInfo room in Rooms.Values)
         {
@@ -527,12 +535,11 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public int StartScene(SceneInfo info, uint client, uint user)
+    public int StartScene(SceneInfo info, ClientId client, uint user)
     {
         int id = ContentModule.Current._nextSceneId++;
 
-        Scene scene = new();
-        scene.Base = this;
+        Scene scene = new() { Base = this };
         scene.Id = id;
         scene.Client = client;
         scene.Location = info.Location;
@@ -549,13 +556,13 @@ public class BaseInfo : ICommReferrable
             CharacterScripts.AddScriptString(behavior, info.GetString(line.Id), line.Type);
         }
         behavior.CharacterCount = 0;
-        behavior.RelocateLocation = (int)info.RelocateLocation;
+        behavior.RelocateLocation = info.RelocateLocation;
         behavior.StartRoom = info.StartRoom;
         behavior.OfferText.BeginMadLib(info.Text);
-        behavior.OfferType = info.GetString(3) != null ? 3 : 5;
+        behavior.OfferKind = info.GetString(SceneStringId.Offer) != null ? BehaviorOfferKind.Mission : BehaviorOfferKind.Story;
         behavior.User = user;
         behavior.Client = client;
-        behavior.ResponseType = 0;
+        behavior.ResponseType = OfferResponseType.None;
 
         RoomInfo room = RoomAt(info.Location);
         scene.Users.EnsureCapacity(info.ReservedPlacements.Count);
@@ -570,15 +577,15 @@ public class BaseInfo : ICommReferrable
             SceneActor actor = info.Actors[actorIndex];
             Character? character = default;
 
-            bool standingAtFixture = actor.Fixture.Length != 0 && room.FindCharacter(actor.Fixture, client, ref character);
-            if (!standingAtFixture)
+            if (actor.Fixture.Length == 0 || !room.FindCharacter(actor.Fixture, client, ref character))
             {
                 CharacterInfo characterInfo = new();
                 characterInfo.Client = client;
-                characterInfo.IndividualName = actor.Npc!.IndividualName;
-                characterInfo.Affiliation = actor.Npc.Affiliation;
-                characterInfo.Costume = actor.Npc.Costume;
-                characterInfo.Voice = actor.Npc.Voice;
+                NpcCharacter npc = actor.Npc ?? throw new InvalidOperationException("The actor is no known NPC.");
+                characterInfo.IndividualName = npc.IndividualName;
+                characterInfo.Affiliation = npc.Affiliation;
+                characterInfo.Costume = npc.Costume;
+                characterInfo.Voice = npc.Voice;
                 characterInfo.Location = info.Location;
                 characterInfo.Placement = actor.Placement;
                 characterInfo.Fixture = actor.Fixture;
@@ -605,7 +612,7 @@ public class BaseInfo : ICommReferrable
                 character.SetOffer(new Offer());
                 character.SetBehavior(behaviorId);
             }
-            else if (character.Offer.Type == Offer.None)
+            else if (character.Offer.Content == null)
             {
                 character.SetBehavior(Character.NoBehavior);
             }

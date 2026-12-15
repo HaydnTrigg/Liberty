@@ -38,7 +38,7 @@ public static class TraderCargo
         return result;
     }
 
-    public static void FitCargo(uint shipArchetype, WeightedVector<GoodCount> cargo)
+    public static void FitCargo(ArchetypeId shipArchetype, WeightedVector<GoodCount> cargo)
     {
         uint space = 0;
         GameApi.GetCargoHoldSize(shipArchetype, ref space);
@@ -81,9 +81,9 @@ public static class TraderCargo
         }
     }
 
-    public static void AddMarketGoods(List<uint> goods, List<GoodCount> market, WeightedVector<GoodCount> weighted)
+    public static void AddMarketGoods(List<GoodId> goods, List<GoodCount> market, WeightedVector<GoodCount> weighted)
     {
-        foreach (uint good in goods)
+        foreach (GoodId good in goods)
         {
             foreach (GoodCount entry in market)
             {
@@ -101,19 +101,19 @@ public static class TraderCargo
 
         BaseInfo? homeBase = null;
         BaseInfo? destinationBase = null;
-        MetaBehaviorParameters parameters = (MetaBehaviorParameters)info.Behavior;
-        uint home = 0;
-        uint destination = 0;
+        MetaBehaviorParameters parameters = (MetaBehaviorParameters)info.RequiredBehavior;
+        ObjectId home = ObjectId.None;
+        ObjectId destination = ObjectId.None;
         parameters.GetRoute(ref home, ref destination, ref homeBase, ref destinationBase);
 
-        FactionProperties? properties = FactionProperties.Find(info.Reputation.Object!.GetAffiliation());
+        FactionProperties? properties = FactionProperties.Find(info.Reputation.Required.GetAffiliation());
         if (properties == null)
         {
             return;
         }
         bool goodFound = false;
-        uint good = 0;
-        uint wantedGood = 0;
+        GoodId good = GoodId.None;
+        GoodId wantedGood = GoodId.None;
 
         if (homeBase != null)
         {
@@ -216,7 +216,7 @@ public static class TraderCargo
 
         parameters.Good = good;
         parameters.WantedGood = wantedGood;
-        if (good != 0)
+        if (good != GoodId.None)
         {
             cargo.Add((new GoodCount(good, 1), 1.0f));
             FitCargo(info.ShipArchetype, cargo);
@@ -241,7 +241,7 @@ public static class TraderCargo
         }
     }
 
-    private static uint PickGood(WeightedVector<GoodCount> goods)
+    private static GoodId PickGood(WeightedVector<GoodCount> goods)
     {
         return goods[goods.Pick()].value.Id;
     }

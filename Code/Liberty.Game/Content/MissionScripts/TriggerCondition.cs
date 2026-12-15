@@ -8,7 +8,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public abstract class TriggerCondition
 {
-    public TriggerCondition(MissionBase? mission)
+    public TriggerCondition(MissionBase mission)
     {
         this.Mission = mission;
     }
@@ -21,7 +21,7 @@ public abstract class TriggerCondition
 
     public abstract void Read(IniFileReader ini);
 
-    public abstract bool Test(int @event, object? data);
+    public abstract bool Test(ControllerMessage? message);
 
     public virtual void Activate()
     {
@@ -31,7 +31,7 @@ public abstract class TriggerCondition
     {
     }
 
-    public virtual void Save(TextWriter? file)
+    public virtual void Save(TextWriter file)
     {
     }
 
@@ -39,30 +39,30 @@ public abstract class TriggerCondition
     {
     }
 
-    public MissionBase? Mission;
+    public readonly MissionBase Mission;
 
-    internal static void ReadTick(IniFileReader ini, uint index, ref int tick)
+    internal static void ReadTick(IniFileReader ini, uint index, ref DistanceTick tick)
     {
         if (!ini.IsValueEmpty(index))
         {
             if (string.Equals(ini.GetValueString(index), "TICK_AWAY", StringComparison.OrdinalIgnoreCase))
             {
-                tick = (int)DistanceTick.TickAway;
+                tick = DistanceTick.TickAway;
             }
             else if (string.Equals(ini.GetValueString(index), "TICK_TOWARDS", StringComparison.OrdinalIgnoreCase))
             {
-                tick = (int)DistanceTick.TickTowards;
+                tick = DistanceTick.TickTowards;
             }
             else if (string.Equals(ini.GetValueString(index), "TICK_ALWAYS", StringComparison.OrdinalIgnoreCase))
             {
-                tick = (int)DistanceTick.TickAlways;
+                tick = DistanceTick.TickAlways;
             }
         }
     }
 
     internal static void ReadSide(IniFileReader ini, ref bool inside)
     {
-        string? side = ini.GetValueString(0);
+        string side = ini.GetValueString(0);
 
         if (string.Equals(side, "inside", StringComparison.OrdinalIgnoreCase))
         {
@@ -74,14 +74,14 @@ public abstract class TriggerCondition
         }
     }
 
-    internal static bool CountDistance(float currentDistance, bool inside, float distance, int tick, float time, ref float last, ref float timeLeft, float duration)
+    internal static bool CountDistance(float currentDistance, bool inside, float distance, DistanceTick tick, float time, ref float last, ref float timeLeft, float duration)
     {
         if (inside ? currentDistance < distance : currentDistance > distance)
         {
             float change = currentDistance - last;
 
             last = currentDistance;
-            if (tick == (int)DistanceTick.TickAlways || (change <= 0.0f && tick == (int)DistanceTick.TickTowards) || (change >= 0.0f && tick == (int)DistanceTick.TickAway))
+            if (tick == DistanceTick.TickAlways || (change <= 0.0f && tick == DistanceTick.TickTowards) || (change >= 0.0f && tick == DistanceTick.TickAway))
             {
                 timeLeft -= time;
             }
@@ -92,10 +92,10 @@ public abstract class TriggerCondition
         return false;
     }
 
-    internal static bool IsInSpace(MissionBase? mission)
+    internal static bool IsInSpace(MissionBase mission)
     {
-        return ContentPlayer.Find(mission.OwnerClient) != null && mission.OwnerPlayer.Ship != null &&
-            mission.OwnerPlayer.GetSystem() != null;
+        return ContentPlayer.Find(mission.OwnerClient) != null && mission.RequiredOwnerPlayer.Ship != null &&
+            mission.RequiredOwnerPlayer.GetSystem() != null;
     }
 
     internal static float SquaredDistance(in Vector first, in Vector second)
@@ -107,7 +107,7 @@ public abstract class TriggerCondition
         return deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
     }
 
-    internal static void ReadBase(IniFileReader ini, ref uint @base)
+    internal static void ReadBase(IniFileReader ini, ref BaseId @base)
     {
         string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.ShortName);
 
@@ -117,31 +117,26 @@ public abstract class TriggerCondition
         }
     }
 
-    internal static bool MatchesData(object? data, uint id)
-    {
-        return data != null && (NicknameId.IsNull(id) || ((ControllerArguments)data).Id == id);
-    }
-
-    internal static void ReadCharacterPlace(IniFileReader ini, ref string fixture, ref uint @base, ref uint location)
+    internal static void ReadCharacterPlace(IniFileReader ini, ref string fixture, ref BaseId @base, ref RoomId location)
     {
         fixture = NameLimits.Cut(ini.GetValueString(0), NameLimits.ShortName);
         GameApi.GetBaseId(ref @base, ini.GetValueString(2));
         location = Gameflow.FindLocation(@base, ini.GetValueString(1));
     }
 
-    internal static void ReadRoom(IniFileReader ini, ref uint @base, ref uint location)
+    internal static void ReadRoom(IniFileReader ini, ref BaseId @base, ref RoomId location)
     {
         GameApi.GetBaseId(ref @base, ini.GetValueString(1));
         location = Gameflow.FindLocation(@base, ini.GetValueString(0));
     }
 
-    internal static bool IsInRoom(MissionBase? mission, object? data, uint @base, uint location)
+    internal static bool IsInRoom(MissionBase mission, ControllerMessage? message, BaseId @base, RoomId location)
     {
-        if (data != null && ContentPlayer.Find(mission.OwnerClient) != null)
+        if (message is LocationMessage room && ContentPlayer.Find(mission.OwnerClient) != null)
         {
-            BaseInfo? info = mission.OwnerPlayer.GetBase();
+            BaseInfo? info = mission.RequiredOwnerPlayer.GetBase();
 
-            return info != null && info.Base == @base && location == ((ControllerArguments)data).Id;
+            return info != null && info.Base == @base && location == room.Location;
         }
         return false;
     }
@@ -156,7 +151,7 @@ public abstract class TriggerCondition
 
     internal static readonly uint s_offStateId = NicknameId.Create("OFF");
 
-    internal static void ReadSystem(string? name, ref uint system)
+    internal static void ReadSystem(string name, ref SystemId system)
     {
         if (!string.Equals(name, "ANY", StringComparison.OrdinalIgnoreCase))
         {
@@ -164,8 +159,8 @@ public abstract class TriggerCondition
         }
     }
 
-    internal static bool Matches(uint id, uint expected)
+    internal static bool Matches<T>(T id, T expected) where T : struct, IGameId<T>
     {
-        return NicknameId.IsNull(expected) || id == expected;
+        return NicknameId.IsNull(expected.Value) || id.Value == expected.Value;
     }
 }

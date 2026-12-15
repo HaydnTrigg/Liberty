@@ -4,6 +4,6 @@ public class ServerGameflowDestroyAmbientScriptPacket : ValuePairPacket
 {
     public ServerGameflowDestroyAmbientScriptPacket()
     {
-        SetType(ServerPacketType.GameflowDestroyAmbientScript);
+        SetType(PacketType.GameflowDestroyAmbientScript);
     }
 }

@@ -18,7 +18,15 @@ internal sealed class SoundEvent() : TypedEvent<ThornSoundEvent>(ThornEventType.
         Find<SoundEntity>(entities, EntityIndex)?.SoundControl?.StopSound();
     }
 
-    protected override void SetProperties(ThornSoundEvent sound) => EventData.StartTime = sound.StartTime;
+    protected override void SetProperties(ThornSoundEvent sound)
+    {
+        EventData.StartTime = sound.StartTime;
+        EventData.Loop = sound.Loop;
+    }
 
-    protected override void ClearProperties() => EventData.StartTime = 0;
+    protected override void ClearProperties()
+    {
+        EventData.StartTime = 0;
+        EventData.Loop = false;
+    }
 }

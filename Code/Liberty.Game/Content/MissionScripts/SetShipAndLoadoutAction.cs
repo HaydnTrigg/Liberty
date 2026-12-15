@@ -7,7 +7,7 @@ public class SetShipAndLoadoutAction : TriggerAction
 {
     public EquipmentItemVector Loadout = new();
 
-    public uint Ship;
+    public ArchetypeId Ship;
 
     protected override void Destruct()
     {
@@ -15,9 +15,9 @@ public class SetShipAndLoadoutAction : TriggerAction
         base.Destruct();
     }
 
-    public SetShipAndLoadoutAction(MissionBase? mission) : base(mission)
+    public SetShipAndLoadoutAction(MissionBase mission) : base(mission)
     {
-        Ship = 0;
+        Ship = ArchetypeId.None;
     }
 
     public override void Read(IniFileReader ini)

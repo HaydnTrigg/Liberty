@@ -8,12 +8,15 @@ namespace Liberty.Audio;
 
 public sealed class SoundManager
 {
+    public static bool Muted { get; set; }
+
     public const int InvalidArchetype = -1;
 
-    private const int MinVolume = -10000;
-    private const int MaxVolume = 0;
-    private const int MinPan = -10000;
-    private const int MaxPan = 10000;
+    private const float DefaultMaxDistance = 500.0f;
+    private const float MinDistanceLimit = 1.0f;
+    private const float MaxDistanceLimit = 1000000000.0f;
+    private const float MaxPitchShift = 100.0f;
+    private const float MaxListenerDecayTime = 100.0f;
     private const uint MinFrequency = 100;
     private const uint MaxFrequency = 200000;
 
@@ -28,18 +31,18 @@ public sealed class SoundManager
     private AudioEngine? _engine;
     private uint _currentTime;
 
-    private DeviceOptions _requestedOptions;
-    private DeviceOptions _deviceOptions;
+    private bool _eaxRequested;
+    private bool _eaxEnabled;
     private uint _maxChannels;
     private bool _threeDByDefault = true;
     private bool _neverSetStartPosition;
     private bool _extraDebugInfo;
-    private float _maxPan = 10000;
+    private float _maxPan = Positional.MaxPanCentibels;
     private int _handedness = 1;
 
-    private (uint Environment, float Volume, float Decay, float Damping) _reverb;
+    private (EaxEnvironment Environment, float Volume, float Decay, float Damping) _reverb;
 
-    private static readonly (uint Environment, float Volume, float Decay, float Damping) s_engineDefaultReverb = (Reverb.GenericEnvironment, 0.0f, 1.0f, 1.0f);
+    private static readonly (EaxEnvironment Environment, float Volume, float Decay, float Damping) s_engineDefaultReverb = (EaxEnvironment.Generic, 0.0f, 1.0f, 1.0f);
 
     private Vector3 _earFront = Vector3.UnitZ;
     private Vector3 _earTop = Vector3.UnitY;
@@ -58,10 +61,8 @@ public sealed class SoundManager
         {
             return false;
         }
-        _requestedOptions = options.RequestedOptions;
-        const DeviceOptions Algorithms = DeviceOptions.Software3DFull | DeviceOptions.Software3DLight | DeviceOptions.Software3DBasic | DeviceOptions.Software3DUserDefined;
-        _deviceOptions |= _requestedOptions & (Algorithms | DeviceOptions.RightHanded | DeviceOptions.CreateAll2DInSoftware);
-        if ((_requestedOptions & DeviceOptions.RightHanded) != 0)
+        _eaxRequested = options.UseEax;
+        if (options.RightHanded)
         {
             _handedness = -1;
         }
@@ -80,13 +81,12 @@ public sealed class SoundManager
         }
         AudioStatistics.EngineStarted();
 
-        _deviceOptions &= ~(DeviceOptions.Use2DHardware | DeviceOptions.Use3DHardware);
         if (_maxChannels == 0)
         {
             _maxChannels = DefaultMaxChannels;
         }
         SetMasterReverb(_reverb.Environment, _reverb.Volume, _reverb.Decay, _reverb.Damping);
-        ReportOptions();
+        ReportOptions(options);
         return true;
     }
 
@@ -94,7 +94,7 @@ public sealed class SoundManager
     {
         StopAll();
         _archetypes.Clear();
-        if ((_deviceOptions & DeviceOptions.UseEax) != 0)
+        if (_eaxEnabled)
         {
             SetMasterReverb(s_engineDefaultReverb.Environment, s_engineDefaultReverb.Volume, s_engineDefaultReverb.Decay, s_engineDefaultReverb.Damping);
         }
@@ -119,8 +119,7 @@ public sealed class SoundManager
             }
             else
             {
-                archetype = SoundArchetype.Create(sound, 0, (uint)(sound.Samples.Length / Math.Max(sound.FrameBytes, 1)), options,
-                    _threeDByDefault);
+                archetype = SoundArchetype.Create(sound, options, _threeDByDefault);
                 if (archetype == null)
                 {
                     Log.Warning($"SoundMgr:Couldn't load wav file <{name}>.");
@@ -169,23 +168,23 @@ public sealed class SoundManager
     public (Vector3 Front, Vector3 Top, Vector3 Position, Vector3 Velocity) Ear =>
         (-Mirror(_earFront), Mirror(_earTop), Mirror(_earPosition), Mirror(_earVelocity));
 
-    public bool SetMasterReverb(uint environment, float volume, float decay, float damping)
+    public bool SetMasterReverb(EaxEnvironment environment, float volume, float decay, float damping)
     {
         if (_engine == null)
         {
             return false;
         }
-        _reverb = (environment < Reverb.EnvironmentCount ? environment : 0, Math.Clamp(volume, 0.0f, 1.0f),
-            Math.Clamp(decay, 0.1f, 100.0f), Math.Clamp(damping, 0.0f, 2.0f));
-        if ((_requestedOptions & DeviceOptions.UseEax) != 0 && _engine.SetReverb(_reverb.Environment, _reverb.Volume, _reverb.Decay, _reverb.Damping))
+        _reverb = (Enum.IsDefined(environment) ? environment : EaxEnvironment.Generic, Math.Clamp(volume, 0.0f, 1.0f),
+            Math.Clamp(decay, Reverb.MinDecayTime, MaxListenerDecayTime), Math.Clamp(damping, 0.0f, Reverb.MaxDamping));
+        if (_eaxRequested && _engine.SetReverb(_reverb.Environment, _reverb.Volume, _reverb.Decay, _reverb.Damping))
         {
-            _deviceOptions |= DeviceOptions.UseEax;
+            _eaxEnabled = true;
             return true;
         }
         return false;
     }
 
-    public (uint Environment, float Volume, float Decay, float Damping) MasterReverb => _reverb;
+    public (EaxEnvironment Environment, float Volume, float Decay, float Damping) MasterReverb => _reverb;
 
     public void RemoveSound(nuint id)
     {
@@ -242,7 +241,7 @@ public sealed class SoundManager
         {
             ref readonly SoundSourceState sound = ref sources[listIndex];
             int existing = Find(sound.Id);
-            if (playing < _maxChannels && sound.Has(SourceFlags.IsOn) && NeedToPlay(sound))
+            if (playing < _maxChannels && sound.IsOn && NeedToPlay(sound))
             {
                 if (existing >= 0)
                 {
@@ -305,7 +304,7 @@ public sealed class SoundManager
         foreach (SoundInstance instance in _playList)
         {
             ref readonly SoundSourceState sound = ref sources[IndexOf(sources, instance.Id)];
-            bool looping = sound.Has(SourceFlags.Looping);
+            bool looping = sound.IsLooping;
             if (!UpdatePosition(instance, sound, out uint beginSample))
             {
                 continue;
@@ -359,18 +358,18 @@ public sealed class SoundManager
     private static int InstanceDuration(SoundArchetype archetype, in SoundSourceState sound)
     {
         int duration = (int)archetype.DurationMilliseconds;
-        if (archetype.HasFrequencyControl && sound.Has(SourceFlags.HasFrequency) && sound.Frequency != 0)
+        if (archetype.HasFrequencyControl && sound.Frequency is float frequency && frequency != 0)
         {
-            duration = (int)(archetype.DurationMilliseconds / FrequencyFactor(sound.Frequency));
+            duration = (int)(archetype.DurationMilliseconds / FrequencyFactor(frequency));
         }
         return duration;
     }
 
-    private static float FrequencyFactor(float frequency) => (float)Math.Pow(2.0, Math.Clamp(frequency, -100.0f, 100.0f) * 0.01f);
+    private static float FrequencyFactor(float frequency) => (float)Math.Pow(2.0, Math.Clamp(frequency, -MaxPitchShift, MaxPitchShift) * 0.01f);
 
     private bool Finished(in SoundSourceState sound)
     {
-        if (sound.Has(SourceFlags.Looping))
+        if (sound.IsLooping)
         {
             return false;
         }
@@ -385,12 +384,12 @@ public sealed class SoundManager
 
     private void UpdateCachedValues(SoundInstance instance, in SoundSourceState sound)
     {
-        if (!sound.Has(SourceFlags.ThreeD))
+        if (!sound.Is3D)
         {
             return;
         }
-        instance.CachedPosition = sound.Has(SourceFlags.HasPosition) ? Mirror(sound.Position) : _earPosition;
-        instance.CachedMax = sound.MaxDistance;
+        instance.CachedPosition = sound.Position is Vector3 position ? Mirror(position) : _earPosition;
+        instance.CachedMax = sound.MaxDistance ?? DefaultMaxDistance;
         instance.CachedMin = sound.MinDistance;
         instance.CachedMaxSquared = instance.CachedMax * instance.CachedMax;
         instance.CachedMinSquared = instance.CachedMin * instance.CachedMin;
@@ -399,11 +398,11 @@ public sealed class SoundManager
     }
 
     private static bool InRange(SoundInstance instance, in SoundSourceState sound) =>
-        !sound.Has(SourceFlags.ThreeD) || !instance.Archetype.MutesAtMaxDistance || instance.CachedDistanceSquared < instance.CachedMaxSquared;
+        !sound.Is3D || !instance.Archetype.MutesAtMaxDistance || instance.CachedDistanceSquared < instance.CachedMaxSquared;
 
     private bool IsAudible(in SoundSourceState sound)
     {
-        if (!sound.Has(SourceFlags.ThreeD))
+        if (!sound.Is3D)
         {
             return true;
         }
@@ -411,12 +410,12 @@ public sealed class SoundManager
         {
             return false;
         }
-        if ((archetype.Options & ArchetypeOptions.MuteAtMaxDistance) == 0)
+        if (!archetype.Options.MutesAtMaxDistance)
         {
             return true;
         }
-        Vector3 position = sound.Has(SourceFlags.HasPosition) ? Mirror(sound.Position) : _earPosition;
-        float maxDistance = sound.Has(SourceFlags.HasMaxDistance) ? sound.MaxDistance : float.MaxValue;
+        Vector3 position = sound.Position is Vector3 reported ? Mirror(reported) : _earPosition;
+        float maxDistance = sound.MaxDistance ?? float.MaxValue;
         return (position - _earPosition).LengthSquared() < maxDistance * maxDistance;
     }
 
@@ -443,14 +442,9 @@ public sealed class SoundManager
 
     private void ApplyParameters(SoundInstance instance, in SoundSourceState sound, in SoundListener listener)
     {
-        if (sound.Has(SourceFlags.HasApplyMode) && sound.ApplyMode is not (0 or 1))
-        {
-            Log.Warning("Invalid apply mode specified");
-        }
-
         float attenuation = sound.Attenuation;
         bool was3D = instance.Is3D;
-        bool is3D = sound.Has(SourceFlags.ThreeD);
+        bool is3D = sound.Is3D;
         instance.Is3D = is3D;
         bool positioned = false;
 
@@ -463,27 +457,20 @@ public sealed class SoundManager
                 {
                     instance.HeadRelative = false;
                 }
-                if (sound.Has(SourceFlags.HasSoundMode))
+                instance.HeadRelative = sound.HeadRelative ?? instance.HeadRelative;
+                if (sound.Cone is SoundCone cone)
                 {
-                    if (sound.SoundMode is not (0 or 1))
-                    {
-                        Log.Warning("Invalid sound mode specified.");
-                    }
-                    instance.HeadRelative = sound.SoundMode == 1;
+                    instance.ConeInsideAngle = Math.Min(cone.Inside, Positional.FullConeAngle);
+                    instance.ConeOutsideAngle = Math.Min(cone.Outside, Positional.FullConeAngle);
+                    instance.ConeOrientation = Mirror(cone.Orientation);
+                    instance.ConeOutsideVolume = (int)Math.Clamp(cone.OutsideAttenuation * Positional.CentibelsPerDecibel, Positional.SilentCentibels, Positional.FullCentibels);
                 }
-                if (sound.Has(SourceFlags.HasCone))
+                if (sound.Velocity is Vector3 velocity)
                 {
-                    instance.ConeInsideAngle = Math.Min(sound.ConeInside, 360u);
-                    instance.ConeOutsideAngle = Math.Min(sound.ConeOutside, 360u);
-                    instance.ConeOrientation = Mirror(sound.ConeOrientation);
-                    instance.ConeOutsideVolume = (int)Math.Clamp(sound.ConeOutsideAttenuation * 100.0f, MinVolume, MaxVolume);
+                    instance.Velocity = Mirror(velocity);
                 }
-                if (sound.Has(SourceFlags.HasVelocity))
-                {
-                    instance.Velocity = Mirror(sound.Velocity);
-                }
-                instance.CachedMin = Math.Clamp(instance.CachedMin, 1.0f, 1000000000.0f);
-                instance.CachedMax = Math.Clamp(instance.CachedMax, 1.0f, 1000000000.0f);
+                instance.CachedMin = Math.Clamp(instance.CachedMin, MinDistanceLimit, MaxDistanceLimit);
+                instance.CachedMax = Math.Clamp(instance.CachedMax, MinDistanceLimit, MaxDistanceLimit);
             }
             else
             {
@@ -501,32 +488,28 @@ public sealed class SoundManager
                 }
             }
         }
-        else if (instance.Archetype.IsPan && sound.Has(SourceFlags.HasPan))
+        else if (instance.Archetype.IsPan && sound.Pan is int pan)
         {
-            instance.Pan = Math.Clamp(sound.Pan, MinPan, MaxPan);
+            instance.Pan = Math.Clamp(pan, -Positional.MaxPanCentibels, Positional.MaxPanCentibels);
         }
 
         if (_archetypes.TryGetValue(sound.Archetype, out SoundArchetype? archetype))
         {
             if (instance.HasFrequencyControl)
             {
-                float pitch = sound.Has(SourceFlags.HasFrequency) ? sound.Frequency : 0.0f;
-                uint frequency = (uint)(FrequencyFactor(pitch) * archetype.SamplesPerSecond);
+                uint frequency = (uint)(FrequencyFactor(sound.Frequency ?? 0.0f) * archetype.SamplesPerSecond);
                 frequency = Math.Clamp(frequency, MinFrequency, MaxFrequency);
                 instance.FrequencyRatio = (float)frequency / instance.Archetype.SamplesPerSecond;
             }
-            float total = (archetype.BaseAttenuation + attenuation) * 100.0f;
-            instance.Volume = (int)Math.Clamp(total, MinVolume, MaxVolume);
+            float total = (archetype.BaseAttenuation + attenuation) * Positional.CentibelsPerDecibel;
+            instance.Volume = (int)Math.Clamp(total, Positional.SilentCentibels, Positional.FullCentibels);
         }
         instance.Voice.SetVolume(instance.Volume);
 
         float reverbSend = 0.0f;
-        if ((_deviceOptions & DeviceOptions.UseEax) != 0)
+        if (_eaxEnabled)
         {
-            if (sound.Has(SourceFlags.HasReverbMix))
-            {
-                instance.ReverbMix = sound.ReverbMix;
-            }
+            instance.ReverbMix = sound.ReverbMix ?? instance.ReverbMix;
             reverbSend = instance.ReverbMix;
         }
 
@@ -576,22 +559,17 @@ public sealed class SoundManager
         uint milliseconds = unchecked(_currentTime - sound.StartTime);
         if (instance.HasFrequencyControl)
         {
-            float factor = sound.Has(SourceFlags.HasFrequency) ? FrequencyFactor(sound.Frequency) : 1.0f;
-            milliseconds = (uint)(milliseconds * factor);
+            milliseconds = (uint)(milliseconds * FrequencyFactor(sound.Frequency ?? 0.0f));
         }
 
         uint offset = (uint)(milliseconds * (double)SecondsPerMillisecond * archetype.SamplesPerSecond);
-        if (sound.Has(SourceFlags.Looping))
+        if (sound.IsLooping)
         {
-            (uint loopStart, uint loopEnd) = archetype.LoopRegion;
-            if (offset >= loopEnd)
-            {
-                offset = loopStart + (offset - loopStart) % (loopEnd - loopStart);
-            }
+            offset %= (uint)archetype.SampleCount;
         }
 
         bool starts = offset < archetype.SampleCount && offset < instance.Archetype.SampleCount;
-        if (starts && _extraDebugInfo && !sound.Has(SourceFlags.Looping))
+        if (starts && _extraDebugInfo && !sound.IsLooping)
         {
             Log.Notice($"Setting start offset {offset * archetype.FrameBytes} for non-looping instance of {sound.Archetype}.");
         }
@@ -608,9 +586,8 @@ public sealed class SoundManager
         bool submitted;
         if (looping)
         {
-            (uint loopStart, uint loopEnd) = archetype.LoopRegion;
             submitted = voice.Submit(archetype.Samples, archetype.Samples.Length, playBegin: beginSample,
-                loopBegin: loopStart, loopLength: loopEnd - loopStart, loopCount: Interop.XAudio2Library.LoopInfinite);
+                loopLength: (uint)archetype.SampleCount, loopCount: Interop.XAudio2Library.LoopInfinite);
         }
         else
         {
@@ -624,31 +601,30 @@ public sealed class SoundManager
         return true;
     }
 
-    private void ReportOptions()
+    private void ReportOptions(SoundManagerOptions options)
     {
-        Log.Notice($"SoundMgr:2D HW{((_requestedOptions & DeviceOptions.Use2DHardware) != 0 ? "" : " NOT")} requested and DISABLED with 0 HW buffers available.");
-        Log.Notice($"SoundMgr:3D HW{((_requestedOptions & DeviceOptions.Use3DHardware) != 0 ? "" : " NOT")} requested and DISABLED with 0 3D HW buffers available.");
-        if ((_deviceOptions & DeviceOptions.Software3DFull) != 0)
+        Log.Notice($"SoundMgr:2D HW{(options.Use2DHardware ? "" : " NOT")} requested and DISABLED with 0 HW buffers available.");
+        Log.Notice($"SoundMgr:3D HW{(options.Use3DHardware ? "" : " NOT")} requested and DISABLED with 0 3D HW buffers available.");
+        switch (options.Algorithm)
         {
-            Log.Notice("SoundMgr:Using Full Algorithm for DSound3D SW buffers.");
+            case SoftwareAlgorithm.Full:
+                Log.Notice("SoundMgr:Using Full Algorithm for DSound3D SW buffers.");
+                break;
+            case SoftwareAlgorithm.Light:
+                Log.Notice("SoundMgr:Using Light Algorithm for DSound3D SW buffers.");
+                break;
+            case SoftwareAlgorithm.Basic:
+                Log.Notice("SoundMgr:Using Basic Algorithm for DSound3D SW buffers.");
+                break;
+            case SoftwareAlgorithm.User:
+                Log.Notice("SoundMgr:Using User Default for DSound3D SW buffers.");
+                break;
         }
-        else if ((_deviceOptions & DeviceOptions.Software3DLight) != 0)
-        {
-            Log.Notice("SoundMgr:Using Light Algorithm for DSound3D SW buffers.");
-        }
-        else if ((_deviceOptions & DeviceOptions.Software3DBasic) != 0)
-        {
-            Log.Notice("SoundMgr:Using Basic Algorithm for DSound3D SW buffers.");
-        }
-        else if ((_deviceOptions & DeviceOptions.Software3DUserDefined) != 0)
-        {
-            Log.Notice("SoundMgr:Using User Default for DSound3D SW buffers.");
-        }
-        if ((_deviceOptions & DeviceOptions.RightHanded) != 0)
+        if (options.RightHanded)
         {
             Log.Notice("SoundMgr:Using Right Handed Coordinates.");
         }
-        if ((_deviceOptions & DeviceOptions.CreateAll2DInSoftware) != 0)
+        if (options.CreateAll2DInSoftware)
         {
             Log.Notice("SoundMgr:Forcing all 2D buffers to SW.");
         }
@@ -660,7 +636,7 @@ public sealed class SoundManager
         {
             Log.Notice("SoundMgr:Extra debug info enabled.");
         }
-        Log.Notice($"SoundMgr:EAX {((_deviceOptions & DeviceOptions.UseEax) != 0 ? "ENABLED" : "DISABLED")}.");
+        Log.Notice($"SoundMgr:EAX {(_eaxEnabled ? "ENABLED" : "DISABLED")}.");
         Log.Notice($"SoundMgr:Max channels set to {_maxChannels}.");
     }
 }

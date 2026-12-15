@@ -8,13 +8,13 @@ namespace Liberty.Game.Content.Directives;
 
 public abstract class NpcDirective
 {
-    public abstract bool Execute(NpcDirectives? npc);
+    public abstract bool Execute(NpcDirectives npc);
 
     public virtual void Read(IniFileReader ini)
     {
     }
 
-    public abstract int GetDirectiveType();
+    public abstract NpcDirectiveType GetDirectiveType();
 
     public void SetSourceLine(IniFileReader ini)
     {
@@ -23,67 +23,67 @@ public abstract class NpcDirective
 
     public string SourceLine { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Line); } = "";
 
-    public static void CreateWithPriority(int type, out NpcDelayDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcDelayDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcDelayDirective)NpcDirective.Create(type)!;
+        directive = (NpcDelayDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcDockDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcDockDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcDockDirective)NpcDirective.Create(type)!;
+        directive = (NpcDockDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcGotoDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcGotoDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcGotoDirective)NpcDirective.Create(type)!;
+        directive = (NpcGotoDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcGuideDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcGuideDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcGuideDirective)NpcDirective.Create(type)!;
+        directive = (NpcGuideDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcLaunchDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcLaunchDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcLaunchDirective)NpcDirective.Create(type)!;
+        directive = (NpcLaunchDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcTractorBeamDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcTractorBeamDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcTractorBeamDirective)NpcDirective.Create(type)!;
+        directive = (NpcTractorBeamDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public static void CreateWithPriority(int type, out NpcTrailDirective directive, int priority)
+    public static void CreateWithPriority(NpcDirectiveType type, out NpcTrailDirective directive, ShipAi.DirectivePriority priority)
     {
-        directive = (NpcTrailDirective)NpcDirective.Create(type)!;
+        directive = (NpcTrailDirective)NpcDirective.Require(type);
         directive.Operation.FireWeapons = priority;
     }
 
-    public virtual void Dump(TextWriter? stream)
+    public virtual void Dump(TextWriter stream)
     {
         if (SourceLine.Length != 0)
         {
-            stream!.WriteLine(Invariant($"{SourceLine}"));
+            stream.WriteLine(Invariant($"{SourceLine}"));
         }
     }
 
-    internal static void SubmitToGroup(NpcDirectives? npc, ShipAi.Operation? operation)
+    internal static void SubmitToGroup(NpcDirectives npc, ShipAi.Operation operation)
     {
-        SystemInfo? system = npc!.GetSystem();
+        SystemInfo? system = npc.GetSystem();
         if (system == null)
         {
             return;
         }
 
-        foreach (NpcShip? ship in system.Ships)
+        foreach (NpcShip ship in system.Ships)
         {
-            if (ship!.GetId() != npc.GetId() && npc.GetLeaderId() != -1 &&
+            if (ship.GetId() != npc.GetId() && npc.GetLeaderId() != -1 &&
                 ship.GetLeaderId() == npc.GetLeaderId())
             {
                 ShipAi.SubmitState(ship.GetId(), operation);
@@ -91,7 +91,7 @@ public abstract class NpcDirective
         }
     }
 
-    internal static void ReadZone(IniFileReader ini, int mode, ShipAi.SetZoneBehaviorParameters parameters, ref string targetName)
+    internal static void ReadZone(IniFileReader ini, ZoneMode mode, ShipAi.SetZoneBehaviorParameters parameters, ref string targetName)
     {
         uint valueIndex = 0;
 
@@ -99,7 +99,7 @@ public abstract class NpcDirective
 
         if (!ini.IsValueEmpty(5))
         {
-            parameters.ZoneType = 1;
+            parameters.ZoneType = UserZoneType.Box;
             parameters.Corner.X = ini.GetValueFloat(valueIndex++);
             parameters.Corner.Y = ini.GetValueFloat(valueIndex++);
             parameters.Corner.Z = ini.GetValueFloat(valueIndex++);
@@ -109,7 +109,7 @@ public abstract class NpcDirective
         }
         else if (!ini.IsValueEmpty(3))
         {
-            parameters.ZoneType = 0;
+            parameters.ZoneType = UserZoneType.Sphere;
             parameters.Position.X = (float)ini.GetValueInt(valueIndex++);
             parameters.Position.Y = (float)ini.GetValueInt(valueIndex++);
             parameters.Position.Z = (float)ini.GetValueInt(valueIndex++);
@@ -117,37 +117,37 @@ public abstract class NpcDirective
         }
         else
         {
-            parameters.ZoneType = 2;
+            parameters.ZoneType = UserZoneType.ObjectSphere;
             targetName = NameLimits.Cut(ini.GetValueString(valueIndex++), NameLimits.Nickname);
             parameters.Radius = (float)ini.GetValueInt(valueIndex++);
         }
 
         if (!ini.IsValueEmpty(valueIndex) && !ini.GetValueBool(valueIndex))
         {
-            parameters.Mode = 2;
+            parameters.Mode = ZoneMode.Clear;
         }
     }
 
-    internal static bool ExecuteZone(NpcDirectives? npc, ShipAi.SetZoneBehaviorParameters parameters, string targetName)
+    internal static bool ExecuteZone(NpcDirectives npc, ShipAi.SetZoneBehaviorParameters parameters, string targetName)
     {
         if (targetName.Length != 0)
         {
             parameters.Object = FindDirectiveObject(npc, targetName);
-            if (NicknameId.IsNull(parameters.Object))
+            if (!parameters.Object.IsValid)
             {
-                npc!.NextDirective();
+                npc.NextDirective();
                 return true;
             }
         }
 
         SetDefaultPriority(parameters, npc);
-        ShipAi.SubmitState(npc!.GetId(), parameters);
+        ShipAi.SubmitState(npc.GetId(), parameters);
         SubmitToGroup(npc, parameters);
 
         npc.NextDirective();
         return true;
     }
-    public static void ReadGotoKind(string? kind, ShipAi.GotoDirective operation)
+    public static void ReadGotoKind(string kind, ShipAi.GotoDirective operation)
     {
         if (string.Equals(kind, "goto_no_cruise", StringComparison.OrdinalIgnoreCase))
         {
@@ -162,17 +162,17 @@ public abstract class NpcDirective
 
     internal static readonly ImmutableArray<LaunchType> s_launchTypes =
     [
-        new() { Name = "NONE", Type = 0 },
-        new() { Name = "BERTH", Type = 1 },
-        new() { Name = "PAD", Type = 2 },
-        new() { Name = "MOOR_SMALL", Type = 3 },
-        new() { Name = "MOOR_MEDIUM", Type = 4 },
-        new() { Name = "MOOR_LARGE", Type = 5 },
-        new() { Name = "RING", Type = 6 },
-        new() { Name = "JUMP_GATE", Type = 7 },
+        new() { Name = "NONE", Type = TerminalType.None },
+        new() { Name = "BERTH", Type = TerminalType.Berth },
+        new() { Name = "PAD", Type = TerminalType.Unnamed },
+        new() { Name = "MOOR_SMALL", Type = TerminalType.MoorSmall },
+        new() { Name = "MOOR_MEDIUM", Type = TerminalType.MoorMedium },
+        new() { Name = "MOOR_LARGE", Type = TerminalType.MoorLarge },
+        new() { Name = "RING", Type = TerminalType.Ring },
+        new() { Name = "JUMP_GATE", Type = TerminalType.Jump },
     ];
 
-    internal static void ReadGotoPace(IniFileReader ini, uint firstValueIndex, ref string paceName, ShipAi.GotoDirective operation, ref int report)
+    internal static void ReadGotoPace(IniFileReader ini, uint firstValueIndex, ref string paceName, ShipAi.GotoDirective operation, ref StringId report)
     {
         if (ini.IsValueEmpty(firstValueIndex))
         {
@@ -188,11 +188,11 @@ public abstract class NpcDirective
         }
         if (!ini.IsValueEmpty(firstValueIndex + 4))
         {
-            report = ini.GetValueInt(firstValueIndex + 4);
+            report = (StringId)ini.GetValueInt(firstValueIndex + 4);
         }
     }
 
-    internal static void ReadGuideOptions(IniFileReader ini, uint firstValueIndex, ShipAi.GuideDirective operation, ref int report)
+    internal static void ReadGuideOptions(IniFileReader ini, uint firstValueIndex, ShipAi.GuideDirective operation, ref StringId report)
     {
         if (!ini.IsValueEmpty(firstValueIndex))
         {
@@ -216,23 +216,26 @@ public abstract class NpcDirective
         }
         if (!ini.IsValueEmpty(firstValueIndex + 6))
         {
-            report = ini.GetValueInt(firstValueIndex + 6);
+            report = (StringId)ini.GetValueInt(firstValueIndex + 6);
         }
     }
 
-    internal static bool ExecuteGotoPosition(NpcDirectives? npc, string paceName, ShipAi.GotoDirective operation)
+    internal static bool ExecuteGotoPosition(NpcDirectives npc, string paceName, ShipAi.GotoDirective operation)
     {
         if (IsNamedObjectMissing(npc, paceName, ref operation.PaceObject))
         {
-            npc!.NextDirective();
+            npc.NextDirective();
             return true;
         }
 
         SetDefaultPriority(operation, npc);
         DelayShipEvents(npc);
-        return npc!.SubmitDirective(operation);
+        return npc.SubmitDirective(operation);
     }
-    public static NpcDirective? Create(int type)
+    public static NpcDirective Require(NpcDirectiveType type) =>
+        Create(type) ?? throw new InvalidOperationException("No directive has this type.");
+
+    public static NpcDirective? Create(NpcDirectiveType type)
     {
         NpcDirective? result = null;
 
@@ -331,7 +334,7 @@ public abstract class NpcDirective
             {
                 if (ini.IsValue(key.Key))
                 {
-                    NpcDirective? directive = Create(key.Type);
+                    NpcDirective directive = Require(key.Type);
                     directive.SetSourceLine(ini);
                     directive.Read(ini);
                     directives.Add(directive);
@@ -369,29 +372,29 @@ public abstract class NpcDirective
     ];
     public const float DirectiveEventDelaySeconds = 10.0f;
 
-    public static uint FindDirectiveObject(NpcDirectives? npc, string name)
+    public static ObjectId FindDirectiveObject(NpcDirectives npc, string name)
     {
-        SystemInfo? system = npc!.GetSystem();
+        SystemInfo? system = npc.GetSystem();
         if (system == null)
         {
-            return 0;
+            return ObjectId.None;
         }
         return system.FindObjectId(name, npc.GetController());
     }
 
-    public static bool IsNamedObjectMissing(NpcDirectives? npc, string name, ref uint objectId)
+    public static bool IsNamedObjectMissing(NpcDirectives npc, string name, ref ObjectId objectId)
     {
         if (name.Length == 0)
         {
             return false;
         }
         objectId = FindDirectiveObject(npc, name);
-        return NicknameId.IsNull(objectId);
+        return !objectId.IsValid;
     }
 
-    public static void DelayShipEvents(NpcDirectives? npc)
+    public static void DelayShipEvents(NpcDirectives npc)
     {
-        if (npc!.IsNpcShip())
+        if (npc.IsNpcShip())
         {
             NpcShip ship = (NpcShip)npc;
             if (!ship.IsSpacePop() && !ship.IsQuiet())
@@ -401,11 +404,11 @@ public abstract class NpcDirective
         }
     }
 
-    public static void SetDefaultPriority(ShipAi.Operation operation, NpcDirectives? npc)
+    public static void SetDefaultPriority(ShipAi.Operation operation, NpcDirectives npc)
     {
-        if (operation.FireWeapons == 0)
+        if (operation.FireWeapons == ShipAi.DirectivePriority.HoldFire)
         {
-            operation.FireWeapons = (int)npc!.GetPriority();
+            operation.FireWeapons = npc.GetPriority();
         }
     }
 }

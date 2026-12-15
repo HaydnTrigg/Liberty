@@ -10,7 +10,7 @@ public class ExternalEquip : Equip
     protected CacheString ParentHardpointName = new();
     protected int ParentConnector;
 
-    public ExternalEquip(EquipType type, EquippedObject? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public ExternalEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         ParentConnector = -1;
     }
@@ -29,9 +29,9 @@ public class ExternalEquip : Equip
         return null;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override bool GetEquipmentItem(EquipmentItem item)
@@ -55,7 +55,7 @@ public class ExternalEquip : Equip
         return GetParentConnector(false) != -1;
     }
 
-    public virtual bool Connect(string? hardpoint)
+    public virtual bool Connect(string hardpoint)
     {
         ParentHardpointName.Value = StringCache.Allocate(hardpoint, false);
         ParentConnector = GetParentConnector(true);
@@ -99,9 +99,9 @@ public class ExternalEquip : Equip
         if (find)
         {
             int connector = -1;
-            if (!Hierarchy.FindHardpoint(Owner!.GetIndex(), ParentHardpointName.GetString(), ref connector))
+            if (!Hierarchy.FindHardpoint(Owner.GetIndex(), ParentHardpointName.GetString(), ref connector))
             {
-                GameLog.Warning($"ExternalEquip: Object ({Owner.EquippedArchetype()!.Nickname.GetString()}) missing hardpoint ({ParentHardpointName.GetString()}) for item ({archetype!.Nickname.GetString()})");
+                GameLog.Warning($"ExternalEquip: Object ({Owner.EquippedArchetype().Nickname.GetString()}) missing hardpoint ({ParentHardpointName.GetString()}) for item ({archetype.Nickname.GetString()})");
             }
             return connector;
         }
@@ -130,7 +130,7 @@ public class ExternalEquip : Equip
         velocity = default;
         if (IsConnected())
         {
-            velocity = Owner!.GetVelocity();
+            velocity = Owner.GetVelocity();
         }
         return false;
     }
@@ -145,13 +145,13 @@ public class ExternalEquip : Equip
         return false;
     }
 
-    internal static bool IsUnderCollisionGroup(ExternalEquip? equipment, EquippedObject? owner, int connector, ushort group)
+    internal static bool IsUnderCollisionGroup(ExternalEquip equipment, EquippedObject owner, int connector, ushort group)
     {
-        if (!equipment!.IsConnected())
+        if (!equipment.IsConnected())
         {
             return false;
         }
-        int instance = owner!.SubObjectIdToInstance(group);
+        int instance = owner.SubObjectIdToInstance(group);
         return instance != -1 && Hierarchy.IsDescendant(instance, connector);
     }
 }

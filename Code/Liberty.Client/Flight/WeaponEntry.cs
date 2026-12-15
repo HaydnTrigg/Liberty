@@ -2,7 +2,7 @@ namespace Liberty.Client.Flight;
 
 public class WeaponEntry
 {
-    public WeaponEntry(ushort subObject, int ammo, uint idsName, bool active, string? hardpoint, int group)
+    public WeaponEntry(ushort subObject, int ammo, StringId idsName, bool active, string? hardpoint, int group)
     {
         this.SubObject = subObject;
         this.Ammo = ammo;
@@ -14,7 +14,7 @@ public class WeaponEntry
 
     public ushort SubObject;
     public int Ammo;
-    public uint IdsName;
+    public StringId IdsName;
     public bool Active;
     public string Hardpoint = "";
     public int Group;

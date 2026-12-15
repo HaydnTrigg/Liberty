@@ -14,21 +14,21 @@ public class ServerSolar : ServerEquippedObject
         base.Destruct();
     }
 
-    public void AttachCommonObject(Solar? solar)
+    public void AttachCommonObject(Solar solar)
     {
         Link.CommonObject = solar;
         solar.AddReference();
     }
 
-    public override void CreateCommonObject(Archetype.Root? archetype)
+    public override void CreateCommonObject(Archetype.Root archetype)
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Solar);
-        archetype.CreateInstance(Link.CommonObject);
-        EngineHost.Engine.UpdateInstance(Link.CommonObject.Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        Link.CommonObject.Open(archetype);
+        archetype.CreateInstance(CommonSimpleObject());
+        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Open(archetype);
     }
 
-    public override void LinkCommonObject(uint id)
+    public override void LinkCommonObject(ObjectId id)
     {
     }
 
@@ -39,17 +39,17 @@ public class ServerSolar : ServerEquippedObject
             return false;
         }
 
-        ObjectCast.To<Solar>(Link.CommonObject).Update(delta, UpdateFlags.Default);
+        ((Solar)CommonSimpleObject()).Update(delta, UpdateLevel.Full);
         return true;
     }
 
-    public override bool ObjectDestroyed(DestroyType type, uint killer)
+    public override bool ObjectDestroyed(DestroyType type, ObjectId killer)
     {
         if (!base.ObjectDestroyed(type, killer))
         {
             return false;
         }
-        StarSystem.RemoveSolar(this);
+        RequiredSystem.RemoveSolar(this);
         return true;
     }
 
@@ -86,7 +86,7 @@ public class ServerSolar : ServerEquippedObject
     public void GetArrivalPoint(ref Vector position, ref Matrix3 orientation)
     {
         ObjectType type = GetObjectType();
-        if ((type & ObjectType.JumpGate) != 0 || (type & ObjectType.JumpHole) != 0)
+        if (type is ObjectType.JumpGate or ObjectType.JumpHole)
         {
             ref readonly Transform transform = ref GetTransform();
             float angle = (float)(GameRandom.NextSingle() * (2.0 * MathConstants.Pi));
@@ -94,7 +94,7 @@ public class ServerSolar : ServerEquippedObject
             position = transform * offset;
             orientation = transform.Orientation;
         }
-        else if ((type & ObjectType.AirlockGate) != 0)
+        else if (type == ObjectType.AirlockGate)
         {
             position = GetPosition();
             orientation = GetOrientation();
@@ -108,32 +108,29 @@ public class ServerSolar : ServerEquippedObject
         }
     }
 
-    internal static void ReportHit(ServerSolar? solar, DamageList damage)
+    internal static void ReportHit(ServerSolar solar, DamageList damage)
     {
         DamageMessage message = new DamageMessage();
-        message.System = solar.StarSystem.GetId();
+        message.System = solar.RequiredSystem.GetId();
         message.Inflictor = damage.GetInflictorId();
         message.Object = solar.GetId();
-        message.Cause = (uint)damage.GetCause();
+        message.Cause = damage.GetCause();
         message.RelativeHealth = 1.0f;
-        Controllers.SendToAll((int)ControllerMessage.Damage, message);
+        Controllers.SendToAll(message);
 
         BehaviorManager? behavior = solar.CommonEquippedObject().GetBehaviorInterface();
         if (behavior != null)
         {
             DamageEvent notice = new DamageEvent();
             notice.Ship = message.Object;
-            notice.Cause = (int)message.Cause;
+            notice.Cause = message.Cause;
 
-            BehaviorEvent hit = new BehaviorEvent();
-            hit.Type = 0;
-            hit.Data = notice;
-            behavior.Receive(hit);
+            behavior.Receive(notice);
         }
     }
 
-    internal static bool IsDestructible(ServerSolar? solar)
+    internal static bool IsDestructible(ServerSolar solar)
     {
-        return ObjectCast.To<Solar>(solar.Link.CommonObject).Destructible;
+        return ((Solar)solar.CommonSimpleObject()).Destructible;
     }
 }

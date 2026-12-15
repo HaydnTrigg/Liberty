@@ -5,7 +5,6 @@ public ref struct CostumeReader
     public CostumeReader(ref Costume target)
     {
         _costume = ref target;
-        _descriptions = CostumeDescriptions.Get();
     }
 
     public bool Read(IniFileReader ini, string? prefix)
@@ -21,11 +20,11 @@ public ref struct CostumeReader
             key = key.Substring(prefix.Length);
         }
 
-        for (int kind = 0; kind < PlayerData.s_bodyParts.Length; kind++)
+        foreach (BodyPartKey bodyPart in PlayerData.s_bodyParts)
         {
-            if (string.CompareOrdinal(key, PlayerData.s_bodyParts[kind].Key) == 0)
+            if (string.CompareOrdinal(key, bodyPart.Key) == 0)
             {
-                PlayerData.s_bodyParts[kind].Part(ref _costume) = GetBodypart(kind, ini.GetValueString(), file);
+                _costume.Part(bodyPart.Part) = GetBodypart(bodyPart.Part, ini.GetValueString(), file);
                 return true;
             }
         }
@@ -44,7 +43,7 @@ public ref struct CostumeReader
         }
         else if (string.CompareOrdinal(key, "costume") == 0)
         {
-            _descriptions.GetCostume(ini.GetValueString(), ref _costume);
+            CostumeDescriptions.Required.GetCostume(ini.GetValueString(), ref _costume);
         }
         else
         {
@@ -53,10 +52,10 @@ public ref struct CostumeReader
         return true;
     }
 
-    private uint GetBodypart(int kind, string? name, string? file)
+    private uint GetBodypart(CostumePart part, string? name, string? file)
     {
-        Bodypart? part = _descriptions.FindBodypart(kind, name);
-        uint id = part != null ? part.Id : 0;
+        Bodypart? found = CostumeDescriptions.Required.FindBodypart(part, name);
+        uint id = found != null ? found.Id : 0;
         if (id == 0)
         {
             GameLog.Warning($"invalid costume part ({name}) in ({file})");
@@ -66,7 +65,7 @@ public ref struct CostumeReader
 
     private uint GetAccessory(string? name, string? file)
     {
-        AccessoryDescription? part = _descriptions.FindAccessory(name);
+        AccessoryDescription? part = CostumeDescriptions.Required.FindAccessory(name);
         uint id = part != null ? part.Id : 0;
         if (id == 0)
         {
@@ -76,5 +75,4 @@ public ref struct CostumeReader
     }
 
     private ref Costume _costume;
-    private CostumeDescriptions? _descriptions;
 }

@@ -6,10 +6,10 @@ internal sealed class FxSphereEmitterProperties : FxEmitterProperties
 
     public readonly FxAnimatedSingleRamp MaxRadius = FxAnimatedSingleRamp.Constant(1.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.SphereEmitterMinRadius => MinRadius,
-        FxPropertyKeys.SphereEmitterMaxRadius => MaxRadius,
+        FxPropertyKey.SphereEmitterMinRadius => MinRadius,
+        FxPropertyKey.SphereEmitterMaxRadius => MaxRadius,
         _ => base.GetAnimatedSingleRamp(key),
     };
 }

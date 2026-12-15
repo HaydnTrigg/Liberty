@@ -9,7 +9,7 @@ public class IniFileReader
         public byte[] Data = new byte[global::Liberty.Files.Ini.IniReader.StateSize];
     }
 
-    public string? GetName()
+    public string GetName()
     {
         return GetFileName();
     }
@@ -28,12 +28,12 @@ public class IniFileReader
         return GetValueFloat(index);
     }
 
-    public string? GetValueText()
+    public string GetValueText()
     {
         return GetValueString();
     }
 
-    public string? GetIndexedValue(uint index)
+    public string GetIndexedValue(uint index)
     {
         return GetValueString(index);
     }
@@ -50,10 +50,10 @@ public class IniFileReader
         Reader = null;
     }
 
-    public bool Open(string? path)
+    public bool Open(string path)
     {
         LoadingProgress.Refresh();
-        global::Liberty.Files.Ini.IniReader? opened = global::Liberty.Files.Ini.IniReader.Open(path!);
+        global::Liberty.Files.Ini.IniReader? opened = global::Liberty.Files.Ini.IniReader.Open(path);
         if (opened != null)
         {
             Close();
@@ -88,7 +88,7 @@ public class IniFileReader
         }
     }
 
-    public string? GetFileName()
+    public string GetFileName()
     {
         return Reader != null ? Reader.FileName : "";
     }
@@ -131,17 +131,17 @@ public class IniFileReader
         return Reader == null || Reader.IsEnd;
     }
 
-    public string? GetHeader()
+    public string GetHeader()
     {
         return Reader != null ? Reader.Header : "";
     }
 
-    public string? GetValueName()
+    public string GetValueName()
     {
         return Reader != null ? Reader.Name : "";
     }
 
-    public string? GetLine()
+    public string GetLine()
     {
         return Reader != null ? Reader.Line : "";
     }
@@ -156,9 +156,9 @@ public class IniFileReader
         return Reader == null || Reader.IsEmpty(index);
     }
 
-    public bool IsNumber(string? text)
+    public bool IsNumber(string text)
     {
-        return global::Liberty.Files.Ini.IniReader.IsNumber(text!);
+        return global::Liberty.Files.Ini.IniReader.IsNumber(text);
     }
 
     public bool GetValueBool(uint index)
@@ -176,19 +176,19 @@ public class IniFileReader
         return Reader != null ? Reader.GetFloat(index) : 0.0f;
     }
 
-    public string? GetValueString(uint index)
+    public string GetValueString(uint index)
     {
         return Reader != null ? Reader.GetString(index) : "";
     }
 
-    public string? GetValueString()
+    public string GetValueString()
     {
         return Reader != null ? Reader.Value : "";
     }
 
     private static string s_emptyValue = "";
 
-    public string? GetValueWstring()
+    public string GetValueWstring()
     {
         return Reader != null ? Reader.Value : s_emptyValue;
     }

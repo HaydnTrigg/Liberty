@@ -2,7 +2,11 @@ namespace Liberty.Server;
 
 public class RemoteClientConnection : ClientConnection
 {
-    public uint ClientId = 0;
+    public RemoteClientConnection(SessionHost server, uint connection) : base(server, connection)
+    {
+    }
+
+    public ClientId ClientId = ClientId.None;
 
     protected override void Destruct()
     {
@@ -25,7 +29,7 @@ public class RemoteClientConnection : ClientConnection
 
         while (remaining > 0)
         {
-            if (remaining < 2)
+            if (remaining < sizeof(ushort))
             {
                 Disconnect();
                 return;
@@ -36,7 +40,7 @@ public class RemoteClientConnection : ClientConnection
             remaining -= sizeof(ushort);
 
             uint read = 0;
-            Packet? packet = RemoteClient.Instance.Factory!.CreatePacket((uint)(typeWord >> 8), (uint)(typeWord & 0xFF));
+            Packet? packet = RemoteClient.Instance.Factory?.CreatePacket((PacketDirection)(typeWord >> 8), (uint)(typeWord & 0xFF));
 
             if (packet == null || packet.Deserialize(global::System.MemoryExtensions.AsMemory(data, offset), (uint)remaining, ref read) != PacketResult.Ok)
             {
@@ -52,7 +56,7 @@ public class RemoteClientConnection : ClientConnection
 
     public override void OnConnect()
     {
-        if (ClientId == 0)
+        if (ClientId == ClientId.None)
         {
             ClientId = RemoteClient.Instance.AddClient(this);
         }

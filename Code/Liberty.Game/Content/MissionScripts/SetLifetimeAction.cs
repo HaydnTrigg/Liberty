@@ -8,7 +8,7 @@ public class SetLifetimeAction : TriggerAction
 
     public float Lifetime;
 
-    public SetLifetimeAction(MissionBase? mission) : base(mission)
+    public SetLifetimeAction(MissionBase mission) : base(mission)
     {
         Lifetime = 1.0f;
     }
@@ -30,7 +30,7 @@ public class SetLifetimeAction : TriggerAction
         }
 
         uint label = NicknameId.Create(Ship);
-        foreach (KeyValuePair<uint, NpcShip?> shipEntry in Mission.NpcShips)
+        foreach (KeyValuePair<ObjectId, NpcShip> shipEntry in Mission.NpcShips)
         {
             if (shipEntry.Value.HasLabel(label))
             {

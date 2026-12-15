@@ -13,13 +13,13 @@ public class NpcSystemExitCondition : TriggerCondition
 
     public List<NpcSystemEntry> Tracked = new();
 
-    public uint System;
+    public SystemId System;
 
     public bool AnySystem;
 
-    public NpcSystemExitCondition(MissionBase? mission) : base(mission)
+    public NpcSystemExitCondition(MissionBase mission) : base(mission)
     {
-        System = 0;
+        System = SystemId.None;
         AnySystem = false;
     }
 
@@ -34,7 +34,7 @@ public class NpcSystemExitCondition : TriggerCondition
             GameApi.GetSystemId(ref System, ini.GetValueString(0));
         }
 
-        for (int valueIndex = 1; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < 50; valueIndex++)
+        for (int valueIndex = 1; !ini.IsValueEmpty((uint)valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex++)
         {
             Npcs.Add(new NpcSystemEntry(ini.GetValueString((uint)valueIndex)));
         }
@@ -45,22 +45,21 @@ public class NpcSystemExitCondition : TriggerCondition
         Tracked = Npcs.ConvertAll(npc => npc.Clone());
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not NpcSystemExitMessage exit)
         {
             return false;
         }
 
-        ShipSystemMessage exit = (ShipSystemMessage)data;
         bool result = true;
 
         for (int index = 0; index < Tracked.Count;)
         {
             NpcSystemEntry entry = Tracked[index];
-            uint ship = Mission.FindShipId(entry.Name);
+            ObjectId ship = Mission.FindShipId(entry.Name);
 
-            if (!NicknameId.IsNull(ship))
+            if (ship.IsValid)
             {
                 int met = Expected.FindIndex(other => entry.Name == other.Name);
                 if (met >= 0)
@@ -70,7 +69,7 @@ public class NpcSystemExitCondition : TriggerCondition
 
                 if (ship == exit.Ship)
                 {
-                    if (!NicknameId.IsNull(exit.System) && (exit.System == System || AnySystem))
+                    if (exit.System.IsValid && (exit.System == System || AnySystem))
                     {
                         entry.System = exit.System;
                     }
@@ -94,12 +93,12 @@ public class NpcSystemExitCondition : TriggerCondition
         return result;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.Write("Cnd_NPCSystemExit = ");
+        file.Write("Cnd_NPCSystemExit = ");
         foreach (NpcSystemEntry npc in Tracked)
         {
-            file!.Write(Invariant($"{npc.Name},{npc.System}, "));
+            file.Write(Invariant($"{npc.Name},{npc.System}, "));
         }
     }
 
@@ -111,9 +110,9 @@ public class NpcSystemExitCondition : TriggerCondition
             {
                 Tracked.Clear();
 
-                for (int valueIndex = 0; valueIndex < 50; valueIndex += 2)
+                for (int valueIndex = 0; valueIndex < MissionBase.MaxLineValues; valueIndex += 2)
                 {
-                    string? name = ini.GetValueString((uint)valueIndex);
+                    string name = ini.GetValueString((uint)valueIndex);
                     if (name == null || name.Length == 0)
                     {
                         break;
@@ -121,7 +120,7 @@ public class NpcSystemExitCondition : TriggerCondition
 
                     NpcSystemEntry entry = new(name);
 
-                    entry.System = (uint)ini.GetValueInt((uint)(valueIndex + 1));
+                    entry.System = new SystemId((uint)ini.GetValueInt((uint)(valueIndex + 1)));
                     Tracked.Add(entry);
                 }
                 Expected = Tracked.ConvertAll(npc => npc.Clone());

@@ -2,8 +2,8 @@ namespace Liberty.Game.Server;
 
 public struct ObjectCollisionInfo
 {
-    public uint Attacker;
-    public uint Target;
+    public ObjectId Attacker;
+    public ObjectId Target;
     public ushort TargetSubObject;
     public float Damage;
 }

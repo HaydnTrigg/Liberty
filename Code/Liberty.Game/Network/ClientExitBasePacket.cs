@@ -4,6 +4,6 @@ public class ClientExitBasePacket : ValuePacket
 {
     public ClientExitBasePacket()
     {
-        SetType(ClientPacketType.ExitBase);
+        SetType(PacketType.ExitBase);
     }
 }

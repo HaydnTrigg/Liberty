@@ -4,6 +4,6 @@ public class ClientJumpInCompletePacket : ValuePairPacket
 {
     public ClientJumpInCompletePacket()
     {
-        SetType(ClientPacketType.JumpInComplete);
+        SetType(PacketType.JumpInComplete);
     }
 }

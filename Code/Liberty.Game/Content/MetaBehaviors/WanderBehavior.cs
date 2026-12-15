@@ -6,17 +6,11 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public class WanderBehavior : RouteBehavior
 {
-    public override void Reset()
-    {
-        State = 0;
-    }
-
     public override void DirectiveEvent()
     {
         Apply();
     }
 
-    public int State;
     public NpcDirective? Directive;
     public uint[]? Zone;
     public float Radius;
@@ -25,7 +19,6 @@ public class WanderBehavior : RouteBehavior
 
     protected WanderBehavior(WanderBehavior other) : base(other)
     {
-        State = other.State;
         Directive = other.Directive;
         Zone = other.Zone;
         Radius = other.Radius;
@@ -38,9 +31,8 @@ public class WanderBehavior : RouteBehavior
         return new WanderBehavior(this);
     }
 
-    public WanderBehavior(MetaBehaviorParameters? parameters) : base(parameters)
+    public WanderBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
-        State = 0;
         Zone = parameters.Zone;
         Radius = WanderRadius;
         MaxRadius = WanderMaxRadius;
@@ -54,15 +46,10 @@ public class WanderBehavior : RouteBehavior
 
     public override void Apply()
     {
-        if (State == 0)
-        {
-            State = 1;
-        }
-
-        Vector position = Owner.GetPosition();
+        Vector position = RequiredOwner.GetPosition();
         Vector nearest = default;
 
-        if (SpawnPlaces.FindNearObject(Owner.GetSystem().GetId(), position, NpcRanges.WanderClearance, ref nearest))
+        if (SpawnPlaces.FindNearObject(RequiredOwner.RequiredSystem.GetId(), position, NpcRanges.WanderClearance, ref nearest))
         {
             Vector away = position - nearest;
             away.Normalize();
@@ -93,7 +80,7 @@ public class WanderBehavior : RouteBehavior
                 tried.AddUnique(index);
 
                 if ((Zone == null || Zones.ClassifyPoint(Zone[0], points[index]) < 1.0f) &&
-                    SpawnPlaces.IsWayClear(position, points[index], Owner.GetSystem()))
+                    SpawnPlaces.IsWayClear(position, points[index], RequiredOwner.RequiredSystem))
                 {
                     found = true;
 
@@ -111,7 +98,7 @@ public class WanderBehavior : RouteBehavior
             {
                 if (Radius > 100.0f)
                 {
-                    NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, 1);
+                    NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, ShipAi.DirectivePriority.MayFight);
                     delay.SetDelay(0.5f);
                     Directive = delay;
                     Radius = Radius * 0.5f;
@@ -144,9 +131,9 @@ public class WanderBehavior : RouteBehavior
             }
         }
 
-        Owner.CancelDirectives();
-        Owner.AddDirective(Directive);
-        Owner.RestartDirectives();
+        RequiredOwner.CancelDirectives();
+        RequiredOwner.AddDirective(Directive ?? throw new System.InvalidOperationException("The behavior has given no directive."));
+        RequiredOwner.RestartDirectives();
     }
 
     internal const float WanderRadius = 1500.0f;
@@ -155,8 +142,8 @@ public class WanderBehavior : RouteBehavior
 
     internal static void SetWanderGoto(out NpcGotoDirective gotoDirective, in Vector position, float range)
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out gotoDirective, 1);
-        gotoDirective.SetTarget(position, range, -1.0f, 0, false, false);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out gotoDirective, ShipAi.DirectivePriority.MayFight);
+        gotoDirective.SetTarget(position, range, -1.0f, ObjectId.None, false, false);
         gotoDirective.Operation.ForceCruise = false;
         gotoDirective.Operation.NoCruise = true;
         gotoDirective.Operation.KeepMoving = true;

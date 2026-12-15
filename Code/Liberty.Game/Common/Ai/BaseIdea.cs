@@ -2,27 +2,14 @@ namespace Liberty.Game.Common.Ai;
 
 public abstract class BaseIdea
 {
-    public BaseIdea()
+    protected BaseIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager)
     {
-        Owner = null;
-        Pilot = null;
-        Initialized = false;
-    }
-
-    public virtual bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
-    {
-        if (ship == null || pilotState == null)
-        {
-            return false;
-        }
-        Owner = ship;
-        Pilot = pilotState;
+        Owner = owner;
+        Pilot = pilot;
         Manager = manager;
-        Initialized = true;
-        return true;
     }
 
-    public abstract int Update(float deltaTime);
+    public abstract IdeaStatus Update(float deltaTime);
 
     public virtual void UpdateCruise()
     {
@@ -30,12 +17,11 @@ public abstract class BaseIdea
 
     public abstract void Stop();
 
-    public SpaceObject? Owner;
-    public PilotState? Pilot;
-    public BehaviorManager? Manager;
-    public bool Initialized;
+    public readonly SpaceObject Owner;
+    public readonly PilotState Pilot;
+    public readonly BehaviorManager Manager;
 
-    public void SetTargetObject(uint id)
+    public void SetTargetObject(ObjectId id)
     {
         Manager.PathfindManager.Target = id;
     }

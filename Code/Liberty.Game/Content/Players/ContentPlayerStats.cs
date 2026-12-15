@@ -11,31 +11,31 @@ public class ContentPlayerStats
         TotalTimePlayed = 0;
     }
 
-    public void VisitBase(uint @base)
+    public void VisitBase(BaseId @base)
     {
         BasesVisited.AddUnique(@base);
     }
 
-    public void VisitHole(uint hole)
+    public void VisitHole(ObjectId hole)
     {
         HolesVisited.AddUnique(hole);
     }
 
-    public SortedDictionary<uint, int> ShipTypesKilled = new();
+    public SortedDictionary<ArchetypeId, int> ShipTypesKilled = new();
 
-    public SortedDictionary<byte, int> RandomMissionsCompleted = new();
+    public SortedDictionary<MissionKind, int> RandomMissionsCompleted = new();
 
     public float TotalTimePlayed;
 
-    public VectorSet<uint> SystemsVisited = new();
+    public VectorSet<SystemId> SystemsVisited = new();
 
-    public VectorSet<uint> BasesVisited = new();
+    public VectorSet<BaseId> BasesVisited = new();
 
-    public VectorSet<uint> HolesVisited = new();
+    public VectorSet<ObjectId> HolesVisited = new();
 
-    public void VisitSystem(uint system)
+    public void VisitSystem(SystemId system)
     {
-        uint freeportSeven = 0;
+        SystemId freeportSeven = SystemId.None;
         GameApi.GetSystemId(ref freeportSeven, "FP7_system");
         if (system != freeportSeven)
         {
@@ -43,30 +43,30 @@ public class ContentPlayerStats
         }
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
-        foreach ((uint type, int count) in ShipTypesKilled)
+        foreach ((ArchetypeId type, int count) in ShipTypesKilled)
         {
-            file!.WriteLine(Invariant($"ship_type_killed = {type}, {count}"));
+            file.WriteLine(Invariant($"ship_type_killed = {type}, {count}"));
         }
-        foreach ((byte type, int count) in RandomMissionsCompleted)
+        foreach ((MissionKind type, int count) in RandomMissionsCompleted)
         {
-            file!.WriteLine(Invariant($"rm_completed = {type}, {count}"));
+            file.WriteLine(Invariant($"rm_completed = {(int)type}, {count}"));
         }
 
-        file!.WriteLine(Invariant($"total_time_played = {TotalTimePlayed:F6}"));
+        file.WriteLine(Invariant($"total_time_played = {TotalTimePlayed:F6}"));
 
-        foreach (uint system in SystemsVisited)
+        foreach (SystemId system in SystemsVisited)
         {
-            file!.WriteLine(Invariant($"sys_visited = {system}"));
+            file.WriteLine(Invariant($"sys_visited = {system}"));
         }
-        foreach (uint @base in BasesVisited)
+        foreach (BaseId @base in BasesVisited)
         {
-            file!.WriteLine(Invariant($"base_visited = {@base}"));
+            file.WriteLine(Invariant($"base_visited = {@base}"));
         }
-        foreach (uint hole in HolesVisited)
+        foreach (ObjectId hole in HolesVisited)
         {
-            file!.WriteLine(Invariant($"holes_visited = {hole}"));
+            file.WriteLine(Invariant($"holes_visited = {hole}"));
         }
     }
 
@@ -75,13 +75,13 @@ public class ContentPlayerStats
         if (ini.IsValue("ship_type_killed"))
         {
             int count = ini.GetValueInt(1);
-            uint type = (uint)ini.GetValueInt(0);
+            ArchetypeId type = new ArchetypeId((uint)ini.GetValueInt(0));
             ShipTypesKilled.TryAdd(type, count);
         }
         else if (ini.IsValue("rm_completed"))
         {
             int count = ini.GetValueInt(1);
-            byte type = (byte)ini.GetValueInt(0);
+            MissionKind type = (MissionKind)ini.GetValueInt(0);
             RandomMissionsCompleted.TryAdd(type, count);
         }
         else if (ini.IsValue("total_time_played"))
@@ -90,15 +90,15 @@ public class ContentPlayerStats
         }
         else if (ini.IsValue("sys_visited"))
         {
-            SystemsVisited.AddUnique((uint)ini.GetValueInt(0));
+            SystemsVisited.AddUnique(new SystemId((uint)ini.GetValueInt(0)));
         }
         else if (ini.IsValue("base_visited"))
         {
-            BasesVisited.AddUnique((uint)ini.GetValueInt(0));
+            BasesVisited.AddUnique(new BaseId((uint)ini.GetValueInt(0)));
         }
         else if (ini.IsValue("holes_visited"))
         {
-            HolesVisited.AddUnique((uint)ini.GetValueInt(0));
+            HolesVisited.AddUnique(new ObjectId((uint)ini.GetValueInt(0)));
         }
     }
 

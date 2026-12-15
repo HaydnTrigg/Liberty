@@ -5,7 +5,6 @@ public class SystemPathLabel
     public SystemPathLabel()
     {
         Zone = 0;
-        Usage = PathUsage.None;
     }
 
     public class Ends
@@ -18,5 +17,5 @@ public class SystemPathLabel
     public IdString Label = new();
     public VectorSet<uint> Indices = new();
     public SystemPathLabel.Ends AxisEnds = new();
-    public PathUsage Usage;
+    public bool IsTradeRoute;
 }

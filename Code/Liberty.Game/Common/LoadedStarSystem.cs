@@ -13,7 +13,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
     {
         if (ZoneTree != null)
         {
-            SpatialPartition.Free(ZoneTree);
+            SpatialPartition<Universe.Zone>.Free(ZoneTree);
             ZoneTree = null;
         }
     }
@@ -23,13 +23,13 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
     public IdString Id = new();
     public CacheString Nickname = new();
     public List<Universe.StarSystem.Connection> Connections = [];
-    public VisitFlags Visit = VisitFlags.None;
-    public uint IdsName = 0;
-    public uint IdsInfo = 0;
+    public VisitState Visit;
+    public StringId IdsName = StringId.None;
+    public StringId IdsInfo = StringId.None;
     public CacheString File = new();
     public Vector Position = new(0.0f, 0.0f, 0.0f);
     public List<Universe.StarSystem.ZoneEntry> Zones = [];
-    public SpatialPartition? ZoneTree;
+    public SpatialPartition<Universe.Zone>? ZoneTree;
     public float NavMapScale = 1.0f;
     public uint SpaceMusic = 0;
 
@@ -71,19 +71,19 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
             }
             else if (ini.IsValue("ids_name"))
             {
-                @object.IdsName = (uint)ini.GetValueInt(0);
+                @object.IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info") || ini.IsValue("ids_info_card") || ini.IsValue("infocard_ids"))
             {
-                @object.IdsInfo = (uint)ini.GetValueInt(0);
+                @object.IdsInfo = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("goto"))
             {
-                @object.GotoSystem = NicknameId.Create(ini.GetIndexedValue(0));
+                @object.GotoSystem = SystemId.FromNickname(ini.GetIndexedValue(0));
             }
             else if (ini.IsValue("dock_with"))
             {
-                @object.DockWith = NicknameId.Create(ini.GetIndexedValue(0));
+                @object.DockWith = BaseId.FromNickname(ini.GetIndexedValue(0));
             }
             else if (ini.IsValue("reputation"))
             {
@@ -91,7 +91,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
             }
             else if (ini.IsValue("visit"))
             {
-                @object.Visit = (VisitFlags)(byte)ini.GetValueInt(0);
+                @object.Visit = (VisitState)ini.GetValueInt(0);
             }
             else if (ini.IsValue("base"))
             {
@@ -104,11 +104,11 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         }
         if (star)
         {
-            @object.Visit = VisitFlags.Seen;
+            @object.Visit = VisitState.Seen;
         }
     }
 
-    internal static void LoadSystemObjects(string? file)
+    internal static void LoadSystemObjects(string file)
     {
         LoadedStarSystem.s_systemFileObjects.Clear();
 
@@ -132,9 +132,9 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         }
     }
 
-    public override uint GetId()
+    public override SystemId GetId()
     {
-        return Id.Id;
+        return new SystemId(Id.Id);
     }
 
     public override string GetMessageIdPrefix()
@@ -147,31 +147,31 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         return Nickname.Value;
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
         return IdsName;
     }
 
-    public override uint GetIdsInfo()
+    public override StringId GetIdsInfo()
     {
         return IdsInfo;
     }
 
-    public override string? GetFile()
+    public override string GetFile()
     {
         return File.Value;
     }
 
-    public override List<Universe.StarSystem.ZoneEntry>? GetZones()
+    public override List<Universe.StarSystem.ZoneEntry> GetZones()
     {
         return Zones;
     }
 
-    public SpatialPartition? MakeZoneTree()
+    public SpatialPartition<Universe.Zone> MakeZoneTree()
     {
         if (ZoneTree == null)
         {
-            ZoneTree = SpatialPartition.Create("BSP");
+            ZoneTree = SpatialPartition<Universe.Zone>.CreateTree();
             foreach (Universe.StarSystem.ZoneEntry entry in Zones)
             {
                 ZoneTree.Add(entry.Zone, entry.Zone.GetPosition(),
@@ -181,23 +181,23 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         return ZoneTree;
     }
 
-    public override SpatialPartition? GetZoneTree()
+    public override SpatialPartition<Universe.Zone> GetZoneTree()
     {
         return MakeZoneTree();
     }
 
     public override ZoneProperties GetZoneProperties(Geometry.Sphere sphere)
     {
-        MakeZoneTree();
-        SpatialPartition.QueryResult found = new();
-        ZoneTree.Query(sphere, found);
+        SpatialPartition<Universe.Zone> tree = MakeZoneTree();
+        SpatialPartition<Universe.Zone>.QueryResult found = new();
+        tree.Query(sphere, found);
 
         ZoneProperties best = ZoneProperties.None;
         float bestRadius = 0.0f;
         ZoneProperties others = ZoneProperties.None;
         for (uint foundIndex = 0; foundIndex < found.Count; foundIndex++)
         {
-            Universe.Zone? zone = (Universe.Zone?)found[foundIndex];
+            Universe.Zone zone = found.Require(foundIndex);
             if (Geometry.SphereCull(sphere, zone))
             {
                 continue;
@@ -218,13 +218,13 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
 
     public override ZoneProperties GetNestedProperties(Geometry.Sphere sphere)
     {
-        SpatialPartition.QueryResult found = new();
+        SpatialPartition<Universe.Zone>.QueryResult found = new();
         MakeZoneTree().Query(sphere, found);
 
         ZoneProperties zoneProperties = ZoneProperties.None;
         for (uint foundIndex = 0; foundIndex < found.Count; foundIndex++)
         {
-            Universe.Zone? zone = (Universe.Zone?)found[foundIndex];
+            Universe.Zone zone = found.Require(foundIndex);
             if (!Geometry.SphereCull(sphere, zone))
             {
                 zoneProperties |= zone.GetProperties();
@@ -233,15 +233,11 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         return zoneProperties;
     }
 
-    public Universe.Zone? SmallestZone(in Vector position, float reach, global::System.Func<Universe.Zone?, bool> accept)
+    public Universe.Zone? SmallestZone(in Vector position, float reach, global::System.Func<Universe.Zone, bool> accept)
     {
-        SpatialPartition? tree = MakeZoneTree();
-        if (tree == null)
-        {
-            return null;
-        }
+        SpatialPartition<Universe.Zone> tree = MakeZoneTree();
 
-        SpatialPartition.QueryResult found = new();
+        SpatialPartition<Universe.Zone>.QueryResult found = new();
         if (tree.Query(new Geometry.Sphere(position, reach), found) == 0)
         {
             return null;
@@ -251,7 +247,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         float bestRadius = 1e20f;
         for (uint foundIndex = 0; foundIndex < found.Count; foundIndex++)
         {
-            Universe.Zone? zone = (Universe.Zone?)found[foundIndex];
+            Universe.Zone zone = found.Require(foundIndex);
             if (accept(zone) && zone.GetRadius() < bestRadius && zone.InZone(position, 0.0f))
             {
                 best = zone;
@@ -263,7 +259,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
 
     public override Universe.Zone? FindFlightZone(in Vector position)
     {
-        return SmallestZone(position, 0.1f, (Universe.Zone? zone) =>
+        return SmallestZone(position, 0.1f, (Universe.Zone zone) =>
         {
             return zone.ChangesFlight();
         });
@@ -271,7 +267,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
 
     public override Universe.Zone? FindZoneWithProperties(in Vector position, ZoneProperties zoneProperties)
     {
-        return SmallestZone(position, 1.0f, (Universe.Zone? zone) =>
+        return SmallestZone(position, 1.0f, (Universe.Zone zone) =>
         {
             return (zone.GetProperties() & zoneProperties) != 0;
         });
@@ -315,7 +311,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         return ref Position;
     }
 
-    public override VisitFlags GetVisit()
+    public override VisitState GetVisit()
     {
         return Visit;
     }

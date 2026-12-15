@@ -6,11 +6,11 @@ public class TrueCondition : TriggerCondition
     {
     }
 
-    public TrueCondition(MissionBase? mission) : base(mission)
+    public TrueCondition(MissionBase mission) : base(mission)
     {
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         return true;
     }

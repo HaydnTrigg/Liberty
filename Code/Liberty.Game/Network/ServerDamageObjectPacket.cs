@@ -12,21 +12,21 @@ public class ServerDamageObjectPacket : Packet
         Damage.CopyFrom(list);
     }
 
-    public uint Object = 0;
+    public ObjectId Object = ObjectId.None;
     public DamageList Damage = new();
 
     public ServerDamageObjectPacket()
     {
-        SetType(ServerPacketType.DamageObject);
+        SetType(PacketType.DamageObject);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object) ||
+            !WriteId(Object) ||
             !WriteBool(Damage.Destroyed) ||
             !WriteInt32((int)Damage.Cause) ||
-            !WriteUInt32(Damage.InflictorId) ||
+            !WriteId(Damage.InflictorId) ||
             !WriteUInt16((ushort)Damage.DamageEntries.Count))
         {
             return PacketResult.WriteFailed;
@@ -43,19 +43,19 @@ public class ServerDamageObjectPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort count = 0;
         int cause = 0;
-        if (!ReadUInt32(ref Object) ||
+        if (!ReadId(ref Object) ||
             !ReadBool(ref Damage.Destroyed) ||
             !ReadInt32(ref cause))
         {
             return Cursor.Error;
         }
         Damage.Cause = (DamageCause)cause;
-        if (!ReadUInt32(ref Damage.InflictorId) ||
+        if (!ReadId(ref Damage.InflictorId) ||
             !ReadUInt16(ref count))
         {
             return Cursor.Error;

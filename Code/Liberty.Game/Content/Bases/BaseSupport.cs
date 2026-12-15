@@ -21,37 +21,34 @@ public class BaseSupport : ContentObject
         base.Destruct();
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
-        ControllerArguments? arguments = data as ControllerArguments;
-
         switch (message)
         {
-            case (int)ControllerMessage.LocationEnter:
-            case ContentMessage.MissionStarted:
-                RestartRoomScripts(ContentPlayer.Find(arguments!.Client));
+            case ClientMessage arguments and (LocationEnterMessage or MissionStartedMessage):
+                RestartRoomScripts(ContentPlayer.Find(arguments.Client));
                 break;
 
-            case (int)ControllerMessage.BaseEnter:
+            case BaseEnterMessage arguments:
             {
-                ContentPlayer? player = ContentPlayer.Find(arguments!.Client);
-                BaseInfo? @base = BaseInfo.Find(arguments.Id);
-                uint ship = 0;
+                ContentPlayer player = ContentPlayer.Require(arguments.Client);
+                BaseInfo @base = BaseInfo.Require(arguments.Base);
+                ArchetypeId ship = ArchetypeId.None;
                 Player.GetShipId(arguments.Client, ref ship);
 
                 BaseVisit visit = new();
-                if (ship != 0)
+                if (ship != ArchetypeId.None)
                 {
                     VendorMissions.LoadOffers(@base, visit, player);
                 }
-                News.AddBaseNews(visit, @base!.Base, player);
+                News.AddBaseNews(visit, @base.Base, player);
                 ContentModule.Current._baseVisits.TryAdd(arguments.Client, visit);
             }
                 break;
 
-            case (int)ControllerMessage.BaseExit:
+            case BaseExitMessage arguments:
             {
-                BaseInfo? @base = BaseInfo.Find(arguments!.Id);
+                BaseInfo? @base = BaseInfo.Find(arguments.Base);
                 if (ContentModule.Current._baseVisits.TryGetValue(arguments.Client, out BaseVisit? visit))
                 {
                     foreach (uint news in visit.News)
@@ -79,31 +76,32 @@ public class BaseSupport : ContentObject
             }
                 break;
 
-            case (int)ControllerMessage.GameflowObjectSelected:
+            case GameflowObjectSelectedMessage arguments:
             {
-                ContentPlayer? player = ContentPlayer.Find(arguments!.Client);
+                ContentPlayer? player = ContentPlayer.Find(arguments.Client);
                 if (player == null)
                 {
                     break;
                 }
                 BaseInfo? @base = player.GetBase();
                 Character? character = default;
-                if (@base == null || !@base.FindCharacter(ref character, arguments.Id))
+                if (@base == null || !@base.FindCharacter(ref character, arguments.Object))
                 {
                     break;
                 }
 
                 player.Meet(@base.Base, character.Nickname);
                 character.AddTalk();
-                if (character.Offer.Type == Offer.RumorType)
+                if (character.Offer.Content is RumorRecord rumor)
                 {
-                    player.Learn(character.Offer.GetRumorText());
+                    StringId text = rumor.Texts[0];
+                    player.Learn(text);
 
                     RumorHeardMessage heard = new();
                     heard.Client = arguments.Client;
                     heard.Fixture = character.Fixture;
-                    ContentMessage.Send(ObjectIds.All, ContentMessage.RumorHeard, heard);
-                    ShareRumor(player, character);
+                    Controllers.SendMessage(ObjectIds.All, heard);
+                    ShareRumor(player, character, text);
                 }
                 else
                 {
@@ -112,22 +110,21 @@ public class BaseSupport : ContentObject
             }
                 break;
 
-            case (int)ControllerMessage.MissionResponse:
+            case MissionResponseMessage response:
             {
-                MissionResponseMessage? response = (MissionResponseMessage?)data;
-                if (!response!.Accepted)
+                if (!response.Accepted)
                 {
                     break;
                 }
 
-                uint client = response.Client;
+                ClientId client = response.Client;
                 ContentPlayer? player = ContentPlayer.Find(client);
                 if (player == null)
                 {
                     break;
                 }
 
-                if (response.Type == ResponseVendor)
+                if (response.Type == OfferResponseType.Vendor)
                 {
                     if (!ContentModule.Current._baseVisits.TryGetValue(client, out BaseVisit? visit))
                     {
@@ -145,22 +142,21 @@ public class BaseSupport : ContentObject
                         bool accepted = false;
                         if (player.GetGroupMission() == 0)
                         {
-                            int reason = 0;
-                            accepted = offer.Info.Creator!.Accept(text, ref reason);
+                            accepted = offer.Info.RequiredCreator.Accept(text);
                             if (accepted)
                             {
                                 uint controller = Controllers.Create("content.dll", offer.Info.ControllerName,
-                                    offer.Info.Parameters, (Controllers.Priority)1);
+                                    offer.Info.Parameters, Controllers.Priority.PriorityAboveNormal);
 
                                 IdString noNpc = new();
-                                player.StartMission(controller, 0, in noNpc, false, 0);
+                                player.StartMission(controller, BaseId.None, in noNpc, false, StringId.None);
 
                                 MissionResponseMessage start = new();
                                 start.Id = response.Id;
                                 start.Type = response.Type;
                                 start.Accepted = response.Accepted;
                                 start.Client = client;
-                                Controllers.SendMessage(controller, (int)ControllerMessage.MissionResponse, start);
+                                Controllers.SendMessage(controller, start);
                             }
                         }
                         else
@@ -172,13 +168,13 @@ public class BaseSupport : ContentObject
                         if (accepted)
                         {
                             Gameflow.MissionVendorOfferDestroy(ref offer.Handle);
-                            ((IReferenceCounted)offer.Info.Creator!).Release();
+                            ((IReferenceCounted)offer.Info.RequiredCreator).Release();
                             offers.Remove(offer);
                         }
                         break;
                     }
                 }
-                else if (response.Type == ResponseCharacter)
+                else if (response.Type == OfferResponseType.Character)
                 {
                     BaseInfo? @base = player.GetBase();
                     RoomInfo? room = @base != null ? @base.FindRoom(player.GetRoomId()) : null;
@@ -202,20 +198,20 @@ public class BaseSupport : ContentObject
         }
     }
 
-    public static void GetNpcPlacements(uint location, List<int> placements)
+    public static void GetNpcPlacements(RoomId location, List<int> placements)
     {
         int count = Gameflow.GetCharacterPlacementCount(location);
         for (int placementIndex = 0; placementIndex < count; placementIndex++)
         {
-            string name = Gameflow.GetCharacterPlacementName(location, placementIndex)!;
+            global::System.ReadOnlySpan<char> name = Gameflow.GetCharacterPlacementName(location, placementIndex);
             int matchedParts = 0;
-            int offset = global::System.MemoryExtensions.IndexOfAnyExcept(global::System.MemoryExtensions.AsSpan(name), '\\', '/');
+            int offset = global::System.MemoryExtensions.IndexOfAnyExcept(name, '\\', '/');
             int start = offset;
             while (start != -1)
             {
-                offset = global::System.MemoryExtensions.IndexOfAny(global::System.MemoryExtensions.AsSpan(name, start), '\\', '/');
+                offset = global::System.MemoryExtensions.IndexOfAny(name[start..], '\\', '/');
                 int end = offset == -1 ? -1 : start + offset;
-                string part = name.Substring(start, end == -1 ? name.Length - start : end - start);
+                string part = name.Slice(start, end == -1 ? name.Length - start : end - start).ToString();
                 start = end;
 
                 switch (matchedParts)
@@ -252,23 +248,21 @@ public class BaseSupport : ContentObject
 
                 if (start != -1)
                 {
-                    offset = global::System.MemoryExtensions.IndexOfAnyExcept(global::System.MemoryExtensions.AsSpan(name, start), '\\', '/');
+                    offset = global::System.MemoryExtensions.IndexOfAnyExcept(name[start..], '\\', '/');
                     start = offset == -1 ? -1 : start + offset;
                 }
             }
         }
     }
-    public static void NotifyBribe(ContentPlayer? player)
+    public static void NotifyBribe(ContentPlayer player)
     {
-        if (ContentModule.Current._baseVisits.TryGetValue(player!.GetClient(), out BaseVisit? visit))
+        if (ContentModule.Current._baseVisits.TryGetValue(player.GetClient(), out BaseVisit? visit))
         {
             VendorMissions.ClearOffers(visit);
-            VendorMissions.LoadOffers(player.GetBase(), visit, player);
+            VendorMissions.LoadOffers(player.RequiredBase, visit, player);
         }
     }
-    internal const uint MissionAlreadyTakenText = 1840;
-    internal const int ResponseCharacter = 1;
-    internal const int ResponseVendor = 2;
+    internal const StringId MissionAlreadyTakenText = (StringId)1840;
 
     internal static void RestartRoomScripts(ContentPlayer? player)
     {
@@ -293,18 +287,17 @@ public class BaseSupport : ContentObject
         }
     }
 
-    internal static void ShareRumor(ContentPlayer? player, Character? character)
+    internal static void ShareRumor(ContentPlayer player, Character character, StringId text)
     {
-        RoomInfo? room = player!.GetBase()!.FindRoom(player.GetRoomId());
+        RoomInfo? room = player.RequiredBase.FindRoom(player.GetRoomId());
         if (room == null)
         {
             return;
         }
 
-        uint text = character.Offer.GetRumorText();
         foreach (Character roomCharacter in room.Characters)
         {
-            if (roomCharacter.Offer.Type == Offer.RumorType && roomCharacter.Offer.GetRumorText() == text)
+            if (roomCharacter.Offer.Content is RumorRecord rumor && rumor.Texts[0] == text)
             {
                 if (roomCharacter != character)
                 {

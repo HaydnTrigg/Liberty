@@ -11,7 +11,7 @@ public class StarSphereModel : ObjectHandle
             if (base.LoadModel(File, null))
             {
                 Vector center;
-                EngineHost.Engine.GetInstanceBoundingSphere(Instance, global::Liberty.Engine.Scene.EngineFlags.None, out _, out center);
+                EngineHost.Engine.GetInstanceBoundingSphere(Instance, out _, out center);
                 SetPosition(center);
                 UpdateInstance();
             }

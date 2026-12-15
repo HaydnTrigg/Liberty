@@ -6,7 +6,7 @@ public class NewCharacterRequest
 
     public string Name = "";
     public uint Nickname;
-    public uint Base;
+    public BaseId Base;
     public uint Package;
     public uint Pilot;
 }

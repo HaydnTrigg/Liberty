@@ -12,7 +12,7 @@ namespace Liberty.Game.Content.Encounters;
 
 public class BattleEncounter : EncounterGroup
 {
-    public BattleEncounter(EncounterDescription? description) : base(description)
+    public BattleEncounter(EncounterDescription description) : base(description)
     {
         PlayersLeftTime = -1.0f;
         this.DescriptionReference = new EncounterDescriptionReference(description);
@@ -38,9 +38,9 @@ public class BattleEncounter : EncounterGroup
     public const float EndDelay = 5.0f;
     public const float EndFlagsTime = 120.0f;
 
-    private TriggerMessage? GetTrigger(StateMachineEvent? @event, uint id)
+    private TriggerMessage? GetTrigger(StateMachineEvent @event, BattleTrigger id)
     {
-        TriggerMessage? trigger = (TriggerMessage?)StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.Trigger);
+        TriggerMessage? trigger = StateMachineEvents.GetStateMessage<TriggerMessage>(@event, GetState());
         if (trigger == null || trigger.Trigger != id)
         {
             return null;
@@ -52,9 +52,9 @@ public class BattleEncounter : EncounterGroup
         return trigger;
     }
 
-    private ContentPlayer? GetTriggerPlayer(TriggerMessage? trigger)
+    private ContentPlayer? GetTriggerPlayer(TriggerMessage trigger)
     {
-        return ContentPlayer.FindByShip(trigger!.Object);
+        return ContentPlayer.FindByShip(trigger.Ship);
     }
 
     private bool ClearForEnd()
@@ -72,27 +72,27 @@ public class BattleEncounter : EncounterGroup
         return true;
     }
 
-    private void GoToMainBattle(int commEvent)
+    private void GoToMainBattle(EncounterCommEvent commEvent)
     {
-        DescriptionReference.AsBattle()!.Spawner.StartConditions(commEvent, this, null);
-        DescriptionReference.AsBattle()!.PreBattle.Table[EncounterObjectiveKind.GuideToMainFromPre]!.SetTarget(DescriptionReference.AsBattle()!.System!.GetId(), EncounterObjectiveKind.MarkerValue,
-            DescriptionReference.AsBattle()!.MainPosition());
-        InsertObjective(EncounterObjectiveKind.GuideToMainBattle, DescriptionReference.AsBattle()!.PreBattle.Table[EncounterObjectiveKind.GuideToMainFromPre],
+        DescriptionReference.AsBattle().Spawner.StartConditions(commEvent, this, null);
+        DescriptionReference.AsBattle().PreBattle.Table.Require(EncounterObjectiveKind.GuideToMainFromPre).SetTarget(DescriptionReference.AsBattle().RequiredSystem.GetId(), EncounterObjective.MarkerValue,
+            DescriptionReference.AsBattle().MainPosition());
+        InsertObjective(EncounterObjectiveKind.GuideToMainBattle, DescriptionReference.AsBattle().PreBattle.Table.Require(EncounterObjectiveKind.GuideToMainFromPre),
             0);
         SetState(EncounterState.ToMainBattle);
     }
 
-    private void DropLoot(EncounterLoot? loot)
+    private void DropLoot(EncounterLoot loot)
     {
-        LootStateMessage drop = new(EncounterMessageId.DropLoot, loot!.GetObject(), ContentPlayer.Find(loot.CarrierClient)!.GetShipId());
-        SendImmediateMessage(drop, Loot!.GetId());
+        EncounterDropLootMessage drop = new() { Object = loot.GetObject(), Ship = ContentPlayer.Require(loot.CarrierClient).GetShipId() };
+        SendImmediateMessage(drop, Loot.GetId());
     }
 
-    public override bool HandleEvent(StateMachineEvent? @event, int state)
+    public override bool HandleEvent(StateMachineEvent @event, EncounterState state)
     {
         switch (state)
         {
-            case IStateMachine.AnyState:
+            case EncounterState.Any:
                 return OnAnyState(@event);
             case EncounterState.Start:
                 OnStart(@event, state);
@@ -123,19 +123,19 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnAnyState(StateMachineEvent? @event)
+    private bool OnAnyState(StateMachineEvent @event)
     {
-        if (StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Heartbeat) != null)
+        if (StateMachineEvents.GetControllerMessage<HeartbeatMessage>(@event) != null)
         {
             UpdateObjectives();
             return true;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterRule);
+        EncounterRuleMessage? message = StateMachineEvents.GetStateMessage<EncounterRuleMessage>(@event, GetState());
         if (message != null)
         {
-            GcsCopyableSequence? rule = ((EncounterRuleMessage)message).Rule;
-            if (rule!.IsValid())
+            GcsCopyableSequence rule = message.Rule;
+            if (rule.IsValid())
             {
                 ContentModule.Current._gcsManager.AddSequence(rule);
             }
@@ -143,7 +143,7 @@ public class BattleEncounter : EncounterGroup
         }
 
         PlayerLaunchedMessage? launched =
-            (PlayerLaunchedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.PlayerLaunched);
+            StateMachineEvents.GetControllerMessage<PlayerLaunchedMessage>(@event);
         if (launched != null)
         {
             OnPlayerEntered(launched.Client, launched.System);
@@ -151,52 +151,50 @@ public class BattleEncounter : EncounterGroup
         }
 
         SystemEnterMessage? entered =
-            (SystemEnterMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.SystemEnter);
+            StateMachineEvents.GetControllerMessage<SystemEnterMessage>(@event);
         if (entered != null)
         {
             OnPlayerEntered(entered.Client, entered.System);
             return true;
         }
 
-        object? client =
-            StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.GroupMemberAdded);
-        if (client != null)
+        GroupMemberAddedMessage? joined = StateMachineEvents.GetControllerMessage<GroupMemberAddedMessage>(@event);
+        if (joined != null)
         {
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-            if (players.ContainsKey((uint)client))
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+            if (players.ContainsKey(joined.Client))
             {
-                OnPlayerShip((uint)client);
+                OnPlayerShip(joined.Client);
             }
             return true;
         }
 
-        StateMachineMessage? encounterEvent = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterEvent);
+        EncounterEventMessage? encounterEvent = StateMachineEvents.GetStateMessage<EncounterEventMessage>(@event, GetState());
         if (encounterEvent != null)
         {
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-            if (players.TryGetValue(((EncounterEventMessage)encounterEvent).Value, out ContentPlayer? player))
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+            if (players.TryGetValue(encounterEvent.Client, out ContentPlayer? player))
             {
-                List<ContentPlayer?> groupPlayers = new();
+                List<ContentPlayer> groupPlayers = new();
                 groupPlayers.Add(player);
                 OnPlayersChanged(groupPlayers);
             }
             return true;
         }
 
-        ContentLoadData? loadData =
-            (ContentLoadData?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.CharacterLoaded);
+        CharacterLoadedMessage? loadData =
+            StateMachineEvents.GetControllerMessage<CharacterLoadedMessage>(@event);
         if (loadData != null)
         {
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-            bool found = players.TryGetValue(loadData.Client, out ContentPlayer? player);
-            if (found)
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+            if (players.TryGetValue(loadData.Client, out ContentPlayer? player))
             {
                 OnPlayer(player);
             }
             return true;
         }
 
-        DockedMessage? docked = (DockedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Docked);
+        DockedMessage? docked = StateMachineEvents.GetControllerMessage<DockedMessage>(@event);
         if (docked != null)
         {
             if (GameApi.SinglePlayer() && Engaged)
@@ -204,10 +202,10 @@ public class BattleEncounter : EncounterGroup
                 ContentPlayer? player = ContentPlayer.FindByShip(docked.Ship);
                 if (player != null)
                 {
-                    SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
+                    SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
                     if (players.ContainsKey(player.GetClient()))
                     {
-                        FailureReason = 13;
+                        FailureReason = MissionFailureReason.DockedDuringBattle;
                         SetState(EncounterState.Failed);
                     }
                 }
@@ -215,17 +213,17 @@ public class BattleEncounter : EncounterGroup
             return true;
         }
 
-        StateMachineMessage? lootCreated = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootCreated);
+        EncounterLootCreatedMessage? lootCreated = StateMachineEvents.GetStateMessage<EncounterLootCreatedMessage>(@event, GetState());
         if (lootCreated != null)
         {
-            EncounterLoot loot = (EncounterLoot)Loot!.Find(((LootStateMessage)lootCreated).Object)!;
+            EncounterLoot loot = (EncounterLoot)Loot.Get(lootCreated.Object);
             if (loot.Kind == EncounterPartKind.CriticalLoot)
             {
                 StartMainBattle();
                 StartSolars();
                 SetState(EncounterState.Loot);
 
-                int type;
+                EncounterObjectiveKind type;
                 switch (loot.Goal)
                 {
                     case LootGoal.Destroy:
@@ -241,67 +239,66 @@ public class BattleEncounter : EncounterGroup
 
                 Vector position = default;
                 Matrix3 orientation = default;
-                uint lootSystem = 0;
+                SystemId lootSystem = SystemId.None;
                 SpaceObjects.GetLocation(loot.GetObject(), ref position, ref orientation);
                 SpaceObjects.GetSystem(loot.Object, ref lootSystem);
 
                 EncounterObjective? objective = FindObjective(type);
                 if (objective != null)
                 {
-                    EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Alive, 0);
-                    ((EncounterObjectsObjective)objective).SetObjects(objects, GetPlayers(), EncounterObjectFlags.Target,
-                        lootSystem, position);
+                    EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
+                    ((EncounterObjectsObjective)objective).SetObjects(objects, GetPlayers(), lootSystem, position);
                     RestartObjective(objective.GetObjectiveKind());
                 }
                 else
                 {
                     EncounterObjectList objects = new();
                     objects.Add(loot);
-                    ((EncounterObjectsObjective)DescriptionReference.AsBattle()!.Spawner.Table[type]!).SetObjects(objects, GetPlayers(),
-                        EncounterObjectFlags.Target, lootSystem, position);
-                    AddObjective(type, DescriptionReference.AsBattle()!.Spawner.Table[type]);
+                    ((EncounterObjectsObjective)DescriptionReference.AsBattle().Spawner.Table.Require(type)).SetObjects(objects, GetPlayers(),
+                        lootSystem, position);
+                    AddObjective(type, DescriptionReference.AsBattle().Spawner.Table.Require(type));
                 }
             }
             return true;
         }
 
         ObjectDestroyedMessage? kill =
-            (ObjectDestroyedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.ObjectDestroyed);
+            StateMachineEvents.GetControllerMessage<ObjectDestroyedMessage>(@event);
         if (kill != null)
         {
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
             bool found = players.TryGetValue(kill.OwnerPlayer, out ContentPlayer? player);
             if (found)
             {
                 Vector offset = kill.Position - Position;
-                if (offset.Y * offset.Y + offset.Z * offset.Z + offset.X * offset.X < 1.0e8f && Mission!.DecrementPlayersLeft() <= 0)
+                if (offset.Y * offset.Y + offset.Z * offset.Z + offset.X * offset.X < 1.0e8f && Mission.DecrementPlayersLeft() <= 0)
                 {
-                    DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.GlobalFailOther, this, player);
-                    FailureReason = GameApi.SinglePlayer() ? 2 : 3;
+                    DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.GlobalFailOther, this, player);
+                    FailureReason = GameApi.SinglePlayer() ? MissionFailureReason.PlayerDied : MissionFailureReason.GroupLivesExhausted;
                     SetState(EncounterState.Failed);
                 }
             }
             return true;
         }
 
-        uint system = DescriptionReference.AsBattle()!.System!.GetId();
+        SystemId system = DescriptionReference.AsBattle().RequiredSystem.GetId();
 
         TriggerMessage? trigger = GetTrigger(@event, BattleTrigger.PlayersLeft);
         if (trigger != null)
         {
             PlayersLeftTime = (float)GameSupport.GetGameTime();
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.LeftCombatArea, this, GetTriggerPlayer(trigger));
+            DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.LeftCombatArea, this, GetTriggerPlayer(trigger));
 
             EncounterTimedObjective objective = new();
-            objective.StringId = DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.ReturnToBattle]!.StringId;
-            objective.SetTarget(FloatToInt(ContentModule.Current._battleReturnTime), system, EncounterObjectiveKind.MarkerValue, Position);
+            objective.StringId = DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.ReturnToBattle).StringId;
+            objective.SetTarget(FloatToInt(ContentModule.Current._battleReturnTime), system, EncounterObjective.MarkerValue, Position);
             InsertObjective(EncounterObjectiveKind.ReturnToBattle, objective, 0);
 
             AddTrigger(new PlayerNearTrigger(BattleTrigger.PlayersBack, GetId(), system, Position, Radius - 250.0f,
                 GetPlayers()));
             AddTrigger(new TimerTrigger(BattleTrigger.GiveUp, GetId(), ContentModule.Current._battleReturnTime));
 
-            StateMachineMessage update = new(EncounterMessageId.ReturnTime);
+            EncounterReturnTimeMessage update = new();
             SendDelayedMessageToSelf(update, ReturnTimeInterval, SmMessageScope.AnyState, 0);
             return true;
         }
@@ -309,7 +306,7 @@ public class BattleEncounter : EncounterGroup
         TriggerMessage? playersBack = GetTrigger(@event, BattleTrigger.PlayersBack);
         if (playersBack != null)
         {
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.ReenteredCombatArea, this, GetTriggerPlayer(playersBack));
+            DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.ReenteredCombatArea, this, GetTriggerPlayer(playersBack));
             SendTemporaryObjectives();
 
             EncounterObjective? objective = FindObjective(EncounterObjectiveKind.ReturnToBattle);
@@ -330,15 +327,15 @@ public class BattleEncounter : EncounterGroup
         {
             if (PlayersLeftTime != -1.0f && GameSupport.GetTimeDifference(PlayersLeftTime, GameSupport.GetGameTime()) >= ContentModule.Current._battleReturnTime - 1.0f)
             {
-                DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.GlobalFailCombatRange, this, GetTriggerPlayer(giveUp));
-                FailureReason = GameApi.SinglePlayer() ? 11 : 12;
+                DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.GlobalFailCombatRange, this, GetTriggerPlayer(giveUp));
+                FailureReason = GameApi.SinglePlayer() ? MissionFailureReason.RanFromBattle : MissionFailureReason.GroupRanFromBattle;
                 SetState(EncounterState.Failed);
                 PlayersLeftTime = -1.0f;
             }
             return true;
         }
 
-        if (StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ReturnTime) != null)
+        if (StateMachineEvents.GetStateMessage<EncounterReturnTimeMessage>(@event, GetState()) != null)
         {
             if (PlayersLeftTime == -1.0f)
             {
@@ -356,82 +353,82 @@ public class BattleEncounter : EncounterGroup
             float secondsLeft = ContentModule.Current._battleReturnTime - elapsed;
             if (secondsLeft > 0.0f)
             {
-                ((EncounterTimedObjective)objective!).SetTarget(FloatToInt(secondsLeft), system, EncounterObjectiveKind.MarkerValue,
+                ((EncounterTimedObjective)objective).SetTarget(FloatToInt(secondsLeft), system, EncounterObjective.MarkerValue,
                     Position);
                 InsertObjective(EncounterObjectiveKind.ReturnToBattle, objective, 0);
 
-                StateMachineMessage update = new(EncounterMessageId.ReturnTime);
+                EncounterReturnTimeMessage update = new();
                 SendDelayedMessageToSelf(update, ReturnTimeInterval, SmMessageScope.AnyState, 0);
             }
             else
             {
-                objective!.Delete();
+                objective.Delete();
             }
             return true;
         }
 
-        StateMachineMessage? shipDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ShipDestroyed);
+        EncounterShipDestroyedMessage? shipDestroyed = StateMachineEvents.GetStateMessage<EncounterShipDestroyedMessage>(@event, GetState());
         if (shipDestroyed != null)
         {
-            OnShipDestroyed(Ships!.Find(((ShipStateMessage)shipDestroyed).Object));
+            OnShipDestroyed(Ships.Get(shipDestroyed.Object));
             return true;
         }
 
         return false;
     }
 
-    private bool OnBegin(StateMachineEvent? @event)
+    private bool OnBegin(StateMachineEvent @event)
     {
         if (!StateMachineEvents.IsEnterEvent(@event))
         {
             return false;
         }
 
-        StateMachineMessage started = new(EncounterMessageId.EncounterStarted);
-        SendImmediateMessage(started, Mission!.GetId());
+        EncounterStartedMessage started = new();
+        SendImmediateMessage(started, Mission.GetId());
 
-        uint system = DescriptionReference.AsBattle()!.System!.GetId();
-        if (DescriptionReference.AsBattle()!.PreBattle.Active)
+        SystemId system = DescriptionReference.AsBattle().RequiredSystem.GetId();
+        if (DescriptionReference.AsBattle().PreBattle.Active)
         {
-            DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.GuideToPreBattle]!.SetTarget(system, EncounterObjectiveKind.MarkerValue, DescriptionReference.AsBattle()!.PreBattle.Position);
-            AddObjective(EncounterObjectiveKind.GuideToPreBattle, DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.GuideToPreBattle]);
+            DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.GuideToPreBattle).SetTarget(system, EncounterObjective.MarkerValue, DescriptionReference.AsBattle().PreBattle.Position);
+            AddObjective(EncounterObjectiveKind.GuideToPreBattle, DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.GuideToPreBattle));
             SetState(EncounterState.ToPreBattle);
         }
         else
         {
-            DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.GuideToMainBattle]!.SetTarget(system, EncounterObjectiveKind.MarkerValue, DescriptionReference.AsBattle()!.MainPosition());
-            AddObjective(EncounterObjectiveKind.GuideToMainBattle, DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.GuideToMainBattle]);
+            DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.GuideToMainBattle).SetTarget(system, EncounterObjective.MarkerValue, DescriptionReference.AsBattle().MainPosition());
+            AddObjective(EncounterObjectiveKind.GuideToMainBattle, DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.GuideToMainBattle));
             SetState(EncounterState.ToMainBattle);
         }
         Radius = BattleRadius;
 
-        foreach (ContentPlayer? player in GetPlayers())
+        foreach (ContentPlayer player in GetPlayers())
         {
-            if (player!.HasShip())
+            if (player.HasShip())
             {
-                OnPlayerEntered(player.GetClient(), player.GetSystem()!.GetId());
+                OnPlayerEntered(player.GetClient(), player.RequiredSystem.GetId());
             }
         }
         return true;
     }
 
-    private bool OnToPreBattle(StateMachineEvent? @event)
+    private bool OnToPreBattle(StateMachineEvent @event)
     {
-        uint system = DescriptionReference.AsBattle()!.System!.GetId();
+        SystemId system = DescriptionReference.AsBattle().RequiredSystem.GetId();
 
         if (StateMachineEvents.IsEnterEvent(@event))
         {
-            Position = DescriptionReference.AsBattle()!.PreBattle.Position;
-            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.PreBattleNear, GetId(), system, DescriptionReference.AsBattle()!.PreBattle.Position,
+            Position = DescriptionReference.AsBattle().PreBattle.Position;
+            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.PreBattleNear, GetId(), system, DescriptionReference.AsBattle().PreBattle.Position,
                 ShipSpawnRange, GetPlayers()));
-            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.PreBattleAlert, GetId(), system, DescriptionReference.AsBattle()!.PreBattle.Position,
+            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.PreBattleAlert, GetId(), system, DescriptionReference.AsBattle().PreBattle.Position,
                 AlertRange, GetPlayers()));
             return true;
         }
 
         if (GetTrigger(@event, BattleTrigger.PreBattleAlert) != null)
         {
-            SpacePop.AddEncounterZone(DescriptionReference.AsBattle()!.System!.GetId(), DescriptionReference.AsBattle()!.PreBattle.Position, AlertRange);
+            SpacePop.AddEncounterZone(DescriptionReference.AsBattle().RequiredSystem.GetId(), DescriptionReference.AsBattle().PreBattle.Position, AlertRange);
             Engaged = true;
             return true;
         }
@@ -439,7 +436,7 @@ public class BattleEncounter : EncounterGroup
         TriggerMessage? trigger = GetTrigger(@event, BattleTrigger.PreBattleNear);
         if (trigger != null)
         {
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.PlayerInPreBattleSpawnRange, this, GetTriggerPlayer(trigger));
+            DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.PlayerInPreBattleSpawnRange, this, GetTriggerPlayer(trigger));
             RemoveObjective(EncounterObjectiveKind.GuideToPreBattle);
             SetState(EncounterState.PreBattle);
             return true;
@@ -448,13 +445,13 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnPreBattle(StateMachineEvent? @event)
+    private bool OnPreBattle(StateMachineEvent @event)
     {
-        PreBattleSpawner battle = DescriptionReference.AsBattle()!.PreBattle;
+        PreBattleSpawner battle = DescriptionReference.AsBattle().PreBattle;
 
         if (StateMachineEvents.IsEnterEvent(@event))
         {
-            AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), DescriptionReference.AsBattle()!.System!.GetId(), battle.Position,
+            AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), DescriptionReference.AsBattle().RequiredSystem.GetId(), battle.Position,
                 Radius + 250.0f, GetPlayers()));
 
             if (battle.Groups.Count != 0)
@@ -465,7 +462,7 @@ public class BattleEncounter : EncounterGroup
                     EncounterShipGroup group = battle.Groups[groupIndex];
                     if (group.SpawnKind == ShipGroupSpawnKind.AfterStart)
                     {
-                        EncounterValueMessage spawn = new((uint)group.GetId());
+                        EncounterSpawnGroupMessage spawn = new() { Group = group.GetId() };
                         SendDelayedMessageToSelf(spawn, (float)group.SpawnValue, SmMessageScope.CurrentState, 0);
                     }
                 }
@@ -473,14 +470,14 @@ public class BattleEncounter : EncounterGroup
 
             switch (battle.EndKind)
             {
-                case 1:
+                case PreBattleEnd.Time:
                     AddStateTrigger(new TimerTrigger(BattleTrigger.PreBattleEnd, GetId(), (float)battle.EndValue));
                     break;
-                case 2:
-                    AddStateTrigger(new ShipCountTrigger(BattleTrigger.PreBattleEnd, GetId(), Ships!.Ships, battle.EndValue));
+                case PreBattleEnd.ShipCount:
+                    AddStateTrigger(new ShipCountTrigger(BattleTrigger.PreBattleEnd, GetId(), Ships.Ships, battle.EndValue));
                     break;
-                case 3:
-                    AddStateTrigger(new ShipHealthTrigger(BattleTrigger.PreBattleEnd, GetId(), Ships!.Ships, battle.EndValue,
+                case PreBattleEnd.BigShipHealth:
+                    AddStateTrigger(new ShipHealthTrigger(BattleTrigger.PreBattleEnd, GetId(), Ships.Ships, battle.EndValue,
                         EncounterShipRole.Big));
                     break;
             }
@@ -491,11 +488,11 @@ public class BattleEncounter : EncounterGroup
         {
             if (!battle.Groups.HasWaiting())
             {
-                if (Ships!.Find(0, EncounterObjectState.Alive, EncounterObjectFlags.None).Count > 0)
+                if (Ships.Find(null, EncounterObjectState.Alive).Count > 0)
                 {
                     GoToMainBattle(EncounterCommEvent.SuccessNotKilledAllGoingToMain);
                 }
-                else if (DescriptionReference.AsBattle()!.MainBattle.Groups.HasWaiting())
+                else if (DescriptionReference.AsBattle().MainBattle.Groups.HasWaiting())
                 {
                     GoToMainBattle(EncounterCommEvent.SuccessKilledAllGoingToMain);
                 }
@@ -512,33 +509,33 @@ public class BattleEncounter : EncounterGroup
         {
             if (battle.Groups.HasWaiting() || HasShipObjectives())
             {
-                SpawnGroup((int)trigger.Object, battle, BattleTrigger.PreBattleSpawn);
+                SpawnGroup(trigger.Group, battle, BattleTrigger.PreBattleSpawn);
             }
             return true;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.SpawnGroup);
+        EncounterSpawnGroupMessage? message = StateMachineEvents.GetStateMessage<EncounterSpawnGroupMessage>(@event, GetState());
         if (message != null)
         {
-            SpawnGroup((int)((EncounterValueMessage)message).Value, battle, BattleTrigger.PreBattleSpawn);
+            SpawnGroup(message.Group, battle, BattleTrigger.PreBattleSpawn);
             return true;
         }
 
-        if (StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ShipGroupDestroyed) != null)
+        if (StateMachineEvents.GetStateMessage<EncounterShipGroupDestroyedMessage>(@event, GetState()) != null)
         {
             return true;
         }
 
-        StateMachineMessage? lastShipDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ShipLastDestroyed);
+        EncounterShipLastDestroyedMessage? lastShipDestroyed = StateMachineEvents.GetStateMessage<EncounterShipLastDestroyedMessage>(@event, GetState());
         if (lastShipDestroyed != null)
         {
-            OnShipGroupDestroyed(((ShipStateMessage)lastShipDestroyed).Object);
+            OnShipGroupDestroyed(lastShipDestroyed.Object);
             if (!battle.Groups.HasWaiting() && ClearForEnd())
             {
-                if (DescriptionReference.AsBattle()!.MainBattle.Groups.HasWaiting())
+                if (DescriptionReference.AsBattle().MainBattle.Groups.HasWaiting())
                 {
-                    DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.SuccessKilledAllGoingToMain, this, null);
-                    AddObjective(EncounterObjectiveKind.GuideToMainBattle, battle.Table[EncounterObjectiveKind.GuideToMainFromPre]);
+                    DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.SuccessKilledAllGoingToMain, this, null);
+                    AddObjective(EncounterObjectiveKind.GuideToMainBattle, battle.Table.Require(EncounterObjectiveKind.GuideToMainFromPre));
                     SetState(EncounterState.ToMainBattle);
                 }
                 else
@@ -551,22 +548,22 @@ public class BattleEncounter : EncounterGroup
 
         if (StateMachineEvents.IsExitEvent(@event))
         {
-            if (GetNextState() == EncounterState.ToMainBattle)
+            if ((EncounterState)GetNextState() == EncounterState.ToMainBattle)
             {
                 Radius = OuterRadius;
 
-                NpcDirective? stay = NpcDirective.Create(NpcDirectiveType.StayInRange);
-                ((NpcStayInRangeDirective)stay).SetTarget(DescriptionReference.AsBattle()!.MainPosition(), StayRange);
+                NpcStayInRangeDirective stay = new();
+                stay.SetTarget(DescriptionReference.AsBattle().MainPosition(), StayRange);
 
-                NpcDirective? directive = NpcDirective.Create(NpcDirectiveType.GotoPosition);
-                ((NpcGotoDirective)directive).SetTarget(DescriptionReference.AsBattle()!.MainPosition(), 750.0f, ContentTime.NotSet, 0, false, true);
+                NpcGotoPositionDirective directive = new();
+                directive.SetTarget(DescriptionReference.AsBattle().MainPosition(), 750.0f, ContentTime.NotSet, ObjectId.None, false, true);
 
-                EncounterObjectList objects = Ships!.Find(0, EncounterObjectState.Alive, EncounterObjectFlags.None);
+                EncounterObjectList objects = Ships.Find(null, EncounterObjectState.Alive);
                 foreach (EncounterObject? ship in objects)
                 {
-                    NpcDirectives? npc = ship!.Npc;
+                    NpcDirectives npc = ship.Npc;
                     NpcGroups.BreakFormation(npc);
-                    npc!.CancelDirectives();
+                    npc.CancelDirectives();
                     npc.AddDirective(stay);
                     npc.AddDirective(directive);
                     npc.RestartDirectives();
@@ -578,66 +575,66 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnToMainBattle(StateMachineEvent? @event)
+    private bool OnToMainBattle(StateMachineEvent @event)
     {
-        uint system = DescriptionReference.AsBattle()!.System!.GetId();
+        SystemId system = DescriptionReference.AsBattle().RequiredSystem.GetId();
 
         if (StateMachineEvents.IsEnterEvent(@event))
         {
-            Vector target = DescriptionReference.AsBattle()!.MainPosition();
+            Vector target = DescriptionReference.AsBattle().MainPosition();
             Vector oldCenter = Position;
             foreach (EncounterObjective? objective in Objectives)
             {
                 Vector position = default;
-                if (objective!.GetPosition(ref position) && position.Equal(oldCenter, 1.0f))
+                if (objective.GetPosition(ref position) && position.Equal(oldCenter, 1.0f))
                 {
                     objective.SetPosition(target);
                 }
             }
             Position = target;
 
-            if (DescriptionReference.AsBattle()!.PreBattle.Active)
+            if (DescriptionReference.AsBattle().PreBattle.Active)
             {
-                AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), system, DescriptionReference.AsBattle()!.MainPosition(),
+                AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), system, DescriptionReference.AsBattle().MainPosition(),
                     Radius + 250.0f, GetPlayers()));
             }
-            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleApproach, GetId(), system, DescriptionReference.AsBattle()!.MainPosition(),
+            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleApproach, GetId(), system, DescriptionReference.AsBattle().MainPosition(),
                 SolarSpawnRange, GetPlayers()));
-            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleAlert, GetId(), system, DescriptionReference.AsBattle()!.MainPosition(),
+            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleAlert, GetId(), system, DescriptionReference.AsBattle().MainPosition(),
                 AlertRange, GetPlayers()));
             return true;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ShipLastDestroyed);
+        EncounterShipLastDestroyedMessage? message = StateMachineEvents.GetStateMessage<EncounterShipLastDestroyedMessage>(@event, GetState());
         if (message != null)
         {
-            OnShipGroupDestroyed(((ShipStateMessage)message).Object);
-            if (!DescriptionReference.AsBattle()!.MainBattle.Groups.HasWaiting() && !HasShipObjectives() && !HasLootObjectives())
+            OnShipGroupDestroyed(message.Object);
+            if (!DescriptionReference.AsBattle().MainBattle.Groups.HasWaiting() && !HasShipObjectives() && !HasLootObjectives())
             {
                 SetState(EncounterState.Success);
             }
             return true;
         }
 
-        StateMachineMessage? solarDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.SolarDestroyed);
+        EncounterSolarDestroyedMessage? solarDestroyed = StateMachineEvents.GetStateMessage<EncounterSolarDestroyedMessage>(@event, GetState());
         if (solarDestroyed != null)
         {
             EncounterSolar solar = (EncounterSolar)
-                Solars!.Find(((SolarStateMessage)solarDestroyed).Object)!;
-            if (Solars.Find(solar.Kind, EncounterObjectState.Alive, EncounterObjectFlags.Target).Count > 0)
+                Solars.Get(solarDestroyed.Object);
+            if (Solars.Find(solar.Kind, EncounterObjectState.Alive, targetsOnly: true).Count > 0)
             {
                 return true;
             }
             switch (solar.Kind)
             {
-                case 0:
+                case SolarKind.Big:
                     RemoveObjective(EncounterObjectiveKind.KillBigSolar);
                     break;
-                case 1:
+                case SolarKind.Defensive:
                     RemoveObjective(EncounterObjectiveKind.KillOtherSolars);
                     break;
             }
-            if (Solars.Find(-1, EncounterObjectState.Alive, EncounterObjectFlags.Target).Count > 0)
+            if (Solars.Find(SolarKind.None, EncounterObjectState.Alive, targetsOnly: true).Count > 0)
             {
                 return true;
             }
@@ -645,7 +642,7 @@ public class BattleEncounter : EncounterGroup
             {
                 RemoveObjective(EncounterObjectiveKind.DontKillShips);
             }
-            if (!DescriptionReference.AsBattle()!.MainBattle.Groups.HasWaiting() && !HasLootObjectives() && !HasShipObjectives())
+            if (!DescriptionReference.AsBattle().MainBattle.Groups.HasWaiting() && !HasLootObjectives() && !HasShipObjectives())
             {
                 if (HasObjective(EncounterObjectiveKind.ReturnToBattle))
                 {
@@ -660,16 +657,16 @@ public class BattleEncounter : EncounterGroup
         TriggerMessage? trigger = GetTrigger(@event, BattleTrigger.MainBattleApproach);
         if (trigger != null)
         {
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.PlayerInMainBattleSolarSpawnRange, this, GetTriggerPlayer(trigger));
-            SpawnSolars(DescriptionReference.AsBattle()!.MainSolars.Groups);
-            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleClose, GetId(), system, DescriptionReference.AsBattle()!.MainPosition(),
+            DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.PlayerInMainBattleSolarSpawnRange, this, GetTriggerPlayer(trigger));
+            SpawnSolars(DescriptionReference.AsBattle().MainSolars.Groups);
+            AddStateTrigger(new PlayerNearTrigger(BattleTrigger.MainBattleClose, GetId(), system, DescriptionReference.AsBattle().MainPosition(),
                 ShipSpawnRange, GetPlayers()));
             return true;
         }
 
         if (GetTrigger(@event, BattleTrigger.MainBattleAlert) != null)
         {
-            SpacePop.AddEncounterZone(DescriptionReference.AsBattle()!.System!.GetId(), DescriptionReference.AsBattle()!.MainPosition(), AlertRange);
+            SpacePop.AddEncounterZone(DescriptionReference.AsBattle().RequiredSystem.GetId(), DescriptionReference.AsBattle().MainPosition(), AlertRange);
             Engaged = true;
             return true;
         }
@@ -677,7 +674,7 @@ public class BattleEncounter : EncounterGroup
         TriggerMessage? mainBattleClose = GetTrigger(@event, BattleTrigger.MainBattleClose);
         if (mainBattleClose != null)
         {
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.PlayerInMainBattleShipSpawnRange, this, GetTriggerPlayer(mainBattleClose));
+            DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.PlayerInMainBattleShipSpawnRange, this, GetTriggerPlayer(mainBattleClose));
             SetState(EncounterState.MainBattle);
             return true;
         }
@@ -691,30 +688,28 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnMainBattle(StateMachineEvent? @event)
+    private bool OnMainBattle(StateMachineEvent @event)
     {
-        BattleShipSpawner battle = DescriptionReference.AsBattle()!.MainBattle;
-        uint system = DescriptionReference.AsBattle()!.System!.GetId();
+        BattleShipSpawner battle = DescriptionReference.AsBattle().MainBattle;
+        SystemId system = DescriptionReference.AsBattle().RequiredSystem.GetId();
 
         if (StateMachineEvents.IsEnterEvent(@event))
         {
             Radius = BattleRadius;
 
-            EncounterObjectList defensiveSolars = Solars!.Find(1, EncounterObjectState.Alive, EncounterObjectFlags.Target);
+            EncounterObjectList defensiveSolars = Solars.Find(SolarKind.Defensive, EncounterObjectState.Alive, targetsOnly: true);
             if (defensiveSolars.Count > 0)
             {
-                EncounterObjective? objective = DescriptionReference.AsBattle()!.MainSolars.Table[EncounterObjectiveKind.KillOtherSolars];
-                ((EncounterObjectsObjective)objective!).SetObjects(defensiveSolars, GetPlayers(), EncounterObjectFlags.Target,
-                    system, Position);
+                EncounterObjective objective = DescriptionReference.AsBattle().MainSolars.Table.Require(EncounterObjectiveKind.KillOtherSolars);
+                ((EncounterObjectsObjective)objective).SetObjects(defensiveSolars, GetPlayers(), system, Position);
                 AddObjective(EncounterObjectiveKind.KillOtherSolars, objective);
             }
 
-            EncounterObjectList bigSolars = Solars.Find(0, EncounterObjectState.Alive, EncounterObjectFlags.Target);
+            EncounterObjectList bigSolars = Solars.Find(SolarKind.Big, EncounterObjectState.Alive, targetsOnly: true);
             if (bigSolars.Count > 0)
             {
-                EncounterObjective? objective = DescriptionReference.AsBattle()!.MainSolars.Table[EncounterObjectiveKind.KillBigSolar];
-                ((EncounterObjectsObjective)objective!).SetObjects(bigSolars, GetPlayers(), EncounterObjectFlags.Target,
-                    system, Position);
+                EncounterObjective objective = DescriptionReference.AsBattle().MainSolars.Table.Require(EncounterObjectiveKind.KillBigSolar);
+                ((EncounterObjectsObjective)objective).SetObjects(bigSolars, GetPlayers(), system, Position);
                 AddObjective(EncounterObjectiveKind.KillBigSolar, objective);
             }
 
@@ -728,13 +723,13 @@ public class BattleEncounter : EncounterGroup
                 {
                     if (group.SpawnKind == ShipGroupSpawnKind.AfterStart)
                     {
-                        EncounterValueMessage spawn = new((uint)group.GetId());
+                        EncounterSpawnGroupMessage spawn = new() { Group = group.GetId() };
                         SendDelayedMessageToSelf(spawn, (float)group.SpawnValue, SmMessageScope.CurrentState, 0);
                     }
                 }
             }
 
-            AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), system, DescriptionReference.AsBattle()!.MainPosition(),
+            AddStateTrigger(new PlayerFarTrigger(BattleTrigger.PlayersLeft, GetId(), system, DescriptionReference.AsBattle().MainPosition(),
                 Radius + 250.0f, GetPlayers()));
             return true;
         }
@@ -744,22 +739,22 @@ public class BattleEncounter : EncounterGroup
         {
             if (battle.Groups.HasWaiting() || HasShipObjectives())
             {
-                SpawnGroup((int)trigger.Object, battle, BattleTrigger.MainBattleSpawn);
+                SpawnGroup(trigger.Group, battle, BattleTrigger.MainBattleSpawn);
             }
             return true;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.SpawnGroup);
+        EncounterSpawnGroupMessage? message = StateMachineEvents.GetStateMessage<EncounterSpawnGroupMessage>(@event, GetState());
         if (message != null)
         {
-            SpawnGroup((int)((EncounterValueMessage)message).Value, battle, BattleTrigger.MainBattleSpawn);
+            SpawnGroup(message.Group, battle, BattleTrigger.MainBattleSpawn);
             return true;
         }
 
-        StateMachineMessage? lastShipDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.ShipLastDestroyed);
+        EncounterShipLastDestroyedMessage? lastShipDestroyed = StateMachineEvents.GetStateMessage<EncounterShipLastDestroyedMessage>(@event, GetState());
         if (lastShipDestroyed != null)
         {
-            OnShipGroupDestroyed(((ShipStateMessage)lastShipDestroyed).Object);
+            OnShipGroupDestroyed(lastShipDestroyed.Object);
             if (!battle.Groups.HasWaiting() && ClearForEnd())
             {
                 SetState(EncounterState.Success);
@@ -767,19 +762,19 @@ public class BattleEncounter : EncounterGroup
             return true;
         }
 
-        StateMachineMessage? solarDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.SolarDestroyed);
+        EncounterSolarDestroyedMessage? solarDestroyed = StateMachineEvents.GetStateMessage<EncounterSolarDestroyedMessage>(@event, GetState());
         if (solarDestroyed != null)
         {
             EncounterSolar solar = (EncounterSolar)
-                Solars!.Find(((SolarStateMessage)solarDestroyed).Object)!;
-            if (Solars.Find(solar.Kind, EncounterObjectState.Alive, EncounterObjectFlags.Target).Count == 0)
+                Solars.Get(solarDestroyed.Object);
+            if (Solars.Find(solar.Kind, EncounterObjectState.Alive, targetsOnly: true).Count == 0)
             {
                 switch (solar.Kind)
                 {
-                    case 0:
+                    case SolarKind.Big:
                         RemoveObjective(EncounterObjectiveKind.KillBigSolar);
                         break;
-                    case 1:
+                    case SolarKind.Defensive:
                         RemoveObjective(EncounterObjectiveKind.KillOtherSolars);
                         break;
                 }
@@ -798,35 +793,33 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnLoot(StateMachineEvent? @event)
+    private bool OnLoot(StateMachineEvent @event)
     {
-        if (StateMachineEvents.IsEnterEvent(@event) || StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.Docked) != null)
+        if (StateMachineEvents.IsEnterEvent(@event) || StateMachineEvents.GetControllerMessage<DockedMessage>(@event) != null)
         {
             return true;
         }
 
-        StateMachineMessage? message = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterEvent);
+        EncounterEventMessage? message = StateMachineEvents.GetStateMessage<EncounterEventMessage>(@event, GetState());
         if (message != null)
         {
-            uint client = ((EncounterEventMessage)message).Value;
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-            bool found = players.TryGetValue(client, out ContentPlayer? player);
-            if (found && player!.HasShip())
+            ClientId client = message.Client;
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+            if (players.TryGetValue(client, out ContentPlayer? player) && player.HasShip())
             {
-                EncounterObjectList objects = Loot!.Find(0, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Carried, client);
+                EncounterObjectList objects = Loot.Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Carried, client);
                 if (objects.Count > 0)
                 {
-                    DropLoot((EncounterLoot?)objects[0]);
+                    DropLoot((EncounterLoot)objects[0]);
                 }
             }
             return false;
         }
 
-        StateMachineMessage? lootTractored = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootTractored);
-        if (lootTractored != null)
+        EncounterLootTractoredMessage? tractored = StateMachineEvents.GetStateMessage<EncounterLootTractoredMessage>(@event, GetState());
+        if (tractored != null)
         {
-            LootStateMessage tractored = (LootStateMessage)lootTractored;
-            EncounterLoot loot = (EncounterLoot)Loot!.Find(tractored.Object)!;
+            EncounterLoot loot = (EncounterLoot)Loot.Get(tractored.Object);
             switch (loot.Goal)
             {
                 case LootGoal.Destroy:
@@ -835,9 +828,9 @@ public class BattleEncounter : EncounterGroup
 
                 case LootGoal.Return:
                 {
-                    ContentPlayer? player = ContentPlayer.FindByShip(tractored.Value);
-                    SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-                    if (!players.ContainsKey(player!.GetClient()))
+                    ContentPlayer player = ContentPlayer.RequireByShip(tractored.Ship);
+                    SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+                    if (!players.ContainsKey(player.GetClient()))
                     {
                         DropLoot(loot);
                         break;
@@ -845,28 +838,28 @@ public class BattleEncounter : EncounterGroup
 
                     RemoveObjective(EncounterObjectiveKind.TractorLoot);
 
-                    ContentPlayer? owner = ContentPlayer.Find(loot.CarrierClient);
-                    BaseInfo? @base = BaseInfo.Find(DescriptionReference.AsBattle()!.OfferBase);
-                    Vector from = owner!.GetShip()!.GetPosition();
-                    uint dock = @base!.FindDockObject(ref from);
+                    ContentPlayer owner = ContentPlayer.Require(loot.CarrierClient);
+                    BaseInfo @base = BaseInfo.Require(DescriptionReference.AsBattle().OfferBase);
+                    Vector from = owner.RequiredShip.GetPosition();
+                    ObjectId dock = @base.FindDockObject(ref from);
 
                     Vector position = default;
                     Matrix3 orientation = default;
                     SpaceObjects.GetLocation(dock, ref position, ref orientation);
 
-                    List<uint> ids = [dock];
-                    EncounterObjective? objective = DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.ReturnLoot];
-                    ((EncounterObjectsObjective)objective!).SetObjectIds(ids, GetPlayers(),
-                        @base.GetSystem()!.GetId(), position);
+                    List<ObjectId> ids = [dock];
+                    EncounterObjective objective = DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.ReturnLoot);
+                    ((EncounterObjectsObjective)objective).SetObjectIds(ids, GetPlayers(),
+                        @base.GetSystem().GetId(), position);
                     AddObjective(EncounterObjectiveKind.ReturnLoot, objective);
                     break;
                 }
 
                 case LootGoal.Tractor:
                 {
-                    ContentPlayer? player = ContentPlayer.FindByShip(tractored.Value);
-                    SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-                    if (players.ContainsKey(player!.GetClient()))
+                    ContentPlayer player = ContentPlayer.RequireByShip(tractored.Ship);
+                    SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+                    if (players.ContainsKey(player.GetClient()))
                     {
                         RemoveObjective(EncounterObjectiveKind.TractorLoot);
                         SetState(EncounterState.Success);
@@ -881,10 +874,10 @@ public class BattleEncounter : EncounterGroup
             return true;
         }
 
-        StateMachineMessage? lootDropped = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootDropped);
+        EncounterLootDroppedMessage? lootDropped = StateMachineEvents.GetStateMessage<EncounterLootDroppedMessage>(@event, GetState());
         if (lootDropped != null)
         {
-            EncounterLoot loot = (EncounterLoot)Loot!.Find(((LootStateMessage)lootDropped).Object)!;
+            EncounterLoot loot = (EncounterLoot)Loot.Get(lootDropped.Object);
             if (loot.Goal != LootGoal.Destroy && loot.Goal != LootGoal.Tractor && loot.Goal != LootGoal.Return)
             {
                 return true;
@@ -892,7 +885,7 @@ public class BattleEncounter : EncounterGroup
 
             Vector position = default;
             Matrix3 orientation = default;
-            uint system = 0;
+            SystemId system = SystemId.None;
             SpaceObjects.GetLocation(loot.Object, ref position, ref orientation);
             SpaceObjects.GetSystem(loot.GetObject(), ref system);
 
@@ -903,32 +896,30 @@ public class BattleEncounter : EncounterGroup
 
                 EncounterObjectList objects = new();
                 objects.Add(loot);
-                EncounterObjective? objective = DescriptionReference.AsBattle()!.Spawner.Table[EncounterObjectiveKind.TractorLoot];
-                ((EncounterObjectsObjective)objective!).SetObjects(objects, GetPlayers(), EncounterObjectFlags.Target,
-                    system, position);
+                EncounterObjective objective = DescriptionReference.AsBattle().Spawner.Table.Require(EncounterObjectiveKind.TractorLoot);
+                ((EncounterObjectsObjective)objective).SetObjects(objects, GetPlayers(), system, position);
                 AddObjective(EncounterObjectiveKind.TractorLoot, objective);
             }
             else
             {
-                int type = loot.Goal == LootGoal.Destroy ? EncounterObjectiveKind.DestroyLoot : EncounterObjectiveKind.TractorLoot;
+                EncounterObjectiveKind type = loot.Goal == LootGoal.Destroy ? EncounterObjectiveKind.DestroyLoot : EncounterObjectiveKind.TractorLoot;
                 EncounterObjective? found = FindObjective(type);
                 if (found == null)
                 {
                     return true;
                 }
-                EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, 0, EncounterObjectState.Alive, 0);
+                EncounterObjectList objects = Loot.Find(loot.Goal, EncounterPartKind.CriticalLoot, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
                 EncounterObjectsObjective objective = (EncounterObjectsObjective)found;
-                objective.SetObjects(objects, GetPlayers(), EncounterObjectFlags.Target, system, position);
+                objective.SetObjects(objects, GetPlayers(), system, position);
                 RestartObjective(objective.GetObjectiveKind());
             }
             return true;
         }
 
-        StateMachineMessage? lootDestroyed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootDestroyed);
-        if (lootDestroyed != null)
+        EncounterLootDestroyedMessage? destroyed = StateMachineEvents.GetStateMessage<EncounterLootDestroyedMessage>(@event, GetState());
+        if (destroyed != null)
         {
-            LootStateMessage destroyed = (LootStateMessage)lootDestroyed;
-            switch (((EncounterLoot)Loot!.Find(destroyed.Object)!).Goal)
+            switch (((EncounterLoot)Loot.Get(destroyed.Object)).Goal)
             {
                 case LootGoal.Destroy:
                     RemoveObjective(EncounterObjectiveKind.DestroyLoot);
@@ -936,35 +927,35 @@ public class BattleEncounter : EncounterGroup
                     break;
                 case LootGoal.Tractor:
                     RemoveObjective(EncounterObjectiveKind.TractorLoot);
-                    DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.GlobalFailDestroyedCriticalLoot, this,
-                        ContentPlayer.FindByShip(destroyed.Value));
-                    FailureReason = 4;
+                    DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.GlobalFailDestroyedCriticalLoot, this,
+                        ContentPlayer.FindByShip(destroyed.Ship));
+                    FailureReason = MissionFailureReason.CargoDestroyed;
                     SetState(EncounterState.Failed);
                     break;
                 case LootGoal.Return:
                     RemoveObjective(EncounterObjectiveKind.TractorLoot);
-                    DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.GlobalFailDestroyedCriticalLoot, this,
-                        ContentPlayer.FindByShip(destroyed.Value));
-                    FailureReason = 5;
+                    DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.GlobalFailDestroyedCriticalLoot, this,
+                        ContentPlayer.FindByShip(destroyed.Ship));
+                    FailureReason = MissionFailureReason.EscapePodDestroyed;
                     SetState(EncounterState.Failed);
                     break;
             }
             return true;
         }
 
-        StateMachineMessage? lootVanished = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootVanished);
+        EncounterLootVanishedMessage? lootVanished = StateMachineEvents.GetStateMessage<EncounterLootVanishedMessage>(@event, GetState());
         if (lootVanished != null)
         {
-            switch (((EncounterLoot)Loot!.Find(((LootStateMessage)lootVanished).Object)!).Goal)
+            switch (((EncounterLoot)Loot.Get(lootVanished.Object)).Goal)
             {
                 case LootGoal.Destroy:
-                    FailureReason = 6;
+                    FailureReason = MissionFailureReason.DestroyTargetAbandoned;
                     break;
                 case LootGoal.Tractor:
-                    FailureReason = 7;
+                    FailureReason = MissionFailureReason.TractorTargetAbandoned;
                     break;
                 case LootGoal.Return:
-                    FailureReason = 8;
+                    FailureReason = MissionFailureReason.EscapePodAbandoned;
                     break;
             }
             SetState(EncounterState.Failed);
@@ -972,38 +963,37 @@ public class BattleEncounter : EncounterGroup
         }
 
         ObjectDestroyedMessage? kill =
-            (ObjectDestroyedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.ObjectDestroyed);
+            StateMachineEvents.GetControllerMessage<ObjectDestroyedMessage>(@event);
         if (kill != null)
         {
-            SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
+            SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
             if (players.ContainsKey(kill.OwnerPlayer))
             {
-                EncounterObjectList objects = Loot!.Find(0, EncounterPartKind.CriticalLoot, 0, 0, 0);
+                EncounterObjectList objects = Loot.Find(null, EncounterPartKind.CriticalLoot, ObjectId.None, null, ClientId.All);
                 EncounterLoot? loot = objects.Count == 0 ? null : (EncounterLoot?)objects[0];
                 if (loot != null && loot.State == EncounterObjectState.Carried && loot.CarrierClient == kill.OwnerPlayer)
                 {
-                    FailureReason = 9;
+                    FailureReason = MissionFailureReason.EscapePodDestroyedInTransit;
                     SetState(EncounterState.Failed);
                 }
             }
             return false;
         }
 
-        StateMachineMessage? lootDocked = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.LootDocked);
-        if (lootDocked != null)
+        EncounterLootDockedMessage? docked = StateMachineEvents.GetStateMessage<EncounterLootDockedMessage>(@event, GetState());
+        if (docked != null)
         {
-            LootPlayerMessage docked = (LootPlayerMessage)lootDocked;
-            if (((EncounterLoot)Loot!.Find(docked.Object)!).Goal != LootGoal.Return)
+            if (((EncounterLoot)Loot.Get(docked.Object)).Goal != LootGoal.Return)
             {
                 return true;
             }
-            if (docked.Target == DescriptionReference.AsBattle()!.OfferBase)
+            if (docked.Target == DescriptionReference.AsBattle().OfferBase)
             {
                 RemoveObjective(EncounterObjectiveKind.ReturnLoot);
                 SetState(EncounterState.Success);
                 return true;
             }
-            FailureReason = 10;
+            FailureReason = MissionFailureReason.EscapePodAtWrongBase;
             SetState(EncounterState.Failed);
             return true;
         }
@@ -1011,7 +1001,7 @@ public class BattleEncounter : EncounterGroup
         return false;
     }
 
-    private bool OnEnd(StateMachineEvent? @event, int state)
+    private bool OnEnd(StateMachineEvent @event, EncounterState state)
     {
         if (StateMachineEvents.IsEnterEvent(@event))
         {
@@ -1023,26 +1013,26 @@ public class BattleEncounter : EncounterGroup
 
             if (state == EncounterState.Success)
             {
-                DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.GlobalSuccess, this, null);
+                DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.GlobalSuccess, this, null);
             }
-            StateMachineMessage timeout = new(IStateMachine.TimeoutMessage);
+            TimeoutStateMessage timeout = new();
             SendDelayedMessageToSelf(timeout, EndDelay, SmMessageScope.CurrentState, 0);
             return true;
         }
 
-        if (state != EncounterState.Done && StateMachineEvents.GetStateMessage(@event, GetState(), IStateMachine.TimeoutMessage) != null)
+        if (state != EncounterState.Done && StateMachineEvents.GetStateMessage<TimeoutStateMessage>(@event, GetState()) != null)
         {
-            uint receiver = Mission!.GetId();
+            uint receiver = Mission.GetId();
             if (state == EncounterState.Success)
             {
                 OnTimeout();
 
-                StateMachineMessage done = new(EncounterMessageId.EncounterDone);
+                EncounterDoneMessage done = new();
                 SendDelayedMessage(done, 0.001f, receiver);
             }
             else
             {
-                EncounterTimerMessage failed = new((uint)FailureReason);
+                EncounterTimerMessage failed = new() { Value = FailureReason };
                 SendDelayedMessage(failed, 0.001f, receiver);
             }
             SetState(EncounterState.Done);
@@ -1059,37 +1049,37 @@ public class BattleEncounter : EncounterGroup
 
     public override void CleanUp()
     {
-        if (DescriptionReference.AsBattle()!.PreBattle.Active)
+        if (DescriptionReference.AsBattle().PreBattle.Active)
         {
-            SpacePop.RemoveEncounterZone(DescriptionReference.AsBattle()!.System!.GetId(), DescriptionReference.AsBattle()!.PreBattle.Position, AlertRange);
+            SpacePop.RemoveEncounterZone(DescriptionReference.AsBattle().RequiredSystem.GetId(), DescriptionReference.AsBattle().PreBattle.Position, AlertRange);
         }
-        SpacePop.RemoveEncounterZone(DescriptionReference.AsBattle()!.System!.GetId(), DescriptionReference.AsBattle()!.MainPosition(), AlertRange);
+        SpacePop.RemoveEncounterZone(DescriptionReference.AsBattle().RequiredSystem.GetId(), DescriptionReference.AsBattle().MainPosition(), AlertRange);
 
-        EncounterObjectList shipList = Ships!.Find(0, EncounterObjectState.Alive, EncounterObjectFlags.None);
+        EncounterObjectList shipList = Ships.Find(null, EncounterObjectState.Alive);
         ShipAi.SetZoneBehaviorParameters parameters = new();
-        parameters.Mode = 2;
+        parameters.Mode = ZoneMode.Clear;
         foreach (EncounterObject? ship in shipList)
         {
-            NpcShip? npc = ship!.Npc;
-            npc!.SetDespawnTime(24.0f);
+            NpcShip npc = ship.Npc;
+            npc.SetDespawnTime(24.0f);
             ShipAi.SubmitState(npc.GetId(), parameters);
             if (!NpcDirectives.IsFollower(npc))
             {
-                MetaBehaviorParameters behavior = new(4, npc);
+                MetaBehaviorParameters behavior = new(MetaBehaviorType.Wander, npc);
                 npc.SetBehavior(behavior, true);
             }
         }
 
-        EncounterObjectList solarList = Solars!.Find(-1, EncounterObjectState.Alive, EncounterObjectFlags.None);
+        EncounterObjectList solarList = Solars.Find(SolarKind.None, EncounterObjectState.Alive);
         foreach (EncounterObject? solar in solarList)
         {
-            DescriptionReference.AsBattle()!.System!.SetFarSolar(solar!.GetObject(), true);
+            DescriptionReference.AsBattle().RequiredSystem.SetFarSolar(solar.GetObject(), true);
         }
 
-        EncounterObjectList lootList = Loot!.Find(0, 0, 0, EncounterObjectState.Alive, 0);
+        EncounterObjectList lootList = Loot.Find(null, null, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
         foreach (EncounterObject? encounterObject in lootList)
         {
-            if (((EncounterLoot)encounterObject!).Kind != EncounterPartKind.CriticalLoot)
+            if (((EncounterLoot)encounterObject).Kind != EncounterPartKind.CriticalLoot)
             {
                 SpaceObjects.SetInvincible(encounterObject.GetObject(), false, true, 0.0f);
             }
@@ -1102,77 +1092,78 @@ public class BattleEncounter : EncounterGroup
         OnPlayersChanged(GetPlayers());
     }
 
-    public virtual void OnPlayersChanged(List<ContentPlayer?>? players)
+    public virtual void OnPlayersChanged(List<ContentPlayer> players)
     {
-        EncounterObjectList shipList = Ships!.Find(0, EncounterObjectState.Alive, EncounterObjectFlags.None);
-        foreach (EncounterObject? ship in shipList)
+        EncounterObjectList shipList = Ships.Find(null, EncounterObjectState.Alive);
+        foreach (EncounterObject ship in shipList)
         {
-            foreach (ContentPlayer? player in players!)
+            foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player!.GetClient(), ship!.Npc!.GetId(), 0);
+                Player.MarkObject(player.GetClient(), ship.Npc.GetId(), false);
             }
         }
 
-        EncounterObjectList solarList = Solars!.Find(-1, EncounterObjectState.Alive, EncounterObjectFlags.None);
+        EncounterObjectList solarList = Solars.Find(SolarKind.None, EncounterObjectState.Alive);
         foreach (EncounterObject? solar in solarList)
         {
-            foreach (ContentPlayer? player in players!)
+            foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player!.GetClient(), solar!.GetObject(), 0);
+                Player.MarkObject(player.GetClient(), solar.GetObject(), false);
             }
         }
 
-        EncounterObjectList lootList = Loot!.Find(0, 0, 0, EncounterObjectState.Alive, 0);
+        EncounterObjectList lootList = Loot.Find(null, null, ObjectId.None, EncounterObjectState.Alive, ClientId.All);
         foreach (EncounterObject? item in lootList)
         {
-            foreach (ContentPlayer? player in players!)
+            foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player!.GetClient(), item!.GetObject(), 0);
+                Player.MarkObject(player.GetClient(), item.GetObject(), false);
             }
         }
 
-        foreach (ContentPlayer? player in players!)
+        foreach (ContentPlayer? player in players)
         {
-            EncounterObjectList carried = Loot.Find(0, 0, 0, EncounterObjectState.Carried, player!.GetClient());
+            EncounterObjectList carried = Loot.Find(null, null, ObjectId.None, EncounterObjectState.Carried, player.GetClient());
             foreach (EncounterObject? carriedObject in carried)
             {
-                EncounterLoot loot = (EncounterLoot)carriedObject!;
+                EncounterLoot loot = (EncounterLoot)carriedObject;
                 Player.RemoveCargo(loot.CarrierClient, loot.CargoId, 1);
             }
         }
     }
 
-    public override bool AppendParameter(int parameter, FormattedText? text)
+    public override bool AppendParameter(EncounterTextParameter parameter, FormattedText text)
     {
-        return DescriptionReference.AsBattle()!.AppendParameter(parameter, text);
+        return DescriptionReference.AsBattle().AppendParameter(parameter, text);
     }
 
     public void OnTimeout()
     {
-        FormattedText? text = DescriptionReference.AsBattle()!.RewardText.GetText(this);
-        List<ContentPlayer?> players = GetPlayers();
+        FormattedText text = DescriptionReference.AsBattle().RewardText.GetText(this);
+        List<ContentPlayer> players = GetPlayers();
 
         foreach (ContentPlayer? player in players)
         {
-            if (player!.HasShip())
+            if (player.HasShip())
             {
                 Vector offset = player.GetPosition() - Position;
                 if (offset.Y * offset.Y + offset.Z * offset.Z + offset.X * offset.X < AlertRange * AlertRange)
                 {
-                    player.SetFlags(PlayerFlags.ClampAttitudes);
-                    player.SetFlagsTimer(EndFlagsTime);
+                    player.ClampAttitudes = true;
+                    player.NoTradeLaneAttacks = false;
+                    player.SetClampAttitudesTimer(EndFlagsTime);
                     continue;
                 }
             }
-            player.SetFlags(PlayerFlags.None);
+            player.ClearRestrictions();
         }
 
-        Player.DisplayMissionMessage(players[0]!.GetClient(), text!, MissionMessageType.Success, true);
+        Player.DisplayMissionMessage(players[0].GetClient(), text, MissionMessageType.Success, true);
     }
 
-    public void SpawnGroup(int id, BattleShipSpawner? spawner, uint trigger)
+    public void SpawnGroup(int id, BattleShipSpawner spawner, BattleTrigger trigger)
     {
-        EncounterShipGroups groups = spawner!.Groups;
+        EncounterShipGroups groups = spawner.Groups;
         int index = groups.FindIndex(candidate => candidate.GetId() == id);
 
         if (index == -1 || groups[index].Spawned)
@@ -1186,14 +1177,14 @@ public class BattleEncounter : EncounterGroup
         }
         SpawnShips(group, index != 0);
 
-        EncounterObjectList objects = Ships!.FindGroup(group.GetId());
+        EncounterObjectList objects = Ships.FindGroup(group.GetId());
         AddShipObjectives(objects, spawner.Table);
 
         if (group.Attitude > ReputationScale.Neutral)
         {
             if (!FriendlySpawned)
             {
-                DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.FirstFriendlySpawn, this, null);
+                DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.FirstFriendlySpawn, this, null);
                 FriendlySpawned = true;
             }
         }
@@ -1203,7 +1194,7 @@ public class BattleEncounter : EncounterGroup
             bool hasBigShip = false;
             foreach (EncounterObject? ship in objects)
             {
-                int role = ((EncounterShip)ship!).Role;
+                EncounterShipRole role = ((EncounterShip)ship).Role;
                 if (role == EncounterShipRole.Defensive)
                 {
                     hasDefensiveShip = true;
@@ -1215,12 +1206,12 @@ public class BattleEncounter : EncounterGroup
             }
             if (!BigShipSpawned && hasBigShip)
             {
-                DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.FirstBigShipSpawn, this, null);
+                DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.FirstBigShipSpawn, this, null);
                 BigShipSpawned = true;
             }
             else if (!DefensiveSpawned && hasDefensiveShip)
             {
-                DescriptionReference.AsBattle()!.Spawner.StartConditions(EncounterCommEvent.FirstDefensiveShipSpawn, this, null);
+                DescriptionReference.AsBattle().Spawner.StartConditions(EncounterCommEvent.FirstDefensiveShipSpawn, this, null);
                 DefensiveSpawned = true;
             }
         }
@@ -1237,33 +1228,32 @@ public class BattleEncounter : EncounterGroup
         EncounterShipGroup next = groups[nextIndex];
 
         ShipCountTrigger noneLeft = new(trigger, GetId(), Ships.Ships, 0);
-        noneLeft.SetObject((uint)next.GetId());
+        noneLeft.Group = next.GetId();
         AddStateTrigger(noneLeft);
         switch (next.SpawnKind)
         {
             case ShipGroupSpawnKind.AfterPrevious:
             {
-                EncounterValueMessage spawn = new((uint)next.GetId());
+                EncounterSpawnGroupMessage spawn = new() { Group = next.GetId() };
                 SendDelayedMessageToSelf(spawn, (float)next.SpawnValue, SmMessageScope.CurrentState, 0);
                 break;
             }
             case ShipGroupSpawnKind.ShipsLeft:
             {
                 ShipCountTrigger shipsLeftTrigger = new(trigger, GetId(), Ships.Ships, next.SpawnValue);
-                shipsLeftTrigger.SetObject((uint)next.GetId());
+                shipsLeftTrigger.Group = next.GetId();
                 AddStateTrigger(shipsLeftTrigger);
                 break;
             }
         }
     }
 
-    public void OnPlayerEntered(uint client, uint system)
+    public void OnPlayerEntered(ClientId client, SystemId system)
     {
-        SortedDictionary<uint, ContentPlayer?> players = GetPlayerMap();
-        bool found = players.TryGetValue(client, out ContentPlayer? player);
-        if (found && player!.HasShip())
+        SortedDictionary<ClientId, ContentPlayer> players = GetPlayerMap();
+        if (players.TryGetValue(client, out ContentPlayer? player) && player.HasShip())
         {
-            DescriptionReference.AsBattle()!.Spawner.StartConditions(system == GetSystem() ? EncounterCommEvent.InSpaceInSystem : EncounterCommEvent.InSpaceNotInSystem,
+            DescriptionReference.AsBattle().Spawner.StartConditions(system == GetSystem() ? EncounterCommEvent.InSpaceInSystem : EncounterCommEvent.InSpaceNotInSystem,
                 this, player);
         }
     }

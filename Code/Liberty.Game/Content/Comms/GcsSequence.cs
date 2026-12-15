@@ -17,13 +17,13 @@ public abstract class GcsSequence
         return Done;
     }
 
-    public List<GcsLine?> Lines = new();
+    public List<GcsLine> Lines = new();
 
     public bool Done;
 
     protected virtual void Destruct()
     {
-        foreach (GcsLine? line in Lines)
+        foreach (GcsLine line in Lines)
         {
             line.Delete();
         }
@@ -62,7 +62,7 @@ public abstract class GcsSequence
         return false;
     }
 
-    public static bool AddSequenceLine(GcsSequence sequence, ref SystemInfo? system, GcsLine? line)
+    public static bool AddSequenceLine(GcsSequence sequence, ref SystemInfo? system, GcsLine line)
     {
         if (!line.CanSend())
         {
@@ -77,16 +77,16 @@ public abstract class GcsSequence
 
     internal const double HailRepeatTime = 15.0;
 
-    internal static void AddStatusLines(GcsSequence sequence, ref SystemInfo? system, NpcShip? npc, List<NpcDirectives?> wing)
+    internal static void AddStatusLines(GcsSequence sequence, SystemInfo lineSystem, ref SystemInfo? system, NpcShip npc, List<NpcDirectives> wing)
     {
-        if (!AddSequenceLine(sequence, ref system, new GcsAskStatus(system, npc.GetId(), 0)))
+        if (!AddSequenceLine(sequence, ref system, new GcsAskStatus(lineSystem, npc.GetId(), ObjectId.None)))
         {
             return;
         }
 
         for (int index = 1; index < wing.Count; index++)
         {
-            if (!AddSequenceLine(sequence, ref system, new GcsSayStatus(system, wing[index].GetId(), npc.GetId())))
+            if (!AddSequenceLine(sequence, ref system, new GcsSayStatus(lineSystem, wing[index].GetId(), npc.GetId())))
             {
                 return;
             }

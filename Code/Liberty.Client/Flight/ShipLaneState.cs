@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class ShipLaneState
@@ -20,6 +22,7 @@ public class ShipLaneState
     }
 
     public TradeLane? Lane;
+
     public EffectInstance LaneEffect = new();
     public EffectInstance TunnelEffect = new();
     public ShipLaneState.LaneProgress Progress;

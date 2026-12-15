@@ -73,7 +73,7 @@ public class ClientFuse : Fuse
         return true;
     }
 
-    public void SetOwner(ClientEquippedObject? owner)
+    public void SetOwner(ClientEquippedObject owner)
     {
         foreach ((float _, FuseAction action) in Actions)
         {

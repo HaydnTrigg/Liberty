@@ -4,10 +4,10 @@ public class DestroyObjectPacket
 {
     public DestroyObjectPacket()
     {
-        Id = 0;
-        Type = 0;
+        Id = ObjectId.None;
+        Type = DestroyType.Vanish;
     }
 
-    public uint Id;
-    public uint Type;
+    public ObjectId Id;
+    public DestroyType Type;
 }

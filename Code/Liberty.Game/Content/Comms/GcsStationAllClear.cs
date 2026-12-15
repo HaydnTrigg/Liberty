@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsStationAllClear : GcsLine
 {
-    public GcsStationAllClear(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsStationAllClear(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatDock))
         {

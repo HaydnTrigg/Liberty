@@ -27,7 +27,7 @@ public sealed class SphereMeshRenderer(MaterialServices services, IEngineService
         SphereMeshArchetype sphere = (SphereMeshArchetype)archetype;
         SphereMeshInstance created = new(sphere, instance);
         sphere.Data.GetBoundingSphere(out Vector center, out float radius);
-        engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, center);
+        engine.SetBoundingSphere(instance, radius, center, recurse: false);
         _instances.TryAdd(instance, created);
         return true;
     }
@@ -53,7 +53,7 @@ public sealed class SphereMeshRenderer(MaterialServices services, IEngineService
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderOptions options, Transform? modifier, IMaterial? material)
     {
         if (_instances.TryGetValue(instance, out SphereMeshInstance? sphere))
         {

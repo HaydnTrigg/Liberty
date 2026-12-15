@@ -6,7 +6,7 @@ public class RoomPropInfo
 
     public string? Name;
 
-    public int Category;
+    public PetalCategory Category;
 
     public Csys Csys = new();
     public bool LitAmbient;
@@ -18,7 +18,7 @@ public class RoomPropInfo
 
     public byte LightGroup;
     public sbyte SortGroup;
-    public uint RenderType;
+    public ThornRenderType RenderType;
     public string? Loadout;
 
     public uint Priority;
@@ -41,7 +41,7 @@ public class RoomPropInfo
     {
         TemplateName = null;
         Name = null;
-        Category = -1;
+        Category = PetalCategory.None;
         Csys.SetIdentity();
         LitAmbient = true;
         LitDynamic = true;
@@ -49,7 +49,7 @@ public class RoomPropInfo
         Hardpoint = false;
         LightGroup = 0;
         SortGroup = 0;
-        RenderType = 0;
+        RenderType = ThornRenderType.Model;
         Loadout = null;
         Priority = 0;
         RunningLights = false;

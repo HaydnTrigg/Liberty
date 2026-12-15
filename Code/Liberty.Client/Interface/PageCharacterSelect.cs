@@ -5,6 +5,7 @@ using System.Linq;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Files.Text;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
@@ -37,7 +38,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         Description = Loader.GetPage();
         Gone = false;
         LoadNow = false;
-        NextState = Intro.None;
+        NextState = IntroState.None;
         SortColumn = 0;
         global::System.Array.Clear(Ascending);
         First = 0;
@@ -48,109 +49,85 @@ public class PageCharacterSelect : UIPage.MasterWindow
     public override void OnClose()
     {
         ((Event.IHandler)this).Remove(UserCommand.Cancel);
-        if (Table.Window != null)
+        if (_controls != null)
         {
-            Table.Window.GetState(TableState);
+            Controls.Table.GetState(TableState);
             Intro.SaveTableState(TableState, "CharacterTable");
-            Table.Window.GetContext().DestroyImage(SortImage);
-            Table.Window.GetContext().DestroyImage(SortImageAscending);
+            Controls.Table.GetContext().DestroyImage(SortImage);
+            Controls.Table.GetContext().DestroyImage(SortImageAscending);
         }
         base.OnClose();
-        Table.CopyFrom(null);
-        Scroll.CopyFrom(null);
-        LoadCharacter.CopyFrom(null);
-        NewCharacter.CopyFrom(null);
-        DeleteCharacter.CopyFrom(null);
-        Back.CopyFrom(null);
-        MainMenu.CopyFrom(null);
-        CharacterBox.CopyFrom(null);
-        MotdBox.CopyFrom(null);
-        ServerDetailsBox.CopyFrom(null);
-        Title.CopyFrom(null);
-        ServerDetails.CopyFrom(null);
-        Motd.CopyFrom(null);
+        _controls = null;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        base.Setup(parent, 0);
-        NextState = Intro.None;
-        Table.CopyFrom(Find("CharacterTable"));
-        Scroll.CopyFrom(Find("CharacterScroll"));
-        LoadCharacter.CopyFrom(Find("LoadCharacter"));
-        NewCharacter.CopyFrom(Find("NewCharacter"));
-        DeleteCharacter.CopyFrom(Find("DeleteCharacter"));
-        Back.CopyFrom(Find("Back"));
-        MainMenu.CopyFrom(Find("MainMenu"));
-        CharacterBox.CopyFrom(Find("CharacterBox"));
-        MotdBox.CopyFrom(Find("MOTDBox"));
-        ServerDetailsBox.CopyFrom(Find("ServerDetailsBox"));
-        Title.CopyFrom(Find("Title"));
-        ServerDetails.CopyFrom(Find("ServerDetails"));
-        Motd.CopyFrom(Find("MOTD"));
+        base.Setup(parent, null);
+        NextState = IntroState.None;
+        _controls = new ControlSet(this);
         Loading = false;
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
-        Table.Window.SetTipMode(UIFastTable.TipCell);
-        Table.Window.SetHasTip(true);
-        SortImage = Table.Window.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
-        SortImageAscending = Table.Window.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
+        Controls.Table.SetTipMode(TableToolTipMode.Cell);
+        Controls.Table.SetHasTip(true);
+        SortImage = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
+        SortImageAscending = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
         for (int column = 0; column < ColumnCount; column++)
         {
             Headers[column].Nodes.Clear();
             Intro.ReadInfocard(s_characterHeadings[column], Headers[column]);
             Ascending[column] = true;
-            ToolTipInfo? tip = Table.Window.GetCellTip(0, (uint)column);
+            ToolTipInfo? tip = Controls.Table.GetCellTip(0, (uint)column);
             if (tip != null)
             {
                 tip.TextId = s_characterTips[column];
             }
         }
         NameHeading.Nodes.Clear();
-        RichText.ReadInfocard(1833, NameHeading);
+        RichText.ReadInfocard(IdsServerName, NameHeading);
         DescriptionHeading.Nodes.Clear();
-        RichText.ReadInfocard(1860, DescriptionHeading);
+        RichText.ReadInfocard(ResourceStrings.IdsServerDescription, DescriptionHeading);
         PasswordText.Nodes.Clear();
-        RichText.ReadInfocard(1872, PasswordText);
+        RichText.ReadInfocard(ResourceStrings.IdsPasswordRequired, PasswordText);
         NoNewPlayersText.Nodes.Clear();
-        RichText.ReadInfocard(1871, NoNewPlayersText);
+        RichText.ReadInfocard(ResourceStrings.IdsNoNewAccounts, NoNewPlayersText);
         TitleText.Nodes.Clear();
-        Intro.ReadInfocard(0x6004E, TitleText);
+        Intro.ReadInfocard(IdsSelectCharacter, TitleText);
         MotdHeading.Nodes.Clear();
-        Intro.ReadInfocard(0x60007, MotdHeading);
+        Intro.ReadInfocard(IdsServerNews, MotdHeading);
         NotesHeading.Nodes.Clear();
-        Intro.ReadInfocard(0x6007C, NotesHeading);
+        Intro.ReadInfocard(ResourceStrings.IdsOtherInformation, NotesHeading);
 
-        Table.Window.SetLineColor(InterfaceColors.LightBlueAlpha);
-        Table.Window.SetResizable(true);
-        Table.Window.SetSingleLine(true);
-        Table.Window.SetHeaderRows(1);
-        Table.Window.SetBorder(false, false, false, true);
-        Table.Window.SetSelectionBar(false);
-        Scroll.Window.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
-        Scroll.Window.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
-        Scroll.Window.SetRange(0.0f, (float)(Table.Window.GetRowCount() - 1));
-        Scroll.Window.SetPage((float)(Table.Window.GetRowCount() - 1));
-        Scroll.Window.SetStep(1.0f);
-        Scroll.Window.SetScrollValue(0.0f);
-        ServerDetails.Window.SetAutoScrollBar(true);
-        Motd.Window.SetAutoScrollBar(true);
+        Controls.Table.SetLineColor(InterfaceColors.LightBlueAlpha);
+        Controls.Table.SetResizable(true);
+        Controls.Table.SetSingleLine(true);
+        Controls.Table.SetHeaderRows(1);
+        Controls.Table.SetBorder(false, false, false, true);
+        Controls.Table.SetSelectionBar(false);
+        Controls.Scroll.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
+        Controls.Scroll.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
+        Controls.Scroll.SetRange(0.0f, (float)(Controls.Table.GetRowCount() - 1));
+        Controls.Scroll.SetPage((float)(Controls.Table.GetRowCount() - 1));
+        Controls.Scroll.SetStep(1.0f);
+        Controls.Scroll.SetScrollValue(0.0f);
+        Controls.ServerDetails.SetAutoScrollBar(true);
+        Controls.Motd.SetAutoScrollBar(true);
         MotdVersion = 0;
         UpdateMotd();
 
         if (!Intro.LoadTableState(TableState, "CharacterTable"))
         {
-            Table.Window.GetState(TableState);
+            Controls.Table.GetState(TableState);
             for (int column = 0; column < ColumnCount; column++)
             {
                 TableState.Columns[column] = s_characterColumns[column];
             }
         }
-        Table.Window.SetState(TableState);
+        Controls.Table.SetState(TableState);
 
-        Title.Window.Clear();
-        Title.Window.Append(new StyleNode(RichTextStyle.Title));
-        Title.Window.Append(new RdlReferenceNode(TitleText));
+        Controls.Title.Clear();
+        Controls.Title.Append(new StyleNode(TextStyle.Title));
+        Controls.Title.Append(new RdlReferenceNode(TitleText));
 
         Selected = Intro.s_noCharacter;
         ShowHeadings();
@@ -162,119 +139,119 @@ public class PageCharacterSelect : UIPage.MasterWindow
         {
             Fill();
         }
-        NewCharacter.Window.Show();
-        LoadCharacter.Window.Show();
-        DeleteCharacter.Window.Show();
+        Controls.NewCharacter.Show();
+        Controls.LoadCharacter.Show();
+        Controls.DeleteCharacter.Show();
         UpdateButtons();
 
         Time = -1.0;
         Closing = false;
-        Choice = unchecked((uint)-1);
-        LoadCharacter.Window.SetFrozen(true);
-        NewCharacter.Window.SetFrozen(true);
-        DeleteCharacter.Window.SetFrozen(true);
-        Back.Window.SetFrozen(true);
-        MainMenu.Window.SetFrozen(true);
-        ServerDetails.Window.Hide();
-        Motd.Window.Hide();
-        Title.Window.Hide();
-        Table.Window.Hide();
-        Scroll.Window.Hide();
-        CharacterBoxPosition = CharacterBox.Window.Transform.Translation;
-        MotdBoxPosition = MotdBox.Window.Transform.Translation;
-        ServerDetailsBoxPosition = ServerDetailsBox.Window.Transform.Translation;
+        Choice = CharacterPageChoice.Back;
+        Controls.LoadCharacter.SetFrozen(true);
+        Controls.NewCharacter.SetFrozen(true);
+        Controls.DeleteCharacter.SetFrozen(true);
+        Controls.Back.SetFrozen(true);
+        Controls.MainMenu.SetFrozen(true);
+        Controls.ServerDetails.Hide();
+        Controls.Motd.Hide();
+        Controls.Title.Hide();
+        Controls.Table.Hide();
+        Controls.Scroll.Hide();
+        CharacterBoxPosition = Controls.CharacterBox.Transform.Translation;
+        MotdBoxPosition = Controls.MotdBox.Transform.Translation;
+        ServerDetailsBoxPosition = Controls.ServerDetailsBox.Transform.Translation;
         return true;
     }
 
-    public void SetCell(uint row, uint column, RenderDisplayList? list, bool active, bool isSelected)
+    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected)
     {
-        Intro.SetTableCell(Table.Window, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
+        Intro.SetTableCell(Controls.Table, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
             SortImageAscending);
     }
 
     public void ShowHeadings()
     {
-        if (Table.Window.Columns.Length == ColumnCount)
+        if (Controls.Table.Columns.Length == ColumnCount)
         {
             for (uint column = 0; column < ColumnCount; column++)
             {
                 SetCell(0, column, Headers[column], false, false);
             }
-            Table.Window.GetRow(0).Highlight = false;
+            Controls.Table.RequireRow(0).Highlight = false;
         }
     }
 
     public void ShowServer(ServerInfo server)
     {
-        ServerDetails.Window.Clear();
-        ServerDetails.Window.Append(new JustifyNode(TextJustify.Center));
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        ServerDetails.Window.Append(new RdlReferenceNode(NameHeading));
-        ServerDetails.Window.Append(new ParagraphNode());
-        ServerDetails.Window.Append(new JustifyNode(TextJustify.Left));
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.Body));
-        ServerDetails.Window.Append(new TextNode(server.Name, -1));
-        ServerDetails.Window.Append(new ParagraphNode());
-        ServerDetails.Window.Append(new JustifyNode(TextJustify.Center));
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        ServerDetails.Window.Append(new RdlReferenceNode(DescriptionHeading));
-        ServerDetails.Window.Append(new ParagraphNode());
-        ServerDetails.Window.Append(new JustifyNode(TextJustify.Left));
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.Body));
+        Controls.ServerDetails.Clear();
+        Controls.ServerDetails.Append(new JustifyNode(TextJustify.Center));
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.ServerDetails.Append(new RdlReferenceNode(NameHeading));
+        Controls.ServerDetails.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(new JustifyNode(TextJustify.Left));
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.Body));
+        Controls.ServerDetails.Append(new TextNode(server.Name, -1));
+        Controls.ServerDetails.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(new JustifyNode(TextJustify.Center));
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.ServerDetails.Append(new RdlReferenceNode(DescriptionHeading));
+        Controls.ServerDetails.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(new JustifyNode(TextJustify.Left));
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.Body));
         RenderDisplayList description = new();
         RichText.ReadText(server.Description, (uint)server.Description.Length, description, false);
-        ServerDetails.Window.Append(description);
-        ServerDetails.Window.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(description);
+        Controls.ServerDetails.Append(new ParagraphNode());
         if (!server.AllowNewPlayers || server.RequiresPassword)
         {
-            ServerDetails.Window.Append(new JustifyNode(TextJustify.Center));
-            ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-            ServerDetails.Window.Append(new RdlReferenceNode(NotesHeading));
-            ServerDetails.Window.Append(new ParagraphNode());
-            ServerDetails.Window.Append(new StyleNode(RichTextStyle.Body));
-            ServerDetails.Window.Append(new JustifyNode(TextJustify.Left));
+            Controls.ServerDetails.Append(new JustifyNode(TextJustify.Center));
+            Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+            Controls.ServerDetails.Append(new RdlReferenceNode(NotesHeading));
+            Controls.ServerDetails.Append(new ParagraphNode());
+            Controls.ServerDetails.Append(new StyleNode(TextStyle.Body));
+            Controls.ServerDetails.Append(new JustifyNode(TextJustify.Left));
             if (!server.AllowNewPlayers)
             {
-                ServerDetails.Window.Append(new RdlReferenceNode(NoNewPlayersText));
-                ServerDetails.Window.Append(new ParagraphNode());
+                Controls.ServerDetails.Append(new RdlReferenceNode(NoNewPlayersText));
+                Controls.ServerDetails.Append(new ParagraphNode());
             }
             if (server.RequiresPassword)
             {
-                ServerDetails.Window.Append(new RdlReferenceNode(PasswordText));
-                ServerDetails.Window.Append(new ParagraphNode());
+                Controls.ServerDetails.Append(new RdlReferenceNode(PasswordText));
+                Controls.ServerDetails.Append(new ParagraphNode());
             }
         }
     }
 
     public void Fill()
     {
-        Table.Window.ClearSelection();
+        Controls.Table.ClearSelection();
         int count = LoginManager.Instance.GetCharacterCount();
-        int rows = (int)Table.Window.GetRowCount();
-        Scroll.Window.SetRange(0.0f, (float)count);
+        int rows = (int)Controls.Table.GetRowCount();
+        Controls.Scroll.SetRange(0.0f, (float)count);
         int page = rows - 1;
-        Scroll.Window.SetPage((float)page);
-        Scroll.Window.SetStep(1.0f);
-        First = FloatToInt(Scroll.Window.GetScrollValue());
+        Controls.Scroll.SetPage((float)page);
+        Controls.Scroll.SetStep(1.0f);
+        First = FloatToInt(Controls.Scroll.GetScrollValue());
         if (count > page)
         {
-            Scroll.Window.Show();
+            Controls.Scroll.Show();
         }
         else
         {
-            Scroll.Window.Hide();
+            Controls.Scroll.Hide();
         }
 
-        CharacterSet.CharacterInfo?[] characters = new CharacterSet.CharacterInfo?[count];
+        CharacterSet.CharacterInfo[] characters = new CharacterSet.CharacterInfo[count];
         for (int characterIndex = 0; characterIndex < count; characterIndex++)
         {
-            characters[characterIndex] = LoginManager.Instance.GetCharacter(characterIndex);
+            characters[characterIndex] = LoginManager.Instance.RequireCharacter(characterIndex);
         }
 
         if (count != 0)
         {
             bool ascending = Ascending[SortColumn];
-            characters = [.. characters.Order(Comparer<CharacterSet.CharacterInfo?>.Create((left, right) =>
+            characters = [.. characters.Order(Comparer<CharacterSet.CharacterInfo>.Create((left, right) =>
             {
                 int order = 0;
                 switch (SortColumn)
@@ -310,32 +287,29 @@ public class PageCharacterSelect : UIPage.MasterWindow
             {
                 return;
             }
-            CharacterSet.CharacterInfo? character = characters[characterIndex];
-            if (character != null)
+            CharacterSet.CharacterInfo character = characters[characterIndex];
+            SetRow((uint)row, character);
+            if (character.Id == Selected && !character.InUse)
             {
-                SetRow((uint)row, character);
-                if (character.Id == Selected && !character.InUse)
-                {
-                    Table.Window.Select((uint)row);
-                }
+                Controls.Table.Select((uint)row);
             }
             row++;
         }
         for (; row < rows; row++)
         {
             ClearRow((uint)row);
-            Table.Window.GetRow((uint)row).Selectable = false;
-            Table.Window.GetRow((uint)row).Highlight = false;
+            Controls.Table.RequireRow((uint)row).Selectable = false;
+            Controls.Table.RequireRow((uint)row).Highlight = false;
         }
     }
 
-    public void SetText(uint row, uint column, string? text, bool active, bool isSelected)
+    public void SetText(uint row, uint column, string text, bool active, bool isSelected)
     {
         RenderDisplayList list = Intro.TextList(text);
         SetCell(row, column, list, active, isSelected);
     }
 
-    public void SetRow(uint row, CharacterSet.CharacterInfo? character)
+    public void SetRow(uint row, CharacterSet.CharacterInfo character)
     {
         bool active = !character.InUse;
         bool isSelected = active && character.Id == Selected;
@@ -345,7 +319,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         SetCell(row, ColumnShip, Chat.GetShipName(character.ShipArchetype), active, isSelected);
         SetCell(row, ColumnSystem, Chat.GetSystemName(character.System), active, isSelected);
 
-        UIFastTable.Row tableRow = Table.Window.GetRow(row);
+        UIFastTable.Row tableRow = Controls.Table.RequireRow(row);
         tableRow.Selectable = active;
         tableRow.Highlight = active;
         PageCharacterSelect.CharacterRowData data = new(character.Id);
@@ -355,45 +329,45 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public PageCharacterSelect.CharacterRowData? RowData(uint row)
     {
-        return (PageCharacterSelect.CharacterRowData?)Table.Window.GetRow(row).Data.Target;
+        return (PageCharacterSelect.CharacterRowData?)Controls.Table.RequireRow(row).Data.Target;
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.TextMessageButtonClicked)
+        if (command == WindowCommand.TextMessageButtonClicked)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-            switch (value)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+            switch ((CharacterPageButton)value)
             {
-                case PageButtonMainMenu:
+                case CharacterPageButton.MainMenu:
                     Close();
-                    Choice = unchecked((uint)-2);
+                    Choice = CharacterPageChoice.MainMenu;
                     return true;
 
-                case PageButtonBack:
+                case CharacterPageButton.Back:
                     Close();
-                    Choice = unchecked((uint)-1);
+                    Choice = CharacterPageChoice.Back;
                     return true;
 
-                case PageButtonNew:
+                case CharacterPageButton.New:
                     Close();
-                    Choice = 2;
+                    Choice = CharacterPageChoice.NewCharacter;
                     return true;
 
-                case Intro.PageButtonLoad:
+                case CharacterPageButton.Load:
                     Close();
-                    Choice = 1;
+                    Choice = CharacterPageChoice.Load;
                     return true;
 
-                case Intro.PageButtonDelete:
+                case CharacterPageButton.Delete:
                 {
                     uint row = 0;
-                    if (Table.Window.GetSelection(ref row))
+                    if (Controls.Table.GetSelection(ref row))
                     {
                         PageCharacterSelect.CharacterRowData? data = RowData(row);
                         if (data != null)
                         {
-                            NeuroNetLoadSave.ConfirmDelete(this, LoginManager.Instance.FindCharacter(data.Id).Name, null);
+                            NeuroNetLoadSave.ConfirmDelete(this, LoginManager.Instance.RequireCharacter(data.Id).Name, null);
                         }
                     }
                     return true;
@@ -404,58 +378,57 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
         switch (command)
         {
-            case ControlNotification.TableSelected:
-                if (sender != Table.Window)
+            case WindowCommand.TableSelected:
+                if (sender != _controls?.Table)
                 {
                     break;
                 }
                 SelectRow();
                 return true;
 
-            case ControlNotification.ConfirmAnswered:
-                if (value == 0)
-                {
-                    HandleCommand(ControlNotification.TextMessageButtonClicked, null, Intro.PageButtonCancelled);
-                }
-                else if (value == 1)
-                {
-                    uint row = 0;
-                    if (!Table.Window.GetSelection(ref row))
-                    {
-                        return true;
-                    }
-                    CharacterId id = RowData(row).Id;
-                    int result = LoginManager.Instance.DestroyCharacter(id);
-                    if (result == WaitResult.Received)
-                    {
-                        Table.Window.ClearSelection();
-                        Selected = Intro.s_noCharacter;
-                    }
-                    else if (result == WaitResult.Cancelled)
-                    {
-                        NextState = Intro.Servers;
-                    }
-                    else
-                    {
-                        GeneralDialogs.ShowError(1851, false);
-                        LoginManager.Instance.LoadNewCharacters();
-                        result = LoginManager.Instance.RequestCharacters();
-                        if (result != WaitResult.Received)
-                        {
-                            if (result != WaitResult.Cancelled)
-                            {
-                                GeneralDialogs.ShowError(1852, false);
-                            }
-                            NextState = Intro.Servers;
-                        }
-                    }
-                    Fill();
-                    UpdateButtons();
-                }
+            case WindowCommand.ConfirmDeclined:
+                HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)CharacterPageButton.Cancelled);
                 return true;
 
-            case ControlNotification.TableClicked:
-                if (sender == Table.Window)
+            case WindowCommand.ConfirmAccepted:
+            {
+                uint row = 0;
+                if (!Controls.Table.GetSelection(ref row))
+                {
+                    return true;
+                }
+                CharacterId id = Require(RowData(row)).Id;
+                WaitResult result = LoginManager.Instance.DestroyCharacter(id);
+                if (result == WaitResult.Received)
+                {
+                    Controls.Table.ClearSelection();
+                    Selected = Intro.s_noCharacter;
+                }
+                else if (result == WaitResult.Cancelled)
+                {
+                    NextState = IntroState.Servers;
+                }
+                else
+                {
+                    GeneralDialogs.ShowError(ResourceStrings.IdsCharacterDestroyFailed, false);
+                    LoginManager.Instance.LoadNewCharacters();
+                    result = LoginManager.Instance.RequestCharacters();
+                    if (result != WaitResult.Received)
+                    {
+                        if (result != WaitResult.Cancelled)
+                        {
+                            GeneralDialogs.ShowError(ResourceStrings.IdsCharacterListFailed, false);
+                        }
+                        NextState = IntroState.Servers;
+                    }
+                }
+                Fill();
+                UpdateButtons();
+                return true;
+            }
+
+            case WindowCommand.ItemClicked:
+                if (sender == _controls?.Table)
                 {
                     uint column = (uint)(value & 0xFFFF);
                     if ((value & 0xFFFF0000) == 0 && column < ColumnCount)
@@ -472,22 +445,22 @@ public class PageCharacterSelect : UIPage.MasterWindow
                         {
                             SetCell(0, columnIndex, Headers[columnIndex], false, false);
                         }
-                        Table.Window.GetRow(0).Highlight = false;
+                        Controls.Table.RequireRow(0).Highlight = false;
                         Fill();
                         return true;
                     }
                 }
                 break;
 
-            case ControlNotification.ScrollMoved:
+            case WindowCommand.ScrollMoved:
                 Fill();
                 return true;
 
-            case ControlNotification.TableDoubleClicked:
-                if (sender == Table.Window)
+            case WindowCommand.ItemDoubleClicked:
+                if (sender == _controls?.Table)
                 {
                     Close();
-                    Choice = 1;
+                    Choice = CharacterPageChoice.Load;
                     return true;
                 }
                 break;
@@ -500,7 +473,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
         CharacterId old = Selected;
         Selected = Intro.s_noCharacter;
         uint row = 0;
-        if (Table.Window.GetSelection(ref row))
+        if (Controls.Table.GetSelection(ref row))
         {
             PageCharacterSelect.CharacterRowData? data = RowData(row);
             if (data != null)
@@ -511,7 +484,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
                 int count = LoginManager.Instance.GetCharacterCount();
                 for (int characterIndex = 0; characterIndex < count && (newCharacter == null || oldCharacter == null); characterIndex++)
                 {
-                    CharacterSet.CharacterInfo? character = LoginManager.Instance.GetCharacter(characterIndex);
+                    CharacterSet.CharacterInfo character = LoginManager.Instance.RequireCharacter(characterIndex);
                     if (character.Id == Selected)
                     {
                         newCharacter = character;
@@ -527,7 +500,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
                 }
                 if (oldCharacter != null)
                 {
-                    for (uint oldRow = 1; oldRow < Table.Window.GetRowCount(); oldRow++)
+                    for (uint oldRow = 1; oldRow < Controls.Table.GetRowCount(); oldRow++)
                     {
                         PageCharacterSelect.CharacterRowData? rowData = RowData(oldRow);
                         if (rowData != null && rowData.Id == old)
@@ -544,40 +517,40 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public void HideTips()
     {
-        LoadCharacter.Window.SetHasTip(false);
-        NewCharacter.Window.SetHasTip(false);
-        DeleteCharacter.Window.SetHasTip(false);
-        Back.Window.SetHasTip(false);
-        MainMenu.Window.SetHasTip(false);
-        ServerDetails.Window.SetHasTip(false);
-        Motd.Window.SetHasTip(false);
+        Controls.LoadCharacter.SetHasTip(false);
+        Controls.NewCharacter.SetHasTip(false);
+        Controls.DeleteCharacter.SetHasTip(false);
+        Controls.Back.SetHasTip(false);
+        Controls.MainMenu.SetHasTip(false);
+        Controls.ServerDetails.SetHasTip(false);
+        Controls.Motd.SetHasTip(false);
     }
 
     public void ShowTips()
     {
-        LoadCharacter.Window.SetHasTip(true);
-        LoadCharacter.Window.GetToolTip().TextId = 2773;
-        NewCharacter.Window.SetHasTip(true);
-        NewCharacter.Window.GetToolTip().TextId = 2774;
-        DeleteCharacter.Window.SetHasTip(true);
-        DeleteCharacter.Window.GetToolTip().TextId = 2775;
-        Back.Window.SetHasTip(true);
-        Back.Window.GetToolTip().TextId = 2772;
-        MainMenu.Window.SetHasTip(true);
-        MainMenu.Window.GetToolTip().TextId = 2758;
-        ServerDetails.Window.SetHasTip(true);
-        ServerDetails.Window.GetToolTip().TextId = 2760;
-        Motd.Window.SetHasTip(true);
-        Motd.Window.GetToolTip().TextId = 2788;
+        Controls.LoadCharacter.SetHasTip(true);
+        Controls.LoadCharacter.Tip.TextId = IdsLoadCharacterTip;
+        Controls.NewCharacter.SetHasTip(true);
+        Controls.NewCharacter.Tip.TextId = IdsNewCharacterTip;
+        Controls.DeleteCharacter.SetHasTip(true);
+        Controls.DeleteCharacter.Tip.TextId = IdsDeleteCharacterTip;
+        Controls.Back.SetHasTip(true);
+        Controls.Back.Tip.TextId = IdsSelectServerTip;
+        Controls.MainMenu.SetHasTip(true);
+        Controls.MainMenu.Tip.TextId = ResourceStrings.IdsBackToMainMenuTip;
+        Controls.ServerDetails.SetHasTip(true);
+        Controls.ServerDetails.Tip.TextId = ResourceStrings.IdsServerDescriptionTip;
+        Controls.Motd.SetHasTip(true);
+        Controls.Motd.Tip.TextId = IdsServerNewsTip;
     }
 
     public void ClearRow(uint row)
     {
-        for (uint column = 0; column < Table.Window.GetColumnCount(); column++)
+        for (uint column = 0; column < Controls.Table.GetColumnCount(); column++)
         {
-            Table.Window.ClearCell(row, column);
+            Controls.Table.ClearCell(row, column);
         }
-        UIFastTable.Row? tableRow = Table.Window.GetRow(row);
+        UIFastTable.Row? tableRow = Controls.Table.GetRow(row);
         if (tableRow != null)
         {
             tableRow.Data.CopyFrom(null);
@@ -587,17 +560,17 @@ public class PageCharacterSelect : UIPage.MasterWindow
     public void UpdateButtons()
     {
         bool any = Selected != Intro.s_noCharacter;
-        LoadCharacter.Window.Active = any;
-        DeleteCharacter.Window.Active = any;
-        LoadCharacter.Window.Enabled = any;
-        DeleteCharacter.Window.Enabled = any;
+        Controls.LoadCharacter.Active = any;
+        Controls.DeleteCharacter.Active = any;
+        Controls.LoadCharacter.Enabled = any;
+        Controls.DeleteCharacter.Enabled = any;
 
         bool room = LoginManager.Instance.GetCharacterCount() < 5;
-        NewCharacter.Window.Active = room;
-        NewCharacter.Window.Enabled = room;
+        Controls.NewCharacter.Active = room;
+        Controls.NewCharacter.Enabled = room;
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel)
         {
@@ -610,11 +583,11 @@ public class PageCharacterSelect : UIPage.MasterWindow
             if (!ListServer.Join(ClientConfig.Current.IniFile))
             {
                 LoginManager.Instance.Reset();
-                NextState = Intro.Multiplayer;
+                NextState = IntroState.Multiplayer;
             }
             else
             {
-                NextState = Intro.Servers;
+                NextState = IntroState.Servers;
             }
         }
         return true;
@@ -625,14 +598,14 @@ public class PageCharacterSelect : UIPage.MasterWindow
         Vector right = new((float)Time, 0.0f, 0.0f);
         Vector left = new((float)(-Time), 0.0f, 0.0f);
         Vector upward = new(0.0f, (float)Time, 0.0f);
-        Intro.SetOffset(LoadCharacter.Window, right);
-        Intro.SetOffset(NewCharacter.Window, right);
-        Intro.SetOffset(DeleteCharacter.Window, right);
-        Intro.SetOffset(Back.Window, right);
-        Intro.SetOffset(MainMenu.Window, right);
-        CharacterBox.Window.MoveTo(CharacterBoxPosition + left * 1.2f);
-        MotdBox.Window.MoveTo(MotdBoxPosition + upward);
-        ServerDetailsBox.Window.MoveTo(ServerDetailsBoxPosition + right * 1.2f);
+        Intro.SetOffset(Controls.LoadCharacter, right);
+        Intro.SetOffset(Controls.NewCharacter, right);
+        Intro.SetOffset(Controls.DeleteCharacter, right);
+        Intro.SetOffset(Controls.Back, right);
+        Intro.SetOffset(Controls.MainMenu, right);
+        Controls.CharacterBox.MoveTo(CharacterBoxPosition + left * 1.2f);
+        Controls.MotdBox.MoveTo(MotdBoxPosition + upward);
+        Controls.ServerDetailsBox.MoveTo(ServerDetailsBoxPosition + right * 1.2f);
     }
 
     public override void Update()
@@ -650,37 +623,37 @@ public class PageCharacterSelect : UIPage.MasterWindow
             else if (Time > 0.0)
             {
                 Vector none = new(0.0f, 0.0f, 0.0f);
-                Intro.SetOffset(LoadCharacter.Window, none);
-                Intro.SetOffset(NewCharacter.Window, none);
-                Intro.SetOffset(DeleteCharacter.Window, none);
-                Intro.SetOffset(Back.Window, none);
-                Intro.SetOffset(MainMenu.Window, none);
-                CharacterBox.Window.MoveTo(CharacterBoxPosition);
-                MotdBox.Window.MoveTo(MotdBoxPosition);
-                ServerDetailsBox.Window.MoveTo(ServerDetailsBoxPosition);
-                LoadCharacter.Window.SetFrozen(false);
-                NewCharacter.Window.SetFrozen(false);
-                DeleteCharacter.Window.SetFrozen(false);
-                Back.Window.SetFrozen(false);
-                MainMenu.Window.SetFrozen(false);
-                ServerDetails.Window.Show();
-                Motd.Window.Show();
-                Title.Window.Show();
-                Table.Window.Show();
-                if (LoginManager.Instance.GetCharacterCount() > (int)(Table.Window.GetRowCount() - 1))
+                Intro.SetOffset(Controls.LoadCharacter, none);
+                Intro.SetOffset(Controls.NewCharacter, none);
+                Intro.SetOffset(Controls.DeleteCharacter, none);
+                Intro.SetOffset(Controls.Back, none);
+                Intro.SetOffset(Controls.MainMenu, none);
+                Controls.CharacterBox.MoveTo(CharacterBoxPosition);
+                Controls.MotdBox.MoveTo(MotdBoxPosition);
+                Controls.ServerDetailsBox.MoveTo(ServerDetailsBoxPosition);
+                Controls.LoadCharacter.SetFrozen(false);
+                Controls.NewCharacter.SetFrozen(false);
+                Controls.DeleteCharacter.SetFrozen(false);
+                Controls.Back.SetFrozen(false);
+                Controls.MainMenu.SetFrozen(false);
+                Controls.ServerDetails.Show();
+                Controls.Motd.Show();
+                Controls.Title.Show();
+                Controls.Table.Show();
+                if (LoginManager.Instance.GetCharacterCount() > (int)(Controls.Table.GetRowCount() - 1))
                 {
-                    Scroll.Window.Show();
+                    Controls.Scroll.Show();
                 }
                 else
                 {
-                    Scroll.Window.Hide();
+                    Controls.Scroll.Hide();
                 }
                 ShowTips();
                 Time = 2.0;
             }
             if (Time > -0.5 && Time < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
         else if (Closing)
@@ -692,26 +665,26 @@ public class PageCharacterSelect : UIPage.MasterWindow
             }
             else
             {
-                LoadCharacter.Window.Hide();
-                NewCharacter.Window.Hide();
-                DeleteCharacter.Window.Hide();
-                Back.Window.Hide();
-                MainMenu.Window.Hide();
-                ServerDetails.Window.Hide();
-                Motd.Window.Hide();
-                Title.Window.Hide();
-                CharacterBox.Window.Hide();
-                MotdBox.Window.Hide();
-                ServerDetailsBox.Window.Hide();
+                Controls.LoadCharacter.Hide();
+                Controls.NewCharacter.Hide();
+                Controls.DeleteCharacter.Hide();
+                Controls.Back.Hide();
+                Controls.MainMenu.Hide();
+                Controls.ServerDetails.Hide();
+                Controls.Motd.Hide();
+                Controls.Title.Hide();
+                Controls.CharacterBox.Hide();
+                Controls.MotdBox.Hide();
+                Controls.ServerDetailsBox.Hide();
                 Closing = false;
                 switch (Choice)
                 {
-                    case unchecked((uint)-2):
+                    case CharacterPageChoice.MainMenu:
                         ListServer.Disconnect();
-                        NextState = Intro.Menu;
+                        NextState = IntroState.Menu;
                         break;
 
-                    case 2:
+                    case CharacterPageChoice.NewCharacter:
                     {
                         s_createCharacter.Request = new NewCharacterRequest();
                         NewCharacterOptions.Faction from = LoginManager.Instance.GetNewCharacters()[0];
@@ -719,17 +692,17 @@ public class PageCharacterSelect : UIPage.MasterWindow
                         s_createCharacter.Request.Base = from.Bases.Min;
                         s_createCharacter.Request.Package = from.Packages.Min;
                         s_createCharacter.Request.Pilot = from.Pilots.Min;
-                        NextState = Intro.NewCharacter;
+                        NextState = IntroState.NewCharacter;
                         break;
                     }
 
-                    case 1:
+                    case CharacterPageChoice.Load:
                         Gone = true;
                         break;
 
                     default:
                         ListServer.Disconnect();
-                        NextState = Intro.Multiplayer;
+                        NextState = IntroState.Multiplayer;
                         break;
                 }
             }
@@ -744,14 +717,14 @@ public class PageCharacterSelect : UIPage.MasterWindow
                 LoadingScreen.SetClear(true);
                 LoadingScreen.Show();
                 uint row = 0;
-                if (Table.Window.GetSelection(ref row))
+                if (Controls.Table.GetSelection(ref row))
                 {
                     PageCharacterSelect.CharacterRowData? data = RowData(row);
                     if (data != null)
                     {
                         Loading = true;
                         Selected = data.Id;
-                        NextState = Intro.StartingGame;
+                        NextState = IntroState.StartingGame;
                         if (Selected != Character)
                         {
                             Chat.Reset();
@@ -772,36 +745,36 @@ public class PageCharacterSelect : UIPage.MasterWindow
         }
 
         MotdVersion = version;
-        Motd.Window.Clear();
-        Motd.Window.Append(new JustifyNode(TextJustify.Center));
-        Motd.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        Motd.Window.Append(new RdlReferenceNode(MotdHeading));
-        Motd.Window.Append(new ParagraphNode());
-        Motd.Window.Append(new JustifyNode(TextJustify.Left));
-        Motd.Window.Append(new StyleNode(RichTextStyle.Body));
-        Motd.Window.Append(Chat.GetMessageOfTheDay());
+        Controls.Motd.Clear();
+        Controls.Motd.Append(new JustifyNode(TextJustify.Center));
+        Controls.Motd.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.Motd.Append(new RdlReferenceNode(MotdHeading));
+        Controls.Motd.Append(new ParagraphNode());
+        Controls.Motd.Append(new JustifyNode(TextJustify.Left));
+        Controls.Motd.Append(new StyleNode(TextStyle.Body));
+        Controls.Motd.Append(Chat.GetMessageOfTheDay());
     }
 
     public void Close()
     {
         Closing = true;
         Time = 0.0;
-        LoadCharacter.Window.Enabled = false;
-        NewCharacter.Window.Enabled = false;
-        DeleteCharacter.Window.Enabled = false;
-        Back.Window.Enabled = false;
-        MainMenu.Window.Enabled = false;
-        LoadCharacter.Window.SetFrozen(true);
-        NewCharacter.Window.SetFrozen(true);
-        DeleteCharacter.Window.SetFrozen(true);
-        Back.Window.SetFrozen(true);
-        MainMenu.Window.SetFrozen(true);
-        ServerDetails.Window.Hide();
-        Motd.Window.Hide();
-        Title.Window.Hide();
-        Table.Window.Hide();
-        Scroll.Window.Hide();
-        InterfaceSound.Play(InterfaceSound.MotionSwish);
+        Controls.LoadCharacter.Enabled = false;
+        Controls.NewCharacter.Enabled = false;
+        Controls.DeleteCharacter.Enabled = false;
+        Controls.Back.Enabled = false;
+        Controls.MainMenu.Enabled = false;
+        Controls.LoadCharacter.SetFrozen(true);
+        Controls.NewCharacter.SetFrozen(true);
+        Controls.DeleteCharacter.SetFrozen(true);
+        Controls.Back.SetFrozen(true);
+        Controls.MainMenu.SetFrozen(true);
+        Controls.ServerDetails.Hide();
+        Controls.Motd.Hide();
+        Controls.Title.Hide();
+        Controls.Table.Hide();
+        Controls.Scroll.Hide();
+        InterfaceSound.Play(InterfaceSoundId.MotionSwish);
         HideTips();
     }
 
@@ -809,33 +782,40 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public UIPage.PageLoader Loader = new();
 
-    public int NextState;
+    public IntroState NextState;
 
-    public UIPage.WindowReference<UIFastTable> Table = new();
+    public ControlSet Controls => _controls ?? throw new InvalidOperationException("The page is not set up.");
 
-    public UIPage.WindowReference<UIScroll> Scroll = new();
+    private ControlSet? _controls;
 
-    public UIPage.WindowReference<UITextMessageButton> LoadCharacter = new();
+    public sealed class ControlSet(PageCharacterSelect page)
+    {
+        public readonly UIFastTable Table = page.RequireWindow<UIFastTable>("CharacterTable");
 
-    public UIPage.WindowReference<UITextMessageButton> NewCharacter = new();
+        public readonly UIScroll Scroll = page.RequireWindow<UIScroll>("CharacterScroll");
 
-    public UIPage.WindowReference<UITextMessageButton> DeleteCharacter = new();
+        public readonly UITextMessageButton LoadCharacter = page.RequireWindow<UITextMessageButton>("LoadCharacter");
 
-    public UIPage.WindowReference<UITextMessageButton> Back = new();
+        public readonly UITextMessageButton NewCharacter = page.RequireWindow<UITextMessageButton>("NewCharacter");
 
-    public UIPage.WindowReference<UITextMessageButton> MainMenu = new();
+        public readonly UITextMessageButton DeleteCharacter = page.RequireWindow<UITextMessageButton>("DeleteCharacter");
 
-    public UIPage.WindowReference<Window3D> CharacterBox = new();
+        public readonly UITextMessageButton Back = page.RequireWindow<UITextMessageButton>("Back");
 
-    public UIPage.WindowReference<Window3D> MotdBox = new();
+        public readonly UITextMessageButton MainMenu = page.RequireWindow<UITextMessageButton>("MainMenu");
 
-    public UIPage.WindowReference<Window3D> ServerDetailsBox = new();
+        public readonly Window3D CharacterBox = page.RequireWindow<Window3D>("CharacterBox");
 
-    public UIPage.WindowReference<RichTextWindow> Title = new();
+        public readonly Window3D MotdBox = page.RequireWindow<Window3D>("MOTDBox");
 
-    public UIPage.WindowReference<RichTextWindow> ServerDetails = new();
+        public readonly Window3D ServerDetailsBox = page.RequireWindow<Window3D>("ServerDetailsBox");
 
-    public UIPage.WindowReference<RichTextWindow> Motd = new();
+        public readonly RichTextWindow Title = page.RequireWindow<RichTextWindow>("Title");
+
+        public readonly RichTextWindow ServerDetails = page.RequireWindow<RichTextWindow>("ServerDetails");
+
+        public readonly RichTextWindow Motd = page.RequireWindow<RichTextWindow>("MOTD");
+    }
 
     public int MotdVersion;
 
@@ -881,7 +861,7 @@ public class PageCharacterSelect : UIPage.MasterWindow
 
     public bool Closing;
 
-    public uint Choice;
+    public CharacterPageChoice Choice;
 
     public bool Gone;
 
@@ -904,19 +884,19 @@ public class PageCharacterSelect : UIPage.MasterWindow
         base.Destruct();
     }
 
-    internal static int CompareCharacterNames(CharacterSet.CharacterInfo? left, CharacterSet.CharacterInfo? right)
+    internal static int CompareCharacterNames(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right)
     {
         return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name);
     }
 
-    internal static int CompareCharacterShips(CharacterSet.CharacterInfo? left, CharacterSet.CharacterInfo? right)
+    internal static int CompareCharacterShips(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right)
     {
         RenderDisplayList second = Chat.GetShipName(right.ShipArchetype);
         RenderDisplayList first = Chat.GetShipName(left.ShipArchetype);
         return Game.Common.RichTextLayout.CompareText(first, second, false);
     }
 
-    internal static int CompareCharacterSystems(CharacterSet.CharacterInfo? left, CharacterSet.CharacterInfo? right)
+    internal static int CompareCharacterSystems(CharacterSet.CharacterInfo left, CharacterSet.CharacterInfo right)
     {
         RenderDisplayList second = Chat.GetSystemName(right.System);
         RenderDisplayList first = Chat.GetSystemName(left.System);
@@ -928,17 +908,27 @@ public class PageCharacterSelect : UIPage.MasterWindow
         return (int)(left - right);
     }
 
-    public const int PageButtonBack = 1001;
-
-    public const int PageButtonMainMenu = 1002;
-
-    public const int PageButtonNew = 0x3001;
-
     internal static readonly float[] s_characterColumns = new float[] { 0.0f, 0.22849f, 0.316979f, 0.413802f, 0.640625f };
 
-    internal static readonly uint[] s_characterHeadings = new uint[] { 0xAF1, 0x6002F, 0xAF2, 0x6004A, 0x60049 };
+    internal static readonly StringId[] s_characterHeadings = [(StringId)0xAF1, (StringId)0x6002F, (StringId)0xAF2, (StringId)0x6004A, (StringId)0x60049];
 
-    internal static readonly uint[] s_characterTips = new uint[] { 0xAD2, 0x1B64, 0xAD3, 0x1B65, 0x1B66 };
+    internal static readonly StringId[] s_characterTips = [(StringId)0xAD2, (StringId)0x1B64, (StringId)0xAD3, (StringId)0x1B65, (StringId)0x1B66];
 
     internal static Liberty.Client.Interface.NewCharacter s_createCharacter = new();
+
+    private const StringId IdsServerName = (StringId)1833;
+
+    private const StringId IdsSelectCharacter = (StringId)0x6004E;
+
+    private const StringId IdsServerNews = (StringId)0x60007;
+
+    private const StringId IdsLoadCharacterTip = (StringId)2773;
+
+    private const StringId IdsNewCharacterTip = (StringId)2774;
+
+    private const StringId IdsDeleteCharacterTip = (StringId)2775;
+
+    private const StringId IdsSelectServerTip = (StringId)2772;
+
+    private const StringId IdsServerNewsTip = (StringId)2788;
 }

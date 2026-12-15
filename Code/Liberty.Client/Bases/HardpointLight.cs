@@ -4,7 +4,7 @@ namespace Liberty.Client.Bases;
 
 public class HardpointLight
 {
-    public HardpointLight(ArchetypeClient.Light? archetype, int hardpoint)
+    public HardpointLight(ArchetypeClient.Light archetype, int hardpoint)
     {
         Light = new LightBulb(archetype);
         this.Hardpoint = hardpoint;

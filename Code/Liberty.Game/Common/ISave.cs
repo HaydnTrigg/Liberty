@@ -1,8 +1,10 @@
+using System.IO;
+
 namespace Liberty.Game.Common;
 
 public interface ISave
 {
-    object? GetHandle();
+    TextWriter File { get; }
 
     void WriteHeader(string? name);
 

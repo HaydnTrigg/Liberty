@@ -9,11 +9,11 @@ public sealed class PhysicsShape
 {
 	internal readonly PolygonSurfaceManager _surfaceManager;
 	private readonly PhysicsSurface _surface;
-	private readonly object? _user;
+	private readonly IPhysicsObjectUser _user;
 
-	public PhysicsShape(PhysicsSurface surface, object? user)
+	public PhysicsShape(PhysicsSurface surface, IPhysicsObjectUser user)
 	{
-		_surfaceManager = new MaskedSurfaceManager(surface._compactSurface, this);
+		_surfaceManager = new MaskedSurfaceManager(surface.CompactSurface, this);
 		_surface = surface;
 		_user = user;
 		surface.AddReference();
@@ -26,7 +26,7 @@ public sealed class PhysicsShape
 
 	private bool PartPresent(uint part)
 	{
-		return PhysicsCallbacks.PartPresent(_user, part);
+		return _user.HasPart(part);
 	}
 
 	private void RemoveMissingParts(BigVectorList<CompactLedge> ledges)
@@ -49,8 +49,8 @@ public sealed class PhysicsShape
 			_shape = shape;
 		}
 
-		public override void GetAllLedgesWithinRadius(in FloatPoint observerPositionObjectSpace, float radius, CompactLedge rootLedge,
-			CompactLedge otherReferenceLedge, BigVectorList<CompactLedge> resultingLedges)
+		public override void GetAllLedgesWithinRadius(in FloatPoint observerPositionObjectSpace, float radius, CompactLedge? rootLedge,
+			CompactLedge? otherReferenceLedge, BigVectorList<CompactLedge> resultingLedges)
 		{
 			base.GetAllLedgesWithinRadius(in observerPositionObjectSpace, radius, rootLedge, otherReferenceLedge, resultingLedges);
 			_shape.RemoveMissingParts(resultingLedges);

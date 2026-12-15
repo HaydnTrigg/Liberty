@@ -4,7 +4,7 @@ public class ScanList
 {
     public interface IFilter
     {
-        bool Accepts(SpaceObject? candidate);
+        bool Accepts(SpaceObject candidate);
     }
 
     private const int MaxObjectCount = 256;
@@ -36,20 +36,20 @@ public class ScanList
         Capacity = MaxObjectCount;
     }
 
-    public void AddInRange(in Vector position, float range, SpaceObjectDatabase? database, ObjectType types, ScanList.IFilter? filter)
+    public void AddInRange(in Vector position, float range, SpaceObjectDatabase database, ObjectTypeSet types, ScanList.IFilter filter)
     {
         float rangeSquared = range * range;
 
-        SpatialPartition? spatial;
-        if ((types & ObjectType.Solars) != 0 && (spatial = database!.GetSpatial(ObjectType.Solars)) != null)
+        SpatialPartition<SpaceObject>? spatial;
+        if (types.Overlaps(ObjectTypeSet.Solars) && (spatial = database.GetSpatial(ObjectTypeSet.Solars)) != null)
         {
-            SpatialPartition.QueryResult found = new SpatialPartition.QueryResult();
+            SpatialPartition<SpaceObject>.QueryResult found = new SpatialPartition<SpaceObject>.QueryResult();
             if (spatial.Query(new Geometry.Sphere(position, range), found) > 0)
             {
                 for (uint foundIndex = 0; foundIndex < found.Count && Count < Capacity; foundIndex++)
                 {
-                    SpaceObject? solar = (SpaceObject?)found[foundIndex];
-                    if (filter!.Accepts(solar))
+                    SpaceObject solar = found.Require(foundIndex);
+                    if (filter.Accepts(solar))
                     {
                         Objects[Count++].CopyFrom(solar);
                     }
@@ -60,8 +60,8 @@ public class ScanList
         SpaceObjectDatabase.Iterator iterator = new SpaceObjectDatabase.Iterator();
         iterator.List = null;
         iterator.Node = null;
-        iterator.Types = types & ~ObjectType.Solars;
-        for (SpaceObject? candidate = database!.Traverse(iterator); candidate != null; candidate = database.Traverse(iterator))
+        iterator.Types = types.Except(ObjectTypeSet.Solars);
+        for (SpaceObject? candidate = database.Traverse(iterator); candidate != null; candidate = database.Traverse(iterator))
         {
             Vector delta = candidate.GetPosition() - position;
             if (delta.X * delta.X + delta.Y * delta.Y + delta.Z * delta.Z < rangeSquared)
@@ -70,7 +70,7 @@ public class ScanList
                 {
                     break;
                 }
-                if (filter!.Accepts(candidate))
+                if (filter.Accepts(candidate))
                 {
                     Objects[Count++].CopyFrom(candidate);
                 }

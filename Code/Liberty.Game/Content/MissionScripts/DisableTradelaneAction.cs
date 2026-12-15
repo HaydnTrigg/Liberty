@@ -4,16 +4,16 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DisableTradelaneAction : TriggerAction
 {
-    public uint Ring;
+    public ObjectId Ring;
 
-    public DisableTradelaneAction(MissionBase? mission) : base(mission)
+    public DisableTradelaneAction(MissionBase mission) : base(mission)
     {
-        Ring = 0;
+        Ring = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Ring = GameApi.GetNicknameId(ini.GetValueString(0));
+        Ring = ObjectId.FromNickname(ini.GetValueString(0));
     }
 
     public override void Execute()

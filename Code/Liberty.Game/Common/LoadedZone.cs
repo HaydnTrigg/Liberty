@@ -41,10 +41,10 @@ internal class LoadedZone : Universe.Zone
     public Vector FogColor;
     public CommonAsteroids.LootableZone? Lootable;
     public bool PathLabel = false;
-    public WeightedVector<uint> Population = new();
-    public VisitFlags Visit = VisitFlags.Zone;
-    public uint IdsName = 0;
-    public uint IdsInfo = 0;
+    public WeightedVector<ReputationGroupId> Population = new();
+    public VisitState Visit = VisitState.Zone;
+    public StringId IdsName = StringId.None;
+    public StringId IdsInfo = StringId.None;
 
     internal class ZoneShapeName
     {
@@ -177,7 +177,7 @@ internal class LoadedZone : Universe.Zone
             }
             else if (ini.IsValue("faction"))
             {
-                uint faction = Crc16.MakeId(ini.GetValueString(0));
+                ReputationGroupId faction = ReputationGroupId.FromNickname(ini.GetValueString(0));
                 Population.Add((faction, ini.GetValueFloat(1)));
             }
             else if (ini.IsValue("path_label"))
@@ -186,15 +186,15 @@ internal class LoadedZone : Universe.Zone
             }
             else if (ini.IsValue("visit"))
             {
-                SetVisit((VisitFlags)(byte)ini.GetValueInt(0));
+                SetVisit((VisitState)ini.GetValueInt(0));
             }
             else if (ini.IsValue("ids_name"))
             {
-                IdsName = (uint)ini.GetValueInt(0);
+                IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info"))
             {
-                IdsInfo = (uint)ini.GetValueInt(0);
+                IdsInfo = (StringId)ini.GetValueInt(0);
             }
         }
     }
@@ -204,9 +204,9 @@ internal class LoadedZone : Universe.Zone
         return Id.Id;
     }
 
-    public override uint GetSystem()
+    public override SystemId GetSystem()
     {
-        return System.Id;
+        return new SystemId(System.Id);
     }
 
     public override ref readonly Transform GetTransform()
@@ -651,7 +651,7 @@ internal class LoadedZone : Universe.Zone
         return (uint)Population.Count;
     }
 
-    public override bool GetFaction(int index, ref uint faction, ref float weight)
+    public override bool GetFaction(int index, ref ReputationGroupId faction, ref float weight)
     {
         if (index < 0 || (uint)index >= (uint)Population.Count)
         {
@@ -661,7 +661,7 @@ internal class LoadedZone : Universe.Zone
         return true;
     }
 
-    public override WeightedVector<uint>? GetPopulation()
+    public override WeightedVector<ReputationGroupId>? GetPopulation()
     {
         return Population;
     }
@@ -688,17 +688,17 @@ internal class LoadedZone : Universe.Zone
         return Lootable;
     }
 
-    public override VisitFlags GetVisit()
+    public override VisitState GetVisit()
     {
         return Visit;
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
         return IdsName;
     }
 
-    public override uint GetIdsInfo()
+    public override StringId GetIdsInfo()
     {
         return IdsInfo;
     }
@@ -708,8 +708,8 @@ internal class LoadedZone : Universe.Zone
         Lootable = loot;
     }
 
-    public override void SetVisit(VisitFlags zoneVisit)
+    public override void SetVisit(VisitState zoneVisit)
     {
-        Visit = zoneVisit | VisitFlags.Zone;
+        Visit = zoneVisit | VisitState.Zone;
     }
 }

@@ -2,7 +2,7 @@ namespace Liberty.Game.Network;
 
 public class ClientRequestAddItemPacket : Packet
 {
-    public uint GoodId = 0;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
     public int Count = 0;
     public float Status = 0.0f;
     public bool Mounted = false;
@@ -10,7 +10,7 @@ public class ClientRequestAddItemPacket : Packet
 
     public ClientRequestAddItemPacket()
     {
-        SetType(ClientPacketType.RequestAddItem);
+        SetType(PacketType.RequestAddItem);
     }
 
     public void SetHardpoint(string hardpoint)
@@ -18,11 +18,11 @@ public class ClientRequestAddItemPacket : Packet
         Hardpoint = AnsiText(hardpoint);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(GoodId) ||
+            !WriteId(ArchetypeId) ||
             !WriteInt32(Count) ||
             !WriteSingle(Status) ||
             !WriteBool(Mounted) ||
@@ -34,11 +34,11 @@ public class ClientRequestAddItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint hardpointLength = 0;
-        if (!ReadUInt32(ref GoodId) ||
+        if (!ReadId(ref ArchetypeId) ||
             !ReadInt32(ref Count) ||
             !ReadSingle(ref Status) ||
             !ReadBool(ref Mounted) ||

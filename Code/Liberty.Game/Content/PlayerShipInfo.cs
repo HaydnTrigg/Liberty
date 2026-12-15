@@ -4,8 +4,8 @@ public class PlayerShipInfo : NpcDirectivesInfo
 {
     public PlayerShipInfo()
     {
-        Ship = 0;
+        Ship = ObjectId.None;
     }
 
-    public uint Ship;
+    public ObjectId Ship;
 }

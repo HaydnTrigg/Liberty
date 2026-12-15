@@ -79,12 +79,11 @@ public class EngineCharacter
         BodyDescription body = new(costume);
         Deformable = body.Create();
 
-        CostumeDescriptions? costumes = CostumeDescriptions.Get();
         for (int accessoryIndex = 0; accessoryIndex < costume.AccessoryCount; accessoryIndex++)
         {
             if (accessoryIndex >= MaxAccessories)
                 break;
-            AccessoryDescription? found = costumes!.FindAccessory(costume.Accessories[accessoryIndex]);
+            AccessoryDescription? found = CostumeDescriptions.Required.FindAccessory(costume.Accessories[accessoryIndex]);
             if (found != null)
             {
                 Accessory attachment = new();
@@ -120,7 +119,7 @@ public class EngineCharacter
         {
             deltaTime *= TimeScale;
             EngineHost.Animation.UpdateInstance(GetRoot(), deltaTime);
-            EngineHost.Engine.UpdateInstance(GetRoot(), global::Liberty.Engine.Scene.EngineFlags.None, deltaTime);
+            EngineHost.Engine.UpdateInstance(GetRoot(), deltaTime);
             if (IsIdle())
             {
                 for (int scriptSlot = 0; scriptSlot < MaxScripts; scriptSlot++)
@@ -132,7 +131,7 @@ public class EngineCharacter
         }
     }
 
-    public void Play(string? name, float start, float transition, float scale, global::Liberty.Engine.Scene.Animation.AnimationFlags flags)
+    public void Play(string? name, float start, float transition, float scale, global::Liberty.Engine.Scene.Animation.AnimationOptions options)
     {
         int result = -1;
         if (name != null && name.Length != 0)
@@ -149,8 +148,8 @@ public class EngineCharacter
             if (slot == -1)
                 return;
             ScriptNames[slot] = name;
-            global::Liberty.Engine.Scene.Animation.ScriptSet? set = CharacterScripts.Get()!.LoadScripts(ScriptNames[slot]);
-            Scripts[slot] = Deformable?.StartMotion(set, name, start, transition, scale, 1.0f, flags, -1.0f) ?? -1;
+            global::Liberty.Engine.Scene.Animation.ScriptSet? set = CharacterScripts.Get().LoadScripts(ScriptNames[slot]);
+            Scripts[slot] = Deformable?.StartMotion(set, name, start, transition, scale, 1.0f, options, -1.0f) ?? -1;
             result = Scripts[slot] != -1 ? 0 : -1;
             if (result != 0)
             {
@@ -172,11 +171,11 @@ public class EngineCharacter
 
     public global::Liberty.Rendering.Characters.DeformableObject? Deformable;
 
-    public ObjectHandle[] Accessories = Arrays.New<ObjectHandle>(4);
+    public ObjectHandle[] Accessories = Arrays.New<ObjectHandle>(MaxAccessories);
 
-    public string[] ScriptNames = Arrays.Text(4);
+    public string[] ScriptNames = Arrays.Text(MaxScripts);
 
-    public int[] Scripts = new int[4];
+    public int[] Scripts = new int[MaxScripts];
 
     public float TimeScale;
 }

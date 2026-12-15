@@ -11,9 +11,9 @@ internal class MinListEnumerator
 		_nextIndex = minList.FirstElement;
 	}
 
-	public object GetNextElement()
+	public object? GetNextElement()
 	{
-		object element;
+		object? element;
 		if (_nextIndex != MinList.Unused)
 		{
 			element = _minList._elements[_nextIndex].Element;

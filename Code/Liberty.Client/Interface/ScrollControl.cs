@@ -288,10 +288,10 @@ public class ScrollControl : WindowControl
         NotifyParent(ControlNotification.ScrollChanged, ScrollPosition);
     }
 
-    public void SetMesh(string? file, Object3D mesh, in Transform partTransform)
+    public void SetMesh(string file, Object3D mesh, in Transform partTransform)
     {
         mesh.Release();
-        if (file!.Length != 0)
+        if (file.Length != 0)
         {
             mesh.Load(file, null, false);
         }
@@ -299,9 +299,9 @@ public class ScrollControl : WindowControl
         UpdateHardpoint();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = (IniFileReader?)argument;
+        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -529,10 +529,10 @@ public class ScrollControl : WindowControl
             if (!BackNoMeshRender)
             {
                 BackMesh.SetColor(color);
-                BackMesh.Draw(WindowManager.Camera, false, 1.0f, 0);
+                BackMesh.Draw(WindowManager.Camera, false, 1.0f);
             }
-            OpenGl.Disable(OpenGl.DepthTest);
-            Wireframe.Draw(WindowManager.Camera, BackMesh.Instance, true, wire, true, 1.0f, 0);
+            OpenGl.Disable(GlCapability.DepthTest);
+            Wireframe.Draw(WindowManager.Camera, BackMesh.Instance, true, wire, true, 1.0f);
         }
 
         if (NextButtonMesh.Instance != -1)
@@ -540,9 +540,9 @@ public class ScrollControl : WindowControl
             if (!NextButtonNoMeshRender)
             {
                 NextButtonMesh.SetColor(NextButtonPressed || NextButtonHover ? highlight : color);
-                NextButtonMesh.Draw(WindowManager.Camera, false, 1.0f, 0);
+                NextButtonMesh.Draw(WindowManager.Camera, false, 1.0f);
             }
-            OpenGl.Disable(OpenGl.DepthTest);
+            OpenGl.Disable(GlCapability.DepthTest);
         }
 
         if (PreviousButtonMesh.Instance != -1)
@@ -550,9 +550,9 @@ public class ScrollControl : WindowControl
             if (!PreviousButtonNoMeshRender)
             {
                 PreviousButtonMesh.SetColor(PreviousButtonPressed || PreviousButtonHover ? highlight : color);
-                PreviousButtonMesh.Draw(WindowManager.Camera, false, 1.0f, 0);
+                PreviousButtonMesh.Draw(WindowManager.Camera, false, 1.0f);
             }
-            OpenGl.Disable(OpenGl.DepthTest);
+            OpenGl.Disable(GlCapability.DepthTest);
         }
 
         if (ThumbMesh.Instance != -1)
@@ -560,12 +560,12 @@ public class ScrollControl : WindowControl
             if (!ThumbNoMeshRender)
             {
                 ThumbMesh.SetColor(color);
-                ThumbMesh.Draw(WindowManager.Camera, false, 1.0f, 0);
-                OpenGl.Disable(OpenGl.DepthTest);
+                ThumbMesh.Draw(WindowManager.Camera, false, 1.0f);
+                OpenGl.Disable(GlCapability.DepthTest);
             }
             Rgba thumbWire = Dragging || ThumbHover ? wireHighlight : wire;
-            Wireframe.Draw(WindowManager.Camera, ThumbMesh.Instance, true, thumbWire, true, 1.0f, 0);
-            OpenGl.Disable(OpenGl.DepthTest);
+            Wireframe.Draw(WindowManager.Camera, ThumbMesh.Instance, true, thumbWire, true, 1.0f);
+            OpenGl.Disable(GlCapability.DepthTest);
         }
     }
 
@@ -631,14 +631,14 @@ public class ScrollControl : WindowControl
         }
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (!ThumbVisible)
         {
             return false;
         }
 
-        bool released = mouseEvent!.Key == KeyMap.KeyButton0 && mouseEvent.Type == WindowEvent.Released;
+        bool released = mouseEvent.Key == KeyMap.KeyButton0 && mouseEvent.Type == WindowEventType.Released;
         if (Dragging || NextButtonPressed || PreviousButtonPressed || Paging)
         {
             if (released)
@@ -664,7 +664,7 @@ public class ScrollControl : WindowControl
             return true;
         }
 
-        if (mouseEvent.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEvent.Pressed)
+        if (mouseEvent.Key != KeyMap.KeyButton0 || mouseEvent.Type != WindowEventType.Pressed)
         {
             return true;
         }
@@ -815,7 +815,7 @@ public class ScrollControl : WindowControl
         if (mesh.Instance != -1)
         {
             EngineHost.Engine.SetTransform(mesh.GetInstance(), partTransform);
-            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), 0);
         }
     }
 
@@ -824,7 +824,7 @@ public class ScrollControl : WindowControl
         if (mesh.Instance != -1)
         {
             EngineHost.Engine.SetPosition(mesh.GetInstance(), position);
-            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, 0);
+            EngineHost.Engine.UpdateInstance(mesh.GetInstance(), 0);
         }
     }
 

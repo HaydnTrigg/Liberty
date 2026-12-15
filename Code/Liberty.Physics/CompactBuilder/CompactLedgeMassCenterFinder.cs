@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
 
@@ -41,13 +42,9 @@ internal struct CompactLedgeMassCenterFinder
 
 	public void IntegrateLedge(CompactLedge ledge)
 	{
-		CompactTriangle triangle;
-		int triangleIndex;
-		for (triangleIndex = 0, triangle = ledge.GetFirstTriangle();
-			triangleIndex < ledge.GetTriangleCount();
-			triangleIndex++, triangle = triangle.GetNextTriangle())
+		for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
 		{
-			IntegrateTriangle(ledge, triangle);
+			IntegrateTriangle(ledge, ledge.GetTriangle(triangleIndex));
 		}
 	}
 

@@ -1,13 +1,15 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class AttributeStackNode : RdlNode
 {
     public enum Operation
     {
-        Push = 0,
-        Pop = 1,
-        Clear = 2,
-        None = 3,
+        Push,
+        Pop,
+        Clear,
+        None,
     }
 
     public override void GetElementPosition(int element, TextRenderContext context, ref int position)
@@ -28,7 +30,7 @@ public class AttributeStackNode : RdlNode
         size.Descent = 0;
     }
 
-    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
         second = null;
         first = null;

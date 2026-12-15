@@ -18,7 +18,8 @@ public static class Program
         new HotspotMouse.LocalHandler();
     }
 
-    public static nint ImageBase => global::System.Diagnostics.Process.GetCurrentProcess().MainModule!.BaseAddress;
+    public static nint ImageBase => (global::System.Diagnostics.Process.GetCurrentProcess().MainModule ??
+        throw new global::System.InvalidOperationException("The process has no main module.")).BaseAddress;
 
     public static int RunGame()
     {

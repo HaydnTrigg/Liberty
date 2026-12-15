@@ -2,13 +2,13 @@ namespace Liberty.Game.Server.Space;
 
 public static class Zones
 {
-    public static uint GetSystem(uint zone)
+    public static SystemId GetSystem(uint zone)
     {
         Universe.Zone? found = Universe.GetZone(zone);
-        return found != null ? found.GetSystem() : 0;
+        return found != null ? found.GetSystem() : SystemId.None;
     }
 
-    public static void GetPopulation(uint zone, ref WeightedVector<uint>? population)
+    public static void GetPopulation(uint zone, ref WeightedVector<ReputationGroupId>? population)
     {
         Universe.Zone? found = Universe.GetZone(zone);
         if (found == null)
@@ -56,7 +56,7 @@ public static class Zones
         Universe.Zone? found = Universe.GetZone(zone);
         if (found == null)
         {
-            shape = (ZoneShape)0;
+            shape = ZoneShape.None;
             return;
         }
         shape = found.GetShape();
@@ -84,7 +84,7 @@ public static class Zones
         properties = found.GetProperties();
     }
 
-    public static bool GetName(uint zone, ref uint name)
+    public static bool GetName(uint zone, ref StringId name)
     {
         Universe.Zone? found = Universe.GetZone(zone);
         if (found == null)

@@ -20,14 +20,24 @@ public static class Hierarchy
         return -1;
     }
 
-    public static GameObject? GetRoot(GameObject? @object)
+    public static GameObject? GetRoot(GameObject @object)
     {
-        int instance = @object!.GetIndex();
+        int instance = @object.GetIndex();
         if (instance == -1)
         {
             return @object;
         }
         return (GameObject?)EngineHost.Engine.GetUserObject(GetRoot(instance));
+    }
+
+    public static GameObject RequireObject(int instance)
+    {
+        return (GameObject?)EngineHost.Engine.GetUserObject(instance) ?? throw new InvalidOperationException("The engine instance has no game object.");
+    }
+
+    public static global::Liberty.Engine.Scene.JointInfo RequireJoint(int instance)
+    {
+        return EngineHost.Engine.GetJointInfo(instance) ?? throw new InvalidOperationException("The engine instance has no joint.");
     }
 
     public static int GetRoot(int instance)
@@ -51,9 +61,9 @@ public static class Hierarchy
     public static int FindChild(int parent, string? name)
     {
         int found = -1;
-        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
+        for (int child = EngineHost.Engine.GetInstanceChildNext(parent, -1, recurse: false);
             child != -1 && found == -1;
-            child = EngineHost.Engine.GetInstanceChildNext(parent, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+            child = EngineHost.Engine.GetInstanceChildNext(parent, child, recurse: false))
         {
             string? partName = EngineHost.Engine.GetInstancePartName(child).Name;
             if (partName == null)
@@ -67,14 +77,6 @@ public static class Hierarchy
             found = FindChild(child, name);
         }
         return found;
-    }
-
-    public static bool CollectJoint(int child, object? context)
-    {
-        ArchetypeJoint record = new();
-        record.Child = child;
-        ((List<ArchetypeJoint>)context!).Add(record);
-        return true;
     }
 
     public static bool FindHardpoint(int instance, string? name, ref int found)
@@ -120,11 +122,15 @@ public static class Hierarchy
     {
         if (EngineHost.Engine.IsArchetypeCompound(archetype))
         {
-            List<ArchetypeJoint> joints = [];
-            EngineHost.Engine.EnumerateArchetypeParts(archetype, (parent, child) => Hierarchy.CollectJoint(child, joints));
-            foreach (ArchetypeJoint joint in joints)
+            List<int> parts = [];
+            EngineHost.Engine.EnumerateArchetypeParts(archetype, (_, child) =>
             {
-                if (ArchetypeHardpointPosition(joint.Child, name, ref position, ref orientation))
+                parts.Add(child);
+                return true;
+            });
+            foreach (int part in parts)
+            {
+                if (ArchetypeHardpointPosition(part, name, ref position, ref orientation))
                 {
                     return true;
                 }
@@ -170,11 +176,6 @@ public static class Hierarchy
         return Hierarchy.HardpointPosition(instance, name, ref position, ref orientation);
     }
 
-    internal class ArchetypeJoint
-    {
-        public int Child;
-    }
-
     internal static bool FindHardpointBelow(int instance, string? name, ref int found, ref global::Liberty.Engine.Scene.HardpointInfo hardpoint)
     {
         int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
@@ -195,8 +196,8 @@ public static class Hierarchy
             return true;
         }
 
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, -1);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.DontRecurse, child))
+        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
+            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
         {
             if (FindHardpointBelow(child, name, ref found, ref hardpoint))
             {

@@ -14,11 +14,12 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 	private static int s_worldCount;
 
 	internal PhysicsEnvironment? _environment;
-	private readonly object? _user;
+	private PhysicsEnvironment Environment => _environment ?? throw new InvalidOperationException("The world was destroyed.");
+	private readonly IPhysicsWorldUser _user;
 	private readonly double _minTimeBetweenCollisions;
 	private readonly CollisionGroupFilter _groupFilter = new();
 
-	private PhysicsWorld(object? user, double minTimeBetweenCollisions)
+	private PhysicsWorld(IPhysicsWorldUser user, double minTimeBetweenCollisions)
 	{
 		_user = user;
 		_minTimeBetweenCollisions = minTimeBetweenCollisions;
@@ -32,17 +33,17 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 
 	void IObjectListener.EventObjectDeleted(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Deleted);
+		_user.ObjectChanged(objectEvent.RealObject.ClientData, PhysicsObjectEvent.Deleted);
 	}
 
 	void IObjectListener.EventObjectRevived(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Revived);
+		_user.ObjectChanged(objectEvent.RealObject.ClientData, PhysicsObjectEvent.Revived);
 	}
 
 	void IObjectListener.EventObjectFrozen(ObjectEvent objectEvent)
 	{
-		PhysicsCallbacks.ObjectEvent(_user, objectEvent.RealObject.ClientData, PhysicsObjectEvent.Frozen);
+		_user.ObjectChanged(objectEvent.RealObject.ClientData, PhysicsObjectEvent.Frozen);
 	}
 
 	void ICollisionListener.EventPostCollision(CollisionEvent collisionEvent)
@@ -66,7 +67,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 			collision.Normal = PhysicsMath.ToVector(situation.SurfaceNormal);
 			collision.Speed = PhysicsMath.ToVector(situation.Speed);
 		}
-		PhysicsCallbacks.Collision(_user, in collision);
+		_user.Collided(in collision);
 	}
 
 	bool ICollisionFilter.CheckObjectsForCollisionDetection(RealObject firstObject, RealObject secondObject)
@@ -74,7 +75,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		bool groupsCollide = _groupFilter.CheckObjectsForCollisionDetection(firstObject, secondObject);
 		if (groupsCollide)
 		{
-			return PhysicsCallbacks.Filter(firstObject.ClientData, secondObject.ClientData);
+			return _user.CanCollide(firstObject.ClientData, secondObject.ClientData);
 		}
 		return groupsCollide;
 	}
@@ -84,7 +85,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		_environment = null;
 	}
 
-	public static PhysicsWorld Create(PhysicsWorldParameters parameters, object? user)
+	public static PhysicsWorld Create(PhysicsWorldParameters parameters, IPhysicsWorldUser user)
 	{
 		if (s_material == null)
 		{
@@ -126,7 +127,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 
 	public void Destroy()
 	{
-		_environment!.Delete();
+		Environment.Delete();
 		if (--s_worldCount == 0)
 		{
 			s_material = null;
@@ -136,17 +137,17 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 
 	public void Simulate(float deltaTime)
 	{
-		_environment!.SimulateVariableTimeStep(deltaTime);
+		Environment.SimulateVariableTimeStep(deltaTime);
 	}
 
-	public double Time => _environment!.GetCurrentTime().GetTime();
+	public double Time => Environment.GetCurrentTime().GetTime();
 
 	public int RayHits(in Vector start, in Vector direction, float length, Span<PhysicsRayHit> hits)
 	{
 		RaySolverTemplate rayTemplate = new();
 		SetupRay(rayTemplate, start, direction, length);
 		RaySolverMinHash solver = new(rayTemplate);
-		solver.CheckRayAgainstAllObjectsInSimulation(_environment!);
+		solver.CheckRayAgainstAllObjectsInSimulation(Environment);
 		return CollectRayHits(solver.GetResultMinHash(), hits);
 	}
 
@@ -157,7 +158,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		RaySolverTemplate rayTemplate = new();
 		SetupRay(rayTemplate, start, direction, length);
 		RaySolverMinHash solver = new(rayTemplate);
-		solver.CheckRayAgainstAllObjectsInSimulation(_environment!);
+		solver.CheckRayAgainstAllObjectsInSimulation(Environment);
 		MinHash hits = solver.GetResultMinHash();
 		if (hits.ElementCount <= 0)
 		{
@@ -194,18 +195,18 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		return false;
 	}
 
-	public int GetObjectsInSphere(in Vector center, float radius, Span<object?> users)
+	public int GetObjectsInSphere(in Vector center, float radius, Span<IPhysicsObjectUser?> users)
 	{
 		SphereSolverTemplate sphereTemplate = default;
 		PhysicsMath.ToPhysics(ref sphereTemplate.Center, center);
 		sphereTemplate.Radius = radius;
 		sphereTemplate.MaxTraversalDepth = 4;
 		SphereSolver solver = new();
-		solver.CheckSphereAgainstEnvironment(in sphereTemplate, _environment!);
+		solver.CheckSphereAgainstEnvironment(in sphereTemplate, Environment);
 		int count = 0;
 		for (int objectIndex = 0; objectIndex < solver.IntrudingObjects.Count() && count < users.Length; objectIndex++)
 		{
-			object? user = solver.IntrudingObjects.ElementAt(objectIndex).ClientData;
+			IPhysicsObjectUser? user = solver.IntrudingObjects.ElementAt(objectIndex).ClientData;
 			if (user != null)
 			{
 				users[count++] = user;
@@ -226,7 +227,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		}
 		BallTemplate ballTemplate = new();
 		ballTemplate.Radius = radius;
-		return _environment!.CreateBall(ballTemplate, objectTemplate, in rotation, in physicsPosition);
+		return Environment.CreateBall(ballTemplate, objectTemplate, in rotation, in physicsPosition);
 	}
 
 	internal Polygon CreatePolygon(SurfaceManager surfaceManager, RealObjectTemplate objectTemplate, in Vector position,
@@ -240,12 +241,11 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		{
 			objectTemplate.DefaultMaterial = s_material;
 		}
-		return _environment!.CreatePolygon(surfaceManager, objectTemplate, in rotation, in physicsPosition);
+		return Environment.CreatePolygon(surfaceManager, objectTemplate, in rotation, in physicsPosition);
 	}
 
 	internal static void SetupRay(RaySolverTemplate rayTemplate, in Vector start, in Vector direction, float length)
 	{
-		rayTemplate.RayFlags = RaySolverFlags.All;
 		rayTemplate.RayLength = length;
 		PhysicsMath.ToPhysics(ref rayTemplate.RayStartPoint, start);
 		rayTemplate.RayNormalizedDirection.Set(direction.X, direction.Y, direction.Z);
@@ -257,7 +257,7 @@ public sealed class PhysicsWorld : ICollisionFilter, IObjectListener, ICollision
 		RayHit? hit;
 		while ((hit = (RayHit?)resultHash.FindMinElement()) != null && count < hits.Length)
 		{
-			object? user = hit.HitRealObject.ClientData;
+			IPhysicsObjectUser? user = hit.HitRealObject.ClientData;
 			if (user != null)
 			{
 				ref PhysicsRayHit output = ref hits[count++];

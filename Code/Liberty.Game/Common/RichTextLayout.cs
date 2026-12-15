@@ -30,7 +30,7 @@ public static class RichTextLayout
     public static void SetStandardFont(int index, TextRenderContext.FontDescription description)
     {
         StandardFont font = s_standardFonts[index];
-        font.Name = description.Name!;
+        font.Name = description.Name;
         font.Description.Name = font.Name;
         font.Description.Bold = description.Bold;
         font.Description.Italic = description.Italic;
@@ -90,7 +90,7 @@ public static class RichTextLayout
                     ranges.Pop();
                     continue;
                 }
-                node = range.Nodes[range.NextIndex++].Node!;
+                node = range.Nodes[range.NextIndex++].RequiredNode;
 
                 RdlReferenceNode? reference = node.ToRdlReferenceNode();
                 if (reference != null)
@@ -142,22 +142,22 @@ public static class RichTextLayout
 
                     RdlNode? first = null;
                     RdlNode? second = null;
-                    if (!singleLine && wrap && node.SplitAtSize(context, remaining, 0, ref first, ref second))
+                    if (!singleLine && wrap && node.SplitAtSize(context, remaining, splitAnywhere: false, ref first, ref second))
                     {
                         splitHalves.Add(first);
                         splitHalves.Add(second);
-                        first!.GetVisualSize(context, size);
+                        first.GetVisualSize(context, size);
                         line.Add(new LineItem { Size = size, Node = first, Paragraph = false });
                         node = second;
                     }
                     else if (!singleLine && remaining != width && wrap)
                     {
                     }
-                    else if (node.SplitAtSize(context, remaining, RdlNode.SplitAnywhere, ref first, ref second))
+                    else if (node.SplitAtSize(context, remaining, splitAnywhere: true, ref first, ref second))
                     {
                         splitHalves.Add(first);
                         splitHalves.Add(second);
-                        first!.GetVisualSize(context, size);
+                        first.GetVisualSize(context, size);
                         line.Add(new LineItem { Size = size, Node = first, Paragraph = false });
                         node = second;
                     }
@@ -226,7 +226,7 @@ public static class RichTextLayout
                         position.SetRelativeX(false);
                         destination.Nodes.Add(new RdlEntry(position));
                     }
-                    destination.Nodes.Add(new RdlEntry(item.Node!));
+                    destination.Nodes.Add(new RdlEntry(item.Node));
                 }
                 itemX += item.Size.Width;
             }
@@ -264,7 +264,7 @@ public static class RichTextLayout
         {
             for (; textFirst == null && firstIndex < first.Nodes.Count; ++firstIndex)
             {
-                RdlNode node = first.Nodes[firstIndex].Node!;
+                RdlNode node = first.Nodes[firstIndex].RequiredNode;
                 TextNode? textNode = node.ToTextNode();
                 TextSpanNode? textSpanNode = node.ToTextSpanNode();
                 if (textNode != null)
@@ -285,7 +285,7 @@ public static class RichTextLayout
             }
             while (textSecond == null && secondIndex < second.Nodes.Count)
             {
-                RdlNode node = second.Nodes[secondIndex].Node!;
+                RdlNode node = second.Nodes[secondIndex].RequiredNode;
                 TextNode? textNode = node.ToTextNode();
                 TextSpanNode? textSpanNode = node.ToTextSpanNode();
                 if (textNode != null)
@@ -356,9 +356,9 @@ public static class RichTextLayout
 
     internal class StandardFont
     {
-        public StandardFont(string? face, int height)
+        public StandardFont(string face, int height)
         {
-            Name = face!;
+            Name = face;
             Description.Name = Name;
             Description.Height = height;
             Description.Bold = false;
@@ -367,7 +367,7 @@ public static class RichTextLayout
         }
 
         public TextRenderContext.FontDescription Description = new();
-        public string Name = "";
+        public string? Name = "";
     }
 
     internal const string UnicodeFace = "Arial Unicode MS";
@@ -393,7 +393,7 @@ public static class RichTextLayout
     internal class LineItem
     {
         public VisualSize Size = new();
-        public RdlNode? Node;
+        public required RdlNode Node;
         public bool Paragraph;
     }
 

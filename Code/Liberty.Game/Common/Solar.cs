@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
 
@@ -11,58 +12,58 @@ public class Solar : EquippedObject
     {
         public CreateParameters()
         {
-            Visit = 0;
+            Visit = default;
             Destructible = false;
             Dynamic = false;
-            DestinationSystem = 0;
-            PreviousRing = 0;
-            NextRing = 0;
-            TradelaneSpaceName = 0;
+            DestinationSystem = SystemId.None;
+            PreviousRing = ObjectId.None;
+            NextRing = ObjectId.None;
+            TradelaneSpaceName = StringId.None;
             AtmosphereRange = 0.0f;
-            DockBase = 0;
+            DockBase = BaseId.None;
         }
 
         public IdString Nickname = new();
-        public VisitFlags Visit;
+        public VisitState Visit;
         public IdString Parent = new();
         public bool Destructible;
         public bool Dynamic;
-        public uint DestinationSystem;
+        public SystemId DestinationSystem;
         public IdString DestinationGate = new();
-        public uint PreviousRing;
-        public uint NextRing;
-        public uint TradelaneSpaceName;
+        public ObjectId PreviousRing;
+        public ObjectId NextRing;
+        public StringId TradelaneSpaceName;
         public float AtmosphereRange;
-        public uint DockBase;
+        public BaseId DockBase;
         public List<CacheString> ContinualAnimations = [];
     }
 
     public bool IsPlanetary()
     {
-        return (Type & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun)) != 0;
+        return Type.IsPlanetary;
     }
 
     public bool IsSystemGate()
     {
-        return Type == (Type & ObjectType.Gates);
+        return Type == ObjectType.None || Type.IsGate;
     }
 
     public bool IsWaypoint()
     {
-        return (Type & ObjectType.Waypoint) != 0;
+        return Type == ObjectType.Waypoint;
     }
 
     public bool IsLaneRing()
     {
-        return (Type & ObjectType.TradelaneRing) != 0;
+        return Type == ObjectType.TradelaneRing;
     }
 
-    public Archetype.Solar? SolarArchetype()
+    public Archetype.Solar SolarArchetype()
     {
-        return (Archetype.Solar?)archetype;
+        return (Archetype.Solar)GetArchetype();
     }
 
-    public uint GetDestinationSystem()
+    public SystemId GetDestinationSystem()
     {
         return JumpSystem;
     }
@@ -72,19 +73,19 @@ public class Solar : EquippedObject
         return AtmosphereRange;
     }
 
-    public uint GetPreviousTradeRing()
+    public ObjectId GetPreviousTradeRing()
     {
         return PreviousRing;
     }
 
-    public uint GetNextTradeRing()
+    public ObjectId GetNextTradeRing()
     {
         return NextRing;
     }
 
     public new static Solar? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.Solar) == GameObject.Class.Solar ? (Solar)@object : null;
+        return @object as Solar;
     }
 
     public new static Solar? Cast(ICommonObjectLink? @base)
@@ -96,33 +97,33 @@ public class Solar : EquippedObject
     public bool Destructible;
     public bool Dynamic;
     public float AtmosphereRange;
-    public uint JumpSystem;
-    public uint JumpDestinationObject;
+    public SystemId JumpSystem;
+    public ObjectId JumpDestinationObject;
     public bool Activated;
     public ContinualAnimHandle GateAnimation = new();
-    public int CurrentGateState;
+    public GateState CurrentGateState;
     public float GateTimer;
     public List<ContinualAnimHandle> ContinualAnimations = [];
-    public uint PreviousRing;
-    public uint NextRing;
-    public uint TradelaneSpaceName;
-    public VisitFlags VisitValue;
+    public ObjectId PreviousRing;
+    public ObjectId NextRing;
+    public StringId TradelaneSpaceName;
+    public VisitState VisitValue;
     public IdString ParentNickname = new();
 
     public Solar(GameObject.Class objectClass = GameObject.Class.Solar) : base(objectClass)
     {
         Destructible = false;
         Dynamic = false;
-        JumpSystem = 0;
+        JumpSystem = SystemId.None;
         Activated = false;
-        VisitValue = 0;
+        VisitValue = default;
 
         AtmosphereRange = 0.0f;
         GateTimer = 0.0f;
-        PreviousRing = 0;
-        NextRing = 0;
-        TradelaneSpaceName = 0;
-        CurrentGateState = (int)GateState.Closed;
+        PreviousRing = ObjectId.None;
+        NextRing = ObjectId.None;
+        TradelaneSpaceName = StringId.None;
+        CurrentGateState = GateState.Closed;
     }
 
     protected override void Destruct()
@@ -152,28 +153,29 @@ public class Solar : EquippedObject
             Recovers = true;
         }
         JumpSystem = parameters.DestinationSystem;
-        JumpDestinationObject = parameters.DestinationGate.Id;
+        JumpDestinationObject = new ObjectId(parameters.DestinationGate.Id);
         PreviousRing = parameters.PreviousRing;
         NextRing = parameters.NextRing;
         TradelaneSpaceName = parameters.TradelaneSpaceName;
         AtmosphereRange = parameters.AtmosphereRange;
         VisitValue = parameters.Visit;
         ParentNickname = parameters.Parent;
-        if (JumpSystem != 0)
+        if (JumpSystem != SystemId.None)
         {
             ConfigureSystemGate(SolarArchetype().OpenAnimation.GetString());
         }
 
         Base = parameters.Base;
         DockTarget = parameters.DockBase;
-        if ((GetObjectType() & DockableTypes) != 0 && (GetObjectType() & ObjectType.Planet) == 0 && (parameters.DockBase & 0x3FFFFFFF) == 0 &&
-            (GetDestinationSystem() & 0x3FFFFFFF) == 0)
+        ObjectType type = GetObjectType();
+        if (type.IsDockable && type != ObjectType.TradelaneRing && !parameters.DockBase.IsValid &&
+            !GetDestinationSystem().IsValid)
         {
             GameLog.Error($"{parameters.Nickname.GetString()} is dockable, but doesn't have a valid base or system to go to ");
         }
-        if ((GetObjectType() & VisitedTypes) != 0)
+        if (type is ObjectType.Sun or ObjectType.TradelaneRing)
         {
-            SetVisitValue(VisitFlags.Seen);
+            SetVisitValue(VisitState.Seen);
         }
         InitializeDockingPoints(parameters.DockBase);
         foreach (CacheString animation in parameters.ContinualAnimations)
@@ -201,7 +203,7 @@ public class Solar : EquippedObject
         }
         parameters.Mass = SolarArchetype().Mass;
         parameters.AnimTechnique = GameObject.AnimGolem;
-        parameters.System = ObjectDatabase.GetSystem().GetId();
+        parameters.System = RequiredObjectDatabase.RequiredSystem.GetId();
 
         if (string.Equals(Path.GetExtension(SolarArchetype().ArchetypeFile.Value), ".sph", StringComparison.OrdinalIgnoreCase))
         {
@@ -259,25 +261,25 @@ public class Solar : EquippedObject
 
     public override float GetMass()
     {
-        return archetype.Mass;
+        return GetArchetype().Mass;
     }
 
-    protected void ConfigureSystemGate(string? animation)
+    protected void ConfigureSystemGate(string animation)
     {
         if (animation.Length == 0)
         {
             return;
         }
-        GateAnimation.Handle = EngineHost.Animation.CreateScriptInstance(archetype.GetScriptSet(), GetIndex(), animation);
+        GateAnimation.Handle = EngineHost.Animation.CreateScriptInstance(GetArchetype().GetScriptSet(), GetIndex(), animation);
         if (GateAnimation.Handle == -1)
         {
-            GameLog.Error($"failed to find animation ({animation}) in object ({archetype.Nickname.GetString()})");
+            GameLog.Error($"failed to find animation ({animation}) in object ({GetArchetype().Nickname.GetString()})");
         }
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        base.Update(delta, flags);
+        base.Update(delta, level);
         if (IsSystemGate())
         {
             UpdateSystemGate(delta);
@@ -287,11 +289,11 @@ public class Solar : EquippedObject
 
     protected void UpdateSystemGate(float delta)
     {
-        if (CurrentGateState == (int)GateState.Opening)
+        if (CurrentGateState == GateState.Opening)
         {
             GateTimer += delta;
         }
-        else if (CurrentGateState == (int)GateState.AboutToClose)
+        else if (CurrentGateState == GateState.AboutToClose)
         {
             GateTimer -= delta;
         }
@@ -300,24 +302,24 @@ public class Solar : EquippedObject
             GateTimer = 0.0f;
         }
 
-        int notice;
+        GateNotice notice;
         if (Activated)
         {
             switch (CurrentGateState)
             {
-                case (int)GateState.Closing:
-                case (int)GateState.Closed:
-                    notice = (int)GateNotice.Opening;
-                    Notify(INotify.Event.SystemGate, notice);
-                    CurrentGateState = (int)GateState.Opening;
+                case GateState.Closing:
+                case GateState.Closed:
+                    notice = GateNotice.Opening;
+                    Notify(new SystemGateNotification(notice));
+                    CurrentGateState = GateState.Opening;
                     GateTimer = 0.0f;
                     break;
-                case (int)GateState.Opening:
+                case GateState.Opening:
                     if (GateTimer > GateOpenTime)
                     {
-                        CurrentGateState = (int)GateState.Open;
-                        notice = (int)GateNotice.Open;
-                        Notify(INotify.Event.SystemGate, notice);
+                        CurrentGateState = GateState.Open;
+                        notice = GateNotice.Open;
+                        Notify(new SystemGateNotification(notice));
                     }
                     else if (GateAnimation.Handle != -1)
                     {
@@ -325,10 +327,10 @@ public class Solar : EquippedObject
                         AnimationDatabase.Add(GateAnimation.Handle);
                     }
                     break;
-                case (int)GateState.AboutToClose:
-                    CurrentGateState = (int)GateState.Open;
-                    notice = (int)GateNotice.Open;
-                    Notify(INotify.Event.SystemGate, notice);
+                case GateState.AboutToClose:
+                    CurrentGateState = GateState.Open;
+                    notice = GateNotice.Open;
+                    Notify(new SystemGateNotification(notice));
                     break;
                 default:
                     break;
@@ -338,30 +340,30 @@ public class Solar : EquippedObject
         {
             switch (CurrentGateState)
             {
-                case (int)GateState.Opening:
-                case (int)GateState.Open:
-                    CurrentGateState = (int)GateState.AboutToClose;
+                case GateState.Opening:
+                case GateState.Open:
+                    CurrentGateState = GateState.AboutToClose;
                     GateTimer = GateCloseDelay;
                     break;
-                case (int)GateState.AboutToClose:
+                case GateState.AboutToClose:
                     if (GateTimer <= 0.0f)
                     {
                         if (GateAnimation.Handle != -1)
                         {
-                            EngineHost.Animation.ScriptStart(GateAnimation.Handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
+                            EngineHost.Animation.ScriptStart(GateAnimation.Handle, new() { Backwards = true });
                             AnimationDatabase.Add(GateAnimation.Handle);
                         }
-                        notice = (int)GateNotice.Closing;
-                        Notify(INotify.Event.SystemGate, notice);
-                        CurrentGateState = (int)GateState.Closing;
+                        notice = GateNotice.Closing;
+                        Notify(new SystemGateNotification(notice));
+                        CurrentGateState = GateState.Closing;
                     }
                     break;
-                case (int)GateState.Closing:
+                case GateState.Closing:
                     if (EngineHost.Animation.ScriptIsDone(GateAnimation.Handle))
                     {
-                        CurrentGateState = (int)GateState.Closed;
-                        notice = (int)GateNotice.Closed;
-                        Notify(INotify.Event.SystemGate, notice);
+                        CurrentGateState = GateState.Closed;
+                        notice = GateNotice.Closed;
+                        Notify(new SystemGateNotification(notice));
                     }
                     break;
                 default:
@@ -409,21 +411,21 @@ public class Solar : EquippedObject
         animation.Handle = EngineHost.Animation.CreateScriptInstance(SolarArchetype().GetScriptSet(), Index, name);
         if (animation.Handle == -1)
         {
-            GameLog.Error($"failed to find animation ({name}) in object ({archetype.Nickname.GetString()})");
+            GameLog.Error($"failed to find animation ({name}) in object ({GetArchetype().Nickname.GetString()})");
         }
         else
         {
             ContinualAnimations.Insert(0, animation);
-            EngineHost.Animation.ScriptStart(animation.Handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop);
+            EngineHost.Animation.ScriptStart(animation.Handle, new() { Loop = true });
             AnimationDatabase.Add(animation.Handle);
         }
     }
 
-    protected override Equip? AllocEquip(ushort id, Archetype.Equipment? equipmentArchetype, bool temporary)
+    protected override Equip? AllocEquip(ushort id, Archetype.Equipment equipmentArchetype, bool temporary)
     {
         if (equipmentArchetype.GetClassType() == Archetype.ClassType.TradeLaneEquip)
         {
-            return new TradeLaneEquip(this, id, (Archetype.TradeLaneEquip?)equipmentArchetype, temporary);
+            return new TradeLaneEquip(this, id, (Archetype.TradeLaneEquip)equipmentArchetype, temporary);
         }
         return base.AllocEquip(id, equipmentArchetype, temporary);
     }
@@ -464,7 +466,7 @@ public class Solar : EquippedObject
             else if (ini.IsValue("nickname"))
             {
                 parameters.Nickname = ini.GetValueString();
-                parameters.Id = parameters.Nickname.Id;
+                parameters.Id = new ObjectId(parameters.Nickname.Id);
             }
             else if (ini.IsValue("pos"))
             {
@@ -480,7 +482,7 @@ public class Solar : EquippedObject
             }
             else if (ini.IsValue("visit"))
             {
-                parameters.Visit = (VisitFlags)(byte)ini.GetValueInt(0);
+                parameters.Visit = (VisitState)ini.GetValueInt(0);
             }
             else if (ini.IsValue("parent"))
             {
@@ -489,7 +491,7 @@ public class Solar : EquippedObject
             else if (ini.IsValue("goto"))
             {
                 parameters.DestinationSystem = Universe.GetSystemId(ini.GetValueString(0));
-                if ((parameters.DestinationSystem & 0x3FFFFFFF) == 0)
+                if (!parameters.DestinationSystem.IsValid)
                 {
                     GameLog.Error($"Jumpgate has invalid destination: {ini.GetValueString(0)}");
                 }
@@ -499,7 +501,7 @@ public class Solar : EquippedObject
             {
                 string? name = ini.GetValueString();
                 parameters.Base = Universe.GetBaseId(name);
-                if (parameters.Base == 0)
+                if (parameters.Base == BaseId.None)
                 {
                     GameLog.Error($"Could not find base {name} for solar object.");
                 }
@@ -508,7 +510,7 @@ public class Solar : EquippedObject
             {
                 string? name = ini.GetValueString();
                 parameters.DockBase = Universe.GetBaseId(name);
-                if (parameters.DockBase == 0)
+                if (parameters.DockBase == BaseId.None)
                 {
                     GameLog.Error($"Could not find docking target {name} for solar object.");
                 }
@@ -528,15 +530,15 @@ public class Solar : EquippedObject
             }
             else if (ini.IsValue("prev_ring"))
             {
-                parameters.PreviousRing = NicknameId.Create(ini.GetValueText());
+                parameters.PreviousRing = ObjectId.FromNickname(ini.GetValueText());
             }
             else if (ini.IsValue("next_ring"))
             {
-                parameters.NextRing = NicknameId.Create(ini.GetValueText());
+                parameters.NextRing = ObjectId.FromNickname(ini.GetValueText());
             }
             else if (ini.IsValue("tradelane_space_name"))
             {
-                parameters.TradelaneSpaceName = (uint)ini.GetValueInt(0);
+                parameters.TradelaneSpaceName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("destructible"))
             {
@@ -545,10 +547,10 @@ public class Solar : EquippedObject
             }
             else if (ini.IsValue("space_costume"))
             {
-                CostumeDescriptions? costumes = CostumeDescriptions.Get();
+                CostumeDescriptions costumes = CostumeDescriptions.Required;
                 if (!ini.IsValueEmpty(0) && ini.GetValueString(0).Length != 0)
                 {
-                    Bodypart? head = costumes.FindBodypart(HeadPart, ini.GetValueString(0));
+                    Bodypart? head = costumes.FindBodypart(CostumePart.Head, ini.GetValueString(0));
                     if (head != null)
                     {
                         parameters.Costume.Head = head.GetNameCrc();
@@ -560,7 +562,7 @@ public class Solar : EquippedObject
                 }
                 if (!ini.IsValueEmpty(1) && ini.GetValueString(1).Length != 0)
                 {
-                    Bodypart? body = costumes.FindBodypart(BodyPart, ini.GetValueString(1));
+                    Bodypart? body = costumes.FindBodypart(CostumePart.Body, ini.GetValueString(1));
                     if (body != null)
                     {
                         parameters.Costume.Body = body.GetNameCrc();
@@ -593,7 +595,7 @@ public class Solar : EquippedObject
             }
             else if (ini.IsValue("comm_appr"))
             {
-                CostumeDescriptions.Get().GetCostume(ini.GetValueString(), ref parameters.Costume);
+                CostumeDescriptions.Required.GetCostume(ini.GetValueString(), ref parameters.Costume);
             }
         }
 
@@ -639,17 +641,17 @@ public class Solar : EquippedObject
         }
     }
 
-    public VisitFlags GetVisitValue()
+    public VisitState GetVisitValue()
     {
         return VisitValue;
     }
 
-    public void SetVisitValue(VisitFlags visit)
+    public void SetVisitValue(VisitState visit)
     {
         VisitValue = visit;
     }
 
-    public uint GetTradelaneSpaceName()
+    public StringId GetTradelaneSpaceName()
     {
         return TradelaneSpaceName;
     }
@@ -659,32 +661,24 @@ public class Solar : EquippedObject
         return ref ParentNickname;
     }
 
-    internal enum GateState
+    public enum GateState
     {
-        Opening = 0,
-        Open = 1,
-        AboutToClose = 2,
-        Closing = 3,
-        Closed = 4,
+        Opening,
+        Open,
+        AboutToClose,
+        Closing,
+        Closed,
     }
 
-    internal enum GateNotice
+    public enum GateNotice
     {
-        Opening = 0,
-        Open = 1,
-        Closing = 2,
-        Closed = 3,
+        Opening,
+        Open,
+        Closing,
+        Closed,
     }
 
     internal const float GateOpenTime = 10.0f;
 
     internal const float GateCloseDelay = 5.0f;
-
-    internal const ObjectType DockableTypes = ObjectType.DockingRing | ObjectType.JumpGate | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.Capital | ObjectType.Mining;
-
-    internal const ObjectType VisitedTypes = ObjectType.Sun | ObjectType.TradelaneRing;
-
-    internal const int BodyPart = 0;
-
-    internal const int HeadPart = 1;
 }

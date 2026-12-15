@@ -1,40 +1,44 @@
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Network;
 
 public class ClientRequestCancelPacket : Packet
 {
-    public byte RequestType = 0;
-    public uint Ship = 0;
-    public uint Target = 0;
-    public sbyte Parameter = 0;
+    public ShipRequest RequestType = ShipRequest.Dock;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectId Target = ObjectId.None;
 
     public ClientRequestCancelPacket()
     {
-        SetType(ClientPacketType.RequestCancel);
+        SetType(PacketType.RequestCancel);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteByte(RequestType) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(Target) ||
-            !WriteSByte(Parameter))
+            !WriteByte((byte)RequestType) ||
+            !WriteId(Ship) ||
+            !WriteId(Target) ||
+            !WriteByte(0))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadByte(ref RequestType) ||
-            !ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref Target) ||
-            !ReadSByte(ref Parameter))
+        byte requestType = 0;
+        byte unused = 0;
+        if (!ReadByte(ref requestType) ||
+            !ReadId(ref Ship) ||
+            !ReadId(ref Target) ||
+            !ReadByte(ref unused))
         {
             return Cursor.Error;
         }
+        RequestType = (ShipRequest)requestType;
         return EndRead(ref read);
     }
 }

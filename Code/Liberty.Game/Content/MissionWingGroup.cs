@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common;
 
 namespace Liberty.Game.Content;
 
@@ -10,5 +11,5 @@ public class MissionWingGroup
 
     public IdString MemberLabel = new();
 
-    public List<int> Ships = new();
+    public List<ObjectId> Ships = new();
 }

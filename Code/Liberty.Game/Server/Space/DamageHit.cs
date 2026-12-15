@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Space;
 
 public struct DamageHit
 {
-    public uint AttackerId;
+    public ObjectId AttackerId;
 
     public ushort SubObject;
 

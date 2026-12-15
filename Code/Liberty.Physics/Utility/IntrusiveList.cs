@@ -2,7 +2,7 @@ namespace Liberty.Physics.Utility;
 
 internal class IntrusiveList<T> where T : class, IIntrusiveListElement<T>
 {
-	public T First;
+	public T? First;
 
 	public void Insert(T element)
 	{
@@ -18,7 +18,7 @@ internal class IntrusiveList<T> where T : class, IIntrusiveListElement<T>
 	public void Remove(T element)
 	{
 		T removed = element;
-		T neighbor;
+		T? neighbor;
 		if ((neighbor = removed.Previous) != null)
 		{
 			neighbor.Next = removed.Next;

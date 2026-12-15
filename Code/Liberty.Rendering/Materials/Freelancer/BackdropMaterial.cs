@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Freelancer;
@@ -6,7 +7,7 @@ public sealed class BackdropMaterial(bool backdrop) : MaterialBase
 {
     public override string TypeName => backdrop ? "BackdropMaterial" : "StarsphereMaterial";
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -19,15 +20,15 @@ public sealed class BackdropMaterial(bool backdrop) : MaterialBase
 
     public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
             return false;
         }
-        using ScopedRenderState zEnable = new(Pipeline, RenderState.ZEnable, 0);
-        using ScopedRenderState zWriteEnable = new(Pipeline, RenderState.ZWriteEnable, 0);
-        using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareAlways);
-        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+        using ScopedRenderState zEnable = ScopedRenderState.SetZEnable(Pipeline, false);
+        using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(Pipeline, false);
+        using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.Always);
+        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 }

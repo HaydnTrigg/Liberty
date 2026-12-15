@@ -4,13 +4,13 @@ public class NewsItem
 {
     public NewsItem()
     {
-        FirstStoryState = 0;
-        LastStoryState = StoryStates.End;
+        FirstStoryState = StoryState.Base0Rank;
+        LastStoryState = StoryState.End;
     }
 
-    public VectorSet<uint> Bases = new();
-    public int FirstStoryState;
-    public int LastStoryState;
+    public VectorSet<BaseId> Bases = new();
+    public StoryState FirstStoryState;
+    public StoryState LastStoryState;
     public NewsBroadcastDescription Description = new();
 
     protected virtual void Destruct()

@@ -2,7 +2,7 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcTrailDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.Trail;
     }
@@ -10,19 +10,19 @@ public class NpcTrailDirective : NpcDirective
     public ShipAi.TrailDirective Operation = new();
     public string TargetName { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         if (NpcDirective.IsNamedObjectMissing(npc, TargetName, ref Operation.Target))
         {
-            npc!.NextDirective();
+            npc.NextDirective();
             return true;
         }
 
         NpcDirective.SetDefaultPriority(Operation, npc);
-        return npc!.SubmitDirective(Operation);
+        return npc.SubmitDirective(Operation);
     }
 
-    public void SetTarget(uint target, float distance)
+    public void SetTarget(ObjectId target, float distance)
     {
         Operation.Target = target;
         Operation.Distance = distance;

@@ -29,7 +29,7 @@ public class ServerFuseDatabase : FuseDatabase
         database._fuses.Clear();
     }
 
-    internal void LoadFile(string? file)
+    internal void LoadFile(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))

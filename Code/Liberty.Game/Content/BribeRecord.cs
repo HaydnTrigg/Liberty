@@ -5,8 +5,8 @@ namespace Liberty.Game.Content;
 public class BribeRecord
 {
     public uint Cost;
-    public uint Faction;
-    public int TextId;
+    public ReputationGroupId Faction;
+    public StringId TextId;
 
     public BribeRecord Clone()
     {
@@ -22,10 +22,10 @@ public class BribeRecord
         TextId = other.TextId;
     }
 
-    public bool IsAvailable(ContentPlayer? player)
+    public bool IsAvailable(ContentPlayer player)
     {
         float reputation = 0.0f;
-        int reputationId = player!.GetReputation();
+        int reputationId = player.GetReputation();
         Reputations.GetReputation(reputationId, Faction, ref reputation);
         return reputation < ReputationScale.Friendly;
     }
@@ -43,7 +43,7 @@ public class BribeRecord
             return false;
         }
 
-        TextId = ini.GetValueInt(2);
+        TextId = (StringId)ini.GetValueInt(2);
         return true;
     }
 }

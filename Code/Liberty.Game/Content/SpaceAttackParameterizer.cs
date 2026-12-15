@@ -18,16 +18,16 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
     public const string Name = "SPPzr";
     public float Elapsed;
 
-    public override bool HandleEvent(RandomEncounterParameters? parameters, int @event, object? data)
+    public override bool HandleEvent(RandomEncounterParameters parameters, ControllerMessage message)
     {
         SpaceAttackParameters spaceAttack = (SpaceAttackParameters)parameters;
 
-        if (@event == (int)ControllerMessage.PlayerShipDestroyed)
+        if (message is ShipDestroyedMessage)
         {
             Reset(parameters);
             return false;
         }
-        if (@event != (int)ControllerMessage.Heartbeat || parameters.Player == null)
+        if (message is not HeartbeatMessage heartbeat || parameters.Player == null)
         {
             return false;
         }
@@ -40,14 +40,14 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
         }
 
         parameters.System = system;
-        if ((parameters.Target & 0x3FFFFFFF) == 0)
+        if (!parameters.Target.IsValid)
         {
-            uint target = 0;
+            ObjectId target = ObjectId.None;
             if (parameters.TargetName.Length != 0)
             {
-                target = parameters.System.FindObjectId(parameters.TargetName, parameters.Client);
+                target = parameters.System.FindObjectId(parameters.TargetName, parameters.Controller);
             }
-            if (target == 0)
+            if (target == ObjectId.None)
             {
                 target = ship.GetId();
             }
@@ -55,13 +55,13 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
             parameters.TargetShip = target;
         }
 
-        if (spaceAttack.Activation == 0)
+        if (spaceAttack.Activation == AttackActivation.None)
         {
-            spaceAttack.Activation = 2;
+            spaceAttack.Activation = AttackActivation.Time;
         }
 
         bool start = false;
-        if (spaceAttack.Activation == 2)
+        if (spaceAttack.Activation == AttackActivation.Time)
         {
             if (spaceAttack.Time == 0.0f)
             {
@@ -76,10 +76,10 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
             }
             else
             {
-                Elapsed += (float)data!;
+                Elapsed += heartbeat.Seconds;
             }
         }
-        else if (spaceAttack.Activation == 1)
+        else if (spaceAttack.Activation == AttackActivation.Location)
         {
             if (SpaceGeometry.GetDistanceSquared(parameters.Target, spaceAttack.Location) <= spaceAttack.LocationRadiusSquared)
             {
@@ -87,14 +87,13 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
             }
         }
 
-        WeightedVector<uint>? population = null;
-        if (parameters.Faction == -1)
+        if (parameters.Faction == ReputationGroupId.None)
         {
             Vector position = default;
             Matrix3 orientation = new Matrix3();
             if (!SpaceObjects.GetLocation(parameters.Target, ref position, ref orientation) ||
                 (spaceAttack.Zone = parameters.System.FindSmallestZone(position)) == null ||
-                (population = spaceAttack.Zone.GetPopulation()) == null)
+                spaceAttack.Zone.GetPopulation() == null)
             {
                 start = false;
             }
@@ -130,16 +129,16 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
             parameters.Spawns.Add((new Vector(-2000.0f, (float)GameRandom.Range(0, 200), -3500.0f), 2.5f));
         }
 
-        if (parameters.Faction == -1)
+        if (parameters.Faction == ReputationGroupId.None)
         {
-            VectorSet<uint> factions = new();
+            VectorSet<ReputationGroupId> factions = new();
             foreach ((RandomEncounterParameters.ShipGroup group, float _) in parameters.Groups)
             {
                 foreach ((VectorSet<uint> classes, float _) in group.Choices)
                 {
-                    VectorSet<uint> fliers = new();
+                    VectorSet<ReputationGroupId> fliers = new();
                     Factions.FindWithClass(classes, fliers);
-                    foreach (uint faction in fliers)
+                    foreach (ReputationGroupId faction in fliers)
                     {
                         if (!factions.Contains(faction))
                         {
@@ -149,10 +148,10 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 }
             }
 
-            List<(uint faction, float weight)> candidates = new();
-            Factions.FindInZone(population, factions, candidates);
+            List<(ReputationGroupId faction, float weight)> candidates = new();
+            Factions.FindInZone(spaceAttack.RequiredZone.RequiredPopulation, factions, candidates);
 
-            List<(uint faction, float weight)> hostile = new();
+            List<(ReputationGroupId faction, float weight)> hostile = new();
             if (ship.GetId() == parameters.Target)
             {
                 Factions.FindHostile(candidates, parameters.Player.GetReputation(), hostile);
@@ -169,17 +168,17 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 return false;
             }
 
-            parameters.Faction = (int)hostile[GameRandom.ElementIndex(hostile)].faction;
+            parameters.Faction = hostile[GameRandom.ElementIndex(hostile)].faction;
             foreach ((RandomEncounterParameters.ShipGroup group, float _) in parameters.Groups)
             {
-                group.Choices.RemoveAll(choice => !Factions.HasShipClass((uint)parameters.Faction, choice.Value));
+                group.Choices.RemoveAll(choice => !Factions.HasShipClass(parameters.Faction, choice.Value));
             }
         }
 
         return true;
     }
 
-    public override void Read(RandomEncounterParameters? parameters, IniFileReader ini)
+    public override void Read(RandomEncounterParameters parameters, IniFileReader ini)
     {
         SpaceAttackParameters spaceAttack = (SpaceAttackParameters)parameters;
         IniFileReader.State state = new();
@@ -195,26 +194,26 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("activation_type"))
                 {
-                    string? type = ini.GetValueString(0);
+                    string type = ini.GetValueString(0);
                     if (string.Equals(type, "location", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (spaceAttack.Activation == 0)
+                        if (spaceAttack.Activation == AttackActivation.None)
                         {
                             spaceAttack.Location.X = (float)ini.GetValueNumber(1);
                             spaceAttack.Location.Y = (float)ini.GetValueNumber(2);
                             spaceAttack.Location.Z = (float)ini.GetValueNumber(3);
                             double radius = ini.GetValueNumber(4);
                             spaceAttack.LocationRadiusSquared = Numbers.TruncateToInt(radius * radius);
-                            spaceAttack.Activation = 1;
+                            spaceAttack.Activation = AttackActivation.Location;
                         }
                     }
-                    else if (string.Equals(type, "time", StringComparison.OrdinalIgnoreCase) && spaceAttack.Activation == 0)
+                    else if (string.Equals(type, "time", StringComparison.OrdinalIgnoreCase) && spaceAttack.Activation == AttackActivation.None)
                     {
                         spaceAttack.TimeMin = (float)ini.GetValueNumber(1);
                         spaceAttack.TimeMax = (float)ini.GetValueNumber(2);
                         spaceAttack.Time = (float)(
                             GameRandom.Range(FloatToInt(spaceAttack.TimeMin), FloatToInt(spaceAttack.TimeMax)));
-                        spaceAttack.Activation = 2;
+                        spaceAttack.Activation = AttackActivation.Time;
                     }
                 }
                 else if (ini.IsValue("target_ship_name"))
@@ -265,13 +264,11 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("attacker_rep_name"))
                 {
-                    uint group = (uint)parameters.Faction;
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString(0));
-                    parameters.Faction = (int)group;
+                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetValueString(0));
                 }
                 else if (ini.IsValue("attacker_rep"))
                 {
-                    parameters.Faction = ini.GetValueInt(0);
+                    parameters.Faction = new ReputationGroupId((uint)ini.GetValueInt(0));
                 }
                 else if (ini.IsValue("pilot"))
                 {
@@ -289,8 +286,8 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("arrival_obj"))
                 {
-                    string? value = ini.GetValueString(0);
-                    parameters.LaunchObject = Numbers.ParseInt(Encoding.Latin1.GetBytes(value)) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetValueInt(0);
+                    string value = ini.GetValueString(0);
+                    parameters.LaunchObject = new ObjectId(Numbers.ParseInt(Encoding.Latin1.GetBytes(value)) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetValueInt(0));
                 }
             }
         }
@@ -298,9 +295,9 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
         ini.SetState(state);
     }
 
-    public override void Reset(RandomEncounterParameters? parameters)
+    public override void Reset(RandomEncounterParameters parameters)
     {
-        parameters.Target = 0;
+        parameters.Target = ObjectId.None;
         ((SpaceAttackParameters)parameters).Time = 0.0f;
         Elapsed = 0.0f;
     }

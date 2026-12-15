@@ -1,7 +1,9 @@
 using System;
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using Liberty.Files;
 using Liberty.Files.Utf;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Meshes;
 
@@ -9,32 +11,30 @@ public sealed class VMeshData
 {
     public const string FileName = "VMeshData";
 
-    public const uint GroupIndices = 1 << 0;
-
-    public const uint BlendWeights = 1 << 11;
+    private const uint GroupIndicesFlag = 1 << 0;
 
     private const int HeaderSize = 16;
     private const int GroupSize = 12;
 
-    private static readonly (uint Element, uint FormatMask, int Size)[] s_elements =
+    private static readonly (MeshElement Element, VertexFormat FormatMask, int Size)[] s_elements =
     [
-        (MeshElements.Points, 0x400E, 12),
-        (BlendWeights, 0x000C, 48),
-        (MeshElements.Normals, 0x0010, 12),
-        (MeshElements.Uv0, 0x0100, 8),
-        (MeshElements.Uv1, 0x0200, 8),
-        (MeshElements.Color0, 0x0040, 4),
+        (MeshElement.Points, VertexFormat.PositionMask, 12),
+        (MeshElement.BlendWeights, VertexFormat.XyzB4, 48),
+        (MeshElement.Normals, VertexFormat.Normal, 12),
+        (MeshElement.Uv0, VertexFormat.Texture1, 8),
+        (MeshElement.Uv1, VertexFormat.Texture2, 8),
+        (MeshElement.Color0, VertexFormat.Diffuse, 4),
     ];
 
     private VMeshData(byte[] bytes)
     {
         Bytes = bytes;
         ReadOnlySpan<byte> data = bytes;
-        Flags = BinaryPrimitives.ReadUInt32LittleEndian(data);
-        PrimitiveType = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
+        HasGroupIndices = (BinaryPrimitives.ReadUInt32LittleEndian(data) & GroupIndicesFlag) != 0;
+        PrimitiveType = (PrimitiveType)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
         int groupCount = BinaryPrimitives.ReadUInt16LittleEndian(data[8..]);
         int indexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[10..]);
-        VertexFormat = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
+        VertexFormat = (VertexFormat)BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
         VertexCount = BinaryPrimitives.ReadUInt16LittleEndian(data[14..]);
         Groups = new VMeshGroup[groupCount];
         for (int group = 0; group < groupCount; group++)
@@ -51,11 +51,11 @@ public sealed class VMeshData
 
     public byte[] Bytes { get; }
 
-    public uint Flags { get; }
+    public bool HasGroupIndices { get; }
 
-    public uint PrimitiveType { get; }
+    public PrimitiveType PrimitiveType { get; }
 
-    public uint VertexFormat { get; }
+    public VertexFormat VertexFormat { get; }
 
     public int VertexCount { get; }
 
@@ -75,11 +75,11 @@ public sealed class VMeshData
         ReadOnlySpan<byte> header = bytes;
         long size = HeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(header[8..]) * (long)GroupSize +
             BinaryPrimitives.ReadUInt16LittleEndian(header[10..]) * 2L +
-            VertexSize(BinaryPrimitives.ReadUInt16LittleEndian(header[12..])) * (long)BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
+            VertexSize((VertexFormat)BinaryPrimitives.ReadUInt16LittleEndian(header[12..])) * (long)BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
         return bytes.Length < size ? null : new VMeshData(bytes);
     }
 
-    public bool GetElement(uint element, int startVertex, out int offset, out int size, out int stride)
+    public bool GetElement(MeshElement element, int startVertex, out int offset, out int size, out int stride)
     {
         offset = size = stride = 0;
         if (!HasElement(VertexFormat, element))
@@ -92,30 +92,29 @@ public sealed class VMeshData
         return true;
     }
 
-    public static bool HasElement(uint vertexFormat, uint element)
+    public static bool HasElement(VertexFormat vertexFormat, MeshElement element)
     {
-        foreach ((uint entry, uint mask, _) in s_elements)
+        foreach ((MeshElement entry, VertexFormat mask, _) in s_elements)
         {
             if (entry != element)
             {
                 continue;
             }
-            if ((mask & 0xF00) != 0)
+            if ((mask & VertexFormat.TextureCountMask) != 0)
             {
-                uint sets = (vertexFormat & 0xF00) >> 8;
-                return sets != 0 && sets >= element - 2;
+                return (vertexFormat & VertexFormat.TextureCountMask) >= mask;
             }
             return (mask & vertexFormat) != 0;
         }
         return false;
     }
 
-    public static int ElementOffset(uint vertexFormat, uint element)
+    public static int ElementOffset(VertexFormat vertexFormat, MeshElement element)
     {
         int offset = 0;
         if (HasElement(vertexFormat, element))
         {
-            foreach ((uint entry, _, int size) in s_elements)
+            foreach ((MeshElement entry, _, int size) in s_elements)
             {
                 if (entry == element)
                 {
@@ -130,9 +129,9 @@ public sealed class VMeshData
         return offset;
     }
 
-    public static int ElementSize(uint element)
+    public static int ElementSize(MeshElement element)
     {
-        foreach ((uint entry, _, int size) in s_elements)
+        foreach ((MeshElement entry, _, int size) in s_elements)
         {
             if (entry == element)
             {
@@ -142,43 +141,36 @@ public sealed class VMeshData
         return 0;
     }
 
-    public static int VertexSize(uint vertexFormat)
+    public static int VertexSize(VertexFormat vertexFormat)
     {
         int size = 0;
-        if ((vertexFormat & 0x00C) == 0x00C)
+        if ((vertexFormat & VertexFormat.XyzB4) == VertexFormat.XyzB4)
         {
             size = 28;
         }
-        else if ((vertexFormat & 0x004) == 0x004)
+        else if ((vertexFormat & VertexFormat.XyzRhw) != 0)
         {
             size = 16;
         }
-        else if ((vertexFormat & 0x002) == 0x002)
+        else if ((vertexFormat & VertexFormat.Xyz) != 0)
         {
             size = 12;
         }
-        if ((vertexFormat & 0x010) != 0)
+        if ((vertexFormat & VertexFormat.Normal) != 0)
         {
             size += 12;
         }
-        if ((vertexFormat & 0x040) != 0)
+        if ((vertexFormat & VertexFormat.Diffuse) != 0)
         {
             size += 4;
         }
-        if ((vertexFormat & 0x080) != 0)
+        if ((vertexFormat & VertexFormat.Specular) != 0)
         {
             size += 4;
         }
-        uint sets = (vertexFormat & 0xF00) >> 8;
-        for (uint set = 0; set < sets; set++)
+        for (int set = 0; set < vertexFormat.TextureSets(); set++)
         {
-            size += ((vertexFormat >> (int)((16 + set * 2) & 31)) & 3) switch
-            {
-                0 => 8,
-                1 => 12,
-                2 => 16,
-                _ => 4,
-            };
+            size += vertexFormat.TextureSetSize(set) * 4;
         }
         return size;
     }

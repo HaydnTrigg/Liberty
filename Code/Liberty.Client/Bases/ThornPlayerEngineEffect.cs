@@ -4,7 +4,7 @@ public class ThornPlayerEngineEffect : ThornComponent
 {
     public float Parameter;
 
-    public ThornPlayerEngineEffect(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornPlayerEngineEffect(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Parameter = 0;
     }

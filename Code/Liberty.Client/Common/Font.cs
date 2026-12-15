@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
 using Liberty.Client.Interface;
 
@@ -31,10 +32,10 @@ public static class Font
 
     public abstract class NumberString : Font.String
     {
-        public abstract void Print(string? text);
+        public abstract void Print(string text);
     }
 
-    public static Font.String? CreateString()
+    public static Font.String CreateString()
     {
         return new RenderedString();
     }
@@ -70,6 +71,11 @@ public static class Font
     public static void SetColor(in Rgba color)
     {
         s_textColor = color;
+    }
+
+    public static IFont RequireFont(string nickname)
+    {
+        return FindFont(nickname) ?? throw new InvalidOperationException($"There is no font named {nickname}.");
     }
 
     public static IFont? FindFont(string? nickname)
@@ -155,21 +161,21 @@ public static class Font
         OpenGl.PushProjection();
         OpenGl.OrthoScreen();
 
-        uint magnificationFilter, minificationFilter;
+        global::Liberty.Graphics.StateValue magnificationFilter, minificationFilter;
         RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, out magnificationFilter);
         RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, out minificationFilter);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, global::Liberty.Graphics.D3D8Values.FilterPoint);
+        RenderHost.Pipeline.SetMagnificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
+        RenderHost.Pipeline.SetMinificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
 
-        ScopedRenderState depthFunctionState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        ScopedRenderState depthWriteState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0);
+        global::Liberty.Graphics.ScopedRenderState depthFunctionState = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
+        global::Liberty.Graphics.ScopedRenderState depthWriteState = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
         QuadCache.Flush(RenderHost.Pipeline, s_quadGroup);
         RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, magnificationFilter);
         RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, minificationFilter);
         OpenGl.PopProjection();
 
-        depthWriteState.Delete();
-        depthFunctionState.Delete();
+        depthWriteState.Dispose();
+        depthFunctionState.Dispose();
     }
 
     public static void Reset()
@@ -287,7 +293,8 @@ public static class Font
 
         public nint BitmapHandle;
         public nint PreviousBitmap;
-        public ushort[]? Bits;
+        [AllowNull]
+        public ushort[] Bits { get => field ?? throw new InvalidOperationException("There is no text bitmap."); private set; }
         public global::Liberty.Platform.Interop.Gdi.BitmapInfo Format;
         public nint DeviceContext;
         public uint Width;
@@ -599,13 +606,13 @@ public static class Font
                         }
                         if (previous == null)
                         {
-                            if (first == null)
+                            if (rowStart == null)
                             {
                                 first = tile;
                             }
                             else
                             {
-                                rowStart!._firstOfNextRow = tile;
+                                rowStart._firstOfNextRow = tile;
                             }
 
                             rowStart = tile;
@@ -621,11 +628,12 @@ public static class Font
                     }
                 }
 
-                _textures = first;
                 if (first == null)
                 {
                     return;
                 }
+
+                _textures = first;
             }
 
             bool succeeded = true;
@@ -635,14 +643,15 @@ public static class Font
             {
                 uint tileHeight = (uint)heightLeft < s_bitmap.Height ? (uint)heightLeft : s_bitmap.Height;
                 TextureTile? tile = row;
-                for (int widthLeft = (int)size.Width; widthLeft > 0; tile = tile._nextInRow, widthLeft -= (int)s_bitmap.Width)
+                for (int widthLeft = (int)size.Width; widthLeft > 0; tile = Require(tile)._nextInRow, widthLeft -= (int)s_bitmap.Width)
                 {
                     uint tileWidth = (uint)widthLeft < s_bitmap.Width ? (uint)widthLeft : s_bitmap.Width;
-                    tile!.UsedWidth = tileWidth;
-                    tile.UsedHeight = tileHeight;
+                    TextureTile held = Require(tile);
+                    held.UsedWidth = tileWidth;
+                    held.UsedHeight = tileHeight;
 
                     global::Liberty.Platform.Interop.Rect rect = new global::Liberty.Platform.Interop.Rect { Left = 0, Top = 0, Right = (int)tileWidth, Bottom = (int)tileHeight };
-                    if (!global::Liberty.Platform.Interop.Gdi.ExtTextOut(s_bitmap.DeviceContext, -(int)tile.TextX, -(int)tile.TextY, OpaqueTextBackground, rect, Text.ToString()!, (int)Text.Length()))
+                    if (!global::Liberty.Platform.Interop.Gdi.ExtTextOut(s_bitmap.DeviceContext, -(int)held.TextX, -(int)held.TextY, OpaqueTextBackground, rect, Require(Text.ToString()), (int)Text.Length()))
                     {
                         GameLog.Warning("RenderedString: ExtTextOutW failed.");
                         succeeded = false;
@@ -653,10 +662,10 @@ public static class Font
                         global::Liberty.Platform.Interop.Gdi.GetDibBits(s_bitmap.DeviceContext, s_bitmap.BitmapHandle, 0, s_bitmap.Height, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<ushort>(s_bitmap.Bits)), ref s_bitmap.Format, DibRgbColors);
                         global::Liberty.Platform.Interop.Gdi.SelectObject(s_bitmap.DeviceContext, s_bitmap.BitmapHandle);
 
-                        ushort[] source = s_bitmap.Bits!;
+                        ushort[] source = s_bitmap.Bits;
                         int sourceIndex = 0;
                         global::Liberty.Graphics.LockedLevel locked = default;
-                        if (RenderHost.Pipeline.LockTexture(tile.Handle, 0, out locked) == global::Liberty.Graphics.GraphicsResult.Ok)
+                        if (RenderHost.Pipeline.LockTexture(held.Handle, 0, out locked) == global::Liberty.Graphics.GraphicsResult.Ok)
                         {
                             global::System.Span<byte> bytes = locked.Bytes;
                             int destination = 0;
@@ -672,7 +681,7 @@ public static class Font
                                 destination += (int)locked.Pitch;
                             }
 
-                            RenderHost.Pipeline.UnlockTexture(tile.Handle, 0);
+                            RenderHost.Pipeline.UnlockTexture(held.Handle, 0);
                         }
                         else
                         {
@@ -682,7 +691,7 @@ public static class Font
                     }
                 }
 
-                row = row!._firstOfNextRow;
+                row = Require(row)._firstOfNextRow;
             }
 
             if (succeeded)
@@ -744,15 +753,15 @@ public static class Font
                     QuadRect uv = new QuadRect { X0 = 0.0f, Y0 = 0.0f, X1 = (float)tile.UsedWidth / (float)tile.Width, Y1 = (float)tile.UsedHeight / (float)tile.Height };
                     QuadImage image = new QuadImage();
                     image.Texture = tile.Handle;
-                    QuadCache.Batch? batch = QuadCache.GetBatch(image, 2, false);
+                    QuadCache.Batch batch = QuadCache.GetBatch(image, QuadBlend.Alpha, false);
                     QuadRect quad = new QuadRect { X0 = tileX, Y0 = tileY, X1 = tile.UsedWidth + tileX, Y1 = tile.UsedHeight + tileY };
                     QuadRect shadowQuad = new QuadRect { X0 = quad.X0 + offset, Y0 = quad.Y0 + offset, X1 = quad.X1 + offset, Y1 = quad.Y1 + offset };
-                    if (QuadCache.Clip(ref quad.X0, ref quad.X1, ref uv.X0, ref uv.X1, (float)clipLeft, (float)clipRight, quad.X1 - quad.X0 + 1.0f) == 0)
+                    if (!QuadCache.Clip(ref quad.X0, ref quad.X1, ref uv.X0, ref uv.X1, (float)clipLeft, (float)clipRight, quad.X1 - quad.X0 + 1.0f))
                     {
                         continue;
                     }
 
-                    if (QuadCache.Clip(ref quad.Y0, ref quad.Y1, ref uv.Y0, ref uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), quad.Y1 - quad.Y0 + 1.0f) == 0)
+                    if (!QuadCache.Clip(ref quad.Y0, ref quad.Y1, ref uv.Y0, ref uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), quad.Y1 - quad.Y0 + 1.0f))
                     {
                         return;
                     }
@@ -760,14 +769,14 @@ public static class Font
                     if (Shadow)
                     {
                         QuadRect shadowUv = new QuadRect { X0 = 0.0f, Y0 = 0.0f, X1 = (float)tile.UsedWidth / (float)tile.Width, Y1 = (float)tile.UsedHeight / (float)tile.Height };
-                        if (QuadCache.Clip(ref shadowQuad.X0, ref shadowQuad.X1, ref shadowUv.X0, ref shadowUv.X1, (float)clipLeft, (float)clipRight, shadowQuad.X1 - shadowQuad.X0 + 1.0f) != 0 &&
-                            QuadCache.Clip(ref shadowQuad.Y0, ref shadowQuad.Y1, ref shadowUv.Y0, ref shadowUv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), shadowQuad.Y1 - shadowQuad.Y0 + 1.0f) != 0)
+                        if (QuadCache.Clip(ref shadowQuad.X0, ref shadowQuad.X1, ref shadowUv.X0, ref shadowUv.X1, (float)clipLeft, (float)clipRight, shadowQuad.X1 - shadowQuad.X0 + 1.0f) &&
+                            QuadCache.Clip(ref shadowQuad.Y0, ref shadowQuad.Y1, ref shadowUv.Y0, ref shadowUv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), shadowQuad.Y1 - shadowQuad.Y0 + 1.0f))
                         {
-                            batch!.AddQuad(shadowQuad, shadowUv, QuadColor(ShadowColor));
+                            batch.AddQuad(shadowQuad, shadowUv, QuadColor(ShadowColor));
                         }
                     }
 
-                    batch!.AddQuad(quad, uv, QuadColor(s_textColor));
+                    batch.AddQuad(quad, uv, QuadColor(s_textColor));
                 }
             }
         }
@@ -775,7 +784,7 @@ public static class Font
 
     public class NumberGlyphs
     {
-        public NumberGlyphs(IFont? font)
+        public NumberGlyphs(IFont font)
         {
             this.OwnerFont = font;
         }
@@ -825,14 +834,14 @@ public static class Font
         public int WidthsGeneration = 0;
         public int[] Widths = new int[NumberCharCount + 1];
         public QuadRect[] Uv = new QuadRect[NumberCharCount];
-        public IFont? OwnerFont;
+        public IFont OwnerFont;
         public int ReferenceCount = 1;
 
         internal RenderedString? GetString()
         {
             if (_string == null)
             {
-                _string = (RenderedString)Font.CreateString()!;
+                _string = (RenderedString)Font.CreateString();
                 _string.SetFont(OwnerFont);
                 _string.Text.Assign(s_numberText.Value, s_numberText.Capacity);
                 if (_string.GetTextures(false) == null)
@@ -865,7 +874,7 @@ public static class Font
                 return;
             }
 
-            rendered.GetFont()!.GetWidths(rendered.GetText(), (int)rendered.Text.Capacity, Widths);
+            OwnerFont.GetWidths(NumberChars, (int)rendered.Text.Capacity, Widths);
             float bottom = (float)texture.UsedHeight / (float)texture.Height;
             float left = 0.0f;
             float pixelX = 0.0f;
@@ -893,7 +902,7 @@ public static class Font
         {
             if (_glyphs != null)
             {
-                ReleaseGlyphs();
+                ReleaseGlyphs(_glyphs);
             }
         }
 
@@ -920,7 +929,7 @@ public static class Font
                 Font = font;
                 if (_glyphs != null)
                 {
-                    ReleaseGlyphs();
+                    ReleaseGlyphs(_glyphs);
                 }
 
                 SizeGeneration = 0;
@@ -997,18 +1006,18 @@ public static class Font
             float startY = (float)(global::System.Math.Floor((double)position[1]) - 0.5);
             QuadImage image = new QuadImage();
             image.Texture = texture.Handle;
-            QuadCache.Batch? batch = QuadCache.GetBatch(image, 2, true);
+            QuadCache.Batch batch = QuadCache.GetBatch(image, QuadBlend.Alpha, true);
             entry.Update();
             TextSize textSize = GetSize();
 
             QuadRect quad = new QuadRect { X0 = startX, Y0 = startY, X1 = textSize.Width + startX + offset, Y1 = textSize.Height + startY + offset };
             QuadRect uv = new QuadRect { X0 = 0.0f, Y0 = entry.Uv[0].Y0, X1 = 1.0f, Y1 = entry.Uv[0].Y1 };
-            if (QuadCache.Clip(ref quad.Y0, ref quad.Y1, ref uv.Y0, ref uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), quad.Y1 - quad.Y0 + 1.0f) == 0)
+            if (!QuadCache.Clip(ref quad.Y0, ref quad.Y1, ref uv.Y0, ref uv.Y1, 0.0f, (float)(DisplayManager.ScreenHeight - 1), quad.Y1 - quad.Y0 + 1.0f))
             {
                 return;
             }
 
-            if (QuadCache.Clip(ref quad.X0, ref quad.X1, ref uv.X0, ref uv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), quad.X1 - quad.X0 + 1.0f) == 0)
+            if (!QuadCache.Clip(ref quad.X0, ref quad.X1, ref uv.X0, ref uv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), quad.X1 - quad.X0 + 1.0f))
             {
                 return;
             }
@@ -1034,9 +1043,9 @@ public static class Font
                 {
                     QuadRect shadowQuad = new QuadRect { X0 = charLeft + offset, Y0 = quad.Y0 + offset, X1 = penX + offset, Y1 = quad.Y1 };
                     QuadRect shadowUv = new QuadRect { X0 = charUv.X0, Y0 = uv.Y0, X1 = charUv.X1, Y1 = uv.Y1 };
-                    if (QuadCache.Clip(ref shadowQuad.X0, ref shadowQuad.X1, ref shadowUv.X0, ref shadowUv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), shadowQuad.X1 - shadowQuad.X0 + 1.0f) != 0)
+                    if (QuadCache.Clip(ref shadowQuad.X0, ref shadowQuad.X1, ref shadowUv.X0, ref shadowUv.X1, 0.0f, (float)(DisplayManager.ScreenWidth - 1), shadowQuad.X1 - shadowQuad.X0 + 1.0f))
                     {
-                        batch!.AddQuad(shadowQuad, shadowUv, QuadColor(ShadowColor));
+                        batch.AddQuad(shadowQuad, shadowUv, QuadColor(ShadowColor));
                     }
                 }
 
@@ -1044,7 +1053,7 @@ public static class Font
                 QuadRect clippedUv = new QuadRect { X0 = charUv.X0, Y0 = uv.Y0, X1 = charUv.X1, Y1 = uv.Y1 };
                 if (charQuad.Y1 >= quad.Y0)
                 {
-                    batch!.AddQuad(charQuad, clippedUv, QuadColor(s_textColor));
+                    batch.AddQuad(charQuad, clippedUv, QuadColor(s_textColor));
                 }
             }
         }
@@ -1053,7 +1062,7 @@ public static class Font
 
         private static sbyte[] s_printNumberIndex = new sbyte[256];
 
-        public override void Print(string? text)
+        public override void Print(string text)
         {
             GlyphIndices.Clear();
 
@@ -1066,7 +1075,7 @@ public static class Font
                 }
             }
 
-            foreach (char character in text!)
+            foreach (char character in text)
             {
                 GlyphIndices.Add((byte)s_printNumberIndex[(byte)character]);
             }
@@ -1074,11 +1083,11 @@ public static class Font
             SizeGeneration = 0;
         }
 
-        public void ReleaseGlyphs()
+        private void ReleaseGlyphs(NumberGlyphs glyphs)
         {
-            IFont font = _glyphs!.OwnerFont!;
+            IFont font = glyphs.OwnerFont;
             bool found = s_numberGlyphs.ContainsKey(font);
-            int count = _glyphs.Release();
+            int count = glyphs.Release();
             _glyphs = null;
             if (found && count <= 0)
             {
@@ -1099,13 +1108,16 @@ public static class Font
                 }
 
                 NumberGlyphs? entry = _glyphs;
-                RenderedString? rendered = entry != null ? entry.GetString() : null;
-                if (rendered != null)
+                if (entry != null)
                 {
-                    Size.Height = rendered.GetSize().Height;
-                    foreach (byte charIndex in GlyphIndices)
+                    RenderedString? rendered = entry.GetString();
+                    if (rendered != null)
                     {
-                        Size.Width += (uint)entry!.GetWidth(charIndex);
+                        Size.Height = rendered.GetSize().Height;
+                        foreach (byte charIndex in GlyphIndices)
+                        {
+                            Size.Width += (uint)entry.GetWidth(charIndex);
+                        }
                     }
                 }
             }
@@ -1163,7 +1175,7 @@ public static class Font
 
         public void Delete() => Destruct();
 
-        public string? GetNickname()
+        public string GetNickname()
         {
             return Nickname;
         }
@@ -1405,38 +1417,38 @@ public static class Font
             return (float)width;
         }
 
-        public void GetWidths(string? text, int length, global::System.Span<int> widths)
+        public void GetWidths(string text, int length, global::System.Span<int> widths)
         {
             Validate();
             nint context = DeviceContext;
             nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
             if (length == -1)
             {
-                length = text!.Length;
+                length = text.Length;
             }
 
             for (int charIndex = 0; charIndex < length; charIndex++)
             {
                 int width = 0;
-                CharWidth(charIndex < text!.Length ? text[charIndex] : '\0', ref width);
+                CharWidth(charIndex < text.Length ? text[charIndex] : '\0', ref width);
                 widths[charIndex] = width;
             }
 
             global::Liberty.Platform.Interop.Gdi.SelectObject(context, previousObject);
         }
 
-        public int CountFit(uint width, string? text, int length)
+        public int CountFit(uint width, string text, int length)
         {
             Validate();
             int count = 0;
             uint used = 0;
-            uint chars = length == -1 ? (uint)text!.Length : (uint)length;
+            uint chars = length == -1 ? (uint)text.Length : (uint)length;
             nint context = DeviceContext;
             nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
             for (uint charIndex = 0; charIndex < chars && used < width; charIndex++)
             {
                 int charWidth = 0;
-                CharWidth(charIndex < text!.Length ? text[(int)charIndex] : '\0', ref charWidth);
+                CharWidth(charIndex < text.Length ? text[(int)charIndex] : '\0', ref charWidth);
                 if (used + (uint)charWidth > width)
                 {
                     break;

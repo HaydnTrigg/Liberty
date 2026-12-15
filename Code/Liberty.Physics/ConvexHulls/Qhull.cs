@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics;
 using System;
 using System.Globalization;
 using Liberty.Physics.Utility;
@@ -22,31 +24,30 @@ internal static class Qhull
 
 	public const bool AllOption = true;
 
-	public const int InputError = 1;
-
-	public const int SingularError = 2;
-
-	public const int PrecisionError = 3;
-
-	public const int MemoryError = 4;
-
-	public const int InternalError = 5;
-
 	public const int MaxMergeCount = 511;
+
+	public const int MaxId = 0xFFFFFF;
+
+	public const int UnknownPointId = -1;
+
+	public const int InteriorPointId = -2;
+
+	public const int NullPointId = -3;
 
 	public static QhullState CurrentState = new();
 
 	public static QhullState State => CurrentState;
 
-	public static Facet? OtherFacet(Ridge ridge, Facet facet) => ((ridge.Top == facet) ? ridge.Bottom : ridge.Top);
+	public static Facet OtherFacet(Ridge ridge, Facet facet) => ((ridge.Top == facet) ? ridge.Bottom : ridge.Top);
 
+	[DoesNotReturn]
 	public static void LongJump(JumpBuffer target, int value) => throw new QhullLongJump(target, value == 0 ? 1 : value);
 
 	public static int SetElementSize => IntPtr.Size;
 
-	public static object? PointAsElement(double[] point) => point;
+	public static object? PointAsElement(double[]? point) => point;
 
-	public static double[] ElementAsPoint(object? element) => (double[])element;
+	public static double[]? ElementAsPoint(object? element) => (double[]?)element;
 
 	public static object? SetElementAt(QhullSet set, int index) => set.Elements[index].Value;
 
@@ -204,7 +205,7 @@ internal static class Qhull
 
 	public static void MergeAll(bool alreadyMerged)
 	{
-		Facet? firstFacet, secondFacet;
+		Facet firstFacet, secondFacet;
 		Merge? merge;
 		bool wasMerged = true;
 		MergeType mergeType;
@@ -216,8 +217,8 @@ internal static class Qhull
 			{
 				while ((merge = (Merge?)SetDeleteLast(State.FacetMergeSet)) != null)
 				{
-					firstFacet = merge.FirstFacet!;
-					secondFacet = merge.SecondFacet!;
+					firstFacet = merge.FirstFacet;
+					secondFacet = merge.SecondFacet;
 					mergeType = merge.Type;
 					if (firstFacet.Visible || secondFacet.Visible)
 						continue;
@@ -246,19 +247,16 @@ internal static class Qhull
 		}
 	}
 
-	public static void AppendMergeSet(Facet? facet, Facet? neighbor, MergeType mergeType, double? angle)
+	public static void AppendMergeSet(Facet facet, Facet neighbor, MergeType mergeType, double? angle)
 	{
 		Merge merge;
 		Merge? lastMerge;
 
-		if (facet!.Redundant)
+		if (facet.Redundant)
 			return;
 		if (facet.Degenerate && mergeType == MergeType.Degenerate)
 			return;
-		merge = new Merge();
-		merge.FirstFacet = facet;
-		merge.SecondFacet = neighbor;
-		merge.Type = mergeType;
+		merge = new Merge(facet, neighbor, mergeType);
 		merge.Angle = 0.0;
 		if (angle != null)
 			merge.Angle = angle.Value;
@@ -280,14 +278,14 @@ internal static class Qhull
 		}
 	}
 
-	public static QhullSet? GetBaseVertices(Facet? sameCycle)
+	public static QhullSet? GetBaseVertices(Facet sameCycle)
 	{
 		Facet? sameFacet;
 		Vertex? apex, vertex;
 		int nextVertexIndex;
 		QhullSet? vertices = SetTemporary(State.TemporarySetSize);
 
-		apex = (Vertex?)SetFirst(sameCycle!.Vertices!);
+		apex = (Vertex?)SetFirst(sameCycle.RequiredVertices);
 		apex!.VisitId = ++State.VertexVisitId;
 		for (sameFacet = sameCycle.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : sameFacet.Link.SameCycle))
 		{
@@ -323,9 +321,9 @@ internal static class Qhull
 			facetList = State.NewFacetList;
 			if (facetList != null) for (facet = facetList; facet != null && facet.Next != null; facet = facet.Next)
 			{
-				horizon = (Facet?)SetFirst(facet.Neighbors!);
+				horizon = (Facet?)SetFirst(facet.RequiredNeighbors);
 				if (!horizon!.Simplicial
-					|| facet.Flipped || facet.DuplicateRidge || facet.Normal == null)
+					|| facet.Flipped || facet.DuplicateRidge || !facet.HasNormal)
 				{
 					State.CheckZeroAlwaysSucceeds = false;
 					return false;
@@ -345,7 +343,7 @@ internal static class Qhull
 					vertexIndex++;
 					continue;
 				}
-				vertex = (Vertex?)SetElementAt(facet.Vertices!, vertexIndex++);
+				vertex = (Vertex?)SetElementAt(facet.RequiredVertices, vertexIndex++);
 				vertex!.VisitId = State.VertexVisitId;
 				DistanceToPlane(vertex.Point, neighbor, ref distance);
 				if (distance >= -State.DistanceRoundoff)
@@ -374,13 +372,13 @@ internal static class Qhull
 		return true;
 	}
 
-	public static void CopyNonConvex(Ridge? nonConvexRidge)
+	public static void CopyNonConvex(Ridge nonConvexRidge)
 	{
 		Facet? facet, otherFacet;
 		Ridge? ridge;
 		int nextRidgeIndex;
 
-		facet = nonConvexRidge!.Top;
+		facet = nonConvexRidge.Top;
 		otherFacet = nonConvexRidge.Bottom;
 		ridge = null; if (facet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
@@ -392,14 +390,14 @@ internal static class Qhull
 		}
 	}
 
-	public static void CheckDegenerateRedundantFacet(Facet? facet)
+	public static void CheckDegenerateRedundantFacet(Facet facet)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
 		Facet? neighbor;
 		int nextNeighborIndex;
 
-		neighbor = null; if (facet!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+		neighbor = null; if (facet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
 			State.VertexVisitId++;
 			vertex = null; if (neighbor.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)neighbor.Vertices.Elements[nextVertexIndex++].Value) != null;)
@@ -421,14 +419,14 @@ internal static class Qhull
 		}
 	}
 
-	public static void CheckDegenerateRedundantNeighbors(Facet? facet, Facet? deletedFacet)
+	public static void CheckDegenerateRedundantNeighbors(Facet facet, Facet? deletedFacet)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
 		Facet? neighbor;
 		int nextNeighborIndex;
 
-		if (SetSize(facet!.Neighbors) < Dimension)
+		if (SetSize(facet.Neighbors) < Dimension)
 		{
 			AppendMergeSet(facet, facet, MergeType.Degenerate, null);
 		}
@@ -462,7 +460,7 @@ internal static class Qhull
 		}
 	}
 
-	public static Vertex? FindNewVertex(Vertex? oldVertex, QhullSet? vertices, QhullSet? ridges)
+	public static Vertex? FindNewVertex(Vertex oldVertex, QhullSet? vertices, QhullSet? ridges)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
@@ -514,13 +512,13 @@ internal static class Qhull
 		return vertex;
 	}
 
-	public static void TestBestNeighbor(bool testCentrum, Facet? facet, Facet? neighbor, ref Facet? bestFacet, ref double bestDistance, ref double bestMinDistance, ref double bestMaxDistance)
+	public static void TestBestNeighbor(bool testCentrum, Facet facet, Facet? neighbor, ref Facet? bestFacet, ref double bestDistance, ref double bestMinDistance, ref double bestMaxDistance)
 	{
 		double distance = 0, minDistance = 0, maxDistance = 0;
 
 		if (testCentrum)
 		{
-			DistanceToPlane(facet!.Center, neighbor, ref distance);
+			DistanceToPlane(facet.Center, neighbor, ref distance);
 			distance *= Dimension;
 			if (distance < 0)
 			{
@@ -542,20 +540,20 @@ internal static class Qhull
 		}
 	}
 
-	public static Facet? FindBestNeighbor(Facet? facet, ref double distance, ref double minDistance, ref double maxDistance)
+	public static Facet? FindBestNeighbor(Facet facet, ref double distance, ref double minDistance, ref double maxDistance)
 	{
 		Facet? neighbor, bestFacet = null;
 		int nextNeighborIndex;
 		Ridge? ridge;
 		int nextRidgeIndex;
 		bool nonConvex = true, testCentrum = false;
-		int size = SetSize(facet!.Vertices);
+		int size = SetSize(facet.Vertices);
 
 		distance = RealMax;
 		if (size > BestCentrumVertexFactor * Dimension + BestCentrumExtraVertices)
 		{
 			testCentrum = true;
-			if (facet.Center == null)
+			if (!facet.HasCenter)
 				facet.Center = GetCentrum(facet);
 		}
 		if (size > Dimension + BestNonConvexExtraVertices)
@@ -581,7 +579,7 @@ internal static class Qhull
 		{
 			PhysicsLog.Message($"qhull internal error (qh_findbestneighbor): no neighbors for f{facet.Id}\n");
 
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		if (testCentrum)
 			GetDistance(facet, bestFacet, ref minDistance, ref maxDistance);
@@ -618,7 +616,7 @@ internal static class Qhull
 		}
 		merge = null; if (otherMerges != null) for (nextMergeIndex = 0; (merge = (Merge?)otherMerges.Elements[nextMergeIndex++].Value) != null;)
 		{
-			if (!merge.FirstFacet!.Visible && !merge.SecondFacet!.Visible)
+			if (!merge.FirstFacet.Visible && !merge.SecondFacet.Visible)
 				SetAppend(ref State.FacetMergeSet, merge);
 		}
 		SetTemporaryFree(ref otherMerges);
@@ -652,8 +650,8 @@ internal static class Qhull
 				continue;
 			if (!SetContains(secondFacet.Neighbors, firstFacet))
 			{
-				PhysicsLog.Message($"qhull internal error (qh_forcedmerges): f{merge.FirstFacet!.Id} and f{merge.SecondFacet!.Id} had a duplicate ridge but as f{firstFacet.Id} and f{secondFacet.Id} they are no longer neighbors\n");
-				ErrorExit(InternalError);
+				PhysicsLog.Message($"qhull internal error (qh_forcedmerges): f{merge.FirstFacet.Id} and f{merge.SecondFacet.Id} had a duplicate ridge but as f{firstFacet.Id} and f{secondFacet.Id} they are no longer neighbors\n");
+				ErrorExit(QhullError.Internal);
 			}
 			firstDistance = GetDistance(firstFacet, secondFacet, ref firstMinDistance, ref firstMaxDistance);
 			secondDistance = GetDistance(secondFacet, firstFacet, ref secondMinDistance, ref secondMaxDistance);
@@ -757,16 +755,17 @@ internal static class Qhull
 		QuickSort(State.FacetMergeSet!, mergeCount, CompareAngle);
 	}
 
-	public static void HashRidge(QhullSet? hashTable, int hashSize, Ridge? ridge, Vertex? oldVertex)
+	public static void HashRidge(QhullSet? hashTable, int hashSize, Ridge ridge, Vertex oldVertex)
 	{
 		int hash;
 		Ridge? slotRidge;
 
-		hash = (int)ComputeHash(hashSize, ridge!.Vertices, Dimension - 1, 0, oldVertex);
+		hash = (int)ComputeHash(hashSize, ridge.Vertices, Dimension - 1, 0, oldVertex);
 		while (true)
 		{
 			if ((slotRidge = (Ridge?)SetElementAt(hashTable!, hash)) == null)
 			{
+				Debug.Assert(hashTable != null);
 				hashTable.Elements[hash].Value = ridge;
 				break;
 			}
@@ -777,20 +776,20 @@ internal static class Qhull
 		}
 	}
 
-	public static Ridge? FindHashedRidge(QhullSet? hashTable, int hashSize, Ridge? ridge, Vertex? vertex, Vertex? oldVertex, ref int hashSlot)
+	public static Ridge? FindHashedRidge(QhullSet? hashTable, int hashSize, Ridge ridge, Vertex vertex, Vertex oldVertex, ref int hashSlot)
 	{
 		int hash;
 		Ridge? slotRidge;
 
 		hashSlot = 0;
-		hash = (int)ComputeHash(hashSize, ridge!.Vertices, Dimension - 1, 0, vertex);
+		hash = (int)ComputeHash(hashSize, ridge.Vertices, Dimension - 1, 0, vertex);
 		while ((slotRidge = (Ridge?)SetElementAt(hashTable!, hash)) != null)
 		{
 			if (slotRidge == ridge)
 				hashSlot = -1;
 			else
 			{
-				if (SetEqualExcept(ridge.Vertices!, vertex, slotRidge.Vertices!, oldVertex))
+				if (SetEqualExcept(ridge.RequiredVertices, vertex, slotRidge.RequiredVertices, oldVertex))
 					return slotRidge;
 			}
 			if (++hash == hashSize)
@@ -821,7 +820,7 @@ internal static class Qhull
 				neighbor.Seen = false;
 		}
 		ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
-			OtherFacet(ridge, facet)!.Seen = true;
+			OtherFacet(ridge, facet).Seen = true;
 		neighbor = null; if (facet.Neighbors != null) for (neighborIndex = 0, neighbor = (Facet?)facet.Neighbors.Elements[0].Value,
 			neighborCount = SetSize(facet.Neighbors); neighborIndex < neighborCount; neighbor = (Facet?)facet.Neighbors.Elements[++neighborIndex].Value)
 		{
@@ -829,20 +828,10 @@ internal static class Qhull
 				continue;
 			else if (!neighbor!.Seen)
 			{
-				ridge = NewRidge();
-				ridge!.Vertices = NewSetDeleteNthSorted(facet.Vertices!, Dimension,
-										  neighborIndex, 0);
 				topOrient = facet.TopOrient ^ ((neighborIndex & 0x1) != 0);
-				if (topOrient)
-				{
-					ridge.Top = facet;
-					ridge.Bottom = neighbor;
-				}
-				else
-				{
-					ridge.Top = neighbor;
-					ridge.Bottom = facet;
-				}
+				ridge = NewRidge(topOrient ? facet : neighbor, topOrient ? neighbor : facet);
+				ridge.Vertices = NewSetDeleteNthSorted(facet.RequiredVertices, Dimension,
+										  neighborIndex, 0);
 				SetAppend(ref facet.Ridges, ridge);
 				SetAppend(ref neighbor.Ridges, ridge);
 			}
@@ -895,13 +884,13 @@ internal static class Qhull
 		{
 			if (merge.Type == MergeType.DuplicateRidge)
 			{
-				SetAppend(ref merge.SecondFacet!.Neighbors, merge.FirstFacet);
+				SetAppend(ref merge.SecondFacet.Neighbors, merge.FirstFacet);
 				MakeRidges(merge.FirstFacet);
 			}
 		}
 	}
 
-	public static void MayDropNeighbor(Facet? facet)
+	public static void MayDropNeighbor(Facet facet)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
@@ -910,10 +899,10 @@ internal static class Qhull
 		int nextNeighborIndex;
 
 		State.VisitId++;
-		ridge = null; if (facet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
-			ridge.Top!.VisitId = State.VisitId;
-			ridge.Bottom!.VisitId = State.VisitId;
+			ridge.Top.VisitId = State.VisitId;
+			ridge.Bottom.VisitId = State.VisitId;
 		}
 		neighbor = null; if (facet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
@@ -947,8 +936,8 @@ internal static class Qhull
 
 		while ((merge = (Merge?)SetDeleteLast(State.DegenerateMergeSet)) != null)
 		{
-			mergedFacet = merge.FirstFacet!;
-			targetFacet = merge.SecondFacet!;
+			mergedFacet = merge.FirstFacet;
+			targetFacet = merge.SecondFacet;
 			mergeType = merge.Type;
 			if (mergedFacet.Visible)
 				continue;
@@ -961,9 +950,9 @@ internal static class Qhull
 					if (targetFacet.Link.Replacement == null)
 					{
 						PhysicsLog.Message($"qhull internal error (qh_merge_degenredunant): f{mergedFacet.Id} redundant but f{targetFacet.Id} has no replacement\n");
-						ErrorExit(InternalError);
+						ErrorExit(QhullError.Internal);
 					}
-					targetFacet = targetFacet.Link.Replacement!;
+					targetFacet = targetFacet.Link.Replacement;
 				}
 				if (mergedFacet == targetFacet)
 				{
@@ -981,7 +970,7 @@ internal static class Qhull
 					vertex = null; if (mergedFacet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 					{
 						SetDelete(vertex.Neighbors, mergedFacet);
-						if (SetFirst(vertex.Neighbors!) == null)
+						if (SetFirst(vertex.RequiredNeighbors) == null)
 						{
 							vertex.Deleted = true;
 							SetAppend(ref State.DeletedVertices, vertex);
@@ -1000,12 +989,12 @@ internal static class Qhull
 		return mergeCount;
 	}
 
-	public static void MergeNonConvex(Facet? firstFacet, Facet? secondFacet)
+	public static void MergeNonConvex(Facet firstFacet, Facet secondFacet)
 	{
 		Facet? bestFacet, firstNeighbor, secondNeighbor;
 		double firstDistance = 0, secondDistance = 0, firstMinDistance = 0, secondMinDistance = 0, firstMaxDistance = 0, secondMaxDistance = 0;
 
-		if (!firstFacet!.NewFacet)
+		if (!firstFacet.NewFacet)
 		{
 			bestFacet = secondFacet;
 			secondFacet = firstFacet;
@@ -1025,19 +1014,19 @@ internal static class Qhull
 		}
 	}
 
-	public static void MergeCycle(Facet? sameCycle, Facet? newFacet)
+	public static void MergeCycle(Facet sameCycle, Facet newFacet)
 	{
 		Vertex? apex;
 
 		if (!State.HasVertexNeighbors)
 			ComputeVertexNeighbors();
 		State.TotalMerges++;
-		apex = (Vertex?)SetFirst(sameCycle!.Vertices!);
+		apex = (Vertex?)SetFirst(sameCycle.RequiredVertices);
 		MakeRidges(newFacet);
 		MergeCycleNeighbors(sameCycle, newFacet);
 		MergeCycleRidges(sameCycle, newFacet);
 		MergeCycleVertexNeighbors(sameCycle, newFacet);
-		if ((Vertex?)SetFirst(newFacet!.Vertices!) != apex)
+		if ((Vertex?)SetFirst(newFacet.RequiredVertices) != apex)
 			SetAddNth(ref newFacet.Vertices, 0, apex);
 		if (!newFacet.NewFacet)
 			AppendNewVertices(newFacet.Vertices);
@@ -1054,17 +1043,17 @@ internal static class Qhull
 
 		for (facet = facetList; facet != null && (nextFacet = facet.Next) != null; facet = nextFacet)
 		{
-			if (facet.Normal != null)
+			if (facet.HasNormal)
 				continue;
 			if (!facet.MergeHorizon)
 			{
 				PhysicsLog.Message($"qh_mergecycle_all: f{facet.Id} without normal\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
-			horizon = (Facet?)SetFirst(facet.Neighbors!);
+			horizon = (Facet?)SetFirst(facet.RequiredNeighbors);
 			if (facet.Link.SameCycle == facet)
 			{
-				apex = (Vertex?)SetFirst(facet.Vertices!);
+				apex = (Vertex?)SetFirst(facet.RequiredVertices);
 				vertex = null; if (facet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 				{
 					if (vertex != apex)
@@ -1085,7 +1074,7 @@ internal static class Qhull
 					if (sameFacet.CycleDone || sameFacet.Visible)
 						ReportInfiniteLoop();
 					sameFacet.CycleDone = true;
-					if (sameFacet.Normal != null)
+					if (sameFacet.HasNormal)
 					{
 						previousSame.Link.SameCycle = sameFacet.Link.SameCycle;
 						sameFacet.Link.SameCycle = null;
@@ -1112,29 +1101,29 @@ internal static class Qhull
 			wasMerged = true;
 	}
 
-	public static void MergeCycleFacets(Facet? sameCycle, Facet? newFacet)
+	public static void MergeCycleFacets(Facet sameCycle, Facet newFacet)
 	{
 		Facet? sameFacet, nextSame;
 
 		RemoveFacet(newFacet);
 		AppendFacet(newFacet);
-		newFacet!.NewFacet = true;
+		newFacet.NewFacet = true;
 		newFacet.Simplicial = false;
 		newFacet.NewMerge = true;
 
-		for (sameFacet = sameCycle!.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : nextSame))
+		for (sameFacet = sameCycle.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : nextSame))
 		{
 			nextSame = sameFacet.Link.SameCycle;
 			MarkForDeletion(sameFacet, newFacet);
 		}
-		if (newFacet.Center != null
+		if (newFacet.HasCenter
 			&& SetSize(newFacet.Vertices) <= Dimension + MaxNewCentrumExtraVertices)
 		{
-			newFacet.Center = null;
+			newFacet.ClearCenter();
 		}
 	}
 
-	public static void MergeCycleNeighbors(Facet? sameCycle, Facet? newFacet)
+	public static void MergeCycleNeighbors(Facet sameCycle, Facet newFacet)
 	{
 		Facet? sameFacet, neighbor;
 		int nextNeighborIndex;
@@ -1143,13 +1132,13 @@ internal static class Qhull
 		int nextRidgeIndex;
 
 		sameVisitId = ++State.VisitId;
-		for (sameFacet = sameCycle!.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : sameFacet.Link.SameCycle))
+		for (sameFacet = sameCycle.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : sameFacet.Link.SameCycle))
 		{
 			if (sameFacet.VisitId == sameVisitId || sameFacet.Visible)
 				ReportInfiniteLoop();
 			sameFacet.VisitId = sameVisitId;
 		}
-		newFacet!.VisitId = ++State.VisitId;
+		newFacet.VisitId = ++State.VisitId;
 		neighbor = null; if (newFacet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)newFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
 			if (neighbor.VisitId == sameVisitId)
@@ -1172,7 +1161,7 @@ internal static class Qhull
 					if (neighbor.VisitId != State.VisitId)
 					{
 						SetAppend(ref newFacet.Neighbors, neighbor);
-						SetReplace(neighbor.Neighbors!, sameFacet, newFacet);
+						SetReplace(neighbor.RequiredNeighbors, sameFacet, newFacet);
 						neighbor.VisitId = State.VisitId;
 						ridge = null; if (neighbor.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)neighbor.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 						{
@@ -1208,7 +1197,7 @@ internal static class Qhull
 		}
 	}
 
-	public static void MergeCycleRidges(Facet? sameCycle, Facet? newFacet)
+	public static void MergeCycleRidges(Facet sameCycle, Facet newFacet)
 	{
 		Facet? sameFacet, neighbor = null;
 		int neighborIndex, neighborCount;
@@ -1218,7 +1207,7 @@ internal static class Qhull
 		bool topOrient;
 
 		sameVisitId = State.VisitId - 1;
-		ridge = null; if (newFacet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)newFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		ridge = null; if (newFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)newFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			neighbor = OtherFacet(ridge, newFacet);
 			if (neighbor!.VisitId == sameVisitId)
@@ -1226,7 +1215,7 @@ internal static class Qhull
 		}
 		SetCompact(newFacet.Ridges);
 
-		for (sameFacet = sameCycle!.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : sameFacet.Link.SameCycle))
+		for (sameFacet = sameCycle.Link.SameCycle; sameFacet != null; sameFacet = (sameFacet == sameCycle ? null : sameFacet.Link.SameCycle))
 		{
 			ridge = null; if (sameFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)sameFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 			{
@@ -1248,7 +1237,7 @@ internal static class Qhull
 				else
 				{
 					PhysicsLog.Message($"qhull internal error (qh_mergecycle_ridges): bad ridge r{ridge.Id}\n");
-					ErrorExit(InternalError);
+					ErrorExit(QhullError.Internal);
 				}
 				if (neighbor == newFacet)
 				{
@@ -1273,20 +1262,10 @@ internal static class Qhull
 			{
 				if (neighbor!.VisitId != sameVisitId && neighbor.Simplicial)
 				{
-					ridge = NewRidge();
-					ridge!.Vertices = NewSetDeleteNthSorted(sameFacet.Vertices!, Dimension,
-											  neighborIndex, 0);
 					topOrient = sameFacet.TopOrient ^ ((neighborIndex & 0x1) != 0);
-					if (topOrient)
-					{
-						ridge.Top = newFacet;
-						ridge.Bottom = neighbor;
-					}
-					else
-					{
-						ridge.Top = neighbor;
-						ridge.Bottom = newFacet;
-					}
+					ridge = NewRidge(topOrient ? newFacet : neighbor, topOrient ? neighbor : newFacet);
+					ridge.Vertices = NewSetDeleteNthSorted(sameFacet.RequiredVertices, Dimension,
+											  neighborIndex, 0);
 					SetAppend(ref newFacet.Ridges, ridge);
 					SetAppend(ref neighbor.Ridges, ridge);
 				}
@@ -1294,7 +1273,7 @@ internal static class Qhull
 		}
 	}
 
-	public static void MergeCycleVertexNeighbors(Facet? sameCycle, Facet? newFacet)
+	public static void MergeCycleVertexNeighbors(Facet sameCycle, Facet newFacet)
 	{
 		Facet? neighbor;
 		int nextNeighborIndex;
@@ -1304,9 +1283,9 @@ internal static class Qhull
 		QhullSet? vertices;
 
 		mergeVisitId = State.VisitId - 1;
-		newFacet!.VisitId = mergeVisitId;
+		newFacet.VisitId = mergeVisitId;
 		vertices = GetBaseVertices(sameCycle);
-		apex = (Vertex?)SetFirst(sameCycle!.Vertices!);
+		apex = (Vertex?)SetFirst(sameCycle.RequiredVertices);
 		SetAppend(ref vertices, apex);
 		vertex = null; if (vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)vertices.Elements[nextVertexIndex++].Value) != null;)
 		{
@@ -1318,7 +1297,7 @@ internal static class Qhull
 			}
 			SetCompact(vertex.Neighbors);
 			SetAppend(ref vertex.Neighbors, newFacet);
-			if (SetSecond(vertex.Neighbors!) == null)
+			if (SetSecond(vertex.RequiredNeighbors) == null)
 			{
 				SetDeleteSorted(newFacet.Vertices, vertex);
 				vertex.Deleted = true;
@@ -1328,22 +1307,22 @@ internal static class Qhull
 		SetTemporaryFree(ref vertices);
 	}
 
-	public static void MergeFacet(Facet? mergedFacet, Facet? targetFacet, double? optionalMinDistance, double? optionalMaxDistance, bool mergeApex)
+	public static void MergeFacet(Facet mergedFacet, Facet? targetFacet, double? optionalMinDistance, double? optionalMaxDistance, bool mergeApex)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
 		int mergeCount;
 
 		State.TotalMerges++;
-		if (mergedFacet == targetFacet || mergedFacet!.Visible || targetFacet!.Visible)
+		if (mergedFacet == targetFacet || mergedFacet.Visible || targetFacet!.Visible)
 		{
-			PhysicsLog.Message($"qhull internal error (qh_mergefacet): either f{mergedFacet!.Id} and f{targetFacet!.Id} are the same or one is a visible facet\n");
-			ErrorExit(InternalError);
+			PhysicsLog.Message($"qhull internal error (qh_mergefacet): either f{mergedFacet.Id} and f{targetFacet!.Id} are the same or one is a visible facet\n");
+			ErrorExit(QhullError.Internal);
 		}
 		if (State.FacetCount - State.VisibleCount <= Dimension + 1)
 		{
 			PhysicsLog.Message($"\nqhull precision error: Only {Dimension + 1} facets remain.  Can not merge another\npair.  The convexity constraints may be too strong.  Reduce the\nmagnitude of 'Cn' or increase the magnitude of 'An'.  For example,\ntry 'C-0.001' instead of 'C-0.1' or 'A-0.999' instead of 'A-0.9'.\n");
-			ErrorExit(InputError);
+			ErrorExit(QhullError.Input);
 		}
 		if (!State.HasVertexNeighbors)
 			ComputeVertexNeighbors();
@@ -1353,7 +1332,7 @@ internal static class Qhull
 		{
 			if (State.MaxOutside < maxDistance) State.MaxOutside = maxDistance;
 			if (State.MaxVertexDistance < maxDistance) State.MaxVertexDistance = maxDistance;
-			if (targetFacet!.MaxOutside < maxDistance) targetFacet.MaxOutside = maxDistance;
+			if (targetFacet.MaxOutside < maxDistance) targetFacet.MaxOutside = maxDistance;
 			if (State.MinVertexDistance > minDistance) State.MinVertexDistance = minDistance;
 			if (!targetFacet.KeepCentrum
 			&& (maxDistance > State.WideFacetSize || minDistance < -State.WideFacetSize))
@@ -1361,7 +1340,7 @@ internal static class Qhull
 				targetFacet.KeepCentrum = true;
 			}
 		}
-		mergeCount = (int)mergedFacet!.MergeCount + (int)targetFacet!.MergeCount + 1;
+		mergeCount = (int)mergedFacet.MergeCount + (int)targetFacet.MergeCount + 1;
 		if (mergeCount >= MaxMergeCount)
 			targetFacet.MergeCount = MaxMergeCount;
 		else
@@ -1392,48 +1371,48 @@ internal static class Qhull
 		targetFacet.Tested = false;
 	}
 
-	public static void MergeNeighbors(Facet? mergedFacet, Facet? targetFacet)
+	public static void MergeNeighbors(Facet mergedFacet, Facet targetFacet)
 	{
 		Facet? neighbor;
 		int nextNeighborIndex;
 
 		State.VisitId++;
-		neighbor = null; if (targetFacet!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)targetFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+		neighbor = null; if (targetFacet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)targetFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
 			neighbor.VisitId = State.VisitId;
 		}
-		neighbor = null; if (mergedFacet!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)mergedFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+		neighbor = null; if (mergedFacet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)mergedFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
 			if (neighbor.VisitId == State.VisitId)
 			{
 				if (neighbor.Simplicial)
 					MakeRidges(neighbor);
-				if ((Facet?)SetFirst(neighbor.Neighbors!) != mergedFacet)
+				if ((Facet?)SetFirst(neighbor.RequiredNeighbors) != mergedFacet)
 					SetDelete(neighbor.Neighbors, mergedFacet);
 				else
 				{
 					SetDelete(neighbor.Neighbors, targetFacet);
-					SetReplace(neighbor.Neighbors!, mergedFacet, targetFacet);
+					SetReplace(neighbor.RequiredNeighbors, mergedFacet, targetFacet);
 				}
 			}
 			else if (neighbor != targetFacet)
 			{
 				SetAppend(ref targetFacet.Neighbors, neighbor);
-				SetReplace(neighbor.Neighbors!, mergedFacet, targetFacet);
+				SetReplace(neighbor.RequiredNeighbors, mergedFacet, targetFacet);
 			}
 		}
 		SetDelete(mergedFacet.Neighbors, targetFacet);
 		SetDelete(targetFacet.Neighbors, mergedFacet);
 	}
 
-	public static void MergeRidges(Facet? mergedFacet, Facet? targetFacet)
+	public static void MergeRidges(Facet mergedFacet, Facet targetFacet)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
 		Vertex? vertex;
 		int nextVertexIndex;
 
-		ridge = null; if (targetFacet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)targetFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		ridge = null; if (targetFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)targetFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			if ((ridge.Top == mergedFacet) || (ridge.Bottom == mergedFacet))
 			{
@@ -1443,7 +1422,7 @@ internal static class Qhull
 				nextRidgeIndex--;
 			}
 		}
-		ridge = null; if (mergedFacet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		ridge = null; if (mergedFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			if (ridge.Top == mergedFacet)
 				ridge.Top = targetFacet;
@@ -1453,7 +1432,7 @@ internal static class Qhull
 		}
 	}
 
-	public static void MergeSimplex(Facet? mergedFacet, Facet? targetFacet, bool mergeApex)
+	public static void MergeSimplex(Facet mergedFacet, Facet targetFacet, bool mergeApex)
 	{
 		Vertex? vertex, apex;
 		int nextVertexIndex;
@@ -1466,17 +1445,17 @@ internal static class Qhull
 
 		if (mergeApex)
 		{
-			if (!targetFacet!.NewFacet)
+			if (!targetFacet.NewFacet)
 				AppendNewVertices(targetFacet.Vertices);
-			apex = (Vertex?)SetFirst(mergedFacet!.Vertices!);
-			if ((Vertex?)SetFirst(targetFacet.Vertices!) != apex)
+			apex = (Vertex?)SetFirst(mergedFacet.RequiredVertices);
+			if ((Vertex?)SetFirst(targetFacet.RequiredVertices) != apex)
 				SetAddNth(ref targetFacet.Vertices, 0, apex);
 			else
 				isSubset = true;
 		}
 		else
 		{
-			vertex = null; if (mergedFacet!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
+			vertex = null; if (mergedFacet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 				vertex.Seen = false;
 			ridge = null; if (mergedFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 			{
@@ -1496,7 +1475,7 @@ internal static class Qhull
 					break;
 			}
 			apex = vertex;
-			vertex = null; if (targetFacet!.Vertices != null) for (vertexIndex = 0, vertex = (Vertex?)targetFacet.Vertices.Elements[0].Value,
+			vertex = null; if (targetFacet.Vertices != null) for (vertexIndex = 0, vertex = (Vertex?)targetFacet.Vertices.Elements[0].Value,
 				vertexCount = SetSize(targetFacet.Vertices); vertexIndex < vertexCount; vertex = (Vertex?)targetFacet.Vertices.Elements[++vertexIndex].Value)
 			{
 				if (vertex!.Id < apex!.Id)
@@ -1519,19 +1498,19 @@ internal static class Qhull
 				AppendVertex(apex);
 			}
 		}
-		vertex = null; if (mergedFacet!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
+		vertex = null; if (mergedFacet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 		{
 			if (vertex == apex && !isSubset)
-				SetReplace(vertex.Neighbors!, mergedFacet, targetFacet);
+				SetReplace(vertex.RequiredNeighbors, mergedFacet, targetFacet);
 			else
 			{
 				SetDelete(vertex.Neighbors, mergedFacet);
-				if (SetSecond(vertex.Neighbors!) == null)
+				if (SetSecond(vertex.RequiredNeighbors) == null)
 					DeleteMergedVertex(vertex, targetFacet);
 			}
 		}
 		State.VisitId++;
-		neighbor = null; if (targetFacet!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)targetFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+		neighbor = null; if (targetFacet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)targetFacet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 			neighbor.VisitId = State.VisitId;
 		ridge = null; if (mergedFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
@@ -1548,19 +1527,19 @@ internal static class Qhull
 				if (otherFacet!.VisitId != State.VisitId)
 				{
 					SetAppend(ref targetFacet.Neighbors, otherFacet);
-					SetReplace(otherFacet.Neighbors!, mergedFacet, targetFacet);
+					SetReplace(otherFacet.RequiredNeighbors, mergedFacet, targetFacet);
 					otherFacet.VisitId = State.VisitId;
 				}
 				else
 				{
 					if (otherFacet.Simplicial)
 						MakeRidges(otherFacet);
-					if ((Facet?)SetFirst(otherFacet.Neighbors!) != mergedFacet)
+					if ((Facet?)SetFirst(otherFacet.RequiredNeighbors) != mergedFacet)
 						SetDelete(otherFacet.Neighbors, mergedFacet);
 					else
 					{
 						SetDelete(otherFacet.Neighbors, targetFacet);
-						SetReplace(otherFacet.Neighbors!, mergedFacet, targetFacet);
+						SetReplace(otherFacet.RequiredNeighbors, mergedFacet, targetFacet);
 					}
 				}
 				if (ridge.Top == mergedFacet)
@@ -1569,29 +1548,29 @@ internal static class Qhull
 					ridge.Bottom = targetFacet;
 			}
 		}
-		mergedFacet.Ridges!.Elements[0].Value = null;
+		mergedFacet.RequiredRidges.Elements[0].Value = null;
 	}
 
-	public static void DeleteMergedVertex(Vertex? vertex, Facet? targetFacet)
+	public static void DeleteMergedVertex(Vertex vertex, Facet targetFacet)
 	{
-		SetDeleteSorted(targetFacet!.Vertices, vertex);
-		vertex!.Deleted = true;
+		SetDeleteSorted(targetFacet.Vertices, vertex);
+		vertex.Deleted = true;
 		SetAppend(ref State.DeletedVertices, vertex);
 	}
 
-	public static void MergeVertexNeighbors(Facet? mergedFacet, Facet? targetFacet)
+	public static void MergeVertexNeighbors(Facet mergedFacet, Facet targetFacet)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
 
-		vertex = null; if (mergedFacet!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
+		vertex = null; if (mergedFacet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)mergedFacet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 		{
 			if (vertex.VisitId != State.VertexVisitId)
-				SetReplace(vertex.Neighbors!, mergedFacet, targetFacet);
+				SetReplace(vertex.RequiredNeighbors, mergedFacet, targetFacet);
 			else
 			{
 				SetDelete(vertex.Neighbors, mergedFacet);
-				if (SetSecond(vertex.Neighbors!) == null)
+				if (SetSecond(vertex.RequiredNeighbors) == null)
 					DeleteMergedVertex(vertex, targetFacet);
 			}
 		}
@@ -1625,7 +1604,7 @@ internal static class Qhull
 		if (newSize < SetSize(combinedVertices))
 		{
 			PhysicsLog.Message("qhull internal error (qh_mergevertices): facets did not share a ridge\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		SetFree(ref targetVertices);
 		targetVertices = combinedVertices;
@@ -1690,7 +1669,7 @@ internal static class Qhull
 		return mergedDegenerateRedundant;
 	}
 
-	public static bool RemoveExtraVertices(Facet? facet)
+	public static bool RemoveExtraVertices(Facet facet)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
@@ -1698,7 +1677,7 @@ internal static class Qhull
 		int nextVertexIndex;
 		bool foundExtra = false;
 
-		vertex = null; if (facet!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
+		vertex = null; if (facet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 			vertex.Seen = false;
 		ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
@@ -1723,23 +1702,23 @@ internal static class Qhull
 		return foundExtra;
 	}
 
-	public static Vertex? RenameSharedVertex(Vertex? vertex, Facet? facet)
+	public static Vertex? RenameSharedVertex(Vertex vertex, Facet facet)
 	{
 		Facet? sharingNeighbor = null;
 		QhullSet? vertices, ridges;
 		Vertex? newVertex;
 
-		if (SetSize(vertex!.Neighbors) == 2)
+		if (SetSize(vertex.Neighbors) == 2)
 		{
-			sharingNeighbor = (Facet?)SetFirst(vertex.Neighbors!);
+			sharingNeighbor = (Facet?)SetFirst(vertex.RequiredNeighbors);
 			if (sharingNeighbor == facet)
-				sharingNeighbor = (Facet?)SetSecond(vertex.Neighbors!);
+				sharingNeighbor = (Facet?)SetSecond(vertex.RequiredNeighbors);
 		}
 		else return null;
 		ridges = SetTemporary(State.TemporarySetSize);
 		sharingNeighbor!.VisitId = ++State.VisitId;
 		AddVertexRidgesOfFacet(vertex, facet, ref ridges);
-		vertices = IntersectVertices(facet!.Vertices, sharingNeighbor.Vertices);
+		vertices = IntersectVertices(facet.Vertices, sharingNeighbor.Vertices);
 		SetDelete(vertices, vertex);
 		SetTemporaryPush(vertices);
 		if ((newVertex = FindNewVertex(vertex, vertices, ridges)) != null)
@@ -1749,15 +1728,15 @@ internal static class Qhull
 		return newVertex;
 	}
 
-	public static void RenameRidgeVertex(Ridge? ridge, Vertex? oldVertex, Vertex? newVertex)
+	public static void RenameRidgeVertex(Ridge ridge, Vertex oldVertex, Vertex newVertex)
 	{
 		int insertIndex = 0, oldIndex;
-		Facet? oldTop;
+		Facet oldTop;
 		Vertex? vertex;
 		int nextVertexIndex;
 
-		oldIndex = SetIndexOf(ridge!.Vertices, oldVertex);
-		SetDeleteNthSorted(ridge.Vertices!, oldIndex);
+		oldIndex = SetIndexOf(ridge.Vertices, oldVertex);
+		SetDeleteNthSorted(ridge.RequiredVertices, oldIndex);
 		vertex = null; if (ridge.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)ridge.Vertices.Elements[nextVertexIndex++].Value) != null;)
 		{
 			if (vertex == newVertex)
@@ -1767,7 +1746,7 @@ internal static class Qhull
 				DeleteRidge(ridge);
 				return;
 			}
-			if (vertex.Id < newVertex!.Id)
+			if (vertex.Id < newVertex.Id)
 				break;
 			insertIndex++;
 		}
@@ -1780,7 +1759,7 @@ internal static class Qhull
 		}
 	}
 
-	public static void RenameVertex(Vertex? oldVertex, Vertex? newVertex, QhullSet? ridges, Facet? oldFacet, Facet? sharingNeighbor)
+	public static void RenameVertex(Vertex oldVertex, Vertex newVertex, QhullSet? ridges, Facet? oldFacet, Facet sharingNeighbor)
 	{
 		Facet? neighbor;
 		int nextNeighborIndex;
@@ -1790,7 +1769,7 @@ internal static class Qhull
 			RenameRidgeVertex(ridge, oldVertex, newVertex);
 		if (oldFacet == null)
 		{
-			neighbor = null; if (oldVertex!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)oldVertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+			neighbor = null; if (oldVertex.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)oldVertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 			{
 				MayDropNeighbor(neighbor);
 				SetDeleteSorted(neighbor.Vertices, oldVertex);
@@ -1803,7 +1782,7 @@ internal static class Qhull
 				SetAppend(ref State.DeletedVertices, oldVertex);
 			}
 		}
-		else if (SetSize(oldVertex!.Neighbors) == 2)
+		else if (SetSize(oldVertex.Neighbors) == 2)
 		{
 			neighbor = null; if (oldVertex.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)oldVertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 				SetDeleteSorted(neighbor.Vertices, oldVertex);
@@ -1818,14 +1797,14 @@ internal static class Qhull
 		}
 	}
 
-	public static bool TestAppendMerge(Facet? facet, Facet? neighbor)
+	public static bool TestAppendMerge(Facet facet, Facet neighbor)
 	{
 		double centrumDistance = 0, neighborCentrumDistance = -RealMax, angle = -RealMax;
 		bool isConcave = false, isCoplanar = false, hasAngle = false;
 
 		if (State.MaxCosine < RealMax / 2)
 		{
-			angle = GetAngle(facet!.Normal, neighbor!.Normal);
+			angle = GetAngle(facet.Normal, neighbor.Normal);
 			if (angle > State.MaxCosine)
 			{
 				AppendMergeSet(facet, neighbor, MergeType.AngleCoplanar, angle);
@@ -1834,7 +1813,7 @@ internal static class Qhull
 			else
 				hasAngle = true;
 		}
-		if (facet!.Center == null)
+		if (!facet.HasCenter)
 			facet.Center = GetCentrum(facet);
 		DistanceToPlane(facet.Center, neighbor, ref centrumDistance);
 		if (centrumDistance > State.CentrumRadius)
@@ -1843,7 +1822,7 @@ internal static class Qhull
 		{
 			if (centrumDistance > -State.CentrumRadius)
 				isCoplanar = true;
-			if (neighbor!.Center == null)
+			if (!neighbor.HasCenter)
 				neighbor.Center = GetCentrum(neighbor);
 			DistanceToPlane(neighbor.Center, facet, ref neighborCentrumDistance);
 			if (neighborCentrumDistance > State.CentrumRadius)
@@ -1855,7 +1834,7 @@ internal static class Qhull
 			return false;
 		if (!hasAngle)
 		{
-			angle = GetAngle(facet.Normal, neighbor!.Normal);
+			angle = GetAngle(facet.Normal, neighbor.Normal);
 		}
 		if (isConcave)
 		{
@@ -1869,16 +1848,16 @@ internal static class Qhull
 		return true;
 	}
 
-	public static void UpdateTested(Facet? mergedFacet, Facet? targetFacet)
+	public static void UpdateTested(Facet mergedFacet, Facet targetFacet)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
 		int size;
 
-		targetFacet!.Tested = false;
-		ridge = null; if (mergedFacet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		targetFacet.Tested = false;
+		ridge = null; if (mergedFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)mergedFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 			ridge.Tested = false;
-		if (targetFacet.Center == null)
+		if (!targetFacet.HasCenter)
 			return;
 		size = SetSize(targetFacet.Vertices);
 		if (!targetFacet.KeepCentrum)
@@ -1895,20 +1874,20 @@ internal static class Qhull
 		}
 		if (!targetFacet.KeepCentrum)
 		{
-			targetFacet.Center = null;
+			targetFacet.ClearCenter();
 			ridge = null; if (targetFacet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)targetFacet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 				ridge.Tested = false;
 		}
 	}
 
-	public static QhullSet? GetVertexRidges(Vertex? vertex)
+	public static QhullSet? GetVertexRidges(Vertex vertex)
 	{
 		Facet? neighbor;
 		int nextNeighborIndex;
 		QhullSet? ridges = SetTemporary(State.TemporarySetSize);
 
 		State.VisitId++;
-		neighbor = null; if (vertex!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)vertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+		neighbor = null; if (vertex.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)vertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 			neighbor.VisitId = State.VisitId;
 		neighbor = null; if (vertex.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)vertex.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 		{
@@ -1918,13 +1897,13 @@ internal static class Qhull
 		return ridges;
 	}
 
-	public static void AddVertexRidgesOfFacet(Vertex? vertex, Facet? facet, ref QhullSet? ridges)
+	public static void AddVertexRidgesOfFacet(Vertex vertex, Facet facet, ref QhullSet? ridges)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
 		Facet? neighbor;
 
-		ridge = null; if (facet!.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
+		ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			neighbor = OtherFacet(ridge, facet);
 			if (neighbor!.VisitId == State.VisitId
@@ -1934,12 +1913,12 @@ internal static class Qhull
 		facet.VisitId = State.VisitId - 1;
 	}
 
-	public static void MarkForDeletion(Facet? facet, Facet? replacement)
+	public static void MarkForDeletion(Facet facet, Facet? replacement)
 	{
 		RemoveFacet(facet);
 		PrependFacet(facet, ref State.VisibleList);
 		State.VisibleCount++;
-		facet!.Visible = true;
+		facet.Visible = true;
 		facet.Link.Replacement = replacement;
 	}
 
@@ -1961,7 +1940,7 @@ internal static class Qhull
 		if (SetSize(MemoryAllocator.TemporaryStack) != 0)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_qhull): temporary sets not empty ({SetSize(MemoryAllocator.TemporaryStack)})\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 	}
 
@@ -1970,12 +1949,12 @@ internal static class Qhull
 		Facet? newFacet;
 
 		State.MaxOutsideDone = false;
-		if (GetPointId(furthest) == -1)
+		if (GetPointId(furthest) == UnknownPointId)
 			SetAppend(ref State.OtherPoints, PointAsElement(furthest));
 		if (facet == null)
 		{
 			PhysicsLog.Message("qh_addpoint: NULL facet.  Use qh_findbestfacet\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		WrapVisitIds();
 		FindHorizon(furthest, facet);
@@ -2016,7 +1995,7 @@ internal static class Qhull
 	public static void BuildHull()
 	{
 		Facet? facet = null;
-		double[] furthest;
+		double[]? furthest;
 		Vertex? vertex;
 
 		for (facet = State.FacetList; facet != null && facet.Next != null; facet = facet.Next)
@@ -2024,7 +2003,7 @@ internal static class Qhull
 			if (facet.Visible || facet.NewFacet)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_buildhull): visible or new facet f{facet.Id} in facet list\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 		}
 		for (vertex = State.VertexList; vertex != null && vertex.Next != null; vertex = vertex.Next)
@@ -2032,7 +2011,7 @@ internal static class Qhull
 			if (vertex.OnNewList)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_buildhull): new vertex f{vertex.Id} in vertex list\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 		}
 		State.NextFacetToProcess = State.FacetList;
@@ -2046,7 +2025,7 @@ internal static class Qhull
 		if (State.OutsideCount != 0 && furthest == null)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_buildhull): {State.OutsideCount} outside points were never processed.\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 	}
 
@@ -2080,6 +2059,7 @@ internal static class Qhull
 		AppendFacet(facet);
 		State.VisibleCount = 1;
 		State.VisibleList = facet;
+		Debug.Assert(facet != null);
 		facet.Visible = true;
 		facet.Link.Replacement = null;
 		State.VisitId++;
@@ -2122,11 +2102,11 @@ internal static class Qhull
 		}
 		if (horizonCount == 0)
 		{
-			ErrorExit(PrecisionError);
+			ErrorExit(QhullError.Precision);
 		}
 	}
 
-	public static double[] NextFurthest(ref Facet? visible)
+	public static double[]? NextFurthest(ref Facet? visible)
 	{
 		Facet? facet;
 		int size;
@@ -2158,7 +2138,7 @@ internal static class Qhull
 				}
 			}
 			visible = facet;
-			return (ElementAsPoint(SetDeleteLast(facet!.OutsideSet)));
+			return (ElementAsPoint(SetDeleteLast(facet.OutsideSet)));
 		}
 		return null;
 	}
@@ -2168,7 +2148,7 @@ internal static class Qhull
 		QhullSet? pointSet;
 		Vertex? vertex;
 		int nextVertexIndex;
-		double[] point, bestPoint;
+		double[]? point, bestPoint;
 		int nextPointIndex;
 		int size, pointSetIndex, pointSetSize, keptCount, remainingFacets, inputIndex, id;
 		Facet? facet;
@@ -2227,6 +2207,7 @@ internal static class Qhull
 			}
 			else
 				SetFree(ref facet.OutsideSet);
+			Debug.Assert(pointSet != null);
 			SetTruncate(pointSet, keptCount);
 		}
 		State.UseFindBestNew = true;
@@ -2242,7 +2223,7 @@ internal static class Qhull
 	public static void PartitionCoplanar(double[] point, Facet? facet, double? distance)
 	{
 		Facet? bestFacet;
-		double[] oldFurthest;
+		double[]? oldFurthest;
 		double bestDistance = 0, furthestDistance = 0;
 		bool isOutside = false;
 
@@ -2336,7 +2317,7 @@ internal static class Qhull
 	public static void PartitionVisible()
 	{
 		Facet? visible, newFacet;
-		double[] point;
+		double[]? point;
 		int nextPointIndex;
 		int size;
 		uint replaceSteps;
@@ -2372,7 +2353,7 @@ internal static class Qhull
 		}
 		vertex = null; if (State.DeletedVertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)State.DeletedVertices.Elements[nextVertexIndex++].Value) != null;)
 		{
-			if (vertex.Point != null)
+			if (vertex.HasPoint)
 				PartitionCoplanar(vertex.Point, State.NewFacetList, null);
 		}
 	}
@@ -2493,7 +2474,7 @@ internal static class Qhull
 		if (count < 2)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_getcenter): not defined for {count} points\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		center = new double[Dimension];
 		for (axis = 0; axis < Dimension; axis++)
@@ -2506,24 +2487,24 @@ internal static class Qhull
 		return center;
 	}
 
-	public static double[] GetCentrum(Facet? facet)
+	public static double[] GetCentrum(Facet facet)
 	{
 		double distance = 0;
 		double[] centrum, point;
 
-		point = GetCenter(facet!.Vertices);
+		point = GetCenter(facet.Vertices);
 		DistanceToPlane(point, facet, ref distance);
 		centrum = ProjectPoint(point, facet, distance);
 		return centrum;
 	}
 
-	public static double GetDistance(Facet? facet, Facet? neighbor, ref double minDistance, ref double maxDistance)
+	public static double GetDistance(Facet facet, Facet? neighbor, ref double minDistance, ref double maxDistance)
 	{
 		Vertex? vertex;
 		int nextVertexIndex;
 		double distance = 0, largest, smallest;
 
-		vertex = null; if (facet!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
+		vertex = null; if (facet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
 			vertex.Seen = false;
 		vertex = null; if (neighbor!.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)neighbor.Vertices.Elements[nextVertexIndex++].Value) != null;)
 			vertex.Seen = true;
@@ -2593,13 +2574,13 @@ internal static class Qhull
 		}
 	}
 
-	public static double[] ProjectPoint(double[] point, Facet? facet, double distance)
+	public static double[] ProjectPoint(double[] point, Facet facet, double distance)
 	{
 		double[] projected, normal;
 		int axis;
 
 		projected = new double[Dimension];
-		normal = facet!.Normal;
+		normal = facet.Normal;
 		for (axis = 0; axis < Dimension; axis++)
 			projected[axis] = point[axis] - distance * normal[axis];
 		return projected;
@@ -2611,11 +2592,11 @@ internal static class Qhull
 		int nextVertexIndex;
 		int axis, row;
 		double distance = 0;
-		double[] firstPoint = ((Vertex?)SetFirst(facet!.Vertices!))!.Point;
+		double[] firstPoint = ((Vertex?)SetFirst(facet!.RequiredVertices))!.Point;
 		bool nearZero = false;
 
 		State.FacetPlaneCount++;
-		if (facet.Normal == null)
+		if (!facet.HasNormal)
 			facet.Normal = new double[Dimension];
 		row = 0;
 		vertex = null; if (facet.Vertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)facet.Vertices.Elements[nextVertexIndex++].Value) != null;)
@@ -2731,7 +2712,7 @@ internal static class Qhull
 		if (!isCheckMax && !isPartition && !isFindFacet)
 		{
 			PhysicsLog.Message("qhull internal error (qh_findbest): unknown combination of arguments\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		if (wantIsOutside)
 			isOutside = true;
@@ -2770,7 +2751,7 @@ internal static class Qhull
 			{
 				restart = false;
 				newBest = false;
-				neighbor = null; if (facet!.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
+				neighbor = null; if (facet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 				{
 					if (isPartition && !neighbor.NewFacet)
 						continue;
@@ -2845,7 +2826,7 @@ internal static class Qhull
 			if (bestFacet == null)
 			{
 				PhysicsLog.Message($"qh_findbest: point p-1 starting at f{startFacet.Id} bestoutside? {bestOutside} newfacets {newFacets}\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 			if (isPartition && !State.NewFacetsNotSharp && bestDistance < -State.DistanceRoundoff)
 			{
@@ -2856,7 +2837,7 @@ internal static class Qhull
 			}
 			if (testHorizon)
 			{
-				facet = (Facet?)SetFirst(bestFacet!.Neighbors!);
+				facet = (Facet?)SetFirst(bestFacet!.RequiredNeighbors);
 				DistanceToPlane(point, facet, ref distance);
 				if (distance > bestDistance
 					&& (!facet!.UpperDelaunay || (!noUpper && distance >= State.MinOutside)))
@@ -2883,7 +2864,7 @@ internal static class Qhull
 
 		if (startFacet == null)
 		{
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		if (!wantIsOutside)
 			outsideDistance = RealMax;
@@ -2971,7 +2952,7 @@ internal static class Qhull
 		if (dimension < 2)
 		{
 			PhysicsLog.Message("qhull internal error (qh_determinate): only implemented for dimension >= 2\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		else if (dimension == 2)
 		{
@@ -3018,7 +2999,7 @@ internal static class Qhull
 		if (State.JoggleMax < State.DistanceRoundoff)
 		{
 			PhysicsLog.Message($"qhull error: the joggle for 'QJn', {FormatGeneral(State.JoggleMax, 0, 2)}, is below roundoff for distance computations, {FormatGeneral(State.DistanceRoundoff, 0, 2)}\n");
-			ErrorExit(InputError);
+			ErrorExit(QhullError.Input);
 		}
 		if (State.MinVisible > RealMax / 2)
 		{
@@ -3041,7 +3022,7 @@ internal static class Qhull
 
 	public static double SimplexDeterminant(double[] apex, QhullSet? points, int dimension, ref bool nearZero)
 	{
-		double[] point;
+		double[]? point;
 		int nextPointIndex;
 		double[][] rows;
 		int axis, row = 0;
@@ -3060,7 +3041,7 @@ internal static class Qhull
 		if (row < dimension)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_detsimplex): #points {row} < dimension {dimension}\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		determinant = Determinant(rows, dimension, ref nearZero);
 		return determinant;
@@ -3221,7 +3202,7 @@ internal static class Qhull
 
 	public static void FindMaxSimplex(int dimension, QhullSet? maxPoints, double[][] points, int pointCount, ref QhullSet? simplex)
 	{
-		double[] point, maxPoint, minXPoint = null, maxXPoint = null;
+		double[]? point, maxPoint, minXPoint = null, maxXPoint = null;
 		int nextPointIndex, pointIndex;
 		bool nearZero = false, maxNearZero = false;
 		int simplexSize, initialSize;
@@ -3271,11 +3252,11 @@ internal static class Qhull
 			{
 				if (State.FacetPlaneCount > Dimension + 1)
 				{
-					ErrorExit(PrecisionError);
+					ErrorExit(QhullError.Precision);
 				}
 				else
 				{
-					ErrorExit(InputError);
+					ErrorExit(QhullError.Input);
 				}
 			}
 		}
@@ -3316,13 +3297,13 @@ internal static class Qhull
 			if (maxPoint == null)
 			{
 				PhysicsLog.Message("qhull internal error (qh_maxsimplex): not enough points available\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 			SetAppend(ref simplex, PointAsElement(maxPoint));
 		}
 	}
 
-	public static bool OrientOutside(Facet? facet)
+	public static bool OrientOutside(Facet facet)
 	{
 		int axis;
 		double distance = 0;
@@ -3331,8 +3312,8 @@ internal static class Qhull
 		if (distance > 0)
 		{
 			for (axis = Dimension; axis-- != 0;)
-				facet!.Normal[axis] = -facet.Normal[axis];
-			facet!.Offset = -facet.Offset;
+				facet.Normal[axis] = -facet.Normal[axis];
+			facet.Offset = -facet.Offset;
 			return true;
 		}
 		return false;
@@ -3406,7 +3387,7 @@ internal static class Qhull
 				{
 					ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 					{
-						if (!(OtherFacet(ridge, facet)!.Visible))
+						if (!(OtherFacet(ridge, facet).Visible))
 							ridge.Seen = true;
 					}
 				}
@@ -3450,7 +3431,7 @@ internal static class Qhull
 			}
 		}
 		SetFree(ref State.HashTable);
-		State.InteriorPoint = null;
+		State.InteriorPoint = [];
 		State.FacetMergeSet = null;
 		State.DegenerateMergeSet = null;
 		SetTemporaryFreeAll();
@@ -3458,14 +3439,14 @@ internal static class Qhull
 
 	public static void FreeBuffers()
 	{
-		State.NearZero = null;
-		State.GeometryMatrix = null;
-		State.GeometryRows = null;
+		State.NearZero = [];
+		State.GeometryMatrix = [];
+		State.GeometryRows = [];
 		SetFree(ref State.OtherPoints);
 		SetFree(ref State.DeletedVertices);
 		SetFree(ref State.SearchSet);
-		State.Points = null;
-		State.InputPoints = null;
+		State.Points = [];
+		State.InputPoints = [];
 	}
 
 	public static void FreeQhull(bool freeAllMemory)
@@ -3512,7 +3493,7 @@ internal static class Qhull
 		pointsNeeded = Dimension + 1;
 		if (pointCount < pointsNeeded)
 		{
-			ErrorExit(InputError);
+			ErrorExit(QhullError.Input);
 		}
 	}
 
@@ -3579,7 +3560,7 @@ internal static class Qhull
 		if (MemoryAllocator.LargestSize >= MemoryAllocator.BufferSize || MemoryAllocator.LargestSize >= MemoryAllocator.InitialBufferSize)
 		{
 			PhysicsLog.Message($"qhull error (qh_memsetup): largest mem size {MemoryAllocator.LargestSize} is >= buffer size {MemoryAllocator.BufferSize} or initial buffer size {MemoryAllocator.InitialBufferSize}\n");
-			ErrorExit(MemoryError);
+			ErrorExit(QhullError.Memory);
 		}
 		MemoryAllocator.IndexTable = new int[MemoryAllocator.LargestSize + 1];
 		for (size = MemoryAllocator.LargestSize + 1; size-- != 0;)
@@ -3601,7 +3582,7 @@ internal static class Qhull
 		if (MemoryAllocator.LargestSize != 0)
 		{
 			PhysicsLog.Message("qhull error (qh_memsize): called after qhmem_setup\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		size = (size + MemoryAllocator.AlignmentMask) & ~MemoryAllocator.AlignmentMask;
 		for (tableIndex = MemoryAllocator.SizeCount; tableIndex-- != 0;)
@@ -3623,6 +3604,7 @@ internal static class Qhull
 			State.NewFacetList = facet;
 		if (tail == State.NextFacetToProcess)
 			State.NextFacetToProcess = facet;
+		Debug.Assert(tail != null && facet != null);
 		facet.Previous = tail.Previous;
 		facet.Next = tail;
 		if (tail.Previous != null)
@@ -3639,7 +3621,9 @@ internal static class Qhull
 
 		if (tail == State.NewVertexList)
 			State.NewVertexList = vertex;
+		Debug.Assert(vertex != null);
 		vertex.OnNewList = true;
+		Debug.Assert(tail != null);
 		vertex.Previous = tail.Previous;
 		vertex.Next = tail;
 		if (tail.Previous != null)
@@ -3650,7 +3634,7 @@ internal static class Qhull
 		State.VertexCount++;
 	}
 
-	public static bool CheckFlipped(Facet? facet, bool allError)
+	public static bool CheckFlipped(Facet facet, bool allError)
 	{
 		double distance = 0;
 
@@ -3665,7 +3649,7 @@ internal static class Qhull
 		return true;
 	}
 
-	public static void DeleteFacet(Facet? facet)
+	public static void DeleteFacet(Facet facet)
 	{
 		if (facet == State.ClosestGoodFacet)
 			State.ClosestGoodFacet = null;
@@ -3697,47 +3681,48 @@ internal static class Qhull
 		if (visibleCount != State.VisibleCount)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_deletevisible): qh num_visible {State.VisibleCount} is not number of visible facets {visibleCount}\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		State.VisibleCount = 0;
 		vertex = null; if (State.DeletedVertices != null) for (nextVertexIndex = 0; (vertex = (Vertex?)State.DeletedVertices.Elements[nextVertexIndex++].Value) != null;)
 			DeleteVertex(vertex);
+		Debug.Assert(State.DeletedVertices != null);
 		SetTruncate(State.DeletedVertices, 0);
 	}
 
-	public static QhullSet? IntersectFacets(Facet? firstFacet, Facet? secondFacet, ref int firstSkip, int prependCount)
+	public static QhullSet IntersectFacets(Facet firstFacet, Facet secondFacet, ref int firstSkip, int prependCount)
 	{
-		QhullSet? intersection;
+		QhullSet intersection;
 		int dimension = Dimension, firstPosition, secondPosition;
 		int firstNeighborCursor, secondNeighborCursor;
 
 		firstNeighborCursor = 0;
 		secondNeighborCursor = 0;
 		firstPosition = secondPosition = 0;
-		if (secondFacet == (Facet?)firstFacet.Neighbors.Elements[firstNeighborCursor++].Value)
+		if (secondFacet == (Facet?)firstFacet.RequiredNeighbors.Elements[firstNeighborCursor++].Value)
 			firstSkip = 0;
-		else if (secondFacet == (Facet?)firstFacet.Neighbors.Elements[firstNeighborCursor++].Value)
+		else if (secondFacet == (Facet?)firstFacet.RequiredNeighbors.Elements[firstNeighborCursor++].Value)
 			firstSkip = 1;
-		else if (secondFacet == (Facet?)firstFacet.Neighbors.Elements[firstNeighborCursor++].Value)
+		else if (secondFacet == (Facet?)firstFacet.RequiredNeighbors.Elements[firstNeighborCursor++].Value)
 			firstSkip = 2;
 		else
 		{
 			for (firstPosition = 3; firstPosition < dimension; firstPosition++)
 			{
-				if (secondFacet == (Facet?)firstFacet.Neighbors.Elements[firstNeighborCursor++].Value)
+				if (secondFacet == (Facet?)firstFacet.RequiredNeighbors.Elements[firstNeighborCursor++].Value)
 				{
 					firstSkip = firstPosition;
 					break;
 				}
 			}
 		}
-		if (firstFacet != (Facet?)secondFacet.Neighbors.Elements[secondNeighborCursor++].Value
-			&& firstFacet != (Facet?)secondFacet.Neighbors.Elements[secondNeighborCursor++].Value
-			&& firstFacet != (Facet?)secondFacet.Neighbors.Elements[secondNeighborCursor++].Value)
+		if (firstFacet != (Facet?)secondFacet.RequiredNeighbors.Elements[secondNeighborCursor++].Value
+			&& firstFacet != (Facet?)secondFacet.RequiredNeighbors.Elements[secondNeighborCursor++].Value
+			&& firstFacet != (Facet?)secondFacet.RequiredNeighbors.Elements[secondNeighborCursor++].Value)
 		{
 			for (secondPosition = 3; secondPosition < dimension; secondPosition++)
 			{
-				if (firstFacet == (Facet?)secondFacet.Neighbors.Elements[secondNeighborCursor++].Value)
+				if (firstFacet == (Facet?)secondFacet.RequiredNeighbors.Elements[secondNeighborCursor++].Value)
 				{
 					break;
 				}
@@ -3746,9 +3731,9 @@ internal static class Qhull
 		if (firstPosition >= dimension || secondPosition >= dimension)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_facetintersect): f{firstFacet.Id} or f{secondFacet.Id} not in others neighbors\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
-		intersection = NewSetDeleteNthSorted(firstFacet.Vertices, Dimension, firstSkip, prependCount);
+		intersection = NewSetDeleteNthSorted(firstFacet.RequiredVertices, Dimension, firstSkip, prependCount);
 		return intersection;
 	}
 
@@ -3758,6 +3743,7 @@ internal static class Qhull
 		nuint hash = 0, elementKey;
 		int shift;
 
+		Debug.Assert(set != null);
 		switch (size - startIndex)
 		{
 			case 1:
@@ -3804,9 +3790,9 @@ internal static class Qhull
 
 	private static nuint ElementHashKey(object? element) => element == null ? 0 : (nuint)((Vertex)element).Id;
 
-	public static Facet? MakeNewFacet(QhullSet? vertices, bool topOrient, Facet? horizon)
+	public static Facet MakeNewFacet(QhullSet? vertices, bool topOrient, Facet horizon)
 	{
-		Facet? newFacet;
+		Facet newFacet;
 		Vertex? vertex;
 		int nextVertexIndex;
 
@@ -3839,7 +3825,7 @@ internal static class Qhull
 			if (State.MinVertexDistance > (-State.MaxNewVertexDistance)) State.MinVertexDistance = (-State.MaxNewVertexDistance);
 	}
 
-	public static Facet? MakeNewNonSimplicial(Facet? visible, Vertex? apex)
+	public static Facet? MakeNewNonSimplicial(Facet visible, Vertex apex)
 	{
 		Ridge? ridge;
 		int nextRidgeIndex;
@@ -3850,6 +3836,7 @@ internal static class Qhull
 		ridge = null; if (visible.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)visible.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			neighbor = OtherFacet(ridge, visible);
+			Debug.Assert(neighbor != null);
 			if (neighbor.Visible)
 			{
 				if (neighbor.VisitId == State.VisitId)
@@ -3875,6 +3862,7 @@ internal static class Qhull
 					else
 					{
 						sameCycle = neighbor.Link.NewCycle;
+						Debug.Assert(sameCycle != null);
 						newFacet.Link.SameCycle = sameCycle.Link.SameCycle;
 						sameCycle.Link.SameCycle = newFacet;
 					}
@@ -3884,12 +3872,12 @@ internal static class Qhull
 					if (neighbor.Simplicial)
 					{
 						PhysicsLog.Message($"qhull internal error (qh_makenew_nonsimplicial): simplicial f{neighbor.Id} sharing two ridges with f{visible.Id}\n");
-						ErrorExit(InternalError);
+						ErrorExit(QhullError.Internal);
 					}
 					SetAppend(ref neighbor.Neighbors, newFacet);
 				}
 				else
-					SetReplace(neighbor.Neighbors, visible, newFacet);
+					SetReplace(neighbor.RequiredNeighbors, visible, newFacet);
 				if (neighbor.Simplicial)
 				{
 					SetDelete(neighbor.Ridges, ridge);
@@ -3906,15 +3894,15 @@ internal static class Qhull
 			}
 			neighbor.Seen = true;
 		}
-		visible.Ridges.Elements[0].Value = null;
+		visible.RequiredRidges.Elements[0].Value = null;
 		return newFacet;
 	}
 
-	public static Facet? MakeNewSimplicial(Facet? visible, Vertex? apex)
+	public static Facet? MakeNewSimplicial(Facet visible, Vertex apex)
 	{
 		Facet? neighbor, newFacet = null;
 		int nextNeighborIndex;
-		QhullSet? vertices;
+		QhullSet vertices;
 		bool topOrient;
 		int horizonSkip = 0;
 
@@ -3934,13 +3922,13 @@ internal static class Qhull
 					newFacet.Link.SameCycle = newFacet;
 					newFacet.MergeHorizon = true;
 				}
-				neighbor.Neighbors.Elements[horizonSkip].Value = newFacet;
+				neighbor.RequiredNeighbors.Elements[horizonSkip].Value = newFacet;
 			}
 		}
 		return newFacet;
 	}
 
-	public static void MatchNeighbor(Facet? newFacet, int newSkip, int hashSize, ref int hashCount)
+	public static void MatchNeighbor(Facet newFacet, int newSkip, int hashSize, ref int hashCount)
 	{
 		bool newFacetInChain = false;
 		bool sameOrientation = false, isMatch;
@@ -3949,7 +3937,8 @@ internal static class Qhull
 		int skip = 0, matchSkip;
 
 		hash = (int)ComputeHash(hashSize, newFacet.Vertices, Dimension, 1,
-						   SetElementAt(newFacet.Vertices, newSkip));
+						   SetElementAt(newFacet.RequiredVertices, newSkip));
+		Debug.Assert(State.HashTable != null);
 		for (slot = hash; (facet = (Facet?)State.HashTable.Elements[slot].Value) != null;
 			 slot = (++slot >= hashSize ? 0 : slot))
 		{
@@ -3958,43 +3947,43 @@ internal static class Qhull
 				newFacetInChain = true;
 				continue;
 			}
-			if (MatchVertices(1, newFacet.Vertices, newSkip, facet.Vertices, ref skip, ref sameOrientation))
+			if (MatchVertices(1, newFacet.RequiredVertices, newSkip, facet.RequiredVertices, ref skip, ref sameOrientation))
 			{
-				if (SetElementAt(newFacet.Vertices, newSkip) ==
-					SetElementAt(facet.Vertices, skip))
+				if (SetElementAt(newFacet.RequiredVertices, newSkip) ==
+					SetElementAt(facet.RequiredVertices, skip))
 				{
 					PhysicsLog.Message($"qhull precision error: Vertex sets are the same for f{facet.Id} and f{newFacet.Id}.  Can not force output.\n");
-					ErrorExit(PrecisionError);
+					ErrorExit(QhullError.Precision);
 				}
 				isMatch = sameOrientation == (newFacet.TopOrient ^ facet.TopOrient);
-				matchFacet = (Facet?)facet.Neighbors.Elements[skip].Value;
+				matchFacet = (Facet?)facet.RequiredNeighbors.Elements[skip].Value;
 				if (isMatch && matchFacet == null)
 				{
-					facet.Neighbors.Elements[skip].Value = newFacet;
-					newFacet.Neighbors.Elements[newSkip].Value = facet;
+					facet.RequiredNeighbors.Elements[skip].Value = newFacet;
+					newFacet.RequiredNeighbors.Elements[newSkip].Value = facet;
 					hashCount--;
 					return;
 				}
-				newFacet.Neighbors.Elements[newSkip].Value = DuplicateRidgeMarker;
+				newFacet.RequiredNeighbors.Elements[newSkip].Value = DuplicateRidgeMarker;
 				newFacet.DuplicateRidge = true;
-				if (newFacet.Normal == null)
+				if (!newFacet.HasNormal)
 					SetFacetPlane(newFacet);
 				AddHash(newFacet, State.HashTable, hashSize, (uint)hash);
 				hashCount++;
-				if (facet.Normal == null)
+				if (!facet.HasNormal)
 					SetFacetPlane(facet);
 				if (matchFacet != DuplicateRidgeMarker)
 				{
-					facet.Neighbors.Elements[skip].Value = DuplicateRidgeMarker;
+					facet.RequiredNeighbors.Elements[skip].Value = DuplicateRidgeMarker;
 					facet.DuplicateRidge = true;
-					if (facet.Normal == null)
+					if (!facet.HasNormal)
 						SetFacetPlane(facet);
 					if (matchFacet != null)
 					{
 						matchSkip = SetIndexOf(matchFacet.Neighbors, facet);
-						matchFacet.Neighbors.Elements[matchSkip].Value = DuplicateRidgeMarker;
+						matchFacet.RequiredNeighbors.Elements[matchSkip].Value = DuplicateRidgeMarker;
 						matchFacet.DuplicateRidge = true;
-						if (matchFacet.Normal == null)
+						if (!matchFacet.HasNormal)
 							SetFacetPlane(matchFacet);
 						AddHash(matchFacet, State.HashTable, hashSize, (uint)hash);
 						hashCount += 2;
@@ -4019,6 +4008,7 @@ internal static class Qhull
 		{
 			newCount++;
 			neighbors = newFacet.Neighbors;
+			Debug.Assert(neighbors != null);
 			neighbors.Elements[neighbors.MaxSize].IntegerValue = dimension + 1;
 			System.Array.Clear(neighbors.Elements, 1, dimension);
 		}
@@ -4049,17 +4039,17 @@ internal static class Qhull
 		if (hashCount != 0)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_matchnewfacets): {hashCount} neighbors did not match up\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		SetFree(ref State.HashTable);
 		for (newFacet = State.NewFacetList; newFacet != null && newFacet.Next != null; newFacet = newFacet.Next)
 		{
-			if (newFacet.Normal != null)
+			if (newFacet.HasNormal)
 				CheckFlipped(newFacet, AllOption);
 		}
 	}
 
-	public static bool MatchVertices(int startIndex, QhullSet? firstVertices, int firstSkip, QhullSet? secondVertices, ref int secondSkip, ref bool sameOrientation)
+	public static bool MatchVertices(int startIndex, QhullSet firstVertices, int firstSkip, QhullSet secondVertices, ref int secondSkip, ref bool sameOrientation)
 	{
 		int firstCursor, secondCursor, secondSkipCursor = -1, firstSkipCursor;
 
@@ -4082,9 +4072,9 @@ internal static class Qhull
 		return true;
 	}
 
-	public static Facet? NewFacet()
+	public static Facet NewFacet()
 	{
-		Facet? facet;
+		Facet facet;
 
 		facet = new Facet();
 		facet.Id = State.NextFacetId++;
@@ -4096,21 +4086,18 @@ internal static class Qhull
 		return facet;
 	}
 
-	public static Ridge? NewRidge()
+	public static Ridge NewRidge(Facet top, Facet bottom)
 	{
-		Ridge? ridge;
-
-		ridge = new Ridge();
-		if (State.NextRidgeId == 0xFFFFFF)
+		if (State.NextRidgeId == MaxId)
 		{
-			PhysicsLog.Message($"qhull warning: more than {0xFFFFFF} ridges.  Id field overflows and two ridges\nmay have the same identifier.  Otherwise output ok.\n");
+			PhysicsLog.Message($"qhull warning: more than {MaxId} ridges.  Id field overflows and two ridges\nmay have the same identifier.  Otherwise output ok.\n");
 		}
-		ridge.Id = State.NextRidgeId++;
-		return ridge;
+		return new Ridge(State.NextRidgeId++, top, bottom);
 	}
 
 	public static void RemoveFacet(Facet? facet)
 	{
+		Debug.Assert(facet != null);
 		Facet? next = facet.Next, previous = facet.Previous;
 
 		if (facet == State.NewFacetList)
@@ -4122,17 +4109,19 @@ internal static class Qhull
 		if (previous != null)
 		{
 			previous.Next = next;
+			Debug.Assert(next != null);
 			next.Previous = previous;
 		}
 		else
 		{
 			State.FacetList = next;
+			Debug.Assert(State.FacetList != null);
 			State.FacetList.Previous = null;
 		}
 		State.FacetCount--;
 	}
 
-	public static void RemoveVertex(Vertex? vertex)
+	public static void RemoveVertex(Vertex vertex)
 	{
 		Vertex? next = vertex.Next, previous = vertex.Previous;
 
@@ -4141,11 +4130,13 @@ internal static class Qhull
 		if (previous != null)
 		{
 			previous.Next = next;
+			Debug.Assert(next != null);
 			next.Previous = previous;
 		}
 		else
 		{
 			State.VertexList = vertex.Next;
+			Debug.Assert(State.VertexList != null);
 			State.VertexList.Previous = null;
 		}
 		State.VertexCount--;
@@ -4212,24 +4203,24 @@ internal static class Qhull
 		}
 	}
 
-	public static int GetPointId(double[] point)
+	public static int GetPointId(double[]? point)
 	{
 		int id;
 
 		if (point == null)
-			id = -3;
+			id = NullPointId;
 		else if (point == State.InteriorPoint)
-			id = -2;
+			id = InteriorPointId;
 		else if ((id = Array.IndexOf(State.Points, point, 0, State.PointCount)) >= 0)
 		{
 		}
 		else if ((id = SetIndexOf(State.OtherPoints, PointAsElement(point))) != -1)
 			id += State.PointCount;
 		else
-			id = -1;
+			id = UnknownPointId;
 		return (int)id;
 	}
-	public static void AddHash(object? newElement, QhullSet? hashTable, int hashSize, uint hash)
+	public static void AddHash(object? newElement, QhullSet hashTable, int hashSize, uint hash)
 	{
 		int slot;
 		object? element;
@@ -4250,7 +4241,7 @@ internal static class Qhull
 		int nextNeighborIndex;
 		double distance = 0, maxOutside, minVertex;
 		bool unusedIsOutside = false;
-		double[] point;
+		double[]? point;
 		int pointId, pointCount;
 		QhullSet? pointFacets, pointVertices;
 		Vertex? vertex;
@@ -4319,18 +4310,19 @@ internal static class Qhull
 				vertexIndex = 0;
 				neighbor = null; if (facet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 				{
-					vertex = (Vertex?)facet.Vertices.Elements[vertexIndex++].Value;
+					vertex = (Vertex?)facet.RequiredVertices.Elements[vertexIndex++].Value;
 					if (!neighbor.Simplicial)
 					{
 						allSimplicial = false;
 						continue;
 					}
+					Debug.Assert(vertex != null);
 					DistanceToPlane(vertex.Point, neighbor, ref distance);
 					if (distance > -State.DistanceRoundoff)
 					{
 						if (fault == DataFault)
 						{
-							ErrorExit(SingularError);
+							ErrorExit(QhullError.Singular);
 						}
 						if (distance > State.DistanceRoundoff)
 						{
@@ -4349,7 +4341,7 @@ internal static class Qhull
 			{
 				if (State.CenterType == QhullCenter.Centrum)
 				{
-					if (facet.Center == null)
+					if (!facet.HasCenter)
 						facet.Center = GetCentrum(facet);
 					centrum = facet.Center;
 				}
@@ -4374,10 +4366,10 @@ internal static class Qhull
 			}
 		}
 		if (wasError)
-			ErrorExit(PrecisionError);
+			ErrorExit(QhullError.Precision);
 	}
 
-	public static void CheckFacet(Facet? facet, bool newMerge, ref bool anyError)
+	public static void CheckFacet(Facet facet, bool newMerge, ref bool anyError)
 	{
 		Facet? neighbor;
 		int nextNeighborIndex;
@@ -4394,9 +4386,9 @@ internal static class Qhull
 		if (facet.Visible)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_checkfacet): facet f{facet.Id} is on the visible_list\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
-		if (facet.Normal == null)
+		if (!facet.HasNormal)
 		{
 			wasError = true;
 		}
@@ -4456,7 +4448,7 @@ internal static class Qhull
 			if (neighbor == MergeRidgeMarker || neighbor == DuplicateRidgeMarker)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_checkfacet): facet f{facet.Id} still has a MERGE or DUP neighbor\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 			neighbor.Seen = true;
 		}
@@ -4494,6 +4486,7 @@ internal static class Qhull
 				wasError = true;
 			}
 			neighbor = OtherFacet(ridge, facet);
+			Debug.Assert(neighbor != null);
 			neighbor.Seen = true;
 			if (!SetContains(facet.Neighbors, neighbor))
 			{
@@ -4527,7 +4520,7 @@ internal static class Qhull
 						if (!vertex.Seen)
 						{
 							PhysicsLog.Message($"qhull internal error (qh_checkfacet): vertex v{vertex.Id} in r{ridge.Id} not in f{facet.Id} intersect f{neighbor.Id}\n");
-							ErrorExit(InternalError);
+							ErrorExit(QhullError.Internal);
 						}
 					}
 				}
@@ -4542,7 +4535,7 @@ internal static class Qhull
 				{
 					facetSkip = (nextNeighborIndex - 1);
 					neighborSkip = SetIndexOf(neighbor.Neighbors, facet);
-					if (!SetEqualSkip(facet.Vertices, facetSkip, neighbor.Vertices, neighborSkip))
+					if (!SetEqualSkip(facet.RequiredVertices, facetSkip, neighbor.RequiredVertices, neighborSkip))
 					{
 						PhysicsLog.Message($"qhull internal error (qh_checkfacet): facet f{facet.Id} skip {facetSkip} and neighbor f{neighbor.Id} skip {neighborSkip} do not match \n");
 						wasError = true;
@@ -4580,7 +4573,7 @@ internal static class Qhull
 					else if (SetSize(facet.OutsideSet) != 0)
 					{
 						PhysicsLog.Message($"qhull internal error (qh_checkpolygon): f{facet.Id} has outside set before qh facet_next\n");
-						ErrorExit(InternalError);
+						ErrorExit(QhullError.Internal);
 					}
 				}
 				facetCount++;
@@ -4590,7 +4583,7 @@ internal static class Qhull
 		if (State.VisibleList != null && !visibleListSeen && facetList == State.FacetList)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_checkpolygon): visible list f{State.VisibleList.Id} no longer on facet list\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		if (facetList == State.FacetList)
 			vertexList = State.VertexList;
@@ -4618,7 +4611,7 @@ internal static class Qhull
 				{
 					vertex.Seen = true;
 					vertexCount++;
-					if (GetPointId(vertex.Point) == -1)
+					if (GetPointId(vertex.Point) == UnknownPointId)
 					{
 						PhysicsLog.Message($"qhull internal error (qh_checkpolygon): unknown point for vertex v{vertex.Id}\n");
 						wasError = true;
@@ -4664,7 +4657,7 @@ internal static class Qhull
 			}
 		}
 		if (wasError)
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 	}
 
 	public static void ClearCenters(QhullCenter centerType)
@@ -4677,16 +4670,16 @@ internal static class Qhull
 			{
 				if (State.CenterType == QhullCenter.Voronoi)
 				{
-					if (facet.Center != null)
+					if (facet.HasCenter)
 					{
-						facet.Center = null;
+						facet.ClearCenter();
 					}
 				}
 				else
 				{
-					if (facet.Center != null)
+					if (facet.HasCenter)
 					{
-						facet.Center = null;
+						facet.ClearCenter();
 					}
 				}
 			}
@@ -4724,27 +4717,27 @@ internal static class Qhull
 			if (State.NewFacetList != null) for (facet = State.NewFacetList; facet != null && facet.Next != null; facet = facet.Next)
 			{
 				if (facet != newFacet)
-					newFacet.Neighbors.Elements[neighborIndex++].Value = facet;
+					newFacet.RequiredNeighbors.Elements[neighborIndex++].Value = facet;
 			}
-			SetTruncate(newFacet.Neighbors, Dimension);
+			SetTruncate(newFacet.RequiredNeighbors, Dimension);
 		}
 		SetTemporaryFree(ref newFacets);
 	}
 
-	public static void DeleteRidge(Ridge? ridge)
+	public static void DeleteRidge(Ridge ridge)
 	{
 		SetDelete(ridge.Top.Ridges, ridge);
 		SetDelete(ridge.Bottom.Ridges, ridge);
 		SetFree(ref ridge.Vertices);
 	}
 
-	public static void DeleteVertex(Vertex? vertex)
+	public static void DeleteVertex(Vertex vertex)
 	{
 		RemoveVertex(vertex);
 		SetFree(ref vertex.Neighbors);
 	}
 
-	public static QhullSet? GetFacet3DVertices(Facet? facet)
+	public static QhullSet? GetFacet3DVertices(Facet facet)
 	{
 		Ridge? ridge, firstRidge;
 		Vertex? vertex = null;
@@ -4758,18 +4751,19 @@ internal static class Qhull
 			if (vertexCount != 3)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_facet3vertex): only {vertexCount} vertices for simplicial facet f{facet.Id}\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
-			SetAppend(ref vertices, SetFirst(facet.Vertices));
+			SetAppend(ref vertices, SetFirst(facet.RequiredVertices));
 			if (facet.TopOrient ^ OrientClockwise)
-				SetAppend(ref vertices, SetSecond(facet.Vertices));
+				SetAppend(ref vertices, SetSecond(facet.RequiredVertices));
 			else
-				SetAddNth(ref vertices, 0, SetSecond(facet.Vertices));
+				SetAddNth(ref vertices, 0, SetSecond(facet.RequiredVertices));
+			Debug.Assert(facet.Vertices != null);
 			SetAppend(ref vertices, SetElementAt(facet.Vertices, 2));
 		}
 		else
 		{
-			ridge = firstRidge = (Ridge?)SetFirst(facet.Ridges);
+			ridge = firstRidge = (Ridge?)SetFirst(facet.RequiredRidges);
 			while ((ridge = NextRidge3D(ridge, facet, ref vertex)) != null)
 			{
 				SetAppend(ref vertices, vertex);
@@ -4779,7 +4773,7 @@ internal static class Qhull
 			if (ridge == null || projectedCount != vertexCount)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_facet3vertex): ridges for facet {facet.Id} don't match up.  got at least {projectedCount}\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 		}
 		return vertices;
@@ -4809,9 +4803,9 @@ internal static class Qhull
 		}
 	}
 
-	public static void MoveFurthestOutsideLast(Facet? facet)
+	public static void MoveFurthestOutsideLast(Facet facet)
 	{
-		double[] point, bestPoint = null;
+		double[]? point, bestPoint = null;
 		int nextPointIndex;
 		double distance = 0, bestDistance = -RealMax;
 
@@ -4836,7 +4830,7 @@ internal static class Qhull
 	public static void ReportInfiniteLoop()
 	{
 		PhysicsLog.Message("qhull internal error (qh_infiniteloop): potential infinite loop detected\n");
-		ErrorExit(InternalError);
+		ErrorExit(QhullError.Internal);
 	}
 
 	public static void InitializeBuild()
@@ -4898,7 +4892,7 @@ internal static class Qhull
 		{
 			if (!CheckFlipped(facet, allError: false))
 			{
-				ErrorExit(SingularError);
+				ErrorExit(QhullError.Singular);
 			}
 			neighbor = null; if (facet.Neighbors != null) for (nextNeighborIndex = 0; (neighbor = (Facet?)facet.Neighbors.Elements[nextNeighborIndex++].Value) != null;)
 			{
@@ -4916,7 +4910,7 @@ internal static class Qhull
 
 	public static QhullSet? CreateInitialVertices(int dimension, double[][] points, int pointCount)
 	{
-		double[] point;
+		double[]? point;
 		int nextPointIndex;
 		QhullSet? vertices, simplex;
 
@@ -4929,11 +4923,11 @@ internal static class Qhull
 		return vertices;
 	}
 
-	public static Vertex? MakeNewFacets(double[] point)
+	public static Vertex MakeNewFacets(double[] point)
 	{
 		Facet? visible, newFacet = null, nonSimplicialNewFacet = null, neighbor;
 		int nextNeighborIndex;
-		Vertex? apex;
+		Vertex apex;
 
 		State.NewFacetList = State.FacetTail;
 		State.NewVertexList = State.VertexTail;
@@ -4956,12 +4950,12 @@ internal static class Qhull
 				newFacet = nonSimplicialNewFacet;
 			if (newFacet != null)
 				visible.Link.Replacement = newFacet;
-			visible.Neighbors.Elements[0].Value = null;
+			visible.RequiredNeighbors.Elements[0].Value = null;
 		}
 		return apex;
 	}
 
-	public static void MatchDuplicates(Facet? duplicateFacet, int duplicateSkip, int hashSize, ref int hashCount)
+	public static void MatchDuplicates(Facet duplicateFacet, int duplicateSkip, int hashSize, ref int hashCount)
 	{
 		bool sameOrientation = false, isMatch;
 		int hash, slot;
@@ -4970,7 +4964,7 @@ internal static class Qhull
 		double maxDistance = -RealMax, minDistance, reverseDistance, low = 0, high = 0;
 
 		hash = (int)ComputeHash(hashSize, duplicateFacet.Vertices, Dimension, 1,
-						   SetElementAt(duplicateFacet.Vertices, duplicateSkip));
+						   SetElementAt(duplicateFacet.RequiredVertices, duplicateSkip));
 		for (pass = 0; pass < 2; pass++)
 		{
 			State.VisitId++;
@@ -4978,28 +4972,29 @@ internal static class Qhull
 			{
 				nextFacet = null;
 				newFacet.VisitId = State.VisitId;
+				Debug.Assert(State.HashTable != null);
 				for (slot = hash; (facet = (Facet?)State.HashTable.Elements[slot].Value) != null;
 					 slot = (++slot >= hashSize ? 0 : slot))
 				{
 					if (!facet.DuplicateRidge || facet.VisitId == State.VisitId)
 						continue;
-					if (MatchVertices(1, newFacet.Vertices, newSkip, facet.Vertices, ref skip, ref sameOrientation))
+					if (MatchVertices(1, newFacet.RequiredVertices, newSkip, facet.RequiredVertices, ref skip, ref sameOrientation))
 					{
 						isMatch = sameOrientation == (newFacet.TopOrient ^ facet.TopOrient);
-						if ((Facet?)facet.Neighbors.Elements[skip].Value != DuplicateRidgeMarker)
+						if ((Facet?)facet.RequiredNeighbors.Elements[skip].Value != DuplicateRidgeMarker)
 						{
 							if (pass == 0)
 							{
 								PhysicsLog.Message($"qhull internal error (qh_matchduplicates): missing dupridge at f{facet.Id} skip {skip} for new f{newFacet.Id} skip {newSkip} hash {hash}\n");
-								ErrorExit(InternalError);
+								ErrorExit(QhullError.Internal);
 							}
 						}
 						else if (isMatch && pass != 0)
 						{
-							if ((Facet?)newFacet.Neighbors.Elements[newSkip].Value == DuplicateRidgeMarker)
+							if ((Facet?)newFacet.RequiredNeighbors.Elements[newSkip].Value == DuplicateRidgeMarker)
 							{
-								facet.Neighbors.Elements[skip].Value = newFacet;
-								newFacet.Neighbors.Elements[newSkip].Value = MergeRidgeMarker;
+								facet.RequiredNeighbors.Elements[skip].Value = newFacet;
+								newFacet.RequiredNeighbors.Elements[newSkip].Value = MergeRidgeMarker;
 								hashCount -= 2;
 							}
 						}
@@ -5030,10 +5025,11 @@ internal static class Qhull
 				if (bestMatch == null)
 				{
 					PhysicsLog.Message($"qhull internal error (qh_matchduplicates): no maximum match at duplicate f{duplicateFacet.Id} skip {duplicateSkip} at hash {hash}\n");
-					ErrorExit(InternalError);
+					ErrorExit(QhullError.Internal);
 				}
-				bestMatch.Neighbors.Elements[bestMatchSkip].Value = bestMatchPartner;
-				bestMatchPartner.Neighbors.Elements[bestPartnerSkip].Value = bestMatch;
+				bestMatch.RequiredNeighbors.Elements[bestMatchSkip].Value = bestMatchPartner;
+				Debug.Assert(bestMatchPartner != null);
+				bestMatchPartner.RequiredNeighbors.Elements[bestPartnerSkip].Value = bestMatch;
 				hashCount -= 2;
 			}
 		}
@@ -5066,44 +5062,45 @@ internal static class Qhull
 		return size;
 	}
 
-	public static Vertex? NewVertex(double[] point)
+	public static Vertex NewVertex(double[]? point)
 	{
-		Vertex? vertex;
+		Vertex vertex;
 
 		vertex = new Vertex();
-		if (State.NextVertexId == 0xFFFFFF)
+		if (State.NextVertexId == MaxId)
 		{
-			PhysicsLog.Message($"qhull input error: more than {0xFFFFFF} vertices.  Id field overflows and two vertices\nmay have the same identifier.  Vertices not sorted correctly.\n");
-			ErrorExit(InputError);
+			PhysicsLog.Message($"qhull input error: more than {MaxId} vertices.  Id field overflows and two vertices\nmay have the same identifier.  Vertices not sorted correctly.\n");
+			ErrorExit(QhullError.Input);
 		}
 		vertex.Id = State.NextVertexId++;
-		vertex.Point = point;
+		if (point != null) vertex.Point = point;
 		return vertex;
 	}
 
-	public static Ridge? NextRidge3D(Ridge? fromRidge, Facet? facet, ref Vertex? nextVertex)
+	public static Ridge? NextRidge3D(Ridge? fromRidge, Facet facet, ref Vertex? nextVertex)
 	{
 		Vertex? fromVertex, vertex, otherVertex;
 		Ridge? ridge;
 		int nextRidgeIndex;
 
+		Debug.Assert(fromRidge != null);
 		if ((fromRidge.Top == facet) ^ OrientClockwise)
-			fromVertex = (Vertex?)SetSecond(fromRidge.Vertices);
+			fromVertex = (Vertex?)SetSecond(fromRidge.RequiredVertices);
 		else
-			fromVertex = (Vertex?)SetFirst(fromRidge.Vertices);
+			fromVertex = (Vertex?)SetFirst(fromRidge.RequiredVertices);
 		ridge = null; if (facet.Ridges != null) for (nextRidgeIndex = 0; (ridge = (Ridge?)facet.Ridges.Elements[nextRidgeIndex++].Value) != null;)
 		{
 			if (ridge == fromRidge)
 				continue;
 			if ((ridge.Top == facet) ^ OrientClockwise)
 			{
-				otherVertex = (Vertex?)SetSecond(ridge.Vertices);
-				vertex = (Vertex?)SetFirst(ridge.Vertices);
+				otherVertex = (Vertex?)SetSecond(ridge.RequiredVertices);
+				vertex = (Vertex?)SetFirst(ridge.RequiredVertices);
 			}
 			else
 			{
-				vertex = (Vertex?)SetSecond(ridge.Vertices);
-				otherVertex = (Vertex?)SetFirst(ridge.Vertices);
+				vertex = (Vertex?)SetSecond(ridge.RequiredVertices);
+				otherVertex = (Vertex?)SetFirst(ridge.RequiredVertices);
 			}
 			if (vertex == fromVertex)
 			{
@@ -5116,7 +5113,7 @@ internal static class Qhull
 
 	public static void MoveOutsideToCoplanar()
 	{
-		double[] point;
+		double[]? point;
 		int nextPointIndex;
 		Facet? facet;
 		double distance = 0;
@@ -5133,7 +5130,7 @@ internal static class Qhull
 		}
 	}
 
-	public static void StoreAtPointId(QhullSet? set, double[] point, object? element)
+	public static void StoreAtPointId(QhullSet set, double[] point, object? element)
 	{
 		int id, size;
 
@@ -5143,16 +5140,17 @@ internal static class Qhull
 		else if (id >= size)
 		{
 			PhysicsLog.Message($"qhull internal errror (point_add): point p{id} is out of bounds ({size})\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		else
 			set.Elements[id].Value = element;
 	}
 
-	public static void PrependFacet(Facet? facet, ref Facet? facetList)
+	public static void PrependFacet(Facet facet, ref Facet? facetList)
 	{
 		Facet? previousFacet, listHead = facetList;
 
+		Debug.Assert(listHead != null);
 		previousFacet = listHead.Previous;
 		facet.Previous = previousFacet;
 		if (previousFacet != null)
@@ -5194,6 +5192,7 @@ internal static class Qhull
 		int firstIndex = 0;
 		int secondIndex = 0;
 
+		Debug.Assert(firstVertices != null && secondVertices != null);
 		while (firstVertices.Elements[firstIndex].Value != null && secondVertices.Elements[secondIndex].Value != null)
 		{
 			if (firstVertices.Elements[firstIndex].Value == secondVertices.Elements[secondIndex].Value)
@@ -5238,26 +5237,26 @@ internal static class Qhull
 		State.HasVertexNeighbors = true;
 	}
 
-	public static double[] GetPoint(int id)
+	public static double[]? GetPoint(int id)
 	{
 		if (id < 0)
 			return null;
 		if (id < State.PointCount)
 			return State.Points[id];
 		id -= State.PointCount;
-		if (id < SetSize(State.OtherPoints))
-			return ElementAsPoint(SetElementAt(State.OtherPoints, id));
+		if (State.OtherPoints is { } otherPoints && id < SetSize(otherPoints))
+			return ElementAsPoint(SetElementAt(otherPoints, id));
 		return null;
 	}
 
-	public static QhullSet? GetPointFacets()
+	public static QhullSet GetPointFacets()
 	{
 		int pointCount = State.PointCount + SetSize(State.OtherPoints);
-		QhullSet? facets;
+		QhullSet facets;
 		Facet? facet;
 		Vertex? vertex;
 		int nextVertexIndex;
-		double[] point;
+		double[]? point;
 		int nextPointIndex;
 
 		facets = SetTemporary(pointCount);
@@ -5281,10 +5280,10 @@ internal static class Qhull
 		return facets;
 	}
 
-	public static QhullSet? GetPointVertices()
+	public static QhullSet GetPointVertices()
 	{
 		int pointCount = State.PointCount + SetSize(State.OtherPoints);
-		QhullSet? vertices;
+		QhullSet vertices;
 		Vertex? vertex;
 
 		vertices = SetTemporary(pointCount);
@@ -5303,12 +5302,12 @@ internal static class Qhull
 		{
 			SetEnlarge(ref setReference);
 		}
-		QhullSet set = setReference!;
+		QhullSet set = setReference;
 		oldSize = set.Elements[set.MaxSize].IntegerValue - 1;
 		if (position < 0 || position > oldSize)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setaddnth): nth {position} is out-of-bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		set.Elements[set.MaxSize].IntegerValue++;
 		fromIndex = oldSize;
@@ -5328,7 +5327,7 @@ internal static class Qhull
 		{
 			SetEnlarge(ref setReference);
 		}
-		QhullSet set = setReference!;
+		QhullSet set = setReference;
 		set.Elements[endIndex = (set.Elements[set.MaxSize].IntegerValue++ - 1)].Value = newElement;
 		set.Elements[++endIndex].Value = null;
 	}
@@ -5366,7 +5365,7 @@ internal static class Qhull
 		{
 			SetEnlarge(ref setReference);
 		}
-		QhullSet set = setReference!;
+		QhullSet set = setReference;
 		endIndex = set.Elements[set.MaxSize].IntegerValue++ - 1;
 		lastIndex = endIndex - 1;
 		set.Elements[endIndex++].Value = set.Elements[lastIndex].Value;
@@ -5395,7 +5394,7 @@ internal static class Qhull
 		}
 		if (wasError)
 		{
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 	}
 
@@ -5495,7 +5494,7 @@ internal static class Qhull
 		if (position < 0 || position >= set.Elements[set.MaxSize].IntegerValue)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setaddnth): nth {position} is out-of-bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		lastIndex = set.Elements[set.MaxSize].IntegerValue - 1;
 		element = set.Elements[elementIndex].Value;
@@ -5512,7 +5511,7 @@ internal static class Qhull
 		if (position < 0 || (set.Elements[set.MaxSize].IntegerValue != 0 && position >= set.Elements[set.MaxSize].IntegerValue - 1) || position >= set.MaxSize)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setaddnth): nth {position} is out-of-bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		toIndex = position;
 		element = set.Elements[toIndex].Value;
@@ -5659,7 +5658,7 @@ internal static class Qhull
 		return -1;
 	}
 
-	public static void SetEnlarge(ref QhullSet? setReference)
+	public static void SetEnlarge([NotNull] ref QhullSet? setReference)
 	{
 		int size = 1;
 		QhullSet newSet;
@@ -5731,7 +5730,7 @@ internal static class Qhull
 		if (tailSize < 0)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setaddnth): nth {position} is out-of-bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		newSize = size - 1 + prependCount;
 		newSet = NewSet(newSize);
@@ -5810,7 +5809,7 @@ internal static class Qhull
 		else
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setreplace): elem {oldElement} not found in set\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 	}
 
@@ -5826,7 +5825,7 @@ internal static class Qhull
 			if (size > set.MaxSize)
 			{
 				PhysicsLog.Message($"qhull internal error (qh_setsize): current set size {size} is greater than maximum size {set.MaxSize}\n");
-				ErrorExit(InternalError);
+				ErrorExit(QhullError.Internal);
 			}
 		}
 		else
@@ -5854,7 +5853,7 @@ internal static class Qhull
 		{
 			SetTemporaryPush(stackedSet);
 			PhysicsLog.Message($"qhull internal error (qh_settempfree): set {set} (size {SetSize(set)}) was not last temporary allocated (depth {SetSize(MemoryAllocator.TemporaryStack) + 1}, set {stackedSet}, size {SetSize(stackedSet)})\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		SetFree(ref set);
 	}
@@ -5877,9 +5876,9 @@ internal static class Qhull
 		if (stackedSet == null)
 		{
 			PhysicsLog.Message("qhull internal error (qh_settemppop): pop from empty temporary stack\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
-		return stackedSet!;
+		return stackedSet;
 	}
 
 	public static void SetTemporaryPush(QhullSet? set)
@@ -5892,7 +5891,7 @@ internal static class Qhull
 		if (size < 0 || size > set.MaxSize)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_settruncate): size {size} out of bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		set.Elements[set.MaxSize].IntegerValue = size + 1;
 		set.Elements[size].Value = null;
@@ -5915,7 +5914,7 @@ internal static class Qhull
 		if (index < 0 || index >= size || size > set.MaxSize)
 		{
 			PhysicsLog.Message($"qhull internal error (qh_setzero): index {index} or size {size} out of bounds for set:\n");
-			ErrorExit(InternalError);
+			ErrorExit(QhullError.Internal);
 		}
 		set.Elements[set.MaxSize].IntegerValue = size + 1;
 		count = size - index + 1;
@@ -5927,9 +5926,9 @@ internal static class Qhull
 	public static double RoundJoggle(double epsilon) =>
 		double.Parse(FormatGeneral(epsilon, 0, -1, true), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
 
-	public static int NewQhull(int pointCount, double[][] points, double joggle)
+	public static QhullError NewQhull(int pointCount, double[][] points, double joggle)
 	{
-		int exitCode;
+		QhullError exitCode;
 
 		if (s_newQhullFirstCall)
 		{
@@ -5937,7 +5936,7 @@ internal static class Qhull
 			s_newQhullFirstCall = false;
 		}
 		BeginInitialization(joggle);
-		exitCode = 0;
+		exitCode = QhullError.None;
 		try
 		{
 			InitializeWithPoints(points, pointCount);
@@ -5945,13 +5944,14 @@ internal static class Qhull
 		}
 		catch (QhullLongJump jump) when (jump.Target == State.ErrorExit)
 		{
-			exitCode = jump.Value;
+			exitCode = (QhullError)jump.Value;
 		}
 		return exitCode;
 	}
 
-	public static void ErrorExit(int exitCode)
+	[DoesNotReturn]
+	public static void ErrorExit(QhullError exitCode)
 	{
-		LongJump(State.ErrorExit, exitCode);
+		LongJump(State.ErrorExit, (int)exitCode);
 	}
 }

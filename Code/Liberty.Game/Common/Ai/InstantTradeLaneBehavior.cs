@@ -1,3 +1,7 @@
+using System;
+using Liberty.Game.Server;
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Common.Ai;
 
 public class InstantTradeLaneBehavior : Behavior, IRequestCallback
@@ -6,52 +10,42 @@ public class InstantTradeLaneBehavior : Behavior, IRequestCallback
     {
         if (Granted)
         {
-            uint id = Ring.GetId();
-            Owner.RequestCancel(2, id, 0);
+            ObjectId id = RequiredRing.GetId();
+            Owner.RequestCancel(ShipRequest.Lane, id);
             Granted = false;
         }
     }
 
-    public int LaneState;
+    public LaneStep LaneState;
     public SpaceObject? Ring;
     public SpaceObject? NextRing;
     public bool InLane;
     public bool Granted;
 
-    public InstantTradeLaneBehavior() : base()
+    public InstantTradeLaneBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
+        Granted = false;
+        InLane = false;
+        Ring = null;
+        NextRing = null;
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
+    private SpaceObject RequiredRing => Ring ?? throw new InvalidOperationException("The behavior has no lane ring.");
+
+    public override EvaluateResult Evaluate()
     {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
+        EvaluateResult status = EvaluateResult.Refused;
+        if (InLane)
         {
-            Granted = false;
-            InLane = false;
-            Ring = null;
-            NextRing = null;
+            status = EvaluateResult.Allowed;
         }
-        return initialized;
-    }
-
-    public override int Evaluate()
-    {
-        int status = 2;
-        if (Owner != null)
+        if (Ring != null)
         {
-            if (InLane)
+            ObjectType type = ObjectType.None;
+            Ring.QueryObjectType(ref type);
+            if (type == ObjectType.TradelaneRing)
             {
-                status = 1;
-            }
-            if (Ring != null)
-            {
-                ObjectType type = ObjectType.None;
-                Ring.QueryObjectType(ref type);
-                if ((type & ObjectType.TradelaneRing) != 0)
-                {
-                    status = 1;
-                }
+                status = EvaluateResult.Allowed;
             }
         }
         return status;
@@ -59,93 +53,82 @@ public class InstantTradeLaneBehavior : Behavior, IRequestCallback
 
     public override void Activate()
     {
-        if (Owner != null)
-        {
-            SetAvoidance(false, 3);
-            LaneState = 0;
-            base.Activate();
-            Pilot.Thrust.EngageCruise(false);
-        }
+        SetAvoidance(false);
+        LaneState = LaneStep.Start;
+        base.Activate();
+        Pilot.Thrust.EngageCruise(false);
     }
 
     public override void Deactivate()
     {
-        if (Owner != null)
+        Granted = false;
+        Finished = true;
+        if (InLane)
         {
-            Granted = false;
-            Finished = true;
-            if (InLane)
-            {
-                InLane = false;
-                Ship.Cast(Owner.GetCommonObject()).RequestExitTradelane();
-            }
-            base.Deactivate();
-            Ring = null;
-            SetAvoidance(false, 3);
+            InLane = false;
+            Owner.RequireCommonObject<Ship>().RequestExitTradelane();
         }
+        base.Deactivate();
+        Ring = null;
+        SetAvoidance(false);
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (Finished)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
-
-        int result = 1;
+        BehaviorStatus result = BehaviorStatus.Running;
         switch (LaneState)
         {
-            case 0:
+            case LaneStep.Start:
                 if (NextRing == null)
                 {
                     ReadOnlySpaceObject? start = null;
                     Vector lanePosition = default, laneDirection = default;
-                    if (Owner.GetLaneStart(Ring, ref start, ref lanePosition, ref laneDirection) != 0)
+                    if (Owner.GetLaneStart(Ring, ref start, ref lanePosition, ref laneDirection) != ObjectResult.Ok)
                     {
-                        return Result = 3;
+                        return Result = BehaviorStatus.Failed;
                     }
                     NextRing = (SpaceObject?)start;
                 }
-                LaneState = 3;
+                LaneState = LaneStep.Enter;
                 Granted = true;
                 break;
 
-            case 3:
-                if (Owner.GoTradelane(Ring, NextRing, true) == 0)
+            case LaneStep.Enter:
+                if (Owner.GoTradelane(Ring, NextRing, true) == ObjectResult.Ok)
                 {
-                    Manager.NotifyFollowers(Owner, 0, 0.0f);
-                    result = 0;
+                    Manager.NotifyFollowers(Owner, FollowerOrder.Regroup, 0.0f);
+                    result = BehaviorStatus.Committed;
                     InLane = true;
-                    LaneState = 4;
+                    LaneState = LaneStep.InLane;
                 }
                 else
                 {
-                    LaneState = 6;
+                    LaneState = LaneStep.Failed;
                 }
                 break;
 
-            case 6:
+            case LaneStep.Failed:
                 Finished = true;
                 Deactivate();
-                Manager.SetBehaviorResult(9);
-                result = 2;
+                Manager.SetBehaviorResult(BehaviorType.InstantTradeLane);
+                result = BehaviorStatus.Finished;
                 break;
 
-            case 5:
+            case LaneStep.Left:
                 Finished = true;
                 Deactivate();
-                Manager.SetBehaviorResult(9);
-                result = 2;
+                Manager.SetBehaviorResult(BehaviorType.InstantTradeLane);
+                result = BehaviorStatus.Finished;
                 break;
         }
         return Result = result;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         ShipAi.InstantTradelaneDirective lane = (ShipAi.InstantTradelaneDirective)directive;
         Finished = false;
@@ -160,36 +143,35 @@ public class InstantTradeLaneBehavior : Behavior, IRequestCallback
         return false;
     }
 
-    public virtual bool Response(uint type, uint response, uint port)
+    public virtual bool DockResponse(ShipRequest type, DockHostResponse response, int port)
     {
-        if (port != unchecked((uint)-1))
+        if (port != -1)
         {
             Granted = true;
-            LaneState = 3;
+            LaneState = LaneStep.Enter;
             return false;
         }
-        LaneState = 6;
+        LaneState = LaneStep.Failed;
         CancelRequest();
         if (InLane)
         {
             InLane = false;
-            LaneState = 6;
+            LaneState = LaneStep.Failed;
         }
         return false;
     }
 
     public override void Notify(BehaviorEvent @event)
     {
-        if (@event.Type == 4)
+        if (@event is TradelaneEvent laneEvent)
         {
-            TradelaneEvent laneEvent = (TradelaneEvent)@event.Data;
             if (!laneEvent.Enter && Owner.GetId() == laneEvent.Ship)
             {
-                LaneState = 5;
+                LaneState = LaneStep.Left;
                 if (Ring != null)
                 {
-                    uint id = Ring.GetId();
-                    Owner.RequestCancel(2, id, 0);
+                    ObjectId id = Ring.GetId();
+                    Owner.RequestCancel(ShipRequest.Lane, id);
                 }
             }
         }

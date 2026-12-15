@@ -12,25 +12,24 @@ public class MissionNagList
 
     public void DeleteObjects()
     {
-        foreach (MissionNag? @object in Objects.Values)
+        foreach (MissionNag @object in Objects.Values)
         {
             @object?.Delete();
         }
         Objects.Clear();
     }
 
-    public SortedDictionary<uint, MissionNag?> Objects = new();
+    public SortedDictionary<uint, MissionNag> Objects = new();
 
     public bool Quiet;
 
-    public void HandleMessage(int message, object? data)
+    public void HandleMessage(ControllerMessage message)
     {
-        if (message == (int)ControllerMessage.SystemEnter)
+        if (message is SystemEnterMessage enter)
         {
-            SystemEnterMessage enter = (SystemEnterMessage)data!;
-            foreach (KeyValuePair<uint, MissionNag?> objectEntry in Objects)
+            foreach (KeyValuePair<uint, MissionNag> objectEntry in Objects)
             {
-                if (objectEntry.Value!.Client == enter.Client)
+                if (objectEntry.Value.Client == enter.Client)
                 {
                     objectEntry.Value.System = enter.System;
                 }
@@ -60,10 +59,10 @@ public class MissionNagList
             }
             current = next;
 
-            MissionNag? nag = Objects[next.Value];
-            if (nag!.Wants(message))
+            MissionNag nag = Objects[next.Value];
+            if (nag.Wants(message))
             {
-                nag.HandleEvent(message, data);
+                nag.HandleEvent(message);
                 if (nag.Done)
                 {
                     nag.Delete();
@@ -73,7 +72,7 @@ public class MissionNagList
         }
     }
 
-    public void Add(uint id, MissionNag? missionObject)
+    public void Add(uint id, MissionNag missionObject)
     {
         uint key = id;
         bool found = Objects.TryGetValue(key, out MissionNag? existing);

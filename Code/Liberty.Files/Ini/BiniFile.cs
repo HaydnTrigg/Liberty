@@ -13,11 +13,9 @@ internal sealed class BiniFile : IniFile
     private const int BlockSize = 4;
     private const int ValueSize = 3;
     private const int ParameterSize = 5;
-
-    private const byte ByteParameter = 0;
-    private const byte IntParameter = 1;
-    private const byte FloatParameter = 2;
-    private const byte StringParameter = 3;
+    private const int StringTableField = 8;
+    private const int BlockValueCountOffset = 2;
+    private const int ValueParameterCountOffset = 2;
 
     private readonly int _strings;
     private readonly TextBuffer _parameterText = new(64);
@@ -30,13 +28,13 @@ internal sealed class BiniFile : IniFile
 
     public BiniFile(ReadOnlySpan<byte> content, string fileName) : base(content, fileName)
     {
-        _strings = (int)BinaryPrimitives.ReadUInt32LittleEndian(content[8..]);
+        _strings = (int)BinaryPrimitives.ReadUInt32LittleEndian(content[StringTableField..]);
         Seek(HeaderSize);
     }
 
     public static bool IsBinary(ReadOnlySpan<byte> content) =>
         content.Length >= HeaderSize && BinaryPrimitives.ReadUInt32LittleEndian(content) == Signature &&
-        BinaryPrimitives.ReadUInt32LittleEndian(content[8..]) < (uint)content.Length;
+        BinaryPrimitives.ReadUInt32LittleEndian(content[StringTableField..]) < (uint)content.Length;
 
     public override bool IsEnd => Position >= _strings;
 
@@ -46,9 +44,9 @@ internal sealed class BiniFile : IniFile
 
     public override uint ParameterCount => _valueOffset < 0 ? 0u : ValueParameterCount;
 
-    private int BlockValueCount => ReadUInt16(_blockOffset + 2);
+    private int BlockValueCount => ReadUInt16(_blockOffset + BlockValueCountOffset);
 
-    private byte ValueParameterCount => Data[_valueOffset + 2];
+    private byte ValueParameterCount => Data[_valueOffset + ValueParameterCountOffset];
 
     public override void Reset()
     {
@@ -101,16 +99,16 @@ internal sealed class BiniFile : IniFile
         {
             return false;
         }
-        ReadOnlySpan<byte> bytes = Parameter(index, out byte type);
+        ReadOnlySpan<byte> bytes = Parameter(index, out BiniParameterType type);
         switch (type)
         {
-            case ByteParameter:
+            case BiniParameterType.Byte:
                 return bytes[0] != 0;
-            case IntParameter:
+            case BiniParameterType.Int:
                 return BinaryPrimitives.ReadInt32LittleEndian(bytes) != 0;
-            case FloatParameter:
+            case BiniParameterType.Float:
                 return Numbers.ReadFloat(bytes) != 0.0;
-            case StringParameter:
+            case BiniParameterType.String:
                 ReadOnlySpan<byte> text = StringOf(bytes).Span;
                 if (Numbers.EqualsIgnoreCase(text, "true"u8))
                 {
@@ -127,13 +125,13 @@ internal sealed class BiniFile : IniFile
         {
             return 0;
         }
-        ReadOnlySpan<byte> bytes = Parameter(index, out byte type);
+        ReadOnlySpan<byte> bytes = Parameter(index, out BiniParameterType type);
         return type switch
         {
-            ByteParameter => bytes[0],
-            IntParameter => BinaryPrimitives.ReadInt32LittleEndian(bytes),
-            FloatParameter => Numbers.TruncateToInt(Numbers.ReadFloat(bytes)),
-            StringParameter => Numbers.ParseInt(StringOf(bytes).Span),
+            BiniParameterType.Byte => bytes[0],
+            BiniParameterType.Int => BinaryPrimitives.ReadInt32LittleEndian(bytes),
+            BiniParameterType.Float => Numbers.TruncateToInt(Numbers.ReadFloat(bytes)),
+            BiniParameterType.String => Numbers.ParseInt(StringOf(bytes).Span),
             _ => 0,
         };
     }
@@ -144,13 +142,13 @@ internal sealed class BiniFile : IniFile
         {
             return 0.0f;
         }
-        ReadOnlySpan<byte> bytes = Parameter(index, out byte type);
+        ReadOnlySpan<byte> bytes = Parameter(index, out BiniParameterType type);
         return type switch
         {
-            ByteParameter => bytes[0],
-            IntParameter => BinaryPrimitives.ReadInt32LittleEndian(bytes),
-            FloatParameter => Numbers.ReadFloat(bytes),
-            StringParameter => (float)Numbers.ParseDouble(StringOf(bytes).Span),
+            BiniParameterType.Byte => bytes[0],
+            BiniParameterType.Int => BinaryPrimitives.ReadInt32LittleEndian(bytes),
+            BiniParameterType.Float => Numbers.ReadFloat(bytes),
+            BiniParameterType.String => (float)Numbers.ParseDouble(StringOf(bytes).Span),
             _ => 0.0f,
         };
     }
@@ -161,19 +159,19 @@ internal sealed class BiniFile : IniFile
         {
             return Empty.Text;
         }
-        ReadOnlySpan<byte> bytes = Parameter(index, out byte type);
+        ReadOnlySpan<byte> bytes = Parameter(index, out BiniParameterType type);
         switch (type)
         {
-            case ByteParameter:
+            case BiniParameterType.Byte:
                 _parameterText.Set(Encoding.ASCII.GetBytes(bytes[0].ToString(CultureInfo.InvariantCulture)));
                 break;
-            case IntParameter:
+            case BiniParameterType.Int:
                 _parameterText.Set(Encoding.ASCII.GetBytes(BinaryPrimitives.ReadInt32LittleEndian(bytes).ToString(CultureInfo.InvariantCulture)));
                 break;
-            case FloatParameter:
+            case BiniParameterType.Float:
                 _parameterText.Set(Encoding.ASCII.GetBytes(Numbers.FormatG(Numbers.ReadFloat(bytes))));
                 break;
-            case StringParameter:
+            case BiniParameterType.String:
                 return StringOf(bytes);
             default:
                 _parameterText.Clear();
@@ -256,11 +254,11 @@ internal sealed class BiniFile : IniFile
         return true;
     }
 
-    private ReadOnlySpan<byte> Parameter(uint index, out byte type)
+    private ReadOnlySpan<byte> Parameter(uint index, out BiniParameterType type)
     {
         int offset = Math.Max(_parametersOffset, 0) + (int)index * ParameterSize;
-        type = Data[offset];
-        return Data.AsSpan(offset + 1, 4);
+        type = (BiniParameterType)Data[offset];
+        return Data.AsSpan(offset + 1, sizeof(int));
     }
 
     private Text StringOf(ReadOnlySpan<byte> bytes) => TextAt(_strings + BinaryPrimitives.ReadInt32LittleEndian(bytes));

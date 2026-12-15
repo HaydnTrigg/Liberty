@@ -8,11 +8,11 @@ internal sealed class FxCollideFieldProperties : FxNodeProperties
 
     public readonly FxAnimatedSingleRamp Height = FxAnimatedSingleRamp.Constant(10.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.CollideFieldReflectivity or FxPropertyKeys.CollideFieldReflectivityAlias => Reflectivity,
-        FxPropertyKeys.CollideFieldWidth or FxPropertyKeys.CollideFieldWidthAlias => Width,
-        FxPropertyKeys.CollideFieldHeight or FxPropertyKeys.CollideFieldHeightAlias => Height,
+        FxPropertyKey.CollideFieldReflectivity or FxPropertyKey.CollideFieldReflectivityAlias => Reflectivity,
+        FxPropertyKey.CollideFieldWidth or FxPropertyKey.CollideFieldWidthAlias => Width,
+        FxPropertyKey.CollideFieldHeight or FxPropertyKey.CollideFieldHeightAlias => Height,
         _ => null,
     };
 }

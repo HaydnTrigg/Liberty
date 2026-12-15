@@ -5,10 +5,10 @@ namespace Liberty.Game.Content.Bases;
 
 public class Scene
 {
-    public BaseInfo? Base;
+    public required BaseInfo Base;
     public int Id;
-    public uint Client;
-    public uint Location;
+    public ClientId Client;
+    public RoomId Location;
     public List<int> Users = new();
     public List<Character> Characters = new();
 
@@ -38,26 +38,26 @@ public class Scene
 
         foreach (Character? character in Characters)
         {
-            Base!.ReleaseCharacter(character, keptActors);
+            Base.ReleaseCharacter(character, keptActors);
         }
         Characters.Clear();
 
-        RoomInfo? room = Base!.FindRoom(Location);
+        RoomInfo room = Base.RequireRoom(Location);
         foreach (int spot in Users)
         {
-            room!.RemoveUser(Client, (uint)spot);
+            room.RemoveUser(Client, (uint)spot);
         }
         Users.Clear();
     }
 
     internal static readonly ImmutableArray<SceneLine> s_sceneLines =
     [
-        new() { Id = 1, Type = 0 },
-        new() { Id = 0, Type = 0 },
-        new() { Id = 2, Type = 0 },
-        new() { Id = 3, Type = 0 },
-        new() { Id = 4, Type = 1 },
-        new() { Id = 5, Type = 2 },
-        new() { Id = 6, Type = 3 },
+        new() { Id = SceneStringId.Walkup, Type = SequenceScriptType.Next },
+        new() { Id = SceneStringId.Greet, Type = SequenceScriptType.Next },
+        new() { Id = SceneStringId.Action, Type = SequenceScriptType.Next },
+        new() { Id = SceneStringId.Offer, Type = SequenceScriptType.Next },
+        new() { Id = SceneStringId.Decision, Type = SequenceScriptType.Offer },
+        new() { Id = SceneStringId.Accept, Type = SequenceScriptType.Accepted },
+        new() { Id = SceneStringId.Decline, Type = SequenceScriptType.Declined },
     ];
 }

@@ -4,7 +4,7 @@ namespace Liberty.Game.Server.Bases;
 
 public class ServerBaseInfo
 {
-    public uint GetId()
+    public BaseId GetId()
     {
         return _id;
     }
@@ -19,57 +19,57 @@ public class ServerBaseInfo
         return _clients.Count != 0;
     }
 
-    public BaseData? Data;
-    internal uint _id;
+    public BaseData Data;
+    internal BaseId _id;
     internal global::System.Collections.Generic.List<BaseRoom> _rooms = new();
     internal RecordList<MissionComputerRecord> _missions = new();
     internal RecordList<NewsBroadcastRecord> _news = new();
-    internal global::System.Collections.Generic.List<uint> _clients = new();
+    internal global::System.Collections.Generic.List<ClientId> _clients = new();
 
-    public ServerBaseInfo(BaseData? data)
+    public ServerBaseInfo(BaseData data)
     {
         this.Data = data;
         _id = data.BaseId;
         _rooms.Capacity = data.RoomDataList.Count;
-        foreach (RoomData? room in data.RoomDataList)
+        foreach (RoomData room in data.RoomDataList)
         {
             _rooms.Add(new BaseRoom(room.RoomId, room));
         }
     }
 
-    public void SendStartRoom(uint client)
+    public void SendStartRoom(ClientId client)
     {
-        uint room = Data.StartLocation;
-        if (room == 0)
+        RoomId room = Data.StartLocation;
+        if (room == RoomId.None)
         {
             GameLog.Error($"No start room in base {Data.BaseId}");
         }
 
         foreach (BaseRoom candidate in _rooms)
         {
-            uint start = candidate.GetStartRoom();
-            if (start != 0)
+            RoomId start = candidate.GetStartRoom();
+            if (start != RoomId.None)
             {
                 room = start;
                 break;
             }
         }
 
-        ServerModule.Current._client.SendSetStartRoom(client, _id, room);
+        ServerModule.Current.Client.SendSetStartRoom(client, _id, room);
     }
 
-    public MarketGoodInfo? GetMarketGood(uint good)
+    public MarketGoodInfo? GetMarketGood(GoodId good)
     {
         return Data.Market.GetValueOrDefault(good);
     }
 
-    public int GetMinInventory(uint good)
+    public int GetMinInventory(GoodId good)
     {
         MarketGoodInfo? marketGood = GetMarketGood(good);
         return marketGood != null ? marketGood.Minimum : 0;
     }
 
-    public float GetPrice(uint good)
+    public float GetPrice(GoodId good)
     {
         MarketGoodInfo? marketGood = GetMarketGood(good);
         if (marketGood != null)
@@ -91,17 +91,17 @@ public class ServerBaseInfo
         return BaseDatabase.CountCommodities(Data, MarketGoodInfo.IsBoughtByBase);
     }
 
-    public void GetForSale(global::System.Span<uint> goods, ref int count)
+    public void GetForSale(global::System.Span<GoodId> goods, ref int count)
     {
         BaseDatabase.ListCommodities(Data, MarketGoodInfo.IsSoldByBase, goods, ref count);
     }
 
-    public void GetInDemand(global::System.Span<uint> goods, ref int count)
+    public void GetInDemand(global::System.Span<GoodId> goods, ref int count)
     {
         BaseDatabase.ListCommodities(Data, MarketGoodInfo.IsBoughtByBase, goods, ref count);
     }
 
-    public uint AddMission(MissionVendorProperties properties, uint client)
+    public uint AddMission(MissionVendorProperties properties, ClientId client)
     {
         MissionComputerRecord record = new();
         record.Properties.CopyFrom(properties);
@@ -117,17 +117,17 @@ public class ServerBaseInfo
         ServerModule.Current._missionIds.Free(mission);
     }
 
-    public void SendMissionAcceptance(uint mission, bool accepted, FormattedText text, uint client)
+    public void SendMissionAcceptance(uint mission, bool accepted, FormattedText text, ClientId client)
     {
         MissionVendorAcceptance acceptance = new();
         acceptance.Mission = mission;
         acceptance.Base = _id;
         acceptance.Accepted = accepted;
         acceptance.Text.CopyFrom(text);
-        ServerModule.Current._client.SendMissionVendorAcceptance(client, acceptance);
+        ServerModule.Current.Client.SendMissionVendorAcceptance(client, acceptance);
     }
 
-    public uint AddNews(NewsBroadcastProperties properties, uint client)
+    public uint AddNews(NewsBroadcastProperties properties, ClientId client)
     {
         NewsBroadcastRecord record = new();
         record.Properties.CopyFrom(properties);
@@ -143,17 +143,19 @@ public class ServerBaseInfo
         ServerModule.Current._newsIds.Free(item);
     }
 
-    public void AddClient(uint client)
+    public void AddClient(ClientId client)
     {
         if (BaseDatabase.AddClientId(_clients, client))
         {
             SendStartRoom(client);
-            _missions.SendAll(client, _id);
-            _news.SendAll(client, _id);
+            _missions.SendAll(client);
+            ServerModule.Current.Client.SendCompleteMissionComputerList(client, _id);
+            _news.SendAll(client);
+            ServerModule.Current.Client.SendCompleteNewsBroadcastList(client, _id);
         }
     }
 
-    public void RemoveClient(uint client)
+    public void RemoveClient(ClientId client)
     {
         BaseDatabase.RemoveClientId(_clients, client);
     }

@@ -19,7 +19,7 @@ public class TumbleAction : ServerFuseAction
     protected internal float ThrottleHigh;
     protected internal bool EngineKill;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         TumbleAction action = new TumbleAction();
         action.CopyArchetypeProperties(this);
@@ -67,14 +67,14 @@ public class TumbleAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
-            Ship? ship = ObjectCast.To<Ship>(Owner);
-            if (Owner.CommonSimpleObject().GetOwnerPlayer() == 0 && ship != null)
+            Ship? ship = Owner?.GetCommonObject() as Ship;
+            if (RequiredOwner.CommonSimpleObject().GetOwnerPlayer() == ClientId.None && ship != null)
             {
-                EquippedObject? equippedObject = Owner.CommonEquippedObject();
+                EquippedObject equippedObject = RequiredOwner.CommonEquippedObject();
                 if (equippedObject.GetBehaviorInterface() == null)
                 {
                     ship.AngularDragFactor = AngularDragScale;
@@ -83,8 +83,8 @@ public class TumbleAction : ServerFuseAction
                     turn.X = GameRandom.NextSingle(TurnThrottleLow.X, TurnThrottleHigh.X);
                     turn.Y = GameRandom.NextSingle(TurnThrottleLow.Y, TurnThrottleHigh.Y);
                     turn.Z = GameRandom.NextSingle(TurnThrottleLow.Z, TurnThrottleHigh.Z);
-                    Owner.SetAxisThrottle(Owner.GetTransform().Rotate(turn));
-                    Owner.SetThrottle(GameRandom.NextSingle(ThrottleLow, ThrottleHigh));
+                    RequiredOwner.SetAxisThrottle(RequiredOwner.GetTransform().Rotate(turn));
+                    RequiredOwner.SetThrottle(GameRandom.NextSingle(ThrottleLow, ThrottleHigh));
 
                     if (EngineKill)
                     {
@@ -92,7 +92,7 @@ public class TumbleAction : ServerFuseAction
                         Equip? engine;
                         while ((engine = equippedObject.EquipManager.Traverse(traverser)) != null)
                         {
-                            Owner.ToggleItem(engine.GetId(), false, 0);
+                            RequiredOwner.ToggleItem(engine.GetId(), false, ClientId.None);
                         }
                     }
                 }

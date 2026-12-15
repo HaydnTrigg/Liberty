@@ -6,7 +6,7 @@ public class ActivateTriggerAction : TriggerAction
 {
     public IdString Target = new();
 
-    public ActivateTriggerAction(MissionBase? mission) : base(mission)
+    public ActivateTriggerAction(MissionBase mission) : base(mission)
     {
         Target = new("");
     }

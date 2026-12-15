@@ -5,9 +5,15 @@ namespace Liberty.Server;
 
 public class ClientConnection
 {
-    public SessionHost? Server { get; set; }
+    public ClientConnection(SessionHost server, uint connection)
+    {
+        Server = server;
+        Connection = connection;
+    }
 
-    public uint Connection { get; set; }
+    public SessionHost Server { get; }
+
+    public uint Connection { get; }
 
     public virtual void OnReceive(byte[]? data, uint size)
     {
@@ -21,16 +27,16 @@ public class ClientConnection
     {
     }
 
-    public void Send(ReadOnlySpan<byte> data) => Server!.SendTo(this, data);
+    public void Send(ReadOnlySpan<byte> data) => Server.SendTo(this, data);
 
     public void Disconnect()
     {
-        Server!.DisconnectClient(this);
+        Server.DisconnectClient(this);
     }
 
-    public bool GetConnectionStatistics(out ConnectionStatistics statistics) => Server!.GetConnectionStatistics(this, out statistics);
+    public bool GetConnectionStatistics(out ConnectionStatistics statistics) => Server.GetConnectionStatistics(this, out statistics);
 
-    public double GetLinkSaturation() => Server!.GetLinkSaturation(this);
+    public double GetLinkSaturation() => Server.GetLinkSaturation(this);
 
     public void Delete() => Destruct();
 

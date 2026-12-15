@@ -8,18 +8,18 @@ internal sealed class FxMeshAppearanceProperties : FxAppearanceProperties
 
     public bool UseParticleTransform;
 
-    public override void SetBool(uint key, bool value)
+    public override void SetBool(FxPropertyKey key, bool value)
     {
-        if (key != FxPropertyKeys.MeshAppearanceUseParticleTransform)
+        if (key != FxPropertyKey.MeshAppearanceUseParticleTransform)
         {
             return;
         }
         UseParticleTransform = value;
     }
 
-    public override bool SetString(uint key, string? value)
+    public override bool SetString(FxPropertyKey key, string? value)
     {
-        if (key != FxPropertyKeys.MeshAppearanceMeshName)
+        if (key != FxPropertyKey.MeshAppearanceMeshName)
         {
             return base.SetString(key, value);
         }
@@ -27,5 +27,5 @@ internal sealed class FxMeshAppearanceProperties : FxAppearanceProperties
         return true;
     }
 
-    public override FxAnimatedTransform? GetTransform(uint key) => key == FxPropertyKeys.MeshAppearanceParticleTransform ? ParticleTransform : base.GetTransform(key);
+    public override FxAnimatedTransform? GetTransform(FxPropertyKey key) => key == FxPropertyKey.MeshAppearanceParticleTransform ? ParticleTransform : base.GetTransform(key);
 }

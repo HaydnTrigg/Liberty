@@ -2,18 +2,18 @@ namespace Liberty.Game.Network;
 
 public class ServerExplodeAsteroidMinePacket : Packet
 {
-    public uint Asteroid = 0;
+    public ObjectId Asteroid = ObjectId.None;
     public PacketVector Position;
 
     public ServerExplodeAsteroidMinePacket()
     {
-        SetType(ServerPacketType.ExplodeAsteroidMine);
+        SetType(PacketType.ExplodeAsteroidMine);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Asteroid) ||
+            !WriteId(Asteroid) ||
             !WriteVector(Position))
         {
             return PacketResult.WriteFailed;
@@ -21,10 +21,10 @@ public class ServerExplodeAsteroidMinePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Asteroid) ||
+        if (!ReadId(ref Asteroid) ||
             !ReadVector(ref Position))
         {
             return Cursor.Error;

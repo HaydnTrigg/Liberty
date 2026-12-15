@@ -1,29 +1,43 @@
 namespace Liberty.Rendering.Alchemy;
 
-internal sealed class FxBasicAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(0.8f, 0.8f, 0.8f), AlphaBlend, 0)
+internal sealed class FxBasicAppearanceProperties() : FxTexturedProperties(FxRampColorRamp.Constant(0.8f, 0.8f, 0.8f), AlphaBlend)
 {
+    public bool TriangleTexture;
+
+    public bool QuadTexture;
+
+    public bool MotionBlur;
+
     public readonly FxRampSingleRamp Size = FxRampSingleRamp.Constant(1.0f);
 
     public readonly FxRampSingleRamp Rotate = FxRampSingleRamp.Constant(0.0f);
 
     public readonly FxRampSingleRamp Aspect = FxRampSingleRamp.Constant(1.0f);
 
-    protected override FxAppearanceFlags FlagOf(uint key) => key switch
+    public override void SetBool(FxPropertyKey key, bool value)
     {
-        FxPropertyKeys.BasicAppearanceTriangleTexture => FxAppearanceFlags.TriangleTexture,
-        FxPropertyKeys.BasicAppearanceQuadTexture => FxAppearanceFlags.QuadTexture,
-        FxPropertyKeys.BasicAppearanceMotionBlur => FxAppearanceFlags.MotionBlur,
-        FxPropertyKeys.BasicAppearanceUseCommonTextureFrame => FxAppearanceFlags.UseCommonTextureFrame,
-        FxPropertyKeys.BasicAppearanceFlipTextureU => FxAppearanceFlags.FlipTextureU,
-        FxPropertyKeys.BasicAppearanceFlipTextureV => FxAppearanceFlags.FlipTextureV,
-        _ => 0,
-    };
+        switch (key)
+        {
+            case FxPropertyKey.BasicAppearanceTriangleTexture:
+                TriangleTexture = value;
+                break;
+            case FxPropertyKey.BasicAppearanceQuadTexture:
+                QuadTexture = value;
+                break;
+            case FxPropertyKey.BasicAppearanceMotionBlur:
+                MotionBlur = value;
+                break;
+            default:
+                base.SetBool(key, value);
+                break;
+        }
+    }
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key switch
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.BasicAppearanceSize => Size,
-        FxPropertyKeys.BasicAppearanceRotate => Rotate,
-        FxPropertyKeys.BasicAppearanceHToVAspect => Aspect,
+        FxPropertyKey.BasicAppearanceSize => Size,
+        FxPropertyKey.BasicAppearanceRotate => Rotate,
+        FxPropertyKey.BasicAppearanceHToVAspect => Aspect,
         _ => base.GetRampSingleRamp(key),
     };
 }

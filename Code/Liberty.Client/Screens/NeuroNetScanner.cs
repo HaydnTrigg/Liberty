@@ -20,9 +20,9 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, argument);
+        bool result = base.Setup(parent, setup);
         if (result)
         {
             FindControls();
@@ -47,7 +47,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
                 FullCargoBar.Hide();
                 FullCargoBar = null;
             }
-            SelectCategory(CategoryCommodities, true);
+            SelectCategory(InventoryCategory.Commodities, true);
         }
         ((Event.IHandler)this).Add(UserCommand.Cancel);
         return result;
@@ -68,14 +68,14 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         foreach (EquipmentItem item in Cargo.Equip)
         {
             bool added = AddRow(ref listedCount, item.GetArchetypeId(), GetCategory(item), item.GetCount(), 0, 0, false,
-                false, false, 1, 0, false);
+                false, false, 1, StringId.None, false);
             if (firstListedItem == null && added)
             {
                 firstListedItem = item;
             }
         }
 
-        ShowInformation(ShowShip ? Items.ShipArchetypeId : (firstListedItem != null ? firstListedItem.GetArchetypeId() : 0), 0);
+        ShowInformation(ShowShip ? Items.ShipArchetypeId : (firstListedItem != null ? firstListedItem.GetArchetypeId() : ArchetypeId.None), StringId.None);
         UpdateRows(listedCount);
 
         if (listedCount != ListedRowCount)
@@ -106,7 +106,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
 
         foreach (WindowControl? damage in RowDamage)
         {
-            damage!.Hide();
+            (damage ?? throw new global::System.InvalidOperationException("A row has no damage bar.")).Hide();
         }
 
         if (SelectedRow == -1)
@@ -115,7 +115,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         }
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
@@ -130,7 +130,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         return base.HandleMessage(message, sender, value);
     }
 
-    public void SetCargo(EquipmentItemList cargo, uint shipArchetypeId)
+    public void SetCargo(EquipmentItemList cargo, ArchetypeId shipArchetypeId)
     {
         Items.ShipArchetypeId = shipArchetypeId;
         this.Cargo.CopyFrom(cargo);
@@ -144,29 +144,29 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         FollowDealerShip();
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         if (command == WindowCommand.Hide)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.EndScan);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.EndScan);
             Close();
             return true;
         }
         return base.HandleCommand(command, sender, value);
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable() || @event != UserCommand.Cancel)
         {
             return false;
         }
-        InterfaceSound.PlayOrRestart(InterfaceSound.EndScan);
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.EndScan);
         Close();
         return true;
     }
 
-    public static void Open(EquipmentItemList cargo, uint shipArchetypeId)
+    public static void Open(EquipmentItemList cargo, ArchetypeId shipArchetypeId)
     {
         NeuroNet.CloseWindow();
         if (!MayOpen())
@@ -186,11 +186,11 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
             scanner.MoveTo(s_scannerPosition);
             scanner.SetCargo(cargo, shipArchetypeId);
             scanner.ShowScan();
-            InterfaceSound.PlayOrRestart(InterfaceSound.BeginScan);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.BeginScan);
         }
     }
 
-    internal const int IdsScannerTitle = 0xBCB;
+    internal const StringId IdsScannerTitle = (StringId)0xBCB;
 
     internal static readonly Vector s_scannerPosition = new(0.0f, 0.076f, -1.288f);
 

@@ -1,7 +1,6 @@
 using Liberty.Engine.Scene;
 using Liberty.Files.FileSystems;
 using Liberty.Files.Utf;
-using Liberty.Rendering.Interop;
 using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering;
@@ -21,10 +20,6 @@ public sealed class RenderManagerComponent(RenderManager renderer) : IEngineComp
     }
 
     public void DestroyArchetype(int archetype) => renderer.DestroyArchetype(archetype);
-
-    public object? QueryArchetypeInterface(int archetype, string interfaceName) =>
-        MeshEntryPoints.InterfaceOf(interfaceName) is int iface and not 0
-            ? MeshEntryPoints.AnswerObject(renderer.QueryArchetype(archetype, typeof(object)), iface) : null;
 
     public void CreateInstance(int instance, int archetype) => renderer.CreateInstance(instance, archetype);
 

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Simulation;
@@ -6,7 +7,9 @@ internal class ObjectCache
 {
 	internal int _validUntilTimeCode;
 	internal int _referenceCount;
-	internal RealObject _realObject;
+	internal RealObject? _realObject;
+
+	internal RealObject RealObject => _realObject ?? throw new InvalidOperationException("The object cache has no object.");
 
 	public void RemoveReference()
 	{
@@ -19,12 +22,13 @@ internal class ObjectCache
 
 	public void UpdateCacheObject()
 	{
-		PhysicsEnvironment environment = _realObject.GetEnvironment();
+		RealObject realObject = RealObject;
+		PhysicsEnvironment environment = realObject.GetEnvironment();
 
 		PhysicsTime currentTime = environment.GetCurrentTime();
 		_validUntilTimeCode = environment.GetCurrentTimeCode();
 
-		Core core = _realObject.GetCore();
+		Core core = realObject.GetCore();
 		if (currentTime - core.TimeOfLastPsi == 0.0f)
 		{
 			RotationWorldFromObject = core.RotationWorldFromCoreLastPsi;
@@ -33,18 +37,18 @@ internal class ObjectCache
 		}
 		else
 		{
-			_realObject.GetCore().CalculateRotationAt(currentTime, ref RotationWorldFromObject);
-			_realObject.GetCore().CalculatePositionAt(currentTime, ref WorldFromObject.Translation);
+			realObject.GetCore().CalculateRotationAt(currentTime, ref RotationWorldFromObject);
+			realObject.GetCore().CalculatePositionAt(currentTime, ref WorldFromObject.Translation);
 			CorePosition.Set(in WorldFromObject.Translation);
 		}
 		RotationWorldFromObject.GetRotationMatrix(ref WorldFromObject);
 
-		if (!_realObject.Flags.ShiftCoreFromObjectIsZero)
+		if (!realObject.Flags.ShiftCoreFromObjectIsZero)
 		{
-			WorldFromObject.TransformPoint(in _realObject._shiftCoreFromObject, ref WorldFromObject.Translation);
+			WorldFromObject.TransformPoint(in realObject._shiftCoreFromObject, ref WorldFromObject.Translation);
 		}
 
-		if (_realObject._rotationCoreFromObject is { } rotationCoreFromObject)
+		if (realObject._rotationCoreFromObject is { } rotationCoreFromObject)
 		{
 			RotationWorldFromObject.SetProduct(in RotationWorldFromObject, in rotationCoreFromObject);
 			RotationWorldFromObject.GetRotationMatrix(ref WorldFromObject);

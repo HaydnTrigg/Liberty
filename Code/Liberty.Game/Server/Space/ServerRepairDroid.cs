@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Space;
 
 public class ServerRepairDroid : ServerEquipment
 {
-    public ServerRepairDroid(Equip? equipment, ServerEquippedObject? owner) : base(equipment, owner)
+    public ServerRepairDroid(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
         TimeSinceRepair = 0.0f;
         RepairTarget = SubObjectIds.None;
@@ -39,7 +39,7 @@ public class ServerRepairDroid : ServerEquipment
             return;
         }
 
-        EquippedObject? equippedObject = Equipment.GetOwner();
+        EquippedObject? equippedObject = RequiredEquipment.GetOwner();
         float relativeHealth = 0.0f;
         float hitPoints = 0.0f;
         if (!equippedObject.GetSubObjectRelativeHealth(RepairTarget, ref relativeHealth) || relativeHealth >= 1.0f ||
@@ -78,7 +78,7 @@ public class ServerRepairDroid : ServerEquipment
     {
         float lowest = 1.0f;
         ushort part = SubObjectIds.None;
-        EquippedObject? equippedObject = Equipment.GetOwner();
+        EquippedObject? equippedObject = RequiredEquipment.GetOwner();
 
         EquipTraverser traverser = new EquipTraverser();
         for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null; equipment = equippedObject.EquipManager.Traverse(traverser))

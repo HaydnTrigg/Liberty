@@ -11,11 +11,11 @@ public class Character
         References = 1;
         Behavior = NoBehavior;
         Handle = 0;
-        Location = 0;
-        Affiliation = -1;
+        Location = RoomId.None;
+        Affiliation = ReputationGroupId.None;
         Placement = -1;
-        Client = 0;
-        Gender = -1;
+        Client = ClientId.None;
+        Gender = Gender.None;
         Voice = 0;
         TalkCount = 0;
     }
@@ -23,12 +23,12 @@ public class Character
     public int References;
     public uint Behavior;
     public uint Handle;
-    public uint Location;
-    public int Affiliation;
+    public RoomId Location;
+    public ReputationGroupId Affiliation;
     public int Placement;
     public string Fixture { get; set => field = NameLimits.Cut(value ?? "", NameLimits.ShortName); } = "";
-    public uint Client;
-    public int Gender;
+    public ClientId Client;
+    public Gender Gender;
     public uint Voice;
     public IdString Nickname = new();
     public int TalkCount;
@@ -85,7 +85,7 @@ public class Character
         description.Affiliation = info.Affiliation;
         if (info.Posture.Length == 0)
         {
-            uint posture = 0;
+            Posture posture = Posture.Stand;
             Gameflow.GetCharacterPlacementPosture(info.Location, info.Placement, ref posture);
             description.Posture = GenericScripts.GetPosture(Gender, posture);
         }
@@ -100,7 +100,7 @@ public class Character
 
         Handle = Gameflow.CharacterCreate(description);
         Client = info.Client;
-        Affiliation = (int)info.Affiliation;
+        Affiliation = info.Affiliation;
         Location = info.Location;
         Placement = info.Placement;
         Fixture = info.Fixture;

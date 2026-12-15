@@ -11,7 +11,7 @@ public static class SolarReputations
         return -1;
     }
 
-    internal static void CreateVibe(in IdString nickname, uint idsName, string group, uint infocard, Archetype.Solar? solarArchetype)
+    internal static void CreateVibe(in IdString nickname, StringId idsName, string group, StringId infocard, Archetype.Solar? solarArchetype)
     {
         int vibe = (int)nickname.GetId();
         Reputation.Vibe.Alloc(vibe);
@@ -31,12 +31,12 @@ public static class SolarReputations
     {
         IdString nickname = new();
         string group = "";
-        uint idsName = 0;
-        uint infocard = 0;
+        StringId idsName = StringId.None;
+        StringId infocard = StringId.None;
         Archetype.Solar? solarArchetype = null;
         while (ini.ReadValue())
         {
-            if (idsName != 0 && !nickname.IsEmpty() && group.Length != 0)
+            if (idsName != StringId.None && !nickname.IsEmpty() && group.Length != 0)
             {
                 break;
             }
@@ -46,15 +46,15 @@ public static class SolarReputations
             }
             else if (ini.IsValue("ids_name"))
             {
-                idsName = (uint)ini.GetValueInt(0);
+                idsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("infocard_ids") || ini.IsValue("ids_info"))
             {
-                infocard = (uint)ini.GetValueInt(0);
+                infocard = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("group"))
             {
-                group = ini.GetValueString()!;
+                group = ini.GetValueString();
             }
             else if (ini.IsValue("archetype"))
             {

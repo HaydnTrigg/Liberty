@@ -2,24 +2,24 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class JumpgateActivatedCondition : TriggerCondition
 {
-    public JumpgateActivatedCondition(MissionBase? mission) : base(mission)
+    public JumpgateActivatedCondition(MissionBase mission) : base(mission)
     {
         Gate = "";
-        GateId = 0;
+        GateId = ObjectId.None;
     }
 
     public string Gate { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint GateId;
+    public ObjectId GateId;
 
     public override void Read(IniFileReader ini)
     {
         Gate = ini.GetValueString(0);
-        GateId = GameApi.GetNicknameId(Gate);
+        GateId = ObjectId.FromNickname(Gate);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return data != null && (uint)data == GateId;
+        return message is JumpgateActivatedMessage activated && activated.Gate == GateId;
     }
 }

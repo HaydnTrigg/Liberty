@@ -1,8 +1,10 @@
+using Liberty.Platform;
+
 namespace Liberty.Engine.Thorn;
 
 public struct ThornReverbProperties
 {
-    public uint Environment;
+    public EaxEnvironment Environment;
 
     public float Volume;
 

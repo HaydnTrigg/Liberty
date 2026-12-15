@@ -2,12 +2,12 @@ namespace Liberty.Game.Server;
 
 public class MissionLogData
 {
-    public int Type = 0;
+    public MissionLogChange Change = MissionLogChange.Clear;
     public global::System.Collections.Generic.List<FormattedText> Entries = new();
 
     public void CopyFrom(MissionLogData other)
     {
-        Type = other.Type;
+        Change = other.Change;
         if (!ReferenceEquals(Entries, other.Entries))
         {
             Entries.Clear();

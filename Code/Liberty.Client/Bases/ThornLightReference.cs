@@ -27,7 +27,7 @@ public class ThornLightReference : ThornComponent
 
     public ThornComponent? ReferencedEntity;
 
-    public ThornLightReference(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornLightReference(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         ReferencedEntity = ScriptSequenceController.Instance.Find(global::Liberty.Engine.Thorn.ThornEntityType.Light, entity.Label);
         if (ReferencedEntity == null)

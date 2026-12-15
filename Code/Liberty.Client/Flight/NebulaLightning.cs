@@ -4,6 +4,8 @@ namespace Liberty.Client.Flight;
 
 public class NebulaLightning
 {
+    internal const int BoltCount = 8;
+
     public NebulaLightning()
     {
         Active = false;
@@ -21,8 +23,8 @@ public class NebulaLightning
     public Vector Color;
     public float Gap;
     public Shape?[] Shapes = new Shape?[4];
-    public LightningBolt[] Bolts = Arrays.New<LightningBolt>(8);
-    public int[] States = new int[8];
+    public LightningBolt[] Bolts = Arrays.New<LightningBolt>(BoltCount);
+    public int[] States = new int[BoltCount];
     public bool Active;
 
     public void Load(IniFileReader ini)
@@ -56,17 +58,17 @@ public class NebulaLightning
         Active = false;
     }
 
-    public void DrawBolt(LightningBolt? bolt, in Vector camera)
+    public void DrawBolt(LightningBolt bolt, in Vector camera)
     {
-        Vector side = Vector.Cross(bolt!.End - bolt.Start, camera - bolt.Start);
+        Vector side = Vector.Cross(bolt.End - bolt.Start, camera - bolt.Start);
         Vector center = (bolt.Start + bolt.End) * 0.5f;
         side.Resize((center - bolt.Start).Magnitude());
         Vector back = (bolt.Start - center) * 1.15f;
         Vector across = side * 1.15f;
         global::System.Span<Vector> corners = stackalloc Vector[4] { center + back, center + across, center - back, center - across };
-        Shape? shape = bolt.Shape;
+        Shape shape = Require(bolt.Shape);
 
-        OpenGl.TexCoord2f(shape!.U0, shape.V0);
+        OpenGl.TexCoord2f(shape.U0, shape.V0);
         OpenGl.Vertex3f(corners[0].X, corners[0].Y, corners[0].Z);
         OpenGl.TexCoord2f(shape.U1, shape.V0);
         OpenGl.Vertex3f(corners[1].X, corners[1].Y, corners[1].Z);
@@ -76,32 +78,33 @@ public class NebulaLightning
         OpenGl.Vertex3f(corners[3].X, corners[3].Y, corners[3].Z);
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        if (!Active || Timer < 0.0f || Shapes[0] == null)
+        Shape? first = Shapes[0];
+        if (!Active || Timer < 0.0f || first == null)
         {
             return;
         }
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.One, OpenGl.One);
-        OpenGl.DepthMask(0);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+        OpenGl.DepthMask(false);
         Vector flicker = Color * (float)SpaceRandom.NextFraction();
         flicker = flicker * Intensity;
         OpenGl.SetCamera(camera);
-        OpenGl.BindTexture(Shapes[0]!.GetPipelineHandle(0));
+        OpenGl.BindTexture(first.GetPipelineHandle(0));
         OpenGl.Color3f(flicker.X, flicker.Y, flicker.Z);
-        OpenGl.Begin(OpenGl.Quads);
-        for (int boltIndex = 0; boltIndex < 8; boltIndex++)
+        OpenGl.Begin(PrimitiveMode.Quads);
+        for (int boltIndex = 0; boltIndex < BoltCount; boltIndex++)
         {
             if (States[boltIndex] < 3)
             {
-                DrawBolt(Bolts[boltIndex], camera!.Position);
+                DrawBolt(Bolts[boltIndex], camera.Position);
             }
         }
         OpenGl.End();
-        OpenGl.DepthMask(1);
-        OpenGl.Disable(OpenGl.Blend);
-        OpenGl.Enable(OpenGl.CullFace);
+        OpenGl.DepthMask(true);
+        OpenGl.Disable(GlCapability.Blend);
+        OpenGl.Enable(GlCapability.CullFace);
     }
 }

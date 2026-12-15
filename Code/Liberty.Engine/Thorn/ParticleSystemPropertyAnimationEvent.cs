@@ -19,7 +19,7 @@ internal sealed class ParticleSystemPropertyAnimationEvent() : TypedEvent<ThornP
 
     public override bool Update(uint now, List<ScriptEntity> entities)
     {
-        if (EventData.PropertyMask != 0)
+        if (EventData.AnimatesParameter)
         {
             float target = EventData.TargetParameter;
             if (TargetEntityIndex != ThornEntity.InvalidIndex && Find<ParticleSystemEntity>(entities, TargetEntityIndex, ThornEntityType.ParticleSystem) is ParticleSystemEntity targetEntity)
@@ -32,12 +32,7 @@ internal sealed class ParticleSystemPropertyAnimationEvent() : TypedEvent<ThornP
                 float percent = GetPercent(now);
                 if (Find<ParticleSystemEntity>(entities, EntityIndex, ThornEntityType.ParticleSystem) is ParticleSystemEntity particleSystem)
                 {
-                    float value = particleSystem.Parameter;
-                    if ((EventData.PropertyMask & 1) != 0)
-                    {
-                        value = Interpolate(_startParameter, target, percent);
-                    }
-                    particleSystem.SetParameter(value);
+                    particleSystem.SetParameter(Interpolate(_startParameter, target, percent));
                 }
             }
         }
@@ -46,13 +41,13 @@ internal sealed class ParticleSystemPropertyAnimationEvent() : TypedEvent<ThornP
 
     protected override void SetProperties(ThornParticleSystemPropertyAnimationEvent particleSystem)
     {
-        EventData.PropertyMask = particleSystem.PropertyMask;
+        EventData.AnimatesParameter = particleSystem.AnimatesParameter;
         EventData.TargetParameter = particleSystem.TargetParameter;
     }
 
     protected override void ClearProperties()
     {
-        EventData.PropertyMask = 0;
+        EventData.AnimatesParameter = false;
         EventData.TargetParameter = 0.0f;
     }
 }

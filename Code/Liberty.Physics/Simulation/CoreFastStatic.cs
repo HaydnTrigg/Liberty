@@ -10,8 +10,6 @@ internal class CoreFastStatic
 	public bool RotationInertiasAreEqual;
 	public float UpperLimitRadius;
 	public float MaxSurfaceDeviation;
-	public PhysicsEnvironment Environment;
-
 	internal FloatPoint _rotationInertia;
 
 	public FloatPoint RotationSpeedDampFactor;

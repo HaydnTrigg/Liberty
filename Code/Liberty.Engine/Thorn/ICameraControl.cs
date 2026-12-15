@@ -1,6 +1,6 @@
 namespace Liberty.Engine.Thorn;
 
-public interface ICameraControl
+public interface ICameraControl : IThornComponent
 {
     void SetHorizontalFov(float fov);
 

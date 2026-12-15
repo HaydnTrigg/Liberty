@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Space;
 
 public class ServerGun : ServerLauncher
 {
-    public ServerGun(Equip? equipment, ServerEquippedObject? owner) : base(equipment, owner)
+    public ServerGun(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
     }
 
@@ -13,7 +13,7 @@ public class ServerGun : ServerLauncher
             return false;
         }
 
-        GunEquip gun = (GunEquip)Equipment;
+        GunEquip gun = (GunEquip)RequiredEquipment;
         if (gun.Fire(target) != FireResult.Success)
         {
             return false;
@@ -31,9 +31,9 @@ public class ServerGun : ServerLauncher
         return true;
     }
 
-    public override void FireForward(uint client)
+    public override void FireForward(ClientId client)
     {
-        Vector target = ForwardTarget(Equipment);
+        Vector target = ForwardTarget(RequiredEquipment);
         bool fired = Fire(target);
 
         StarSystem? system = Owner.GetSystem();
@@ -43,14 +43,14 @@ public class ServerGun : ServerLauncher
             {
                 SimpleObject? @object = null;
                 ushort part = SubObjectIds.None;
-                ((GunEquip)Equipment).GetTarget(ref @object, ref part);
+                ((GunEquip)RequiredEquipment).GetTarget(ref @object, ref part);
                 if (@object != null)
                 {
                     target = @object.GetTransform().InverseRotateTranslate(target);
                 }
             }
 
-            global::System.Collections.Generic.List<ushort> guns = [Equipment.GetId()];
+            global::System.Collections.Generic.List<ushort> guns = [RequiredEquipment.GetId()];
             system.GunsFired(Owner.GetId(), guns, target, client);
         }
     }
@@ -62,7 +62,7 @@ public class ServerGun : ServerLauncher
             return false;
         }
 
-        if (((GunEquip)Equipment).MunitionArchetype().Seeker != Archetype.Munition.SeekerType.None)
+        if (((GunEquip)RequiredEquipment).MunitionArchetype().Seeker != Archetype.Munition.SeekerType.None)
         {
             LaunchMunitions(target);
         }
@@ -71,35 +71,31 @@ public class ServerGun : ServerLauncher
 
     public void LaunchMunitions(in Vector target)
     {
-        GunEquip gun = (GunEquip)Equipment;
+        GunEquip gun = (GunEquip)RequiredEquipment;
 
-        MunitionLaunch munition = new MunitionLaunch();
+        MunitionLaunch munition = new MunitionLaunch { Munition = gun.MunitionArchetype() };
         munition.OwnerId = Owner.GetId();
-        munition.Munition = gun.MunitionArchetype();
-        munition.LauncherId = Equipment.GetId();
+        munition.LauncherId = RequiredEquipment.GetId();
 
         foreach (ProjectileLaunchInfo launch in LaunchInfo(gun, target))
         {
             FillLaunch(munition, launch);
-            munition.TargetId = launch.Target != null ? launch.Target.GetId() : 0;
+            munition.TargetId = launch.Target != null ? launch.Target.GetId() : ObjectId.None;
             munition.TargetSubObject = launch.TargetSubObjectId;
-            Owner.StarSystem.LaunchMunition(munition);
+            Owner.RequiredSystem.LaunchMunition(munition);
         }
     }
 
     public void LaunchProjectiles(in Vector target)
     {
-        GunEquip gun = (GunEquip)Equipment;
-        StarSystem? system = Owner.StarSystem;
-
-        ProjectileLaunch projectile = new ProjectileLaunch();
+        GunEquip gun = (GunEquip)RequiredEquipment;
+        ProjectileLaunch projectile = new ProjectileLaunch { Munition = gun.MunitionArchetype() };
         projectile.OwnerId = Owner.GetId();
-        projectile.Munition = gun.MunitionArchetype();
 
         foreach (ProjectileLaunchInfo launch in LaunchInfo(gun, target))
         {
             FillLaunch(projectile, launch);
-            system.LaunchProjectiles(projectile);
+            Owner.RequiredSystem.LaunchProjectiles(projectile);
         }
     }
 }

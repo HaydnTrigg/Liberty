@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsAskStatus : GcsLine
 {
-    public GcsAskStatus(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsAskStatus(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         NpcDirectives? npc = system.FindShip(Sender);
         if (npc == null || !GcsLineParts.UseSenderVoice(this, VoiceFlags.Fidget))

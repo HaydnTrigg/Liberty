@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Common;
 
@@ -6,13 +7,13 @@ public static class Reputation
 {
     public struct Relation
     {
-        public uint Group;
+        public ReputationGroupId Group;
         public float Feelings;
     }
 
     public abstract class GroupCallback
     {
-        public abstract bool Process(uint group);
+        public abstract bool Process(ReputationGroupId group);
     }
 
     public const float MinReputation = -1.0f;
@@ -25,7 +26,7 @@ public static class Reputation
 
     public const float FriendlyReputation = 0.6f;
 
-    public static SortedDictionary<uint, uint>? GetChangedAffiliationClientMap()
+    public static SortedDictionary<ClientId, ReputationGroupId>? GetChangedAffiliationClientMap()
     {
         if (s_changedAffiliations.Count == 0)
         {
@@ -39,7 +40,7 @@ public static class Reputation
         s_groups.Clear();
     }
 
-    public static void Startup(string? file)
+    public static void Startup(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
@@ -57,7 +58,7 @@ public static class Reputation
             ini.ReadValue();
             string nickname = ini.GetValueString() ?? "";
 
-            uint id = Crc16.MakeId(nickname);
+            ReputationGroupId id = ReputationGroupId.FromNickname(nickname);
             if (!s_groups.TryGetValue(id, out ReputationGroup? group))
             {
                 group = new ReputationGroup();
@@ -65,21 +66,21 @@ public static class Reputation
             }
             group.Nickname = nickname;
             ini.ReadValue();
-            group.Name = (uint)FloatToInt(ini.GetValueFloat(0));
+            group.Name = (StringId)FloatToInt(ini.GetValueFloat(0));
             ini.ReadValue();
-            group.InfoCard = ini.IsValue("ids_info") ? (uint)FloatToInt(ini.GetValueFloat(0)) : 0;
+            group.InfoCard = ini.IsValue("ids_info") ? (StringId)FloatToInt(ini.GetValueFloat(0)) : StringId.None;
             ini.ReadValue();
-            group.ShortName = ini.IsValue("ids_short_name") ? (uint)FloatToInt(ini.GetValueFloat(0)) : 0;
+            group.ShortName = ini.IsValue("ids_short_name") ? (StringId)FloatToInt(ini.GetValueFloat(0)) : StringId.None;
         }
     }
 
-    public static void Save(ISave? save)
+    public static void Save(ISave save)
     {
         foreach (ReputationGroup group in s_groups.Values)
         {
             save.WriteHeader("Group");
             save.WriteString("nickname", group.Nickname);
-            foreach ((uint otherId, float feeling) in group.Feelings)
+            foreach ((ReputationGroupId otherId, float feeling) in group.Feelings)
             {
                 string feelingText = global::Liberty.Files.Ini.Numbers.FormatG(feeling);
                 save.WriteString("rep", feelingText + ", " + (s_groups.TryGetValue(otherId, out ReputationGroup? other) ? other.Nickname : ""));
@@ -99,7 +100,7 @@ public static class Reputation
             ini.ReadValue();
             string nickname = ini.GetValueString() ?? "";
 
-            if (!s_groups.TryGetValue(Crc16.MakeId(nickname), out ReputationGroup? group))
+            if (!s_groups.TryGetValue(ReputationGroupId.FromNickname(nickname), out ReputationGroup? group))
             {
                 continue;
             }
@@ -112,7 +113,7 @@ public static class Reputation
                     count++;
                     string other = ini.GetValueString(1) ?? "";
                     float feelings = (float)ini.GetValueNumber(0);
-                    uint id = Crc16.MakeId(other);
+                    ReputationGroupId id = ReputationGroupId.FromNickname(other);
                     group.Feelings.TryAdd(id, feelings);
                 }
             }
@@ -132,20 +133,20 @@ public static class Reputation
         }
     }
 
-    public static uint GetId(string nickname)
+    public static ReputationGroupId GetId(string nickname)
     {
         if (nickname.Length != 0)
         {
-            uint id = Crc16.MakeId(nickname);
+            ReputationGroupId id = ReputationGroupId.FromNickname(nickname);
             if (s_groups.ContainsKey(id))
             {
                 return id;
             }
         }
-        return unchecked((uint)(-1));
+        return ReputationGroupId.None;
     }
 
-    public static void GetNickname(ref string nickname, uint id)
+    public static void GetNickname(ref string nickname, ReputationGroupId id)
     {
         if (s_groups.TryGetValue(id, out ReputationGroup? group))
         {
@@ -153,19 +154,19 @@ public static class Reputation
         }
     }
 
-    public static uint GetName(uint id)
+    public static StringId GetName(ReputationGroupId id)
     {
-        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.Name : 0;
+        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.Name : StringId.None;
     }
 
-    public static uint GetShortName(uint id)
+    public static StringId GetShortName(ReputationGroupId id)
     {
-        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.ShortName : 0;
+        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.ShortName : StringId.None;
     }
 
-    public static uint GetInfoCard(uint id)
+    public static StringId GetInfoCard(ReputationGroupId id)
     {
-        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.InfoCard : 0;
+        return s_groups.TryGetValue(id, out ReputationGroup? group) ? group.InfoCard : StringId.None;
     }
 
     public static uint GroupCount()
@@ -173,9 +174,9 @@ public static class Reputation
         return (uint)s_groups.Count;
     }
 
-    public static void Enumerate(Reputation.GroupCallback? callback)
+    public static void Enumerate(Reputation.GroupCallback callback)
     {
-        foreach (uint id in s_groups.Keys)
+        foreach (ReputationGroupId id in s_groups.Keys)
         {
             if (!callback.Process(id))
             {
@@ -184,34 +185,34 @@ public static class Reputation
         }
     }
 
-    public static int GetFeelingsTowards(uint from, uint towards, ref float feelings)
+    public static bool GetFeelingsTowards(ReputationGroupId from, ReputationGroupId towards, ref float feelings)
     {
-        if (from == unchecked((uint)(-1)) || towards == unchecked((uint)(-1)))
+        if (from == ReputationGroupId.None || towards == ReputationGroupId.None)
         {
             feelings = 0.0f;
-            return 0;
+            return true;
         }
 
         if (!s_groups.TryGetValue(from, out ReputationGroup? group))
         {
-            return -1;
+            return false;
         }
         if (!s_groups.ContainsKey(towards))
         {
-            return -2;
+            return false;
         }
         feelings = 0.0f;
         GetGroupFeelings(group, from, towards, ref feelings);
-        return 0;
+        return true;
     }
 
-    public static bool IsStoryFaction(uint group)
+    public static bool IsStoryFaction(ReputationGroupId group)
     {
         if (s_storyFactions.Count == 0)
         {
             foreach (string name in s_storyFactionNames)
             {
-                s_storyFactions.Add(Crc16.MakeId(name));
+                s_storyFactions.Add(ReputationGroupId.FromNickname(name));
             }
         }
         return s_storyFactions.Contains(group);
@@ -239,7 +240,7 @@ public static class Reputation
         Reputation.Vibe.FreeDynamic();
     }
 
-    public static SortedDictionary<uint, float>? GroupFeelings(uint group)
+    public static SortedDictionary<ReputationGroupId, float>? GroupFeelings(ReputationGroupId group)
     {
         return s_groups.TryGetValue(group, out ReputationGroup? found) ? found.Feelings : null;
     }
@@ -247,10 +248,10 @@ public static class Reputation
     internal class ReputationGroup
     {
         public string Nickname = "";
-        public uint Name = 0;
-        public uint InfoCard = 0;
-        public uint ShortName = 0;
-        public SortedDictionary<uint, float> Feelings = [];
+        public StringId Name = StringId.None;
+        public StringId InfoCard = StringId.None;
+        public StringId ShortName = StringId.None;
+        public SortedDictionary<ReputationGroupId, float> Feelings = [];
     }
 
     internal class Adjustment
@@ -275,16 +276,16 @@ public static class Reputation
 
     internal const float NewAffiliationFeelings = 0.9f;
 
-    internal static readonly string?[] s_storyFactionNames =
+    internal static readonly string[] s_storyFactionNames =
     {
         "fc_ln_grp", "fc_kn_grp", "fc_rn_grp", "fc_n_grp", "fc_or_grp", "fc_f_grp", "fc_q_grp", "fc_ouk_grp", "fc_uk_grp",
     };
 
-    internal static SortedDictionary<uint, Reputation.ReputationGroup> s_groups = [];
+    internal static SortedDictionary<ReputationGroupId, Reputation.ReputationGroup> s_groups = [];
 
-    internal static List<uint> s_storyFactions = [];
+    internal static List<ReputationGroupId> s_storyFactions = [];
 
-    internal static SortedDictionary<uint, uint> s_changedAffiliations = [];
+    internal static SortedDictionary<ClientId, ReputationGroupId> s_changedAffiliations = [];
 
     internal static Dictionary<int, VibeInfo> s_dynamicVibes = [];
 
@@ -313,9 +314,9 @@ public static class Reputation
         return 0.0f;
     }
 
-    internal static void GetGroupFeelings(Reputation.ReputationGroup? group, uint id, uint other, ref float feelings)
+    internal static void GetGroupFeelings(Reputation.ReputationGroup? group, ReputationGroupId id, ReputationGroupId other, ref float feelings)
     {
-        if (group == null || other == unchecked((uint)(-1)))
+        if (group == null || other == ReputationGroupId.None)
         {
             feelings = 0.0f;
         }
@@ -376,10 +377,10 @@ public static class Reputation
         }
 
         float feelings = 0.0f;
-        Reputation.GetGroupFeelings(from.Group, (uint)from.Affiliation, (uint)towards.Affiliation, ref feelings);
+        Reputation.GetGroupFeelings(from.Group, from.Affiliation, towards.Affiliation, ref feelings);
 
         float attitude = towards.IsPlayer() ? 0.0f : feelings;
-        attitude += towards.FeelingsTowards((uint)from.Affiliation);
+        attitude += towards.FeelingsTowards(from.Affiliation);
         foreach (Reputation.Adjustment adjustment in from.Adjustments)
         {
             if (adjustment.Vibe == towardsId)
@@ -391,7 +392,7 @@ public static class Reputation
         return attitude;
     }
 
-    internal static int GetAttitude(int from, int towards, ref float attitude, out VibeInfo? fromVibe, out VibeInfo? towardsVibe)
+    internal static bool GetAttitude(int from, int towards, ref float attitude, out VibeInfo? fromVibe, out VibeInfo? towardsVibe)
     {
         attitude = Reputation.NeutralReputation;
         towardsVibe = null;
@@ -399,19 +400,19 @@ public static class Reputation
         fromVibe = Reputation.GetVibe(from);
         if (fromVibe == null)
         {
-            return -2;
+            return false;
         }
         towardsVibe = Reputation.GetVibe(towards);
         if (towardsVibe == null)
         {
-            return -3;
+            return false;
         }
 
         attitude = Reputation.RoundAttitude(Reputation.ClampFeelings(Reputation.Attitude(fromVibe, towardsVibe, towards)));
-        return 0;
+        return true;
     }
 
-    internal static float GroupFeelingsTowards(int id, uint group)
+    internal static float GroupFeelingsTowards(int id, ReputationGroupId group)
     {
         float feelings = Reputation.NeutralReputation;
         Reputation.Vibe.GetGroupFeelingsTowards(id, group, ref feelings);
@@ -420,21 +421,21 @@ public static class Reputation
 
     internal class VibeInfo
     {
-        public void SetName(string? text)
+        public void SetName(string text)
         {
             Name = text;
         }
 
         public bool IsPlayer()
         {
-            return Client != 0;
+            return Client != ClientId.None;
         }
 
-        public float FeelingsTowards(uint towards)
+        public float FeelingsTowards(ReputationGroupId towards)
         {
-            if (towards != unchecked((uint)(-1)))
+            if (towards != ReputationGroupId.None)
             {
-                foreach ((uint group, float feelings) in Relations)
+                foreach ((ReputationGroupId group, float feelings) in Relations)
                 {
                     if (group == towards)
                     {
@@ -445,7 +446,7 @@ public static class Reputation
             return 0.0f;
         }
 
-        public void SetRelation(uint towards, float feelings)
+        public void SetRelation(ReputationGroupId towards, float feelings)
         {
             int index = Relations.FindIndex(relation => relation.group == towards);
             if (index >= 0)
@@ -475,21 +476,21 @@ public static class Reputation
 
         public const int NameLength = 23;
 
-        public int Affiliation = -1;
+        public ReputationGroupId Affiliation = ReputationGroupId.None;
 
         public float PlayerAttitude = 0.0f;
 
-        public uint Client = 0;
+        public ClientId Client;
 
         public Reputation.ReputationGroup? Group;
 
         public FormattedText FirstName = new();
         public FormattedText SecondName = new();
-        public uint InfoCard = 0;
+        public StringId InfoCard = StringId.None;
         public string Name { get; set => field = value is { Length: > NameLength } ? value[..NameLength] : value; } = "";
         public uint Rank = 0;
 
-        public List<(uint group, float feelings)> Relations = [];
+        public List<(ReputationGroupId group, float feelings)> Relations = [];
 
         public List<Reputation.Adjustment> Adjustments = [];
 
@@ -517,33 +518,33 @@ public static class Reputation
 
         public void UpdateAffiliation()
         {
-            if (Client == 0)
+            if (Client == ClientId.None)
             {
                 return;
             }
 
-            int bestGroup = -1;
+            ReputationGroupId bestGroup = ReputationGroupId.None;
             float best = Reputation.NewAffiliationFeelings;
-            foreach ((uint group, float feelings) in Relations)
+            foreach ((ReputationGroupId group, float feelings) in Relations)
             {
-                if (group == (uint)Affiliation && feelings > Reputation.KeepAffiliationFeelings)
+                if (group == Affiliation && feelings > Reputation.KeepAffiliationFeelings)
                 {
                     return;
                 }
                 if (feelings > best && !Reputation.IsStoryFaction(group))
                 {
-                    bestGroup = (int)group;
+                    bestGroup = group;
                     best = feelings;
                 }
             }
 
             if (bestGroup != Affiliation)
             {
-                int old = Affiliation;
+                ReputationGroupId old = Affiliation;
                 Affiliation = bestGroup;
                 if (!GameMode.IsSinglePlayer())
                 {
-                    Reputation.s_changedAffiliations[Client] = (uint)old;
+                    Reputation.s_changedAffiliations[Client] = old;
                 }
                 Group = null;
             }
@@ -569,11 +570,11 @@ public static class Reputation
             return GetVibe(id) != null;
         }
 
-        public static int Alloc(int id)
+        public static bool Alloc(int id)
         {
             if (id == -1)
             {
-                return -1;
+                return false;
             }
 
             if (s_staticVibesLoading)
@@ -599,7 +600,7 @@ public static class Reputation
                     s_dynamicVibes.Add(id, new VibeInfo());
                 }
             }
-            return 0;
+            return true;
         }
 
         public static void EnsureExists(int id)
@@ -626,7 +627,7 @@ public static class Reputation
             }
         }
 
-        public static void Get(int id, ref uint affiliation, ref uint rank, ref byte count, global::System.Span<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, ref string? name)
+        public static void Get(int id, ref ReputationGroupId affiliation, ref uint rank, ref byte count, global::System.Span<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, ref string? name)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
@@ -634,10 +635,10 @@ public static class Reputation
                 return;
             }
 
-            affiliation = (uint)vibe.Affiliation;
+            affiliation = vibe.Affiliation;
             rank = vibe.Rank;
             count = 0;
-            foreach ((uint group, float feelings) in vibe.Relations)
+            foreach ((ReputationGroupId group, float feelings) in vibe.Relations)
             {
                 relations[count].Group = group;
                 relations[count].Feelings = feelings;
@@ -648,7 +649,7 @@ public static class Reputation
             name = vibe.Name;
         }
 
-        public static void Set(int id, uint affiliation, uint rank, byte count, global::System.ReadOnlySpan<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, string? name)
+        public static void Set(int id, ReputationGroupId affiliation, uint rank, byte count, global::System.ReadOnlySpan<Reputation.Relation> relations, FormattedText firstName, FormattedText secondName, string name)
         {
             if (id == -1)
             {
@@ -660,8 +661,8 @@ public static class Reputation
                 return;
             }
 
-            vibe.Affiliation = (int)affiliation;
-            if (vibe.Client == 0)
+            vibe.Affiliation = affiliation;
+            if (vibe.Client == ClientId.None)
             {
                 vibe.Group = s_groups.GetValueOrDefault(affiliation);
             }
@@ -682,7 +683,7 @@ public static class Reputation
             vibe.UpdateAffiliation();
         }
 
-        public static void SetClientId(int id, uint client)
+        public static void SetClientId(int id, ClientId client)
         {
             if (!s_dynamicVibes.TryGetValue(id, out VibeInfo? dynamic))
             {
@@ -691,9 +692,9 @@ public static class Reputation
             dynamic.Client = client;
         }
 
-        public static uint GetClientId(int id)
+        public static ClientId GetClientId(int id)
         {
-            return s_dynamicVibes.TryGetValue(id, out VibeInfo? vibe) ? vibe.Client : 0;
+            return s_dynamicVibes.TryGetValue(id, out VibeInfo? vibe) ? vibe.Client : ClientId.None;
         }
 
         public static uint Count()
@@ -701,61 +702,61 @@ public static class Reputation
             return (uint)(s_staticVibes.Count + s_dynamicVibes.Count);
         }
 
-        public static int GetGroupFeelingsTowards(int id, uint group, ref float feelings)
+        public static bool GetGroupFeelingsTowards(int id, ReputationGroupId group, ref float feelings)
         {
             feelings = NeutralReputation;
 
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
-            if (GetFeelingsTowards(group, (uint)vibe.Affiliation, ref feelings) != 0)
+            if (!GetFeelingsTowards(group, vibe.Affiliation, ref feelings))
             {
-                return -3;
+                return false;
             }
             if (vibe.IsPlayer())
             {
                 feelings = 0.0f;
             }
             feelings = ClampFeelings(feelings + vibe.FeelingsTowards(group));
-            return 0;
+            return true;
         }
 
-        public static int SetRank(int id, uint rank)
+        public static bool SetRank(int id, uint rank)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             vibe.Rank = rank;
-            return 0;
+            return true;
         }
 
-        public static int GetRank(int id, ref uint rank)
+        public static bool GetRank(int id, ref uint rank)
         {
             rank = 0;
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             rank = vibe.Rank;
-            return 0;
+            return true;
         }
 
-        public static int GetName(int id, FormattedText firstName, FormattedText secondName, ref string? name)
+        public static bool GetName(int id, FormattedText firstName, FormattedText secondName, [NotNullIfNotNull(nameof(name))] ref string? name)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             firstName.CopyFrom(vibe.FirstName);
             secondName.CopyFrom(vibe.SecondName);
             name = vibe.Name;
-            return 0;
+            return true;
         }
 
         public static void SetName(int id, FormattedText firstName, FormattedText secondName, string? name)
@@ -777,9 +778,9 @@ public static class Reputation
             }
         }
 
-        public static void GetInfocard(int id, ref uint infoCard)
+        public static void GetInfocard(int id, ref StringId infoCard)
         {
-            infoCard = 0;
+            infoCard = StringId.None;
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
@@ -788,7 +789,7 @@ public static class Reputation
             infoCard = vibe.InfoCard;
         }
 
-        public static void SetInfocard(int id, uint infoCard)
+        public static void SetInfocard(int id, StringId infoCard)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
@@ -798,48 +799,48 @@ public static class Reputation
             vibe.InfoCard = infoCard;
         }
 
-        public static int SetAffiliation(int id, uint affiliation, bool notify)
+        public static bool SetAffiliation(int id, ReputationGroupId affiliation, bool notify)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             if (!s_groups.TryGetValue(affiliation, out ReputationGroup? affiliationGroup))
             {
-                return -3;
+                return false;
             }
 
-            if ((uint)vibe.Affiliation != affiliation)
+            if (vibe.Affiliation != affiliation)
             {
-                int old = vibe.Affiliation;
-                vibe.Affiliation = (int)affiliation;
+                ReputationGroupId old = vibe.Affiliation;
+                vibe.Affiliation = affiliation;
                 if (GameMode.IsSinglePlayer() || !notify)
                 {
                     vibe.Group = affiliationGroup;
                 }
                 else
                 {
-                    s_changedAffiliations[vibe.Client] = (uint)old;
+                    s_changedAffiliations[vibe.Client] = old;
                     vibe.Group = null;
                 }
             }
-            return 0;
+            return true;
         }
 
-        public static int SetGroupFeelingsTowards(int id, uint group, float feelings)
+        public static bool SetGroupFeelingsTowards(int id, ReputationGroupId group, float feelings)
         {
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
 
-            int result = -3;
+            bool result = false;
             float groupFeelings = 0.0f;
-            if (GetFeelingsTowards(group, (uint)vibe.Affiliation, ref groupFeelings) == 0)
+            if (GetFeelingsTowards(group, vibe.Affiliation, ref groupFeelings))
             {
-                result = 0;
+                result = true;
                 feelings -= vibe.IsPlayer() ? 0.0f : groupFeelings;
                 if (s_groups.ContainsKey(group))
                 {
@@ -849,46 +850,46 @@ public static class Reputation
 
             if (vibe.IsPlayer())
             {
-                uint affiliation = (uint)vibe.Affiliation;
-                if (affiliation != unchecked((uint)(-1)))
+                ReputationGroupId affiliation = vibe.Affiliation;
+                if (affiliation != ReputationGroupId.None)
                 {
                     if (!(vibe.FeelingsTowards(affiliation) <= KeepAffiliationFeelings))
                     {
                         return result;
                     }
-                    vibe.Affiliation = -1;
+                    vibe.Affiliation = ReputationGroupId.None;
                 }
                 vibe.UpdateAffiliation();
             }
             return result;
         }
 
-        public static int GetAffiliation(int id, ref uint affiliation, bool notPlayer)
+        public static bool GetAffiliation(int id, ref ReputationGroupId affiliation, bool notPlayer)
         {
-            affiliation = unchecked((uint)(-1));
+            affiliation = ReputationGroupId.None;
             VibeInfo? vibe = GetVibe(id);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             if (!notPlayer || !vibe.IsPlayer())
             {
-                affiliation = (uint)vibe.Affiliation;
+                affiliation = vibe.Affiliation;
             }
-            return 0;
+            return true;
         }
 
-        public static int AttitudeTowards(int from, int towards, ref float attitude)
+        public static bool AttitudeTowards(int from, int towards, ref float attitude)
         {
             return Reputation.GetAttitude(from, towards, ref attitude, out _, out _);
         }
 
-        public static int AttitudeTowardsSymmetrical(int from, int towards, ref float attitude, ref float back)
+        public static bool AttitudeTowardsSymmetrical(int from, int towards, ref float attitude, ref float back)
         {
-            int result = Reputation.GetAttitude(from, towards, ref attitude, out VibeInfo? fromVibe, out VibeInfo? towardsVibe);
-            if (result == 0)
+            bool result = Reputation.GetAttitude(from, towards, ref attitude, out VibeInfo? fromVibe, out VibeInfo? towardsVibe);
+            if (fromVibe != null && towardsVibe != null)
             {
-                back = RoundAttitude(ClampFeelings(Attitude(towardsVibe!, fromVibe!, from)));
+                back = RoundAttitude(ClampFeelings(Attitude(towardsVibe, fromVibe, from)));
             }
             return result;
         }
@@ -903,16 +904,16 @@ public static class Reputation
             vibe.PlayerAttitude = attitude;
         }
 
-        public static int AdjustAttitude(int from, int towards, float attitude)
+        public static bool AdjustAttitude(int from, int towards, float attitude)
         {
             VibeInfo? vibe = GetVibe(from);
             if (vibe == null)
             {
-                return -2;
+                return false;
             }
             if (GetVibe(towards) == null)
             {
-                return -3;
+                return false;
             }
 
             Adjustment? adjustment = vibe.FindAdjustment(towards);
@@ -922,10 +923,10 @@ public static class Reputation
                 vibe.Adjustments.Insert(0, adjustment);
             }
 
-            uint affiliation = 0;
+            ReputationGroupId affiliation = default;
             GetAffiliation(from, ref affiliation, false);
             adjustment.Offset = attitude - GroupFeelingsTowards(towards, affiliation);
-            return 0;
+            return true;
         }
     }
 }

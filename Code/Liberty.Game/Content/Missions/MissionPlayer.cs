@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
 
@@ -5,7 +6,7 @@ namespace Liberty.Game.Content.Missions;
 
 public class MissionPlayer
 {
-    public MissionPlayer(uint id, Mission? mission)
+    public MissionPlayer(ClientId id, Mission? mission)
     {
         this.Id = id;
         this.Mission = mission;
@@ -14,13 +15,16 @@ public class MissionPlayer
         Resending = false;
     }
 
-    public uint Id;
+    public ClientId Id;
 
     public OwnedObjectiveList Objectives = new();
 
     public Mission? Mission;
 
     public ContentPlayer? Record;
+
+    public ContentPlayer RequiredRecord =>
+        Record ?? throw new InvalidOperationException("The mission's player has no record.");
 
     public bool InTradeLane;
 
@@ -46,7 +50,9 @@ public class MissionPlayer
     {
         OwnedObjectiveList saved = Objectives.Clone();
         OwnedObjectiveList temporary = new();
-        temporary.Create(7, Mission)!.SetState(137);
+        TextObjective text = new(Mission);
+        temporary.Add(text);
+        text.SetState(new() { Kind = ObjectiveKind.Hidden, QueueReset = true });
 
         Objectives.CopyFrom(temporary);
         SendObjectives();
@@ -62,7 +68,7 @@ public class MissionPlayer
         {
             return;
         }
-        if (Record!.GetMission() != Mission.Id && Record.GetMission() != 0)
+        if (RequiredRecord.GetMission() != Mission.Id && RequiredRecord.GetMission() != 0)
         {
             return;
         }
@@ -70,9 +76,9 @@ public class MissionPlayer
         Mission.ResendTimer = 0.0f;
 
         uint count = 0;
-        foreach (MissionObjective? objective in Objectives)
+        foreach (MissionObjective objective in Objectives)
         {
-            if (!objective!.Hidden && objective.UpdateText())
+            if (!objective.Hidden && objective.UpdateText())
             {
                 count++;
             }
@@ -88,57 +94,45 @@ public class MissionPlayer
         Player.MissionObjective[] objectives = MissionObjective.NewMissionObjectives((int)count);
         int index = 0;
 
-        foreach (MissionObjective? objective in Objectives)
+        foreach (MissionObjective objective in Objectives)
         {
-            if (objective!.Hidden)
+            if (objective.Hidden)
             {
                 objective.Index = -1;
                 continue;
             }
 
-            Player.MissionObjective state = objective.Objective;
-            if (!Resending && (state.Changes & Player.ObjectiveChanges.Queued) != 0)
+            Player.MissionObjective shown = objective.Objective;
+            if (!Resending && shown.State.Queued)
             {
                 bool known = false;
-                foreach (MissionObjective? sent in SentObjectives)
+                foreach (MissionObjective sent in SentObjectives)
                 {
-                    if (sent!.IsSameObjective(objective))
+                    if (sent.IsSameObjective(objective))
                     {
                         known = true;
                         break;
                     }
                 }
 
-                if (known)
+                if (!known)
                 {
-                    if ((state.Changes & Player.ObjectiveChanges.RepeatChanges) != 0)
-                    {
-                        state.Changes &= ~Player.ObjectiveChanges.RepeatChanges;
-                    }
-                    else
-                    {
-                        state.Changes &= ~Player.ObjectiveChanges.Logged;
-                        if ((state.Changes & Player.ObjectiveChanges.QueueAgain) != 0)
-                        {
-                            state.Changes &= ~Player.ObjectiveChanges.QueueAgain;
-                        }
-                        else
-                        {
-                            state.Changes &= ~Player.ObjectiveChanges.Queued;
-                        }
-                    }
+                    shown.State = shown.State with { QueueAgain = false };
+                    SentObjectives.Add(objective.CloneObjective());
+                }
+                else if (shown.State.RepeatChanges)
+                {
+                    shown.State = shown.State with { RepeatChanges = false };
                 }
                 else
                 {
-                    state.Changes &= ~Player.ObjectiveChanges.QueueAgain;
-                    SentObjectives.Add(objective.CloneObjective());
+                    shown.State = shown.State with { Logged = false, Queued = shown.State.QueueAgain, QueueAgain = false };
                 }
             }
 
-            if (objective.TextId == 1)
+            if (objective.TextId == FormattedStringIds.IdsSpace)
             {
-                state.Kind = Player.ObjectiveKind.Hidden;
-                state.Changes &= Player.ObjectiveChanges.Reset;
+                shown.State = new() { Kind = ObjectiveKind.Hidden, QueueReset = shown.State.QueueReset };
             }
             objective.Index = index;
             objectives[index].CopyFrom(objective.Objective);

@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Meshes;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
@@ -28,7 +29,7 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
 
     internal int InstanceCount { get; set; }
 
-    public bool Render(IRenderCamera camera, nint instance, MaterialRenderFlags flags, Transform? modifier, IMaterial? material)
+    public bool Render(IRenderCamera camera, nint instance, DrawOptions options, Transform? modifier, IMaterial? material)
     {
         if (Mesh is not VMeshEntry mesh)
         {
@@ -38,24 +39,21 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
         RenderPipeline pipeline = _owner.Pipeline;
         Transform worldToView = camera.InverseTransform;
         Transform objectToWorld = _owner.Engine.GetTransform(instance);
-        if ((flags & MaterialRenderFlags.KeepTransforms) == 0)
+        if (MaterialStates.ViewSpaceLights(pipeline))
         {
-            if (MaterialStates.ViewSpaceLights(pipeline))
-            {
-                pipeline.SetModelView(modifier is Transform modifierTransform ? worldToView * (modifierTransform * objectToWorld) : worldToView * objectToWorld);
-            }
-            else if (modifier != null)
-            {
-                pipeline.SetWorld(objectToWorld);
-            }
-            else
-            {
-                pipeline.SetWorld(objectToWorld);
-                pipeline.SetView(worldToView);
-            }
+            pipeline.SetModelView(modifier is Transform modifierTransform ? worldToView * (modifierTransform * objectToWorld) : worldToView * objectToWorld);
+        }
+        else if (modifier != null)
+        {
+            pipeline.SetWorld(objectToWorld);
+        }
+        else
+        {
+            pipeline.SetWorld(objectToWorld);
+            pipeline.SetView(worldToView);
         }
 
-        flags |= MaterialRenderFlags.Prebound | MaterialRenderFlags.PersistentIndices | MaterialRenderFlags.PersistentVertices;
+        options = options with { Prebound = true, PersistentIndices = true, PersistentVertices = true };
 
         VMeshData data = mesh.Data;
         MaterialContext context = new()
@@ -91,7 +89,7 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
                 context.IndexBuffer = indexBuffer;
                 groupMaterial.Apply(context);
                 groupMaterial.Render(context, data.PrimitiveType, group.StartVertex, (ushort)(group.EndVertex - group.StartVertex + 1),
-                    startIndex, group.IndexCount, flags);
+                    startIndex, group.IndexCount, options);
                 groupMaterial.Unapply(context);
             }
 
@@ -181,9 +179,9 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
         _lockedFaceGroup = -1;
     }
 
-    public void GetFaceGroupPrimitiveType(out uint primitiveType)
+    public void GetFaceGroupPrimitiveType(out PrimitiveType primitiveType)
     {
-        primitiveType = Mesh?.Data.PrimitiveType ?? 0;
+        primitiveType = Mesh?.Data.PrimitiveType ?? default;
     }
 
     public void GetFaceGroupMaterial(out IMaterial? material)
@@ -196,25 +194,8 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
         material = Mesh.Materials[MeshReference.StartGroup + _lockedFaceGroup];
     }
 
-    public GraphicsResult LockFaceGroupData(uint elements)
-    {
-        if (_lockedFaceGroup < 0 || Mesh == null)
-        {
-            return GraphicsResult.Failed;
-        }
-        return VMeshData.HasElement(Mesh.Data.VertexFormat, elements) ? GraphicsResult.Ok : GraphicsResult.NotFound;
-    }
-
-    public GraphicsResult GetFaceGroupData(uint element, out int offset, out int count)
-    {
-        offset = count = 0;
-        if (_lockedFaceGroup < 0 || Mesh == null || !Mesh.Data.GetElement(element, MeshReference.StartVertex, out offset, out _, out _))
-        {
-            return GraphicsResult.Failed;
-        }
-        count = MeshReference.VertexCount;
-        return GraphicsResult.Ok;
-    }
+    public GraphicsResult LockFaceGroupData(bool angles) =>
+        _lockedFaceGroup < 0 || Mesh == null ? GraphicsResult.Failed : GraphicsResult.NotFound;
 
     public void GetFaceGroupIndices(out ReadOnlyMemory<ushort> indices)
     {
@@ -227,16 +208,17 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
         indices = Clamped(Mesh.Data.Indices, groupNumber * 3, Mesh.Data.Groups[groupNumber].IndexCount);
     }
 
-    void IMesh.LockFaceGroupIndices(uint elements) => LockFaceGroupData(elements);
-
-    void IMesh.GetFaceGroupData<T>(uint element, out ReadOnlySpan<T> data, out uint count)
+    void IMesh.LockFaceGroupIndices()
     {
-        GraphicsResult result = GetFaceGroupData(element, out int offset, out int itemCount);
-        data = result == GraphicsResult.Ok ? MemoryMarshal.Cast<byte, T>(Mesh!.Data.Bytes.AsSpan(offset)) : default;
-        count = (uint)itemCount;
     }
 
-    void IMesh.GetFaceGroupIndices(uint element, out ReadOnlySpan<ushort> indices, out uint count)
+    void IMesh.GetFaceGroupData<T>(MeshElement element, out ReadOnlySpan<T> data, out uint count)
+    {
+        data = default;
+        count = 0;
+    }
+
+    void IMesh.GetFaceGroupIndices(MeshElement element, out ReadOnlySpan<ushort> indices, out uint count)
     {
         GetFaceGroupIndices(out ReadOnlyMemory<ushort> memory);
         indices = memory.Span;
@@ -250,7 +232,6 @@ public sealed class VMeshPart : IMeshEdges, IMaterialHookUp, IMesh, IRenderableM
         {
             return false;
         }
-        LockFaceGroupData(MeshElements.Edges | MeshElements.EdgeAngles);
         UnlockFaceGroup();
         return true;
     }

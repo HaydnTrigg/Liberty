@@ -8,9 +8,8 @@ public class KeyCommand
     public KeyCommand()
     {
         Id = UserCommand.None;
-        IdsName = 0;
-        IdsInfo = 0;
-        State = KeyCommandStates.KeyDown;
+        IdsName = StringId.None;
+        IdsInfo = StringId.None;
     }
 
     public bool IsValid()
@@ -18,27 +17,33 @@ public class KeyCommand
         return Id != UserCommand.None;
     }
 
-    public int Id;
+    public UserCommand Id;
 
-    public int IdsName;
+    public StringId IdsName;
 
-    public int IdsInfo;
+    public StringId IdsInfo;
 
-    public KeyCommandStates State;
+    public bool OnKeyDown = true;
+
+    public bool OnKeyUp;
+
+    public bool OnRepeat;
+
+    public bool IgnoresModifiers;
 
     public List<Key> Keys = [];
 
     public bool Match(Key key, KeyMapState @event)
     {
-        if ((State & (@event.Down ? KeyCommandStates.KeyDown : KeyCommandStates.KeyUp)) == 0)
+        if (!(@event.Down ? OnKeyDown : OnKeyUp))
         {
             return false;
         }
-        if (@event.Repeat && (State & KeyCommandStates.Repeat) == 0)
+        if (@event.Repeat && !OnRepeat)
         {
             return false;
         }
-        if ((State & KeyCommandStates.ShiftIgnore) != 0)
+        if (IgnoresModifiers)
         {
             return true;
         }
@@ -60,36 +65,39 @@ public class KeyCommand
             }
             else if (reader.IsValue("ids_name"))
             {
-                IdsName = FloatToInt(reader.GetValueFloat(0));
+                IdsName = (StringId)FloatToInt(reader.GetValueFloat(0));
             }
             else if (reader.IsValue("ids_info"))
             {
-                IdsInfo = FloatToInt(reader.GetValueFloat(0));
+                IdsInfo = (StringId)FloatToInt(reader.GetValueFloat(0));
             }
             else if (reader.IsValue("state"))
             {
-                KeyCommandStates flags = KeyCommandStates.None;
+                OnKeyDown = OnKeyUp = OnRepeat = IgnoresModifiers = false;
                 for (int valueIndex = 0; !reader.IsValueEmpty((uint)valueIndex); valueIndex++)
                 {
                     string? value = reader.GetValueString((uint)valueIndex);
                     if (string.Equals(value, "keydown", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KeyCommandStates.KeyDown;
+                        OnKeyDown = true;
                     }
                     else if (string.Equals(value, "keyup", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KeyCommandStates.KeyUp;
+                        OnKeyUp = true;
                     }
                     else if (string.Equals(value, "repeat", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KeyCommandStates.Repeat;
+                        OnRepeat = true;
                     }
                     else if (string.Equals(value, "shift_ignore", StringComparison.OrdinalIgnoreCase))
                     {
-                        flags |= KeyCommandStates.ShiftIgnore;
+                        IgnoresModifiers = true;
                     }
                 }
-                State = flags != KeyCommandStates.None ? flags : KeyCommandStates.KeyDown;
+                if (!(OnKeyDown || OnKeyUp || OnRepeat || IgnoresModifiers))
+                {
+                    OnKeyDown = true;
+                }
             }
             else if (reader.IsValue("key"))
             {

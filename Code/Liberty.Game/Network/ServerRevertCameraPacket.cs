@@ -4,6 +4,6 @@ public class ServerRevertCameraPacket : Packet
 {
     public ServerRevertCameraPacket()
     {
-        SetType(ServerPacketType.RevertCamera);
+        SetType(PacketType.RevertCamera);
     }
 }

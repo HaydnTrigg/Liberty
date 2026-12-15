@@ -56,11 +56,11 @@ public class ThornCompound : ThornComponent
 
     public Csys Frame = new();
 
-    public int[] Motions = new int[16];
+    public int[] Motions = new int[MaxMotions];
 
-    public int[] MotionEvents = new int[16];
+    public int[] MotionEvents = new int[MaxMotions];
 
-    public bool[] MotionUsed = new bool[16];
+    public bool[] MotionUsed = new bool[MaxMotions];
 
     public HardpointSummary Hardpoints = new();
 
@@ -70,7 +70,7 @@ public class ThornCompound : ThornComponent
         base.Destruct();
     }
 
-    public ThornCompound(Csys csys, Csys origin, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornCompound(Csys csys, Csys origin, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Model = null;
         Instance = -1;
@@ -98,7 +98,7 @@ public class ThornCompound : ThornComponent
         {
             Model.LightGroup = 3;
             Model.SortGroup = 0;
-            Model.RenderType = 0;
+            Model.RenderType = ThornRenderType.Model;
             Model.RunningLights = false;
         }
     }
@@ -132,7 +132,7 @@ public class ThornCompound : ThornComponent
             this.Motions[slot] = EngineHost.Animation.CreateScriptInstance(Scripts, Instance, motion.ScriptName);
             if (this.Motions[slot] != -1)
             {
-                EngineHost.Animation.ScriptStart(this.Motions[slot], (global::Liberty.Engine.Scene.Animation.AnimationFlags)motion.EventFlags, motion.StartTime, motion.TimeScale,
+                EngineHost.Animation.ScriptStart(this.Motions[slot], global::Liberty.Engine.Scene.Animation.AnimationOptions.FromEventFlags(motion.EventFlags), motion.StartTime, motion.TimeScale,
                     motion.TransitionDuration, motion.Weight, motion.TranslationScale, null);
             }
         }
@@ -165,7 +165,7 @@ public class ThornCompound : ThornComponent
         Frame.Position = position;
         Vector instancePosition = Frame.Position + Frame.Orientation * Origin.Position;
         EngineHost.Engine.SetPosition(Instance, SceneFrame.TransformFromFrame(instancePosition));
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        EngineHost.Engine.UpdateInstance(Instance, 0);
     }
 
     public override void SetOrientation(Matrix3 orientation)
@@ -173,7 +173,7 @@ public class ThornCompound : ThornComponent
         Frame.Orientation = orientation;
         Matrix3 instanceOrientation = Frame.Orientation * Origin.Orientation;
         EngineHost.Engine.SetOrientation(Instance, SceneFrame.TransformFromFrame(instanceOrientation));
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0);
+        EngineHost.Engine.UpdateInstance(Instance, 0);
     }
 
     public override void GetPosition(ref Vector position)
@@ -190,15 +190,15 @@ public class ThornCompound : ThornComponent
         orientation = instanceOrientation * Origin.Orientation.Transpose();
     }
 
-    public override void GetPartTransform(uint targetType, string? targetPart, ref Transform transform)
+    public override void GetPartTransform(global::Liberty.Engine.Thorn.ThornTargetType targetType, string? targetPart, ref Transform transform)
     {
-        if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Root || (targetType == global::Liberty.Engine.Thorn.ThornTarget.Part && (string.IsNullOrEmpty(targetPart) || string.Equals(targetPart, "root", StringComparison.OrdinalIgnoreCase))))
+        if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Root || (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Part && (string.IsNullOrEmpty(targetPart) || string.Equals(targetPart, "root", StringComparison.OrdinalIgnoreCase))))
         {
             GetRootTransform(ref transform);
             return;
         }
 
-        if (targetType == global::Liberty.Engine.Thorn.ThornTarget.Hardpoint)
+        if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Hardpoint)
         {
             int index = Hardpoints.FindName(targetPart);
             if (index == -1)

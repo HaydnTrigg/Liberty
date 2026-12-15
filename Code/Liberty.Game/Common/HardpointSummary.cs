@@ -5,13 +5,9 @@ namespace Liberty.Game.Common;
 public class HardpointSummary
 {
     private int _count;
-    private string?[]? _names;
-    private global::Liberty.Engine.Scene.HardpointInfo[]? _infos;
-    private int[]? _instances;
-    private int _fillInstance;
-    private int _fillArchetype;
-    private int _fillIndex;
-
+    private string?[] _names = [];
+    private global::Liberty.Engine.Scene.HardpointInfo[] _infos = [];
+    private int[] _instances = [];
     public HardpointSummary()
     {
         Clear();
@@ -27,12 +23,9 @@ public class HardpointSummary
     public void Clear()
     {
         _count = 0;
-        _names = null;
-        _infos = null;
-        _instances = null;
-        _fillInstance = -1;
-        _fillArchetype = -1;
-        _fillIndex = 0;
+        _names = [];
+        _infos = [];
+        _instances = [];
     }
 
     public void Destroy()
@@ -41,9 +34,9 @@ public class HardpointSummary
         {
             HeapStrings.Free(ref _names[nameIndex]);
         }
-        _names = null;
-        _infos = null;
-        _instances = null;
+        _names = [];
+        _infos = [];
+        _instances = [];
         Clear();
     }
 
@@ -103,53 +96,35 @@ public class HardpointSummary
         return hardpointInfo;
     }
 
-    private static void CountOneHardpoint(object? context)
-    {
-        ((HardpointSummary)context)._count++;
-    }
-
-    private static void CountHardpointsCallback(int instance, object? context)
-    {
-        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
-        EngineHost.Hardpoint.EnumerateHardpoints(name => CountOneHardpoint(context), archetype);
-        EngineHost.Engine.ReleaseArchetype(archetype);
-    }
-
     private void CountHardpoints(int instance)
     {
         _count = 0;
-        CompoundInstances.ForEach(instance, CountHardpointsCallback, this);
-    }
-
-    private static void FillNextHardpoint(string? name, object? context)
-    {
-        HardpointSummary summary = (HardpointSummary)context;
-
-        HeapStrings.Copy(ref summary._names[summary._fillIndex], name);
-
-        if (EngineHost.Hardpoint.RetrieveHardpointInfo(summary._fillArchetype, global::Liberty.Engine.Scene.PartName.FromName(name), out global::Liberty.Engine.Scene.HardpointInfo hardpointInfo))
+        foreach (int part in CompoundInstances.SelfAndParts(instance))
         {
-            summary._infos[summary._fillIndex] = hardpointInfo;
+            int archetype = EngineHost.Engine.GetInstanceArchetype(part);
+            EngineHost.Hardpoint.EnumerateHardpoints(_ => _count++, archetype);
+            EngineHost.Engine.ReleaseArchetype(archetype);
         }
-        summary._instances[summary._fillIndex] = summary._fillInstance;
-        summary._fillIndex++;
-    }
-
-    private static void FillHardpointsCallback(int instance, object? context)
-    {
-        HardpointSummary summary = (HardpointSummary)context;
-        int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
-
-        summary._fillInstance = instance;
-        summary._fillArchetype = archetype;
-        EngineHost.Hardpoint.EnumerateHardpoints(name => FillNextHardpoint(name, summary), archetype);
-        EngineHost.Engine.ReleaseArchetype(archetype);
     }
 
     private void FillHardpoints(int instance)
     {
-        _fillIndex = 0;
-        CompoundInstances.ForEach(instance, FillHardpointsCallback, this);
+        int index = 0;
+        foreach (int part in CompoundInstances.SelfAndParts(instance))
+        {
+            int archetype = EngineHost.Engine.GetInstanceArchetype(part);
+            EngineHost.Hardpoint.EnumerateHardpoints(name =>
+            {
+                HeapStrings.Copy(ref _names[index], name);
+                if (EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(name), out global::Liberty.Engine.Scene.HardpointInfo hardpointInfo))
+                {
+                    _infos[index] = hardpointInfo;
+                }
+                _instances[index] = part;
+                index++;
+            }, archetype);
+            EngineHost.Engine.ReleaseArchetype(archetype);
+        }
     }
 
     public void AnalyzeInstance(int instance)
@@ -168,8 +143,5 @@ public class HardpointSummary
             }
             FillHardpoints(instance);
         }
-        _fillIndex = 0;
-        _fillInstance = -1;
-        _fillArchetype = -1;
     }
 }

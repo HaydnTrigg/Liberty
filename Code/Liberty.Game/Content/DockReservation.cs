@@ -2,7 +2,7 @@ namespace Liberty.Game.Content;
 
 public class DockReservation
 {
-    public DockReservation(uint system, uint ship, uint target, int index, bool scripted)
+    public DockReservation(SystemId system, ObjectId ship, ObjectId target, int index, bool scripted)
     {
         CreationTime = GameSupport.GetGameTime();
         this.System = system;
@@ -13,20 +13,20 @@ public class DockReservation
         this.Scripted = scripted;
     }
 
-    public DockReservation(NpcDirectives? npc, uint target, int index)
+    public DockReservation(NpcDirectives npc, ObjectId target, int index)
     {
         CreationTime = GameSupport.GetGameTime();
         Scripted = false;
-        System = npc!.GetSystem()!.GetId();
+        System = npc.RequiredSystem.GetId();
         Ship = npc.Id;
         this.DockPointIndex = index;
         this.Target = target;
         AtPoint = false;
     }
 
-    public uint System;
-    public uint Ship;
-    public uint Target;
+    public SystemId System;
+    public ObjectId Ship;
+    public ObjectId Target;
     public int DockPointIndex;
     public bool AtPoint;
     public double CreationTime;
@@ -40,9 +40,9 @@ public class DockReservation
 
     public DockReservation()
     {
-        System = 0;
-        Ship = 0;
-        Target = 0;
+        System = SystemId.None;
+        Ship = ObjectId.None;
+        Target = ObjectId.None;
         DockPointIndex = -1;
         AtPoint = false;
         CreationTime = GameSupport.GetGameTime();

@@ -33,7 +33,7 @@ internal sealed class CompoundEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         CompoundControl = Query<ICompoundControl>(component);
         IKControl = Query<IIKControl>(component);

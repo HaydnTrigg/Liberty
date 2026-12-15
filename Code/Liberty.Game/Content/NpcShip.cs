@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Comms;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.MetaBehaviors;
@@ -52,13 +53,13 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     public List<uint> Labels = new();
 
-    public int FleeMode;
+    public FleeDestinationType FleeMode;
 
     public float FleeDistance;
 
     public Vector FleePosition;
 
-    public uint FleeObject;
+    public ObjectId FleeObject;
 
     public ContentPlayer? HailedBy;
 
@@ -66,7 +67,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     public bool Quiet;
 
-    public int CreationType;
+    public NpcCreationType CreationType;
 
     public int ReportCountdown;
 
@@ -78,28 +79,28 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     public ShipAi.Personality Personality = new();
 
-    public NpcShip(NpcShipInfo? info) : base(info)
+    public NpcShip(NpcShipInfo info) : base(info)
     {
         HailedBy = null;
         HailTime = -1.0;
         Quiet = false;
         CreationType = info.CreationType;
-        ReportCountdown = 5;
+        ReportCountdown = ReportCountdownStart;
         DespawnTime = info.DespawnTime;
         DespawnTimer = info.DespawnTimer;
 
-        ((IReferenceCounted)info.Reputation.Object).AddReference();
+        ((IReferenceCounted)info.Reputation.Required).AddReference();
 
         SpaceObjects.ShipInfo ship = new();
         ship.Loadout = info.Loadout;
         ship.ArchetypeId = ShipArchetype;
         ship.HitPoints = info.HitPoints;
-        ship.System = info.System.GetId();
+        ship.System = RequiredSystem.GetId();
         ship.Position = info.Position;
         ship.Orientation = info.Orientation;
         ship.AngularVelocity = ship.Velocity = new Vector(0.0f, 0.0f, 0.0f);
         ship.Controller = Controller;
-        ship.Base = info.Base != null ? info.Base.Base : 0;
+        ship.Base = info.Base != null ? info.Base.Base : BaseId.None;
 
         foreach (GoodCount good in info.Cargo)
         {
@@ -110,7 +111,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         }
 
         ship.Costume = info.Costume;
-        ship.Vibe = info.Reputation.Object.GetReputation();
+        ship.Vibe = info.Reputation.Required.GetReputation();
         ship.VoiceId = info.Voice;
         ship.Rank = (uint)info.Level;
         Labels.Clear();
@@ -119,7 +120,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         SpaceObjects.Create(ref Id, ship);
 
         Personality.CopyFrom(info.Personality);
-        Personality.Job.WantedGoodCount = GetFactionScanCargo(Personality.Job.WantedGoods, 16);
+        Personality.Job.WantedCargoCount = GetFactionScanCargo(Personality.Job.WantedCargo, ShipAi.Personality.JobSettings.WantedCargoCapacity);
 
         ShipAi.SetPersonalityParameters parameters = new();
         parameters.PersonalityValid = true;
@@ -128,15 +129,15 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         int stateGraph = info.StateGraph;
         if (stateGraph == -1)
         {
-            stateGraph = StateGraphs.GetStateGraph("NOTHING", (StateGraphs.GraphType)0);
+            stateGraph = StateGraphs.GetStateGraph("NOTHING", StateGraphs.GraphType.Leader);
         }
         parameters.StateGraph = stateGraph;
         parameters.ContentCallback = this;
         parameters.DirectiveCallback = this;
         ShipAi.SubmitState(Id, parameters);
 
-        SetPriority((ShipAi.DirectivePriority)0);
-        SetDirectives(info.Directives, (ShipAi.DirectivePriority)0);
+        SetPriority(ShipAi.DirectivePriority.HoldFire);
+        SetDirectives(info.Directives, ShipAi.DirectivePriority.HoldFire);
 
         if (info.Behavior != null)
         {
@@ -149,11 +150,11 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
                 info.Behavior.Owner = this;
 
                 bool start = true;
-                if (info.SpawnObject != 0)
+                if (info.SpawnObject != ObjectId.None)
                 {
                     ObjectType type = ObjectType.None;
                     SpaceObjects.GetType(info.SpawnObject, ref type);
-                    if ((type & ObjectType.Gates) == 0)
+                    if (!type.IsGate)
                     {
                         start = false;
                     }
@@ -167,7 +168,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     protected override void Destruct()
     {
-        ((IReferenceCounted)Reputation).Release();
+        ((IReferenceCounted)RequiredReputation).Release();
         Behavior.Dispose();
         base.Destruct();
     }
@@ -175,30 +176,30 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
     public int GetRank()
     {
         float rank = 0.0f;
-        Reputations.GetRank(Reputation.GetReputation(), ref rank);
+        Reputations.GetRank(RequiredReputation.GetReputation(), ref rank);
         return FloatToInt(rank);
     }
 
-    public virtual ShipAi.Personality? GetPersonality()
+    public virtual ShipAi.Personality GetPersonality()
     {
         return Personality;
     }
 
     public void SetFleePosition(in Vector position, float distance)
     {
-        FleeMode = 1;
+        FleeMode = FleeDestinationType.Position;
         FleePosition = position;
         FleeDistance = distance;
     }
 
-    public void SetFleeObject(uint @object, float distance, bool dock)
+    public void SetFleeObject(ObjectId @object, float distance, bool dock)
     {
         FleeObject = @object;
         FleeDistance = distance;
-        FleeMode = dock ? 3 : 2;
+        FleeMode = dock ? FleeDestinationType.Dock : FleeDestinationType.Object;
     }
 
-    public void SetHailedBy(ContentPlayer? player)
+    public void SetHailedBy(ContentPlayer player)
     {
         HailTime = GameSupport.GetGameTime();
         HailedBy = player;
@@ -206,15 +207,15 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     public void ClearFlee()
     {
-        FleeMode = 0;
+        FleeMode = FleeDestinationType.None;
         FleePosition = new Vector(0.0f, 0.0f, 0.0f);
-        FleeObject = 0;
+        FleeObject = ObjectId.None;
         FleeDistance = 0.0f;
     }
 
-    public NpcReputation? GetShipReputation()
+    public NpcReputation GetShipReputation()
     {
-        return (NpcReputation?)Reputation;
+        return (NpcReputation)RequiredReputation;
     }
 
     public override void DirectiveEvent()
@@ -240,33 +241,33 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         return Quiet;
     }
 
-    public virtual void ShipInSightsEvent(uint @object)
+    public virtual void ShipInSightsEvent(ObjectId @object)
     {
-        ShipObjectMessage message = new();
+        InsightsMessage message = new();
         message.Ship = Id;
         message.Object = @object;
-        message.System = GetSystem().GetId();
-        ContentMessage.Send(ContentModule.Current._spaceSupportId, ContentMessage.Insights, message);
+        message.System = RequiredSystem.GetId();
+        Controllers.SendMessage(ContentModule.Current._spaceSupportId, message);
     }
 
     public virtual void CombatDriftEvent()
     {
-        ShipSystemMessage message = new();
+        CombatDriftMessage message = new();
         message.Ship = Id;
-        message.System = GetSystem().GetId();
-        ContentMessage.Send(ContentModule.Current._spaceSupportId, ContentMessage.CombatDrift, message);
+        message.System = RequiredSystem.GetId();
+        Controllers.SendMessage(ContentModule.Current._spaceSupportId, message);
     }
 
-    public virtual void CombatStateNotification(ShipAi.IContentCallback.CombatState type, uint sender, uint receiver)
+    public virtual void CombatStateNotification(CombatState type, ObjectId sender, ObjectId receiver)
     {
         CombatStateMessage message = new();
         message.Type = type;
         message.Sender = sender;
         message.Receiver = receiver;
-        message.System = GetSystem().GetId();
+        message.System = RequiredSystem.GetId();
 
-        InCombat = type == (ShipAi.IContentCallback.CombatState)0;
-        ContentMessage.Send(ObjectIds.All, ContentMessage.CombatState, message);
+        InCombat = type == CombatState.Attacking;
+        Controllers.SendMessage(ObjectIds.All, message);
     }
 
     public void ReportTarget()
@@ -277,37 +278,37 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         }
 
         ShipTargetMessage message = new();
-        message.Target = 1;
+        message.Target = FormattedStringIds.IdsSpace;
         if (Directives.Count != 0)
         {
-            NpcDirective? directive = Directives[0];
+            NpcDirective directive = Directives[0];
             switch (directive.GetDirectiveType())
             {
                 case NpcDirectiveType.GotoShip:
                 case NpcDirectiveType.GotoSpline:
                 case NpcDirectiveType.GotoPosition:
-                    message.Target = (uint)((NpcGotoDirective)directive).Report;
+                    message.Target = ((NpcGotoDirective)directive).Report;
                     break;
 
                 case NpcDirectiveType.Follow:
-                    message.Target = (uint)((NpcFollowObjectDirective)directive).Report;
+                    message.Target = ((NpcFollowObjectDirective)directive).Report;
                     break;
 
                 case NpcDirectiveType.Guide:
-                    message.Target = (uint)((NpcGuideDirective)directive).Report;
+                    message.Target = ((NpcGuideDirective)directive).Report;
                     break;
 
                 case NpcDirectiveType.GuideShip:
-                    message.Target = (uint)((NpcGuideShipDirective)directive).Report;
+                    message.Target = ((NpcGuideShipDirective)directive).Report;
                     break;
             }
         }
-        ContentMessage.Send(GetController(), ContentMessage.ShipTarget, message);
+        Controllers.SendMessage(GetController(), message);
     }
 
-    private int GetFactionScanCargo(global::System.Span<uint> goods, int maxCount)
+    private int GetFactionScanCargo(global::System.Span<ArchetypeId> cargo, int maxCount)
     {
-        FactionProperties? properties = FactionProperties.Find(Reputation.GetAffiliation());
+        FactionProperties? properties = FactionProperties.Find(RequiredReputation.GetAffiliation());
         if (properties == null)
         {
             return 0;
@@ -319,12 +320,12 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             {
                 break;
             }
-            goods[count++] = entry.Archetype;
+            cargo[count++] = entry.Archetype;
         }
         return count;
     }
 
-    public virtual void TetherObjectEvent(uint ship, uint @object, ShipAi.IContentCallback.TetherStatusType status, in Vector position)
+    public virtual void TetherObjectEvent(ObjectId ship, ObjectId @object, ShipAi.IContentCallback.TetherStatusType status, in Vector position)
     {
         if (Quiet || ContentModule.Current._npcShipEvents.LastTether == status)
         {
@@ -339,20 +340,20 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         uint line = 0;
         uint voice = 0;
         SpaceObjects.GetVoiceId(Id, ref voice);
-        switch ((int)status)
+        switch (status)
         {
-            case 1:
-                line = GetBehaviorLine(2, voice);
+            case ShipAi.IContentCallback.TetherStatusType.EnterNear:
+                line = GetBehaviorLine(BehaviorLine.EnterNearTether, voice);
                 ContentModule.Current._npcShipEvents.Delay(this, 1.0f);
                 break;
 
-            case 2:
-                line = GetBehaviorLine(3, voice);
+            case ShipAi.IContentCallback.TetherStatusType.EnterFar:
+                line = GetBehaviorLine(BehaviorLine.EnterFarTether, voice);
                 ContentModule.Current._npcShipEvents.Delay(this, 1.0f);
                 break;
 
-            case 3:
-                line = GetBehaviorLine(4, voice);
+            case ShipAi.IContentCallback.TetherStatusType.ExitFar:
+                line = GetBehaviorLine(BehaviorLine.ExitFarTether, voice);
                 ContentModule.Current._npcShipEvents.SetReportLine(this, (int)line);
                 ContentModule.Current._npcShipEvents.DelayTether(this, @object, status, in position);
                 break;
@@ -360,16 +361,16 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
         if (!NicknameId.IsNull(line))
         {
-            system.SendComm(Id, @object, line, 0, 0, null, 0.5f);
+            system.SendComm(Id, @object, line, 0, StringId.None, null, 0.5f);
         }
 
         ShipTetherMessage message = new();
         message.Ship = ship;
         message.Object = @object;
-        ContentMessage.Send(GetController(), ContentMessage.ShipTether, message);
+        Controllers.SendMessage(GetController(), message);
     }
 
-    public virtual void LeadObjectEvent(uint @object, ShipAi.IContentCallback.LeadProgressType status, float distance, in Vector position)
+    public virtual void LeadObjectEvent(ObjectId @object, ShipAi.IContentCallback.LeadProgressType status, float distance, in Vector position)
     {
         SystemInfo? system = GetSystem();
         if (!Quiet && ContentModule.Current._npcShipEvents.LastLead != status && system != null)
@@ -378,57 +379,57 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             uint voice = 0;
             SpaceObjects.GetVoiceId(Id, ref voice);
 
-            int delayedLineIndex = -1;
-            switch ((int)status)
+            BehaviorLine delayedLine = BehaviorLine.None;
+            switch (status)
             {
-                case 1:
-                    line = GetBehaviorLine(5, voice);
+                case ShipAi.IContentCallback.LeadProgressType.FollowStartNear:
+                    line = GetBehaviorLine(BehaviorLine.GoToPositive, voice);
                     ContentModule.Current._npcShipEvents.Delay(this, 1.0f);
                     break;
 
-                case 2:
-                    if ((int)ContentModule.Current._npcShipEvents.LastLead != 7)
+                case ShipAi.IContentCallback.LeadProgressType.FollowStartFar:
+                    if (ContentModule.Current._npcShipEvents.LastLead != ShipAi.IContentCallback.LeadProgressType.FollowEndClose)
                     {
-                        line = GetBehaviorLine(6, voice);
+                        line = GetBehaviorLine(BehaviorLine.GoToFlat, voice);
                         ContentModule.Current._npcShipEvents.Delay(this, 1.0f);
                     }
                     break;
 
-                case 3:
-                    delayedLineIndex = 7;
+                case ShipAi.IContentCallback.LeadProgressType.NotClosing:
+                    delayedLine = BehaviorLine.GoToNegative;
                     break;
 
-                case 4:
-                case 5:
+                case ShipAi.IContentCallback.LeadProgressType.KeepingUp:
+                case ShipAi.IContentCallback.LeadProgressType.FollowOnCourse:
                     ContentModule.Current._npcShipEvents.Delay(this, 1.0f);
                     break;
 
-                case 6:
-                    delayedLineIndex = 8;
+                case ShipAi.IContentCallback.LeadProgressType.FollowEndOffCourse:
+                    delayedLine = BehaviorLine.FollowPositiveApproachOff;
                     break;
 
-                case 7:
-                    if ((int)ContentModule.Current._npcShipEvents.LastLead != 2)
+                case ShipAi.IContentCallback.LeadProgressType.FollowEndClose:
+                    if (ContentModule.Current._npcShipEvents.LastLead != ShipAi.IContentCallback.LeadProgressType.FollowStartFar)
                     {
-                        delayedLineIndex = 9;
+                        delayedLine = BehaviorLine.FollowFlat;
                     }
                     break;
 
-                case 8:
-                    delayedLineIndex = 10;
+                case ShipAi.IContentCallback.LeadProgressType.FollowEndStopped:
+                    delayedLine = BehaviorLine.FollowNegative;
                     break;
             }
 
-            if (delayedLineIndex != -1)
+            if (delayedLine != BehaviorLine.None)
             {
-                line = GetBehaviorLine(delayedLineIndex, voice);
+                line = GetBehaviorLine(delayedLine, voice);
                 ContentModule.Current._npcShipEvents.SetReportLine(this, (int)line);
                 ContentModule.Current._npcShipEvents.DelayLead(this, @object, status, distance, in position);
             }
 
             if (!NicknameId.IsNull(line))
             {
-                system.SendComm(Id, @object, line, 0, 0, null, 0.5f);
+                system.SendComm(Id, @object, line, 0, StringId.None, null, 0.5f);
             }
         }
     }
@@ -445,17 +446,17 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             System.RemoveShip(Id, false);
         }
 
-        uint systemId = 0;
+        SystemId systemId = SystemId.None;
         if (system != null)
         {
             systemId = system.GetId();
         }
         else if (System != null)
         {
-            ShipSystemMessage message = new();
+            NpcSystemExitMessage message = new();
             message.Ship = Id;
             message.System = System.GetId();
-            ContentMessage.Send(GetController(), ContentMessage.NpcSystemExit, message);
+            Controllers.SendMessage(GetController(), message);
         }
 
         Vector placedPosition = position ?? new Vector(0.0f, 0.0f, 0.0f);
@@ -494,7 +495,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             MetaBehavior.Create(info, Behavior);
             if (start && Directives.Count == 0)
             {
-                Behavior.Object.Apply();
+                Behavior.Required.Apply();
             }
         }
     }
@@ -504,14 +505,14 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         if (newBehavior != null)
         {
             Behavior.CopyFrom(newBehavior);
-            Behavior.Object.SetOwner(this);
+            Behavior.Required.SetOwner(this);
             if (reset)
             {
-                Behavior.Object.Reset();
+                Behavior.Required.Reset();
             }
             if (start && Directives.Count == 0)
             {
-                Behavior.Object.Apply();
+                Behavior.Required.Apply();
             }
         }
         else
@@ -525,11 +526,11 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         }
     }
 
-    public void UpdateBehavior(uint @event, object? data)
+    public void UpdateBehavior(ControllerMessage message)
     {
         if (Behavior.Object != null)
         {
-            Behavior.Object.HandleEvent((int)@event, data);
+            Behavior.Object.HandleEvent(message);
             if (Behavior.Object.IsDone())
             {
                 Behavior.Release();
@@ -537,7 +538,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         }
     }
 
-    public int GetBehaviorType()
+    public MetaBehaviorType GetBehaviorType()
     {
         if (Behavior.Object != null)
         {
@@ -551,54 +552,32 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         return Behavior.Object;
     }
 
-    public virtual ShipAi.IContentCallback.CreationType GetCreationType()
+    public virtual NpcCreationType GetCreationType()
     {
-        switch (CreationType)
-        {
-            case 0:
-                return (ShipAi.IContentCallback.CreationType)2;
-            case 1:
-                return (ShipAi.IContentCallback.CreationType)1;
-            case 2:
-                return (ShipAi.IContentCallback.CreationType)0;
-            default:
-                return (ShipAi.IContentCallback.CreationType)3;
-        }
+        return CreationType;
     }
 
-    public virtual bool RequestFleeDestination(ShipAi.IContentCallback.FleeReason reason, ref int type, ref Vector position, ref uint @object, ref float distance)
+    public virtual bool RequestFleeDestination(ShipAi.IContentCallback.FleeReason reason, ref FleeDestinationType type, ref Vector position, ref ObjectId @object, ref float distance)
     {
         bool result = false;
 
-        if (FleeMode != 0)
+        if (FleeMode != FleeDestinationType.None)
         {
-            switch (FleeMode)
+            type = FleeMode;
+            if (FleeMode == FleeDestinationType.Position)
             {
-                case 1:
-                    type = 3;
-                    position = FleePosition;
-                    distance = FleeDistance;
-                    result = true;
-                    break;
-
-                case 2:
-                    type = 1;
-                    @object = FleeObject;
-                    distance = FleeDistance;
-                    result = true;
-                    break;
-
-                case 3:
-                    type = 2;
-                    @object = FleeObject;
-                    distance = FleeDistance;
-                    result = true;
-                    break;
+                position = FleePosition;
             }
+            else
+            {
+                @object = FleeObject;
+            }
+            distance = FleeDistance;
+            result = true;
         }
         else if (Behavior.Object != null)
         {
-            int kind = type;
+            FleeDestinationType kind = type;
             result = Behavior.Object.GetDestination(ref kind, ref position, ref @object, ref distance);
             type = kind;
             if (result)
@@ -606,32 +585,34 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
                 Vector target = new Vector(0.0f, 0.0f, 0.0f);
                 switch (kind)
                 {
-                    case 1:
-                    case 2:
+                    case FleeDestinationType.Object:
+                    case FleeDestinationType.Dock:
                     {
                         Matrix3 orientation = default;
                         SpaceObjects.GetLocation(@object, ref target, ref orientation);
                         break;
                     }
 
-                    case 3:
+                    case FleeDestinationType.Position:
                         target = position;
                         break;
                 }
 
-                NpcGotoDirective? directive = (NpcGotoDirective?)NpcDirective.Create(NpcDirectiveType.GotoPosition);
-                directive.SetTarget(in target, distance, -1.0f, 0, false, false);
+                NpcGotoDirective directive = (NpcGotoDirective)NpcDirective.Require(NpcDirectiveType.GotoPosition);
+                directive.SetTarget(in target, distance, -1.0f, ObjectId.None, false, false);
                 Current = directive;
             }
         }
 
-        ShipObjectMessage message = new();
+        FleeMessage message = new();
         message.Ship = Id;
-        message.Object = (uint)reason;
-        message.System = GetSystem().GetId();
-        ContentMessage.Send(ContentModule.Current._spaceSupportId, ContentMessage.Flee, message);
+        message.Reason = reason;
+        message.System = RequiredSystem.GetId();
+        Controllers.SendMessage(ContentModule.Current._spaceSupportId, message);
         return result;
     }
+
+    internal const int ReportCountdownStart = 5;
 
     private static readonly ImmutableArray<string> s_behaviorLines =
     [
@@ -649,9 +630,9 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         "bc_giving_up",
     ];
 
-    private static uint GetBehaviorLine(int lineIndex, uint voice)
+    private static uint GetBehaviorLine(BehaviorLine behaviorLine, uint voice)
     {
-        if (GcsLineParts.GetLineVariant(s_behaviorLines[lineIndex], "", voice, out string text))
+        if (GcsLineParts.GetLineVariant(s_behaviorLines[(int)behaviorLine], "", voice, out string text))
         {
             return GameApi.GetNicknameId(text);
         }

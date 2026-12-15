@@ -4,6 +4,11 @@ using System.Runtime.InteropServices;
 
 namespace Liberty.Game;
 
+// Derived from Microsoft's STL (<algorithm>, <__msvc_heap_algorithms.hpp>).
+// Copyright (c) Microsoft Corporation.
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception.
+// Licensed under the Apache License, Version 2.0, with the LLVM exception
+// (https://github.com/microsoft/STL/blob/main/LICENSE.txt). The C# version is part of Liberty.
 public static class ListSort
 {
     private const int InsertionSortMaximum = 32;

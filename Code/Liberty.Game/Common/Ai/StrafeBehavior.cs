@@ -2,13 +2,13 @@ namespace Liberty.Game.Common.Ai;
 
 public class StrafeBehavior : Behavior
 {
-    protected bool CanStrafe(SpaceObject? target)
+    protected bool CanStrafe(SpaceObject target)
     {
-        if ((TurnHelper.GetObjectType(target) & (ObjectType.Fighter | ObjectType.Freighter | ObjectType.Gunboat)) != 0)
+        if (TurnHelper.GetObjectType(target) is ObjectType.Fighter or ObjectType.Freighter or ObjectType.Gunboat)
         {
             return false;
         }
-        if ((Pilot.OwnShip.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter | ObjectType.Gunboat)) == 0)
+        if (Pilot.OwnShip.GetObjectType() is not (ObjectType.Fighter or ObjectType.Freighter or ObjectType.Gunboat))
         {
             return false;
         }
@@ -23,13 +23,13 @@ public class StrafeBehavior : Behavior
     public float RunAwayDistance;
     public Vector RunAwayDirection;
     public float NoseZ;
-    public int StrafeState;
+    public StrafeState StrafeState;
     public Vector StrafePosition;
     public float AttackThrottle;
     public float TurnThrottle;
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
-    public AfterburnerIdea Afterburner = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
+    public readonly AfterburnerIdea Afterburner;
 
     protected override void Destruct()
     {
@@ -38,25 +38,15 @@ public class StrafeBehavior : Behavior
         base.Destruct();
     }
 
-    public StrafeBehavior() : base()
+    public StrafeBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        StrafeState = 2;
+        StrafeState = StrafeState.NotStarted;
+        Face = new(owner, pilot, manager);
+        Move = new(owner, pilot, manager);
+        Afterburner = new(owner, pilot, manager);
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
-        {
-            Face.Initialize(ship, pilotState, manager);
-            Move.Initialize(ship, pilotState, manager);
-            Afterburner.Initialize(ship, pilotState, manager);
-            StrafeState = 2;
-        }
-        return initialized;
-    }
-
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         if (directive != null && Pilot.Surroundings.Find(((ShipAi.StrafeDirective)directive).Target) != null)
         {
@@ -67,9 +57,9 @@ public class StrafeBehavior : Behavior
         return false;
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        int status = 2;
+        EvaluateResult status = EvaluateResult.Refused;
         if (Pilot.Formation.IsFollowing())
         {
             return status;
@@ -77,21 +67,21 @@ public class StrafeBehavior : Behavior
         SpaceObject? target = Pilot.Targets.GetTarget();
         if (target != null && CanStrafe(target))
         {
-            status = 1;
+            status = EvaluateResult.Allowed;
         }
         return status;
     }
 
-    protected void SetStrafeState(int newState, SpaceObject? target)
+    protected void SetStrafeState(StrafeState newState, SpaceObject target)
     {
         switch (newState)
         {
-            case 0:
+            case StrafeState.Approach:
             {
                 StrafePosition = TurnHelper.GetCenter(target);
                 Vector subtargetCenter = default;
                 if (Pilot.OwnShip.GetSubtarget() != SubObjectIds.None &&
-                    Pilot.Ship.Get().GetSubObjectCenterOfMass(Pilot.OwnShip.GetSubtarget(), ref subtargetCenter) == 0)
+                    Pilot.RequiredShip.GetSubObjectCenterOfMass(Pilot.OwnShip.GetSubtarget(), ref subtargetCenter) == ObjectResult.Ok)
                 {
                     Vector subtargetToTarget = target.GetCenterOfMass() - subtargetCenter;
                     subtargetToTarget.Normalize();
@@ -100,16 +90,16 @@ public class StrafeBehavior : Behavior
                         StrafePosition = subtargetCenter;
                     }
                 }
-                Move.SetArrivalStyle(2);
+                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                 Move.SetArriveDistance(1.0f);
                 Move.SetTargetPosition(StrafePosition);
                 Face.FacePosition(StrafePosition);
                 break;
             }
 
-            case 1:
+            case StrafeState.RunAway:
             {
-                Vector shipPosition = Pilot.Ship.Get().GetPosition();
+                Vector shipPosition = Pilot.RequiredShip.GetPosition();
                 Vector targetPosition = target.GetPosition();
                 float radius = TurnHelper.GetRadius(target);
                 float distance = (shipPosition - targetPosition).Magnitude();
@@ -137,23 +127,23 @@ public class StrafeBehavior : Behavior
         StrafeState = newState;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        int result = 3;
+        BehaviorStatus result = BehaviorStatus.Failed;
         SpaceObject? target = Pilot.Targets.GetTarget();
         if (target != null)
         {
             Move.SetTargetObject(target.GetId());
             if (!CanStrafe(target))
             {
-                return Result = 3;
+                return Result = BehaviorStatus.Failed;
             }
 
-            result = 1;
+            result = BehaviorStatus.Running;
             ref readonly Vector center = ref Pilot.OwnShip.GetCenter();
             switch (StrafeState)
             {
-                case 1:
+                case StrafeState.RunAway:
                 {
                     Vector toTarget = target.GetPosition() - center;
                     float distanceSquared = toTarget.MagnitudeSquared();
@@ -164,13 +154,13 @@ public class StrafeBehavior : Behavior
                         float limit = TurnHelper.GetRadius(target) + RunAwayDistance;
                         if (distance > limit)
                         {
-                            SetStrafeState(0, target);
+                            SetStrafeState(StrafeState.Approach, target);
                         }
                     }
                     break;
                 }
 
-                case 0:
+                case StrafeState.Approach:
                 {
                     Move.SetThrottle(TurnHelper.GetAngle(Owner, target) < MathConstants.Pi / 8.0 ? AttackThrottle : TurnThrottle);
                     Vector nose = new Vector(0.0f, 0.0f, (float)(NoseZ * 1.2));
@@ -178,7 +168,7 @@ public class StrafeBehavior : Behavior
                     Vector rayEnd = rayStart + -Pilot.OwnShip.GetTransform().Orientation.GetK() * 10000.0f;
                     PhysicsSystem.RayHit[] hits = Arrays.New<PhysicsSystem.RayHit>(1);
                     float distanceSquared;
-                    if (PhysicsSystem.FindRayCollisions(Pilot.Manager.Database.GetSystem().GetId(), rayStart, rayEnd, hits) > 0)
+                    if (PhysicsSystem.FindRayCollisions(Pilot.Manager.RequiredDatabase.RequiredSystem.GetId(), rayStart, rayEnd, hits) > 0)
                     {
                         distanceSquared = (rayStart - hits[0].Position).MagnitudeSquared();
                     }
@@ -188,14 +178,14 @@ public class StrafeBehavior : Behavior
                     }
                     if (FastMath.InverseSquareRoot(distanceSquared) * distanceSquared < TurnDistance)
                     {
-                        SetStrafeState(1, target);
+                        SetStrafeState(StrafeState.RunAway, target);
                     }
-                    result = 0;
+                    result = BehaviorStatus.Committed;
                     break;
                 }
 
-                case 2:
-                    SetStrafeState(0, target);
+                case StrafeState.NotStarted:
+                    SetStrafeState(StrafeState.Approach, target);
                     break;
             }
             Move.Update(DeltaTime);
@@ -207,7 +197,7 @@ public class StrafeBehavior : Behavior
     public override void Activate()
     {
         base.Activate();
-        SetAvoidance(true, 3);
+        SetAvoidance(true);
         float time = 0.1f;
         float angle;
         do
@@ -220,20 +210,20 @@ public class StrafeBehavior : Behavior
             }
         }
         while (angle <= MathConstants.Pi / 2.0);
-        TurnDistance = (float)(TurnHelper.GetSpeed(Owner, 1.0f, 1) * (time + 1.0));
+        TurnDistance = (float)(TurnHelper.GetSpeed(Owner, 1.0f, MotionEstimate.ThrustEquipType.Normal) * (time + 1.0));
         Vector lowCorner = default, highCorner = default;
-        Pilot.Ship.Get().GetArchetypeExtents(ref lowCorner, ref highCorner);
+        Pilot.RequiredShip.GetArchetypeExtents(ref lowCorner, ref highCorner);
         NoseZ = lowCorner.Z;
         RunAwayDirection = -Pilot.OwnShip.GetOrientation().GetK();
         RunAwayDistance = Pilot.Personality.Strafe.StrafeRunAwayDistance;
         AttackThrottle = Pilot.Personality.Strafe.StrafeAttackThrottle;
         TurnThrottle = Pilot.Personality.Strafe.StrafeTurnThrottle;
-        StrafeState = 2;
+        StrafeState = StrafeState.NotStarted;
     }
 
     public override void Deactivate()
     {
-        Move.SetTargetObject(0);
+        Move.SetTargetObject(ObjectId.None);
         Move.Stop();
         Face.Stop();
         Afterburner.Stop();

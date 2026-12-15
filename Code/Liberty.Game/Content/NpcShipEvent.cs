@@ -2,13 +2,13 @@ namespace Liberty.Game.Content;
 
 public class NpcShipEvent
 {
-    public NpcShip? Npc;
+    public required NpcShip Npc;
 
     public int ReportLine;
 
     public uint Timer;
 
-    public uint Object;
+    public ObjectId Object;
 
     public ShipAi.IContentCallback.LeadProgressType Lead;
 
@@ -18,5 +18,5 @@ public class NpcShipEvent
 
     public Vector Position;
 
-    public int Kind;
+    public NpcShipEventKind Kind;
 }

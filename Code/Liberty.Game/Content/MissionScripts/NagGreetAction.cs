@@ -9,7 +9,7 @@ public class NagGreetAction : TriggerAction
 
     public string Speaker { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public NagGreetAction(MissionBase? mission) : base(mission)
+    public NagGreetAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -21,7 +21,7 @@ public class NagGreetAction : TriggerAction
 
     public override void Execute()
     {
-        if (ContentPlayer.Find(Mission!.OwnerClient) == null)
+        if (ContentPlayer.Find(Mission.OwnerClient) == null)
         {
             return;
         }

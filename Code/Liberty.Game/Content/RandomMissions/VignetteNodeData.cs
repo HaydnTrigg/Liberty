@@ -9,7 +9,7 @@ public class VignetteNodeData
     public VignetteNodeData()
     {
         Weight = 0.0f;
-        ZoneTypes = 7;
+        ZoneTypes = VignetteZoneTypes.All;
     }
 
     public float Weight;
@@ -24,13 +24,13 @@ public class VignetteNodeData
 
     public VignetteRange Difficulty = new();
 
-    public VectorSet<uint> OfferGroups = new();
+    public VectorSet<ReputationGroupId> OfferGroups = new();
 
-    public VectorSet<uint> HostileGroups = new();
+    public VectorSet<ReputationGroupId> HostileGroups = new();
 
     public List<VignetteCommLine> CommSequence = new();
 
-    public uint ZoneTypes;
+    public VignetteZoneTypes ZoneTypes;
 
     public void ReadValue(IniFileReader ini)
     {
@@ -76,21 +76,21 @@ public class VignetteNodeData
         }
         else if (ini.IsValue("allowable_zone_types"))
         {
-            ZoneTypes = 0;
+            ZoneTypes = VignetteZoneTypes.None;
             for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
             {
                 string? type = ini.GetValueString(valueIndex);
                 if (string.Equals(type, "open", StringComparison.OrdinalIgnoreCase))
                 {
-                    ZoneTypes |= 1;
+                    ZoneTypes |= VignetteZoneTypes.Open;
                 }
                 else if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
                 {
-                    ZoneTypes |= 2;
+                    ZoneTypes |= VignetteZoneTypes.Field;
                 }
                 else if (string.Equals(type, "exclusion", StringComparison.OrdinalIgnoreCase))
                 {
-                    ZoneTypes |= 4;
+                    ZoneTypes |= VignetteZoneTypes.Exclusion;
                 }
             }
         }

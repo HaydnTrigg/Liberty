@@ -5,11 +5,12 @@ namespace Liberty.Client;
 public class ServerInfo
 {
     public const uint PingNoAnswer = 0xFFFFFFFF;
+    public const uint InvalidId = 0xFFFFFFFF;
     public const uint PingNotAsked = 0xFFFFFFFE;
     private static long s_createdCount;
     public readonly long CreationOrder = global::System.Threading.Interlocked.Increment(ref s_createdCount);
     public string Address = "";
-    public uint IpAddress = 0xFFFFFFFF;
+    public uint IpAddress = LoginManager.NoIPv4Address;
     public uint Port = 0;
     public List<uint> Ports = new();
     public bool Valid = false;

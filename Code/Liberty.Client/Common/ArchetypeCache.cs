@@ -9,7 +9,7 @@ public class ArchetypeCache
 
     public void Reset()
     {
-        for (int entryIndex = 0; entryIndex < 256; entryIndex++)
+        for (int entryIndex = 0; entryIndex < MaxEntries; entryIndex++)
         {
             Archetypes[entryIndex] = -1;
             Materials[entryIndex] = null;
@@ -17,8 +17,10 @@ public class ArchetypeCache
         Count = 0;
     }
 
-    public int[] Archetypes = new int[256];
-    public ModelLibraries?[] Materials = new ModelLibraries?[256];
+    public const int MaxEntries = 256;
+
+    public int[] Archetypes = new int[MaxEntries];
+    public ModelLibraries?[] Materials = new ModelLibraries?[MaxEntries];
     public int Count;
 
     public static ArchetypeCache Instance = new();

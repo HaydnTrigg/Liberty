@@ -28,7 +28,7 @@ public class MissionStoredEncounter
 
     public MetaBehavior? Behavior;
 
-    public int ObjectListPriority;
+    public ShipAi.DirectivePriority ObjectListPriority;
 
     protected virtual void Destruct()
     {

@@ -31,30 +31,28 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
         if (entity != null && targetEntity != null)
         {
             Transform target = GetTarget(targetEntity);
-            ThornEventFlags flags = EventData.Flags;
-
-            if ((flags & ThornEventFlags.ParentChild) != 0)
+            if (EventData.ParentChild)
             {
                 Transform entityTransform = target * _offsetTransform;
-                if ((flags & ThornEventFlags.UpdatePosition) != 0)
+                if (EventData.UpdatePosition)
                 {
                     entity.SetPosition(entityTransform.Translation);
                 }
-                if ((flags & ThornEventFlags.UpdateOrientation) != 0)
+                if (EventData.UpdateOrientation)
                 {
                     entity.SetOrientation(entityTransform.Orientation);
                 }
             }
             else
             {
-                if ((flags & ThornEventFlags.UpdatePosition) != 0)
+                if (EventData.UpdatePosition)
                 {
                     entity.SetPosition(target.Translation + GetOffset(target));
                 }
 
-                if ((flags & ThornEventFlags.UpdateOrientation) != 0)
+                if (EventData.UpdateOrientation)
                 {
-                    if ((flags & ThornEventFlags.OrientationRelative) != 0)
+                    if (EventData.OrientationRelative)
                     {
                         Transform entityTransform = target * _offsetTransform;
                         entity.SetOrientation(entityTransform.Orientation);
@@ -64,14 +62,14 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
                         entity.SetOrientation(target.Orientation);
                     }
                 }
-                else if ((flags & ThornEventFlags.LookAtEntity) != 0)
+                else if (EventData.LookAtEntity)
                 {
                     Vector lookAt = target.Translation + GetOffset(target);
                     Vector direction = lookAt - entity.GetPosition();
                     if (direction.MagnitudeSquared() != 0.0f)
                     {
                         Matrix3 orientation = Matrix3.Identity;
-                        ThornUtilities.ComputeOrientation(ref orientation, direction, (uint)EventData.FrontAxis, (uint)EventData.UpAxis, Scene);
+                        ThornUtilities.ComputeOrientation(ref orientation, direction, EventData.FrontAxis, EventData.UpAxis, Scene);
                         entity.SetOrientation(orientation);
                     }
                 }
@@ -87,15 +85,27 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
         EventData.UpAxis = attach.UpAxis;
         EventData.FrontAxis = attach.FrontAxis;
         EventData.TargetPart = attach.TargetPart;
+        EventData.UpdatePosition = attach.UpdatePosition;
+        EventData.UpdateOrientation = attach.UpdateOrientation;
+        EventData.LookAtEntity = attach.LookAtEntity;
+        EventData.EntityRelative = attach.EntityRelative;
+        EventData.ParentChild = attach.ParentChild;
+        EventData.OrientationRelative = attach.OrientationRelative;
     }
 
     protected override void ClearProperties()
     {
         EventData.Offset = default;
-        EventData.TargetType = ThornTarget.Root;
+        EventData.TargetType = ThornTargetType.Root;
         EventData.UpAxis = Axis.Y;
         EventData.FrontAxis = Axis.NegativeZ;
         EventData.TargetPart = null;
+        EventData.UpdatePosition = false;
+        EventData.UpdateOrientation = false;
+        EventData.LookAtEntity = false;
+        EventData.EntityRelative = false;
+        EventData.ParentChild = false;
+        EventData.OrientationRelative = false;
     }
 
     private Transform GetTarget(ScriptEntity targetEntity)
@@ -108,5 +118,5 @@ internal sealed class AttachEntityEvent() : TypedEvent<ThornAttachEntityEvent>(T
     }
 
     private Vector GetOffset(in Transform target) =>
-        (EventData.Flags & ThornEventFlags.EntityRelative) != 0 ? target.Rotate(EventData.Offset) : EventData.Offset;
+        EventData.EntityRelative ? target.Rotate(EventData.Offset) : EventData.Offset;
 }

@@ -9,18 +9,13 @@ public class AmbientScriptRecord : BroadcastRecord, IBroadcastRecord
 
     public AmbientScriptProperties Properties = new();
 
-    public void Send(uint recipient)
+    public void Send(ClientId recipient)
     {
-        ServerModule.Current._client.SendUpdateAmbientScript(recipient, Properties);
+        ServerModule.Current.Client.SendUpdateAmbientScript(recipient, Properties);
     }
 
-    public void Unsend(uint recipient)
+    public void Unsend(ClientId recipient)
     {
-        ServerModule.Current._client.SendDestroyAmbientScript(recipient, Properties.Room, Properties.Id);
-    }
-
-    public static void SendComplete(uint recipient, uint room)
-    {
-        ServerModule.Current._client.SendCompleteAmbientScriptList(recipient, room);
+        ServerModule.Current.Client.SendDestroyAmbientScript(recipient, Properties.Room, Properties.Id);
     }
 }

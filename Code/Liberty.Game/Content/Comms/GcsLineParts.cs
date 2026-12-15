@@ -13,7 +13,7 @@ public static class GcsLineParts
 
     internal const float DefaultLineLength = 5.0f;
 
-    internal const int FormationDesignationBase = 197807;
+    internal const StringId FormationDesignationBase = (StringId)197807;
 
     internal static int PickVariant(int count)
     {
@@ -21,14 +21,14 @@ public static class GcsLineParts
         return DoubleToInt(global::System.Math.Floor(max - global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0)) * (max - 1.0f) + 0.5));
     }
 
-    internal static void AddLegality(ref string line, NpcShip? npc)
+    internal static void AddLegality(ref string line, NpcShip npc)
     {
-        FactionProperties? properties = FactionProperties.Find(npc.Reputation.GetAffiliation());
+        FactionProperties? properties = FactionProperties.Find(npc.RequiredReputation.GetAffiliation());
         if (properties == null)
         {
             line = "";
         }
-        else if (properties.Legality == 1)
+        else if (properties.Legality == FactionLegality.Lawful)
         {
             line += "_leg";
         }
@@ -56,7 +56,7 @@ public static class GcsLineParts
         line.Lines.EnsureCapacity(count);
     }
 
-    public static void AddSingleLine(GcsLine line, VoiceFlags flags, string? name)
+    public static void AddSingleLine(GcsLine line, VoiceFlags flags, string name)
     {
         if (!UseSenderVoice(line, flags))
         {
@@ -68,13 +68,13 @@ public static class GcsLineParts
         line.AddLine(GetLineVariant(name, "-", line.Voice));
     }
 
-    public static string GetLineVariant(string? line, string? suffix, uint voice)
+    public static string GetLineVariant(string line, string suffix, uint voice)
     {
         GetLineVariant(line, suffix, voice, out string variant);
         return variant;
     }
 
-    public static bool GetLineVariant(string? line, string? suffix, uint voice, out string variant)
+    public static bool GetLineVariant(string line, string suffix, uint voice, out string variant)
     {
         VoiceInfo? info = VoiceProperties.FindVoice(voice);
         if (info != null)
@@ -91,7 +91,7 @@ public static class GcsLineParts
         return false;
     }
 
-    public static void GetBasePrefix(uint @base, ref string prefix)
+    public static void GetBasePrefix(BaseId @base, ref string prefix)
     {
         BaseInfo? info = BaseInfo.Find(@base);
         if (info == null)
@@ -101,7 +101,7 @@ public static class GcsLineParts
         prefix = ((ICommReferrable)info).GetMessageIdPrefix();
     }
 
-    public static bool GetFactionPrefix(uint faction, ref string prefix)
+    public static bool GetFactionPrefix(ReputationGroupId faction, ref string prefix)
     {
         FactionProperties? info = FactionProperties.Find(faction);
         if (info == null)
@@ -112,10 +112,10 @@ public static class GcsLineParts
         return true;
     }
 
-    public static string GetFactionLine(ControlledObject? npc)
+    public static string GetFactionLine(ControlledObject npc)
     {
         string line = "";
-        if (!GetFactionPrefix(npc.Reputation.GetAffiliation(), ref line))
+        if (!GetFactionPrefix(npc.RequiredReputation.GetAffiliation(), ref line))
         {
             line = "gcs_refer_faction_player";
         }
@@ -123,12 +123,12 @@ public static class GcsLineParts
         return line;
     }
 
-    public static string GetDestinationLine(uint objectId)
+    public static string GetDestinationLine(ObjectId objectId)
     {
         string line = "";
-        uint @base = 0;
+        BaseId @base = BaseId.None;
         SpaceObjects.GetDockingTarget(objectId, ref @base);
-        if (@base != 0)
+        if (@base != BaseId.None)
         {
             GetBasePrefix(@base, ref line);
         }
@@ -136,12 +136,13 @@ public static class GcsLineParts
         {
             ObjectType type = ObjectType.None;
             SpaceObjects.GetType(objectId, ref type);
-            if ((type & ObjectType.Gates) == 0)
+            if (!type.IsGate)
             {
                 return line;
             }
 
-            uint system = 0, gate = 0;
+            SystemId system = SystemId.None;
+            ObjectId gate = ObjectId.None;
             SpaceObjects.GetJumpTarget(objectId, ref system, ref gate);
             GameApi.TranslateSystemToMessageIdPrefix(system, ref line);
         }
@@ -150,14 +151,14 @@ public static class GcsLineParts
         return line;
     }
 
-    public static string GetShipLine(NpcDirectives? npc)
+    public static string GetShipLine(NpcDirectives npc)
     {
         string line = "";
         GameApi.TranslateShipToMessageIdPrefix(npc.ShipArchetype, ref line);
         return line;
     }
 
-    public static string GetSystemLine(uint system)
+    public static string GetSystemLine(SystemId system)
     {
         string line = "";
         GameApi.TranslateSystemToMessageIdPrefix(system, ref line);
@@ -165,78 +166,78 @@ public static class GcsLineParts
         return line;
     }
 
-    public static string GetGoodLine(uint good)
+    public static string GetGoodLine(GoodId good)
     {
         string line = "";
         GameApi.TranslateGoodToMessageIdPrefix(good, ref line);
         return line;
     }
 
-    public static string NumberLine(string? line, bool plural, string? suffix)
+    public static string NumberLine(string line, bool plural, string suffix)
     {
         return line + (plural ? "_p" : "_s") + suffix;
     }
 
-    public static string NumberText(int number, string? suffix)
+    public static string NumberText(int number, string suffix)
     {
         return $"gcs_misc_number_{number}{suffix}";
     }
 
-    public static string DockTypeLine(int dockType, string? suffix)
+    public static string DockTypeLine(TerminalType dockType, string suffix)
     {
         string line = "";
         switch (dockType)
         {
-            case (int)TerminalType.Berth:
+            case TerminalType.Berth:
                 line = "gcs_dockrequest_todock" + suffix;
                 break;
 
-            case (int)TerminalType.MoorSmall:
-            case (int)TerminalType.MoorMedium:
-            case (int)TerminalType.MoorLarge:
+            case TerminalType.MoorSmall:
+            case TerminalType.MoorMedium:
+            case TerminalType.MoorLarge:
                 line = "gcs_dockrequest_tomoor" + suffix;
                 break;
 
-            case (int)TerminalType.Ring:
+            case TerminalType.Ring:
                 line = "gcs_dockrequest_toland" + suffix;
                 break;
         }
         return line;
     }
 
-    public static string DockClearLine(int dockType, uint voice)
+    public static string DockClearLine(TerminalType dockType, uint voice)
     {
         string line = "";
         switch (dockType)
         {
-            case (int)TerminalType.Berth:
+            case TerminalType.Berth:
                 line = "gcs_docklaunch_clear_berth";
                 break;
 
-            case (int)TerminalType.MoorSmall:
-            case (int)TerminalType.MoorMedium:
-            case (int)TerminalType.MoorLarge:
+            case TerminalType.MoorSmall:
+            case TerminalType.MoorMedium:
+            case TerminalType.MoorLarge:
                 line = "gcs_docklaunch_clear_moor";
                 break;
 
-            case (int)TerminalType.Ring:
+            case TerminalType.Ring:
                 line = "gcs_docklaunch_clear_ring";
                 break;
         }
         return GetLineVariant(line, "-", voice);
     }
 
-    public static string FleeReasonLine(int reason, uint voice)
+    public static string FleeReasonLine(ShipAi.IContentCallback.FleeReason reason, uint voice)
     {
         switch (reason)
         {
-            case 0:
+            case ShipAi.IContentCallback.FleeReason.SceneTooTough:
                 return GetLineVariant("gcs_combat_fleereason_tough", "-", voice);
 
-            case 2:
+            case ShipAi.IContentCallback.FleeReason.Damaged:
                 return GetLineVariant("gcs_combat_fleereason_damaged", "-", voice);
 
-            case 3:
+            case ShipAi.IContentCallback.FleeReason.NoWeapons:
                 return GetLineVariant("gcs_combat_fleereason_noweapons", "-", voice);
 
             default:
@@ -244,7 +245,7 @@ public static class GcsLineParts
         }
     }
 
-    public static string HealthLine(uint ship, uint voice)
+    public static string HealthLine(ObjectId ship, uint voice)
     {
         float health = 0.0f;
         SpaceObjects.GetRelativeHealth(ship, ref health);
@@ -263,7 +264,7 @@ public static class GcsLineParts
         return GetLineVariant("gcs_fidget_saystatus_damagenone", "-", voice);
     }
 
-    public static string GetCallSignLine(int part, NpcDirectives? ship, string? suffix)
+    public static string GetCallSignLine(CallSignPart part, NpcDirectives ship, string? suffix)
     {
         NpcShip? npc = ship.IsNpcShip() ? (NpcShip)ship : null;
         string line = "";
@@ -292,10 +293,10 @@ public static class GcsLineParts
             case CallSignPart.Designation:
                 if (npc != null)
                 {
-                    int designation = 0;
+                    StringId designation = StringId.None;
                     if (npc.GetShipReputation().TryGetFormationDesignation(ref designation))
                     {
-                        line = $"gcs_refer_formationdesig_{designation - FormationDesignationBase:D2}";
+                        line = $"gcs_refer_formationdesig_{(int)(designation - FormationDesignationBase):D2}";
                     }
                 }
                 else
@@ -325,7 +326,7 @@ public static class GcsLineParts
                     ContentPlayer? player = ContentPlayer.FindByShip(ship.GetId());
                     if (player != null)
                     {
-                        line = $"gcs_misc_number_{(player.GetClient() - 1) % 20 + 1}";
+                        line = $"gcs_misc_number_{player.GetClient().Slot % 20 + 1}";
                     }
                 }
                 break;
@@ -346,7 +347,7 @@ public static class GcsLineParts
         return line;
     }
 
-    public static List<string> GetNumberLines(int number, string? suffix)
+    public static List<string> GetNumberLines(int number, string suffix)
     {
         if (number == 0)
         {

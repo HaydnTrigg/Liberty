@@ -8,7 +8,9 @@ public class DeformPartDescription
 
     public string? FileName { get; set; }
 
-    public DeformPartFlags Flags { get; set; }
+    public bool SkipFirstLod { get; set; }
+
+    public bool SkipHighLods { get; set; }
 
     public uint DynamicLodCount { get; set; }
 }

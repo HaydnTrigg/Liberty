@@ -16,13 +16,13 @@ public class RoomButton
     {
     }
 
-    public uint Location = 0;
+    public RoomId Location;
 
-    public int Type = 0;
+    public HotspotBehavior Behavior = HotspotBehavior.None;
 
-    public void Set(uint location, int type)
+    public void Set(RoomId location, HotspotBehavior behavior)
     {
         this.Location = location;
-        this.Type = type;
+        this.Behavior = behavior;
     }
 }

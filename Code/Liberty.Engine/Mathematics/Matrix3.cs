@@ -4,6 +4,8 @@ namespace Liberty.Engine.Mathematics;
 
 public struct Matrix3
 {
+    public const int FloatCount = 9;
+
     public float M00;
 
     public float M01;

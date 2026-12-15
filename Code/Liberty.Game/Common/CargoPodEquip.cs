@@ -4,7 +4,7 @@ public class CargoPodEquip : AttachedEquip
 {
     public CargoEquip? Cargo;
 
-    public CargoPodEquip(EquippedObject? owner, ushort id, Archetype.CargoPod? archetype, bool temporary) : base(EquipType.CargoPod, owner, id, archetype, temporary)
+    public CargoPodEquip(EquippedObject owner, ushort id, Archetype.CargoPod archetype, bool temporary) : base(EquipType.CargoPod, owner, id, archetype, temporary)
     {
         Cargo = null;
         base.Activate(true);
@@ -27,10 +27,10 @@ public class CargoPodEquip : AttachedEquip
         base.Destroy();
     }
 
-    public void FillPod(CargoEquip? contents)
+    public void FillPod(CargoEquip contents)
     {
         Cargo = contents;
-        contents!.Container = this;
+        contents.Container = this;
     }
 
     public void EmptyPod()

@@ -127,7 +127,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         scriptEntity.SetData(entity);
     }
 
-    public void Bind(int entityId, object component)
+    public void Bind(int entityId, IThornComponent component)
     {
         FindEntity(entityId)?.Bind(component);
     }
@@ -444,7 +444,7 @@ public sealed class ThornPlayer : IGeoTransformControl, IScriptControl
         if (monitors == 1 && cameras == 1 && !_events.Exists(scriptEvent => scriptEvent.Type == ThornEventType.SetCamera))
         {
             ThornEvent setCameraEvent = new() { EntityIndex = monitor, TargetEntityIndex = camera };
-            AddEvent(ScriptEvent.Create(ThornEventType.SetCamera, setCameraEvent)!.Data);
+            AddEvent(new SetCameraEvent().Initialize(setCameraEvent).Data);
         }
         return true;
     }

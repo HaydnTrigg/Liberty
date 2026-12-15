@@ -45,17 +45,17 @@ public class EquipmentItemList
         CopyItems(source.Equip);
     }
 
-    public int AddEquipmentItem(EquipmentItem item, bool combine)
+    public bool AddEquipmentItem(EquipmentItem item, bool combine)
     {
         return EquipmentItem.AddToList(Equip, item, combine);
     }
 
-    public int RemoveEquipmentItem(ushort id, int count)
+    public ItemRemoval RemoveEquipmentItem(ushort id, int count)
     {
         int index = Equip.FindIndex(item => item.GetId() == id);
         if (index == -1)
         {
-            return -1;
+            return ItemRemoval.NotFound;
         }
 
         EquipmentItem item = Equip[index];
@@ -72,9 +72,9 @@ public class EquipmentItemList
         if (item.GetCount() == 0)
         {
             Equip.RemoveAt(index);
-            return 0;
+            return ItemRemoval.Removed;
         }
-        return 1;
+        return ItemRemoval.Reduced;
     }
 
     public EquipmentItem? FindEquipmentItem(in CacheString hardpoint)
@@ -101,12 +101,12 @@ public class EquipmentItemList
         return null;
     }
 
-    public EquipmentItem? NextOfArchetype(uint archetypeId, EquipmentItem? previous)
+    public EquipmentItem? NextOfArchetype(ArchetypeId archetypeId, EquipmentItem? previous)
     {
         return EquipmentItem.NextOfArchetype(Equip, archetypeId, previous);
     }
 
-    public EquipmentItem? FindMatchingCargo(uint archetypeId, int count, float status)
+    public EquipmentItem? FindMatchingCargo(ArchetypeId archetypeId, int count, float status)
     {
         EquipmentItem? match = null;
         EquipmentItem? item = null;

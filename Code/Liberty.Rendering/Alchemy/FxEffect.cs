@@ -252,7 +252,11 @@ public sealed class FxEffect
         return found;
     }
 
-    public bool LacksNodes(FxNodeKinds kinds)
+    public bool HasNodes() => HasLive<FxNode>();
+
+    public bool HasAppearances() => HasLive<FxAppearance>();
+
+    private bool HasLive<TNode>() where TNode : FxNode
     {
         for (int index = 0; index < _nodes.Count; index++)
         {
@@ -261,55 +265,36 @@ public sealed class FxEffect
             {
                 continue;
             }
-            if (kinds == FxNodeKinds.All)
+            if (node is TNode)
             {
-                return false;
-            }
-            if (((kinds & FxNodeKinds.Emitter) != 0 && node is FxEmitter) ||
-                ((kinds & FxNodeKinds.Field) != 0 && node is FxField) ||
-                ((kinds & FxNodeKinds.Appearance) != 0 && node is FxAppearance))
-            {
-                return false;
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
-    public void RemoveNodes(FxNodeKinds kinds)
+    public void RemoveNodes()
     {
-        if (kinds == FxNodeKinds.All)
+        for (int index = 0; index < _rootCount && index < _nodes.Count; index++)
         {
-            for (int index = 0; index < _rootCount && index < _nodes.Count; index++)
+            FxNode node = _nodes[index].Node;
+            if (!node.IsDetached)
             {
-                FxNode node = _nodes[index].Node;
-                if (!node.IsDetached)
-                {
-                    _renderer.Retire(node);
-                }
+                _renderer.Retire(node);
             }
-            ReleaseNodes();
-            _rootCount = 0;
-            _attachment = -1;
-            return;
         }
+        ReleaseNodes();
+        _rootCount = 0;
+        _attachment = -1;
+    }
+
+    public void RemoveEmitters()
+    {
         foreach (Entry entry in _nodes)
         {
-            FxNode node = entry.Node;
-            if (node.IsDetached)
+            if (!entry.Node.IsDetached && entry.Node is FxEmitter)
             {
-                continue;
-            }
-            if ((kinds & FxNodeKinds.Emitter) != 0 && node is FxEmitter)
-            {
-                _renderer.Retire(node);
-            }
-            if ((kinds & FxNodeKinds.Field) != 0 && node is FxField)
-            {
-                _renderer.Retire(node);
-            }
-            if ((kinds & FxNodeKinds.Appearance) != 0 && node is FxAppearance)
-            {
-                _renderer.Retire(node);
+                _renderer.Retire(entry.Node);
             }
         }
     }

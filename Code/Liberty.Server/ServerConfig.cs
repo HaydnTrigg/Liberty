@@ -14,7 +14,7 @@ public sealed class ServerConfig
 
     public bool InternetAccessible = true;
 
-    public int MaxPlayers = 16;
+    public int MaxPlayers = global::Liberty.Network.HostSession.DefaultMaxPlayers;
 
     public bool AllowPvp;
 
@@ -64,7 +64,7 @@ public sealed class ServerConfig
     {
         for (int characterIndex = 0; characterIndex < text.Length; characterIndex++)
         {
-            BinaryPrimitives.WriteUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * 2), text[characterIndex]);
+            BinaryPrimitives.WriteUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * sizeof(char)), text[characterIndex]);
         }
     }
 
@@ -73,7 +73,7 @@ public sealed class ServerConfig
         global::System.Text.StringBuilder text = new();
         for (int characterIndex = 0; characterIndex < maxCharacters; characterIndex++)
         {
-            char character = (char)BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * 2));
+            char character = (char)BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * sizeof(char)));
             if (character == '\0')
             {
                 break;

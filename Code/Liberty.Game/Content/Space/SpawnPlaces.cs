@@ -29,7 +29,7 @@ public static class SpawnPlaces
         return (point - nearest).MagnitudeSquared();
     }
 
-    public static bool IsWayClear(in Vector origin, in Vector destination, SystemInfo? system)
+    public static bool IsWayClear(in Vector origin, in Vector destination, SystemInfo system)
     {
         if (!SpacePop.GetRpopSolarDetection())
         {
@@ -45,10 +45,11 @@ public static class SpawnPlaces
         }
 
         Vector middle = way * 0.5f + origin;
-        global::System.Span<uint> objects = stackalloc uint[32];
+        const int MaxObjects = 32;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
-        StarSystems.ScanObjects(system.GetId(), objects, 32, middle, length, ObjectType.Solars, ref count);
+        StarSystems.ScanObjects(system.GetId(), objects, MaxObjects, middle, length, ObjectTypeSet.Solars, ref count);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             float radius = 0.0f;
@@ -58,7 +59,7 @@ public static class SpawnPlaces
 
             SpaceObjects.GetRadius(objects[(int)objectIndex], ref radius, ref center);
             SpaceObjects.GetType(objects[(int)objectIndex], ref type);
-            if ((type & Planets) != 0)
+            if (type is ObjectType.Moon or ObjectType.Planet)
             {
                 radius += SpawnSolarMargin + SpawnSolarClearance;
             }
@@ -70,15 +71,16 @@ public static class SpawnPlaces
         return true;
     }
 
-    public static bool FindNearObject(uint system, Vector position, float radius, ref Vector nearest)
+    public static bool FindNearObject(SystemId system, Vector position, float radius, ref Vector nearest)
     {
-        global::System.Span<uint> objects = stackalloc uint[32];
+        const int MaxObjects = 32;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
         global::System.Span<Vector> found = stackalloc Vector[32];
         int foundCount = 0;
 
-        StarSystems.ScanObjects(system, objects, 32, position, (SpawnShipClearance + SpawnSolarClearance + radius) * 0.5f,
-            ObjectType.Solars, ref count);
+        StarSystems.ScanObjects(system, objects, MaxObjects, position, (SpawnShipClearance + SpawnSolarClearance + radius) * 0.5f,
+            ObjectTypeSet.Solars, ref count);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             float reach = 0.0f;
@@ -87,7 +89,7 @@ public static class SpawnPlaces
 
             SpaceObjects.GetRadius(objects[(int)objectIndex], ref reach, ref center);
             SpaceObjects.GetType(objects[(int)objectIndex], ref type);
-            if ((type & Planets) != 0)
+            if (type is ObjectType.Moon or ObjectType.Planet)
             {
                 reach += SpawnSolarClearance;
             }
@@ -115,10 +117,10 @@ public static class SpawnPlaces
 
     private static ImmutableArray<Vector> MakeWanderDirections()
     {
-        Vector[] unit = new Vector[16];
-        for (int directionIndex = 0; directionIndex < 16; directionIndex++)
+        Vector[] unit = new Vector[DirectionCount];
+        for (int directionIndex = 0; directionIndex < DirectionCount; directionIndex++)
         {
-            float angle = directionIndex * (MathConstants.Pi / 8);
+            float angle = directionIndex * (MathConstants.Pi / (DirectionCount / 2));
 
             unit[directionIndex] = new Vector(global::System.MathF.Cos(angle), 0.0f, global::System.MathF.Sin(angle));
         }
@@ -127,7 +129,7 @@ public static class SpawnPlaces
 
     public static void GetWanderPoints(in Vector center, float minRadius, float maxRadius, global::System.Span<Vector> points)
     {
-        for (int directionIndex = 0; directionIndex < 16; directionIndex++)
+        for (int directionIndex = 0; directionIndex < DirectionCount; directionIndex++)
         {
             points[directionIndex] = s_wanderDirections[directionIndex] * GameRandom.Between(minRadius, maxRadius) + center;
         }
@@ -162,7 +164,7 @@ public static class SpawnPlaces
         return (inside ? insideCount : result) > 0;
     }
 
-    public static bool FindPathSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone?>? exclusions, List<SystemZone?>? zones, float maxDistance, in Vector position, in Vector origin, in Vector destination, ref Vector place, ref Vector target, ref int direction, SystemInfo? system)
+    public static bool FindPathSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone>? exclusions, List<SystemZone>? zones, float maxDistance, in Vector position, in Vector origin, in Vector destination, ref Vector place, ref Vector target, ref PathDirection direction, SystemInfo system)
     {
         Vector nearest = default;
         Vector step = destination - origin;
@@ -174,14 +176,14 @@ public static class SpawnPlaces
 
         if (GameRandom.Index(2) != 0)
         {
-            direction = -1;
+            direction = PathDirection.Backward;
             target = origin;
             turn = destination;
             step = step * PathSpawnStep;
         }
         else
         {
-            direction = 1;
+            direction = PathDirection.Forward;
             target = destination;
             turn = origin;
             step = step * -PathSpawnStep;
@@ -193,7 +195,7 @@ public static class SpawnPlaces
             {
                 step = step * -1.0f;
                 target = turn;
-                direction = -direction;
+                direction = (PathDirection)(-(int)direction);
             }
 
             for (int stepIndex = 0; stepIndex < PathSpawnSteps; stepIndex++)
@@ -227,26 +229,26 @@ public static class SpawnPlaces
         return false;
     }
 
-    public static bool FindOpenSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone?>? exclusions, List<SystemZone?>? zones, float maxDistance, Vector position, float radius, Vector toward, float cylinderRadius, float cylinderHeight, ref Vector place, ref Vector target, SystemInfo? system)
+    public static bool FindOpenSpawnPlace(List<SpawnObstacle>? avoid, List<SpawnObstacle>? within, List<SystemZone>? exclusions, List<SystemZone>? zones, float maxDistance, Vector position, float radius, Vector toward, float cylinderRadius, float cylinderHeight, ref Vector place, ref Vector target, SystemInfo system)
     {
-        global::System.Span<Vector> points = stackalloc Vector[16 * 16];
+        global::System.Span<Vector> points = stackalloc Vector[RingCount * DirectionCount];
 
         GetSpherePoints(position, radius, points);
 
         List<int> candidates = new(256);
         double halfHeight = cylinderHeight * 0.5;
 
-        for (int ringIndex = 0; ringIndex < 16; ringIndex++)
+        for (int ringIndex = 0; ringIndex < RingCount; ringIndex++)
         {
-            for (int directionIndex = 0; directionIndex < 16; directionIndex++)
+            for (int directionIndex = 0; directionIndex < DirectionCount; directionIndex++)
             {
-                ref Vector point = ref points[ringIndex * 16 + directionIndex];
+                ref Vector point = ref points[ringIndex * DirectionCount + directionIndex];
                 bool inHeight = point.Y <= toward.Y + halfHeight && point.Y >= toward.Y - halfHeight;
                 bool inWithin = CheckObstacles(point, within, true, true);
 
                 if (CheckObstacles(point, avoid, true, false) && inHeight && inWithin)
                 {
-                    candidates.Add(ringIndex * 16 + directionIndex);
+                    candidates.Add(ringIndex * DirectionCount + directionIndex);
                 }
             }
         }
@@ -289,19 +291,19 @@ public static class SpawnPlaces
     internal const float SpawnScanRange = 200.0f;
     internal const float PathSpawnStep = 200.0f;
     internal const int PathSpawnSteps = 15;
-    internal const ObjectType Planets = ObjectType.Moon | ObjectType.Planet;
-    internal const ObjectType ShipsAndSolars = ObjectType.Ships | ObjectType.Solars;
+    internal static readonly ObjectTypeSet s_shipsAndSolars = [.. ObjectTypeSet.Ships, .. ObjectTypeSet.Solars];
 
-    internal static bool HasObjectsNear(SystemInfo? system, in Vector place)
+    internal static bool HasObjectsNear(SystemInfo system, in Vector place)
     {
-        global::System.Span<uint> objects = stackalloc uint[32];
+        const int MaxObjects = 32;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
-        StarSystems.ScanObjects(system.GetId(), objects, 32, place, SpawnScanRange, ShipsAndSolars, ref count);
+        StarSystems.ScanObjects(system.GetId(), objects, MaxObjects, place, SpawnScanRange, s_shipsAndSolars, ref count);
         return count != 0;
     }
 
-    internal static bool IsWithinZones(List<SystemZone?>? zones, float maxDistance, in Vector place)
+    internal static bool IsWithinZones(List<SystemZone>? zones, float maxDistance, in Vector place)
     {
         if (zones == null || maxDistance == -1.0f)
         {
@@ -317,7 +319,7 @@ public static class SpawnPlaces
         return true;
     }
 
-    internal static bool IsExcluded(List<SystemZone?>? exclusions, in Vector place)
+    internal static bool IsExcluded(List<SystemZone>? exclusions, in Vector place)
     {
         if (exclusions != null)
         {
@@ -332,13 +334,14 @@ public static class SpawnPlaces
         return false;
     }
 
-    internal static bool IsClearOfObjects(in Vector position, SystemInfo? system)
+    internal static bool IsClearOfObjects(in Vector position, SystemInfo system)
     {
         const float Range = 300.0f;
-        global::System.Span<uint> objects = stackalloc uint[64];
+        const int MaxObjects = 64;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
-        StarSystems.ScanObjects(system.GetId(), objects, 64, position, Range, ObjectType.Ships, ref count);
+        StarSystems.ScanObjects(system.GetId(), objects, MaxObjects, position, Range, ObjectTypeSet.Ships, ref count);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             float radius = 0.0f;
@@ -357,15 +360,15 @@ public static class SpawnPlaces
 
     private static ImmutableArray<ImmutableArray<Vector>> MakeSphereDirections()
     {
-        Vector[][] unit = Arrays.Jagged<Vector>(16, 16);
-        for (int ringIndex = 0; ringIndex < 16; ringIndex++)
+        Vector[][] unit = Arrays.Jagged<Vector>(RingCount, DirectionCount);
+        for (int ringIndex = 0; ringIndex < RingCount; ringIndex++)
         {
-            double theta = ringIndex * (MathConstants.Pi / 16);
+            double theta = ringIndex * (MathConstants.Pi / RingCount);
             double sine = global::System.Math.Sin(theta);
 
-            for (int directionIndex = 0; directionIndex < 16; directionIndex++)
+            for (int directionIndex = 0; directionIndex < DirectionCount; directionIndex++)
             {
-                double phi = directionIndex * (MathConstants.Pi / 8.0);
+                double phi = directionIndex * (MathConstants.Pi / (DirectionCount / 2.0));
 
                 unit[directionIndex][ringIndex] = new Vector((float)(global::System.Math.Cos(phi) * sine), (float)(global::System.Math.Sin(phi) * sine),
                     (float)global::System.Math.Cos(theta));
@@ -376,12 +379,16 @@ public static class SpawnPlaces
 
     internal static void GetSpherePoints(in Vector center, float radius, global::System.Span<Vector> points)
     {
-        for (int ringIndex = 0; ringIndex < 16; ringIndex++)
+        for (int ringIndex = 0; ringIndex < RingCount; ringIndex++)
         {
-            for (int directionIndex = 0; directionIndex < 16; directionIndex++)
+            for (int directionIndex = 0; directionIndex < DirectionCount; directionIndex++)
             {
-                points[ringIndex * 16 + directionIndex] = s_sphereDirections[ringIndex][directionIndex] * radius + center;
+                points[ringIndex * DirectionCount + directionIndex] = s_sphereDirections[ringIndex][directionIndex] * radius + center;
             }
         }
     }
+
+    private const int DirectionCount = 16;
+
+    private const int RingCount = 16;
 }

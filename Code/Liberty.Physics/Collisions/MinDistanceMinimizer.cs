@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
@@ -8,7 +9,7 @@ internal class MinDistanceMinimizer
 {
 	public const int MaxLoopEntries = 256;
 
-	protected void SwapSynapses() { TargetMinDistance.SynapseSortFlag ^= 1; }
+	protected void SwapSynapses() { TargetMinDistance.SynapsesSwapped = !TargetMinDistance.SynapsesSwapped; }
 
 	protected void SortSynapses(Synapse firstSynapse)
 	{
@@ -45,7 +46,7 @@ internal class MinDistanceMinimizer
 		InitializeMinimizeFunctionTable();
 	}
 
-	protected bool CheckForLoop(SynapsePolygonStatus firstStatus, CompactEdge firstEdge,
+	protected bool CheckForLoop(SynapsePolygonStatus firstStatus, CompactEdge? firstEdge,
 		SynapsePolygonStatus secondStatus, CompactEdge secondEdge)
 	{
 		for (int entryIndex = LoopEntryCount - 1; entryIndex >= 0; entryIndex--)
@@ -336,8 +337,7 @@ internal class MinDistanceMinimizer
 	{
 		RealSynapse ballSynapse = minimizer.TargetMinDistance.GetSynapse(0);
 		Ball ball = ballSynapse.GetObject().ToBall();
-		BallCache ballCache = new BallCache();
-		ballCache.CacheObject = ball.GetCacheObject();
+		BallCache ballCache = new BallCache { CacheObject = ball.GetCacheObject() };
 
 		RealSynapse polygonSynapse = minimizer.TargetMinDistance.GetSynapse(1);
 		Polygon polygon = polygonSynapse.GetObject().ToPolygon();
@@ -479,7 +479,7 @@ internal class MinDistanceMinimizer
 		int edgeIndex;
 
 		float smallestSquaredDistance = NumericLimits.DoubleMax;
-		CompactEdge nearestEdge = null;
+		CompactEdge? nearestEdge = null;
 		for (edge = face, edgeIndex = 0; edgeIndex < 3; edge = edge.GetNext(), edgeIndex++)
 		{
 			float squaredDistance = CompactLedgeSolver.CalculatePointEdgeSquaredDistance(in pointInFaceSpace, faceLedgeCache.GetCompactLedge(), edge);
@@ -489,6 +489,7 @@ internal class MinDistanceMinimizer
 				nearestEdge = edge;
 			}
 		}
+		Debug.Assert(nearestEdge != null);
 		return MinimizePointEdge(point, nearestEdge, pointLedgeCache, faceLedgeCache);
 	}
 
@@ -534,7 +535,7 @@ internal class MinDistanceMinimizer
 		int edgeIndex;
 
 		float smallestSquaredDistance = NumericLimits.DoubleMax;
-		CompactEdge nearestEdge = null;
+		CompactEdge? nearestEdge = null;
 		for (edge = face, edgeIndex = 0; edgeIndex < 3; edge = edge.GetNext(), edgeIndex++)
 		{
 			float squaredDistance = CompactLedgeSolver.CalculatePointEdgeSquaredDistance(in ballCenterInFaceSpace, faceLedgeCache.GetCompactLedge(), edge);
@@ -544,6 +545,7 @@ internal class MinDistanceMinimizer
 				nearestEdge = edge;
 			}
 		}
+		Debug.Assert(nearestEdge != null);
 		return MinimizeBallEdge(ballCache, nearestEdge, faceLedgeCache);
 	}
 
@@ -588,7 +590,7 @@ internal class MinDistanceMinimizer
 		}
 
 		float minGradient = 0.0f;
-		CompactEdge nearerNeighborEdge = null;
+		CompactEdge? nearerNeighborEdge = null;
 		{
 			ref readonly FloatPoint pointObject = ref CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache);
 
@@ -662,7 +664,7 @@ internal class MinDistanceMinimizer
 			}
 		}
 
-		CompactEdge bestEdge = null;
+		CompactEdge? bestEdge = null;
 		float bestSquaredLength = NumericLimits.DoubleMax;
 		{
 			int edgeIndex;
@@ -678,6 +680,7 @@ internal class MinDistanceMinimizer
 				}
 			}
 		}
+		Debug.Assert(bestEdge != null);
 		return MinimizeEdgeEdge(nearerNeighborEdge, bestEdge, pointLedgeCache, faceLedgeCache);
 	}
 
@@ -864,10 +867,10 @@ internal class MinDistanceMinimizer
 		}
 
 		float minGradient = -NumericLimits.DoubleResolution * 4;
-		CompactEdge bestEdge = null;
-		CompactEdge bestFace = null;
-		LedgePointCache bestEdgeCache = null;
-		LedgePointCache bestFaceCache = null;
+		CompactEdge? bestEdge = null;
+		CompactEdge? bestFace = null;
+		LedgePointCache? bestEdgeCache = null;
+		LedgePointCache? bestFaceCache = null;
 		UnscaledQrResult bestQrValues = default;
 		{
 			for (int caseIndex = 0; caseIndex <= 3; caseIndex++)
@@ -930,6 +933,7 @@ internal class MinDistanceMinimizer
 			return MinDistanceRecalculationType.Success;
 		}
 
+		Debug.Assert(bestEdgeCache != null && bestFace != null && bestFaceCache != null);
 		SortSynapses(bestEdgeCache.Synapse);
 
 		{
@@ -994,7 +998,7 @@ internal class MinDistanceMinimizer
 		TargetMinDistance.ContactDotCenterDifference = centerDifference.DotProduct(in TargetMinDistance.ContactPlane);
 		float maxGradient = 0;
 
-		CompactEdge bestEdge = null;
+		CompactEdge? bestEdge = null;
 
 		{
 			CompactEdge vertexEdge = point;
@@ -1092,10 +1096,10 @@ internal class MinDistanceMinimizer
 		float maxGradient = 0.0f;
 
 		int bestPointIndex = -1;
-		CompactEdge bestEdge = null;
-		CompactEdge bestPoint = null;
-		LedgePointCache bestEdgeCache = null;
-		LedgePointCache bestPointCache = null;
+		CompactEdge? bestEdge = null;
+		CompactEdge? bestPoint = null;
+		LedgePointCache? bestEdgeCache = null;
+		LedgePointCache? bestPointCache = null;
 
 		for (int pointIndex = 1; pointIndex >= 0; pointIndex--)
 		{
@@ -1143,6 +1147,7 @@ internal class MinDistanceMinimizer
 			return MinDistanceRecalculationType.Success;
 		}
 
+		Debug.Assert(bestEdgeCache != null && bestPoint != null && bestPointCache != null);
 		UnscaledSValueResult sValues = default;
 		CompactLedgeSolver.CalculateUnscaledSValuesInEdgeSpace(bestEdgeCache.GetCompactLedge(), bestEdge, in pointsInOtherSpace[bestPointIndex], ref sValues);
 		if (sValues.Checks[1] <= 0)
@@ -1388,7 +1393,7 @@ internal class MinDistanceMinimizer
 
 		pointLedgeCache.GetObjectCache().TransformVectorToObjectCoords(in perpendicular, ref perpendicular);
 
-		CompactEdge bestNeighborEdge = null;
+		CompactEdge? bestNeighborEdge = null;
 		float maxSValue = NumericLimits.DoubleResolution * squaredDistance;
 
 		ref readonly FloatPoint pointObject = ref CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache);

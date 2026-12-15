@@ -1,4 +1,5 @@
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 
@@ -20,9 +21,9 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
 
     internal FxBasicAppearanceProperties BasicProperties => (FxBasicAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(Renderer.Textures);
 
-    internal override FxPool<BasicParticle> Pool => _renderer.BasicPool;
+    internal override FxPool<BasicParticle> Pool => Renderer.BasicPool;
 
     internal override int VertexCount => 4 * _particleCount;
 
@@ -31,10 +32,6 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     internal override FxNodeProperties CreateProperties() => new FxBasicAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FxBasicAppearance());
-
-    internal override FxPooledAppearance<BasicParticle> OwnerOf(BasicParticle particle) => particle.Owner;
-
-    internal override void SetOwner(BasicParticle particle) => particle.Owner = this;
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan) =>
         NewParticle(motion, particleAge, particleLifeSpan);
@@ -55,7 +52,7 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     {
         StartUpdate(seconds, _particles.Head != null);
         FxBasicAppearanceProperties properties = BasicProperties;
-        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) != 0, properties.CommonTextureFrame, _parameter, _age, seconds);
+        Texture.UpdateFrame(properties.TextureCrc, properties.UseCommonTextureFrame, properties.CommonTextureFrame, _parameter, _age, seconds);
         ApplyFields(_particles.Head);
         AdvanceParticles(seconds);
     }
@@ -64,16 +61,16 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     {
         if (_particles.Head != null)
         {
-            DrawBatched(0);
+            DrawBatched(FxBatchQueue.Basic);
         }
     }
 
     internal override bool BeginBatch(int vertexCount, int indexCount) =>
-        _renderer.BasicBatch.Begin(D3D8Values.PrimitiveTriangleList, vertexCount, indexCount);
+        Renderer.BasicBatch.Begin(PrimitiveType.TriangleList, vertexCount, indexCount);
 
     internal override void AppendToBatch()
     {
-        if ((BasicProperties.Flags & FxAppearanceFlags.QuadTexture) != 0)
+        if (BasicProperties.QuadTexture)
         {
             FillQuads();
         }
@@ -85,29 +82,28 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
 
     internal override void SubmitBatch()
     {
-        if (_renderer.BasicBatch.End() != 0)
+        if (Renderer.BasicBatch.End() != 0)
         {
             SetBatchState(BasicProperties.Blend, Texture.Frame, Transform.Identity);
-            _renderer.BasicBatch.Draw();
+            Renderer.BasicBatch.Draw();
         }
     }
 
     private void FillQuads()
     {
         FxBasicAppearanceProperties properties = BasicProperties;
-        FxDrawBatch batch = _renderer.BasicBatch;
+        FxDrawBatch batch = Renderer.BasicBatch;
         float lod = properties.LodCurve.Sample(_parameter, _intensity);
         if (lod == 0.0f)
         {
             return;
         }
-        FxAppearanceFlags propertyFlags = properties.Flags;
         FxTextureInfo texture = Texture;
-        bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTextureFrame) == 0;
-        bool motionBlur = (propertyFlags & FxAppearanceFlags.MotionBlur) != 0;
-        Transform viewWorld = _renderer.Camera!.InverseTransform * _world;
+        bool perParticleFrame = texture.FrameCount != 1 && !properties.UseCommonTextureFrame;
+        bool motionBlur = properties.MotionBlur;
+        Transform viewWorld = Renderer.Camera.InverseTransform * _world;
         TextureFrame frame = texture.Frame;
-        FlipFrame(ref frame, propertyFlags);
+        FlipFrame(ref frame, properties);
         int shownFrame = -1;
         for (BasicParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
@@ -134,7 +130,7 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
                 {
                     shownFrame = frameNumber;
                     texture.GetFrame((uint)frameNumber, ref frame);
-                    FlipFrame(ref frame, properties.Flags);
+                    FlipFrame(ref frame, properties);
                 }
             }
             ushort corner0, corner1, corner2, corner3;
@@ -183,14 +179,13 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
     private void FillTriangles()
     {
         FxBasicAppearanceProperties properties = BasicProperties;
-        FxDrawBatch batch = _renderer.BasicBatch;
-        FxAppearanceFlags propertyFlags = properties.Flags;
+        FxDrawBatch batch = Renderer.BasicBatch;
         FxTextureInfo texture = Texture;
-        bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTextureFrame) == 0;
-        bool halfFrame = (propertyFlags & FxAppearanceFlags.TriangleTexture) != 0;
-        Transform viewWorld = _renderer.Camera!.InverseTransform * _world;
+        bool perParticleFrame = texture.FrameCount != 1 && !properties.UseCommonTextureFrame;
+        bool halfFrame = properties.TriangleTexture;
+        Transform viewWorld = Renderer.Camera.InverseTransform * _world;
         TextureFrame frame = texture.Frame;
-        FlipFrame(ref frame, propertyFlags);
+        FlipFrame(ref frame, properties);
         float[] u = new float[3];
         float[] v = new float[3];
         MapTriangleCorners(frame, halfFrame, !perParticleFrame, u, v);
@@ -222,8 +217,8 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
                 {
                     shownFrame = frameNumber;
                     texture.GetFrame((uint)frameNumber, ref frame);
-                    FlipFrame(ref frame, properties.Flags);
-                    MapTriangleCorners(frame, (properties.Flags & FxAppearanceFlags.TriangleTexture) != 0, true, u, v);
+                    FlipFrame(ref frame, properties);
+                    MapTriangleCorners(frame, properties.TriangleTexture, true, u, v);
                 }
             }
             ushort first = batch.AddVertex(position.X + sideX - centerY, position.Y - sideY - centerX, position.Z, color, u[2], v[2]);

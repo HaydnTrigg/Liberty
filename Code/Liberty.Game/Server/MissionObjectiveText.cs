@@ -3,7 +3,7 @@ namespace Liberty.Game.Server;
 public class MissionObjectiveText
 {
     public FormattedText Text = new();
-    public uint State;
+    public ObjectiveState State;
 
     protected virtual void Destruct()
     {

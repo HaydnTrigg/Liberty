@@ -33,24 +33,24 @@ public class GameSupport : ContentObject
         base.Destruct();
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
         switch (message)
         {
-            case (int)ControllerMessage.Heartbeat:
+            case HeartbeatMessage heartbeat:
             {
-                float frameTime = (float)data!;
+                float frameTime = heartbeat.Seconds;
                 ContentModule.Current._gameTime += frameTime;
-                foreach (KeyValuePair<uint, ContentPlayer?> player in ContentModule.Current._players)
+                foreach (KeyValuePair<ClientId, ContentPlayer> player in ContentModule.Current._players)
                 {
-                    player.Value!.AddTime(frameTime);
+                    player.Value.AddTime(frameTime);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.ObjectDestroyed:
+            case ObjectDestroyedMessage destroyed:
             {
-                ContentPlayer? player = ContentPlayer.FindByShip(((ObjectDestroyedMessage)data!).Object);
+                ContentPlayer? player = ContentPlayer.FindByShip(destroyed.Object);
                 if (player != null)
                 {
                     player.SetShip(null);
@@ -58,50 +58,47 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            case (int)ControllerMessage.TradelaneLeave:
-                LeaveTradeLane((TradelaneMessage)data!);
+            case TradelaneLeaveMessage lane:
+                LeaveTradeLane(lane);
                 break;
 
-            case (int)ControllerMessage.TradelaneEnter:
-                EnterTradeLane((TradelaneMessage)data!);
+            case TradelaneEnterMessage lane:
+                EnterTradeLane(lane);
                 break;
 
-            case (int)ControllerMessage.ShipJumped:
+            case ShipJumpedMessage jumped:
             {
-                ShipJumpedMessage jumped = (ShipJumpedMessage)data!;
                 ContentPlayer? player = ContentPlayer.FindByShip(jumped.Ship);
                 if (player != null)
                 {
-                    player.Ship!.SetLastJumpObject(jumped.Gate);
+                    player.RequiredShip.SetLastJumpObject(jumped.Gate);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.PlayerLaunched:
-                CreatePlayerShip(((PlayerLaunchedMessage)data!).Client);
+            case PlayerLaunchedMessage launched:
+                CreatePlayerShip(launched.Client);
                 break;
 
-            case (int)ControllerMessage.PlayerShipDestroyed:
-                ContentPlayer.Find(((ShipDestroyedMessage)data!).Client)!.SetShip(null);
+            case ShipDestroyedMessage destroyed:
+                ContentPlayer.Require(destroyed.Client).SetShip(null);
                 break;
 
-            case (int)ControllerMessage.SystemEnter:
+            case SystemEnterMessage enter:
             {
-                SystemEnterMessage enter = (SystemEnterMessage)data!;
-                ContentPlayer.Find(enter.Client)!.SetSystem(enter.System);
+                ContentPlayer.Require(enter.Client).SetSystem(enter.System);
                 break;
             }
 
-            case (int)ControllerMessage.SystemExit:
-                ContentPlayer.Find(((SystemExitMessage)data!).Client)!.SetSystem(0);
+            case SystemExitMessage exit:
+                ContentPlayer.Require(exit.Client).SetSystem(SystemId.None);
                 break;
 
-            case (int)ControllerMessage.BaseEnter:
+            case BaseEnterMessage arguments:
             {
-                ControllerArguments arguments = (ControllerArguments)data!;
-                ContentPlayer.Find(arguments.Client)!.SetBase(arguments.Id);
+                ContentPlayer.Require(arguments.Client).SetBase(arguments.Base);
 
-                BaseInfo? @base = BaseInfo.Find(arguments.Id);
+                BaseInfo? @base = BaseInfo.Find(arguments.Base);
                 if (@base != null)
                 {
                     @base.Load(null);
@@ -110,10 +107,9 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            case (int)ControllerMessage.BaseExit:
+            case BaseExitMessage arguments:
             {
-                ControllerArguments arguments = (ControllerArguments)data!;
-                BaseInfo? @base = BaseInfo.Find(arguments.Id);
+                BaseInfo? @base = BaseInfo.Find(arguments.Base);
                 ContentPlayer? player = ContentPlayer.Find(arguments.Client);
                 if (player != null)
                 {
@@ -121,14 +117,13 @@ public class GameSupport : ContentObject
                     {
                         @base.RemoveClient(arguments.Client);
                     }
-                    player.SetBase(0);
+                    player.SetBase(BaseId.None);
                 }
                 break;
             }
 
-            case (int)ControllerMessage.BestPath:
+            case BestPathMessage request:
             {
-                BestPathMessage request = (BestPathMessage)data!;
                 if (request.FromSystem == request.ToSystem)
                 {
                     SendSystemPath(request);
@@ -140,9 +135,9 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            case (int)ControllerMessage.PlayerStats:
+            case PlayerStatsMessage statistics:
             {
-                uint client = (uint)data!;
+                ClientId client = statistics.Client;
                 ContentPlayer? player = ContentPlayer.Find(client);
                 if (player != null)
                 {
@@ -151,40 +146,37 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            case (int)ControllerMessage.LocationExit:
-                ContentPlayer.Find(((ControllerArguments)data!).Client)!.SetRoomId(0);
+            case LocationExitMessage arguments:
+                ContentPlayer.Require(arguments.Client).SetRoomId(RoomId.None);
                 break;
 
-            case (int)ControllerMessage.LocationEnter:
+            case LocationEnterMessage arguments:
             {
-                ControllerArguments arguments = (ControllerArguments)data!;
-                ContentPlayer.Find(arguments.Client)!.SetRoomId(arguments.Id);
+                ContentPlayer.Require(arguments.Client).SetRoomId(arguments.Location);
                 break;
             }
 
-            case (int)ControllerMessage.PlayerChanged:
-                ContentPlayer.Find((uint)data!)!.UpdateRank();
+            case PlayerChangedMessage changed:
+                ContentPlayer.Require(changed.Client).UpdateRank();
                 break;
 
-            case (int)ControllerMessage.WriteSave:
+            case WriteSaveMessage save:
             {
-                ContentSaveData save = (ContentSaveData)data!;
-                ContentPlayer.Find(save.Client)!.Save(save.File);
+                ContentPlayer.Require(save.Client).Save(save.File);
                 break;
             }
 
-            case (int)ControllerMessage.CharacterLoaded:
-
-                LoadPlayer((ContentLoadData)data!);
+            case CharacterLoadedMessage loaded:
+                LoadPlayer(loaded);
                 break;
 
-            case (int)ControllerMessage.Logout:
-                RemovePlayer((uint)data!);
+            case LogoutMessage logout:
+                RemovePlayer(logout.Client);
                 break;
 
-            case (int)ControllerMessage.LoadGame:
+            case LoadGameMessage load:
             {
-                IniFileReader ini = (IniFileReader)data!;
+                IniFileReader ini = load.Ini;
                 BaseInfo.LoadAll();
                 ini.Reset();
                 GateLocks.Load(ini);
@@ -194,22 +186,21 @@ public class GameSupport : ContentObject
                 break;
             }
 
-            case (int)ControllerMessage.SaveGame:
+            case SaveGameMessage save:
             {
-                TextWriter? file = (TextWriter?)data;
-                GateLocks.Save(file);
+                GateLocks.Save(save.File);
                 break;
             }
         }
     }
 
-    private void LoadPlayer(ContentLoadData? message)
+    private void LoadPlayer(CharacterLoadedMessage message)
     {
-        RemovePlayer(message!.Client);
+        RemovePlayer(message.Client);
 
         ContentPlayer player = new ContentPlayer(message.Client);
         ContentModule.Current._players[message.Client] = player;
-        message.Ini!.Reset();
+        message.Ini.Reset();
         player.Load(message.Ini);
     }
 
@@ -236,10 +227,10 @@ public class GameSupport : ContentObject
     private const float PlayerPathRadius = 500.0f;
     private const float PathRadius = 1.0f;
 
-    private static void SendSystemPath(BestPathMessage? request)
+    private static void SendSystemPath(BestPathMessage request)
     {
         BestPath answer = new();
-        answer.Id = request!.Id;
+        answer.Id = request.Id;
         SystemInfo? system = SystemInfo.Get(request.FromSystem);
         if (system == null)
         {
@@ -257,7 +248,7 @@ public class GameSupport : ContentObject
         Vector last = new Vector(0.0f, 0.0f, 0.0f);
         foreach (GuideWaypoint waypoint in path)
         {
-            if (last != waypoint.Start && (answer.Waypoints.Count != 0 || waypoint.StartRing != 0))
+            if (last != waypoint.Start && (answer.Waypoints.Count != 0 || waypoint.StartRing != ObjectId.None))
             {
                 answer.Waypoints.Add(new BestPathWaypoint { Position = waypoint.Start, Object = waypoint.StartRing, System = request.FromSystem });
             }
@@ -268,12 +259,12 @@ public class GameSupport : ContentObject
         system.Unload();
     }
 
-    private static void SendGatePath(BestPathMessage? request)
+    private static void SendGatePath(BestPathMessage request)
     {
         BestPath answer = new();
-        answer.Id = request!.Id;
-        List<uint> systems = SystemPaths.GetPath(request.FromSystem, request.ToSystem, (int)ConnectionType.JumpGate);
-        VectorSet<uint> lockedGates = new();
+        answer.Id = request.Id;
+        List<SystemId> systems = SystemPaths.GetPath(request.FromSystem, request.ToSystem, ConnectionType.JumpGate);
+        VectorSet<ObjectId> lockedGates = new();
         GateLocks.GetLockedGates(request.Client, lockedGates);
 
         if (systems.Count < 2)
@@ -285,11 +276,11 @@ public class GameSupport : ContentObject
 
         bool failed = false;
         int nextSystemIndex = 1;
-        uint currentSystem = request.FromSystem;
-        uint previousSystem = currentSystem;
+        SystemId currentSystem = request.FromSystem;
+        SystemId previousSystem = currentSystem;
         do
         {
-            uint nextSystem;
+            SystemId nextSystem;
             if (nextSystemIndex < systems.Count)
             {
                 nextSystem = systems[nextSystemIndex];
@@ -315,7 +306,7 @@ public class GameSupport : ContentObject
             }
             else
             {
-                uint entryGate = SystemPaths.GetNextJump(currentSystem, previousSystem, (int)ConnectionType.JumpGate);
+                ObjectId entryGate = SystemPaths.GetNextJump(currentSystem, previousSystem, ConnectionType.JumpGate);
                 SystemPaths.GetJumpPosition(currentSystem, entryGate, ref startPosition);
                 if (lockedGates.Contains(entryGate))
                 {
@@ -327,14 +318,14 @@ public class GameSupport : ContentObject
 
             Vector destination = new Vector(0.0f, 0.0f, 0.0f);
             bool endsAtGate = false;
-            uint exitGate = 0;
+            ObjectId exitGate = ObjectId.None;
             if (currentSystem == request.ToSystem)
             {
                 destination = request.To;
             }
             else
             {
-                exitGate = SystemPaths.GetNextJump(currentSystem, nextSystem, (int)ConnectionType.JumpGate);
+                exitGate = SystemPaths.GetNextJump(currentSystem, nextSystem, ConnectionType.JumpGate);
                 SystemPaths.GetJumpPosition(currentSystem, exitGate, ref destination);
                 endsAtGate = true;
             }
@@ -358,7 +349,7 @@ public class GameSupport : ContentObject
                     break;
                 }
 
-                if (last != waypoint.Start && (points.Count != 0 || waypoint.StartRing != 0))
+                if (last != waypoint.Start && (points.Count != 0 || waypoint.StartRing != ObjectId.None))
                 {
                     points.Add(new BestPathWaypoint { Position = waypoint.Start, Object = waypoint.StartRing, System = currentSystem });
                 }
@@ -397,14 +388,11 @@ public class GameSupport : ContentObject
             this.Reputation = reputation;
         }
 
-        public override bool Process(uint group)
+        public override bool Process(ReputationGroupId group)
         {
             ReputationRelation entry = default;
             entry.Group = group;
-            if (!Reputations.GetGroupFeelingsTowards(Reputation, group, ref entry.Feeling))
-            {
-                entry.Feeling = 0.0f;
-            }
+            Reputations.GetGroupFeelingsTowards(Reputation, group, ref entry.Feeling);
             Feelings.Add(entry);
             return true;
         }
@@ -413,10 +401,7 @@ public class GameSupport : ContentObject
         public int Reputation;
     }
 
-    private const byte RandomMissionTypeCount = 6;
-    private const byte RandomMissionTypeCompletedOnly = 7;
-
-    private static void SendPlayerStats(uint client, ContentPlayer? player)
+    private static void SendPlayerStats(ClientId client, ContentPlayer player)
     {
         int reputation = -1;
         Player.GetReputation(client, ref reputation);
@@ -425,10 +410,10 @@ public class GameSupport : ContentObject
 
         PlayerStats stats = new();
 
-        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.Kills, player!.GetShipKillTypes());
+        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(stats.Kills, player.GetShipKillTypes());
         player.GetShipKills(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(stats.Kills));
-        stats.MissionsCompleted = player.GetRmCompleted(RandomMissionTypeCompletedOnly);
-        for (byte missionType = 0; missionType < RandomMissionTypeCount; missionType++)
+        stats.MissionsCompleted = player.GetRmCompleted(MissionKind.Story);
+        for (MissionKind missionType = MissionKind.KillShips; missionType <= MissionKind.TractorLoot; missionType++)
         {
             stats.MissionsCompleted += player.GetRmCompleted(missionType);
         }
@@ -459,26 +444,26 @@ public class GameSupport : ContentObject
         Player.ReturnPlayerStats(client, stats);
     }
 
-    private static void CreatePlayerShip(uint client)
+    private static void CreatePlayerShip(ClientId client)
     {
         PlayerShipInfo info = new();
         Player.GetShip(client, ref info.Ship);
-        uint archetype = 0;
+        ArchetypeId archetype = ArchetypeId.None;
         Player.GetShipId(client, ref archetype);
         info.ShipArchetype = archetype;
         ShipClasses.Get(archetype, info.Members);
 
-        ContentPlayer? player = ContentPlayer.Find(client);
+        ContentPlayer player = ContentPlayer.Require(client);
         info.Reputation.CopyFrom(player);
-        info.System = player!.GetSystem();
+        info.System = player.GetSystem();
 
         ObjectType type = ObjectType.None;
         SpaceObjects.GetType(info.Ship, ref type);
-        if ((type & ObjectType.Fighter) != 0)
+        if (type == ObjectType.Fighter)
         {
             info.Members.AddUnique(ShipClasses.Fighter);
         }
-        else if ((type & ObjectType.Freighter) != 0)
+        else if (type == ObjectType.Freighter)
         {
             info.Members.AddUnique(ShipClasses.Freighter);
         }
@@ -488,12 +473,16 @@ public class GameSupport : ContentObject
         info.Delete();
     }
 
-    private static void EnterTradeLane(TradelaneMessage? message)
+    private static void EnterTradeLane(TradelaneMessage message)
     {
-        SystemInfo? system = SystemInfo.Get(message!.System);
-        NpcDirectives? ship = system != null ? system.FindShip(message.Ship) : null;
+        SystemInfo? system = SystemInfo.Get(message.System);
+        if (system == null)
+        {
+            return;
+        }
+        NpcDirectives? ship = system.FindShip(message.Ship);
         TradeLane? lane = null;
-        if (ship == null || !system!.FindTradeLane(message.FirstRing, ref lane))
+        if (ship == null || !system.FindTradeLane(message.FirstRing, ref lane))
         {
             return;
         }
@@ -501,7 +490,7 @@ public class GameSupport : ContentObject
         const uint None = unchecked((uint)-1);
         uint entryRingIndex = None;
         uint targetRingIndex = None;
-        for (uint ringIndex = 0; ringIndex < (uint)lane!.Rings.Count; ringIndex++)
+        for (uint ringIndex = 0; ringIndex < (uint)lane.Rings.Count; ringIndex++)
         {
             if (lane.Rings[(int)ringIndex].Ring == message.FirstRing)
             {
@@ -524,31 +513,30 @@ public class GameSupport : ContentObject
         if (entryRingIndex < targetRingIndex)
         {
             ship.SetLaneRings(message.FirstRing, lane.Rings[^1].Ring);
-            system.EnterTradeLane(message.FirstRing, 1, ship.GetId());
+            system.EnterTradeLane(message.FirstRing, PathDirection.Forward, ship.GetId());
         }
         else
         {
             ship.SetLaneRings(message.FirstRing, lane.Rings[0].Ring);
-            system.EnterTradeLane(message.FirstRing, -1, ship.GetId());
+            system.EnterTradeLane(message.FirstRing, PathDirection.Backward, ship.GetId());
         }
     }
 
-    private static void LeaveTradeLane(TradelaneMessage? message)
+    private static void LeaveTradeLane(TradelaneMessage message)
     {
-        SystemInfo? system = SystemInfo.Get(message!.System);
-        NpcDirectives? ship = system != null ? system.FindShip(message.Ship) : null;
-        if (ship != null)
+        SystemInfo? system = SystemInfo.Get(message.System);
+        if (system != null && system.FindShip(message.Ship) is NpcDirectives ship)
         {
-            ship.SetLaneRings(0, 0);
-            system!.LeaveTradeLane(message.Ship, message.FirstRing);
+            ship.SetLaneRings(ObjectId.None, ObjectId.None);
+            system.LeaveTradeLane(message.Ship, message.FirstRing);
         }
     }
 
-    private static void RemovePlayer(uint client)
+    private static void RemovePlayer(ClientId client)
     {
         if (ContentModule.Current._players.TryGetValue(client, out ContentPlayer? player))
         {
-            player!.Delete();
+            player.Delete();
             ContentModule.Current._players.Remove(client);
         }
     }

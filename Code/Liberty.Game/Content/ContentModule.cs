@@ -15,7 +15,7 @@ public sealed class ContentModule
 {
     internal BasePop? _basePop;
 
-    internal readonly Dictionary<uint, BaseVisit> _baseVisits = new();
+    internal readonly Dictionary<ClientId, BaseVisit> _baseVisits = new();
 
     public static ContentObject? CreateInstance(uint id, string? name, Controllers.CreateParameters? parameters)
     {
@@ -49,7 +49,7 @@ public sealed class ContentModule
         }
         if (string.Equals(name, Story.Name, StringComparison.OrdinalIgnoreCase))
         {
-            return new Story(id, parameters);
+            return new Story(id, Required());
         }
         if (string.Equals(name, Mission01a.Name, StringComparison.OrdinalIgnoreCase))
         {
@@ -109,9 +109,12 @@ public sealed class ContentModule
         }
         if (string.Equals(name, GenericMission.Name, StringComparison.OrdinalIgnoreCase))
         {
-            return new GenericMission(id, parameters);
+            return new GenericMission(id, Required());
         }
         return null;
+
+        Controllers.CreateParameters Required() =>
+            parameters ?? throw new InvalidOperationException("The controller needs create parameters.");
     }
 
     public static void DestroyInstance(ContentObject? instance)
@@ -119,16 +122,16 @@ public sealed class ContentModule
         instance?.Delete();
     }
 
-    internal readonly SortedDictionary<uint, BaseInfo> _baseInfos = new();
+    internal readonly SortedDictionary<BaseId, BaseInfo> _baseInfos = new();
 
     internal readonly List<string>[][][] _genericScripts =
-        Arrays.New(ScriptSegment.Count, () => Arrays.New(2, () => Arrays.New(2, () => new List<string>())));
+        Arrays.New((int)ScriptSegment.Count, () => Arrays.New(2, () => Arrays.New(2, () => new List<string>())));
 
     internal readonly SortedDictionary<uint, List<string>> _gcsExclusions = new();
 
     internal readonly List<NewsItem> _news = new();
 
-    internal readonly SortedDictionary<uint, List<(BonusLoot loot, float weight)>> _bonusLoot = new();
+    internal readonly SortedDictionary<ReputationGroupId, List<(BonusLoot loot, float weight)>> _bonusLoot = new();
 
     internal float _bonusLootChance = 0.0f;
 
@@ -137,26 +140,30 @@ public sealed class ContentModule
     internal readonly SortedList<float, int> _difficultyMoney = new();
     internal readonly SortedDictionary<int, List<float>> _rankDifficulty = new();
 
-    internal readonly Dictionary<int, GcsHandler> _gcsHandlersByKind = new();
+    internal readonly Dictionary<GcsHandlerKind, GcsHandler> _gcsHandlersByKind = new();
 
     internal bool _gcsEnabled = true;
     internal double _gcsDefaultInterval = 12.0;
-    internal readonly Dictionary<int, List<GcsHistoryEntry>> _gcsHistory = new();
-    internal readonly Dictionary<int, float> _gcsIntervals = new();
-    internal readonly Dictionary<int, float> _gcsChances = new();
-    internal readonly HashSet<int> _receiverKinds = new();
-    internal readonly HashSet<int> _senderKinds = new();
+    internal readonly Dictionary<GcsEventKind, List<GcsHistoryEntry>> _gcsHistory = new();
+    internal readonly Dictionary<GcsEventKind, float> _gcsIntervals = new();
+    internal readonly Dictionary<GcsEventKind, float> _gcsChances = new();
+    internal readonly HashSet<GcsEventKind> _receiverKinds = new();
+    internal readonly HashSet<GcsEventKind> _senderKinds = new();
 
     internal readonly GcsHandlerList _gcsHandlers = new();
     internal readonly LinkedList<DockReservation> _dockRequests = new();
     internal readonly LinkedList<DockReservation> _dockQueue = new();
     internal readonly LinkedList<NpcShip?> _behaviorShips = new();
 
-    public static ContentModule Current { get; private set; } = null!;
+    private static ContentModule? s_current;
+
+    public static ContentModule Current => s_current ?? throw new InvalidOperationException("The content module is not loaded.");
+
+    public static bool IsLoaded => s_current != null;
 
     private ContentModule()
     {
-        Current = this;
+        s_current = this;
 
         _gcsManager = new();
 
@@ -167,7 +174,7 @@ public sealed class ContentModule
 
     public static ContentModule Load()
     {
-        if (Current == null)
+        if (!IsLoaded)
         {
             _ = new ContentModule();
         }
@@ -179,7 +186,7 @@ public sealed class ContentModule
     {
         if (--_loadCount == 0)
         {
-            Current = null!;
+            s_current = null;
         }
     }
 
@@ -199,6 +206,9 @@ public sealed class ContentModule
 
     internal MessageRouter? _messageRouter;
 
+    internal MessageRouter RequiredMessageRouter =>
+        _messageRouter ?? throw new InvalidOperationException("The content module has no message router.");
+
     internal uint _spaceSupportId = 0;
 
     internal uint _spacePopController;
@@ -208,7 +218,7 @@ public sealed class ContentModule
 
     internal readonly Dictionary<uint, Dialog> _dialogs = new();
 
-    internal readonly SortedDictionary<uint, ContentPlayer?> _players = new();
+    internal readonly SortedDictionary<ClientId, ContentPlayer> _players = new();
 
     internal readonly List<LootProperties> _lootProperties = new();
     internal readonly List<PhantomLoot> _phantomLoot = new();
@@ -217,11 +227,13 @@ public sealed class ContentModule
 
     internal int _nextSceneId = 1;
 
-    internal readonly List<uint> _loadedSystems = new();
+    internal readonly List<SystemId> _loadedSystems = new();
 
-    internal uint _firstVisitBase;
+    internal BaseId _firstVisitBase;
 
-    internal uint _nextTimerId = 6;
+    private const uint FirstContentTimerId = 6;
+
+    internal uint _nextTimerId = FirstContentTimerId;
 
     public static uint NextTimerId()
     {
@@ -254,12 +266,12 @@ public sealed class ContentModule
 
     internal readonly VectorSet<uint> _objectiveZones = new();
 
-    internal readonly SortedDictionary<uint, FactionEmpathy> _empathy = new();
+    internal readonly SortedDictionary<ReputationGroupId, FactionEmpathy> _empathy = new();
 
-    internal readonly Dictionary<uint, FactionProperties> _factionProperties = new();
-    internal readonly Dictionary<uint, FactionNames> _factionNames = new();
+    internal readonly Dictionary<ReputationGroupId, FactionProperties> _factionProperties = new();
+    internal readonly Dictionary<ReputationGroupId, FactionNames> _factionNames = new();
 
-    internal readonly VectorSet<uint> _factionGroups = new();
+    internal readonly VectorSet<ReputationGroupId> _factionGroups = new();
 
     internal readonly List<RankDifficulty> _rankDifficulties = new();
 
@@ -273,7 +285,7 @@ public sealed class ContentModule
 
     internal readonly SortedDictionary<uint, VectorSet<uint>> _shipClasses = new();
 
-    internal readonly SortedDictionary<uint, List<uint>> _shipProperties = new();
+    internal readonly SortedDictionary<ArchetypeId, List<uint>> _shipProperties = new();
     internal bool _shipPropertiesRead = false;
 
     internal readonly SortedDictionary<uint, SolarFormation> _solarFormations = new();
@@ -281,17 +293,18 @@ public sealed class ContentModule
     internal readonly List<VoiceLineLength> _voiceLines = new();
 
     internal bool _tradelaneAttacks = true;
+    internal (MissionKind Type, int Seed)? _forcedMission;
     internal bool _randomPop = true;
     internal bool _hostileClampOn = true;
     internal bool _randomPopSolarDetection = true;
 
     internal readonly List<SpacePop.EncounterZone> _encounterZones = new();
 
-    internal readonly SortedDictionary<uint, LinkedList<NpcShipInfo>> _queuedNpcShips = new();
+    internal readonly SortedDictionary<ObjectId, LinkedList<NpcShipInfo>> _queuedNpcShips = new();
 
     internal readonly NpcShipEvents _npcShipEvents = new();
 
-    internal readonly VectorSet<uint> _npcLockedGates = new();
+    internal readonly VectorSet<ObjectId> _npcLockedGates = new();
     internal readonly List<LockedGate> _lockedGates = new();
 
     internal readonly List<DockActivation> _dockActivations = new();
@@ -301,11 +314,11 @@ public sealed class ContentModule
 
     internal bool _systemPathsComputed = false;
 
-    internal readonly SortedDictionary<uint, SystemInfo> _systems = new();
+    internal readonly SortedDictionary<SystemId, SystemInfo> _systems = new();
 
-    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> _shortestPaths = new();
-    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> _legalPaths = new();
-    internal readonly SortedDictionary<uint, SortedDictionary<uint, List<uint>>> _illegalPaths = new();
+    internal readonly SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> _shortestPaths = new();
+    internal readonly SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> _legalPaths = new();
+    internal readonly SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> _illegalPaths = new();
 
     internal readonly List<VoiceInfo> _voices = new();
 }

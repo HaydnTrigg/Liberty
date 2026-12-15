@@ -4,22 +4,22 @@ public class CharacterDescription
 {
     public CharacterDescription()
     {
-        IndividualName = 0;
-        Affiliation = 0xFFFFFFFF;
+        IndividualName = StringId.None;
+        Affiliation = ReputationGroupId.None;
         Posture = null;
         Behavior = -1;
         PlacementName = null;
         Voice = 0;
-        Client = 0;
+        Client = ClientId.All;
     }
 
-    public uint Location;
+    public RoomId Location;
     public Costume Costume = new();
-    public int IndividualName;
-    public uint Affiliation;
+    public StringId IndividualName;
+    public ReputationGroupId Affiliation;
     public string? Posture;
     public int Behavior;
     public string? PlacementName;
     public uint Voice;
-    public uint Client;
+    public ClientId Client;
 }

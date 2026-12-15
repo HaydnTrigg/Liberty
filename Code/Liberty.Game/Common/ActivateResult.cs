@@ -2,9 +2,9 @@ namespace Liberty.Game.Common;
 
 public enum ActivateResult
 {
-    NoDockingPoint = 0,
+    NoDockingPoint,
 
-    Changed = 1,
+    Changed,
 
-    Unchanged = 2,
+    Unchanged,
 }

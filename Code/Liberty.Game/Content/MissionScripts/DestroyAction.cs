@@ -9,7 +9,7 @@ public class DestroyAction : TriggerAction
 
     public DestroyType Type;
 
-    public DestroyAction(MissionBase? mission) : base(mission)
+    public DestroyAction(MissionBase mission) : base(mission)
     {
         Object = "";
         Type = DestroyType.Fuse;
@@ -33,8 +33,8 @@ public class DestroyAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = Mission.FindObjectId(Object);
-        if (!NicknameId.IsNull(id))
+        ObjectId id = Mission.FindObjectId(Object);
+        if (id.IsValid)
         {
             SpaceObjects.Destroy(id, Type);
         }

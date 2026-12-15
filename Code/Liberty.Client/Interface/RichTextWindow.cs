@@ -63,9 +63,9 @@ public class RichTextWindow : BaseRichTextWindow
         base.Update();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, argument);
+        bool result = base.Setup(parent, setup);
         List.Nodes.Clear();
         return result;
     }

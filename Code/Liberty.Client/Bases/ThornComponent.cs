@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Bases;
 
 public abstract class ThornComponent : BaseThornEntityControls
@@ -10,14 +12,14 @@ public abstract class ThornComponent : BaseThornEntityControls
     {
     }
 
-    public virtual bool GetSpeaker(string? name, ref uint voice, ref CharacterObject? character)
+    public virtual bool GetSpeaker(string? name, ref uint voice, [NotNullWhen(true)] ref CharacterObject? character)
     {
         return false;
     }
 
     public abstract int GetInstance();
 
-    public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
     }
 
@@ -40,7 +42,7 @@ public abstract class ThornComponent : BaseThornEntityControls
 
     public Csys SceneFrame = new();
 
-    public ThornScript? Script;
+    public readonly ThornScript Script;
 
     public global::Liberty.Engine.Thorn.ThornEntityType Type;
 
@@ -48,13 +50,13 @@ public abstract class ThornComponent : BaseThornEntityControls
 
     public bool IsReference;
 
-    public ThornComponent(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity)
+    public ThornComponent(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity)
     {
         this.SceneFrame.CopyFrom(csys);
         this.Script = script;
         Type = entity.EntityType;
         HeapStrings.Copy(ref Label, entity.Label);
-        IsReference = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.EntityReference) != 0;
+        IsReference = entity.IsReference;
     }
 
     protected virtual void Destruct()
@@ -79,7 +81,7 @@ public abstract class ThornComponent : BaseThornEntityControls
         parentHardpoints.AnalyzeInstance(parentEntity.GetInstance());
 
         if (EngineHost.Hardpoint.Connect(parentHardpoints.FindNameInstance(parentHardpoint), global::Liberty.Engine.Scene.PartName.FromName(parentHardpoint),
-                childHardpoints.FindNameInstance(childHardpoint), global::Liberty.Engine.Scene.PartName.FromName(childHardpoint)) != 0)
+                childHardpoints.FindNameInstance(childHardpoint), global::Liberty.Engine.Scene.PartName.FromName(childHardpoint)) != global::Liberty.Engine.Scene.HardpointConnectResult.Ok)
         {
             GameLog.Error($"Cannot connect hardpoint {parentHardpoint} on entity {parentEntity.Label} to hardpoint {childHardpoint} on entity {childEntity.Label}");
         }

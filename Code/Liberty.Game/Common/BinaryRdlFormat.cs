@@ -6,17 +6,17 @@ internal static class BinaryRdlFormat
     {
         public const int ChunkSize = 8;
 
-        public uint Type;
+        public ChunkType Type;
         public uint Length;
 
         public static Chunk Read(global::System.ReadOnlySpan<byte> buffer, int offset)
         {
-            return new Chunk { Type = ReadUint(buffer, offset), Length = ReadUint(buffer, offset + 4) };
+            return new Chunk { Type = (ChunkType)ReadUint(buffer, offset), Length = ReadUint(buffer, offset + 4) };
         }
 
         public readonly void Write(global::System.Span<byte> buffer)
         {
-            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer, Type);
+            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)Type);
             global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(4), Length);
         }
     }
@@ -25,6 +25,7 @@ internal static class BinaryRdlFormat
     {
         Attributes = 1,
         Text = 2,
+        Skipped = 3,
         Position = 4,
         Paragraph = 5,
         Style = 6,

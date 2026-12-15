@@ -4,6 +4,6 @@ public class ClientRtcDonePacket : ValuePacket
 {
     public ClientRtcDonePacket()
     {
-        SetType(ClientPacketType.RtcDone);
+        SetType(PacketType.RtcDone);
     }
 }

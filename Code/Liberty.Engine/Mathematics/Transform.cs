@@ -24,12 +24,12 @@ public struct Transform
 
     public const int FloatCount = 12;
 
-    public static Transform From(ReadOnlySpan<float> floats) => new(Matrix3.From(floats), Vector.From(floats[9..]));
+    public static Transform From(ReadOnlySpan<float> floats) => new(Matrix3.From(floats), Vector.From(floats[Matrix3.FloatCount..]));
 
     public readonly void CopyTo(Span<float> floats)
     {
         Orientation.CopyTo(floats);
-        Translation.CopyTo(floats[9..]);
+        Translation.CopyTo(floats[Matrix3.FloatCount..]);
     }
 
     public readonly Transform GeneralInverse()

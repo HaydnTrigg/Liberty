@@ -10,7 +10,7 @@ public class DestroyGroupAction : ServerFuseAction
     protected internal CacheString GroupName = new();
     protected internal DamageEntry.SubObjectFate Fate;
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         DestroyGroupAction action = new DestroyGroupAction();
         action.CopyArchetypeProperties(this);
@@ -38,13 +38,13 @@ public class DestroyGroupAction : ServerFuseAction
         return true;
     }
 
-    public override void Trigger(uint @object, ushort subObject)
+    public override void Trigger(ObjectId @object, ushort subObject)
     {
         if (!IsTriggered())
         {
             if (string.Equals(GroupName, s_randomName, global::System.StringComparison.OrdinalIgnoreCase))
             {
-                EquippedObject? equippedObject = Owner.CommonEquippedObject();
+                EquippedObject equippedObject = RequiredOwner.CommonEquippedObject();
                 int living = equippedObject.CollisionGroupManager.CountLiving();
                 if (living > 0)
                 {
@@ -54,7 +54,7 @@ public class DestroyGroupAction : ServerFuseAction
                     for (CollisionGroupInstance? group = equippedObject.CollisionGroupManager.Traverse(traverser); group != null;
                         group = equippedObject.CollisionGroupManager.Traverse(traverser))
                     {
-                        if (group.State != CollisionGroupInstance.StateDead && group.State != CollisionGroupInstance.StateDestroyed && ++count == pick)
+                        if (group.State != CollisionGroupStatus.Dead && group.State != CollisionGroupStatus.Destroyed && ++count == pick)
                         {
                             GroupName = group.Name();
                             break;
@@ -70,8 +70,8 @@ public class DestroyGroupAction : ServerFuseAction
             if (!string.IsNullOrEmpty(GroupName.Value))
             {
                 DamageList damage = FuseDamage(@object, GetInflictorPlayer(@object));
-                Owner.DestroyGroup(GroupName, Fate, damage);
-                Owner.ApplyDamageList(damage);
+                RequiredOwner.DestroyGroup(GroupName, Fate, damage);
+                RequiredOwner.ApplyDamageList(damage);
             }
         }
         base.Trigger(@object, subObject);

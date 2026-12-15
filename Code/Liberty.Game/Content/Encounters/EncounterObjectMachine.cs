@@ -4,7 +4,8 @@ public abstract class EncounterObjectMachine : IStateMachineMessageHandler
 {
     public EncounterObjectMachine(uint owner)
     {
-        IStateMachineMessageHandler.Construct(this, ContentModule.Current._messageRouter);
+        MessageHandlerState = new(ContentModule.Current.RequiredMessageRouter);
+        IStateMachineMessageHandler.Construct(this);
         this.Owner = owner;
     }
 
@@ -12,15 +13,15 @@ public abstract class EncounterObjectMachine : IStateMachineMessageHandler
 
     public StateMachineState StateMachineState { get; } = new();
 
-    public MessageHandlerState MessageHandlerState { get; } = new();
+    public MessageHandlerState MessageHandlerState { get; }
 
-    public abstract bool HandleEvent(StateMachineEvent? @event, int state);
+    public abstract bool HandleEvent(StateMachineEvent @event, int state);
 
-    public virtual void Process(StateMachineEvent? @event) => IStateMachine.Process(this, @event);
+    public virtual void Process(StateMachineEvent @event) => IStateMachine.Process(this, @event);
     public virtual void HandleStateChange() => IStateMachine.HandleStateChange(this);
     public int GetState() => IStateMachine.GetState(this);
     public void Start() => IStateMachine.Start(this);
-    public virtual void SendImmediateMessage(StateMachineMessage? message, uint receiver) =>
+    public virtual void SendImmediateMessage(StateMachineMessage message, uint receiver) =>
         IMessageHandler.SendImmediateMessage(this, message, receiver);
     public uint GetId() => IMessageHandler.GetId(this);
     public virtual void ReceiveMessage(StateMachineMessage? message) =>

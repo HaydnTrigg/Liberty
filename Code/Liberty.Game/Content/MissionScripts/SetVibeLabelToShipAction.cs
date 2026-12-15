@@ -12,7 +12,7 @@ public class SetVibeLabelToShipAction : TriggerAction
 
     public float Max;
 
-    public SetVibeLabelToShipAction(MissionBase? mission) : base(mission)
+    public SetVibeLabelToShipAction(MissionBase mission) : base(mission)
     {
         Object = "";
     }
@@ -32,11 +32,11 @@ public class SetVibeLabelToShipAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = Mission!.FindObjectId(Object);
+        ObjectId id = Mission.FindObjectId(Object);
 
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
         {
-            if (!NicknameId.IsNull(node.Value) && !NicknameId.IsNull(id))
+            if (node.Value.IsValid && id.IsValid)
             {
                 Mission.SetVibe(node.Value, id, Min, Max);
             }

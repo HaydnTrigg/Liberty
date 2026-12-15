@@ -1,5 +1,7 @@
 using Liberty.Client.Interface;
 
+using Liberty.Game.Common.Ai;
+
 namespace Liberty.Client.Flight;
 
 public class Maneuver
@@ -9,11 +11,11 @@ public class Maneuver
 
     public string LitIconName = "";
 
-    public int ToolTipId;
+    public StringId ToolTipId;
 
-    public int KeyEvent;
+    public UserCommand KeyEvent;
 
-    public int Behavior;
+    public BehaviorType Behavior;
     public ButtonIcon? Icon;
     public ButtonIcon? LitIcon;
 }

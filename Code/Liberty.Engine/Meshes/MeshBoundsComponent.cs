@@ -52,7 +52,7 @@ public sealed class MeshBoundsComponent(IEngineServices engine)
             {
                 ((SphereMeshData)level).GetBoundingSphere(out center, out radius);
             }
-            engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, center);
+            engine.SetBoundingSphere(instance, radius, center, recurse: false);
         }
     }
 

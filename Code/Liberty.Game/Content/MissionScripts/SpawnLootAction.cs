@@ -10,7 +10,7 @@ public class SpawnLootAction : TriggerAction
 
     public bool HasOrientation;
 
-    public SpawnLootAction(MissionBase? mission) : base(mission)
+    public SpawnLootAction(MissionBase mission) : base(mission)
     {
         HasPosition = false;
         HasOrientation = false;

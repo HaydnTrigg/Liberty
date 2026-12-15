@@ -4,14 +4,13 @@ public class CounterMeasureLaunch
 {
     public CounterMeasureLaunch()
     {
-        OwnerId = 0;
+        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
-        CounterMeasure = null;
     }
 
-    public uint OwnerId;
+    public ObjectId OwnerId;
     public ushort LauncherId;
-    public Archetype.CounterMeasure? CounterMeasure;
+    public required Archetype.CounterMeasure CounterMeasure;
     public Vector Position;
     public Matrix3 Orientation;
     public Vector Velocity;

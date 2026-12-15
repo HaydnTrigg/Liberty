@@ -14,6 +14,8 @@ public class ShipEquipmentModels
     public List<ModelLibraries?> MaterialLibraries = [];
     public HardpointLights Lights = new();
 
+    internal HardpointSummary RequiredHardpoints => Hardpoints ?? throw new InvalidOperationException("No ship's hardpoints are loaded.");
+
     public ShipEquipmentModels()
     {
         Initialize();
@@ -73,36 +75,35 @@ public class ShipEquipmentModels
         Array.Fill(MountedInstances, -1);
     }
 
-    public void Mount(int hardpointIndex, Archetype.Equipment? archetype)
+    public void Mount(int hardpointIndex, Archetype.Equipment archetype)
     {
         if (MountedInstances[hardpointIndex] != -1)
         {
             return;
         }
 
-        uint archetypeId = archetype!.Nickname.Id;
-        ArchetypeClient.Root? clientArchetype = (ArchetypeClient.Root?)archetype.ClientObject;
+        ArchetypeId archetypeId = archetype.GetId();
         GoodInfo? good = GoodList.FindByArchetype(archetypeId);
         if (good == null || !good.HasVisualAttachment())
         {
             return;
         }
 
-        MountedInstances[hardpointIndex] = ModelLoader.LoadInstance(good.AttachmentArchetype, null, clientArchetype!.MaterialLibraries,
+        MountedInstances[hardpointIndex] = ModelLoader.LoadInstance(good.AttachmentArchetype, null, archetype.RequireClientObject<ArchetypeClient.Root>().MaterialLibraries,
             MaterialLibraries);
         string? childHardpoint = good.ChildHardpoint;
         if (!string.IsNullOrEmpty(childHardpoint))
         {
-            EngineHost.Hardpoint.Connect(Hardpoints!.GetInstance(hardpointIndex), global::Liberty.Engine.Scene.PartName.FromName(Hardpoints.GetName(hardpointIndex)),
+            EngineHost.Hardpoint.Connect(RequiredHardpoints.GetInstance(hardpointIndex), global::Liberty.Engine.Scene.PartName.FromName(RequiredHardpoints.GetName(hardpointIndex)),
                 MountedInstances[hardpointIndex], global::Liberty.Engine.Scene.PartName.FromName(childHardpoint));
         }
         else
         {
             global::Liberty.Engine.Scene.JointInfo joint = new global::Liberty.Engine.Scene.JointInfo { Type = global::Liberty.Engine.Scene.JointType.Fixed };
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = Hardpoints!.GetInfo(hardpointIndex);
+            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = RequiredHardpoints.GetInfo(hardpointIndex);
             joint.ChildPoint = hardpointInfo.Point;
             joint.RelativeOrientation = hardpointInfo.Orientation;
-            EngineHost.Engine.CreateJoint(Hardpoints.GetInstance(hardpointIndex), MountedInstances[hardpointIndex], joint);
+            EngineHost.Engine.CreateJoint(RequiredHardpoints.GetInstance(hardpointIndex), MountedInstances[hardpointIndex], joint);
         }
     }
 
@@ -115,9 +116,9 @@ public class ShipEquipmentModels
         }
     }
 
-    public void Attach(EquipmentItemList? list)
+    public void Attach(EquipmentItemList list)
     {
-        foreach (EquipmentItem item in list!.Equip)
+        foreach (EquipmentItem item in list.Equip)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(item.GetArchetypeId());
             if (archetype == null || item.IsInternal())
@@ -125,7 +126,7 @@ public class ShipEquipmentModels
                 continue;
             }
 
-            int hardpointIndex = Hardpoints!.FindName(item.GetHardpoint());
+            int hardpointIndex = RequiredHardpoints.FindName(item.GetHardpoint());
             if (hardpointIndex != -1)
             {
                 Mount(hardpointIndex, archetype);
@@ -133,9 +134,9 @@ public class ShipEquipmentModels
         }
     }
 
-    public void AttachLights(EquipmentItemList? list)
+    public void AttachLights(EquipmentItemList list)
     {
-        foreach (EquipmentItem item in list!.Equip)
+        foreach (EquipmentItem item in list.Equip)
         {
             Archetype.Equipment? archetype = Archetype.GetEquipment(item.GetArchetypeId());
             if (archetype == null || item.IsInternal())
@@ -143,7 +144,7 @@ public class ShipEquipmentModels
                 continue;
             }
 
-            int hardpointIndex = Hardpoints!.FindName(item.GetHardpoint());
+            int hardpointIndex = RequiredHardpoints.FindName(item.GetHardpoint());
             if (hardpointIndex == -1)
             {
                 continue;
@@ -151,12 +152,12 @@ public class ShipEquipmentModels
 
             if (archetype.GetClassType() == Archetype.ClassType.Light && ((Archetype.Light)archetype).AlwaysOn)
             {
-                Lights.Add((ArchetypeClient.Light?)archetype.ClientObject, hardpointIndex);
+                Lights.Add(archetype.RequireClientObject<ArchetypeClient.Light>(), hardpointIndex);
             }
         }
     }
 
-    public void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         Lights.Draw(camera);
     }

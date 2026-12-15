@@ -9,7 +9,7 @@ public class GiveMetaBehaviorAction : TriggerAction
 
     public IdString Behavior = new();
 
-    public GiveMetaBehaviorAction(MissionBase? mission) : base(mission)
+    public GiveMetaBehaviorAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -27,8 +27,7 @@ public class GiveMetaBehaviorAction : TriggerAction
             return;
         }
 
-        bool found = Mission.MetaBehaviors.TryGetValue(Behavior.Id, out List<MetaBehaviorDefinition>? definitions);
-        if (!found)
+        if (!Mission.MetaBehaviors.TryGetValue(Behavior.Id, out List<MetaBehaviorDefinition>? definitions))
         {
             return;
         }
@@ -37,7 +36,7 @@ public class GiveMetaBehaviorAction : TriggerAction
 
         if (definitions.Count != 0)
         {
-            MetaBehaviorInfo? info = (MetaBehaviorInfo?)definitions[0];
+            MetaBehaviorInfo info = (MetaBehaviorInfo)definitions[0];
             info.Owner = npc;
             npc.SetBehavior(info, true);
             info.Owner = null;

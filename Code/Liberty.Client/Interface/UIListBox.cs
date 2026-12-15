@@ -6,9 +6,9 @@ public class UIListBox : ListBox
 
     public float BoxHeight = 0.0f;
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)argument;
+        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)setup;
 
         Reset();
         SetupOwn(parent);

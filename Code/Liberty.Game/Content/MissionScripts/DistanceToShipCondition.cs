@@ -6,15 +6,15 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DistanceToShipCondition : TriggerCondition
 {
-    public DistanceToShipCondition(MissionBase? mission) : base(mission)
+    public DistanceToShipCondition(MissionBase mission) : base(mission)
     {
         Object = "";
         OtherObject = "";
         Inside = false;
         Duration = 0.0f;
-        Tick = 0;
-        ObjectId = 0;
-        OtherObjectId = 0;
+        Tick = DistanceTick.TickAlways;
+        ObjectId = ObjectId.None;
+        OtherObjectId = ObjectId.None;
     }
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
@@ -29,13 +29,13 @@ public class DistanceToShipCondition : TriggerCondition
 
     public float Duration;
 
-    public int Tick;
+    public DistanceTick Tick;
 
     public float LastDistanceSquared;
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
-    public uint OtherObjectId;
+    public ObjectId OtherObjectId;
 
     public override void Read(IniFileReader ini)
     {
@@ -71,9 +71,9 @@ public class DistanceToShipCondition : TriggerCondition
         LastDistanceSquared = 0.0f;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null || !TriggerCondition.IsInSpace(Mission))
+        if (message is not HeartbeatMessage heartbeat || !TriggerCondition.IsInSpace(Mission))
         {
             return false;
         }
@@ -83,7 +83,7 @@ public class DistanceToShipCondition : TriggerCondition
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (NicknameId.IsNull(ObjectId) || !SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
+        if (!ObjectId.IsValid || !SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
         {
             return false;
         }
@@ -92,13 +92,13 @@ public class DistanceToShipCondition : TriggerCondition
 
         Vector otherLocation = default;
 
-        if (NicknameId.IsNull(OtherObjectId) || !SpaceObjects.GetLocation(OtherObjectId, ref otherLocation, ref orientation))
+        if (!OtherObjectId.IsValid || !SpaceObjects.GetLocation(OtherObjectId, ref otherLocation, ref orientation))
         {
             return false;
         }
 
-        uint system = 0;
-        uint otherSystem = 0;
+        SystemId system = SystemId.None;
+        SystemId otherSystem = SystemId.None;
 
         SpaceObjects.GetSystem(ObjectId, ref system);
         SpaceObjects.GetSystem(OtherObjectId, ref otherSystem);
@@ -108,12 +108,12 @@ public class DistanceToShipCondition : TriggerCondition
         }
 
         return TriggerCondition.CountDistance((location - otherLocation).MagnitudeSquared(), Inside, DistanceSquared, Tick,
-            (float)data!, ref LastDistanceSquared, ref TimeLeft, Duration);
+            heartbeat.Seconds, ref LastDistanceSquared, ref TimeLeft, Duration);
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_DistShip = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
+        file.WriteLine(Invariant($"Cnd_DistShip = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
     }
 
     public override void Load(IniFileReader ini)

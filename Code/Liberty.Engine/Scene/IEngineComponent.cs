@@ -8,8 +8,6 @@ public interface IEngineComponent : ISceneComponent
 
     void DestroyArchetype(int archetype);
 
-    object? QueryArchetypeInterface(int archetype, string interfaceName);
-
     void CreateInstance(int instance, int archetype);
 
     void DestroyInstance(int instance);

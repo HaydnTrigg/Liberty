@@ -7,17 +7,21 @@ public class MissionGreetNag : MissionNag
 {
     public MissionGreetNag()
     {
-        Events.Add((uint)ControllerMessage.LaunchComplete);
+        Events.Add(typeof(LaunchCompleteMessage));
     }
 
-    public override void HandleEvent(int @event, object? data)
+    public override void HandleEvent(ControllerMessage message)
     {
-        ShipEventMessage launch = (ShipEventMessage)data!;
+        if (message is not LaunchCompleteMessage launch)
+        {
+            return;
+        }
+
         SystemInfo? info = SystemInfo.Get(System);
         ContentPlayer? player = ContentPlayer.Find(Client);
 
-        if (!NicknameId.IsNull(Speaker) && info != null && player != null && player.GetShipId() == launch.Ship &&
-            !NicknameId.IsNull(player.GetShipId()))
+        if (Speaker.IsValid && info != null && player != null && player.GetShipId() == launch.Ship &&
+            player.GetShipId().IsValid)
         {
             NpcShip? npc = info.FindNpcShip(Speaker);
             if (npc != null)

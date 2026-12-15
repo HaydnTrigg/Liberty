@@ -1,22 +1,24 @@
+using Liberty.Game.Common;
+
 namespace Liberty.Game.Network;
 
 public class ServerSystemSwitchInPacket : Packet
 {
-    public uint Ship = 0;
-    public uint GateType = 0;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectType GateType = ObjectType.None;
     public PacketVector Position;
     public PacketQuaternion Orientation = new();
 
     public ServerSystemSwitchInPacket()
     {
-        SetType(ServerPacketType.SystemSwitchIn);
+        SetType(PacketType.SystemSwitchIn);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(GateType) ||
+            !WriteId(Ship) ||
+            !WriteUInt32((uint)GateType) ||
             !WriteVector(Position) ||
             !WriteQuaternion(Orientation))
         {
@@ -25,16 +27,18 @@ public class ServerSystemSwitchInPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref GateType) ||
+        uint gateType = 0;
+        if (!ReadId(ref Ship) ||
+            !ReadUInt32(ref gateType) ||
             !ReadVector(ref Position) ||
             !ReadQuaternion(ref Orientation))
         {
             return Cursor.Error;
         }
+        GateType = (ObjectType)gateType;
         return EndRead(ref read);
     }
 }

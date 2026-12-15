@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Server.Space;
@@ -9,13 +10,13 @@ public class TradeBehavior : RouteBehavior
 {
     protected override void Destruct()
     {
-        Task?.Delete();
+        Task.Delete();
         base.Destruct();
     }
 
     public override void Reset()
     {
-        State = 0;
+        State = TradeState.Approaching;
     }
 
     public override void DirectiveEvent()
@@ -26,28 +27,23 @@ public class TradeBehavior : RouteBehavior
     public override void SetOwner(NpcShip? owner)
     {
         this.Owner = owner;
-        Task!.SetOwner(owner);
+        Task.SetOwner(owner);
     }
 
-    public virtual uint GetGood()
+    public virtual GoodId GetGood()
     {
         return Good;
     }
 
-    public override int GetWaypointsLeft()
-    {
-        return (int)Good;
-    }
-
-    public virtual uint GetWantedGood()
+    public virtual GoodId GetWantedGood()
     {
         return WantedGood;
     }
 
-    public int State;
-    public BehaviorTask? Task;
-    public uint Good;
-    public uint WantedGood;
+    public TradeState State;
+    public BehaviorTask Task;
+    public GoodId Good;
+    public GoodId WantedGood;
 
     public new TradeBehavior Clone()
     {
@@ -59,12 +55,12 @@ public class TradeBehavior : RouteBehavior
         State = other.State;
         Good = other.Good;
         WantedGood = other.WantedGood;
-        Task = other.Task != null ? other.Task.CloneTask() : null;
+        Task = other.Task.CloneTask();
     }
 
-    public TradeBehavior(MetaBehaviorParameters? parameters) : base(parameters)
+    public TradeBehavior(MetaBehaviorParameters parameters) : base(parameters)
     {
-        State = 0;
+        State = TradeState.Approaching;
         Good = parameters.Good;
         WantedGood = parameters.WantedGood;
 
@@ -87,69 +83,69 @@ public class TradeBehavior : RouteBehavior
         {
             switch (State)
             {
-                case 0:
+                case TradeState.Approaching:
                 {
                     DirectiveList steps = new();
-                    if (Task.Update(steps) == 3)
+                    if (Task.Update(steps) == BehaviorTaskStatus.Done)
                     {
-                        State = 1;
+                        State = TradeState.Dock;
                     }
                     else
                     {
-                        Owner.SetDirectives(steps, (ShipAi.DirectivePriority)0);
+                        RequiredOwner.SetDirectives(steps, ShipAi.DirectivePriority.HoldFire);
                         done = true;
                     }
                     steps.Clear();
                     break;
                 }
 
-                case 1:
+                case TradeState.Dock:
                     Dock();
-                    State = 2;
+                    State = TradeState.Docking;
                     done = true;
                     break;
 
-                case 2:
+                case TradeState.Docking:
                 {
-                    uint target = 0;
+                    ObjectId target = ObjectId.None;
                     uint index = 0;
-                    if (!DockRequests.FindDockReservation(Owner.GetId(), ref target, ref index))
+                    if (!DockRequests.FindDockReservation(RequiredOwner.GetId(), ref target, ref index))
                     {
                         ReverseRoute();
-                        State = 0;
+                        State = TradeState.Approaching;
                     }
                     else
                     {
                         Wait();
-                        State = 3;
+                        State = TradeState.Launch;
                         done = true;
                     }
                     break;
                 }
 
-                case 3:
+                case TradeState.Launch:
                     Launch();
                     ReverseRoute();
-                    State = 0;
+                    State = TradeState.Approaching;
                     done = true;
                     break;
             }
         }
     }
 
-    public override bool GetDestination(ref int kind, ref Vector position, ref uint objectId, ref float radius)
+    public override bool GetDestination(ref FleeDestinationType kind, ref Vector position, ref ObjectId objectId, ref float radius)
     {
         List<GuideWaypoint> waypoints = new();
-        Vector from = Owner.GetPosition();
+        Vector from = RequiredOwner.GetPosition();
         Vector destination = default;
         Matrix3 orientation = default;
 
         SpaceObjects.GetLocation(Destination, ref destination, ref orientation);
-        RoutePlanning.PlanWaypoints(Owner.GetSystem(), from, destination, waypoints, 1500.0f);
+        RoutePlanning.PlanWaypoints(RequiredOwner.RequiredSystem, from, destination, waypoints, 1500.0f);
 
-        if (waypoints.Count == 0 || waypoints[0].Kind == 1)
+        if (waypoints.Count == 0 || waypoints[0].Kind == GuideWaypointKind.StraightFlight)
         {
-            kind = 2;
+            kind = FleeDestinationType.Dock;
             objectId = Destination;
             return true;
         }
@@ -164,12 +160,12 @@ public class TradeBehavior : RouteBehavior
             Vector offset = ring - from;
             offset.Normalize();
             position = offset * RouteBehavior.MaxTradeDistance + from;
-            kind = 3;
+            kind = FleeDestinationType.Position;
             radius = 500.0f;
         }
         else
         {
-            kind = 2;
+            kind = FleeDestinationType.Dock;
             objectId = waypoint.StartRing;
         }
         return true;
@@ -190,6 +186,6 @@ public class TradeBehavior : RouteBehavior
         SpaceObjects.GetRadius(Destination, ref radius, ref center);
         approach.Radius = radius + RouteBehavior.ApproachMargin;
         approach.Position = position;
-        approach.State = 0;
+        approach.State = ApproachState.Start;
     }
 }

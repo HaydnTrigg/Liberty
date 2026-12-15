@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 
@@ -73,6 +74,9 @@ public class Formation
     {
         return ContentModule.Current._formations.GetValueOrDefault(id);
     }
+
+    public static Formation Require(uint id) =>
+        Find(id) ?? throw new InvalidOperationException($"There is no formation {id}.");
 
     public static SortedDictionary<uint, Formation> Census()
     {

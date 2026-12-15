@@ -5,7 +5,7 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcWaitForPlayerManeuverDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.WaitForPlayerManeuver;
     }
@@ -13,18 +13,18 @@ public class NpcWaitForPlayerManeuverDirective : NpcDirective
     public ShipAi.WaitForPlayerManeuverDirective Operation = new();
     public string Maneuver { get; set => field = NameLimits.Cut(value ?? "", NameLimits.ShortName); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
-        uint playerShipId = NpcDirective.FindDirectiveObject(npc, PlayerShip.ScriptNickname);
-        if (playerShipId == 0)
+        ObjectId playerShipId = NpcDirective.FindDirectiveObject(npc, PlayerShip.ScriptNickname);
+        if (playerShipId == ObjectId.None)
         {
             return true;
         }
 
-        if (ShipAi.GetBehaviorId(playerShipId) == BehaviorTypes.Formation)
+        if (ShipAi.GetBehaviorId(playerShipId) == BehaviorType.Formation)
         {
-            PlayerShip? ship = ContentPlayer.FindByShip(playerShipId)!.GetShip();
-            if (ship != null && npc!.Leader == ship.Leader)
+            PlayerShip? ship = ContentPlayer.RequireByShip(playerShipId).GetShip();
+            if (ship != null && npc.Leader == ship.Leader)
             {
                 npc.NextDirective();
                 return true;
@@ -32,7 +32,7 @@ public class NpcWaitForPlayerManeuverDirective : NpcDirective
         }
 
         NpcDirective.SetDefaultPriority(Operation, npc);
-        return npc!.SubmitDirective(Operation);
+        return npc.SubmitDirective(Operation);
     }
 
     public override void Read(IniFileReader ini)

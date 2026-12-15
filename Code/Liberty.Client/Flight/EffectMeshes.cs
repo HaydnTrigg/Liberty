@@ -26,15 +26,14 @@ public static class EffectMeshes
 
         public virtual void Update(float seconds)
         {
-            EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, seconds);
+            EngineHost.Engine.UpdateInstance(Instance, seconds);
         }
 
         public virtual void Render(global::Liberty.Engine.Cameras.IFxCamera camera)
         {
-            using ScopedRenderState depthWrite = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZWriteEnable, 0u);
-            using ScopedRenderState depthFunction = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction,
-                global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-            DrawInstance((global::Liberty.Engine.Cameras.IRenderCamera)camera, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
+            using global::Liberty.Graphics.ScopedRenderState depthWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+            using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
+            DrawInstance((global::Liberty.Engine.Cameras.IRenderCamera)camera, skipCulling: true);
         }
 
         public virtual void Destroy()

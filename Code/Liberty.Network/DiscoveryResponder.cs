@@ -8,6 +8,8 @@ namespace Liberty.Network;
 
 internal sealed class DiscoveryResponder : IDisposable
 {
+    private const int ReceiveBufferSize = 1024;
+
     private readonly HostSession _session;
     private readonly byte[] _applicationId;
     private readonly Socket _gamePort;
@@ -64,7 +66,7 @@ internal sealed class DiscoveryResponder : IDisposable
 
     private async Task ReceiveLoopAsync(Socket socket)
     {
-        byte[] buffer = new byte[1024];
+        byte[] buffer = new byte[ReceiveBufferSize];
         EndPoint anywhere = new IPEndPoint(IPAddress.Any, 0);
         while (true)
         {

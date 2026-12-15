@@ -1,7 +1,9 @@
+using System;
 using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Files.Text;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
@@ -40,7 +42,7 @@ public class PageServerSelect : UIPage.MasterWindow
     public PageServerSelect() : base(null)
     {
         Description = Loader.GetPage();
-        NextState = Intro.None;
+        NextState = IntroState.None;
         First = 0;
         SortColumn = ColumnLogin;
         Selected = NoServer;
@@ -48,264 +50,231 @@ public class PageServerSelect : UIPage.MasterWindow
         {
             Ascending[column] = true;
         }
-        Version = null;
     }
 
     public override void OnClose()
     {
         ((Event.IHandler)this).Remove(UserCommand.Cancel);
-        if (Table.Window != null)
+        if (_controls != null)
         {
-            Table.Window.GetState(TableState);
+            Controls.Table.GetState(TableState);
             Intro.SaveTableState(TableState, "ServerTable");
             foreach (TextRenderContext.Image? image in new TextRenderContext.Image?[] { SortImage, SortImageAscending, Locked, Skull,
                 GrayLocked, GraySkull, BlueLocked, BlueSkull })
             {
-                Table.Window.GetContext().DestroyImage(image);
+                Controls.Table.GetContext().DestroyImage(image);
             }
         }
         base.OnClose();
-        if (Version != null)
-        {
-            Version.Delete();
-        }
-        Version = null;
-        Connect.CopyFrom(null);
-        MainMenu.CopyFrom(null);
-        SetFilter.CopyFrom(null);
-        Table.CopyFrom(null);
-        Scroll.CopyFrom(null);
-        ServerDetails.CopyFrom(null);
-        ListServerStatus.CopyFrom(null);
-        Refresh.CopyFrom(null);
-        Title.CopyFrom(null);
-        ServerInfoBox.CopyFrom(null);
-        ServerSelectBox.CopyFrom(null);
-        Subtitle.CopyFrom(null);
-        Legend.CopyFrom(null);
+        _controls?.Version.Delete();
+        _controls = null;
         Mouse.SetCursor("Arrow", true);
     }
 
-    public static void ReadText(RenderDisplayList list, uint ids, ushort style)
+    public static void ReadText(RenderDisplayList list, StringId ids, TextStyle style)
     {
         list.Nodes.Clear();
-        if (style != 0)
+        if (style != TextStyle.None)
         {
             list.Nodes.Add(new RdlEntry(new StyleNode(style)));
         }
         Intro.ReadInfocard(ids, list);
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        if (!base.Setup(parent, 0))
+        if (!base.Setup(parent, null))
         {
             return false;
         }
         Selected = NoServer;
-        NextState = Intro.None;
-        Connect.CopyFrom(Find("Connect"));
-        MainMenu.CopyFrom(Find("MainMenu"));
-        SetFilter.CopyFrom(Find("SetFilter"));
-        Table.CopyFrom(Find("ServerTable"));
-        Scroll.CopyFrom(Find("ServerScroll"));
-        ServerDetails.CopyFrom(Find("ServerDetails"));
-        ListServerStatus.CopyFrom(Find("ListServerStatus"));
-        Refresh.CopyFrom(Find("Refresh"));
-        Title.CopyFrom(Find("Title"));
-        ServerInfoBox.CopyFrom(Find("ServerInfoBox"));
-        ServerSelectBox.CopyFrom(Find("ServerSelectBox"));
-        Subtitle.CopyFrom(Find("SubTitle"));
-        Legend.CopyFrom(Find("Legend"));
+        NextState = IntroState.None;
+        _controls = new ControlSet(this);
 
-        Version = (TextControl?)WindowManager.CreateWindow("Version", "TextControl", this, null);
-        if (Version != null)
-        {
-            float height = (uint)Font.FindFont("Normal").GetHeight() * 0.002f;
-            Version.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, 0, 1, 0, false);
-            string format = "";
-            ResourceStrings.Load(1271, ref format, 256);
-            string text = ResourceFormat.FormatWide(format, (int)(byte)(ClientMain.ClientVersion >> 24), (int)((ClientMain.ClientVersion >> 16) & 0xFF));
-            Version.ReplaceText(text);
-            Version.Hide();
-        }
+        float height = (uint)Font.RequireFont("Normal").GetHeight() * 0.002f;
+        Controls.Version.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, StringId.None, TextAlignment.Center, StringId.None, false);
+        string format = "";
+        ResourceStrings.Load(ResourceStrings.IdsVersionFormat, ref format, 256);
+        string text = ResourceFormat.FormatWide(format, (int)(byte)(ClientMain.ClientVersion >> 24), (int)((ClientMain.ClientVersion >> 16) & 0xFF));
+        Controls.Version.ReplaceText(text);
+        Controls.Version.Hide();
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
-        SortImage = Table.Window.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
-        SortImageAscending = Table.Window.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
-        Locked = Table.Window.GetContext().CreateImage("interface\\intro\\images\\Locked.bmp");
-        Skull = Table.Window.GetContext().CreateImage("interface\\intro\\images\\Skull.bmp");
-        GrayLocked = Table.Window.GetContext().CreateImage("interface\\intro\\images\\GrayLocked.bmp");
-        GraySkull = Table.Window.GetContext().CreateImage("interface\\intro\\images\\GraySkull.bmp");
-        BlueLocked = Table.Window.GetContext().CreateImage("interface\\intro\\images\\BlueLocked.bmp");
-        BlueSkull = Table.Window.GetContext().CreateImage("interface\\intro\\images\\BlueSkull.bmp");
-        Connect.Window.GetToolTip().TextId = 2759;
-        MainMenu.Window.GetToolTip().TextId = 2758;
-        SetFilter.Window.GetToolTip().TextId = 2800;
-        ServerDetails.Window.GetToolTip().TextId = 2760;
-        Refresh.Window.GetToolTip().TextId = 2761;
-        Table.Window.SetTipMode(UIFastTable.TipCell);
+        SortImage = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
+        SortImageAscending = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
+        Locked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\Locked.bmp");
+        Skull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\Skull.bmp");
+        GrayLocked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\GrayLocked.bmp");
+        GraySkull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\GraySkull.bmp");
+        BlueLocked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\BlueLocked.bmp");
+        BlueSkull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\BlueSkull.bmp");
+        Controls.Connect.Tip.TextId = IdsConnectTip;
+        Controls.MainMenu.Tip.TextId = ResourceStrings.IdsBackToMainMenuTip;
+        Controls.SetFilter.Tip.TextId = IdsFilterTip;
+        Controls.ServerDetails.Tip.TextId = ResourceStrings.IdsServerDescriptionTip;
+        Controls.Refresh.Tip.TextId = IdsRefreshTip;
+        Controls.Table.SetTipMode(TableToolTipMode.Cell);
 
         YesText.Nodes.Clear();
-        RichText.ReadInfocard(1831, YesText);
+        RichText.ReadInfocard(ResourceStrings.IdsYesAnswer, YesText);
         NoText.Nodes.Clear();
-        RichText.ReadInfocard(1832, NoText);
+        RichText.ReadInfocard(ResourceStrings.IdsNoAnswer, NoText);
         PingNotAsked.CopyFrom(Intro.TextList("????"));
         PingNoAnswer.CopyFrom(Intro.TextList("--"));
         DetailsHeading.Nodes.Clear();
-        RichText.ReadInfocard(1860, DetailsHeading);
+        RichText.ReadInfocard(ResourceStrings.IdsServerDescription, DetailsHeading);
         PasswordText.Nodes.Clear();
-        RichText.ReadInfocard(1872, PasswordText);
+        RichText.ReadInfocard(ResourceStrings.IdsPasswordRequired, PasswordText);
         NoNewPlayersText.Nodes.Clear();
-        RichText.ReadInfocard(1871, NoNewPlayersText);
-        ReadText(NotesHeading, 0x6007C, 0);
-        ReadText(SubtitleText, 0x6007D, RichTextStyle.Subtitle);
-        ReadText(TitleText, 0x60072, RichTextStyle.Title);
-        ReadText(LegendSkullText, 0x6007B, 0);
-        ReadText(LegendLockedText, 0x6007A, 0);
-        ReadText(LanText, 0x601EF, StyleDialog);
-        ReadText(InternetText, 0x601EE, StyleDialog);
+        RichText.ReadInfocard(ResourceStrings.IdsNoNewAccounts, NoNewPlayersText);
+        ReadText(NotesHeading, ResourceStrings.IdsOtherInformation, TextStyle.None);
+        ReadText(SubtitleText, IdsSelectServer, TextStyle.Subtitle);
+        ReadText(TitleText, IdsServersTitle, TextStyle.Title);
+        ReadText(LegendSkullText, IdsSkullLegend, TextStyle.None);
+        ReadText(LegendLockedText, IdsLockedLegend, TextStyle.None);
+        ReadText(LanText, IdsLanOnly, TextStyle.DialogSmall);
+        ReadText(InternetText, IdsInternetAndLan, TextStyle.DialogSmall);
 
         for (int column = 0; column < ColumnCount; column++)
         {
             Headers[column].Nodes.Clear();
             RichText.ReadInfocard(s_serverHeadings[column], Headers[column]);
-            ToolTipInfo? tip = Table.Window.GetCellTip(0, (uint)column);
+            ToolTipInfo? tip = Controls.Table.GetCellTip(0, (uint)column);
             if (tip != null)
             {
                 tip.TextId = s_serverTips[column];
             }
         }
-        Table.Window.SetLineColor(InterfaceColors.LightBlueAlpha);
-        Table.Window.SetResizable(true);
-        Table.Window.SetSingleLine(true);
-        Table.Window.SetHeaderRows(1);
-        Table.Window.SetBorder(false, false, false, true);
-        Table.Window.SetSelectionBar(false);
-        Table.Window.SetMargins(2, 2);
-        Scroll.Window.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
-        Scroll.Window.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
-        Scroll.Window.SetRange(0.0f, (float)(Table.Window.GetRowCount() - 1));
-        Scroll.Window.SetPage((float)(Table.Window.GetRowCount() - 1));
-        Scroll.Window.SetStep(1.0f);
-        Scroll.Window.SetScrollValue(0.0f);
-        Scroll.Window.Hide();
-        ServerDetails.Window.SetAutoScrollBar(true);
+        Controls.Table.SetLineColor(InterfaceColors.LightBlueAlpha);
+        Controls.Table.SetResizable(true);
+        Controls.Table.SetSingleLine(true);
+        Controls.Table.SetHeaderRows(1);
+        Controls.Table.SetBorder(false, false, false, true);
+        Controls.Table.SetSelectionBar(false);
+        Controls.Table.SetMargins(2, 2);
+        Controls.Scroll.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
+        Controls.Scroll.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
+        Controls.Scroll.SetRange(0.0f, (float)(Controls.Table.GetRowCount() - 1));
+        Controls.Scroll.SetPage((float)(Controls.Table.GetRowCount() - 1));
+        Controls.Scroll.SetStep(1.0f);
+        Controls.Scroll.SetScrollValue(0.0f);
+        Controls.Scroll.Hide();
+        Controls.ServerDetails.SetAutoScrollBar(true);
 
         if (!Intro.LoadTableState(TableState, "ServerTable"))
         {
-            Table.Window.GetState(TableState);
+            Controls.Table.GetState(TableState);
             for (int column = 0; column < ColumnCount; column++)
             {
                 TableState.Columns[column] = s_serverColumns[column];
             }
         }
-        Table.Window.SetState(TableState);
+        Controls.Table.SetState(TableState);
         ShowHeadings();
 
-        Title.Window.Clear();
-        Title.Window.Append(new JustifyNode(TextJustify.Center));
-        Title.Window.Append(new RdlReferenceNode(TitleText));
-        Subtitle.Window.Clear();
-        Subtitle.Window.Append(new JustifyNode(TextJustify.Left));
-        Subtitle.Window.Append(new RdlReferenceNode(SubtitleText));
-        Subtitle.Window.Append(new ParagraphNode());
-        Subtitle.Window.Append(LoginManager.UseInternet ? InternetText : LanText);
-        Refresh.Window.Enabled = true;
+        Controls.Title.Clear();
+        Controls.Title.Append(new JustifyNode(TextJustify.Center));
+        Controls.Title.Append(new RdlReferenceNode(TitleText));
+        Controls.Subtitle.Clear();
+        Controls.Subtitle.Append(new JustifyNode(TextJustify.Left));
+        Controls.Subtitle.Append(new RdlReferenceNode(SubtitleText));
+        Controls.Subtitle.Append(new ParagraphNode());
+        Controls.Subtitle.Append(LoginManager.UseInternet ? InternetText : LanText);
+        Controls.Refresh.Enabled = true;
         ClearRows();
 
-        Legend.Window.Clear();
-        Legend.Window.Append(new StyleNode(RichTextStyle.Body));
-        Legend.Window.Append(new JustifyNode(TextJustify.Center));
-        Legend.Window.Append(new ImageNode(BlueLocked));
-        Legend.Window.Append(new RdlReferenceNode(LegendLockedText));
-        Legend.Window.Append(new TextNode("                ", -1));
-        Legend.Window.Append(new ImageNode(BlueSkull));
-        Legend.Window.Append(new RdlReferenceNode(LegendSkullText));
+        Controls.Legend.Clear();
+        Controls.Legend.Append(new StyleNode(TextStyle.Body));
+        Controls.Legend.Append(new JustifyNode(TextJustify.Center));
+        Controls.Legend.Append(new ImageNode(BlueLocked));
+        Controls.Legend.Append(new RdlReferenceNode(LegendLockedText));
+        Controls.Legend.Append(new TextNode("                ", -1));
+        Controls.Legend.Append(new ImageNode(BlueSkull));
+        Controls.Legend.Append(new RdlReferenceNode(LegendSkullText));
 
         Time = -1.5;
         Closing = false;
-        Choice = 0;
+        Choice = PageChoice.None;
         HideWindows();
         FreezeButtons(true);
-        ServerInfoBoxPosition = ServerInfoBox.Window.Transform.Translation;
-        ServerSelectBoxPosition = ServerSelectBox.Window.Transform.Translation;
+        ServerInfoBoxPosition = Controls.ServerInfoBox.Transform.Translation;
+        ServerSelectBoxPosition = Controls.ServerSelectBox.Transform.Translation;
         ClearDetails();
         return true;
     }
 
-    public void SetCell(uint row, uint column, RenderDisplayList? list, bool active, bool isSelected)
+    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected)
     {
-        Intro.SetTableCell(Table.Window, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
+        Intro.SetTableCell(Controls.Table, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
             SortImageAscending);
     }
 
     public void ShowHeadings()
     {
-        if (Table.Window.Columns.Length == ColumnCount)
+        if (Controls.Table.Columns.Length == ColumnCount)
         {
             for (uint column = 0; column < ColumnCount; column++)
             {
                 SetCell(0, column, Headers[column], false, false);
             }
-            Table.Window.GetRow(0).Highlight = false;
+            Controls.Table.RequireRow(0).Highlight = false;
         }
     }
 
     public void FreezeButtons(bool frozen)
     {
-        Connect.Window.SetFrozen(frozen);
-        MainMenu.Window.SetFrozen(frozen);
-        SetFilter.Window.SetFrozen(frozen);
-        Refresh.Window.SetFrozen(frozen);
+        Controls.Connect.SetFrozen(frozen);
+        Controls.MainMenu.SetFrozen(frozen);
+        Controls.SetFilter.SetFrozen(frozen);
+        Controls.Refresh.SetFrozen(frozen);
     }
 
     public void HideWindows()
     {
-        Table.Window.Hide();
-        Scroll.Window.Hide();
-        Legend.Window.Hide();
-        ServerDetails.Window.Hide();
-        Title.Window.Hide();
-        Subtitle.Window.Hide();
-        ListServerStatus.Window.Hide();
+        Controls.Table.Hide();
+        Controls.Scroll.Hide();
+        Controls.Legend.Hide();
+        Controls.ServerDetails.Hide();
+        Controls.Title.Hide();
+        Controls.Subtitle.Hide();
+        Controls.ListServerStatus.Hide();
     }
 
     public void ClearRows()
     {
-        int rows = (int)Table.Window.GetRowCount();
+        int rows = (int)Controls.Table.GetRowCount();
         for (int row = 1; row < rows; row++)
         {
             ClearRow((uint)row);
-            Table.Window.GetRow((uint)row).Selectable = false;
-            Table.Window.GetRow((uint)row).Highlight = false;
+            Controls.Table.RequireRow((uint)row).Selectable = false;
+            Controls.Table.RequireRow((uint)row).Highlight = false;
         }
         ClearDetails();
     }
 
     public void ClearDetails()
     {
-        ServerDetails.Window.Clear();
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        ServerDetails.Window.Append(new RdlReferenceNode(DetailsHeading));
-        ServerDetails.Window.Append(new ParagraphNode());
+        Controls.ServerDetails.Clear();
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.ServerDetails.Append(new RdlReferenceNode(DetailsHeading));
+        Controls.ServerDetails.Append(new ParagraphNode());
     }
 
     public void Slide()
     {
         Vector right = new((float)Time, 0.0f, 0.0f);
         Vector left = new((float)(-Time), 0.0f, 0.0f);
-        Intro.SetOffset(MainMenu.Window, right);
-        Intro.SetOffset(SetFilter.Window, right);
-        Intro.SetOffset(Connect.Window, left);
-        Intro.SetOffset(Refresh.Window, left);
-        ServerInfoBox.Window.MoveTo(ServerInfoBoxPosition + left);
-        ServerSelectBox.Window.MoveTo(ServerSelectBoxPosition + right);
+        Intro.SetOffset(Controls.MainMenu, right);
+        Intro.SetOffset(Controls.SetFilter, right);
+        Intro.SetOffset(Controls.Connect, left);
+        Intro.SetOffset(Controls.Refresh, left);
+        Controls.ServerInfoBox.MoveTo(ServerInfoBoxPosition + left);
+        Controls.ServerSelectBox.MoveTo(ServerSelectBoxPosition + right);
     }
 
     public override void Update()
     {
-        if (!(Time <= 1.0 && !Closing) && !(Closing && Choice != 0))
+        if (!(Time <= 1.0 && !Closing) && !(Closing && Choice != PageChoice.None))
         {
             UpdateList();
         }
@@ -320,47 +289,47 @@ public class PageServerSelect : UIPage.MasterWindow
             else
             {
                 Vector none = new(0.0f, 0.0f, 0.0f);
-                Intro.SetOffset(MainMenu.Window, none);
-                Intro.SetOffset(SetFilter.Window, none);
-                Intro.SetOffset(Connect.Window, none);
-                Intro.SetOffset(Refresh.Window, none);
-                ServerInfoBox.Window.MoveTo(ServerInfoBoxPosition);
-                ServerSelectBox.Window.MoveTo(ServerSelectBoxPosition);
-                Table.Window.Show();
-                Legend.Window.Show();
-                ServerDetails.Window.Show();
-                Title.Window.Show();
-                Subtitle.Window.Show();
-                Version.Show();
+                Intro.SetOffset(Controls.MainMenu, none);
+                Intro.SetOffset(Controls.SetFilter, none);
+                Intro.SetOffset(Controls.Connect, none);
+                Intro.SetOffset(Controls.Refresh, none);
+                Controls.ServerInfoBox.MoveTo(ServerInfoBoxPosition);
+                Controls.ServerSelectBox.MoveTo(ServerSelectBoxPosition);
+                Controls.Table.Show();
+                Controls.Legend.Show();
+                Controls.ServerDetails.Show();
+                Controls.Title.Show();
+                Controls.Subtitle.Show();
+                Controls.Version.Show();
                 FreezeButtons(false);
                 SetTips(true);
                 Time = 2.0;
             }
             if (Time > -0.8 && Time < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
-        if (Closing && Choice != 0)
+        if (Closing && Choice != PageChoice.None)
         {
             Time -= FrameTiming.GetDelta() * 1.5;
             Slide();
             if (Time <= -1.5)
             {
-                MainMenu.Window.Hide();
-                SetFilter.Window.Hide();
-                Connect.Window.Hide();
-                Refresh.Window.Hide();
-                ServerInfoBox.Window.Hide();
-                ServerSelectBox.Window.Hide();
-                Version.Hide();
-                if (Choice == unchecked((uint)-1))
+                Controls.MainMenu.Hide();
+                Controls.SetFilter.Hide();
+                Controls.Connect.Hide();
+                Controls.Refresh.Hide();
+                Controls.ServerInfoBox.Hide();
+                Controls.ServerSelectBox.Hide();
+                Controls.Version.Hide();
+                if (Choice == PageChoice.Back)
                 {
-                    NextState = Intro.Menu;
+                    NextState = IntroState.Menu;
                 }
-                else if (Choice == 1)
+                else if (Choice == PageChoice.Next)
                 {
-                    NextState = Intro.Login;
+                    NextState = IntroState.Login;
                     LoadingScreen.Show();
                 }
                 Closing = false;
@@ -372,24 +341,24 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void Fill()
     {
-        global::System.Collections.Generic.List<ServerInfo?> servers = new();
-        global::System.Func<ServerInfo?, ServerInfo?, bool> compare = (Ascending[SortColumn] ? s_serverLess[SortColumn] : s_serverGreater[SortColumn]).Invoke;
+        global::System.Collections.Generic.List<ServerInfo> servers = new();
+        global::System.Func<ServerInfo, ServerInfo, bool> compare = (Ascending[SortColumn] ? s_serverLess[SortColumn] : s_serverGreater[SortColumn]).Invoke;
         LoginManager.Instance.GetServerList(servers, compare, Filter);
-        Table.Window.ClearSelection();
+        Controls.Table.ClearSelection();
         int count = servers.Count;
-        int rows = (int)Table.Window.GetRowCount();
-        Scroll.Window.SetRange(0.0f, (float)count);
+        int rows = (int)Controls.Table.GetRowCount();
+        Controls.Scroll.SetRange(0.0f, (float)count);
         int page = rows - 1;
-        Scroll.Window.SetPage((float)page);
-        Scroll.Window.SetStep(1.0f);
-        First = FloatToInt(Scroll.Window.GetScrollValue());
+        Controls.Scroll.SetPage((float)page);
+        Controls.Scroll.SetStep(1.0f);
+        First = FloatToInt(Controls.Scroll.GetScrollValue());
         if (count > page && !Closing)
         {
-            Scroll.Window.Show();
+            Controls.Scroll.Show();
         }
         else
         {
-            Scroll.Window.Hide();
+            Controls.Scroll.Hide();
         }
 
         int row = 1;
@@ -398,18 +367,18 @@ public class PageServerSelect : UIPage.MasterWindow
             SetRow((uint)row, servers[serverIndex]);
             if (servers[serverIndex].Id == Selected)
             {
-                Table.Window.Select((uint)row);
+                Controls.Table.Select((uint)row);
             }
         }
         for (; row < rows; row++)
         {
             ClearRow((uint)row);
-            Table.Window.GetRow((uint)row).Selectable = false;
-            Table.Window.GetRow((uint)row).Highlight = false;
+            Controls.Table.RequireRow((uint)row).Selectable = false;
+            Controls.Table.RequireRow((uint)row).Highlight = false;
         }
     }
 
-    public void SetText(uint row, uint column, string? text, bool active, bool isSelected)
+    public void SetText(uint row, uint column, string text, bool active, bool isSelected)
     {
         RenderDisplayList list = Intro.TextList(text);
         SetCell(row, column, list, active, isSelected);
@@ -422,7 +391,7 @@ public class PageServerSelect : UIPage.MasterWindow
         SetCell(row, column, list, active, isSelected);
     }
 
-    public void SetRow(uint row, ServerInfo? server)
+    public void SetRow(uint row, ServerInfo server)
     {
         bool active = server.Version == ClientMain.ClientVersion;
         bool isSelected = server.Id == Selected;
@@ -474,7 +443,7 @@ public class PageServerSelect : UIPage.MasterWindow
             SetCell(row, ColumnMarks, marks, active, isSelected);
         }
 
-        UIFastTable.Row? tableRow = Table.Window.GetRow(row);
+        UIFastTable.Row tableRow = Controls.Table.RequireRow(row);
         tableRow.Selectable = active;
         tableRow.Highlight = active;
         PageServerSelect.ServerRowData data = new(server);
@@ -484,27 +453,27 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public PageServerSelect.ServerRowData? RowData(uint row)
     {
-        return (PageServerSelect.ServerRowData?)Table.Window.GetRow(row).Data.Target;
+        return (PageServerSelect.ServerRowData?)Controls.Table.RequireRow(row).Data.Target;
     }
 
     public void RefreshServers()
     {
-        int rows = (int)Table.Window.GetRowCount();
+        int rows = (int)Controls.Table.GetRowCount();
         for (int row = 1; row < rows; row++)
         {
             ClearRow((uint)row);
-            Table.Window.GetRow((uint)row).Selectable = false;
-            Table.Window.GetRow((uint)row).Highlight = false;
+            Controls.Table.RequireRow((uint)row).Selectable = false;
+            Controls.Table.RequireRow((uint)row).Highlight = false;
         }
         ClearDetails();
-        ServerDetails.Window.SetScroll(0, 0);
+        Controls.ServerDetails.SetScroll(0, 0);
         LoginManager.Instance.ResetServerLists();
     }
 
     public bool ConnectSelected(ref bool connected)
     {
         uint row = 0;
-        if (Table.Window.GetSelection(ref row))
+        if (Controls.Table.GetSelection(ref row))
         {
             PageServerSelect.ServerRowData? data = RowData(row);
             if (data == null)
@@ -527,14 +496,14 @@ public class PageServerSelect : UIPage.MasterWindow
         return true;
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.TextMessageButtonClicked)
+        if (command == WindowCommand.TextMessageButtonClicked)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-            switch (value)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+            switch ((ServerPageButton)value)
             {
-                case ServerButtonFilter:
+                case ServerPageButton.Filter:
                     SetTips(false);
                     if (!ServerFilter.RunDialog(this, Filter))
                     {
@@ -545,22 +514,22 @@ public class PageServerSelect : UIPage.MasterWindow
                     Fill();
                     return false;
 
-                case ServerButtonBack:
+                case ServerPageButton.Back:
                     Close();
-                    Choice = unchecked((uint)-1);
+                    Choice = PageChoice.Back;
                     return false;
 
-                case ServerButtonRefresh:
+                case ServerPageButton.Refresh:
                     RefreshServers();
                     return false;
 
-                case Intro.PageButtonLoad:
+                case ServerPageButton.Connect:
                 {
                     bool connected = false;
                     if (ConnectSelected(ref connected) && connected)
                     {
                         Close();
-                        Choice = 1;
+                        Choice = PageChoice.Next;
                     }
                     return true;
                 }
@@ -570,8 +539,8 @@ public class PageServerSelect : UIPage.MasterWindow
 
         switch (command)
         {
-            case ControlNotification.TableClicked:
-                if (sender == Table.Window)
+            case WindowCommand.ItemClicked:
+                if (sender == _controls?.Table)
                 {
                     uint column = (uint)(value & 0xFFFF);
                     if ((value & 0xFFFF0000) == 0 && column < ColumnCount)
@@ -588,21 +557,21 @@ public class PageServerSelect : UIPage.MasterWindow
                         {
                             SetCell(0, columnIndex, Headers[columnIndex], false, false);
                         }
-                        Table.Window.GetRow(0).Highlight = false;
+                        Controls.Table.RequireRow(0).Highlight = false;
                         Fill();
                         return true;
                     }
                 }
                 break;
 
-            case ControlNotification.TableSelected:
-                if (sender == Table.Window)
+            case WindowCommand.TableSelected:
+                if (sender == _controls?.Table)
                 {
                     ClearDetails();
                     uint old = Selected;
                     Selected = NoServer;
                     uint row = 0;
-                    if (Table.Window.GetSelection(ref row))
+                    if (Controls.Table.GetSelection(ref row))
                     {
                         PageServerSelect.ServerRowData? data = RowData(row);
                         if (data != null)
@@ -617,25 +586,25 @@ public class PageServerSelect : UIPage.MasterWindow
                 }
                 break;
 
-            case ControlNotification.TableDoubleClicked:
-                if (sender == Table.Window)
+            case WindowCommand.ItemDoubleClicked:
+                if (sender == _controls?.Table)
                 {
                     bool connected = false;
                     if (ConnectSelected(ref connected) && connected)
                     {
                         Close();
-                        Choice = 1;
+                        Choice = PageChoice.Next;
                     }
                     return true;
                 }
                 break;
 
-            case Intro.PageButtonCancelled:
-                NextState = Intro.Menu;
+            case WindowCommand.EditCancelled:
+                NextState = IntroState.Menu;
                 Mouse.SetCursor("Arrow", true);
                 return true;
 
-            case ControlNotification.ScrollMoved:
+            case WindowCommand.ScrollMoved:
                 Fill();
                 return true;
         }
@@ -644,7 +613,7 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void RefreshRow(uint id)
     {
-        for (uint row = 1; row < Table.Window.GetRowCount(); row++)
+        for (uint row = 1; row < Controls.Table.GetRowCount(); row++)
         {
             PageServerSelect.ServerRowData? data = RowData(row);
             if (data != null && data.Server.Id == id)
@@ -657,50 +626,50 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void ClearRow(uint row)
     {
-        for (uint column = 0; column < Table.Window.GetColumnCount(); column++)
+        for (uint column = 0; column < Controls.Table.GetColumnCount(); column++)
         {
-            Table.Window.ClearCell(row, column);
+            Controls.Table.ClearCell(row, column);
         }
-        UIFastTable.Row? tableRow = Table.Window.GetRow(row);
+        UIFastTable.Row? tableRow = Controls.Table.GetRow(row);
         if (tableRow != null)
         {
             tableRow.Data.CopyFrom(null);
         }
     }
 
-    public void ShowDetails(ServerInfo? server, bool changed)
+    public void ShowDetails(ServerInfo server, bool changed)
     {
-        ServerDetails.Window.Clear();
+        Controls.ServerDetails.Clear();
         if (changed)
         {
             int scrollX = 0;
             int scrollY = 0;
-            ServerDetails.Window.GetScroll(ref scrollX, ref scrollY);
-            ServerDetails.Window.SetScroll(scrollX, 0);
+            Controls.ServerDetails.GetScroll(ref scrollX, ref scrollY);
+            Controls.ServerDetails.SetScroll(scrollX, 0);
         }
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-        ServerDetails.Window.Append(new RdlReferenceNode(DetailsHeading));
-        ServerDetails.Window.Append(new ParagraphNode());
-        ServerDetails.Window.Append(new StyleNode(RichTextStyle.Body));
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+        Controls.ServerDetails.Append(new RdlReferenceNode(DetailsHeading));
+        Controls.ServerDetails.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(new StyleNode(TextStyle.Body));
         RenderDisplayList description = new();
         RichText.ReadText(server.Description, (uint)server.Description.Length, description, false);
-        ServerDetails.Window.Append(description);
-        ServerDetails.Window.Append(new ParagraphNode());
+        Controls.ServerDetails.Append(description);
+        Controls.ServerDetails.Append(new ParagraphNode());
         if (!server.AllowNewPlayers || server.RequiresPassword)
         {
-            ServerDetails.Window.Append(new StyleNode(RichTextStyle.CenteredHeading));
-            ServerDetails.Window.Append(new RdlReferenceNode(NotesHeading));
-            ServerDetails.Window.Append(new ParagraphNode());
-            ServerDetails.Window.Append(new StyleNode(RichTextStyle.Body));
+            Controls.ServerDetails.Append(new StyleNode(TextStyle.CenteredHeading));
+            Controls.ServerDetails.Append(new RdlReferenceNode(NotesHeading));
+            Controls.ServerDetails.Append(new ParagraphNode());
+            Controls.ServerDetails.Append(new StyleNode(TextStyle.Body));
             if (!server.AllowNewPlayers)
             {
-                ServerDetails.Window.Append(new RdlReferenceNode(NoNewPlayersText));
-                ServerDetails.Window.Append(new ParagraphNode());
+                Controls.ServerDetails.Append(new RdlReferenceNode(NoNewPlayersText));
+                Controls.ServerDetails.Append(new ParagraphNode());
             }
             if (server.RequiresPassword)
             {
-                ServerDetails.Window.Append(new RdlReferenceNode(PasswordText));
-                ServerDetails.Window.Append(new ParagraphNode());
+                Controls.ServerDetails.Append(new RdlReferenceNode(PasswordText));
+                Controls.ServerDetails.Append(new ParagraphNode());
             }
         }
     }
@@ -712,20 +681,20 @@ public class PageServerSelect : UIPage.MasterWindow
             Fill();
         }
         uint row = 0;
-        bool any = Table.Window.GetSelection(ref row) || Selected != NoServer;
-        Connect.Window.Active = any;
-        Connect.Window.Enabled = any;
+        bool any = Controls.Table.GetSelection(ref row) || Selected != NoServer;
+        Controls.Connect.Active = any;
+        Controls.Connect.Enabled = any;
     }
 
     public void SetTips(bool value)
     {
-        Table.Window.SetHasTip(value);
-        Connect.Window.SetHasTip(value);
-        MainMenu.Window.SetHasTip(value);
-        SetFilter.Window.SetHasTip(value);
-        ServerDetails.Window.SetHasTip(value);
-        Legend.Window.SetHasTip(false);
-        Refresh.Window.SetHasTip(value);
+        Controls.Table.SetHasTip(value);
+        Controls.Connect.SetHasTip(value);
+        Controls.MainMenu.SetHasTip(value);
+        Controls.SetFilter.SetHasTip(value);
+        Controls.ServerDetails.SetHasTip(value);
+        Controls.Legend.SetHasTip(false);
+        Controls.Refresh.SetHasTip(value);
     }
 
     public void Close()
@@ -733,17 +702,17 @@ public class PageServerSelect : UIPage.MasterWindow
         Closing = true;
         Time = 0.0;
         HideWindows();
-        Version.Hide();
-        Connect.Window.Enabled = false;
-        MainMenu.Window.Enabled = false;
-        SetFilter.Window.Enabled = false;
-        Refresh.Window.Enabled = false;
+        Controls.Version.Hide();
+        Controls.Connect.Enabled = false;
+        Controls.MainMenu.Enabled = false;
+        Controls.SetFilter.Enabled = false;
+        Controls.Refresh.Enabled = false;
         FreezeButtons(true);
-        InterfaceSound.Play(InterfaceSound.MotionSwish);
+        InterfaceSound.Play(InterfaceSoundId.MotionSwish);
         SetTips(false);
     }
 
-    public bool ConnectTo(ServerInfo? server)
+    public bool ConnectTo(ServerInfo server)
     {
         if (!LoginManager.Instance.SetServer(server))
         {
@@ -752,7 +721,7 @@ public class PageServerSelect : UIPage.MasterWindow
         }
 
         string password = "";
-        if (server.RequiresPassword && !GeneralDialogs.AskText(0x60071, ref password))
+        if (server.RequiresPassword && !GeneralDialogs.AskText(IdsPasswordPrompt, ref password))
         {
             GameLog.Notice("Password cancelled.");
             return false;
@@ -766,7 +735,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return false;
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel)
         {
@@ -774,7 +743,7 @@ public class PageServerSelect : UIPage.MasterWindow
         }
         if (!Closing)
         {
-            NextState = Intro.Menu;
+            NextState = IntroState.Menu;
             Mouse.SetCursor("Arrow", true);
         }
         return true;
@@ -782,35 +751,42 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public UIPage.PageLoader Loader = new();
 
-    public int NextState;
+    public IntroState NextState;
 
-    public UIPage.WindowReference<UITextMessageButton> Connect = new();
+    public ControlSet Controls => _controls ?? throw new InvalidOperationException("The page is not set up.");
 
-    public UIPage.WindowReference<UITextMessageButton> MainMenu = new();
+    private ControlSet? _controls;
 
-    public UIPage.WindowReference<UITextMessageButton> SetFilter = new();
+    public sealed class ControlSet(PageServerSelect page)
+    {
+        public readonly UITextMessageButton Connect = page.RequireWindow<UITextMessageButton>("Connect");
 
-    public UIPage.WindowReference<UIFastTable> Table = new();
+        public readonly UITextMessageButton MainMenu = page.RequireWindow<UITextMessageButton>("MainMenu");
 
-    public UIPage.WindowReference<UIScroll> Scroll = new();
+        public readonly UITextMessageButton SetFilter = page.RequireWindow<UITextMessageButton>("SetFilter");
 
-    public UIPage.WindowReference<RichTextWindow> ListServerStatus = new();
+        public readonly UIFastTable Table = page.RequireWindow<UIFastTable>("ServerTable");
 
-    public UIPage.WindowReference<RichTextWindow> ServerDetails = new();
+        public readonly UIScroll Scroll = page.RequireWindow<UIScroll>("ServerScroll");
 
-    public UIPage.WindowReference<UITextMessageButton> Refresh = new();
+        public readonly RichTextWindow ServerDetails = page.RequireWindow<RichTextWindow>("ServerDetails");
 
-    public UIPage.WindowReference<RichTextWindow> Title = new();
+        public readonly RichTextWindow ListServerStatus = page.RequireWindow<RichTextWindow>("ListServerStatus");
 
-    public UIPage.WindowReference<RichTextWindow> Subtitle = new();
+        public readonly UITextMessageButton Refresh = page.RequireWindow<UITextMessageButton>("Refresh");
 
-    public UIPage.WindowReference<Window3D> ServerInfoBox = new();
+        public readonly RichTextWindow Title = page.RequireWindow<RichTextWindow>("Title");
 
-    public UIPage.WindowReference<Window3D> ServerSelectBox = new();
+        public readonly Window3D ServerInfoBox = page.RequireWindow<Window3D>("ServerInfoBox");
 
-    public UIPage.WindowReference<RichTextWindow> Legend = new();
+        public readonly Window3D ServerSelectBox = page.RequireWindow<Window3D>("ServerSelectBox");
 
-    public TextControl? Version;
+        public readonly RichTextWindow Subtitle = page.RequireWindow<RichTextWindow>("SubTitle");
+
+        public readonly RichTextWindow Legend = page.RequireWindow<RichTextWindow>("Legend");
+
+        public readonly TextControl Version = WindowManager.RequireNewWindow<TextControl>("Version", "TextControl", page);
+    }
 
     public Vector ServerInfoBoxPosition;
 
@@ -820,7 +796,7 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public bool Closing;
 
-    public uint Choice;
+    public PageChoice Choice;
 
     public int First;
 
@@ -904,18 +880,12 @@ public class PageServerSelect : UIPage.MasterWindow
         base.Destruct();
     }
 
-    public const int ServerButtonBack = 1001;
-
-    public const int ServerButtonFilter = 1002;
-
-    public const int ServerButtonRefresh = 1003;
-
-    internal static bool ServerGreaterAddress(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterAddress(ServerInfo left, ServerInfo right)
     {
         return left.IpAddress > right.IpAddress;
     }
 
-    internal static bool ServerGreaterLan(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterLan(ServerInfo left, ServerInfo right)
     {
         if (left.Lan != right.Lan)
         {
@@ -924,7 +894,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder > right.CreationOrder;
     }
 
-    internal static bool ServerGreaterLogin(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterLogin(ServerInfo left, ServerInfo right)
     {
         bool leftLoggedIn = LoginManager.Instance.HasLogin(left);
         bool rightLoggedIn = LoginManager.Instance.HasLogin(right);
@@ -939,12 +909,12 @@ public class PageServerSelect : UIPage.MasterWindow
         return string.CompareOrdinal(left.Name, right.Name) > 0;
     }
 
-    internal static bool ServerGreaterName(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterName(ServerInfo left, ServerInfo right)
     {
         return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) > 0;
     }
 
-    internal static bool ServerGreaterPassword(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterPassword(ServerInfo left, ServerInfo right)
     {
         if (left.RequiresPassword != right.RequiresPassword)
         {
@@ -957,12 +927,12 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder > right.CreationOrder;
     }
 
-    internal static bool ServerGreaterPing(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterPing(ServerInfo left, ServerInfo right)
     {
         return left.Ping > right.Ping;
     }
 
-    internal static bool ServerGreaterPlayers(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterPlayers(ServerInfo left, ServerInfo right)
     {
         if (left.Players == right.Players)
         {
@@ -971,17 +941,17 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.Players > right.Players;
     }
 
-    internal static bool ServerGreaterVersion(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerGreaterVersion(ServerInfo left, ServerInfo right)
     {
         return left.Version > right.Version;
     }
 
-    internal static bool ServerLessAddress(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessAddress(ServerInfo left, ServerInfo right)
     {
         return left.IpAddress < right.IpAddress;
     }
 
-    internal static bool ServerLessLan(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessLan(ServerInfo left, ServerInfo right)
     {
         if (left.Lan != right.Lan)
         {
@@ -990,7 +960,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder < right.CreationOrder;
     }
 
-    internal static bool ServerLessLogin(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessLogin(ServerInfo left, ServerInfo right)
     {
         bool leftLoggedIn = LoginManager.Instance.HasLogin(left);
         bool rightLoggedIn = LoginManager.Instance.HasLogin(right);
@@ -1005,12 +975,12 @@ public class PageServerSelect : UIPage.MasterWindow
         return string.CompareOrdinal(left.Name, right.Name) < 0;
     }
 
-    internal static bool ServerLessName(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessName(ServerInfo left, ServerInfo right)
     {
         return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) < 0;
     }
 
-    internal static bool ServerLessPassword(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessPassword(ServerInfo left, ServerInfo right)
     {
         if (left.RequiresPassword != right.RequiresPassword)
         {
@@ -1023,12 +993,12 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder < right.CreationOrder;
     }
 
-    internal static bool ServerLessPing(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessPing(ServerInfo left, ServerInfo right)
     {
         return left.Ping < right.Ping;
     }
 
-    internal static bool ServerLessPlayers(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessPlayers(ServerInfo left, ServerInfo right)
     {
         if (left.Players == right.Players)
         {
@@ -1037,16 +1007,14 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.Players < right.Players;
     }
 
-    internal static bool ServerLessVersion(ServerInfo? left, ServerInfo? right)
+    internal static bool ServerLessVersion(ServerInfo left, ServerInfo right)
     {
         return left.Version < right.Version;
     }
 
-    public const int StyleDialog = 0xC9B7;
-
     internal static readonly float[] s_serverColumns = new float[] { 0.0f, 0.371596f, 0.553895f, 0.664526f, 0.756824f, 0.875789f, 0.992122f, 1.06442f };
 
-    internal static readonly ServerCompare?[] s_serverGreater = new ServerCompare?[]
+    internal static readonly ServerCompare[] s_serverGreater = new ServerCompare[]
     {
         ServerGreaterName,
         ServerGreaterAddress,
@@ -1058,9 +1026,9 @@ public class PageServerSelect : UIPage.MasterWindow
         ServerGreaterPassword,
     };
 
-    internal static readonly uint[] s_serverHeadings = new uint[] { 1863, 1861, 1862, 1864, 1865, 1866, 1867, 1868 };
+    internal static readonly StringId[] s_serverHeadings = [(StringId)1863, (StringId)1861, (StringId)1862, (StringId)1864, (StringId)1865, (StringId)1866, (StringId)1867, (StringId)1868];
 
-    internal static readonly ServerCompare?[] s_serverLess = new ServerCompare?[]
+    internal static readonly ServerCompare[] s_serverLess = new ServerCompare[]
     {
         ServerLessName,
         ServerLessAddress,
@@ -1072,5 +1040,25 @@ public class PageServerSelect : UIPage.MasterWindow
         ServerLessPassword,
     };
 
-    internal static readonly uint[] s_serverTips = new uint[] { 2752, 2750, 2751, 2753, 2754, 2755, 2756, 2757 };
+    internal static readonly StringId[] s_serverTips = [(StringId)2752, (StringId)2750, (StringId)2751, (StringId)2753, (StringId)2754, (StringId)2755, (StringId)2756, (StringId)2757];
+
+    private const StringId IdsConnectTip = (StringId)2759;
+
+    private const StringId IdsFilterTip = (StringId)2800;
+
+    private const StringId IdsRefreshTip = (StringId)2761;
+
+    private const StringId IdsSelectServer = (StringId)0x6007D;
+
+    private const StringId IdsServersTitle = (StringId)0x60072;
+
+    private const StringId IdsSkullLegend = (StringId)0x6007B;
+
+    private const StringId IdsLockedLegend = (StringId)0x6007A;
+
+    private const StringId IdsLanOnly = (StringId)0x601EF;
+
+    private const StringId IdsInternetAndLan = (StringId)0x601EE;
+
+    private const StringId IdsPasswordPrompt = (StringId)0x60071;
 }

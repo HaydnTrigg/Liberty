@@ -1,5 +1,7 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
@@ -10,7 +12,7 @@ public class ClientSolar : ClientEquippedObject
     public IdString JumpEffect = new();
     public JumpGateEffect? JumpGateEffect;
 
-    public ClientSolar() : base((uint)ObjectKind.Solar)
+    public ClientSolar() : base(ObjectKind.Solar)
     {
         Star = null;
         RingActive = true;
@@ -23,25 +25,25 @@ public class ClientSolar : ClientEquippedObject
 
         if (Link.CommonObject != null)
         {
-            EquippedObject.Cast(Link.CommonObject)!.Disconnect(ObjectDatabase.Instance);
-            EquippedObject.Cast(Link.CommonObject)!.Disconnect();
+            CommonSolar().Disconnect(ObjectDatabase.Instance);
+            CommonSolar().Disconnect();
         }
 
         base.Destruct();
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         Link.CommonObject = GameObject.Find(id, GameObject.Class.Solar);
         GetCommonSolar(this)?.Connect((INotify)this);
         return Link.CommonObject != null;
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Solar, archetype);
-        GetCommonSolar(this)!.Open(archetype);
-        GetCommonSolar(this)!.Connect((INotify)this);
+        CommonSolar().Open(archetype);
+        CommonSolar().Connect((INotify)this);
     }
 
     public override void OnCreated()
@@ -54,7 +56,7 @@ public class ClientSolar : ClientEquippedObject
     {
         if (!GameMode.IsSinglePlayer())
         {
-            GetCommonSolar(this)!.Update(deltaTime, UpdateFlags.Dumb);
+            CommonSolar().Update(deltaTime, UpdateLevel.Dumb);
         }
         base.Update(deltaTime);
         if (JumpGateEffect != null)
@@ -67,38 +69,38 @@ public class ClientSolar : ClientEquippedObject
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.DockAnimation:
-                if (GetCommonSolar(this)!.EquippedArchetype()!.DockingCamera)
+            case DockAnimationNotification dock:
+                if (CommonSolar().EquippedArchetype().DockingCamera)
                 {
-                    PlayDockSound(this, (bool)data!);
+                    PlayDockSound(this, dock.Opening);
                 }
                 break;
 
-            case INotify.Event.SystemGate:
-                switch ((int)data!)
+            case SystemGateNotification gate:
+                switch (gate.Notice)
                 {
-                    case (int)GateState.GateOpening:
+                    case Solar.GateNotice.Opening:
                         PlayDockSound(this, true);
-                        if ((GetObjectType() & GateTypes) != 0 && JumpGateEffect == null)
+                        if (GetObjectType() is ObjectType.JumpGate or ObjectType.JumpHole && JumpGateEffect == null)
                         {
                             JumpGateEffect = new JumpGateEffect(this);
                         }
                         break;
 
-                    case (int)GateState.GateClosing:
+                    case Solar.GateNotice.Closing:
                         PlayDockSound(this, false);
-                        if ((GetObjectType() & GateTypes) != 0 && JumpGateEffect != null)
+                        if (GetObjectType() is ObjectType.JumpGate or ObjectType.JumpHole && JumpGateEffect != null)
                         {
                             JumpGateEffect.Close();
                         }
                         break;
 
-                    case (int)GateState.GateClosed:
-                        if ((GetObjectType() & GateTypes) != 0)
+                    case Solar.GateNotice.Closed:
+                        if (GetObjectType() is ObjectType.JumpGate or ObjectType.JumpHole)
                         {
                             JumpGateEffect?.Delete();
                             JumpGateEffect = null;
@@ -107,10 +109,10 @@ public class ClientSolar : ClientEquippedObject
                 }
                 break;
 
-            case INotify.Event.SetShieldInternal:
-                if (GetCommonSolar(this)!.IsLaneRing())
+            case SetShieldInternalNotification shield:
+                if (CommonSolar().IsLaneRing())
                 {
-                    RingActive = TradeLane.SetRingState(this, (bool)data!);
+                    RingActive = TradeLane.SetRingState(this, shield.Online);
                 }
                 break;
 
@@ -118,7 +120,7 @@ public class ClientSolar : ClientEquippedObject
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     public override float GetRadius(ref Vector center)
@@ -129,10 +131,10 @@ public class ClientSolar : ClientEquippedObject
             return Star.GetRadius();
         }
 
-        if (GetCommonSolar(this)!.IsPlanetary())
+        if (CommonSolar().IsPlanetary())
         {
             float radius = 0.0f;
-            EngineHost.Engine.GetInstanceBoundingSphere(GetIndex(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+            EngineHost.Engine.GetInstanceBoundingSphere(GetIndex(), out radius, out center);
             center = GetTransform().RotateTranslate(center);
             return radius;
         }
@@ -140,27 +142,27 @@ public class ClientSolar : ClientEquippedObject
         return base.GetRadius(ref center);
     }
 
-    public override ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
-        ObjectLod result = new ObjectLod(0, -1);
-        Solar? solar = GetCommonSolar(this);
+        ObjectLod result = new ObjectLod(global::Liberty.Engine.Cameras.Visibility.Undetermined, LodLevel.NotDrawn);
+        Solar solar = CommonSolar();
 
         if (Star != null)
         {
             if (ClientConfig.IsOptionOn(ConfigOption.Sun))
             {
                 Star.Draw(camera);
-                return new ObjectLod(StarVisibility, -1);
+                return new ObjectLod(global::Liberty.Engine.Cameras.Visibility.FullyVisible, LodLevel.NotDrawn);
             }
         }
-        else if ((solar!.Type & PlanetaryTypes) != 0)
+        else if (solar.Type.IsPlanetary)
         {
             if (ClientConfig.IsOptionOn(ConfigOption.Planets))
             {
                 result = base.Draw(camera, lod, appearance);
             }
         }
-        else if ((solar.Type & ObjectType.BlackHole) == 0)
+        else if (solar.Type != ObjectType.BlackHole)
         {
             if (!solar.IsWaypoint())
             {
@@ -189,13 +191,13 @@ public class ClientSolar : ClientEquippedObject
                     }
 
                     color.A = (byte)FloatToInt(color.A * alpha);
-                    result = new ObjectLod((ushort)Wireframe.DrawSolid(camera, GetIndex(), true, color, false, scale,
-                        false, 0), -1);
-                    if (result.Visibility >= OutlineVisibility && solar.IsWaypoint())
+                    result = new ObjectLod(Wireframe.DrawSolid(camera, GetIndex(), true, color, false, scale,
+                        false), LodLevel.NotDrawn);
+                    if (result.Visibility >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible && solar.IsWaypoint())
                     {
                         color = s_waypointOutline;
                         color.A = (byte)FloatToInt(alpha * 255.0f);
-                        Wireframe.Draw(camera, GetIndex(), true, color, false, scale, 0);
+                        Wireframe.Draw(camera, GetIndex(), true, color, false, scale);
                     }
                 }
             }
@@ -204,30 +206,30 @@ public class ClientSolar : ClientEquippedObject
         return result;
     }
 
-    public void ActivateObject(bool activate, uint shipId)
+    public void ActivateObject(bool activate, uint dockPointOrShip)
     {
-        Solar? solar = Solar.Cast(Link.CommonObject);
-        if ((solar!.Type & ObjectType.TradelaneRing) != 0)
+        Solar solar = CommonSolar();
+        if (solar.Type == ObjectType.TradelaneRing)
         {
-            TradeLane.ActivateRing(this, shipId, activate);
+            TradeLane.ActivateRing(this, new ObjectId(dockPointOrShip), activate);
         }
         if (!GameMode.IsSinglePlayer())
         {
-            solar.Activate(activate, shipId);
+            solar.Activate(activate, dockPointOrShip);
         }
     }
 
-    public override void HitByObject(CollisionContact collision, ushort subObject, ClientGameObject? other)
+    public override void HitByObject(CollisionContact collision, ushort subObject, ClientGameObject other)
     {
-        if ((GetCommonSolar(this)!.Type & UnhitTypes) == 0)
+        if (CommonSolar().Type is not (ObjectType.Moon or ObjectType.Planet or ObjectType.Sun or ObjectType.BlackHole))
         {
             base.HitByObject(collision, subObject, other);
         }
     }
 
-    public override void HitByMunition(CollisionContact collision, ushort subObject, ClientGameObject? munition)
+    public override void HitByMunition(CollisionContact collision, ushort subObject, ClientGameObject munition)
     {
-        if ((GetCommonSolar(this)!.Type & UnhitTypes) == 0)
+        if (CommonSolar().Type is not (ObjectType.Moon or ObjectType.Planet or ObjectType.Sun or ObjectType.BlackHole))
         {
             base.HitByMunition(collision, subObject, munition);
         }
@@ -248,14 +250,14 @@ public class ClientSolar : ClientEquippedObject
             {
                 string ringZone = ini.GetValueString(0) ?? "";
                 string file = ini.GetValueString(1) ?? "";
-                PlanetaryRings.Create()!.Load(file, ringZone);
+                PlanetaryRings.Create().Load(file, ringZone);
             }
             else if (ini.IsValue("burn_color"))
             {
             }
             else if (ini.IsValue("voice"))
             {
-                GetCommonSolar(this)!.VoiceId = NicknameId.Create(ini.GetValueString());
+                CommonSolar().VoiceId = NicknameId.Create(ini.GetValueString());
             }
             else if (ini.IsValue("jump_effect"))
             {
@@ -266,7 +268,7 @@ public class ClientSolar : ClientEquippedObject
                 Star = StarEffects.Create(this);
                 string file = "";
                 GamePaths.GetFileSystemPath(ref file, "solar\\stararch.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
-                Star!.Load(file, ini.GetValueString());
+                Star.Load(file, ini.GetValueString());
             }
         }
 
@@ -293,15 +295,16 @@ public class ClientSolar : ClientEquippedObject
         int level = FloatToInt(3.0f * lod + 7.0f);
         int pixelError = FloatToInt(3.5f - (lod + lod));
 
-        for (ClientGameObject? solarObject = ObjectDatabase.First((int)ObjectKind.Solar); solarObject != null; solarObject = solarObject.Next)
+        for (ClientGameObject? solarObject = ObjectDatabase.First(ObjectKind.Solar); solarObject != null; solarObject = solarObject.Next)
         {
-            if ((Solar.Cast(solarObject)!.Type & PlanetaryTypes) == 0)
+            Solar common = (Solar)solarObject.RequiredCommonObject;
+            if (!common.Type.IsPlanetary)
             {
                 continue;
             }
 
             global::Liberty.Rendering.Meshes.SphereMeshInstance? mesh;
-            if ((mesh = RenderHost.Renderer.QueryInstance(SimpleObject.Cast(solarObject)!.GetIndex(), typeof(global::Liberty.Rendering.Meshes.SphereMeshInstance)) as global::Liberty.Rendering.Meshes.SphereMeshInstance) == null)
+            if ((mesh = RenderHost.Renderer.QueryInstance(common.GetIndex(), typeof(global::Liberty.Rendering.Meshes.SphereMeshInstance)) as global::Liberty.Rendering.Meshes.SphereMeshInstance) == null)
             {
                 continue;
             }
@@ -327,8 +330,8 @@ public class ClientSolar : ClientEquippedObject
         archetype.Load();
         ClientSolar solar = new ClientSolar();
         solar.MakeCommonObject(archetype);
-        Solar.Cast(solar)!.Initialize(parameters);
-        archetype.ClientObject!.Load();
+        solar.CommonSolar().Initialize(parameters);
+        archetype.RequiredClientObject.Load();
         ArchetypeClient.LoadEquipment(parameters.Equipment);
         MaterialHookups.HookUpInstance(solar.GetIndex());
 
@@ -341,18 +344,9 @@ public class ClientSolar : ClientEquippedObject
     internal const float WaypointScaleDistance = 2500.0f;
     internal const float MaxWaypointScale = 99.0f;
     internal static readonly Rgba s_waypointOutline = new(255, 128, 255, 255);
-    internal const int OutlineVisibility = 3;
-    internal const ushort StarVisibility = 4;
-    internal const ObjectType GateTypes = ObjectType.JumpGate | ObjectType.JumpHole;
-    internal const ObjectType UnhitTypes = ObjectType.Moon | ObjectType.Planet | ObjectType.Sun | ObjectType.BlackHole;
-    internal const ObjectType PlanetaryTypes = ObjectType.Moon | ObjectType.Planet | ObjectType.Sun;
-
-    public enum GateState
+    public Solar CommonSolar()
     {
-        GateOpening = 0,
-        GateOpen = 1,
-        GateClosing = 2,
-        GateClosed = 3,
+        return Solar.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no solar.");
     }
 
     internal static Solar? GetCommonSolar(ClientSolar? solar)
@@ -360,13 +354,13 @@ public class ClientSolar : ClientEquippedObject
         return Solar.Cast(solar);
     }
 
-    internal static void PlayDockSound(ClientSolar? solar, bool open)
+    internal static void PlayDockSound(ClientSolar solar, bool open)
     {
-        ArchetypeClient.Solar? clientSolar = (ArchetypeClient.Solar?)GetCommonSolar(solar)!.SolarArchetype()!.ClientObject;
+        ArchetypeClient.Solar clientSolar = (ArchetypeClient.Solar)solar.CommonSolar().SolarArchetype().RequiredClientObject;
         EffectArchetype soundEffect = new EffectArchetype();
-        soundEffect.SoundEffect = ArchetypeClient.IniSound.Find(open ? clientSolar!.OpenSound : clientSolar!.CloseSound);
+        soundEffect.SoundEffect = ArchetypeClient.IniSound.Find(open ? clientSolar.OpenSound : clientSolar.CloseSound);
         Transform identity = Transform.Identity;
-        CreateEffectFactory.Basic.Create(soundEffect, solar, solar!.GetIndex(), identity, null);
+        CreateEffectFactory.Basic.Create(soundEffect, solar, solar.GetIndex(), identity, null);
         soundEffect.Delete();
     }
 }

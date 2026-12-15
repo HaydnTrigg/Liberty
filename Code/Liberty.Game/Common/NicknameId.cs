@@ -2,9 +2,13 @@ namespace Liberty.Game.Common;
 
 public static class NicknameId
 {
+    public const uint IdMask = 0x3FFFFFFF;
+
+    public const uint StaticBit = 0x80000000;
+
     public static bool IsNull(uint id)
     {
-        return (id & 0x3FFFFFFF) == 0;
+        return (id & IdMask) == 0;
     }
 
     public static uint Create(string? name)

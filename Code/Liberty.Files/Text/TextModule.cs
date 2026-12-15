@@ -7,6 +7,8 @@ namespace Liberty.Files.Text;
 
 internal sealed class TextModule
 {
+    private const int BlockShift = 4;
+    private const int IdStart = 2;
     private const char ByteOrderMark = '﻿';
 
     private readonly char[] _texts;
@@ -22,7 +24,7 @@ internal sealed class TextModule
         _blocks = [];
         foreach (ushort id in strings.Keys)
         {
-            _blocks.Add(id >> 4);
+            _blocks.Add(id >> BlockShift);
         }
     }
 
@@ -41,9 +43,9 @@ internal sealed class TextModule
             {
                 continue;
             }
-            int space = line.Length < 3 ? -1 : line.IndexOf(' ', 2);
+            int space = line.Length < 3 ? -1 : line.IndexOf(' ', IdStart);
             if (line.Length < 3 || line[1] != ' ' || line[0] is not ('S' or 'H') || space < 0 ||
-                !ushort.TryParse(line.AsSpan(2, space - 2), out ushort id))
+                !ushort.TryParse(line.AsSpan(IdStart, space - IdStart), out ushort id))
             {
                 throw new FormatException($"{path}({lineNumber}): not \"S <id> <text>\" or \"H <id> <text>\"");
             }
@@ -68,7 +70,7 @@ internal sealed class TextModule
             return true;
         }
         text = "";
-        return _blocks.Contains(id >> 4);
+        return _blocks.Contains(id >> BlockShift);
     }
 
     public bool FindInfocard(ushort id, out string text)

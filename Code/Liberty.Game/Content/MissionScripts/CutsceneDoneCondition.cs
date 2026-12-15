@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class CutsceneDoneCondition : TriggerCondition
 {
-    public CutsceneDoneCondition(MissionBase? mission) : base(mission)
+    public CutsceneDoneCondition(MissionBase mission) : base(mission)
     {
     }
 
@@ -15,16 +15,16 @@ public class CutsceneDoneCondition : TriggerCondition
         Rtc = ini.GetValueString(0);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not RtcDoneMessage done)
         {
             return false;
         }
 
         foreach (MissionRtc running in Mission.Rtcs)
         {
-            if (running.Info != null && (uint)data == running.Info.Rtc &&
+            if (running.Info != null && done.Scene == running.Info.Rtc &&
                 string.Equals(running.File, Rtc, StringComparison.OrdinalIgnoreCase))
             {
                 return true;

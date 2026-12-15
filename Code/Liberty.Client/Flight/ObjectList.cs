@@ -121,12 +121,12 @@ public class ObjectList
         }
     }
 
-    internal static bool IsKept(MetaList<ClientGameObject>? keep, ClientGameObject? @object)
+    internal static bool IsKept(MetaList<ClientGameObject> keep, ClientGameObject? @object)
     {
         MetaNode<ClientGameObject>? node = null;
-        while (keep!.Traverse(ref node))
+        while (keep.Traverse(ref node))
         {
-            if (node!.Data == @object)
+            if (node.Data == @object)
             {
                 return true;
             }

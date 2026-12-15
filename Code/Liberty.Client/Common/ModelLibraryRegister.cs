@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,14 +13,13 @@ public static class ModelLibraryRegister
             return null;
         }
 
-        ModelLibraries? entry = null;
-        if (Add(file, ref entry))
+        if (Add(file, out ModelLibraries entry))
         {
             var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
             global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
             try
             {
-                if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out fileSystem) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
                 {
                     GameLog.Error($"DATA: ModelLibraryRegister.Load could not load {file}.");
                     Remove(entry);
@@ -46,8 +46,7 @@ public static class ModelLibraryRegister
 
     public static ModelLibraries? LoadFrom(global::Liberty.Files.FileSystems.FileSystem? fileSystem, string? file, bool activate, int maxTextureSize)
     {
-        ModelLibraries? entry = null;
-        if (Add(file, ref entry) && !LoadLibraries(entry, fileSystem, maxTextureSize))
+        if (Add(file, out ModelLibraries entry) && !LoadLibraries(entry, fileSystem, maxTextureSize))
         {
             Remove(entry);
             return null;
@@ -129,7 +128,7 @@ public static class ModelLibraryRegister
 
     public static void Update(float seconds)
     {
-        RenderHost.Textures!.Update(0, seconds);
+        RenderHost.Textures.Update(0, seconds);
         RenderHost.Animations.Update(seconds);
     }
 
@@ -137,10 +136,11 @@ public static class ModelLibraryRegister
 
     internal static SortedDictionary<uint, ModelLibraries> s_entries = [];
 
-    internal static bool Add(string? file, ref ModelLibraries? entry)
+    internal static bool Add(string? file, out ModelLibraries entry)
     {
         lock (s_lock)
         {
+            ArgumentNullException.ThrowIfNull(file);
             uint id = global::Liberty.Engine.Components.DacomCrc.Compute(file);
             if (s_entries.TryGetValue(id, out ModelLibraries? existing))
             {
@@ -154,7 +154,7 @@ public static class ModelLibraryRegister
         }
     }
 
-    internal static void Remove(ModelLibraries? entry)
+    internal static void Remove(ModelLibraries entry)
     {
         lock (s_lock)
         {
@@ -162,7 +162,7 @@ public static class ModelLibraryRegister
         }
     }
 
-    internal static bool LoadLibraries(ModelLibraries? entry, global::Liberty.Files.FileSystems.FileSystem? fileSystem, int maxTextureSize)
+    internal static bool LoadLibraries(ModelLibraries entry, global::Liberty.Files.FileSystems.FileSystem? fileSystem, int maxTextureSize)
     {
         bool textures = entry.LoadTextures(fileSystem, maxTextureSize);
         bool materials = false;

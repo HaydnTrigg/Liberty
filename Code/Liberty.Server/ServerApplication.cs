@@ -8,8 +8,8 @@ public class ServerApplication
 
     public enum ParseResult
     {
-        Run = 0,
-        Exit = 1,
+        Run,
+        Exit,
     }
 
     private ServerConfigOverrides _overrides = new();
@@ -19,7 +19,6 @@ public class ServerApplication
     public ServerApplication()
     {
         _bandwidthLog = null;
-        s_statisticsLock = new object();
         for (int sample = 0; sample < s_loadSamples.Length; sample++)
         {
             s_loadSamples[sample] = InitialLoad;
@@ -119,7 +118,7 @@ public class ServerApplication
             case 's':
             {
                 int level = LeadingNumber.Integer(rest);
-                if (!Settings.SetLogLevel(level))
+                if (!Settings.SetLogLevel((global::Liberty.Platform.LogSeverity)level))
                 {
                     ServerLog.Write(warning, $"Could not set the log severity: {level} (bad value)");
                 }
@@ -165,7 +164,7 @@ public class ServerApplication
         return ParseResult.Run;
     }
 
-    private void LoadIni(string? path)
+    private void LoadIni(string path)
     {
         IniFileReader ini = new();
 
@@ -179,7 +178,7 @@ public class ServerApplication
                     {
                         if (ini.IsValue("Data path"))
                         {
-                            global::Liberty.Files.FileSystems.DataFolder.Open(ini.GetValueString()!);
+                            global::Liberty.Files.FileSystems.DataFolder.Open(ini.GetValueString());
                         }
                     }
                 }
@@ -380,7 +379,7 @@ public class ServerApplication
         GameMode.SetMultiplayerServer(true);
 
         Settings.SetPort(0);
-        Settings.SetMaxPlayers(16);
+        Settings.SetMaxPlayers(global::Liberty.Network.HostSession.DefaultMaxPlayers);
 
         if (ParseCommandLine(argumentCount, arguments) == ParseResult.Exit)
         {
@@ -423,7 +422,7 @@ public class ServerApplication
                     OpenBandwidthLog();
                     LogStatus("Press Ctrl+C to shut the server down.");
 
-                    while (!s_stopEvent.Wait(1000))
+                    while (!s_stopEvent.Wait(StatusIntervalMilliseconds))
                     {
                         SampleBandwidth();
                         UpdateConsoleTitle();
@@ -452,8 +451,8 @@ public class ServerApplication
         EngineHost.Start(server: true);
 
         global::Liberty.Engine.Scene.SceneEngine engine = new();
-        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent());
-        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints());
+        engine.AddComponent("Animation", new global::Liberty.Engine.Scene.Animation.AnimationComponent(engine));
+        engine.AddComponent("Hardpoint", new global::Liberty.Engine.Scene.Hardpoints(engine));
         engine.AddComponent("RenderManager", new ServerRenderManager(engine));
         EngineHost.Engine = engine;
         EngineHost.FindComponents();
@@ -481,8 +480,6 @@ public class ServerApplication
 
         public void DestroyArchetype(int archetype) => _bounds.DestroyArchetype(archetype);
 
-        public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
-
         public void CreateInstance(int instance, int archetype) => _bounds.CreateInstance(instance, archetype);
 
         public void DestroyInstance(int instance) => _bounds.DestroyInstance(instance);
@@ -500,6 +497,8 @@ public class ServerApplication
     public const int LoadSamples = 64;
 
     public const int InitialLoad = 33;
+
+    private const int StatusIntervalMilliseconds = 1000;
 
     public const int MaxTrackedClients = 16;
 
@@ -519,7 +518,7 @@ public class ServerApplication
 
     internal const uint LogicThreadExitTimeout = 60000;
 
-    internal static object s_statisticsLock = null!;
+    internal static readonly object s_statisticsLock = new();
 
     internal static int[] s_loadSamples = new int[LoadSamples];
 
@@ -539,18 +538,18 @@ public class ServerApplication
 
     internal static NullLoadingScreen s_loadingScreen = new();
 
-    internal static void LogStatus(string? text)
+    internal void LogStatus(string text)
     {
         lock (ServerLog.s_logLock)
         {
-            int level = Current!.Settings.LogLevel;
-            Current.Settings.SetLogLevel((int)global::Liberty.Platform.LogSeverity.Trace1);
+            global::Liberty.Platform.LogSeverity level = Settings.LogLevel;
+            Settings.SetLogLevel(global::Liberty.Platform.LogSeverity.Trace1);
             ServerLog.Write(global::Liberty.Platform.LogSeverity.Trace1, text);
-            Current.Settings.SetLogLevel(level);
+            Settings.SetLogLevel(level);
         }
     }
 
-    internal static uint RunLogicThread()
+    internal uint RunLogicThread()
     {
         LoadMessageOfTheDay();
 

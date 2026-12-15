@@ -7,7 +7,7 @@ public class RoomButtonInfo
     public string? VirtualRoom;
     public string? SetVirtualRoom;
 
-    public int Behavior;
+    public HotspotBehavior Behavior;
 
     public uint StateRead;
 
@@ -28,7 +28,7 @@ public class RoomButtonInfo
     public void Clear()
     {
         Name = null;
-        Behavior = -1;
+        Behavior = HotspotBehavior.None;
         RoomSwitch = null;
         VirtualRoom = null;
         SetVirtualRoom = null;

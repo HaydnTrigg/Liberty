@@ -18,7 +18,7 @@ internal sealed class CameraPropertyAnimationEvent() : TypedEvent<ThornCameraPro
 
     public override bool Update(uint now, List<ScriptEntity> entities)
     {
-        if (EventData.PropertyMask != 0)
+        if (!EventData.AnimatedProperties.IsEmpty)
         {
             ThornCameraProperties target = EventData.TargetProperties;
             if (TargetEntityIndex != ThornEntity.InvalidIndex && Find<CameraEntity>(entities, TargetEntityIndex, ThornEntityType.Camera) is CameraEntity targetEntity)
@@ -29,22 +29,22 @@ internal sealed class CameraPropertyAnimationEvent() : TypedEvent<ThornCameraPro
             if (Find<CameraEntity>(entities, EntityIndex) is CameraEntity camera)
             {
                 float percent = GetPercent(now);
-                uint mask = EventData.PropertyMask;
+                PropertySet<CameraPropertyIndex> mask = EventData.AnimatedProperties;
                 ThornCameraProperties properties = camera.Properties;
 
-                if ((mask & (1u << (int)CameraPropertyIndex.HorizontalFov)) != 0)
+                if (mask.Contains(CameraPropertyIndex.HorizontalFov))
                 {
                     properties.HorizontalFov = Interpolate(_startProperties.HorizontalFov, target.HorizontalFov, percent);
                 }
-                if ((mask & (1u << (int)CameraPropertyIndex.Aspect)) != 0)
+                if (mask.Contains(CameraPropertyIndex.Aspect))
                 {
                     properties.AspectRatio = Interpolate(_startProperties.AspectRatio, target.AspectRatio, percent);
                 }
-                if ((mask & (1u << (int)CameraPropertyIndex.Near)) != 0)
+                if (mask.Contains(CameraPropertyIndex.Near))
                 {
                     properties.NearPlane = Interpolate(_startProperties.NearPlane, target.NearPlane, percent);
                 }
-                if ((mask & (1u << (int)CameraPropertyIndex.Far)) != 0)
+                if (mask.Contains(CameraPropertyIndex.Far))
                 {
                     properties.FarPlane = Interpolate(_startProperties.FarPlane, target.FarPlane, percent);
                 }
@@ -57,11 +57,11 @@ internal sealed class CameraPropertyAnimationEvent() : TypedEvent<ThornCameraPro
 
     protected override void SetProperties(ThornCameraPropertyAnimationEvent camera)
     {
-        EventData.PropertyMask = camera.PropertyMask;
+        EventData.AnimatedProperties = camera.AnimatedProperties;
         EventData.TargetProperties = camera.TargetProperties;
     }
 
-    protected override void ClearProperties() => EventData.PropertyMask = 0;
+    protected override void ClearProperties() => EventData.AnimatedProperties = default;
 
     private static ThornCameraProperties FetchProperties(CameraEntity camera)
     {

@@ -9,7 +9,7 @@ public class ClientImpulseAction : ClientFuseAction
         PositionOffset = new Vector(0.0f, 0.0f, 0.0f);
     }
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         ClientImpulseAction action = new ClientImpulseAction();
         action.CopyArchetypeProperties(this);
@@ -58,23 +58,23 @@ public class ClientImpulseAction : ClientFuseAction
         PositionOffset = source.PositionOffset;
     }
 
-    public override void Trigger(uint id, ushort subObject)
+    public override void Trigger(ObjectId id, ushort subObject)
     {
         if (!IsTriggered())
         {
             int parent = -1;
             global::Liberty.Engine.Scene.HardpointInfo placement = default;
-            if (Hierarchy.FindHardpointInParentSpace(Owner!.GetIndex(), Hardpoint, ref parent, ref placement))
+            if (Hierarchy.FindHardpointInParentSpace(Owner.GetIndex(), Hardpoint, ref parent, ref placement))
             {
                 Hierarchy.HardpointToWorld(Owner.GetIndex(), ref placement);
                 Vector point = Matrix3.TransposeMultiply(placement.Orientation, PositionOffset) + placement.Point;
 
                 if (Radius > 0.0001 && Force > 0.0001)
                 {
-                    for (ClientGameObject? gameObject = ObjectDatabase.First((int)ObjectKind.Object); gameObject != null; gameObject = gameObject.Next)
+                    for (ClientGameObject? gameObject = ObjectDatabase.First(ObjectKind.Object); gameObject != null; gameObject = gameObject.Next)
                     {
-                        GameObject? commonObject = GameObject.Cast(gameObject);
-                        Vector impulse = commonObject!.GetPosition() - point;
+                        GameObject commonObject = gameObject.RequiredCommonObject;
+                        Vector impulse = commonObject.GetPosition() - point;
                         float distance = impulse.Magnitude();
                         if (Force > 0.0f && distance < Radius)
                         {

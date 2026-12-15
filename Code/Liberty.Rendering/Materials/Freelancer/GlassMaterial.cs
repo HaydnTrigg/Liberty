@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Freelancer;
@@ -10,7 +11,7 @@ public sealed class GlassMaterial : StandardMaterial
 
     public override string TypeName => Type;
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -27,15 +28,15 @@ public sealed class GlassMaterial : StandardMaterial
         return true;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        Pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullCounterClockwise);
-        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
-        Pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullClockwise);
+        Pipeline.SetCullMode(CullMode.CounterClockwise);
+        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        Pipeline.SetCullMode(CullMode.Clockwise);
         if (result >= GraphicsResult.Ok)
         {
             SetRenderStates(MaterialStates.RenderAlphaBlend);
-            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         return result >= GraphicsResult.Ok;
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
 
@@ -7,6 +8,8 @@ namespace Liberty.Client.Bases;
 
 public class ThornScript
 {
+    private global::Liberty.Engine.Thorn.ThornPlayer RequiredEngine => Engine ?? throw new InvalidOperationException("The script has no player.");
+
     public float GetPlayerFloorHeight()
     {
         return PlayerFloorHeight;
@@ -27,11 +30,12 @@ public class ThornScript
 
     public Csys SceneFrame = new();
 
-    public RoomObject? Room;
+    public readonly RoomObject Room;
 
-    public ScriptSequence? Sequence;
+    public readonly ScriptSequence Sequence;
 
-    public CharacterBindings? Bindings;
+    [AllowNull]
+    public CharacterBindings Bindings { get => field ?? throw new InvalidOperationException("The script has no character bindings."); set; }
 
     public global::Liberty.Engine.Thorn.ThornPlayer? Engine;
 
@@ -41,11 +45,11 @@ public class ThornScript
 
     public bool Stopped;
 
-    public ThornComponent?[]? Components;
+    public ThornComponent?[] Components = [];
 
     public int ComponentCount;
 
-    public int BindingMethod;
+    public ScriptBinding BindingMethod;
 
     public bool Looping;
 
@@ -81,8 +85,10 @@ public class ThornScript
 
     public List<ScriptSound> Sounds = [];
 
-    public ThornScript()
+    public ThornScript(RoomObject room, ScriptSequence sequence)
     {
+        Room = room;
+        Sequence = sequence;
         Reset();
     }
 
@@ -93,7 +99,7 @@ public class ThornScript
             Components[entityIndex]?.Delete();
             Components[entityIndex] = null;
         }
-        Components = null;
+        Components = [];
     }
 
     public void Delete() => Destruct();
@@ -101,13 +107,12 @@ public class ThornScript
     public void Reset()
     {
         SceneFrame.SetIdentity();
-        Room = null;
         Bindings = null;
         Engine = null;
         Duration = 0;
         Finished = false;
         Stopped = false;
-        Components = null;
+        Components = [];
         ComponentCount = 0;
         Done = false;
         PlayerBound = false;
@@ -115,7 +120,7 @@ public class ThornScript
         PlayerCsys.SetIdentity();
         PlayerFloorHeight = 0;
         Deformable = null;
-        BindingMethod = 0;
+        BindingMethod = ScriptBinding.None;
         Looping = false;
         KeepScript = false;
         PlaceEntities = true;
@@ -124,12 +129,6 @@ public class ThornScript
         Faded = false;
         Trigger = null;
         Name = null;
-    }
-
-    public void SetOwner(RoomObject? room, ScriptSequence? sequence)
-    {
-        this.Room = room;
-        this.Sequence = sequence;
     }
 
     public void Stop()
@@ -142,11 +141,11 @@ public class ThornScript
         StopSounds();
         for (int entityIndex = 0; entityIndex < ComponentCount; entityIndex++)
         {
-            if (Components[entityIndex] != null)
+            if (Components[entityIndex] is ThornComponent component)
             {
-                Components[entityIndex].SetScene(null);
-                Components[entityIndex].Stop();
-                Engine.Release(entityIndex);
+                component.SetScene(null);
+                component.Stop();
+                RequiredEngine.Release(entityIndex);
             }
         }
         Engine = null;
@@ -162,7 +161,7 @@ public class ThornScript
         return new ThornScene(SceneFrame, this, entity);
     }
 
-    public void PlaceMarker(global::Liberty.Engine.Thorn.ThornEntity entity, ThornComponent? marker)
+    public void PlaceMarker(global::Liberty.Engine.Thorn.ThornEntity entity, ThornComponent marker)
     {
         string? label = entity.Label;
         if (!HasPrefix(label, SpecialMarkerPrefix))
@@ -171,9 +170,9 @@ public class ThornScript
         }
 
         SetpointProperties properties = new SetpointProperties();
-        properties.ExtractFromName(Trigger);
+        properties.ExtractFromName(Require(Trigger));
         properties.SetSegment(label.Substring(SpecialMarkerPrefix.Length));
-        string? setpointName = properties.CombineToName();
+        string setpointName = properties.RequiredCombinedName;
         SetpointInfo? setpoint = Room.RoomData.FindSetpointGeneric(setpointName, Name);
         if (setpoint == null)
         {
@@ -240,7 +239,7 @@ public class ThornScript
         return camera;
     }
 
-    public void PlaceCamera(global::Liberty.Engine.Thorn.ThornEntity entity, ThornComponent? camera, global::Liberty.Engine.Thorn.ThornCameraProperties cameraProperties)
+    public void PlaceCamera(global::Liberty.Engine.Thorn.ThornEntity entity, ThornComponent camera, global::Liberty.Engine.Thorn.ThornCameraProperties cameraProperties)
     {
         string? label = entity.Label;
         if (!HasPrefix(label, SpecialCameraPrefix))
@@ -249,9 +248,9 @@ public class ThornScript
         }
 
         SetpointProperties properties = new SetpointProperties();
-        properties.ExtractFromName(Trigger);
+        properties.ExtractFromName(Require(Trigger));
         properties.SetSegment(label.Substring(SpecialCameraPrefix.Length));
-        string? remapped = properties.CombineToName();
+        string remapped = properties.RequiredCombinedName;
         RoomCameraInfo? roomCamera = Room.RoomData.FindCameraGeneric(remapped, Name);
         if (roomCamera == null)
         {
@@ -306,8 +305,8 @@ public class ThornScript
 
     public ThornComponent? CreateCompound(int index, global::Liberty.Engine.Thorn.ThornEntity entity)
     {
-        int category = PetalInterfaceDatabase.GetCategory(ThornScripts.GetUserString(Engine, index, "category"));
-        if (category == PropObject.CategoryShip && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase) && ShipObject.GetPlayer() == null)
+        PetalCategory category = PetalInterfaceDatabase.GetCategory(ThornScripts.GetUserString(RequiredEngine, index, "category"));
+        if (category == PetalCategory.Ship && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase) && ShipObject.GetPlayer() == null)
         {
             return null;
         }
@@ -315,10 +314,9 @@ public class ThornScript
         SupportObject? model = null;
         int instance = 0;
         global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = null;
-        int objectCategory = 0;
         Csys origin = new Csys();
         bool owned = false;
-        LoadCompound(index, ref model, ref instance, ref scripts, origin, ref objectCategory, ref owned);
+        LoadCompound(index, ref model, ref instance, ref scripts, origin, ref owned);
 
         ThornCompound compound = new ThornCompound(SceneFrame, origin, this, entity);
         compound.Model = model;
@@ -342,7 +340,7 @@ public class ThornScript
         }
 
         string? actor = null;
-        string? value = ThornScripts.GetUserString(Engine, index, "Actor");
+        string? value = ThornScripts.GetUserString(RequiredEngine, index, "Actor");
         if (value != null)
         {
             actor = value.ToLowerInvariant();
@@ -354,11 +352,10 @@ public class ThornScript
             return null;
         }
 
-        ThornDeformable actorEntity = new ThornDeformable(SceneFrame, this, entity);
-        actorEntity.Character = character;
+        ThornDeformable actorEntity = new ThornDeformable(SceneFrame, this, entity, character);
         character.LightGroup = entity.LightGroup;
         character.SortGroup = entity.SortGroup;
-        character.RenderType = 0;
+        character.RenderType = ThornRenderType.Model;
         HeapStrings.Copy(ref actorEntity.SpeakerName, entity.Label);
         if (actor != null && string.Equals(actor, "player", StringComparison.OrdinalIgnoreCase))
         {
@@ -379,19 +376,20 @@ public class ThornScript
         }
 
         ThornSound sound = new ThornSound(SceneFrame, this, entity);
-        bool spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.Sound3D) != 0;
+        bool spatial = entity.Is3DSound;
 
         string? templateName = entity.TemplateName;
-        bool voice = HasPrefix(templateName, VoiceProfilePrefix);
-        if (voice)
+        bool voice = false;
+        if (HasPrefix(templateName, VoiceProfilePrefix))
         {
+            voice = true;
             templateName = templateName.Length > VoiceProfilePrefix.Length ? templateName.Substring(VoiceProfilePrefix.Length + 1) : "";
         }
         sound.Init(templateName, voice);
 
         if (voice)
         {
-            string? speaker = ThornScripts.GetUserString(Engine, index, "speaker");
+            string? speaker = ThornScripts.GetUserString(RequiredEngine, index, "speaker");
             if (speaker == null)
             {
                 GameLog.Error($"Voice profile sound {entity.TemplateName} in script {Name} needs a speaker property");
@@ -440,7 +438,7 @@ public class ThornScript
         return new ThornPlayerEngineEffect(SceneFrame, this, entity);
     }
 
-    public void LoadCompound(int index, ref SupportObject? model, ref int instance, ref Liberty.Engine.Scene.Animation.ScriptSet? scripts, Csys origin, ref int category, ref bool owned)
+    public void LoadCompound(int index, ref SupportObject? model, ref int instance, ref Liberty.Engine.Scene.Animation.ScriptSet? scripts, Csys origin, ref bool owned)
     {
         model = null;
         instance = -1;
@@ -448,10 +446,9 @@ public class ThornScript
         origin.SetIdentity();
         owned = false;
 
-        global::Liberty.Engine.Thorn.ThornEntity? entity = Engine.GetEntityData(index);
+        global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(RequiredEngine, index);
         if (IsReference(entity))
         {
-            category = PropObject.CategoryProp;
             PropObject? prop = Room.FindProp(entity.Label);
             if (prop == null)
             {
@@ -464,19 +461,19 @@ public class ThornScript
             return;
         }
 
-        category = PetalInterfaceDatabase.GetCategory(ThornScripts.GetUserString(Engine, index, "category"));
-        if (category == PropObject.CategoryShip && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase))
+        PetalCategory category = PetalInterfaceDatabase.GetCategory(ThornScripts.GetUserString(RequiredEngine, index, "category"));
+        if (category == PetalCategory.Ship && string.Equals(entity.TemplateName, PlayerShip, StringComparison.OrdinalIgnoreCase))
         {
-            ShipObject? ship = ShipObject.GetPlayer();
-            if (ship == null)
+            if (ShipObject.GetPlayer() == null)
             {
                 GameLog.Error("No player ship");
             }
+            ShipObject ship = ShipObject.RequiredPlayer;
             model = ship;
             instance = ship.GetInstance();
             scripts = null;
             int shipInstance = ship.GetInstance();
-            HardpointSummary? shipHardpoints = ship.GetHardpoints();
+            HardpointSummary shipHardpoints = ship.GetHardpoints();
             origin.CopyFrom(ShipObject.GetHardpointCsys(shipHardpoints, "HpMount", shipInstance));
             return;
         }
@@ -487,14 +484,13 @@ public class ThornScript
         description.Category = category;
         description.Csys.Position = entity.Position;
         description.Csys.Orientation = entity.Orientation;
-        string? loadout = ThornScripts.GetUserString(Engine, index, "loadout");
+        string? loadout = ThornScripts.GetUserString(RequiredEngine, index, "loadout");
         description.Loadout = loadout != null ? loadout : "";
 
         PropObject newProp = new PropObject(Room, description);
         model = newProp;
         instance = newProp.GetInstance();
         scripts = newProp.GetScriptSet();
-        category = PropObject.CategoryProp;
         owned = true;
         if (!RoomProps)
         {
@@ -537,18 +533,18 @@ public class ThornScript
         }
         else
         {
-            if (BindingMethod == 1)
+            if (BindingMethod == ScriptBinding.FirstCharacter)
             {
                 character = Bindings.First();
             }
-            else if (BindingMethod == 2)
+            else if (BindingMethod == ScriptBinding.ByName)
             {
                 if (actor != null)
                 {
                     character = Bindings.Find(actor);
                 }
             }
-            else if (BindingMethod != 0)
+            else if (BindingMethod != ScriptBinding.None)
             {
                 GameLog.Error("Invalid character binding method");
             }
@@ -560,7 +556,7 @@ public class ThornScript
             if (character == null)
             {
                 CharacterProperties properties = new CharacterProperties();
-                CostumeDescriptions.Get().GetCostume(entity.TemplateName, ref properties.Costume);
+                CostumeDescriptions.Required.GetCostume(entity.TemplateName, ref properties.Costume);
                 Csys frame = new Csys();
                 frame.Position = entity.Position;
                 frame.Orientation = entity.Orientation;
@@ -575,7 +571,7 @@ public class ThornScript
 
     public void CreateComponents()
     {
-        int count = Engine.EntityCount;
+        int count = RequiredEngine.EntityCount;
         Components = new ThornComponent?[count];
         ComponentCount = count;
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
@@ -586,13 +582,13 @@ public class ThornScript
         ThornComponent? scene = null;
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            global::Liberty.Engine.Thorn.ThornEntity? entity = Engine.GetEntityData(entityIndex);
+            global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(RequiredEngine, entityIndex);
             bool reference = IsReference(entity);
-            bool litAmbient = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitAmbient) != 0;
-            bool litDynamic = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitDynamic) != 0;
-            bool fog = ThornScripts.GetUserString(Engine, entityIndex, "nofog") == null;
-            bool runningLights = ThornScripts.GetUserString(Engine, entityIndex, "running_lights") != null;
-            string? priority = ThornScripts.GetUserString(Engine, entityIndex, "priority");
+            bool litAmbient = entity.LitAmbient;
+            bool litDynamic = entity.LitDynamic;
+            bool fog = ThornScripts.GetUserString(RequiredEngine, entityIndex, "nofog") == null;
+            bool runningLights = ThornScripts.GetUserString(RequiredEngine, entityIndex, "running_lights") != null;
+            string? priority = ThornScripts.GetUserString(RequiredEngine, entityIndex, "priority");
             if (priority != null && !RtcSlider.IsEnabled(priority))
             {
                 continue;
@@ -605,11 +601,11 @@ public class ThornScript
                     {
                         float start = 0;
                         int stringId = 0;
-                        bool hasStart = ThornScripts.GetUserFloat(Engine, entityIndex, "TextStart", ref start);
-                        bool hasString = ThornScripts.GetUserInt(Engine, entityIndex, "TextString", ref stringId);
+                        bool hasStart = ThornScripts.GetUserFloat(RequiredEngine, entityIndex, "TextStart", ref start);
+                        bool hasString = ThornScripts.GetUserInt(RequiredEngine, entityIndex, "TextString", ref stringId);
                         if (hasStart && hasString)
                         {
-                            NeuroNetArrivalText.ShowString(start, stringId);
+                            NeuroNetArrivalText.ShowString(start, (StringId)stringId);
                         }
                         if (priority != null)
                         {
@@ -686,18 +682,18 @@ public class ThornScript
 
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            if (Components[entityIndex] != null)
+            if (Components[entityIndex] is ThornComponent component)
             {
-                Components[entityIndex].SetScene((ThornScene?)scene);
-                Components[entityIndex].Link(Components, count);
+                component.SetScene((ThornScene?)scene);
+                component.Link(Components, count);
             }
         }
 
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            if (Components[entityIndex] != null)
+            if (Components[entityIndex] is ThornComponent component)
             {
-                Engine.Bind(entityIndex, Components[entityIndex]);
+                RequiredEngine.Bind(entityIndex, component);
             }
         }
 
@@ -709,7 +705,7 @@ public class ThornScript
                 continue;
             }
 
-            global::Liberty.Engine.Thorn.ThornEntity? entity = Engine.GetEntityData(entityIndex);
+            global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(RequiredEngine, entityIndex);
             if (component.IsBackground() || IsReference(entity))
             {
                 continue;
@@ -725,7 +721,7 @@ public class ThornScript
             }
             else if (type == global::Liberty.Engine.Thorn.ThornEntityType.Sound)
             {
-                component.SetProperties(((global::Liberty.Engine.Thorn.ThornSoundEntity)entity).Properties, global::Liberty.Engine.Thorn.AudioProperties.All);
+                component.SetProperties(((global::Liberty.Engine.Thorn.ThornSoundEntity)entity).Properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex>.All);
             }
 
             if (PlaceEntities)
@@ -760,23 +756,23 @@ public class ThornScript
             return false;
         }
 
-        global::Liberty.Engine.Thorn.ThornEvent? @event = Engine.GetEventData(eventId);
+        global::Liberty.Engine.Thorn.ThornEvent @event = ThornScripts.RequireEvent(Engine, eventId);
         if (@event.EventType != global::Liberty.Engine.Thorn.ThornEventType.StartSound)
         {
             return false;
         }
 
         eventSound.End = @event.EventTime + (uint)@event.Duration;
-        eventSound.Loop = (@event.Flags & global::Liberty.Engine.Thorn.ThornEventFlags.LoopSound) != 0;
+        eventSound.Loop = ((global::Liberty.Engine.Thorn.ThornSoundEvent)@event).Loop;
 
         int index = @event.EntityIndex;
-        global::Liberty.Engine.Thorn.ThornEntity? entity = Engine.GetEntityData(index);
+        global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(Engine, index);
         if (entity.EntityType != global::Liberty.Engine.Thorn.ThornEntityType.Sound || IsReference(entity))
         {
             return false;
         }
 
-        eventSound.Spatial = (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.Sound3D) != 0;
+        eventSound.Spatial = entity.Is3DSound;
         if (string.Equals(entity.TemplateName, PlayerShipSound, StringComparison.OrdinalIgnoreCase))
         {
             return false;
@@ -802,7 +798,7 @@ public class ThornScript
         int count = Engine.EventCount;
         for (int eventIndex = 0; eventIndex < count; eventIndex++)
         {
-            global::Liberty.Engine.Thorn.ThornEvent? @event = Engine.GetEventDataByIndex(eventIndex);
+            global::Liberty.Engine.Thorn.ThornEvent @event = ThornScripts.RequireEventAt(Engine, eventIndex);
             ScriptEventSound eventSound = new ScriptEventSound();
             eventSound.Entity = null;
             eventSound.End = 0;
@@ -849,7 +845,7 @@ public class ThornScript
     public int GetSoundOverrun()
     {
         int overrun = 0;
-        uint time = Engine.CurrentTime;
+        uint time = RequiredEngine.CurrentTime;
         foreach (ScriptSound sound in Sounds)
         {
             if (sound.EventSound.Entity != null && sound.EventSound.Entity.IsFinished())
@@ -931,7 +927,7 @@ public class ThornScript
         return instance;
     }
 
-    public void Start(global::Liberty.Engine.Thorn.ThornPlayer? engine, string? name, int bindingMethod, bool looping, bool keepScript, bool placeEntities, int cameraPriority, bool fadeOut, string? trigger, bool roomProps, bool sequenceVolume)
+    public void Start(global::Liberty.Engine.Thorn.ThornPlayer? engine, string? name, ScriptBinding bindingMethod, bool looping, bool keepScript, bool placeEntities, int cameraPriority, bool fadeOut, string? trigger, bool roomProps, bool sequenceVolume)
     {
         this.Engine = engine;
         this.BindingMethod = bindingMethod;
@@ -1028,20 +1024,20 @@ public class ThornScript
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         for (int entityIndex = 0; entityIndex < ComponentCount; entityIndex++)
         {
-            if (Components[entityIndex] != null)
+            if (Components[entityIndex] is ThornComponent component)
             {
-                Components[entityIndex].Draw(camera);
+                component.Draw(camera);
             }
         }
     }
 
     public void SetConnected(int entityIndex, bool connected)
     {
-        Sequence.SetObjectConnected(Components[entityIndex].GetInstance(), connected);
+        Sequence.SetObjectConnected(Require(Components[entityIndex]).GetInstance(), connected);
     }
 
     public void Finish()
@@ -1051,7 +1047,7 @@ public class ThornScript
 
     public void Advance(float fraction)
     {
-        uint left = Duration - Engine.CurrentTime;
+        uint left = Duration - RequiredEngine.CurrentTime;
         if (left != 0)
         {
             int milliseconds = DoubleToInt(global::System.Math.Floor(left * fraction + 0.5));
@@ -1073,7 +1069,7 @@ public class ThornScript
         int count = engine.EventCount;
         for (int eventIndex = 0; eventIndex < count; eventIndex++)
         {
-            global::Liberty.Engine.Thorn.ThornEvent? @event = engine.GetEventDataByIndex(eventIndex);
+            global::Liberty.Engine.Thorn.ThornEvent @event = ThornScripts.RequireEventAt(engine, eventIndex);
             if (@event.EventType == global::Liberty.Engine.Thorn.ThornEventType.StartMotion)
             {
                 string? scriptName = ((global::Liberty.Engine.Thorn.ThornMotionEvent)@event).ScriptName;
@@ -1101,7 +1097,7 @@ public class ThornScript
         int count = engine.EntityCount;
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            global::Liberty.Engine.Thorn.ThornEntity? entity = engine.GetEntityData(entityIndex);
+            global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(engine, entityIndex);
             if (entity.EntityType != global::Liberty.Engine.Thorn.ThornEntityType.Sound)
             {
                 continue;
@@ -1123,18 +1119,18 @@ public class ThornScript
 
     internal static bool IsReference(global::Liberty.Engine.Thorn.ThornEntity entity)
     {
-        return (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.EntityReference) != 0;
+        return entity.IsReference;
     }
 
-    internal static bool HasPrefix(string? text, string? prefix)
+    internal static bool HasPrefix([NotNullWhen(true)] string? text, string prefix)
     {
-        return (text ?? "").StartsWith(prefix!, StringComparison.OrdinalIgnoreCase);
+        return (text ?? "").StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static PlayOptions GetPlayOptions(ScriptEventSound eventSound, int offset)
     {
         PlayOptions parameters = new PlayOptions();
-        parameters.Streamed = eventSound.Archetype.IsStreamed();
+        parameters.Streamed = eventSound.RequiredArchetype.IsStreamed();
         parameters.Is3d = eventSound.Spatial;
         parameters.Loop = eventSound.Loop;
         parameters.OffsetMilliseconds = offset;

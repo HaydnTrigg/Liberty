@@ -8,16 +8,16 @@ public class PlayerObjectIdleAction : TriggerAction
     {
     }
 
-    public PlayerObjectIdleAction(MissionBase? mission) : base(mission)
+    public PlayerObjectIdleAction(MissionBase mission) : base(mission)
     {
     }
 
     public override void Execute()
     {
-        if (ContentPlayer.Find(Mission.OwnerClient) != null && Mission.OwnerPlayer.GetShipId() != 0)
+        if (ContentPlayer.Find(Mission.OwnerClient) != null && Mission.RequiredOwnerPlayer.GetShipId() != ObjectId.None)
         {
             ShipAi.IdleDirective idle = new();
-            ShipAi.SubmitDirective(Mission.OwnerPlayer.GetShipId(), idle);
+            ShipAi.SubmitDirective(Mission.RequiredOwnerPlayer.GetShipId(), idle);
         }
     }
 }

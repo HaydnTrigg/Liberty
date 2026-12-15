@@ -23,7 +23,7 @@ public class MissionFormation
 
     public string ArrivalObject { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public uint ArrivalObjectId;
+    public ObjectId ArrivalObjectId;
 
     public int ArrivalIndex;
 
@@ -83,7 +83,7 @@ public class MissionFormation
         RelativeDistance = 2500.0f;
         RelativePosition = false;
         HasOrientation = false;
-        ArrivalObjectId = 0;
+        ArrivalObjectId = ObjectId.None;
         ArrivalIndex = -1;
         Formation = new IdString("transport_liberty");
         Transform = Transform.Identity;

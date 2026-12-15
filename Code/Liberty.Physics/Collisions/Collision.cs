@@ -26,7 +26,7 @@ internal abstract class Collision : TimeEvent, IIndexedVectorListElement
 
 	public abstract void GetObjects(Span<RealObject> objectsOut);
 
-	public abstract void GetLedges(Span<CompactLedge> ledgesOut);
+	public abstract void GetLedges(Span<CompactLedge?> ledgesOut);
 
 	public virtual void DelegatorIsGoingToBeDeletedEvent()
 	{

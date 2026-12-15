@@ -16,11 +16,11 @@ public static class EffectLods
 
         string? type = ini.GetValueString();
         ScreenSizes? lod = null;
-        for (int lodType = EffectTypes.LodTrail; lodType < EffectTypes.LodTypeCount; lodType++)
+        for (EffectLodType lodType = EffectLodType.Trail; lodType <= EffectLodType.SmallDistant; lodType++)
         {
-            if (string.Equals(type, s_typeNames[lodType], StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(type, s_typeNames[(int)lodType], StringComparison.OrdinalIgnoreCase))
             {
-                lod = s_screenSizes[lodType];
+                lod = s_screenSizes[(int)lodType];
                 break;
             }
         }
@@ -48,12 +48,12 @@ public static class EffectLods
         }
     }
 
-    public static bool GetScale(int effectType, global::Liberty.Engine.Cameras.IRenderCamera? camera, float distance, ref float scale)
+    public static bool GetScale(EffectType effectType, global::Liberty.Engine.Cameras.IRenderCamera camera, float distance, ref float scale)
     {
         EffectTypeInfo? definition = EffectTypes.Get(effectType);
-        if (definition != null && definition.LodType > EffectTypes.LodNone && definition.LodType < EffectTypes.LodTypeCount)
+        if (definition != null && definition.LodType != EffectLodType.None)
         {
-            return s_screenSizes[definition.LodType].GetScale(camera, distance, definition.Radius, ref scale);
+            return s_screenSizes[(int)definition.LodType].GetScale(camera, distance, definition.Radius, ref scale);
         }
 
         scale = 1.0f;
@@ -62,7 +62,7 @@ public static class EffectLods
 
     public class ScreenSizes
     {
-        public bool GetScale(global::Liberty.Engine.Cameras.IRenderCamera? camera, float distance, float radius, ref float scale)
+        public bool GetScale(global::Liberty.Engine.Cameras.IRenderCamera camera, float distance, float radius, ref float scale)
         {
             if (distance < 1e-5)
             {
@@ -70,7 +70,7 @@ public static class EffectLods
                 return true;
             }
 
-            float size = camera!.HorizontalProjectionConstant * camera.ZNear * (radius / distance);
+            float size = camera.HorizontalProjectionConstant * camera.ZNear * (radius / distance);
             bool visible = size > MinScreenSize;
             if (!visible)
             {
@@ -91,5 +91,5 @@ public static class EffectLods
         public float MinScreenSize = -1.0f;
     }
 
-    internal static ScreenSizes[] s_screenSizes = Arrays.New<ScreenSizes>(7);
+    internal static ScreenSizes[] s_screenSizes = Arrays.New<ScreenSizes>((int)EffectLodType.SmallDistant + 1);
 }

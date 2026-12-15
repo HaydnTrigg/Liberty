@@ -5,12 +5,20 @@ namespace Liberty.Audio.Decoding;
 
 internal sealed class WaveFile
 {
-    public const int PcmFormat = 1;
+    public const int PcmFormat = Interop.WaveFormatEx.Pcm;
 
     public const int Mp3Format = 0x55;
 
     private const int PcmWaveFormatSize = 16;
     private const int WaveFormatExSize = 18;
+    private const int FormTypeOffset = 8;
+    private const int RiffHeaderSize = 12;
+    private const int ChunkSizeOffset = 4;
+    private const int ChunkHeaderSize = 8;
+    private const int ChannelsOffset = 2;
+    private const int SamplesPerSecondOffset = 4;
+    private const int BitsPerSampleOffset = 14;
+    private const int ExtraSizeOffset = 16;
 
     private WaveFile()
     {
@@ -36,7 +44,7 @@ internal sealed class WaveFile
 
     public static WaveFile? Parse(ReadOnlySpan<byte> file)
     {
-        if (file.Length < 12 || !IsId(file, 0, "RIFF") || !IsId(file, 8, "WAVE"))
+        if (file.Length < RiffHeaderSize || !IsId(file, 0, "RIFF") || !IsId(file, FormTypeOffset, "WAVE"))
         {
             return null;
         }
@@ -45,8 +53,8 @@ internal sealed class WaveFile
         int dataOffset = -1;
         int factOffset = -1;
         int trimOffset = -1;
-        int offset = 12;
-        while (file.Length - offset >= 8)
+        int offset = RiffHeaderSize;
+        while (file.Length - offset >= ChunkHeaderSize)
         {
             if (IsId(file, offset, "fmt "))
             {
@@ -65,12 +73,12 @@ internal sealed class WaveFile
                 trimOffset = offset;
             }
 
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(file[(offset + 4)..]);
-            if (size >= (uint)(file.Length - offset - 8))
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(file[(offset + ChunkSizeOffset)..]);
+            if (size >= (uint)(file.Length - offset - ChunkHeaderSize))
             {
                 break;
             }
-            offset += 8 + (int)size + (int)(size & 1);
+            offset += ChunkHeaderSize + (int)size + (int)(size & 1);
         }
         if (formatOffset < 0 || dataOffset < 0)
         {
@@ -84,17 +92,17 @@ internal sealed class WaveFile
         }
         int formatTag = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk);
         if (formatTag != PcmFormat &&
-            (formatChunk.Length < WaveFormatExSize || formatChunk.Length < WaveFormatExSize + BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[16..])))
+            (formatChunk.Length < WaveFormatExSize || formatChunk.Length < WaveFormatExSize + BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[ExtraSizeOffset..])))
         {
             return null;
         }
         int? factSamples = null;
-        if (factOffset >= 0 && Chunk(file, factOffset).Length >= 4)
+        if (factOffset >= 0 && Chunk(file, factOffset).Length >= sizeof(int))
         {
             factSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, factOffset));
         }
         int? trimSamples = null;
-        if (trimOffset >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(file[(trimOffset + 4)..]) == 4 && Chunk(file, trimOffset).Length == 4)
+        if (trimOffset >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(file[(trimOffset + ChunkSizeOffset)..]) == sizeof(int) && Chunk(file, trimOffset).Length == sizeof(int))
         {
             trimSamples = BinaryPrimitives.ReadInt32LittleEndian(Chunk(file, trimOffset));
         }
@@ -102,10 +110,10 @@ internal sealed class WaveFile
         return new WaveFile
         {
             FormatTag = formatTag,
-            Channels = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[2..]),
-            SamplesPerSecond = BinaryPrimitives.ReadInt32LittleEndian(formatChunk[4..]),
-            BitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[14..]),
-            DataOffset = dataOffset + 8,
+            Channels = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[ChannelsOffset..]),
+            SamplesPerSecond = BinaryPrimitives.ReadInt32LittleEndian(formatChunk[SamplesPerSecondOffset..]),
+            BitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(formatChunk[BitsPerSampleOffset..]),
+            DataOffset = dataOffset + ChunkHeaderSize,
             DataLength = Chunk(file, dataOffset).Length,
             FactSamples = factSamples,
             TrimSamples = trimSamples,
@@ -117,8 +125,8 @@ internal sealed class WaveFile
 
     private static ReadOnlySpan<byte> Chunk(ReadOnlySpan<byte> file, int offset)
     {
-        uint size = BinaryPrimitives.ReadUInt32LittleEndian(file[(offset + 4)..]);
-        int available = file.Length - offset - 8;
-        return file.Slice(offset + 8, size < (uint)available ? (int)size : available);
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(file[(offset + ChunkSizeOffset)..]);
+        int available = file.Length - offset - ChunkHeaderSize;
+        return file.Slice(offset + ChunkHeaderSize, size < (uint)available ? (int)size : available);
     }
 }

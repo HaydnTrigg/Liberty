@@ -38,14 +38,9 @@ public class ScriptSequenceController : Event.IHandler
         ((Event.IHandler)this).Remove(UserCommand.Cancel);
     }
 
-    public ScriptSequence? Create(RoomObject? room, bool referable)
+    public ScriptSequence Create(RoomObject room, bool referable)
     {
-        ScriptSequence sequence = new ScriptSequence();
-        sequence.Scripts = Arrays.New<SequenceScript>(MaxSequenceScripts);
-        sequence.Capacity = MaxSequenceScripts;
-        sequence.Count = 0;
-        sequence.Room = room;
-        sequence.Referable = referable;
+        ScriptSequence sequence = new ScriptSequence(room, referable);
         Sequences.AddLast(sequence);
         return sequence;
     }
@@ -87,21 +82,21 @@ public class ScriptSequenceController : Event.IHandler
             }
             for (int entityIndex = 0; entityIndex < script.ComponentCount; entityIndex++)
             {
-                if (script.Components[entityIndex] != null)
+                if (script.Components[entityIndex] is ThornComponent component)
                 {
-                    script.Components[entityIndex].UpdateSound();
+                    component.UpdateSound();
                 }
             }
         }
     }
 
-    public void Draw(RoomObject? room, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(RoomObject room, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         foreach (ScriptSequence? sequence in Sequences)
         {
             if (sequence.Room == room && sequence.Started)
             {
-                sequence.Scripts[sequence.Current].Script.Draw(camera);
+                sequence.Scripts[sequence.Current].RequiredScript.Draw(camera);
             }
         }
     }
@@ -129,7 +124,7 @@ public class ScriptSequenceController : Event.IHandler
         return null;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel)
         {

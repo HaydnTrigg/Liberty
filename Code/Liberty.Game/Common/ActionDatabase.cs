@@ -67,7 +67,7 @@ public class ActionDatabase
                 {
                     Tail = previous;
                 }
-                action!.Next = null;
+                action.Next = null;
                 break;
             }
             previous = current;

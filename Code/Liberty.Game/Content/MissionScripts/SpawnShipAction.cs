@@ -12,7 +12,7 @@ public class SpawnShipAction : TriggerAction
 
     public IdString Objectives = new();
 
-    public SpawnShipAction(MissionBase? mission) : base(mission)
+    public SpawnShipAction(MissionBase mission) : base(mission)
     {
         Name = "";
         HasPosition = false;

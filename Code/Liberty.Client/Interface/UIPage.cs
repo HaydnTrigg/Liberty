@@ -9,11 +9,11 @@ public static class UIPage
 {
     public class ControlDescription
     {
-        public string? Type;
+        public string Type = "";
 
-        public object? Parameters;
+        public UIPage.SizeParameters Parameters = new();
 
-        public string? Name;
+        public string Name = "";
 
         public float X;
 
@@ -30,7 +30,7 @@ public static class UIPage
         }
     }
 
-    public class SizeParameters
+    public class SizeParameters : IWindowSetup
     {
         public float Width;
 
@@ -39,14 +39,14 @@ public static class UIPage
 
     public class TextParameters : UIPage.SizeParameters
     {
-        public string? Text;
+        public string Text = "";
     }
 
     public class TextMessageButtonParameters : UIPage.TextParameters
     {
         public int Message;
 
-        public uint Ids;
+        public StringId Ids;
 
         public string? Model;
     }
@@ -86,7 +86,7 @@ public static class UIPage
             Page.Zero();
         }
 
-        public List<UIPage.ControlDescription?> Controls = [];
+        public List<UIPage.ControlDescription> Controls = [];
 
         public UIPage.PageDescription Page = new();
 
@@ -159,7 +159,7 @@ public static class UIPage
                             controlX, controlY, width, height);
                         buttonParameters.Text = CopyWideString(text);
                         buttonParameters.Message = FloatToInt(message);
-                        buttonParameters.Ids = (uint)ids;
+                        buttonParameters.Ids = (StringId)ids;
                         if (string.CompareOrdinal(model, NoModel) == 0)
                             buttonParameters.Model = null;
                         else if (model.Length != 0 && string.CompareOrdinal(model, DefaultModel) != 0)
@@ -375,7 +375,7 @@ public static class UIPage
             }
         }
 
-        public UIPage.PageDescription? GetPage()
+        public UIPage.PageDescription GetPage()
         {
             return Page;
         }
@@ -383,12 +383,12 @@ public static class UIPage
 
     public interface IUIPage
     {
-        Window3D? Find(string? name);
+        Window3D? Find(string name);
     }
 
     public class MasterWindow : Window3D, UIPage.IUIPage, Event.IHandler
     {
-        public virtual bool Handle(int @event)
+        public virtual bool Handle(UserCommand @event)
         {
             return false;
         }
@@ -411,21 +411,24 @@ public static class UIPage
             base.Destruct();
         }
 
-        public virtual Window3D? Find(string? name)
+        public virtual Window3D? Find(string name)
         {
             return Page != null ? Page.Find(name) : null;
         }
 
-        public override bool Setup(Window3D? parent, object? argument)
+        protected T RequireWindow<T>(string name) where T : Window3D =>
+            (T?)Find(name) ?? throw new InvalidOperationException($"The page has no {name} window.");
+
+        public override bool Setup(Window3D? parent, IWindowSetup? setup)
         {
-            base.Setup(parent, argument);
+            base.Setup(parent, setup);
 
             if (Description == null)
                 return false;
 
-            global::Liberty.Engine.Cameras.IRenderCamera? camera = WindowManager.GetCamera();
+            global::Liberty.Engine.Cameras.IRenderCamera camera = WindowManager.GetCamera();
             Vector topLeft = default;
-            camera!.ScreenToPoint(ref topLeft, 0.0f, 0.0f);
+            camera.ScreenToPoint(ref topLeft, 0.0f, 0.0f);
             Vector bottomRight = default;
             camera.ScreenToPoint(ref bottomRight, (float)DisplayManager.ScreenWidth, (float)DisplayManager.ScreenHeight);
 
@@ -443,21 +446,6 @@ public static class UIPage
             Page = null;
             base.OnClose();
         }
-    }
-
-    public class WindowReference<T>
-    {
-        public WindowReference()
-        {
-            Window = default;
-        }
-
-        public void CopyFrom(Window3D? window)
-        {
-            Window = (T?)(object?)window;
-        }
-
-        public T? Window;
     }
 
     internal static string?[] s_censusPages =
@@ -479,45 +467,45 @@ public static class UIPage
             using CensusScope scope = new CensusScope(census, $"page {file}");
             census.Flag("loaded", loaded);
             int index = 0;
-            foreach (UIPage.ControlDescription? control in loader.Controls)
+            foreach (UIPage.ControlDescription control in loader.Controls)
             {
                 using CensusScope element = new CensusScope(census, $"control[{index++}]");
-                census.Text("type", control!.Type);
+                census.Text("type", control.Type);
                 census.Text("name", control.Name);
                 census.Real("x", control.X);
                 census.Real("y", control.Y);
 
-                UIPage.SizeParameters size = (UIPage.SizeParameters)control.Parameters!;
+                UIPage.SizeParameters size = control.Parameters;
                 census.Real("params.width", size.Width);
                 census.Real("params.height", size.Height);
                 string? type = control.Type;
                 if (string.CompareOrdinal(type, "UIStaticText") == 0 || string.CompareOrdinal(type, "UITextEdit") == 0 || string.CompareOrdinal(type, "UITextMsgButton") == 0)
                 {
-                    UIPage.TextParameters text = (UIPage.TextParameters)control.Parameters!;
+                    UIPage.TextParameters text = (UIPage.TextParameters)control.Parameters;
                     census.Wide("params.text", text.Text);
                 }
                 if (string.CompareOrdinal(type, "UITextMsgButton") == 0)
                 {
-                    UIPage.TextMessageButtonParameters button = (UIPage.TextMessageButtonParameters)control.Parameters!;
+                    UIPage.TextMessageButtonParameters button = (UIPage.TextMessageButtonParameters)control.Parameters;
                     census.Integer("params.message", button.Message);
                     census.Integer("params.ids", button.Ids);
                     census.Text("params.model", button.Model);
                 }
                 else if (string.CompareOrdinal(type, "UIWinObject") == 0)
                 {
-                    UIPage.WindowObjectParameters windowObject = (UIPage.WindowObjectParameters)control.Parameters!;
+                    UIPage.WindowObjectParameters windowObject = (UIPage.WindowObjectParameters)control.Parameters;
                     census.Text("params.file", windowObject.File);
                     census.Real("params.distance", windowObject.Distance);
                 }
                 else if (string.CompareOrdinal(type, "UIFastTable") == 0)
                 {
-                    UIPage.TableParameters table = (UIPage.TableParameters)control.Parameters!;
+                    UIPage.TableParameters table = (UIPage.TableParameters)control.Parameters;
                     census.Integer("params.rows", table.Rows);
                     census.Integer("params.columns", table.Columns);
                 }
                 else if (string.CompareOrdinal(type, "UIScroll") == 0 || string.CompareOrdinal(type, "UICycle") == 0)
                 {
-                    UIPage.ScrollParameters scroll = (UIPage.ScrollParameters)control.Parameters!;
+                    UIPage.ScrollParameters scroll = (UIPage.ScrollParameters)control.Parameters;
                     census.Real("params.first", scroll.First);
                     census.Real("params.last", scroll.Last);
                     census.Real("params.page", scroll.Page);
@@ -544,12 +532,12 @@ public static class UIPage
 
         public void Delete() => Destruct();
 
-        public virtual Window3D? Find(string? name)
+        public virtual Window3D? Find(string name)
         {
-            return _windows.TryGetValue(name!, out Window3D? window) ? window : null;
+            return _windows.TryGetValue(name, out Window3D? window) ? window : null;
         }
 
-        public bool Initialize(UIPage.PageDescription? pageDescription, in Transform pageTransform, Window3D? parent)
+        public bool Initialize(UIPage.PageDescription pageDescription, in Transform pageTransform, Window3D? parent)
         {
             Clear();
             return Create(pageDescription.Controls, parent, pageTransform);
@@ -557,7 +545,7 @@ public static class UIPage
 
         private void Clear()
         {
-            foreach (Window3D? window in _windows.Values)
+            foreach (Window3D window in _windows.Values)
                 window?.Delete();
             _windows.Clear();
         }
@@ -567,9 +555,8 @@ public static class UIPage
             if (descriptions == null)
                 return true;
 
-            for (int controlIndex = 0; descriptions[controlIndex] != null; controlIndex++)
+            for (int controlIndex = 0; descriptions[controlIndex] is { } controlDescription; controlIndex++)
             {
-                UIPage.ControlDescription controlDescription = descriptions[controlIndex]!;
                 Window3D? window = WindowManager.CreateWindow(controlDescription.Name, controlDescription.Type, parent,
                     controlDescription.Parameters);
                 if (window == null)
@@ -578,15 +565,15 @@ public static class UIPage
                 Transform place = Transform.Identity;
                 place.Translation = new Vector(controlDescription.X, controlDescription.Y, 0.0f);
                 window.Place(pageTransform * place);
-                _windows[controlDescription.Name!] = window;
+                _windows[controlDescription.Name] = window;
             }
             return true;
         }
 
-        private SortedDictionary<string, Window3D?> _windows = new(StringComparer.Ordinal);
+        private SortedDictionary<string, Window3D> _windows = new(StringComparer.Ordinal);
     }
 
-    internal static UIPage.IUIPage? CreatePage(UIPage.PageDescription? pageDescription, in Transform pageTransform, Window3D? parent)
+    internal static UIPage.IUIPage? CreatePage(UIPage.PageDescription pageDescription, in Transform pageTransform, Window3D? parent)
     {
         Page page = new Page();
         if (!page.Initialize(pageDescription, pageTransform, parent))
@@ -597,17 +584,17 @@ public static class UIPage
         return page;
     }
 
-    internal static string? CopyWideString(string? text)
+    internal static string CopyWideString(string text)
     {
-        int length = text!.Length;
+        int length = text.Length;
         char[] copy = new char[length];
         for (int characterIndex = 0; characterIndex < length; characterIndex++)
             copy[characterIndex] = (char)(sbyte)text[characterIndex];
         return new string(copy);
     }
 
-    internal static TParameters AddControl<TParameters>(List<UIPage.ControlDescription?> controls, string? type,
-        string? name, float controlX, float controlY, float width, float height) where TParameters : UIPage.SizeParameters, new()
+    internal static TParameters AddControl<TParameters>(List<UIPage.ControlDescription> controls, string type,
+        string name, float controlX, float controlY, float width, float height) where TParameters : UIPage.SizeParameters, new()
     {
         UIPage.ControlDescription controlDescription = new UIPage.ControlDescription();
         controlDescription.X = controlX;

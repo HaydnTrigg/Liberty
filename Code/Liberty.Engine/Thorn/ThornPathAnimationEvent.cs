@@ -15,4 +15,10 @@ public sealed class ThornPathAnimationEvent : ThornEvent
     public Axis UpAxis;
 
     public Axis FrontAxis;
+
+    public bool UpdatePosition;
+
+    public bool UpdateOrientation;
+
+    public bool LookAtEntity;
 }

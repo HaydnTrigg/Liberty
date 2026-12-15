@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -16,9 +18,11 @@ public class TextControl : WindowControl
 
     public float Height;
 
-    public TextBlock? Block;
+    [AllowNull]
+    public TextBlock Block { get => field ?? throw new InvalidOperationException("The control has no text block."); private set; }
 
-    public int ToolTipIds;
+
+    public StringId ToolTipIds;
 
     public Rgba Color = new();
 
@@ -28,7 +32,7 @@ public class TextControl : WindowControl
 
     public bool Highlight;
 
-    public int Justification;
+    public TextAlignment Justification;
 
     public bool Clickable;
 
@@ -79,12 +83,12 @@ public class TextControl : WindowControl
         Width = 0.0f;
         Height = 0.0f;
         Highlight = false;
-        Justification = 0;
+        Justification = TextAlignment.Near;
         Color = InterfaceColors.LightBlue;
         Color.A = 255;
         CutLeft = 0.0f;
         CutRight = 0.0f;
-        ToolTipIds = 0;
+        ToolTipIds = StringId.None;
         Clickable = false;
         CustomColor = false;
         Typing = false;
@@ -110,7 +114,7 @@ public class TextControl : WindowControl
     protected override void Destruct()
     {
         StopTyping();
-        Block!.Clear();
+        Block.Clear();
         Block.Delete();
         Block = null;
         if (Captured)
@@ -128,15 +132,15 @@ public class TextControl : WindowControl
             TypingSound = false;
             if (--TypingCount <= 0)
             {
-                InterfaceSound.Stop(InterfaceSound.Typing);
+                InterfaceSound.Stop(InterfaceSoundId.Typing);
             }
             SetText(FullText.Value);
         }
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = (IniFileReader?)argument;
+        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -166,15 +170,15 @@ public class TextControl : WindowControl
                 }
                 else if (ini.IsValue("stringID"))
                 {
-                    SetTextIds((uint)DoubleToLong(ini.GetValueNumber(0)));
+                    SetTextIds((StringId)DoubleToLong(ini.GetValueNumber(0)));
                 }
                 else if (ini.IsValue("justification"))
                 {
-                    Justification = DoubleToInt(ini.GetValueNumber(0));
+                    Justification = (TextAlignment)DoubleToInt(ini.GetValueNumber(0));
                 }
                 else if (ini.IsValue("tooltip"))
                 {
-                    ToolTipIds = DoubleToInt(ini.GetValueNumber(0));
+                    ToolTipIds = (StringId)DoubleToInt(ini.GetValueNumber(0));
                 }
             }
         }
@@ -186,7 +190,7 @@ public class TextControl : WindowControl
         return true;
     }
 
-    public void Initialize(string? font, in Vector position, string? hardpoint, float width, float height, uint ids, int justification, int toolTip, bool topLeft)
+    public void Initialize(string? font, in Vector position, string? hardpoint, float width, float height, StringId ids, TextAlignment justification, StringId toolTip, bool topLeft)
     {
         this.TopLeft = topLeft;
         if (font != null)
@@ -210,7 +214,7 @@ public class TextControl : WindowControl
 
     public override bool HitTest(in Vector mouse)
     {
-        if (ToolTipIds == 0 && !Clickable)
+        if (ToolTipIds == StringId.None && !Clickable)
         {
             return false;
         }
@@ -226,11 +230,11 @@ public class TextControl : WindowControl
             return false;
         }
 
-        if (ToolTipIds != 0)
+        if (ToolTipIds != StringId.None)
         {
             using ToolTipInfo tip = new();
-            tip.Id = ToolTipIds;
-            tip.TextId = (uint)tip.Id;
+            tip.Id = (int)ToolTipIds;
+            tip.TextId = ToolTipIds;
             tip.Position = center;
             tip.Offset = half;
             tip.HasPosition = true;
@@ -243,34 +247,34 @@ public class TextControl : WindowControl
 
     public string? GetText()
     {
-        return Block!.Text.Value;
+        return Block.Text.Value;
     }
 
     public void SetText(string? text)
     {
-        Block!.SetSize(Width, GetPosition().Z);
+        Block.SetSize(Width, GetPosition().Z);
         Block.SetText(text);
     }
 
-    public void SetTextAscii(string? text)
+    public void SetTextAscii(string text)
     {
-        Block!.SetSize(Width, GetPosition().Z);
+        Block.SetSize(Width, GetPosition().Z);
         Block.SetNumber(text);
     }
 
-    public TextBlock? GetBlock()
+    public TextBlock GetBlock()
     {
         return Block;
     }
 
     public void SetBlock(TextBlock? block)
     {
-        this.Block = block;
+        Block = block;
     }
 
-    public void SetTextIds(uint ids)
+    public void SetTextIds(StringId ids)
     {
-        if (ids != 0)
+        if (ids != StringId.None)
         {
             WString text = new();
             WString.AssignResource(text, ids);
@@ -284,7 +288,7 @@ public class TextControl : WindowControl
 
     public void SetFont(IFont? font)
     {
-        Block!.SetFont(font);
+        Block.SetFont(font);
     }
 
     public void SetFont(string? nickname)
@@ -292,7 +296,7 @@ public class TextControl : WindowControl
         IFont? font = Font.FindFont(nickname);
         if (font != null)
         {
-            Block!.SetFont(font);
+            Block.SetFont(font);
         }
     }
 
@@ -308,12 +312,12 @@ public class TextControl : WindowControl
             {
                 CachedValid = true;
                 CachedPosition = Font.ToScreen(position);
-                CachedPosition.X += (extent.X - Block!.GetSize().Width) * 0.5f;
+                CachedPosition.X += (extent.X - Block.GetSize().Width) * 0.5f;
                 CachedWidth = DisplayManager.ScreenWidth;
             }
             box.X = CachedPosition.X;
             box.Y = CachedPosition.Y;
-            box.HorizontalAlign = TextBox.AlignNear;
+            box.HorizontalAlign = TextAlignment.Near;
         }
         else
         {
@@ -353,7 +357,7 @@ public class TextControl : WindowControl
         }
 
         Vector position = GetPosition();
-        Block!.SetSize(Width, position.Z);
+        Block.SetSize(Width, position.Z);
         if (Block.GetLineCount() == 0)
         {
             return;
@@ -402,11 +406,11 @@ public class TextControl : WindowControl
             TextBox box = new();
             box.Width = extent.X;
             box.Height = extent.Y;
-            box.VerticalAlign = TextBox.AlignNear;
+            box.VerticalAlign = TextAlignment.Near;
             PlaceBox(box, position, extent);
             box.Draw(Block, CutLeft, CutRight);
         }
-        OpenGl.Disable(OpenGl.DepthTest);
+        OpenGl.Disable(GlCapability.DepthTest);
     }
 
     public void KeepPlace(bool keep, bool reset)
@@ -418,15 +422,15 @@ public class TextControl : WindowControl
         }
     }
 
-    public override bool OnMouseButton(WindowEvent? mouseEvent)
+    public override bool OnMouseButton(WindowEvent mouseEvent)
     {
         if (!Clickable)
         {
             return false;
         }
 
-        bool left = mouseEvent!.Key == KeyMap.KeyButton0;
-        if (left && mouseEvent.Type == WindowEvent.DoubleClicked)
+        bool left = mouseEvent.Key == KeyMap.KeyButton0;
+        if (left && mouseEvent.Type == WindowEventType.DoubleClicked)
         {
             NotifyParent(ControlNotification.DoubleClicked, 0);
         }
@@ -435,14 +439,14 @@ public class TextControl : WindowControl
         {
             Captured = false;
             WindowManager.ReleaseCapture(this);
-            if (left && mouseEvent.Type == WindowEvent.Released)
+            if (left && mouseEvent.Type == WindowEventType.Released)
             {
                 NotifyParent(ControlNotification.Clicked, 0);
                 return true;
             }
         }
 
-        if (left && mouseEvent.Type != WindowEvent.Released)
+        if (left && mouseEvent.Type != WindowEventType.Released)
         {
             Captured = true;
             WindowManager.SetCapture(this);
@@ -463,7 +467,7 @@ public class TextControl : WindowControl
         base.MoveTo(hardpointPosition + position);
         if (Width > 0.0f)
         {
-            Block!.SetSize(Width, GetPosition().Z);
+            Block.SetSize(Width, GetPosition().Z);
         }
     }
 
@@ -483,7 +487,7 @@ public class TextControl : WindowControl
     {
         base.Update();
 
-        if (Typing && Block!.Lines.Count != 0 && Visible && !FrameTiming.IsGameSuspended())
+        if (Typing && Block.Lines.Count != 0 && Visible && !FrameTiming.IsGameSuspended())
         {
             if (FullText.Empty())
             {
@@ -493,7 +497,7 @@ public class TextControl : WindowControl
             {
                 if (TypeTime == 0.0f)
                 {
-                    InterfaceSound.PlayLooped(InterfaceSound.Typing);
+                    InterfaceSound.PlayLooped(InterfaceSoundId.Typing);
                     if (!TypingSound)
                     {
                         TypingSound = true;
@@ -514,7 +518,7 @@ public class TextControl : WindowControl
                 }
             }
         }
-        else if (TypingSound && (!Visible || Block!.Lines.Count == 0))
+        else if (TypingSound && (!Visible || Block.Lines.Count == 0))
         {
             StopTyping();
         }
@@ -582,7 +586,7 @@ public class TextControl : WindowControl
         this.Clickable = clickable;
     }
 
-    public override void ReplaceTextIds(uint ids)
+    public override void ReplaceTextIds(StringId ids)
     {
         SetTextIds(ids);
         FullText.Clear();
@@ -603,12 +607,12 @@ public class TextControl : WindowControl
     public void SetWidth(float width)
     {
         this.Width = width;
-        Block!.SetSize(width, GetPosition().Z);
+        Block.SetSize(width, GetPosition().Z);
     }
 
     public void SetMaxLines(uint count)
     {
-        Block!.MaxLines = count;
+        Block.MaxLines = count;
     }
 
     internal const int MaxTypedChars = 1023;

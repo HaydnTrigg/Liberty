@@ -23,16 +23,10 @@ public class CommHeadCache
     internal List<CommHeadCache.Entry> _heads = [];
 
     internal static CommHeadCache? s_instance;
-    internal static bool s_instanceMade;
 
     internal static CommHeadCache Instance()
     {
-        if (!s_instanceMade)
-        {
-            s_instance = new CommHeadCache();
-            s_instanceMade = true;
-        }
-        return s_instance!;
+        return s_instance ??= new CommHeadCache();
     }
 
     public EngineCharacter? GetOrCreate(in Costume costume)

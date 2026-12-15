@@ -5,8 +5,8 @@ namespace Liberty.Graphics.Interop;
 [StructLayout(LayoutKind.Sequential)]
 public struct RasterizerDescription
 {
-    public uint FillMode;
-    public uint CullMode;
+    public FillMode FillMode;
+    public CullMode CullMode;
     public int FrontCounterClockwise;
     public int DepthBias;
     public float DepthBiasClamp;

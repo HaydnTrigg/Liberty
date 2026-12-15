@@ -9,22 +9,22 @@ public class ObjectObjective : MissionObjective
     public ObjectObjective(Mission? mission) : base(mission)
     {
         Reputation = -1;
-        System = 0;
+        System = SystemId.None;
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 5;
+        return MissionObjectiveType.Object;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }
 
     public int Reputation;
 
-    public uint System;
+    public SystemId System;
 
     public FormattedText.NavigationMarker Marker = new();
 
@@ -45,26 +45,26 @@ public class ObjectObjective : MissionObjective
 
     public override void Read(IniFileReader ini)
     {
-        TextId = (uint)ini.GetValueInt(1);
-        System = (uint)ini.GetValueInt(2);
+        TextId = (StringId)ini.GetValueInt(1);
+        System = new SystemId((uint)ini.GetValueInt(2));
         Reputation = ini.GetValueInt(3);
-        Marker.IdsName = (uint)ini.GetValueInt(4);
-        Marker.System = (uint)ini.GetValueInt(5);
+        Marker.IdsName = (StringId)ini.GetValueInt(4);
+        Marker.System = new SystemId((uint)ini.GetValueInt(5));
         float z = (float)ini.GetValueNumber(8);
         float y = (float)ini.GetValueNumber(7);
         float x = (float)ini.GetValueNumber(6);
         Marker.Position = new Vector(x, y, z);
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
-        file!.Write(Invariant($"{(int)TextId}, "));
-        file!.Write(Invariant($"{System}, "));
-        file!.Write(Invariant($"{(uint)Reputation}, "));
-        file!.Write(Invariant($"{(int)Marker.IdsName}, "));
-        file!.Write(Invariant($"{Marker.System}, "));
-        file!.Write(Invariant($"{Marker.Position.X:F6}, {Marker.Position.Y:F6}, {Marker.Position.Z:F6} "));
-        file!.Write("END");
+        file.Write(Invariant($"{(int)TextId}, "));
+        file.Write(Invariant($"{System}, "));
+        file.Write(Invariant($"{(uint)Reputation}, "));
+        file.Write(Invariant($"{(int)Marker.IdsName}, "));
+        file.Write(Invariant($"{Marker.System}, "));
+        file.Write(Invariant($"{Marker.Position.X:F6}, {Marker.Position.Y:F6}, {Marker.Position.Z:F6} "));
+        file.Write("END");
     }
 
     public override bool UpdateText()
@@ -72,7 +72,7 @@ public class ObjectObjective : MissionObjective
         Objective.Text.Clear();
         Objective.Text.BeginMadLib(TextId);
         Objective.Text.AppendSystem(System);
-        if (ContentPlayer.Find(Mission!.OwnerClient) != null && Player!.Ship != null && Reputation != -1)
+        if (ContentPlayer.Find(RequiredMission.OwnerClient) != null && RequiredPlayer.Ship != null && Reputation != -1)
         {
             Objective.Text.AppendReputationInstance(Reputation);
         }

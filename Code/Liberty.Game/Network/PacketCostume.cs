@@ -22,7 +22,7 @@ public class PacketCostume
     public uint LeftHand = 0;
     public uint RightHand = 0;
     public uint AccessoryCount = 0;
-    public uint[]? Accessories;
+    public uint[] Accessories = [];
 
     internal static PacketCostume? CopyOf(PacketCostume? source)
     {

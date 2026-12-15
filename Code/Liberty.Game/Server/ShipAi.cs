@@ -7,36 +7,46 @@ public static class ShipAi
 {
     public enum OperationType
     {
-        SetPersonality = 0,
-        SetZoneBehavior = 1,
-        SetFlag = 2,
-        DirectiveGoto = 3,
-        DirectiveFollow = 4,
-        DirectiveTrail = 5,
-        DirectiveStrafe = 6,
-        DirectiveFace = 7,
-        DirectiveTractorBeam = 9,
-        DirectiveDelay = 12,
-        DirectiveDock = 13,
-        DirectiveLaunch = 14,
-        DirectiveInstantTradelane = 15,
-        DirectiveFormation = 16,
-        DirectiveGuide = 17,
-        DirectiveWaitForPlayerManeuver = 19,
-        DirectiveIdle = 20,
-        DirectiveCancel = 21,
+        SetPersonality,
+        SetZoneBehavior,
+        SetFlag,
+        DirectiveGoto,
+        DirectiveFollow,
+        DirectiveTrail,
+        DirectiveStrafe,
+        DirectiveFace,
+        DirectiveTractorBeam,
+        DirectiveDelay,
+        DirectiveDock,
+        DirectiveLaunch,
+        DirectiveInstantTradelane,
+        DirectiveFormation,
+        DirectiveGuide,
+        DirectiveWaitForPlayerManeuver,
+        DirectiveIdle,
+        DirectiveCancel,
     }
 
     public enum OperationResult
     {
+        Accepted,
+        Busy,
+        NoDirective,
+        NoShip,
+        Failed,
     }
 
     public enum ScanResponse
     {
+        Comply,
+        Refuse,
+        PlayerTold,
     }
 
     public enum DirectivePriority
     {
+        HoldFire = 0,
+        MayFight = 1,
     }
 
     public abstract class Operation
@@ -46,11 +56,11 @@ public static class ShipAi
         public Operation(ShipAi.OperationType operationType)
         {
             Type = operationType;
-            FireWeapons = 0;
+            FireWeapons = DirectivePriority.HoldFire;
         }
 
         public ShipAi.OperationType Type;
-        public int FireWeapons;
+        public DirectivePriority FireWeapons;
     }
 
     public interface IDirectiveCallback
@@ -60,39 +70,49 @@ public static class ShipAi
 
     public interface IContentCallback
     {
-        public enum CombatState
-        {
-        }
-
-        public enum CreationType
-        {
-        }
-
         public enum FleeReason
         {
+            SceneTooTough,
+            LeaderFled,
+            Damaged,
+            NoWeapons,
+            Other,
         }
 
         public enum LeadProgressType
         {
+            None,
+            FollowStartNear,
+            FollowStartFar,
+            NotClosing,
+            KeepingUp,
+            FollowOnCourse,
+            FollowEndOffCourse,
+            FollowEndClose,
+            FollowEndStopped,
         }
 
         public enum TetherStatusType
         {
+            None,
+            EnterNear,
+            EnterFar,
+            ExitFar,
         }
 
-        void TetherObjectEvent(uint ship, uint objectId, ShipAi.IContentCallback.TetherStatusType status, in Vector position)
+        void TetherObjectEvent(ObjectId ship, ObjectId objectId, ShipAi.IContentCallback.TetherStatusType status, in Vector position)
         {
         }
 
-        void LeadObjectEvent(uint objectId, ShipAi.IContentCallback.LeadProgressType status, float distance, in Vector position)
+        void LeadObjectEvent(ObjectId objectId, ShipAi.IContentCallback.LeadProgressType status, float distance, in Vector position)
         {
         }
 
-        void ShipInSightsEvent(uint objectId)
+        void ShipInSightsEvent(ObjectId objectId)
         {
         }
 
-        bool RequestFleeDestination(ShipAi.IContentCallback.FleeReason reason, ref int destinationType, ref Vector position, ref uint objectId, ref float distance)
+        bool RequestFleeDestination(ShipAi.IContentCallback.FleeReason reason, ref FleeDestinationType destinationType, ref Vector position, ref ObjectId objectId, ref float distance)
         {
             return false;
         }
@@ -101,7 +121,7 @@ public static class ShipAi
         {
         }
 
-        void CombatStateNotification(ShipAi.IContentCallback.CombatState state, uint sender, uint receiver)
+        void CombatStateNotification(CombatState state, ObjectId sender, ObjectId receiver)
         {
         }
 
@@ -109,9 +129,9 @@ public static class ShipAi
         {
         }
 
-        ShipAi.IContentCallback.CreationType GetCreationType()
+        NpcCreationType GetCreationType()
         {
-            return (ShipAi.IContentCallback.CreationType)3;
+            return NpcCreationType.Other;
         }
     }
 
@@ -149,20 +169,20 @@ public static class ShipAi
 
     public class SetZoneBehaviorParameters : ShipAi.Operation
     {
-        public int ZoneType;
-        public int Mode;
+        public UserZoneType ZoneType;
+        public ZoneMode Mode;
         public Vector Position;
-        public uint Object;
+        public ObjectId Object;
         public Vector Corner;
         public Vector OppositeCorner;
         public float Radius;
 
         public SetZoneBehaviorParameters() : base(OperationType.SetZoneBehavior)
         {
-            ZoneType = 0;
-            Mode = 2;
+            ZoneType = UserZoneType.Sphere;
+            Mode = ZoneMode.Clear;
             Position = new Vector(0.0f, 0.0f, 0.0f);
-            Object = 0;
+            Object = ObjectId.None;
             Corner = new Vector(0.0f, 0.0f, 0.0f);
             OppositeCorner = new Vector(0.0f, 0.0f, 0.0f);
             Radius = 0.0f;
@@ -170,13 +190,13 @@ public static class ShipAi
 
         public override bool Validate()
         {
-            if (Mode != 2)
+            if (Mode != ZoneMode.Clear)
             {
                 if (Radius == 0.0f)
                 {
                     return false;
                 }
-                if (Object == 0)
+                if (Object == ObjectId.None)
                 {
                     return Position.MagnitudeSquared() > 0.0f;
                 }
@@ -187,18 +207,18 @@ public static class ShipAi
 
     public class SetFlagParameters : ShipAi.Operation
     {
-        public int Flag;
+        public AiFlag Flag;
         public bool Value;
 
         public SetFlagParameters() : base(OperationType.SetFlag)
         {
-            Flag = 2;
+            Flag = AiFlag.None;
             Value = false;
         }
 
         public override bool Validate()
         {
-            return Flag != 2;
+            return Flag != AiFlag.None;
         }
     }
 
@@ -213,16 +233,16 @@ public static class ShipAi
 
     public class GotoDirective : ShipAi.Operation
     {
-        public int GotoType;
+        public GotoType GotoType;
         public Vector Position;
-        public uint Target;
+        public ObjectId Target;
         public ShipAi.PathSpline Spline = new();
         public float Range;
         public float Thrust;
         public bool KeepMoving;
         public bool ForceCruise;
         public bool NoCruise;
-        public uint PaceObject;
+        public ObjectId PaceObject;
         public float PaceNearDistance;
         public float PaceFarDistance;
         public float PaceSpeedRatio;
@@ -230,14 +250,14 @@ public static class ShipAi
 
         public GotoDirective() : base(OperationType.DirectiveGoto)
         {
-            Target = 0;
-            GotoType = 3;
+            Target = ObjectId.None;
+            GotoType = GotoType.None;
             Position = new Vector(0.0f, 0.0f, 0.0f);
             Thrust = -1.0f;
             KeepMoving = false;
             ForceCruise = false;
             NoCruise = false;
-            PaceObject = 0;
+            PaceObject = ObjectId.None;
             PaceNearDistance = 200.0f;
             PaceSpeedRatio = 0.0f;
             NoAvoidance = false;
@@ -251,7 +271,7 @@ public static class ShipAi
 
         public override bool Validate()
         {
-            if (Target != 0 &&
+            if (Target != ObjectId.None &&
                 !(Position.X * Position.X <= 0.0f && Position.Y * Position.Y <= 0.0f && Position.Z * Position.Z <= 0.0f))
             {
                 return false;
@@ -274,14 +294,14 @@ public static class ShipAi
 
     public class FollowDirective : ShipAi.Operation
     {
-        public uint Target;
+        public ObjectId Target;
         public float Distance;
         public Vector Offset;
         public float MaxRange;
 
         public FollowDirective() : base(OperationType.DirectiveFollow)
         {
-            Target = 0;
+            Target = ObjectId.None;
             Distance = 150.0f;
             Offset = new Vector(0.0f, 0.0f, 0.0f);
             MaxRange = 400.0f;
@@ -289,65 +309,65 @@ public static class ShipAi
 
         public override bool Validate()
         {
-            return Target != 0;
+            return Target != ObjectId.None;
         }
     }
 
     public class TrailDirective : ShipAi.Operation
     {
-        public uint Target;
+        public ObjectId Target;
         public float Distance;
 
         public TrailDirective() : base(OperationType.DirectiveTrail)
         {
-            Target = 0;
+            Target = ObjectId.None;
             Distance = 150.0f;
         }
 
         public override bool Validate()
         {
-            return Target != 0;
+            return Target != ObjectId.None;
         }
     }
 
     public class StrafeDirective : ShipAi.Operation
     {
-        public uint Target;
+        public ObjectId Target;
 
         public StrafeDirective() : base(OperationType.DirectiveStrafe)
         {
-            Target = 0;
+            Target = ObjectId.None;
         }
 
         public override bool Validate()
         {
-            return Target != 0;
+            return Target != ObjectId.None;
         }
     }
 
     public class FaceDirective : ShipAi.Operation
     {
-        public int FaceType;
-        public uint Target;
+        public FaceType FaceType;
+        public ObjectId Target;
         public Vector Position;
         public Matrix3 Orientation;
         public bool EngineKill;
 
         public FaceDirective() : base(OperationType.DirectiveFace)
         {
-            FaceType = 0;
-            Target = 0;
+            FaceType = FaceType.None;
+            Target = ObjectId.None;
             Position = new Vector(0.0f, 0.0f, 0.0f);
             EngineKill = true;
         }
 
         public override bool Validate()
         {
-            if (FaceType == 0)
+            if (FaceType == FaceType.None)
             {
                 return false;
             }
-            if (FaceType == 1 && Target == 0)
+            if (FaceType == FaceType.Object && Target == ObjectId.None)
             {
                 return false;
             }
@@ -357,16 +377,16 @@ public static class ShipAi
 
     public class TractorBeamDirective : ShipAi.Operation
     {
-        public uint Target;
+        public ObjectId Target;
 
         public TractorBeamDirective() : base(OperationType.DirectiveTractorBeam)
         {
-            Target = 0;
+            Target = ObjectId.None;
         }
 
         public override bool Validate()
         {
-            return Target != 0;
+            return Target != ObjectId.None;
         }
     }
 
@@ -384,11 +404,11 @@ public static class ShipAi
 
     public class DockDirective : ShipAi.Operation
     {
-        public uint Target;
-        public uint DirectionRing;
+        public ObjectId Target;
+        public ObjectId DirectionRing;
         public bool UseIndex;
         public int Index;
-        public uint PaceObject;
+        public ObjectId PaceObject;
         public float PaceNearDistance;
         public float PaceFarDistance;
         public float PaceSpeedRatio;
@@ -415,11 +435,11 @@ public static class ShipAi
 
         public DockDirective() : base(OperationType.DirectiveDock)
         {
-            Target = 0;
-            DirectionRing = 0;
+            Target = ObjectId.None;
+            DirectionRing = ObjectId.None;
             UseIndex = false;
             Index = -1;
-            PaceObject = 0;
+            PaceObject = ObjectId.None;
             PaceNearDistance = 200.0f;
             PaceFarDistance = 500.0f;
             PaceSpeedRatio = 0.0f;
@@ -427,7 +447,7 @@ public static class ShipAi
 
         public override bool Validate()
         {
-            if (Target == 0)
+            if (Target == ObjectId.None)
             {
                 return false;
             }
@@ -445,20 +465,20 @@ public static class ShipAi
 
     public class LaunchDirective : ShipAi.Operation
     {
-        public uint Target;
+        public ObjectId Target;
         public int Index;
-        public uint Terminal;
+        public TerminalType Terminal;
 
         public LaunchDirective() : base(OperationType.DirectiveLaunch)
         {
-            Target = 0;
+            Target = ObjectId.None;
             Index = -1;
-            Terminal = 0;
+            Terminal = TerminalType.None;
         }
 
         public override bool Validate()
         {
-            if (Target == 0)
+            if (Target == ObjectId.None)
             {
                 return false;
             }
@@ -466,7 +486,7 @@ public static class ShipAi
             {
                 return false;
             }
-            if (Terminal == 0)
+            if (Terminal == TerminalType.None)
             {
                 return false;
             }
@@ -476,18 +496,18 @@ public static class ShipAi
 
     public class InstantTradelaneDirective : ShipAi.Operation
     {
-        public uint Target;
-        public uint NextRing;
+        public ObjectId Target;
+        public ObjectId NextRing;
 
         public InstantTradelaneDirective() : base(OperationType.DirectiveInstantTradelane)
         {
-            Target = 0;
-            NextRing = 0;
+            Target = ObjectId.None;
+            NextRing = ObjectId.None;
         }
 
         public override bool Validate()
         {
-            return Target != 0;
+            return Target != ObjectId.None;
         }
     }
 
@@ -529,8 +549,8 @@ public static class ShipAi
 
         public override bool Validate()
         {
-            int behavior = BehaviorTypes.GetBehaviorId(Maneuver);
-            return behavior < 21 && behavior != -1;
+            BehaviorType behavior = BehaviorTypes.GetBehaviorId(Maneuver);
+            return behavior < (BehaviorType)BehaviorTypes.Count && behavior != BehaviorType.None;
         }
     }
 
@@ -577,24 +597,26 @@ public static class ShipAi
     {
         public enum ToughnessType
         {
-            Easiest = 0,
-            Easy = 1,
-            Equal = 2,
-            Hard = 3,
-            Hardest = 4,
+            Easiest,
+            Easy,
+            Equal,
+            Hard,
+            Hardest,
         }
 
         public class BuzzHeadTowardUse
         {
+            public const int StyleCount = 3;
+
             public float BuzzMaxTimeToHeadAway;
-            public float[] BuzzHeadTowardStyleWeight = new float[3];
+            public float[] BuzzHeadTowardStyleWeight = new float[StyleCount];
             public float BuzzMinDistanceToHeadToward;
             public float BuzzMinDistanceToHeadTowardVariancePercent;
             public float BuzzHeadTowardEngineThrottle;
             public float BuzzHeadTowardTurnThrottle;
             public float BuzzHeadTowardRollThrottle;
             public bool BuzzHeadTowardRollFlipDirection;
-            public float[] BuzzDodgeDirectionWeight = new float[4];
+            public DirectionWeights BuzzDodgeDirectionWeight;
             public float BuzzDodgeTurnThrottle;
             public float BuzzDodgeConeAngle;
             public float BuzzDodgeConeAngleVariancePercent;
@@ -609,14 +631,14 @@ public static class ShipAi
             public void CopyFrom(BuzzHeadTowardUse other)
             {
                 BuzzMaxTimeToHeadAway = other.BuzzMaxTimeToHeadAway;
-                global::System.Array.Copy(other.BuzzHeadTowardStyleWeight, BuzzHeadTowardStyleWeight, 3);
+                global::System.Array.Copy(other.BuzzHeadTowardStyleWeight, BuzzHeadTowardStyleWeight, StyleCount);
                 BuzzMinDistanceToHeadToward = other.BuzzMinDistanceToHeadToward;
                 BuzzMinDistanceToHeadTowardVariancePercent = other.BuzzMinDistanceToHeadTowardVariancePercent;
                 BuzzHeadTowardEngineThrottle = other.BuzzHeadTowardEngineThrottle;
                 BuzzHeadTowardTurnThrottle = other.BuzzHeadTowardTurnThrottle;
                 BuzzHeadTowardRollThrottle = other.BuzzHeadTowardRollThrottle;
                 BuzzHeadTowardRollFlipDirection = other.BuzzHeadTowardRollFlipDirection;
-                global::System.Array.Copy(other.BuzzDodgeDirectionWeight, BuzzDodgeDirectionWeight, 4);
+                BuzzDodgeDirectionWeight = other.BuzzDodgeDirectionWeight;
                 BuzzDodgeTurnThrottle = other.BuzzDodgeTurnThrottle;
                 BuzzDodgeConeAngle = other.BuzzDodgeConeAngle;
                 BuzzDodgeConeAngleVariancePercent = other.BuzzDodgeConeAngleVariancePercent;
@@ -639,10 +661,6 @@ public static class ShipAi
                 BuzzHeadTowardRollThrottle = 0.0f;
                 BuzzHeadTowardRollFlipDirection = false;
                 BuzzDodgeTurnThrottle = 1.0f;
-                BuzzDodgeDirectionWeight[0] = 0.0f;
-                BuzzDodgeDirectionWeight[1] = 0.0f;
-                BuzzDodgeDirectionWeight[2] = 0.0f;
-                BuzzDodgeDirectionWeight[3] = 0.0f;
                 BuzzDodgeConeAngle = 0.7853982f;
                 BuzzDodgeConeAngleVariancePercent = 0.0f;
                 BuzzDodgeWaggleAxisConeAngle = 0.0f;
@@ -660,21 +678,23 @@ public static class ShipAi
 
         public class BuzzPassByUse
         {
-            public float[] BuzzPassByStyleWeight = new float[3];
+            public const int StyleCount = 3;
+
+            public float[] BuzzPassByStyleWeight = new float[StyleCount];
             public float BuzzDistanceToPassBy;
             public float BuzzPassByTime;
             public bool BuzzDropBombOnPassBy;
-            public float[] BuzzBreakDirectionWeight = new float[4];
+            public DirectionWeights BuzzBreakDirectionWeight;
             public float BuzzBreakTurnThrottle;
             public float BuzzPassByRollThrottle;
 
             public void CopyFrom(BuzzPassByUse other)
             {
-                global::System.Array.Copy(other.BuzzPassByStyleWeight, BuzzPassByStyleWeight, 3);
+                global::System.Array.Copy(other.BuzzPassByStyleWeight, BuzzPassByStyleWeight, StyleCount);
                 BuzzDistanceToPassBy = other.BuzzDistanceToPassBy;
                 BuzzPassByTime = other.BuzzPassByTime;
                 BuzzDropBombOnPassBy = other.BuzzDropBombOnPassBy;
-                global::System.Array.Copy(other.BuzzBreakDirectionWeight, BuzzBreakDirectionWeight, 4);
+                BuzzBreakDirectionWeight = other.BuzzBreakDirectionWeight;
                 BuzzBreakTurnThrottle = other.BuzzBreakTurnThrottle;
                 BuzzPassByRollThrottle = other.BuzzPassByRollThrottle;
             }
@@ -686,10 +706,6 @@ public static class ShipAi
                 BuzzPassByStyleWeight[2] = 0.0f;
                 BuzzDistanceToPassBy = 100.0f;
                 BuzzPassByTime = 3.0f;
-                BuzzBreakDirectionWeight[0] = 0.0f;
-                BuzzBreakDirectionWeight[1] = 0.0f;
-                BuzzBreakDirectionWeight[2] = 0.0f;
-                BuzzBreakDirectionWeight[3] = 0.0f;
                 BuzzBreakTurnThrottle = 1.0f;
                 BuzzPassByRollThrottle = 0.0f;
                 BuzzDropBombOnPassBy = false;
@@ -775,7 +791,7 @@ public static class ShipAi
         {
             public float EngineKillSearchTime;
             public float EngineKillFaceTime;
-            public float EngineKillUseAfterburner;
+            public bool EngineKillUseAfterburner;
             public float EngineKillAfterburnerTime;
             public float EngineKillMaxTargetDistance;
 
@@ -792,7 +808,7 @@ public static class ShipAi
             {
                 EngineKillSearchTime = 6.0f;
                 EngineKillFaceTime = 3.0f;
-                EngineKillUseAfterburner = 0.0f;
+                EngineKillUseAfterburner = false;
                 EngineKillAfterburnerTime = 0.5f;
                 EngineKillMaxTargetDistance = 700.0f;
             }
@@ -800,14 +816,16 @@ public static class ShipAi
 
         public class EvadeBreakUse
         {
+            public const int StyleCount = 3;
+
             public float EvadeBreakTime;
             public float EvadeBreakIntervalTime;
             public float EvadeBreakAfterburnerDelay;
             public float EvadeBreakAfterburnerDelayVariancePercent;
-            public float[] EvadeBreakDirectionWeight = new float[4];
+            public DirectionWeights EvadeBreakDirectionWeight;
             public float EvadeBreakRollThrottle;
             public float EvadeBreakTurnThrottle;
-            public float[] EvadeBreakStyleWeight = new float[3];
+            public float[] EvadeBreakStyleWeight = new float[StyleCount];
             public float EvadeBreakAttemptReverseTime;
             public float EvadeBreakReverseDistance;
 
@@ -817,20 +835,16 @@ public static class ShipAi
                 EvadeBreakIntervalTime = other.EvadeBreakIntervalTime;
                 EvadeBreakAfterburnerDelay = other.EvadeBreakAfterburnerDelay;
                 EvadeBreakAfterburnerDelayVariancePercent = other.EvadeBreakAfterburnerDelayVariancePercent;
-                global::System.Array.Copy(other.EvadeBreakDirectionWeight, EvadeBreakDirectionWeight, 4);
+                EvadeBreakDirectionWeight = other.EvadeBreakDirectionWeight;
                 EvadeBreakRollThrottle = other.EvadeBreakRollThrottle;
                 EvadeBreakTurnThrottle = other.EvadeBreakTurnThrottle;
-                global::System.Array.Copy(other.EvadeBreakStyleWeight, EvadeBreakStyleWeight, 3);
+                global::System.Array.Copy(other.EvadeBreakStyleWeight, EvadeBreakStyleWeight, StyleCount);
                 EvadeBreakAttemptReverseTime = other.EvadeBreakAttemptReverseTime;
                 EvadeBreakReverseDistance = other.EvadeBreakReverseDistance;
             }
 
             public EvadeBreakUse()
             {
-                EvadeBreakDirectionWeight[0] = 0.0f;
-                EvadeBreakDirectionWeight[1] = 0.0f;
-                EvadeBreakDirectionWeight[2] = 0.0f;
-                EvadeBreakDirectionWeight[3] = 0.0f;
                 EvadeBreakTime = 3.0f;
                 EvadeBreakIntervalTime = 100000.0f;
                 EvadeBreakAfterburnerDelay = 0.0f;
@@ -847,8 +861,10 @@ public static class ShipAi
 
         public class EvadeDodgeUse
         {
+            public const int StyleCount = 4;
+
             public float EvadeActivateRange;
-            public float[] EvadeDodgeStyleWeight = new float[4];
+            public float[] EvadeDodgeStyleWeight = new float[StyleCount];
             public float EvadeDodgeConeAngle;
             public float EvadeDodgeConeAngleVariancePercent;
             public float EvadeDodgeWaggleAxisConeAngle;
@@ -862,12 +878,12 @@ public static class ShipAi
             public float EvadeDodgeCorkscrewTurnThrottle;
             public float EvadeDodgeCorkscrewRollThrottle;
             public bool EvadeDodgeCorkscrewRollFlipDirection;
-            public float[] EvadeDodgeDirectionWeight = new float[4];
+            public DirectionWeights EvadeDodgeDirectionWeight;
 
             public void CopyFrom(EvadeDodgeUse other)
             {
                 EvadeActivateRange = other.EvadeActivateRange;
-                global::System.Array.Copy(other.EvadeDodgeStyleWeight, EvadeDodgeStyleWeight, 4);
+                global::System.Array.Copy(other.EvadeDodgeStyleWeight, EvadeDodgeStyleWeight, StyleCount);
                 EvadeDodgeConeAngle = other.EvadeDodgeConeAngle;
                 EvadeDodgeConeAngleVariancePercent = other.EvadeDodgeConeAngleVariancePercent;
                 EvadeDodgeWaggleAxisConeAngle = other.EvadeDodgeWaggleAxisConeAngle;
@@ -881,7 +897,7 @@ public static class ShipAi
                 EvadeDodgeCorkscrewTurnThrottle = other.EvadeDodgeCorkscrewTurnThrottle;
                 EvadeDodgeCorkscrewRollThrottle = other.EvadeDodgeCorkscrewRollThrottle;
                 EvadeDodgeCorkscrewRollFlipDirection = other.EvadeDodgeCorkscrewRollFlipDirection;
-                global::System.Array.Copy(other.EvadeDodgeDirectionWeight, EvadeDodgeDirectionWeight, 4);
+                EvadeDodgeDirectionWeight = other.EvadeDodgeDirectionWeight;
             }
 
             public EvadeDodgeUse()
@@ -904,10 +920,6 @@ public static class ShipAi
                 EvadeDodgeCorkscrewTurnThrottle = 0.15f;
                 EvadeDodgeCorkscrewRollThrottle = 1.0f;
                 EvadeDodgeCorkscrewRollFlipDirection = false;
-                EvadeDodgeDirectionWeight[0] = 0.0f;
-                EvadeDodgeDirectionWeight[1] = 0.0f;
-                EvadeDodgeDirectionWeight[2] = 0.0f;
-                EvadeDodgeDirectionWeight[3] = 0.0f;
             }
         }
 
@@ -933,7 +945,7 @@ public static class ShipAi
             public bool BreakApartFormationOnEvadeBreak;
             public float BreakFormationOnEvadeBreakTime;
             public bool RegroupFormationOnEvadeBreak;
-            public int FormationExitMode;
+            public FormationExitMode FormationExitMode;
             public float FormationExitTopTurnBreakAwayThrottle;
             public float FormationExitRollOutrunThrottle;
             public float FormationExitMaxTime;
@@ -990,7 +1002,7 @@ public static class ShipAi
                 BreakApartFormationOnEvadeBreak = false;
                 BreakFormationOnEvadeBreakTime = 4.0f;
                 RegroupFormationOnEvadeBreak = false;
-                FormationExitMode = 5;
+                FormationExitMode = FormationExitMode.Nothing;
                 FormationExitMaxTime = 0.0f;
                 FormationExitTopTurnBreakAwayThrottle = 1.0f;
                 FormationExitRollOutrunThrottle = 0.0f;
@@ -1000,7 +1012,7 @@ public static class ShipAi
 
         public class GunUse
         {
-            public int FireStyle;
+            public FireStyle FireStyle;
             public float GunFireIntervalTime;
             public float GunFireIntervalVariancePercent;
             public float GunFireBurstIntervalTime;
@@ -1050,7 +1062,7 @@ public static class ShipAi
                 GunRangeThreshold = 1.0f;
                 GunRangeThresholdVariancePercent = 0.2f;
                 GunTargetPointSwitchTime = 1.5f;
-                FireStyle = 0;
+                FireStyle = FireStyle.Multiple;
                 AutoTurretIntervalTime = 0.0f;
                 AutoTurretBurstIntervalTime = 1.0f;
                 AutoTurretNoBurstIntervalTime = 0.0f;
@@ -1060,9 +1072,13 @@ public static class ShipAi
 
         public class JobSettings
         {
+            public const int AttackOrderCapacity = 13;
+            public const int SubtargetCapacity = 8;
+            public const int WantedCargoCapacity = 16;
+
             public struct AttackOrder
             {
-                public int Type;
+                public AttackTarget Type;
                 public float Distance;
                 public AttackWeapons Weapons;
             }
@@ -1070,15 +1086,15 @@ public static class ShipAi
             public int RangeThreshold;
             public ShipAi.Personality.ToughnessType SceneToughnessThreshold;
             public float CombatDriftDistance;
-            public ShipAi.Personality.JobSettings.AttackOrder[] AttackOrders = new ShipAi.Personality.JobSettings.AttackOrder[13];
-            public int[] AttackSubtargetOrder = new int[8];
+            public ShipAi.Personality.JobSettings.AttackOrder[] AttackOrders = new ShipAi.Personality.JobSettings.AttackOrder[AttackOrderCapacity];
+            public AttackSubtarget[] AttackSubtargetOrder = new AttackSubtarget[SubtargetCapacity];
             public bool WaitForLeaderTarget;
             public float MaximumLeaderTargetDistance;
-            public int FieldTargeting;
+            public FieldTargeting FieldTargeting;
             public LootPreference LootPreference;
             public ShipAi.Personality.ToughnessType LootFleeThreshold;
-            public int WantedGoodCount;
-            public uint[] WantedGoods = new uint[16];
+            public int WantedCargoCount;
+            public ArchetypeId[] WantedCargo = new ArchetypeId[WantedCargoCapacity];
             public ShipAi.Personality.ToughnessType FleeSceneThreatStyle;
             public float FleeWhenHullDamagedPercent;
             public bool FleeWhenLeaderFleesStyle;
@@ -1093,15 +1109,15 @@ public static class ShipAi
                 RangeThreshold = other.RangeThreshold;
                 SceneToughnessThreshold = other.SceneToughnessThreshold;
                 CombatDriftDistance = other.CombatDriftDistance;
-                global::System.Array.Copy(other.AttackOrders, AttackOrders, 13);
-                global::System.Array.Copy(other.AttackSubtargetOrder, AttackSubtargetOrder, 8);
+                global::System.Array.Copy(other.AttackOrders, AttackOrders, AttackOrderCapacity);
+                global::System.Array.Copy(other.AttackSubtargetOrder, AttackSubtargetOrder, SubtargetCapacity);
                 WaitForLeaderTarget = other.WaitForLeaderTarget;
                 MaximumLeaderTargetDistance = other.MaximumLeaderTargetDistance;
                 FieldTargeting = other.FieldTargeting;
                 LootPreference = other.LootPreference;
                 LootFleeThreshold = other.LootFleeThreshold;
-                WantedGoodCount = other.WantedGoodCount;
-                global::System.Array.Copy(other.WantedGoods, WantedGoods, 16);
+                WantedCargoCount = other.WantedCargoCount;
+                global::System.Array.Copy(other.WantedCargo, WantedCargo, WantedCargoCapacity);
                 FleeSceneThreatStyle = other.FleeSceneThreatStyle;
                 FleeWhenHullDamagedPercent = other.FleeWhenHullDamagedPercent;
                 FleeWhenLeaderFleesStyle = other.FleeWhenLeaderFleesStyle;
@@ -1123,17 +1139,17 @@ public static class ShipAi
                 RangeThreshold = 0;
                 SceneToughnessThreshold = ToughnessType.Equal;
                 ScanChance = ScanChanceDefault;
-                AttackOrders[0].Type = 11;
+                AttackOrders[0].Type = AttackTarget.Anything;
                 AttackOrders[0].Distance = 5000.0f;
                 AttackOrders[0].Weapons = AttackWeapons.All;
-                AttackOrders[1].Type = 12;
-                AttackSubtargetOrder[0] = 6;
-                AttackSubtargetOrder[1] = 7;
-                FieldTargeting = 3;
+                AttackOrders[1].Type = AttackTarget.End;
+                AttackSubtargetOrder[0] = AttackSubtarget.Anything;
+                AttackSubtargetOrder[1] = AttackSubtarget.End;
+                FieldTargeting = FieldTargeting.Always;
                 AllowPlayerTargeting = true;
                 LootPreference = LootPreference.None;
                 LootFleeThreshold = ToughnessType.Equal;
-                WantedGoodCount = 0;
+                WantedCargoCount = 0;
                 ForceAttackFormation = false;
                 ForceAttackFormationUsed = false;
             }
@@ -1384,9 +1400,9 @@ public static class ShipAi
 
     public const float RangeThreshold = 5000.0f;
 
-    public static void SubmitState(uint ship, ShipAi.Operation? operation)
+    public static void SubmitState(ObjectId ship, ShipAi.Operation operation)
     {
-        if ((ship & 0x3FFFFFFF) == 0)
+        if (!ship.IsValid)
         {
             return;
         }
@@ -1426,35 +1442,35 @@ public static class ShipAi
             case OperationType.SetZoneBehavior:
             {
                 SetZoneBehaviorParameters parameters = (SetZoneBehaviorParameters)operation;
-                PathfindManager? pathfind = manager.PathfindManager;
+                PathfindManager pathfind = manager.PathfindManager;
                 PathfindManager.UserZone zone = new();
 
                 switch (parameters.Mode)
                 {
-                    case 0:
+                    case ZoneMode.KeepIn:
                         zone.Exclude = 0;
                         break;
 
-                    case 1:
+                    case ZoneMode.KeepOut:
                         zone.Exclude = 1;
                         break;
 
-                    case 2:
+                    case ZoneMode.Clear:
                         pathfind.ClearUserZone();
                         return;
                 }
 
                 switch (parameters.ZoneType)
                 {
-                    case 0:
-                        zone.Type = 0;
+                    case UserZoneType.Sphere:
+                        zone.Type = UserZoneType.Sphere;
                         zone.Sphere.Center = parameters.Position;
                         zone.Sphere.Radius = parameters.Radius;
                         break;
 
-                    case 1:
+                    case UserZoneType.Box:
                     {
-                        zone.Type = 1;
+                        zone.Type = UserZoneType.Box;
                         Vector center = (parameters.Corner + parameters.OppositeCorner) * 0.5f;
                         Vector half = new Vector(global::System.MathF.Abs(parameters.Corner.X - center.X), global::System.MathF.Abs(parameters.Corner.Y - center.Y),
                             global::System.MathF.Abs(parameters.Corner.Z - center.Z));
@@ -1463,8 +1479,8 @@ public static class ShipAi
                         break;
                     }
 
-                    case 2:
-                        zone.Type = 2;
+                    case UserZoneType.ObjectSphere:
+                        zone.Type = UserZoneType.ObjectSphere;
                         zone.Object = parameters.Object;
                         zone.Sphere.Radius = parameters.Radius;
                         break;
@@ -1479,11 +1495,11 @@ public static class ShipAi
                 SetFlagParameters parameters = (SetFlagParameters)operation;
                 switch (parameters.Flag)
                 {
-                    case 0:
+                    case AiFlag.PathFinder:
                         manager.PathfindManager.Enabled = parameters.Value;
                         break;
 
-                    case 1:
+                    case AiFlag.Maneuvers:
                         manager.Pilot.SetManeuversEnabled(parameters.Value);
                         break;
                 }
@@ -1495,29 +1511,29 @@ public static class ShipAi
         }
     }
 
-    public static ShipAi.OperationResult SubmitDirective(uint ship, ShipAi.Operation? operation)
+    public static ShipAi.OperationResult SubmitDirective(ObjectId ship, ShipAi.Operation operation)
     {
-        if ((ship & 0x3FFFFFFF) == 0)
+        if (!ship.IsValid)
         {
-            return OperationNoShip;
+            return OperationResult.NoShip;
         }
         if (!operation.Validate())
         {
-            return OperationFailed;
+            return OperationResult.Failed;
         }
 
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
         {
-            return OperationFailed;
+            return OperationResult.Failed;
         }
-        SimpleObject? simple = ObjectCast.To<SimpleObject>(@object.GetCommonObject());
+        SimpleObject? simple = @object.GetCommonObject() as SimpleObject;
         if (simple == null || simple.ObjectDatabase == null)
         {
-            return OperationFailed;
+            return OperationResult.Failed;
         }
 
-        uint client = simple.GetOwnerPlayer();
+        ClientId client = simple.GetOwnerPlayer();
         if (ServerModule.Current.Players.IsLoggedInShipOwner(client, ship))
         {
             return SubmitPlayerDirective(client, operation);
@@ -1526,54 +1542,54 @@ public static class ShipAi
         BehaviorManager? manager = BehaviorManager.GetOrCreate(@object);
         if (manager == null)
         {
-            return OperationFailed;
+            return OperationResult.Failed;
         }
 
         DirectiveInfo directive = new();
-        directive.Kind = 0;
+        directive.Kind = DirectiveInfoKind.None;
         directive.FireWeapons = operation.FireWeapons;
-        directive.Behavior = -1;
+        directive.Behavior = BehaviorType.None;
 
         switch (operation.Type)
         {
             case OperationType.DirectiveWaitForPlayerManeuver:
             {
                 WaitForPlayerManeuverDirective wait = (WaitForPlayerManeuverDirective)operation;
-                int behavior = BehaviorTypes.GetBehaviorId(wait.Maneuver);
-                if (behavior == -1)
+                BehaviorType behavior = BehaviorTypes.GetBehaviorId(wait.Maneuver);
+                if (behavior == BehaviorType.None)
                 {
-                    return OperationFailed;
+                    return OperationResult.Failed;
                 }
-                directive.Kind = 2;
+                directive.Kind = DirectiveInfoKind.Maneuver;
                 directive.Behavior = behavior;
                 manager.SetCurrentDirective(directive, operation);
-                return OperationAccepted;
+                return OperationResult.Accepted;
             }
 
             case OperationType.DirectiveCancel:
                 manager.SetCurrentDirective(directive, operation);
-                return OperationAccepted;
+                return OperationResult.Accepted;
 
             default:
                 break;
         }
 
-        if (manager.GetCurrentDirective().Kind != 0)
+        if (manager.GetCurrentDirective().Kind != DirectiveInfoKind.None)
         {
-            return OperationBusy;
+            return OperationResult.Busy;
         }
 
-        int directiveBehavior = DirectiveBehavior((int)operation.Type);
-        if (directiveBehavior == -1)
+        BehaviorType directiveBehavior = DirectiveBehavior(operation.Type);
+        if (directiveBehavior == BehaviorType.None)
         {
-            return OperationFailed;
+            return OperationResult.Failed;
         }
-        directive.Kind = 1;
+        directive.Kind = DirectiveInfoKind.Behavior;
         directive.Behavior = directiveBehavior;
-        return manager.SetCurrentDirective(directive, operation) ? OperationAccepted : OperationFailed;
+        return manager.SetCurrentDirective(directive, operation) ? OperationResult.Accepted : OperationResult.Failed;
     }
 
-    public static void UpdateFormationState(uint ship, uint leader, in Vector offset)
+    public static void UpdateFormationState(ObjectId ship, ObjectId leader, in Vector offset)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1616,7 +1632,7 @@ public static class ShipAi
         }
     }
 
-    public static void SetDirectivePriority(uint ship, ShipAi.DirectivePriority priority)
+    public static void SetDirectivePriority(ObjectId ship, ShipAi.DirectivePriority priority)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1631,22 +1647,22 @@ public static class ShipAi
         manager.SetDirectivePriority(priority);
     }
 
-    public static int GetBehaviorId(uint ship)
+    public static BehaviorType GetBehaviorId(ObjectId ship)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
         {
-            return -1;
+            return BehaviorType.None;
         }
         BehaviorManager? manager = BehaviorManager.GetOrCreate(@object);
         if (manager == null)
         {
-            return -1;
+            return BehaviorType.None;
         }
         return manager.CurrentBehavior;
     }
 
-    public static int GetStateGraphId(uint ship)
+    public static int GetStateGraphId(ObjectId ship)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1661,7 +1677,7 @@ public static class ShipAi
         return manager.StateGraph.Id;
     }
 
-    public static bool GetPersonality(uint ship, ShipAi.Personality personality)
+    public static bool GetPersonality(ObjectId ship, ShipAi.Personality personality)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1677,7 +1693,7 @@ public static class ShipAi
         return true;
     }
 
-    public static bool EnableManeuver(uint ship, int maneuver, bool enable)
+    public static bool EnableManeuver(ObjectId ship, BehaviorType maneuver, bool enable)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1693,7 +1709,7 @@ public static class ShipAi
         return true;
     }
 
-    public static bool LockManeuvers(uint ship, bool @lock)
+    public static bool LockManeuvers(ObjectId ship, bool @lock)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1709,31 +1725,31 @@ public static class ShipAi
         return true;
     }
 
-    public static ShipAi.ScanResponse GetScanResponse(uint scanner, uint ship, uint good)
+    public static ShipAi.ScanResponse GetScanResponse(ObjectId scanner, ObjectId ship, GoodId good)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
         {
-            return (ShipAi.ScanResponse)0;
+            return ShipAi.ScanResponse.Comply;
         }
 
-        SimpleObject? simple = ObjectCast.To<SimpleObject>(@object.GetCommonObject());
-        uint client = simple != null ? simple.GetOwnerPlayer() : 0;
+        SimpleObject? simple = @object.GetCommonObject() as SimpleObject;
+        ClientId client = simple != null ? simple.GetOwnerPlayer() : ClientId.None;
         if (ServerModule.Current.Players.IsLoggedInShipOwner(client, ship))
         {
-            ServerModule.Current._client.SendScanNotify(client, scanner, good);
-            return (ShipAi.ScanResponse)3;
+            ServerModule.Current.Client.SendScanNotify(client, scanner, good);
+            return ShipAi.ScanResponse.PlayerTold;
         }
 
         BehaviorManager? manager = BehaviorManager.GetOrCreate(@object);
         if (manager == null)
         {
-            return (ShipAi.ScanResponse)0;
+            return ShipAi.ScanResponse.Comply;
         }
         return manager.GetScanResponse();
     }
 
-    public static void SubmitForcedTarget(uint ship, uint target)
+    public static void SubmitForcedTarget(ObjectId ship, ObjectId target)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1748,7 +1764,7 @@ public static class ShipAi
         manager.Pilot.GetTargetManager().SubmitForcedTarget(target);
     }
 
-    public static void SetPlayerEnemyClamp(uint ship, int minimum, int max)
+    public static void SetPlayerEnemyClamp(ObjectId ship, int minimum, int max)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
         if (@object == null)
@@ -1763,99 +1779,96 @@ public static class ShipAi
         manager.Pilot.GetTargetManager().SetPlayerEnemyClamp(minimum, max);
     }
 
-    internal const ShipAi.OperationResult OperationAccepted = (ShipAi.OperationResult)1;
-
-    internal const ShipAi.OperationResult OperationBusy = (ShipAi.OperationResult)2;
-
-    internal const ShipAi.OperationResult OperationNoShip = (ShipAi.OperationResult)4;
-
-    internal const ShipAi.OperationResult OperationFailed = (ShipAi.OperationResult)5;
-
-    internal static int DirectiveBehavior(int type)
+    internal static BehaviorType DirectiveBehavior(OperationType type)
     {
         switch (type)
         {
-            case 3: return 2;
-            case 4: return 17;
-            case 5: return 3;
-            case 7: return 15;
-            case 9: return 16;
-            case 12: return 20;
-            case 13: return 7;
-            case 14: return 8;
-            case 15: return 9;
-            case 17: return 14;
-            case 20: return 6;
-            default: return -1;
+            case OperationType.DirectiveGoto: return BehaviorType.Goto;
+            case OperationType.DirectiveFollow: return BehaviorType.Follow;
+            case OperationType.DirectiveTrail: return BehaviorType.Trail;
+            case OperationType.DirectiveFace: return BehaviorType.Face;
+            case OperationType.DirectiveTractorBeam: return BehaviorType.Loot;
+            case OperationType.DirectiveDelay: return BehaviorType.Delay;
+            case OperationType.DirectiveDock: return BehaviorType.Dock;
+            case OperationType.DirectiveLaunch: return BehaviorType.Launch;
+            case OperationType.DirectiveInstantTradelane: return BehaviorType.InstantTradeLane;
+            case OperationType.DirectiveGuide: return BehaviorType.Guide;
+            case OperationType.DirectiveIdle: return BehaviorType.Idle;
+            default: return BehaviorType.None;
         }
     }
 
-    internal static Ship? PlayerShip(SpaceObject? @object)
+    private static SpaceObject Follower(SpaceObject?[] followers, uint index)
     {
-        Ship? ship = ObjectCast.To<Ship>(@object.GetCommonObject());
+        return followers[index] ?? throw new global::System.InvalidOperationException("The formation lists no ship at the index.");
+    }
+
+    internal static Ship? PlayerShip(SpaceObject @object)
+    {
+        Ship? ship = @object.GetCommonObject() as Ship;
         return ship != null && ship.IsPlayer() ? ship : null;
     }
 
-    internal static void SendFormation(SpaceObject? leader, SpaceObject? leavingShip)
+    internal static void SendFormation(SpaceObject leader, SpaceObject? leavingShip)
     {
-        SpaceObject?[] followers = new SpaceObject?[16];
+        SpaceObject?[] followers = new SpaceObject?[Common.Ai.Formation.ListedFollowers];
         uint count = (uint)leader.GetFormationFollowerCount();
-        leader.GetFormationFollowers(followers, 16);
-        if (count > 16)
+        leader.GetFormationFollowers(followers, Common.Ai.Formation.ListedFollowers);
+        if (count > Common.Ai.Formation.ListedFollowers)
         {
-            count = 16;
+            count = Common.Ai.Formation.ListedFollowers;
         }
 
-        global::System.Collections.Generic.List<uint> formation = new();
+        global::System.Collections.Generic.List<ObjectId> formation = new();
         if (leavingShip == null || count != 0)
         {
             formation.Add(leader.GetId());
         }
         for (uint followerIndex = 0; followerIndex < count; followerIndex++)
         {
-            if (leavingShip == null || followers[followerIndex].GetId() != leavingShip.GetId())
+            if (leavingShip == null || Follower(followers, followerIndex).GetId() != leavingShip.GetId())
             {
-                formation.Add(followers[followerIndex].GetId());
+                formation.Add(Follower(followers, followerIndex).GetId());
             }
         }
 
         for (uint followerIndex = 0; followerIndex < count; followerIndex++)
         {
-            Ship? ship = PlayerShip(followers[followerIndex]);
+            Ship? ship = PlayerShip(Follower(followers, followerIndex));
             if (ship != null)
             {
-                ServerModule.Current._client.SendFormationMembers(ship.GetOwnerPlayer(), formation);
+                ServerModule.Current.Client.SendFormationMembers(ship.GetOwnerPlayer(), formation);
             }
         }
         Ship? leaderShip = PlayerShip(leader);
         if (leaderShip != null)
         {
-            ServerModule.Current._client.SendFormationMembers(leaderShip.GetOwnerPlayer(), formation);
+            ServerModule.Current.Client.SendFormationMembers(leaderShip.GetOwnerPlayer(), formation);
         }
     }
 
-    internal static ShipAi.OperationResult SubmitPlayerDirective(uint client, ShipAi.Operation? operation)
+    internal static ShipAi.OperationResult SubmitPlayerDirective(ClientId client, ShipAi.Operation operation)
     {
         SetDirectivePacket directive = new();
 
-        switch ((int)operation.Type)
+        switch (operation.Type)
         {
-            case 21:
-                directive.Kind = (uint)DirectiveKind.DirectiveCancel;
+            case OperationType.DirectiveCancel:
+                directive.Kind = DirectiveKind.Cancel;
                 break;
 
-            case 12:
+            case OperationType.DirectiveDelay:
             {
                 ShipAi.DelayDirective delay = (ShipAi.DelayDirective)operation;
-                directive.Kind = (uint)DirectiveKind.DirectiveDelay;
+                directive.Kind = DirectiveKind.Delay;
                 directive.DelayTime = delay.Time;
                 break;
             }
 
-            case 13:
+            case OperationType.DirectiveDock:
             {
                 ShipAi.DockDirective dock = (ShipAi.DockDirective)operation;
-                directive.Kind = (uint)DirectiveKind.DirectiveDock;
+                directive.Kind = DirectiveKind.Dock;
                 directive.DockTarget = dock.Target;
                 directive.DockDirectionRing = dock.DirectionRing;
                 directive.DockUseIndex = dock.UseIndex;
@@ -1866,10 +1879,10 @@ public static class ShipAi
                 break;
             }
 
-            case 4:
+            case OperationType.DirectiveFollow:
             {
                 ShipAi.FollowDirective follow = (ShipAi.FollowDirective)operation;
-                directive.Kind = (uint)DirectiveKind.DirectiveFollow;
+                directive.Kind = DirectiveKind.Follow;
                 directive.FollowTarget = follow.Target;
                 directive.FollowDistance = follow.Distance;
                 directive.FollowOffset = follow.Offset;
@@ -1877,15 +1890,15 @@ public static class ShipAi
                 break;
             }
 
-            case 20:
-                directive.Kind = (uint)DirectiveKind.DirectiveIdle;
+            case OperationType.DirectiveIdle:
+                directive.Kind = DirectiveKind.Idle;
                 break;
 
-            case 3:
+            case OperationType.DirectiveGoto:
             {
                 ShipAi.GotoDirective gotoOperation = (ShipAi.GotoDirective)operation;
-                directive.Kind = (uint)DirectiveKind.DirectiveGoto;
-                directive.GotoType = (uint)gotoOperation.GotoType;
+                directive.Kind = DirectiveKind.Goto;
+                directive.GotoType = gotoOperation.GotoType;
                 directive.GotoPosition = gotoOperation.Position;
                 directive.GotoTarget = gotoOperation.Target;
                 directive.GotoSpline0 = gotoOperation.Spline.Points[0];
@@ -1905,10 +1918,10 @@ public static class ShipAi
             }
 
             default:
-                return OperationFailed;
+                return OperationResult.Failed;
         }
 
-        ServerModule.Current._client.SendSetDirective(client, directive);
-        return OperationAccepted;
+        ServerModule.Current.Client.SendSetDirective(client, directive);
+        return OperationResult.Accepted;
     }
 }

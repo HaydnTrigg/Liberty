@@ -13,16 +13,16 @@ public class NumberObjective : MissionObjective
     {
     }
 
-    public override void Write(TextWriter? file)
+    public override void Write(TextWriter file)
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 8;
+        return MissionObjectiveType.Number;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }

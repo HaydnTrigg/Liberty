@@ -6,12 +6,12 @@ public class SetNeuroNetObjectiveAction : TriggerAction
 {
     public IdString Objective = new();
 
-    public int State;
+    public ObjectiveState State;
 
-    public SetNeuroNetObjectiveAction(MissionBase? mission) : base(mission)
+    public SetNeuroNetObjectiveAction(MissionBase mission) : base(mission)
     {
         Objective = new("");
-        State = 0x3A;
+        State = new() { Kind = ObjectiveKind.Step, Queued = true, Logged = true };
     }
 
     public override void Read(IniFileReader ini)
@@ -19,18 +19,18 @@ public class SetNeuroNetObjectiveAction : TriggerAction
         Objective.Id = NicknameId.Create(ini.GetValueString(0));
         if (!ini.IsValueEmpty(1))
         {
-            string? kind = ini.GetValueString(1);
+            string kind = ini.GetValueString(1);
             if (string.Equals(kind, "HISTORY", StringComparison.OrdinalIgnoreCase))
             {
-                State = 0x12A;
+                State = new() { Kind = ObjectiveKind.Step, Logged = true, RepeatChanges = true };
             }
             else if (string.Equals(kind, "OBJECTIVE", StringComparison.OrdinalIgnoreCase))
             {
-                State = 0x11A;
+                State = new() { Kind = ObjectiveKind.Step, Queued = true, RepeatChanges = true };
             }
             else if (string.Equals(kind, "OBJECTIVE_HISTORY", StringComparison.OrdinalIgnoreCase))
             {
-                State = 0x13A;
+                State = new() { Kind = ObjectiveKind.Step, Queued = true, Logged = true, RepeatChanges = true };
             }
         }
     }

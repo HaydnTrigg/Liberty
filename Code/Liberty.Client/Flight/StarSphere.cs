@@ -1,3 +1,5 @@
+using Liberty.Client.Common;
+
 namespace Liberty.Client.Flight;
 
 public class StarSphere
@@ -104,15 +106,15 @@ public class StarSphere
         }
         if (BasicStars.IsValid())
         {
-            appearance.RenderStarsphere(camera!, BasicStars.Instance);
+            appearance.RenderStarsphere(Require(camera), BasicStars.Instance);
         }
         if (ComplexStars.IsValid())
         {
-            appearance.RenderStarsphere(camera!, ComplexStars.Instance);
+            appearance.RenderStarsphere(Require(camera), ComplexStars.Instance);
         }
         if (Nebulae.IsValid())
         {
-            appearance.RenderStarsphere(camera!, Nebulae.Instance);
+            appearance.RenderStarsphere(Require(camera), Nebulae.Instance);
         }
     }
 }

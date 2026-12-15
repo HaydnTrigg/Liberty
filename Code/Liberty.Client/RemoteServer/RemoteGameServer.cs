@@ -66,7 +66,7 @@ public class RemoteGameServer : RemoteServerStub
     {
     }
 
-    public override void Connect(string? address, string? password)
+    public override void Connect(string address, string? password)
     {
         if (_connection == null)
         {
@@ -76,7 +76,7 @@ public class RemoteGameServer : RemoteServerStub
         global::System.Guid guid = global::Liberty.Network.NetworkApplication.ApplicationId;
         _connection.SetGuid(guid);
 
-        string text = address!;
+        string text = address;
         int colon = text.LastIndexOf(':');
         if (colon == -1)
         {
@@ -98,7 +98,7 @@ public class RemoteGameServer : RemoteServerStub
         _connection.Connect(host, ports.ToArray(), password);
     }
 
-    public override void Disconnect(uint client)
+    public override void Disconnect(ClientId client)
     {
         Disconnected();
     }
@@ -107,15 +107,15 @@ public class RemoteGameServer : RemoteServerStub
     {
         if (_client != null)
         {
-            _client.DropClient(0);
+            _client.DropClient(ClientId.None);
         }
     }
 
-    public override void PushToServer(Packet? packet)
+    public override void PushToServer(Packet packet)
     {
         byte[] buffer = new byte[MaxPacketSize];
         uint written = 0;
-        if (_connection != null && packet!.Serialize(buffer, (uint)buffer.Length, ref written) == PacketResult.Ok)
+        if (_connection != null && packet.Serialize(buffer, (uint)buffer.Length, ref written) == PacketResult.Ok)
         {
             _connection.Send(new global::System.ReadOnlySpan<byte>(buffer, 0, (int)written));
         }
@@ -131,14 +131,14 @@ public class RemoteGameServer : RemoteServerStub
             position += 2;
             left -= 2;
 
-            Packet? packet = Factory?.CreatePacket((uint)(header >> 8), (uint)(header & 0xFF));
+            Packet? packet = Factory?.CreatePacket((PacketDirection)(header >> 8), (uint)(header & 0xFF));
             if (packet == null)
             {
                 continue;
             }
 
             uint read = 0;
-            if (packet!.Deserialize(global::System.MemoryExtensions.AsMemory(message, position), left, ref read) != PacketResult.Ok)
+            if (packet.Deserialize(global::System.MemoryExtensions.AsMemory(message, position), left, ref read) != PacketResult.Ok)
             {
                 continue;
             }

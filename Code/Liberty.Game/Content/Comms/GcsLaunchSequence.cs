@@ -12,25 +12,26 @@ public class GcsLaunchSequence : GcsSequence
 
     public SystemInfo? System;
 
-    public uint Station;
+    public ObjectId Station;
 
-    public uint Ship;
+    public ObjectId Ship;
 
-    public int DockType;
+    public TerminalType DockType;
 
-    public GcsLaunchSequence(GcsLaunchEvent? @event)
+    public GcsLaunchSequence(GcsLaunchEvent @event)
     {
-        System = @event.System;
+        SystemInfo system = @event.RequiredSystem;
+        System = system;
         Station = @event.Sender;
         Ship = @event.Receiver;
         DockType = @event.DockType;
 
         Lines.EnsureCapacity(2);
 
-        if (GcsSequence.AddSequenceLine(this, ref System, new GcsDockLaunch(System, Station, Ship, DockType)) &&
+        if (GcsSequence.AddSequenceLine(this, ref System, new GcsDockLaunch(system, Station, Ship, DockType)) &&
             ContentPlayer.FindByShip(Ship) == null)
         {
-            GcsSequence.AddSequenceLine(this, ref System, new GcsAcknowledge(System, Ship, Station));
+            GcsSequence.AddSequenceLine(this, ref System, new GcsAcknowledge(system, Ship, Station));
         }
     }
 }

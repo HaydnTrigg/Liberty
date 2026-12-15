@@ -10,15 +10,15 @@ namespace Liberty.Game.Content.Docking;
 
 public static class GateLocks
 {
-    public static bool IsGateLocked(uint client, uint gate)
+    public static bool IsGateLocked(ClientId client, ObjectId gate)
     {
         LockedGate? locked = FindLockedGate(gate);
         return locked != null && locked.IsLocked(client);
     }
 
-    public static bool IsDockLocked(uint ship, uint objectId)
+    public static bool IsDockLocked(ObjectId ship, ObjectId objectId)
     {
-        if (ship == 0)
+        if (ship == ObjectId.None)
         {
             return false;
         }
@@ -29,9 +29,9 @@ public static class GateLocks
             return IsGateLocked(player.Client, objectId);
         }
 
-        uint system = 0;
+        SystemId system = SystemId.None;
         SpaceObjects.GetSystem(objectId, ref system);
-        if (!NicknameId.IsNull(system))
+        if (system.IsValid)
         {
             SystemInfo? info = SystemInfo.Get(system);
             if (info != null)
@@ -46,14 +46,14 @@ public static class GateLocks
         return false;
     }
 
-    public static void StopLockedFollowers(uint ship, uint objectId)
+    public static void StopLockedFollowers(ObjectId ship, ObjectId objectId)
     {
-        if (NicknameId.IsNull(ship))
+        if (!ship.IsValid)
         {
             return;
         }
 
-        uint system = 0;
+        SystemId system = SystemId.None;
         SpaceObjects.GetSystem(ship, ref system);
         SystemInfo? info = SystemInfo.Get(system);
         if (info == null)
@@ -67,8 +67,8 @@ public static class GateLocks
             return;
         }
 
-        List<NpcDirectives?> followers = NpcGroups.CollectFollowers(npc.Leader);
-        foreach (NpcDirectives? follower in followers)
+        List<NpcDirectives> followers = NpcGroups.CollectFollowers(npc.Leader);
+        foreach (NpcDirectives follower in followers)
         {
             ContentPlayer? player = ContentPlayer.FindByShip(follower.GetId());
             if (player != null)
@@ -82,33 +82,33 @@ public static class GateLocks
         }
     }
 
-    public static void LockGateForNpcs(uint gate)
+    public static void LockGateForNpcs(ObjectId gate)
     {
         ContentModule.Current._npcLockedGates.AddUnique(gate);
     }
 
-    public static void UnlockGateForNpcs(uint gate)
+    public static void UnlockGateForNpcs(ObjectId gate)
     {
         ContentModule.Current._npcLockedGates.Remove(gate);
     }
 
-    public static bool IsDockDenied(uint objectId)
+    public static bool IsDockDenied(ObjectId objectId)
     {
         return ContentModule.Current._npcLockedGates.Contains(objectId);
     }
 
-    public static void GetLockedGates(uint client, VectorSet<uint> gates)
+    public static void GetLockedGates(ClientId client, VectorSet<ObjectId> gates)
     {
         foreach (LockedGate locked in ContentModule.Current._lockedGates)
         {
-            if (locked.Clients.Contains(client) || locked.Clients.Contains(ObjectIds.All))
+            if (locked.Clients.Contains(client) || locked.Clients.Contains(ClientId.All))
             {
                 gates.AddUnique(locked.Gate);
             }
         }
     }
 
-    public static void LockGate(uint client, uint gate)
+    public static void LockGate(ClientId client, ObjectId gate)
     {
         LockedGate? locked = FindLockedGate(gate);
         if (locked != null)
@@ -117,15 +117,15 @@ public static class GateLocks
         }
         else
         {
-            VectorSet<uint> clients = new();
+            VectorSet<ClientId> clients = new();
             clients.AddUnique(client);
             ContentModule.Current._lockedGates.Add(new LockedGate(gate, clients));
         }
     }
 
-    public static void UnlockGate(uint client, uint gate)
+    public static void UnlockGate(ClientId client, ObjectId gate)
     {
-        if (client == ObjectIds.All)
+        if (client == ClientId.All)
         {
             LockedGate? locked = FindLockedGate(gate);
             if (locked != null)
@@ -133,7 +133,7 @@ public static class GateLocks
                 ContentModule.Current._lockedGates.Remove(locked);
             }
         }
-        else if (gate == 0)
+        else if (gate == ObjectId.None)
         {
             for (int index = 0; index < ContentModule.Current._lockedGates.Count;)
             {
@@ -141,7 +141,7 @@ public static class GateLocks
                 locked.Clients.Remove(client);
                 if (GameApi.SinglePlayer())
                 {
-                    locked.Clients.Remove(ObjectIds.All);
+                    locked.Clients.Remove(ClientId.All);
                 }
                 if (locked.Clients.Count == 0)
                 {
@@ -161,7 +161,7 @@ public static class GateLocks
                 locked.Clients.Remove(client);
                 if (GameApi.SinglePlayer())
                 {
-                    locked.Clients.Remove(ObjectIds.All);
+                    locked.Clients.Remove(ClientId.All);
                 }
                 if (locked.Clients.Count == 0)
                 {
@@ -171,27 +171,27 @@ public static class GateLocks
         }
     }
 
-    internal static LockedGate? FindLockedGate(uint gate)
+    internal static LockedGate? FindLockedGate(ObjectId gate)
     {
         return ContentModule.Current._lockedGates.Find(locked => locked.Gate == gate);
     }
 
-    public static void Save(TextWriter? file)
+    public static void Save(TextWriter file)
     {
-        VectorSet<uint> gates = new();
+        VectorSet<ObjectId> gates = new();
 
-        GateLocks.GetLockedGates(ObjectIds.All, gates);
+        GateLocks.GetLockedGates(ClientId.All, gates);
         if (ContentModule.Current._npcLockedGates.Count != 0 || gates.Count != 0)
         {
-            file!.WriteLine("[locked_gates]");
+            file.WriteLine("[locked_gates]");
         }
-        foreach (uint gate in ContentModule.Current._npcLockedGates)
+        foreach (ObjectId gate in ContentModule.Current._npcLockedGates)
         {
-            file!.WriteLine(Invariant($"npc_locked_gate = {gate}"));
+            file.WriteLine(Invariant($"npc_locked_gate = {gate}"));
         }
-        foreach (uint gate in gates)
+        foreach (ObjectId gate in gates)
         {
-            file!.WriteLine(Invariant($"locked_gate = {gate}"));
+            file.WriteLine(Invariant($"locked_gate = {gate}"));
         }
     }
 
@@ -207,13 +207,13 @@ public static class GateLocks
             {
                 if (ini.IsValue("locked_gate"))
                 {
-                    uint gate = (uint)ini.GetValueInt(0);
+                    ObjectId gate = new ObjectId((uint)ini.GetValueInt(0));
 
-                    GateLocks.LockGate(ObjectIds.All, gate);
+                    GateLocks.LockGate(ClientId.All, gate);
                 }
                 else if (ini.IsValue("npc_locked_gate"))
                 {
-                    uint gate = (uint)ini.GetValueInt(0);
+                    ObjectId gate = new ObjectId((uint)ini.GetValueInt(0));
 
                     GateLocks.LockGateForNpcs(gate);
                 }

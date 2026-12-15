@@ -29,7 +29,7 @@ public class ModelLibraries
     {
         if (Textures != NoLibrary)
         {
-            RenderHost.Textures!.FreeLibrary(Textures);
+            RenderHost.Textures.FreeLibrary(Textures);
             Textures = NoLibrary;
         }
         if (Materials != NoLibrary)
@@ -72,14 +72,14 @@ public class ModelLibraries
             {
                 maxSize = 128;
             }
-            previousLodLoadMin = RenderHost.Textures!.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
-            RenderHost.Textures!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, (uint)maxSize);
+            previousLodLoadMin = RenderHost.Textures.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
+            RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, (uint)maxSize);
         }
 
-        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures!.LoadLibrary(fileSystem, out Textures);
+        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures.LoadLibrary(fileSystem, out Textures);
         if (limited)
         {
-            RenderHost.Textures!.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, previousLodLoadMin);
+            RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, previousLodLoadMin);
         }
         return result >= global::Liberty.Graphics.GraphicsResult.Ok;
     }

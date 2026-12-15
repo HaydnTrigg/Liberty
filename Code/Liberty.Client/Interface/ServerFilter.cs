@@ -1,9 +1,11 @@
+using System;
 using System.Globalization;
 using Liberty.Client.Common;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
-public class ServerFilter : ServerFilterBase
+public class ServerFilter : ServerFilterBase, IWindowSetup
 {
     public bool FilterPing;
 
@@ -37,9 +39,9 @@ public class ServerFilter : ServerFilterBase
         MaxPing = 1000;
     }
 
-    public override bool Matches(ServerInfo? server)
+    public override bool Matches(ServerInfo server)
     {
-        if (FilterPing && server!.Ping > MaxPing)
+        if (FilterPing && server.Ping > MaxPing)
         {
             return false;
         }
@@ -47,15 +49,15 @@ public class ServerFilter : ServerFilterBase
         {
             return false;
         }
-        if (FilterVersion && server!.Version != ClientMain.ClientVersion)
+        if (FilterVersion && server.Version != ClientMain.ClientVersion)
         {
             return false;
         }
-        if (FilterPassword && server!.RequiresPassword)
+        if (FilterPassword && server.RequiresPassword)
         {
             return false;
         }
-        if (FilterLan && !server!.Lan)
+        if (FilterLan && !server.Lan)
         {
             return false;
         }
@@ -119,9 +121,9 @@ public class ServerFilter : ServerFilterBase
 
     internal const float EditBoxX = 0.14000000059604645f;
 
-    internal const uint IdsTitle = 0x60079;
+    internal const StringId IdsTitle = (StringId)0x60079;
 
-    internal const int IdsAccept = 0xBDB;
+    internal const StringId IdsAccept = (StringId)0xBDB;
 
     internal const int PingLength = 4;
 
@@ -139,18 +141,18 @@ public class ServerFilter : ServerFilterBase
 
         public bool HasEditBox;
 
-        public uint Label;
+        public StringId Label;
 
-        public int ToolTip;
+        public StringId ToolTip;
     }
 
     internal static readonly FilterDescription[] s_filters =
     {
-        new FilterDescription { Y = 0.12f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = 0.12f, HasEditBox = true, Label = 0x60078, ToolTip = 7000 },
-        new FilterDescription { Y = 0.06f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = 0x60074, ToolTip = 7001 },
-        new FilterDescription { Y = 0.0f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = 0x60073, ToolTip = 7002 },
-        new FilterDescription { Y = -0.06f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = 0x60077, ToolTip = 7004 },
-        new FilterDescription { Y = -0.12f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = 0x60075, ToolTip = 7005 },
+        new FilterDescription { Y = 0.12f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = 0.12f, HasEditBox = true, Label = (StringId)0x60078, ToolTip = (StringId)7000 },
+        new FilterDescription { Y = 0.06f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = (StringId)0x60074, ToolTip = (StringId)7001 },
+        new FilterDescription { Y = 0.0f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = (StringId)0x60073, ToolTip = (StringId)7002 },
+        new FilterDescription { Y = -0.06f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = (StringId)0x60077, ToolTip = (StringId)7004 },
+        new FilterDescription { Y = -0.12f, Z = RowZ, CheckX = CheckX, LabelX = LabelX, EditBoxX = EditBoxX, HasEditBox = false, Label = (StringId)0x60075, ToolTip = (StringId)7005 },
     };
 
     internal const int FilterCount = 5;
@@ -180,7 +182,7 @@ public class ServerFilter : ServerFilterBase
             if (EditBox != null)
             {
                 EditBox.Unfocus(false);
-                if (EditBox.HitTest(WindowManager.GetMousePosition()) || Label!.HitTest(WindowManager.GetMousePosition()))
+                if (EditBox.HitTest(WindowManager.GetMousePosition()) || Label.HitTest(WindowManager.GetMousePosition()))
                 {
                     EditBox.Focus();
                     return true;
@@ -189,49 +191,51 @@ public class ServerFilter : ServerFilterBase
             return false;
         }
 
-        public ToggleButtonControl? Check;
+        public ToggleButtonControl Check { get => field ?? throw new InvalidOperationException("The row is not initialized."); private set; }
 
-        public RichTextWindow? Label;
+
+        public RichTextWindow Label { get => field ?? throw new InvalidOperationException("The row is not initialized."); private set; }
+
 
         public RichTextEditWindow? EditBox;
 
-        internal void Initialize(WindowControl? parent, FilterDescription? description)
+        internal void Initialize(WindowControl parent, FilterDescription description)
         {
-            Check = parent!.CreateToggleButton($"FilterCheck{s_itemCount}",
+            Check = parent.CreateToggleButton($"FilterCheck{s_itemCount}",
                 "Interface\\NeuroNet\\Inventory\\check.3db", "Interface\\NeuroNet\\Inventory\\repairblackbox.3db",
-                "ui_shipview_select", null, new Vector(description!.CheckX, description.Y, description.Z), null, new Vector(0.012f, 0.012f, 0.0f),
+                "ui_shipview_select", null, new Vector(description.CheckX, description.Y, description.Z), null, new Vector(0.012f, 0.012f, 0.0f),
                 false, false, description.ToolTip, description.ToolTip);
-            Check!.SetDrawWire(true);
+            Check.SetDrawWire(true);
 
-            Label = (RichTextWindow?)WindowManager.CreateWindow($"FilterLabel{s_itemCount}", "RichTextWin", parent, null);
+            Label = WindowManager.RequireNewWindow<RichTextWindow>($"FilterLabel{s_itemCount}", "RichTextWin", parent);
             {
                 RenderDisplayList text = new RenderDisplayList();
                 RichText.ReadInfocard(description.Label, text);
-                Label!.Clear();
-                Label.Append(new StyleNode(RichTextStyle.Label));
+                Label.Clear();
+                Label.Append(new StyleNode(TextStyle.Label));
                 Label.Append(text);
             }
             Label.SetPosition(new Vector(description.LabelX, RowHeight * 0.5f + description.Y, description.Z) + parent.Offset);
             Label.SetSize(description.HasEditBox ? LabelWidthShort : LabelWidth, RowHeight);
-            Label.GetToolTip()!.TextId = (uint)description.ToolTip;
+            Label.Tip.TextId = description.ToolTip;
             Label.SetHasTip(true);
-            Label.SetVerticalAlign(BaseRichTextWindow.AlignCenter);
+            Label.SetVerticalAlign(RichTextAlignment.Center);
 
             if (description.HasEditBox)
             {
-                EditBox = (RichTextEditWindow?)WindowManager.CreateWindow($"FilterData{s_itemCount}", "RichTextEditWin",
-                    parent, null);
-                EditBox!.SetPosition(new Vector(description.EditBoxX, RowHeight * 0.5f + description.Y, description.Z) + parent.Offset);
+                EditBox = WindowManager.RequireNewWindow<RichTextEditWindow>($"FilterData{s_itemCount}", "RichTextEditWin",
+                    parent);
+                EditBox.SetPosition(new Vector(description.EditBoxX, RowHeight * 0.5f + description.Y, description.Z) + parent.Offset);
                 EditBox.SetSize(EditBoxWidth, RowHeight);
                 EditBox.SetUseStyle(true);
                 EditBox.SetIme(false);
-                EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+                EditBox.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
                 EditBox.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
                 EditBox.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
                 EditBox.SetMaxLength(PingLength);
                 EditBox.SetOutline(true);
                 EditBox.SetOutlineColor(InterfaceColors.LightBlueAlpha);
-                EditBox.SetVerticalAlign(BaseRichTextWindow.AlignCenter);
+                EditBox.SetVerticalAlign(RichTextAlignment.Center);
             }
             else
             {
@@ -251,7 +255,7 @@ public class ServerFilter : ServerFilterBase
 
         public void Restore()
         {
-            Filter!.CopyFrom(Saved);
+            Require(Filter).CopyFrom(Saved);
         }
 
         public RichTextWireButtonControl? AcceptButton;
@@ -260,7 +264,7 @@ public class ServerFilter : ServerFilterBase
 
         public RichTextWindow? Title;
 
-        internal FilterItem[] _items = Arrays.New<FilterItem>(5);
+        internal FilterItem[] _items = Arrays.New<FilterItem>(FilterCount);
 
         public ServerFilter? Filter;
 
@@ -270,14 +274,14 @@ public class ServerFilter : ServerFilterBase
         {
             if (Filter != null)
             {
-                Filter.FilterPing = !_items[0].Check!.State;
-                Filter.FilterLogin = !_items[1].Check!.State;
-                Filter.FilterVersion = !_items[2].Check!.State;
-                Filter.FilterPassword = !_items[3].Check!.State;
-                Filter.FilterLan = !_items[4].Check!.State;
+                Filter.FilterPing = !_items[0].Check.State;
+                Filter.FilterLogin = !_items[1].Check.State;
+                Filter.FilterVersion = !_items[2].Check.State;
+                Filter.FilterPassword = !_items[3].Check.State;
+                Filter.FilterLan = !_items[4].Check.State;
 
                 string text = "";
-                _items[0].EditBox!.GetText(ref text, 16);
+                Require(_items[0].EditBox).GetText(ref text, 16);
                 Filter.MaxPing = (uint)LeadingNumber.Integer(text);
             }
         }
@@ -286,20 +290,20 @@ public class ServerFilter : ServerFilterBase
         {
             if (Filter != null)
             {
-                _items[0].Check!.SetState(!Filter.FilterPing);
-                _items[1].Check!.SetState(!Filter.FilterLogin);
-                _items[2].Check!.SetState(!Filter.FilterVersion);
-                _items[3].Check!.SetState(!Filter.FilterPassword);
-                _items[4].Check!.SetState(!Filter.FilterLan);
+                _items[0].Check.SetState(!Filter.FilterPing);
+                _items[1].Check.SetState(!Filter.FilterLogin);
+                _items[2].Check.SetState(!Filter.FilterVersion);
+                _items[3].Check.SetState(!Filter.FilterPassword);
+                _items[4].Check.SetState(!Filter.FilterLan);
 
                 string text = Filter.MaxPing.ToString(CultureInfo.InvariantCulture);
-                _items[0].EditBox!.SetText(text);
+                Require(_items[0].EditBox).SetText(text);
             }
         }
 
-        public override bool Setup(Window3D? parent, object? argument)
+        public override bool Setup(Window3D? parent, IWindowSetup? setup)
         {
-            if (!base.Setup(parent, 0))
+            if (!base.Setup(parent, null))
             {
                 return false;
             }
@@ -310,25 +314,26 @@ public class ServerFilter : ServerFilterBase
                 Offset + new Vector(0.0f, 0.0f, 0.01f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, true, false,
                 0);
 
-            Filter = (ServerFilter?)argument;
-            Saved.CopyFrom(Filter!);
+            ServerFilter filter = RequireSetup<ServerFilter>(setup);
+            Filter = filter;
+            Saved.CopyFrom(filter);
 
-            Title = (RichTextWindow?)WindowManager.CreateWindow("FilterTitle", "RichTextWin", this, null);
-            Title!.SetPosition(new Vector(TitleX, TitleY, 0.0f) + Offset);
+            Title = WindowManager.RequireNewWindow<RichTextWindow>("FilterTitle", "RichTextWin", this);
+            Title.SetPosition(new Vector(TitleX, TitleY, 0.0f) + Offset);
             Title.SetSize(TitleWidth, TitleHeight);
             {
                 RenderDisplayList text = new RenderDisplayList();
                 RichText.ReadInfocard(IdsTitle, text);
                 Title.Clear();
-                Title.Append(new StyleNode(RichTextStyle.Text));
-                Title.Append(new StyleNode(RichTextStyle.Title));
+                Title.Append(new StyleNode(TextStyle.Text));
+                Title.Append(new StyleNode(TextStyle.Title));
                 Title.Append(text);
             }
 
             CancelButton = CreateButtonControl("FilterCancel", "Interface\\NeuroNet\\Inventory\\X.3db", null,
-                "ui_select_item", null, new Vector(0.225f, 0.175f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
+                "ui_select_item", null, new Vector(0.225f, 0.175f, -1.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
             AcceptButton = CreateRichTextButton("FilterOk", "ui_select_item", new Vector(0.0f, -0.17f, -1.0f),
-                new Vector(0.05f, 0.017f, 0.0f), false, IdsAccept, ResourceStrings.IdsOk, 0, 0);
+                new Vector(0.05f, 0.017f, 0.0f), false, IdsAccept, ResourceStrings.IdsOk, UserCommand.None);
 
             for (int filterIndex = 0; filterIndex < FilterCount; filterIndex++)
             {
@@ -352,9 +357,9 @@ public class ServerFilter : ServerFilterBase
             return false;
         }
 
-        public override bool OnMouseButton(WindowEvent? mouseEvent)
+        public override bool OnMouseButton(WindowEvent mouseEvent)
         {
-            if (mouseEvent!.Type == WindowEvent.Pressed)
+            if (mouseEvent.Type == WindowEventType.Pressed)
             {
                 for (int filterIndex = 0; filterIndex < FilterCount; filterIndex++)
                 {
@@ -367,9 +372,9 @@ public class ServerFilter : ServerFilterBase
             return true;
         }
 
-        public override bool HandleCommand(int command, WindowControl? sender, int value)
+        public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
         {
-            if (command == ControlNotification.EditEntered)
+            if (command == WindowCommand.EditEntered)
             {
                 if (_items[0].EditBox == sender)
                 {
@@ -378,7 +383,7 @@ public class ServerFilter : ServerFilterBase
                     return true;
                 }
             }
-            else if (command == ControlNotification.EditCancelled)
+            else if (command == WindowCommand.EditCancelled)
             {
                 Restore();
                 Close();
@@ -387,7 +392,7 @@ public class ServerFilter : ServerFilterBase
             return base.HandleCommand(command, sender, value);
         }
 
-        public override bool HandleMessage(uint message, WindowControl? sender, int value)
+        public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
         {
             if (message == ControlNotification.Clicked)
             {

@@ -4,6 +4,6 @@ public class ClientSelectCharacterPacket : CharacterIdPacket
 {
     public ClientSelectCharacterPacket()
     {
-        SetType(ClientPacketType.SelectCharacter);
+        SetType(PacketType.SelectCharacter);
     }
 }

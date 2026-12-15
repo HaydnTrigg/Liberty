@@ -5,12 +5,12 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class TetherBrokeCondition : TriggerCondition
 {
-    public TetherBrokeCondition(MissionBase? mission) : base(mission)
+    public TetherBrokeCondition(MissionBase mission) : base(mission)
     {
         Ship = "";
         OtherShip = "";
-        ShipId = 0;
-        OtherShipId = 0;
+        ShipId = ObjectId.None;
+        OtherShipId = ObjectId.None;
         Tethered = false;
         DistanceSquared = 0.0f;
         InnerDistanceSquared = 0.0f;
@@ -22,9 +22,9 @@ public class TetherBrokeCondition : TriggerCondition
 
     public string OtherShip { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint ShipId;
+    public ObjectId ShipId;
 
-    public uint OtherShipId;
+    public ObjectId OtherShipId;
 
     public bool Tethered;
 
@@ -72,7 +72,7 @@ public class TetherBrokeCondition : TriggerCondition
         OtherShipId = Mission.FindShipId(OtherShip);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         bool result = false;
 
@@ -84,12 +84,11 @@ public class TetherBrokeCondition : TriggerCondition
         ShipId = Mission.FindShipId(Ship);
         OtherShipId = Mission.FindShipId(OtherShip);
 
-        if (!NicknameId.IsNull(ShipId) && !NicknameId.IsNull(OtherShipId))
+        if (ShipId.IsValid && OtherShipId.IsValid)
         {
             float distance = SpaceGeometry.GetDistanceSquared(ShipId, OtherShipId);
-            ShipTetherMessage? tether = (ShipTetherMessage?)data;
 
-            if (tether != null && ShipId == tether.Ship && OtherShipId == tether.Object)
+            if (message is ShipTetherMessage tether && ShipId == tether.Ship && OtherShipId == tether.Object)
             {
                 Tethered = true;
             }
@@ -122,9 +121,9 @@ public class TetherBrokeCondition : TriggerCondition
         return result;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_TetherBroke = {TimeApart:F6}, {LastDistanceSquared:F6}"));
+        file.WriteLine(Invariant($"Cnd_TetherBroke = {TimeApart:F6}, {LastDistanceSquared:F6}"));
     }
 
     public override void Load(IniFileReader ini)

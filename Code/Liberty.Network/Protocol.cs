@@ -8,6 +8,10 @@ internal static class Protocol
 
     public const int FrameHeaderSize = 5;
 
+    public const int FrameKindOffset = sizeof(uint);
+
+    public const byte CompressedBatch = 1;
+
     public const int MaxFrameSize = 1 << 20;
 
     public const int MaxBatchContent = 512 << 10;
@@ -29,6 +33,8 @@ internal static class Protocol
     public const int HandshakeTimeout = 5000;
 
     public const int KeepAliveInterval = 1000;
+
+    public const int KeepAliveCheckInterval = 250;
 
     public const int DeadTimeout = 30000;
 

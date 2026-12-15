@@ -5,7 +5,7 @@ namespace Liberty.Game.Server;
 
 public static class ServerCensus
 {
-    internal static void WriteRecords<T>(CensusWriter census, string? key, RecordList<T> records) where T : BroadcastRecord, IBroadcastRecord
+    internal static void WriteRecords<T>(CensusWriter census, string key, RecordList<T> records) where T : BroadcastRecord, IBroadcastRecord
     {
         using CensusScope scope = new(census, key);
         census.Integer("count", records.GetRecords().Count);
@@ -14,18 +14,18 @@ public static class ServerCensus
         {
             using CensusScope element = new(census, $"[{index++}]");
             census.Hex("id", record.GetId());
-            census.Integer("client", record.Client);
+            census.Integer("client", record.Client.Value);
         }
     }
 
-    internal static string? DataRelative(string? path)
+    internal static string DataRelative(string path)
     {
         string directory = global::Liberty.Files.FileSystems.DataFolder.Files != null ? global::Liberty.Files.FileSystems.DataFolder.Files.GetFileName() : "";
-        if (directory.Length != 0 && path!.StartsWith(directory, global::System.StringComparison.OrdinalIgnoreCase))
+        if (directory.Length != 0 && path.StartsWith(directory, global::System.StringComparison.OrdinalIgnoreCase))
         {
             return path.Substring(directory.Length).TrimStart('\\', '/');
         }
-        return path!;
+        return path;
     }
 
     internal static void CensusGame(CensusWriter census)
@@ -35,10 +35,10 @@ public static class ServerCensus
         census.Double("game.time", GameServer.GetGameTime());
 
         census.Section("server.system");
-        foreach ((uint id, StarSystem system) in ServerModule.Current._systemMap)
+        foreach ((SystemId id, StarSystem system) in ServerModule.Current._systemMap)
         {
             using CensusScope scope = new(census, $"system 0x{id:x8}");
-            census.Hex("id", system.System != null ? system.System.GetId() : 0);
+            census.Hex("id", system.GetSystem() is { } universeSystem ? universeSystem.GetId().Value : 0);
             census.Flag("started", system.Started);
             census.Integer("ships", system.Ships.Count());
             census.Integer("solars", system.Solars.Count());
@@ -99,9 +99,9 @@ public static class ServerCensus
         return "unknown";
     }
 
-    public static bool WriteCensus(string? path, bool withCommon = true)
+    public static bool WriteCensus(string path, bool withCommon = true)
     {
-        CensusWriter? census = CensusWriter.Create(path!);
+        CensusWriter? census = CensusWriter.Create(path);
         if (census == null)
         {
             GameLog.Error($"cannot write the census to '{path}'");
@@ -114,7 +114,7 @@ public static class ServerCensus
         }
 
         bool complete = true;
-        if (global::Liberty.Game.Content.ContentModule.Current != null)
+        if (global::Liberty.Game.Content.ContentModule.IsLoaded)
         {
             ContentCensus.Write(census);
         }
@@ -139,13 +139,13 @@ public static class ServerCensus
     public static void WriteBases(CensusWriter census)
     {
         census.Section("server.base");
-        BaseDatabase database = BaseDatabase.Get()!;
+        BaseDatabase database = BaseDatabase.Get();
         int index = 0;
         foreach (ServerBaseInfo @base in database._bases)
         {
             using CensusScope scope = new(census, $"base[{index++}]");
-            census.Hex("id", @base._id);
-            census.Hex("data", @base.Data != null ? @base.Data.GetBaseId() : 0);
+            census.Hex("id", @base._id.Value);
+            census.Hex("data", @base.Data != null ? @base.Data.GetBaseId().Value : 0);
             WriteRecords(census, "mission", @base._missions);
             WriteRecords(census, "news", @base._news);
             census.Integer("clients", @base._clients.Count);
@@ -156,9 +156,9 @@ public static class ServerCensus
             foreach (BaseRoom room in @base._rooms)
             {
                 using CensusScope element = new(census, $"[{roomIndex++}]");
-                census.Hex("id", room._id);
-                census.Hex("data", room._data != null ? room._data.RoomId : 0);
-                census.Hex("start_room", room.GetStartRoom());
+                census.Hex("id", room._id.Value);
+                census.Hex("data", room._data != null ? room._data.RoomId.Value : 0);
+                census.Hex("start_room", room.GetStartRoom().Value);
                 census.Integer("placements", room.GetPlacementCount());
                 WriteRecords(census, "character", room._characters);
                 WriteRecords(census, "behavior", room._behaviors);
@@ -173,14 +173,14 @@ public static class ServerCensus
 
         using CensusScope listScope = new(census, "base_db");
         census.Integer("base_map", database._baseMap.Count);
-        foreach ((uint id, ServerBaseInfo @base) in database._baseMap)
+        foreach ((BaseId id, ServerBaseInfo @base) in database._baseMap)
         {
-            census.Hex($"base_map 0x{id:x8}", @base.GetId());
+            census.Hex($"base_map 0x{id:x8}", @base.GetId().Value);
         }
         census.Integer("room_map", database._roomMap.Count);
-        foreach ((uint id, BaseRoom room) in database._roomMap)
+        foreach ((RoomId id, BaseRoom room) in database._roomMap)
         {
-            census.Hex($"room_map 0x{id:x8}", room.GetId());
+            census.Hex($"room_map 0x{id:x8}", room.GetId().Value);
         }
         census.Integer("character_map", database._characterRooms.Count);
         census.Integer("behavior_map", database._behaviorRooms.Count);

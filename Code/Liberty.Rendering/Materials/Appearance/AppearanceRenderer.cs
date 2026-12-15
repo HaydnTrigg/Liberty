@@ -5,6 +5,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Engine.Components;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Meshes;
@@ -79,7 +80,7 @@ public sealed class AppearanceRenderer : IMaterialInstances
                 library.RemoveMaterial(0, DacomCrc.Compute(name));
             }
         }
-        library.DefineGlobalOption(MaterialLibrary.HudAnimationOption, 1);
+        library.DefineGlobalOption(GlobalMaterialOption.HudAnimation, 1);
     }
 
     public void SetValue(nint instance, AppearanceValue value)
@@ -111,15 +112,15 @@ public sealed class AppearanceRenderer : IMaterialInstances
     public void RenderBackdrop(IRenderCamera camera, nint instance)
     {
         _cameraProxy.Begin(camera, true, false, Pipeline);
-        _renderer.RenderInstance(_cameraProxy, instance, 1.0f, RenderFlags.None, null, _materials[(int)AppearanceMaterial.Backdrop]);
+        _renderer.RenderInstance(_cameraProxy, instance, 1.0f, default, null, _materials[(int)AppearanceMaterial.Backdrop]);
         _cameraProxy.End(Pipeline);
     }
 
     public void RenderStarsphere(IRenderCamera camera, nint instance)
     {
-        using ScopedRenderState ambient = new(Pipeline, RenderState.Ambient, 0xFFFFFFFF);
+        using ScopedRenderState ambient = ScopedRenderState.SetAmbient(Pipeline, 0xFFFFFFFF);
         _cameraProxy.Begin(camera, false, true, Pipeline);
-        _renderer.RenderInstance(_cameraProxy, instance, 1.0f, RenderFlags.SameLod, null, _materials[(int)AppearanceMaterial.Starsphere]);
+        _renderer.RenderInstance(_cameraProxy, instance, 1.0f, new RenderOptions { Lod = LodMode.Current }, null, _materials[(int)AppearanceMaterial.Starsphere]);
         _cameraProxy.End(Pipeline);
     }
 
@@ -167,12 +168,12 @@ public sealed class AppearanceRenderer : IMaterialInstances
         pipeline.SetModelView(camera.InverseTransform);
 
         {
-            using ScopedRenderState zFunction = new(pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-            using ScopedRenderState cullMode = new(pipeline, RenderState.CullMode, D3D8Values.CullNone);
-            using ScopedRenderState zBias = new(pipeline, RenderState.ZBias, 4);
-            using ScopedRenderState zWriteEnable = new(pipeline, RenderState.ZWriteEnable, 0);
+            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(pipeline, CompareFunction.LessEqual);
+            using ScopedRenderState cullMode = ScopedRenderState.SetCullMode(pipeline, CullMode.None);
+            using ScopedRenderState zBias = ScopedRenderState.SetZBias(pipeline, 4);
+            using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(pipeline, false);
 
-            pipeline.SetStageState(0, StageState.TextureCoordinateIndex, 0);
+            pipeline.SetTextureCoordinateIndex(0, 0);
             pipeline.SetTexture(0, shadow.Texture);
             MaterialStates.SetStageStates(pipeline, 0, MaterialStates.StageModulateCurrent);
             MaterialStates.SetStageStates(pipeline, 1, MaterialStates.StageDisable);
@@ -282,7 +283,7 @@ public sealed class AppearanceRenderer : IMaterialInstances
             pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
             if (written > 0)
             {
-                pipeline.DrawVertexBuffer(D3D8Values.PrimitiveTriangleList, acquire.VertexBuffer, acquire.Offset, written);
+                pipeline.DrawVertexBuffer(PrimitiveType.TriangleList, acquire.VertexBuffer, acquire.Offset, written);
             }
         }
     }

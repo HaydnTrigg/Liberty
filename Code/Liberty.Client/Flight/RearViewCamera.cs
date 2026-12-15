@@ -12,7 +12,7 @@ public class RearViewCamera : HudCamera
         Offset = new Vector(0.0f, 5.0f, 20.0f);
     }
 
-    public void Load(string? file)
+    public void Load(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -41,7 +41,7 @@ public class RearViewCamera : HudCamera
         }
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
         return base.Activate(pane);
     }
@@ -61,26 +61,26 @@ public class RearViewCamera : HudCamera
     {
         if (TargetShip(Target.Get()) != null)
         {
-            Matrix3 orientation = Target.Get()!.GetOrientation();
+            Matrix3 orientation = RequiredTarget.GetOrientation();
             orientation.YRotateRight(MathConstants.Pi);
             Shake(ref orientation);
             Vector place = orientation * Offset;
-            place += Target.Get()!.GetPosition();
+            place += RequiredTarget.GetPosition();
             SetTransform(new Transform(orientation, place));
         }
         base.Update(delta);
     }
 
-    public override void Render(SceneParts parts)
+    public override void Render()
     {
         if (Target.Get() != null)
         {
-            RenderOwn(parts);
+            RenderOwn();
             if (ClientConfig.IsOptionOn(ConfigOption.Hud))
             {
-                OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
+                OpenGl.Clear(color: false, depth: true);
             }
-            base.Render(parts);
+            base.Render();
         }
     }
 }

@@ -4,7 +4,7 @@ public class ReputationChangeRequestAction : TriggerAction
 {
     public MissionReputationChangeRequest Request = new();
 
-    public ReputationChangeRequestAction(MissionBase? mission) : base(mission)
+    public ReputationChangeRequestAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -12,9 +12,9 @@ public class ReputationChangeRequestAction : TriggerAction
     {
         GameApi.GetSystemId(ref Request.System, ini.GetValueString(0));
 
-        for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex) && valueIndex < 50; valueIndex++)
+        for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex) && valueIndex < MissionBase.MaxLineValues; valueIndex++)
         {
-            uint group = unchecked((uint)-1);
+            ReputationGroupId group = ReputationGroupId.None;
             Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
             Request.Groups.AddUnique(group);
         }

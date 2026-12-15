@@ -84,11 +84,11 @@ public class VignetteDecisionTree : VignetteGenerator
         MissionBoard.LoadPendingSystem(parameters.System);
         description.Release();
 
-        if (parameters.OfferGroup == unchecked((uint)-1) || parameters.EnemyGroup == unchecked((uint)-1) ||
-            parameters.Reward <= 0 || !(parameters.ReputationReward > 0.0f) || !(parameters.ReputationHit < 0.0f) || parameters.OfferBase == 0 ||
+        if (parameters.OfferGroup == ReputationGroupId.None || parameters.EnemyGroup == ReputationGroupId.None ||
+            parameters.Reward <= 0 || !(parameters.ReputationReward > 0.0f) || !(parameters.ReputationHit < 0.0f) || parameters.OfferBase == BaseId.None ||
             !(parameters.Difficulty >= Difficulty.Minimum) || !(parameters.Difficulty <= Difficulty.Maximum) || parameters.Zone == 0 ||
             parameters.Position.X * parameters.Position.X + parameters.Position.Y * parameters.Position.Y +
-            parameters.Position.Z * parameters.Position.Z == 0.0f || parameters.Player == 0 || parameters.System == 0)
+            parameters.Position.Z * parameters.Position.Z == 0.0f || parameters.Player == ClientId.None || parameters.System == SystemId.None)
         {
             return false;
         }
@@ -117,7 +117,7 @@ public class VignetteDecisionTree : VignetteGenerator
         return pick != -1 ? found[pick].value : unchecked((uint)-1);
     }
 
-    internal void FindPaths(List<VignetteTreePath> paths, List<bool> stepsBelow, uint id, VignetteRange range, uint group)
+    internal void FindPaths(List<VignetteTreePath> paths, List<bool> stepsBelow, uint id, VignetteRange range, ReputationGroupId group)
     {
         VignetteNode node = _nodes[id];
 
@@ -172,7 +172,7 @@ public class VignetteDecisionTree : VignetteGenerator
         return pick != -1 ? chances[pick].value : null;
     }
 
-    internal bool FindPath(VignetteTreePath path, uint leaf, float difficulty, uint group)
+    internal bool FindPath(VignetteTreePath path, uint leaf, float difficulty, ReputationGroupId group)
     {
         List<VignetteTreePath> paths = new();
         List<bool> steps = new();
@@ -271,16 +271,16 @@ public class VignetteDecisionTree : VignetteGenerator
 
     internal void AddRules(VignetteParameters parameters, CountedReference<EncounterDescription> description, VignetteObjectiveTexts objectives)
     {
-        BattleEncounterDescription? battle = (BattleEncounterDescription?)description.Object;
+        BattleEncounterDescription battle = (BattleEncounterDescription)description.Required;
 
-        foreach (KeyValuePair<int, EncounterText> text in objectives)
+        foreach (KeyValuePair<EncounterObjectiveKind, EncounterText> text in objectives)
         {
             EncounterObjective? rule;
             if (text.Key == EncounterObjectiveKind.GuideToPreBattle || text.Key == EncounterObjectiveKind.GuideToMainBattle ||
                 text.Key == EncounterObjectiveKind.GuideToMainFromPre)
             {
                 EncounterObjective objective = new(text.Value);
-                objective.SetTarget(parameters.System, EncounterObjectiveKind.MarkerValue, parameters.Position);
+                objective.SetTarget(parameters.System, EncounterObjective.MarkerValue, parameters.Position);
                 rule = objective;
             }
             else
@@ -298,22 +298,22 @@ public class VignetteDecisionTree : VignetteGenerator
                 case EncounterObjectiveKind.TractorLoot:
                 case EncounterObjectiveKind.ReturnLoot:
                 case EncounterObjectiveKind.JettisonLoot:
-                    table = battle!.Spawner.Table;
+                    table = battle.Spawner.Table;
                     break;
                 case EncounterObjectiveKind.KillBigSolar:
                 case EncounterObjectiveKind.KillOtherSolars:
-                    table = battle!.MainSolars.Table;
+                    table = battle.MainSolars.Table;
                     break;
                 case EncounterObjectiveKind.GuideToMainFromPre:
                 case EncounterObjectiveKind.PreBattleKillShips:
                 case EncounterObjectiveKind.PreBattleKillBigShips:
                 case EncounterObjectiveKind.PreBattleDontKillShips:
-                    table = battle!.PreBattle.Table;
+                    table = battle.PreBattle.Table;
                     break;
                 case EncounterObjectiveKind.MainBattleKillShips:
                 case EncounterObjectiveKind.MainBattleKillBigShips:
                 case EncounterObjectiveKind.MainBattleDontKillShips:
-                    table = battle!.MainBattle.Table;
+                    table = battle.MainBattle.Table;
                     break;
             }
             if (table == null)
@@ -322,7 +322,7 @@ public class VignetteDecisionTree : VignetteGenerator
                 continue;
             }
 
-            int type = text.Key;
+            EncounterObjectiveKind type = text.Key;
             switch (type)
             {
                 case EncounterObjectiveKind.PreBattleKillShips:
@@ -345,8 +345,8 @@ public class VignetteDecisionTree : VignetteGenerator
 
     internal void AddTexts(VignetteParameters parameters, VignetteTreePath path, CountedReference<EncounterDescription> description)
     {
-        EncounterDescription? encounter = description.Object;
-        FormattedText title = encounter!.Title;
+        EncounterDescription encounter = description.Required;
+        FormattedText title = encounter.Title;
         FactionProperties? offerProperties = FactionProperties.Find(parameters.OfferGroup);
         FactionProperties? enemyProperties = FactionProperties.Find(parameters.EnemyGroup);
         bool offerSingular = offerProperties != null && offerProperties.Singular;
@@ -358,7 +358,7 @@ public class VignetteDecisionTree : VignetteGenerator
 
         for (int step = 0; ; step++)
         {
-            foreach (KeyValuePair<int, EncounterText> text in node.Data.ObjectiveTexts)
+            foreach (KeyValuePair<EncounterObjectiveKind, EncounterText> text in node.Data.ObjectiveTexts)
             {
                 objectives.ForType(text.Key).CopyFrom(text.Value);
             }
@@ -393,7 +393,7 @@ public class VignetteDecisionTree : VignetteGenerator
         AddRules(parameters, description, objectives);
     }
 
-    internal void AddComms(VignetteTreePath path, BattleEncounterDescription? battle)
+    internal void AddComms(VignetteTreePath path, BattleEncounterDescription battle)
     {
         VignetteNode node = _nodes[_root];
 
@@ -402,16 +402,16 @@ public class VignetteDecisionTree : VignetteGenerator
             foreach (VignetteCommLine line in node.Data.CommSequence)
             {
                 EncounterCondition condition = new();
-                battle!.Spawner.Conditions.Add(condition);
+                battle.Spawner.Conditions.Add(condition);
                 condition.Event = line.Event;
                 condition.Delay = GameRandom.Between(line.MinDelay, line.MaxDelay);
 
-                foreach (SceneString voice in line.Lines)
+                foreach ((EncounterCommReceiver speaker, string text) in line.Lines)
                 {
                     EncounterCommLine comm = new();
                     comm.Audience = line.Audience;
-                    comm.Speaker = voice.Id;
-                    comm.Line = voice.Text;
+                    comm.Speaker = speaker;
+                    comm.Line = text;
                     condition.Lines.Add(comm);
                 }
             }
@@ -433,21 +433,21 @@ public class VignetteDecisionTree : VignetteGenerator
             return false;
         }
 
-        VignetteStage? stage = new VignetteStage();
-        uint zoneType = zone.Type;
+        VignetteStage stage = new VignetteStage();
+        VignetteZoneTypes zoneType = zone.Type;
         VignetteNode node = _nodes[_root];
 
         foreach (bool first in path)
         {
-            if ((zoneType & node.Data.ZoneTypes) == 0)
+            if ((zoneType & node.Data.ZoneTypes) == VignetteZoneTypes.None)
             {
-                stage?.Delete();
+                stage.Delete();
                 return false;
             }
 
-            if (stage!.Select(node, first) && stage.Decided())
+            if (stage.Select(node, first) && stage.Decided())
             {
-                VignetteStage? next = stage.Next();
+                VignetteStage next = stage.Next();
                 stage.Delete();
                 stage = next;
             }
@@ -455,31 +455,31 @@ public class VignetteDecisionTree : VignetteGenerator
             node = _nodes[StepChild(node, first)];
         }
 
-        bool succeeded = stage!.Create(parameters, description);
+        bool succeeded = stage.Create(parameters, description);
         stage.Delete();
         if (!succeeded || description.Object == null)
         {
             return false;
         }
 
-        description.Object.System = SystemInfo.Get(parameters.System);
-        description.Object.OfferGroup = parameters.OfferGroup;
-        description.Object.EnemyGroup = parameters.EnemyGroup;
+        description.Required.System = SystemInfo.Get(parameters.System);
+        description.Required.OfferGroup = parameters.OfferGroup;
+        description.Required.EnemyGroup = parameters.EnemyGroup;
 
-        description.Object.Level = DifficultyLevel(parameters.Difficulty);
+        description.Required.Level = DifficultyLevel(parameters.Difficulty);
 
-        description.Object.Reward = parameters.Reward;
-        description.Object.ReputationHit = parameters.ReputationHit;
-        description.Object.ReputationReward = parameters.ReputationReward;
-        description.Object.OfferBase = parameters.OfferBase;
+        description.Required.Reward = parameters.Reward;
+        description.Required.ReputationHit = parameters.ReputationHit;
+        description.Required.ReputationReward = parameters.ReputationReward;
+        description.Required.OfferBase = parameters.OfferBase;
         FactionProperties? offerProperties = FactionProperties.Find(parameters.OfferGroup);
-        description.Object.McCostume = offerProperties != null ? offerProperties.McCostume : 0;
-        GameApi.GetVoiceId(ref description.Object.Voice, "mc_leg_m01");
+        description.Required.McCostume = offerProperties != null ? offerProperties.McCostume : 0;
+        GameApi.GetVoiceId(ref description.Required.Voice, "mc_leg_m01");
         AddTexts(parameters, path, description);
 
-        if (description.Object.Kind > 0 && description.Object.Kind <= 3)
+        if (description.Required is BattleEncounterDescription battle)
         {
-            AddComms(path, (BattleEncounterDescription?)description.Object);
+            AddComms(path, battle);
         }
         return true;
     }
@@ -525,7 +525,7 @@ public class VignetteDecisionTree : VignetteGenerator
         }
     }
 
-    internal const uint OfferFrameStringId = 0x50001;
+    internal const StringId OfferFrameStringId = (StringId)0x50001;
 
     internal static uint StepChild(VignetteNode node, bool first)
     {

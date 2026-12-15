@@ -8,7 +8,7 @@ public class Account
     public bool Locked;
     public bool Enabled;
     public bool Administrator;
-    public global::System.Collections.Generic.List<uint> Clients = new();
+    public global::System.Collections.Generic.List<ClientId> Clients = new();
 
     public Account()
     {
@@ -57,10 +57,10 @@ public class Account
 
     public void ForceLogout()
     {
-        global::System.Collections.Generic.List<uint> loggedIn = new(Clients);
-        foreach (uint client in loggedIn)
+        global::System.Collections.Generic.List<ClientId> loggedIn = new(Clients);
+        foreach (ClientId client in loggedIn)
         {
-            ServerModule.Current._client.DropClient(client);
+            ServerModule.Current.Client.DropClient(client);
         }
     }
 }

@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class MarketGoodInfo
 {
-    public uint GoodId;
+    public GoodId GoodId;
     public float Price;
     public int Minimum;
     public int Stock;
@@ -33,7 +33,7 @@ public class MarketGoodInfo
 
     public MarketGoodInfo()
     {
-        GoodId = 0;
+        GoodId = GoodId.None;
         Price = 1.0f;
         Minimum = 0;
         Stock = 0;

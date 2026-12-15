@@ -7,9 +7,9 @@ public class CharacterData
     public string FileName = "";
     public string Name = "";
     public string Description = "";
-    public uint DescriptionStringId;
+    public StringId DescriptionStringId;
     public ulong TimeStamp;
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
     public int Money;
     public float HullStatus;
     public EquipmentItemList Equipment = new();
@@ -17,24 +17,24 @@ public class CharacterData
     public float BaseHullStatus;
     public EquipmentItemList BaseEquipment = new();
     public List<CollisionGroupState> BaseCollisionGroups = new();
-    public uint Base;
-    public uint LastBase;
-    public uint Room;
-    public uint System;
+    public BaseId Base;
+    public BaseId LastBase;
+    public RoomId Room;
+    public SystemId System;
     public Vector Position;
     public Matrix3 Orientation;
     public IdString StartingRing = new();
     public int Rank;
     public List<Reputation.Relation> Relations = new();
-    public uint Affiliation;
+    public ReputationGroupId Affiliation;
     public Costume CommCostume = new();
     public string Voice = "";
     public Costume BaseCostume = new();
     public SubObjectIds.EquipmentIdMaker EquipmentIdMaker = new();
     public string WeaponGroups = "";
     public List<FormattedText> MissionLog = new();
-    public int InterfaceState;
-    public SortedDictionary<uint, VisitFlags> Visits = new();
+    public InterfaceState InterfaceState;
+    public SortedDictionary<uint, VisitState> Visits = new();
 
     public void CopyFrom(CharacterData other)
     {
@@ -76,18 +76,18 @@ public class CharacterData
 
     public CharacterData()
     {
-        DescriptionStringId = 0;
-        ShipArchetype = 0;
+        DescriptionStringId = StringId.None;
+        ShipArchetype = ArchetypeId.None;
         Money = 0;
         HullStatus = 1.0f;
         BaseHullStatus = 1.0f;
-        Base = 0;
-        LastBase = 0;
-        Room = 0;
-        System = 0;
+        Base = BaseId.None;
+        LastBase = BaseId.None;
+        Room = RoomId.None;
+        System = SystemId.None;
         Rank = 0;
-        Affiliation = unchecked((uint)(-1));
-        InterfaceState = 0;
+        Affiliation = ReputationGroupId.None;
+        InterfaceState = default;
         FileName = "";
         TimeStamp = 0;
         Position = default;
@@ -106,14 +106,14 @@ public class CharacterData
         }
     }
 
-    internal static void CopyVisits(SortedDictionary<uint, VisitFlags> destination, SortedDictionary<uint, VisitFlags> source)
+    internal static void CopyVisits(SortedDictionary<uint, VisitState> destination, SortedDictionary<uint, VisitState> source)
     {
         if (!object.ReferenceEquals(destination, source))
         {
             destination.Clear();
-            foreach ((uint id, VisitFlags flags) in source)
+            foreach ((uint id, VisitState visit) in source)
             {
-                destination.Add(id, flags);
+                destination.Add(id, visit);
             }
         }
     }

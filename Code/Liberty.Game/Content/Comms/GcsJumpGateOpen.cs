@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsJumpGateOpen : GcsLine
 {
-    public GcsJumpGateOpen(SystemInfo? system, uint sender, uint receiver, uint destination) : base(system, sender, receiver)
+    public GcsJumpGateOpen(SystemInfo system, ObjectId sender, ObjectId receiver, SystemId destination) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {

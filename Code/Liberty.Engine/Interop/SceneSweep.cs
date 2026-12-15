@@ -33,10 +33,10 @@ public sealed class SceneSweep
 
     public SceneSweep()
     {
-        _engine.AddComponent("Animation", new AnimationComponent());
-        _engine.AddComponent("Hardpoint", new Hardpoints());
-        _hardpoints = _engine.GetComponent<Hardpoints>()!;
-        _animation = _engine.GetComponent<AnimationComponent>()!;
+        _hardpoints = new(_engine);
+        _animation = new(_engine);
+        _engine.AddComponent("Animation", _animation);
+        _engine.AddComponent("Hardpoint", _hardpoints);
     }
 
     public int ScriptCount => _scriptNames.Count;
@@ -105,15 +105,17 @@ public sealed class SceneSweep
 
         foreach (int part in parts)
         {
-            EngineArchetype partArchetype = _engine.GetArchetype(part)!;
-            Line($"part {_engine.GetArchetypePartName(_archetype, part)} file {partArchetype.Name} {partArchetype.Crc:X8}");
+            if (_engine.GetArchetype(part) is EngineArchetype partArchetype)
+            {
+                Line($"part {_engine.GetArchetypePartName(_archetype, part)} file {partArchetype.Name} {partArchetype.Crc:X8}");
+            }
         }
 
         Span<float> floats = new float[JointInfo.FloatCount];
         foreach (ArchetypeJoint joint in _engine.GetArchetype(_archetype)?.Joints ?? [])
         {
             joint.Info.CopyTo(floats);
-            Line($"joint {joint.Parent.Archetype!.Name} {joint.Child.Archetype!.Name} {(int)joint.Info.Type} {Format(floats)}");
+            Line($"joint {joint.Parent.Archetype.Name} {joint.Child.Archetype.Name} {(int)joint.Info.Type} {Format(floats)}");
         }
 
         List<int> simple = parts.Count == 0 ? [_archetype] : parts;
@@ -163,7 +165,7 @@ public sealed class SceneSweep
         foreach (ChannelArchetype channel in channels)
         {
             int floats = ChannelArchetype.GetFrameSize(channel.DataType) / 4;
-            numbers[offset++] = channel.DataType;
+            numbers[offset++] = (uint)channel.DataType;
             numbers[offset++] = Bits(channel.Duration);
             for (int end = 0; end < 2; end++)
             {
@@ -227,8 +229,8 @@ public sealed class SceneSweep
     private void Exercise(int root)
     {
         List<int> tree = [root];
-        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, child))
         {
             tree.Add(child);
         }
@@ -243,24 +245,24 @@ public sealed class SceneSweep
 
         for (int index = 0; index < tree.Count; index++)
         {
-            _engine.SetInstanceBoundingSphere(tree[index], (index & 1) != 0 ? EngineFlags.DontRecurse : EngineFlags.None, 1.5f + index,
-                new Vector(0.5f * index, -0.25f * index, 1.0f));
+            _engine.SetInstanceBoundingSphere(tree[index], 1.5f + index, new Vector(0.5f * index, -0.25f * index, 1.0f),
+                recurse: (index & 1) == 0);
             _engine.SetUserData(tree[index], index * 7);
         }
 
-        Span<float> state = new float[7];
+        Span<float> state = new float[Pose.FloatCount];
         for (int index = 1; index < tree.Count; index++)
         {
             SetState(tree[index], index, state);
         }
 
-        _engine.UpdateInstance(root, EngineFlags.None, 0.0f);
+        _engine.UpdateInstance(root, 0.0f);
         Spheres(tree);
 
         int last = tree[^1];
         SetState(last, 40, state);
-        _engine.UpdateInstance(last, EngineFlags.DontRecurse, 0.0f);
-        _engine.UpdateInstance(root, EngineFlags.UpdateWithoutAncestors | EngineFlags.UpdateComponents, 0.5f);
+        _engine.UpdateInstance(last, 0.0f, recurse: false);
+        _engine.UpdateInstance(root, 0.5f, updateComponents: true, updateAncestors: false);
         Spheres(tree);
 
         Play(root);
@@ -269,8 +271,8 @@ public sealed class SceneSweep
         Line("final");
         tree.Clear();
         tree.Add(root);
-        for (int child = _engine.GetInstanceChildNext(root, EngineFlags.None, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
-            child = _engine.GetInstanceChildNext(root, EngineFlags.None, child))
+        for (int child = _engine.GetInstanceChildNext(root, SceneEngine.InvalidIndex); child != SceneEngine.InvalidIndex;
+            child = _engine.GetInstanceChildNext(root, child))
         {
             tree.Add(child);
         }
@@ -293,8 +295,8 @@ public sealed class SceneSweep
     {
         foreach (int instance in tree)
         {
-            _engine.GetInstanceBoundingSphere(instance, EngineFlags.None, out float radius, out Vector center);
-            _engine.GetInstanceBoundingSphere(instance, EngineFlags.DontRecurse, out float own, out Vector ownCenter);
+            _engine.GetInstanceBoundingSphere(instance, out float radius, out Vector center);
+            _engine.GetInstanceBoundingSphere(instance, out float own, out Vector ownCenter, recurse: false);
             Line($"sphere {Ordinal(instance)} {Format(radius)} {Format(center)} {Format(own)} {Format(ownCenter)}");
         }
     }
@@ -315,21 +317,21 @@ public sealed class SceneSweep
         {
             Span<float> joint = new float[JointInfo.FloatCount];
             info.CopyTo(joint);
-            Span<float> state = new float[7];
+            Span<float> state = new float[Pose.FloatCount];
             state.Clear();
             _engine.GetJointState(instance, state);
             Line($"joint {(int)info.Type} {Format(joint)} state {Format(state[..info.StateVectorSize])}");
         }
     }
 
-    private static (AnimationFlags Flags, float Time, float Scale) StartOf(int index) => index switch
+    private static (AnimationOptions Options, float Time, float Scale) StartOf(int index) => index switch
     {
-        0 => (AnimationFlags.Loop, AnimationTime.Begin, 1.0f),
-        1 => (AnimationFlags.Forward, AnimationTime.Begin, 1.0f),
-        2 => (AnimationFlags.Oscillate, AnimationTime.Begin, 1.5f),
-        3 => (AnimationFlags.Loop | AnimationFlags.TranslationBlendY, AnimationTime.Begin, 1.0f),
-        4 => (AnimationFlags.Backwards | AnimationFlags.Overlay, AnimationTime.End, 1.0f),
-        _ => (AnimationFlags.Forward, 0.3f, 1.0f),
+        0 => (new() { Loop = true }, AnimationTime.Begin, 1.0f),
+        1 => (default, AnimationTime.Begin, 1.0f),
+        2 => (new() { Oscillate = true }, AnimationTime.Begin, 1.5f),
+        3 => (new() { Loop = true, TranslationBlendY = true }, AnimationTime.Begin, 1.0f),
+        4 => (new() { Backwards = true, Overlay = true }, AnimationTime.End, 1.0f),
+        _ => (default, 0.3f, 1.0f),
     };
 
     private void Play(int root)
@@ -340,8 +342,8 @@ public sealed class SceneSweep
         for (int index = 0; index < scripts; index++)
         {
             int script = _animation.CreateScriptInstance(_scriptSet, root, _scriptNames[index], events, 0x1234);
-            (AnimationFlags flags, float time, float scale) = StartOf(index);
-            int started = _animation.ScriptStart(script, flags, time, scale, index > 0 ? 0.25f : 0.0f);
+            (AnimationOptions options, float time, float scale) = StartOf(index);
+            int started = _animation.ScriptStart(script, options, time, scale, index > 0 ? 0.25f : 0.0f);
             bool named = _animation.GetInstanceName(script, out string? name);
             bool hasHeight = _animation.GetScriptStartHeight(script, out float height);
             int channels = 0;
@@ -352,7 +354,7 @@ public sealed class SceneSweep
             for (int step = 0; step < ScriptSteps; step++)
             {
                 _animation.UpdateInstance(root, StepTime);
-                _engine.UpdateInstance(root, EngineFlags.None, StepTime);
+                _engine.UpdateInstance(root, StepTime);
 
                 switch (step)
                 {
@@ -369,7 +371,7 @@ public sealed class SceneSweep
                         Find(script);
                         break;
                     case 11:
-                        bool offsetFound = _animation.GetRootOffset(script, out Vector rootOffset, AnimationFlags.Forward, 0.5f);
+                        bool offsetFound = _animation.GetRootOffset(script, out Vector rootOffset, time: 0.5f);
                         Line($"rootoffset {(offsetFound ? 1 : 0)} {Format(rootOffset)}");
                         break;
                 }
@@ -382,7 +384,7 @@ public sealed class SceneSweep
             {
                 _animation.ReleaseScriptInstance(previous);
                 _animation.UpdateInstance(root, StepTime);
-                _engine.UpdateInstance(root, EngineFlags.None, StepTime);
+                _engine.UpdateInstance(root, StepTime);
             }
             previous = script;
         }
@@ -416,7 +418,7 @@ public sealed class SceneSweep
     private void PlayChannel(int root, EventRecorder events)
     {
         Target target = new() { Type = TargetType.Object, Instance = root, EventHandler = events, UserData = 0x1234 };
-        ChannelObject? channel = _animation.CreateChannelInstance(new VirtualRecorder(this), ChannelArchetype.VectorType | ChannelArchetype.QuaternionType,
+        ChannelObject? channel = _animation.CreateChannelInstance(new VirtualRecorder(this), ChannelDataType.VectorAndQuaternion,
             target, root);
         Line($"channel {(channel != null ? 1 : 0)}");
         if (channel == null)
@@ -424,12 +426,12 @@ public sealed class SceneSweep
             return;
         }
 
-        bool started = _animation.Start(channel, new StartParameters { Flags = AnimationFlags.Loop });
+        bool started = _animation.Start(channel, new StartParameters { Options = new() { Loop = true } });
         Line($"cstart {(started ? 1 : 0)}");
         for (int step = 0; step < 5; step++)
         {
             _animation.UpdateInstance(root, StepTime);
-            _engine.UpdateInstance(root, EngineFlags.None, StepTime);
+            _engine.UpdateInstance(root, StepTime);
             Line($"cstep {(_animation.ChannelInUse(channel) ? 1 : 0)}");
         }
 
@@ -445,8 +447,8 @@ public sealed class SceneSweep
         if (labels.Count != 0)
         {
             int child = _engine.CreateInstance(rootArchetype, NewHandler());
-            int result = _hardpoints.Connect(root, PartName.FromName(labels[0]), child, PartName.FromName(labels[^1]));
-            Line($"connect {labels[0]} {labels[^1]} {result}");
+            HardpointConnectResult result = _hardpoints.Connect(root, PartName.FromName(labels[0]), child, PartName.FromName(labels[^1]));
+            Line($"connect {labels[0]} {labels[^1]} {(int)result}");
             if (_engine.GetJointInfo(child) is JointInfo info)
             {
                 Span<float> joint = new float[JointInfo.FloatCount];
@@ -501,7 +503,6 @@ public sealed class SceneSweep
         private Transform _transform = Transform.Identity;
         private float _radius;
         private Vector _radiusCenter;
-        private uint _flags;
 
         private void Log(string call, int instance, string arguments = "") =>
             sweep.Line($"H{number} {call} {sweep.Ordinal(instance)}{(arguments.Length != 0 ? " " + arguments : "")}");
@@ -570,18 +571,6 @@ public sealed class SceneSweep
             Log("setradius", instance, $"{Format(radius)} {Format(center)}");
             _radius = radius;
             _radiusCenter = center;
-        }
-
-        public void SetInstanceFlags(int instance, uint flags)
-        {
-            Log("setflags", instance, flags.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            _flags = flags;
-        }
-
-        public uint GetInstanceFlags(int instance)
-        {
-            Log("getflags", instance);
-            return _flags;
         }
 
         public bool JointChanged(int instance)

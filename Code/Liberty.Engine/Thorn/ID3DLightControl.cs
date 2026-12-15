@@ -2,7 +2,7 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
 
-public interface ID3DLightControl
+public interface ID3DLightControl : IThornComponent
 {
     void SetOn(bool isOn);
 

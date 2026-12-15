@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class Steering : ISwitchableController
@@ -21,7 +23,8 @@ public class Steering : ISwitchableController
     }
 
     protected const float AxisChangeThreshold = 1e-6f;
-    public Ship? Owner;
+    public readonly Ship Owner;
+
     public bool Active;
     public Vector AxisThrottle;
 
@@ -29,9 +32,9 @@ public class Steering : ISwitchableController
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    public Steering()
+    public Steering(Ship owner)
     {
-        Owner = null;
+        Owner = owner;
         Active = false;
         AxisThrottle = new Vector(0.0f, 0.0f, 0.0f);
     }
@@ -39,11 +42,6 @@ public class Steering : ISwitchableController
     public void Activate(bool activate)
     {
         Active = activate;
-    }
-
-    public void SetOwner(Ship? ship)
-    {
-        Owner = ship;
     }
 
     public virtual void EnableController()
@@ -58,7 +56,7 @@ public class Steering : ISwitchableController
             return 0.0f;
         }
         float torque = 0.0f;
-        ref readonly Vector steeringTorque = ref Owner!.ShipArchetype()!.SteeringTorque;
+        ref readonly Vector steeringTorque = ref Owner.ShipArchetype().SteeringTorque;
         if (axis == 0)
         {
             torque = steeringTorque.X;
@@ -88,8 +86,8 @@ public class Steering : ISwitchableController
     {
         if (IsActive() && AxisThrottle.MagnitudeSquared() != 0.0f)
         {
-            Vector torque = Matrix3.TransposeMultiply(Owner!.GetTransform().Orientation, AxisThrottle);
-            ref readonly Vector steeringTorque = ref Owner.ShipArchetype()!.SteeringTorque;
+            Vector torque = Matrix3.TransposeMultiply(Owner.GetTransform().Orientation, AxisThrottle);
+            ref readonly Vector steeringTorque = ref Owner.ShipArchetype().SteeringTorque;
             torque.X *= steeringTorque.X;
             torque.Y *= steeringTorque.Y;
             torque.Z *= steeringTorque.Z;

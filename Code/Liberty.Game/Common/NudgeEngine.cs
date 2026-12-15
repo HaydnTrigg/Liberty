@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class NudgeEngine : ISwitchableController
@@ -21,7 +23,8 @@ public class NudgeEngine : ISwitchableController
     }
 
     protected const float NudgeChangeThreshold = 0.0001f;
-    public Ship? Owner;
+    public readonly Ship Owner;
+
     public bool Active;
     public Vector NudgeVector;
 
@@ -29,9 +32,9 @@ public class NudgeEngine : ISwitchableController
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-    public NudgeEngine()
+    public NudgeEngine(Ship owner)
     {
-        Owner = null;
+        Owner = owner;
         Active = false;
         NudgeVector = new Vector(0.0f, 0.0f, 0.0f);
     }
@@ -39,11 +42,6 @@ public class NudgeEngine : ISwitchableController
     public void Activate(bool activate)
     {
         Active = activate;
-    }
-
-    public void SetOwner(Ship? ship)
-    {
-        Owner = ship;
     }
 
     public virtual void EnableController()
@@ -70,8 +68,8 @@ public class NudgeEngine : ISwitchableController
     {
         if (IsActive() && NudgeVector.MagnitudeSquared() != 0.0f)
         {
-            Vector force = Owner!.GetTransform().Rotate(NudgeVector);
-            force *= Owner.ShipArchetype()!.NudgeForce;
+            Vector force = Owner.GetTransform().Rotate(NudgeVector);
+            force *= Owner.ShipArchetype().NudgeForce;
             ((PhysicsSystem.IController)this).Push(force, delta);
         }
     }

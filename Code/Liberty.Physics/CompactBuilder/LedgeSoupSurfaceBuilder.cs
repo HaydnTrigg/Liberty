@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.SurfaceManagers;
@@ -8,9 +9,8 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class LedgeSoupSurfaceBuilder
 {
-	private CompactSurface _compactSurface;
 	private int _terminalSphereCount;
-	private LedgeSphereCluster[] _sphereClusters;
+	private LedgeSphereCluster[] _sphereClusters = [];
 	private VectorList<CompactLedge> _ledges = new VectorList<CompactLedge>();
 
 	private FloatPoint _extentsMin;
@@ -20,15 +20,13 @@ internal class LedgeSoupSurfaceBuilder
 
 	public LedgeSoupSurfaceBuilder()
 	{
-		_compactSurface = null;
-
 		_extentsMin.Set(1000000.0f, 1000000.0f, 1000000.0f);
 		_extentsMax.Set(-1000000.0f, -1000000.0f, -1000000.0f);
 
 		return;
 	}
 
-	public void InsertLedge(CompactLedge ledge)
+	public void InsertLedge(CompactLedge? ledge)
 	{
 		if (ledge == null)
 		{
@@ -37,7 +35,7 @@ internal class LedgeSoupSurfaceBuilder
 		_ledges.Add(ledge);
 	}
 
-	public CompactSurface Compile()
+	public CompactSurface? Compile()
 	{
 		if (_ledges.Count() == 0) return null;
 
@@ -45,15 +43,11 @@ internal class LedgeSoupSurfaceBuilder
 
 		this.ClusterSpheresTopDownMedianCut();
 
-		_compactSurface = new CompactSurface();
 		_ledges.Clear();
-		this.CreateCompactLedgeTree();
-		this.InsertRadiusInCompactSurface();
+		CompactSurface compactSurface = new CompactSurface(this.CreateCompactLedgeTree());
+		this.InsertRadiusInCompactSurface(compactSurface);
 
 		this.Cleanup();
-
-		CompactSurface compactSurface = _compactSurface;
-		_compactSurface = null;
 
 		return compactSurface;
 	}
@@ -61,7 +55,7 @@ internal class LedgeSoupSurfaceBuilder
 	protected void Cleanup()
 	{
 		this.AllSpheres.Clear();
-		_sphereClusters = null;
+		_sphereClusters = [];
 		return;
 	}
 
@@ -337,12 +331,14 @@ internal class LedgeSoupSurfaceBuilder
 		if (node.LeftChild != null)
 		{
 			CompactLedgeTreeNode leftBranch = BuildLedgeTree(node.LeftChild);
+			Debug.Assert(node.RightChild != null);
 			CompactLedgeTreeNode rightBranch = BuildLedgeTree(node.RightChild);
 
 			currentNode.SetSons(leftBranch, rightBranch);
 		}
 		else
 		{
+			Debug.Assert(node.Ledge != null);
 			node.Ledge._hasChildren = false;
 
 			currentNode.SetCompactLedge(node.Ledge);
@@ -351,29 +347,29 @@ internal class LedgeSoupSurfaceBuilder
 		return (currentNode);
 	}
 
-	protected void InsertRadiusInCompactSurface()
+	protected void InsertRadiusInCompactSurface(CompactSurface compactSurface)
 	{
 		FloatPoint massCenter = default;
 		FloatPoint rotationInertia = default;
-		RotationInertiaSolver.CalculateMassCenterAndRotationInertia(_compactSurface, ref massCenter, ref rotationInertia);
+		RotationInertiaSolver.CalculateMassCenterAndRotationInertia(compactSurface, ref massCenter, ref rotationInertia);
 
 		float massRadius = default, massRadiusDeviation = default;
-		CompactLedgeSolver.CalculateRadiusToGivenCenter(_compactSurface, in massCenter,
+		CompactLedgeSolver.CalculateRadiusToGivenCenter(compactSurface, in massCenter,
 			ref massRadius, ref massRadiusDeviation);
 
-		_compactSurface.RotationInertia.Set(rotationInertia.Coordinates);
-		_compactSurface.MassCenter.Set(massCenter.Coordinates);
-		_compactSurface.UpperLimitRadius = (float)massRadius;
-		_compactSurface.MaxFactorSurfaceDeviation = 0xff & (uint)FloatConversion.FloatToInt(1.0f + massRadiusDeviation / (massRadius * CompactSurface.DeviationStepSize));
+		compactSurface.RotationInertia.Set(rotationInertia.Coordinates);
+		compactSurface.MassCenter.Set(massCenter.Coordinates);
+		compactSurface.UpperLimitRadius = (float)massRadius;
+		compactSurface.MaxFactorSurfaceDeviation = 0xff & (uint)FloatConversion.FloatToInt(1.0f + massRadiusDeviation / (massRadius * CompactSurface.DeviationStepSize));
 	}
 
-	protected ResultCode CreateCompactLedgeTree()
+	protected CompactLedgeTreeNode CreateCompactLedgeTree()
 	{
 		LedgeSphere rootSphere = _sphereClusters[_sphereClusters[0].NextIndex].Sphere;
 
-		_compactSurface.SetCompactLedgeTreeRoot(this.BuildLedgeTree(rootSphere));
+		CompactLedgeTreeNode root = this.BuildLedgeTree(rootSphere);
 		_sphereClusters[0].NextIndex = 0;
 
-		return (ResultCode.Success);
+		return root;
 	}
 }

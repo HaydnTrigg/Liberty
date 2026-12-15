@@ -9,7 +9,7 @@ public class RepairDroidEquip : InternalEquip
 
     protected float HitPoints;
 
-    public RepairDroidEquip(EquippedObject? owner, ushort id, Archetype.RepairDroid? archetype, bool temporary) : base(EquipType.RepairDroid, owner, id, archetype, temporary)
+    public RepairDroidEquip(EquippedObject owner, ushort id, Archetype.RepairDroid archetype, bool temporary) : base(EquipType.RepairDroid, owner, id, archetype, temporary)
     {
     }
 
@@ -19,9 +19,9 @@ public class RepairDroidEquip : InternalEquip
         base.Destruct();
     }
 
-    public Archetype.RepairDroid? RepairDroidArchetype()
+    public Archetype.RepairDroid RepairDroidArchetype()
     {
-        return (Archetype.RepairDroid?)archetype;
+        return (Archetype.RepairDroid)archetype;
     }
 
     public override void SetHitPoints(float hitPoints)

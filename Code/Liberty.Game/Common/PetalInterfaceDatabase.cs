@@ -12,9 +12,9 @@ public class PetalInterfaceDatabase
         public List<UniqueCacheString> Hardpoints = [];
     }
 
-    public SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord> GetRecords(int category)
+    public SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord> GetRecords(PetalCategory category)
     {
-        return _records[category];
+        return _records[(int)category];
     }
 
     private SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord>[] _records = Arrays.New(CategoryCount, () => new SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord>());
@@ -56,18 +56,18 @@ public class PetalInterfaceDatabase
             while (ini.ReadValue())
             {
                 string? name = ini.GetValueName();
-                int category = -1;
+                PetalCategory category = PetalCategory.None;
                 if (string.Equals(name, "room", StringComparison.OrdinalIgnoreCase))
                 {
-                    category = RoomCategory;
+                    category = PetalCategory.Room;
                 }
                 else if (string.Equals(name, "cart", StringComparison.OrdinalIgnoreCase))
                 {
-                    category = CartCategory;
+                    category = PetalCategory.EquipmentCart;
                 }
                 else if (string.Equals(name, "prop", StringComparison.OrdinalIgnoreCase))
                 {
-                    category = PropCategory;
+                    category = PetalCategory.Prop;
                 }
                 else
                 {
@@ -79,15 +79,15 @@ public class PetalInterfaceDatabase
                     GameLog.Error($"Invalid PetalDB entry {ini.GetValueString()} in .ini file {path}, cannot find nickname and mesh");
                 }
 
-                nickname = ini.GetValueString(0)!;
-                mesh = ini.GetValueString(1)!;
+                nickname = ini.GetValueString(0);
+                mesh = ini.GetValueString(1);
 
                 int count = 0;
                 for (int index = 2; count < MaxHardpoints && !ini.IsValueEmpty((uint)index); index++)
                 {
-                    hardpoints[count++] = ini.GetValueString((uint)index)!;
+                    hardpoints[count++] = ini.GetValueString((uint)index);
                 }
-                if (category != -1)
+                if (category != PetalCategory.None)
                 {
                     AddRecord(category, nickname, mesh, hardpoints, count);
                 }
@@ -101,24 +101,24 @@ public class PetalInterfaceDatabase
         "Room", "Spaceship", "Solar", "Asteroid", "Equipment", "Equipment Cart", "Prop",
     ];
 
-    public static int GetCategory(string? name)
+    public static PetalCategory GetCategory(string? name)
     {
         if (name == null || name.Length == 0)
         {
-            return -1;
+            return PetalCategory.None;
         }
         for (int category = 0; category < CategoryCount; category++)
         {
             if (string.Equals(name, s_categoryNames[category], StringComparison.Ordinal))
             {
-                return category;
+                return (PetalCategory)category;
             }
         }
         GameLog.Warning($"Unknown Petal category name {name}");
-        return -1;
+        return PetalCategory.None;
     }
 
-    private void AddRecord(int category, string? nickname, string? name, string[] hardpoints, int count)
+    private void AddRecord(PetalCategory category, string? nickname, string name, string[] hardpoints, int count)
     {
         PetalInterfaceDatabase.PetalRecord record = new PetalInterfaceDatabase.PetalRecord();
         record.Id = NicknameId.Create(nickname);
@@ -127,21 +127,15 @@ public class PetalInterfaceDatabase
         {
             record.Hardpoints.Add(new UniqueCacheString(hardpoints[hardpointIndex]));
         }
-        _records[category].TryAdd(record.Id, record);
+        _records[(int)category].TryAdd(record.Id, record);
     }
 
-    public PetalInterfaceDatabase.PetalRecord? FindRecord(int category, uint id)
+    public PetalInterfaceDatabase.PetalRecord? FindRecord(PetalCategory category, uint id)
     {
-        return _records[category].GetValueOrDefault(id);
+        return _records[(int)category].GetValueOrDefault(id);
     }
 
     internal const int MaxHardpoints = 16;
 
     private const int CategoryCount = 7;
-
-    private const int RoomCategory = 0;
-
-    private const int CartCategory = 5;
-
-    private const int PropCategory = 6;
 }

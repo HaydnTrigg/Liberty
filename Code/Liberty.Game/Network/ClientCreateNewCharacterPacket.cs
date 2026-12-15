@@ -6,15 +6,15 @@ public class ClientCreateNewCharacterPacket : Packet
 
     public ClientCreateNewCharacterPacket()
     {
-        SetType(ClientPacketType.CreateNewCharacter);
+        SetType(PacketType.CreateNewCharacter);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteString(Data.Name) ||
             !WriteUInt32(Data.Nickname) ||
-            !WriteUInt32(Data.Base) ||
+            !WriteId(Data.Base) ||
             !WriteUInt32(Data.Package) ||
             !WriteUInt32(Data.Pilot))
         {
@@ -23,7 +23,7 @@ public class ClientCreateNewCharacterPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         string? name = null;
@@ -37,7 +37,7 @@ public class ClientCreateNewCharacterPacket : Packet
         }
 
         if (!ReadUInt32(ref Data.Nickname) ||
-            !ReadUInt32(ref Data.Base) ||
+            !ReadId(ref Data.Base) ||
             !ReadUInt32(ref Data.Package) ||
             !ReadUInt32(ref Data.Pilot))
         {

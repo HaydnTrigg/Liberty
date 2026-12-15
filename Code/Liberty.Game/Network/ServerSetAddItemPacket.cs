@@ -2,9 +2,9 @@ namespace Liberty.Game.Network;
 
 public class ServerSetAddItemPacket : Packet
 {
-    public uint ArchetypeId = 0;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
     public uint Count = 0;
-    public uint Combined = 0;
+    public bool Combined = false;
     public uint Id = 0;
     public float Status = 0.0f;
     public bool Equipped = false;
@@ -13,7 +13,7 @@ public class ServerSetAddItemPacket : Packet
 
     public ServerSetAddItemPacket()
     {
-        SetType(ServerPacketType.SetAddItem);
+        SetType(PacketType.SetAddItem);
     }
 
     public void SetHardpoint(string hardpoint)
@@ -24,17 +24,17 @@ public class ServerSetAddItemPacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(ArchetypeId) ||
+            !WriteId(ArchetypeId) ||
             !WriteUInt32(Id) ||
             !WriteUInt32(Count) ||
             !WriteSingle(Status) ||
             !WriteBool(Equipped) ||
             !WriteBool(Temporary) ||
-            !WriteUInt32(Combined) ||
+            !WriteUInt32(Combined ? 1u : 0u) ||
             !WriteUInt32((uint)terminated.Length) ||
             !WriteBytes(terminated, (uint)terminated.Length))
         {
@@ -43,22 +43,24 @@ public class ServerSetAddItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
+        uint combined = 0;
         uint hardpointLength = 0;
-        if (!ReadUInt32(ref ArchetypeId) ||
+        if (!ReadId(ref ArchetypeId) ||
             !ReadUInt32(ref Id) ||
             !ReadUInt32(ref Count) ||
             !ReadSingle(ref Status) ||
             !ReadBool(ref Equipped) ||
             !ReadBool(ref Temporary) ||
-            !ReadUInt32(ref Combined) ||
+            !ReadUInt32(ref combined) ||
             !ReadUInt32(ref hardpointLength) ||
             !ReadTerminatedAnsi(ref Hardpoint, hardpointLength))
         {
             return Cursor.Error;
         }
+        Combined = combined != 0;
         return EndRead(ref read);
     }
 }

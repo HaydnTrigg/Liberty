@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Common;
 
@@ -28,41 +29,41 @@ public abstract class SpaceObject : ReadOnlySpaceObject, IWatchable
 
     public abstract void SetFollowOffset(in Vector offset);
 
-    public abstract void AddFollowFollower(SpaceObject? follower);
+    public abstract void AddFollowFollower(SpaceObject follower);
 
     public abstract void RemoveFollowFollower(SpaceObject? follower);
 
-    public abstract void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, int client);
+    public abstract void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client);
 
-    public abstract void JettisonCargo(ushort id, uint count, uint client);
+    public abstract void JettisonCargo(ushort id, uint count, ClientId client);
 
-    public abstract void TractorObjects(ushort tractor, List<SpaceObject> objects, int client);
+    public abstract void TractorObjects(ushort tractor, List<SpaceObject> objects, ClientId client);
 
-    public abstract int TractorSingle(ushort tractor, SpaceObject? @object, int client);
+    public abstract ObjectResult TractorSingle(ushort tractor, SpaceObject? @object, ClientId client);
 
-    public abstract void SetGunTarget(ushort gun, SpaceObject? target, ushort subObjectId, int client);
+    public abstract void SetGunTarget(ushort gun, SpaceObject? target, ushort subObjectId, ClientId client);
 
-    public abstract void SetTarget(SpaceObject? target, ushort subObjectId, int client);
+    public abstract void SetTarget(SpaceObject? target, ushort subObjectId, ClientId client);
 
-    public abstract void ToggleItem(ushort id, bool activate, int client);
+    public abstract void ToggleItem(ushort id, bool activate, ClientId client);
 
-    public abstract void ToggleCruise(bool activate, bool disrupted, int client);
+    public abstract void ToggleCruise(bool activate, bool disrupted, ClientId client);
 
-    public abstract void ToggleThrusters(bool activate, int client);
+    public abstract void ToggleThrusters(bool activate, ClientId client);
 
-    public abstract int UseItem(ushort id, uint count, int client);
+    public abstract ObjectResult UseItem(ushort id, uint count, ClientId client);
 
-    public abstract void RequestEvent(uint type, uint target, uint argument, bool noTimeout, IRequestCallback? callback);
+    public abstract void RequestEvent(ShipRequest type, ObjectId target, ObjectId nextRing, bool noTimeout, IRequestCallback? callback);
 
-    public abstract void RequestCancel(uint type, uint target, uint argument);
+    public abstract void RequestCancel(ShipRequest type, ObjectId target);
 
-    public abstract int GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant);
+    public abstract ObjectResult GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant);
 
     public abstract void StopTradelane();
 
-    public abstract void RequestDockCancel(uint reason);
+    public abstract void RequestDockCancel(DockCancelReason reason);
 
-    public abstract void ReportLaunchComplete(uint baseId);
+    public abstract void ReportLaunchComplete(ObjectId from);
 
-    public abstract void ReportJumpInComplete(uint systemId);
+    public abstract void ReportJumpInComplete(SystemId systemId);
 }

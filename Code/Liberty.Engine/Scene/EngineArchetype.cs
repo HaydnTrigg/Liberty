@@ -29,7 +29,7 @@ public sealed class EngineArchetype
 
         foreach (ArchetypePart part in Parts)
         {
-            engine.HoldArchetype(part.Archetype?.Id ?? SceneEngine.InvalidIndex);
+            engine.HoldArchetype(part.Archetype.Id);
         }
     }
 
@@ -38,7 +38,7 @@ public sealed class EngineArchetype
         References--;
         foreach (ArchetypePart part in Parts)
         {
-            engine.ReleaseArchetype(part.Archetype?.Id ?? SceneEngine.InvalidIndex);
+            engine.ReleaseArchetype(part.Archetype.Id);
         }
         return References;
     }

@@ -1,26 +1,27 @@
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientCounterMeasureDropper : ClientLauncher
 {
-    public ClientCounterMeasureDropper(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientCounterMeasureDropper(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.CountermeasureAutoFire:
-                if (Owner!.OwnerPlayer() == Player.ClientId)
+            case CountermeasureAutoFireNotification:
+                if (Owner.OwnerPlayer() == Player.ClientId)
                 {
-                    ushort id = Equipment!.GetId();
-                    Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, (int)Player.ClientId);
+                    ushort id = RequiredEquipment.GetId();
+                    Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, Player.ClientId);
                 }
                 break;
 
-            case INotify.Event.EquipDisconnecting:
+            case EquipDisconnectingNotification:
                 if (OwnerIsLivingPlayer())
                 {
                     Messaging.Say(s_countermeasureDropperDestroyed);
@@ -31,7 +32,7 @@ public class ClientCounterMeasureDropper : ClientLauncher
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     internal static readonly uint s_countermeasureDropperDestroyed = NicknameId.Create("countermeasure_dropper_destroyed");

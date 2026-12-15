@@ -79,7 +79,7 @@ public class VignetteNode
         }
     }
 
-    internal static VectorSet<uint> GetAllReputationGroups()
+    internal static VectorSet<ReputationGroupId> GetAllReputationGroups()
     {
         ContentModule module = ContentModule.Current;
         if (!module._allReputationGroupsEnumerated)
@@ -90,7 +90,7 @@ public class VignetteNode
         return module._allReputationGroups.Groups;
     }
 
-    internal static void ReadVignetteGroups(IniFileReader ini, VectorSet<uint> groups)
+    internal static void ReadVignetteGroups(IniFileReader ini, VectorSet<ReputationGroupId> groups)
     {
         if (string.Equals(ini.GetValueString(0), "all", StringComparison.OrdinalIgnoreCase))
         {
@@ -101,29 +101,29 @@ public class VignetteNode
 
         for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
         {
-            uint group = 0;
+            ReputationGroupId group = default;
             Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
             groups.AddUnique(group);
         }
     }
 
-    internal static readonly ImmutableArray<NamedValue> s_objectiveNames =
+    internal static readonly ImmutableArray<Archetype.NameValue<EncounterObjectiveKind>> s_objectiveNames =
     [
-        new NamedValue { Name = "guide_to_main_battle", Value = EncounterObjectiveKind.GuideToMainBattle },
-        new NamedValue { Name = "guide_to_pre_battle", Value = EncounterObjectiveKind.GuideToPreBattle },
-        new NamedValue { Name = "guide_to_main_from_pre", Value = EncounterObjectiveKind.GuideToMainFromPre },
-        new NamedValue { Name = "kill_big_solar", Value = EncounterObjectiveKind.KillBigSolar },
-        new NamedValue { Name = "kill_other_solars", Value = EncounterObjectiveKind.KillOtherSolars },
-        new NamedValue { Name = "pb_kill_ships", Value = EncounterObjectiveKind.PreBattleKillShips },
-        new NamedValue { Name = "pb_kill_big_ships", Value = EncounterObjectiveKind.PreBattleKillBigShips },
-        new NamedValue { Name = "pb_dont_kill_ships", Value = EncounterObjectiveKind.PreBattleDontKillShips },
-        new NamedValue { Name = "mb_kill_ships", Value = EncounterObjectiveKind.MainBattleKillShips },
-        new NamedValue { Name = "mb_kill_big_ships", Value = EncounterObjectiveKind.MainBattleKillBigShips },
-        new NamedValue { Name = "mb_dont_kill_ships", Value = EncounterObjectiveKind.MainBattleDontKillShips },
-        new NamedValue { Name = "return_to_battle", Value = EncounterObjectiveKind.ReturnToBattle },
-        new NamedValue { Name = "destroy_loot", Value = EncounterObjectiveKind.DestroyLoot },
-        new NamedValue { Name = "tractor_loot", Value = EncounterObjectiveKind.TractorLoot },
-        new NamedValue { Name = "return_loot", Value = EncounterObjectiveKind.ReturnLoot },
-        new NamedValue { Name = "jettison_loot", Value = EncounterObjectiveKind.JettisonLoot },
+        new() { Name = "guide_to_main_battle", Value = EncounterObjectiveKind.GuideToMainBattle },
+        new() { Name = "guide_to_pre_battle", Value = EncounterObjectiveKind.GuideToPreBattle },
+        new() { Name = "guide_to_main_from_pre", Value = EncounterObjectiveKind.GuideToMainFromPre },
+        new() { Name = "kill_big_solar", Value = EncounterObjectiveKind.KillBigSolar },
+        new() { Name = "kill_other_solars", Value = EncounterObjectiveKind.KillOtherSolars },
+        new() { Name = "pb_kill_ships", Value = EncounterObjectiveKind.PreBattleKillShips },
+        new() { Name = "pb_kill_big_ships", Value = EncounterObjectiveKind.PreBattleKillBigShips },
+        new() { Name = "pb_dont_kill_ships", Value = EncounterObjectiveKind.PreBattleDontKillShips },
+        new() { Name = "mb_kill_ships", Value = EncounterObjectiveKind.MainBattleKillShips },
+        new() { Name = "mb_kill_big_ships", Value = EncounterObjectiveKind.MainBattleKillBigShips },
+        new() { Name = "mb_dont_kill_ships", Value = EncounterObjectiveKind.MainBattleDontKillShips },
+        new() { Name = "return_to_battle", Value = EncounterObjectiveKind.ReturnToBattle },
+        new() { Name = "destroy_loot", Value = EncounterObjectiveKind.DestroyLoot },
+        new() { Name = "tractor_loot", Value = EncounterObjectiveKind.TractorLoot },
+        new() { Name = "return_loot", Value = EncounterObjectiveKind.ReturnLoot },
+        new() { Name = "jettison_loot", Value = EncounterObjectiveKind.JettisonLoot },
     ];
 }

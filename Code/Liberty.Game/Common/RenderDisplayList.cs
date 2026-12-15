@@ -41,7 +41,7 @@ public class RenderDisplayList
     {
         foreach (RdlEntry entry in Nodes)
         {
-            entry.Node!.Execute(context, render);
+            entry.RequiredNode.Execute(context, render);
         }
     }
 
@@ -49,7 +49,7 @@ public class RenderDisplayList
     {
         foreach (RdlEntry entry in Nodes)
         {
-            entry.Node!.Update(delta);
+            entry.RequiredNode.Update(delta);
         }
     }
 
@@ -59,7 +59,7 @@ public class RenderDisplayList
         foreach (RdlEntry entry in Nodes)
         {
             int size = 0;
-            entry.Node!.GetElementSize(ref size);
+            entry.RequiredNode.GetElementSize(ref size);
             count += size;
         }
         return count;
@@ -71,13 +71,13 @@ public class RenderDisplayList
         foreach (RdlEntry entry in Nodes)
         {
             int size = 0;
-            entry.Node!.GetElementSize(ref size);
+            entry.RequiredNode.GetElementSize(ref size);
             if (element < size)
             {
-                entry.Node.GetElementPosition(element, context, ref offset);
+                entry.RequiredNode.GetElementPosition(element, context, ref offset);
                 break;
             }
-            entry.Node.Execute(context, false);
+            entry.RequiredNode.Execute(context, false);
             element -= size;
         }
         x = context.GetPositionX() + offset;

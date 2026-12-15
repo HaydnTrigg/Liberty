@@ -1,6 +1,11 @@
+using Liberty.Game.Server;
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Common;
 
 public interface IRequestCallback
 {
-    bool Response(uint type, uint response, uint argument);
+    bool DockResponse(ShipRequest type, DockHostResponse response, int port) => false;
+
+    bool FormationResponse(FormationRequestResult response) => false;
 }

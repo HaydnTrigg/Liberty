@@ -1,25 +1,27 @@
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Network;
 
 public class ClientRequestEventPacket : Packet
 {
-    public byte RequestType = 0;
-    public uint Ship = 0;
-    public uint Target = 0;
-    public uint Parameter = 0;
+    public ShipRequest RequestType = ShipRequest.Dock;
+    public ObjectId Ship = ObjectId.None;
+    public ObjectId Target = ObjectId.None;
+    public ObjectId NextRing = ObjectId.None;
     public bool NoTimeout = false;
 
     public ClientRequestEventPacket()
     {
-        SetType(ClientPacketType.RequestEvent);
+        SetType(PacketType.RequestEvent);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteByte(RequestType) ||
-            !WriteUInt32(Ship) ||
-            !WriteUInt32(Target) ||
-            !WriteUInt32(Parameter) ||
+            !WriteByte((byte)RequestType) ||
+            !WriteId(Ship) ||
+            !WriteId(Target) ||
+            !WriteId(NextRing) ||
             !WriteBool(NoTimeout))
         {
             return PacketResult.WriteFailed;
@@ -27,17 +29,19 @@ public class ClientRequestEventPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadByte(ref RequestType) ||
-            !ReadUInt32(ref Ship) ||
-            !ReadUInt32(ref Target) ||
-            !ReadUInt32(ref Parameter) ||
+        byte requestType = 0;
+        if (!ReadByte(ref requestType) ||
+            !ReadId(ref Ship) ||
+            !ReadId(ref Target) ||
+            !ReadId(ref NextRing) ||
             !ReadBool(ref NoTimeout))
         {
             return Cursor.Error;
         }
+        RequestType = (ShipRequest)requestType;
         return EndRead(ref read);
     }
 }

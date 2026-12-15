@@ -4,7 +4,7 @@ public class ServerSetRemoveItemPacket : ValueTripletPacket
 {
     public ServerSetRemoveItemPacket()
     {
-        SetType(ServerPacketType.SetRemoveItem);
+        SetType(PacketType.SetRemoveItem);
         Second = 0xFFFFFFFF;
         Third = 0xFFFFFFFF;
     }

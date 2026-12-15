@@ -12,26 +12,26 @@ public class NpcRecord : NpcCharacter
     public List<BribeRecord> Bribes = new();
     public List<KnowRecord> Knows = new();
     public List<RumorRecord> Rumors = new();
-    public List<uint> Rooms = new();
+    public List<RoomId> Rooms = new();
 
-    public void MakeOffer(Offer offer, ContentPlayer? player)
+    public void MakeOffer(Offer offer, ContentPlayer player)
     {
-        offer.Type = Offer.None;
+        offer.Clear();
 
-        WeightedVector<int> choices = [];
+        WeightedVector<OfferType> choices = [];
         if (Missions.Count != 0)
         {
-            choices.Add((Offer.MissionType, Offer.MissionOfferWeight));
+            choices.Add((OfferType.Mission, Offer.MissionOfferWeight));
         }
 
         float reputation = 0.0f;
-        Reputations.GetReputation(player!.GetReputation(), Affiliation, ref reputation);
+        Reputations.GetReputation(player.GetReputation(), Affiliation, ref reputation);
 
         foreach (BribeRecord bribe in Bribes)
         {
             if (bribe.IsAvailable(player))
             {
-                choices.Add((Offer.BribeType, Offer.BribeOfferWeight));
+                choices.Add((OfferType.Bribe, Offer.BribeOfferWeight));
                 break;
             }
         }
@@ -40,7 +40,7 @@ public class NpcRecord : NpcCharacter
         {
             if (know.IsAvailable(player, reputation))
             {
-                choices.Add((Offer.Knowledge, Offer.KnowledgeOfferWeight));
+                choices.Add((OfferType.Knowledge, Offer.KnowledgeOfferWeight));
                 break;
             }
         }
@@ -53,7 +53,7 @@ public class NpcRecord : NpcCharacter
         }
         if (bestRumorWeight != 0)
         {
-            choices.Add((Offer.RumorType, (float)bestRumorWeight));
+            choices.Add((OfferType.Rumor, (float)bestRumorWeight));
         }
 
         if (choices.Count == 0)
@@ -63,31 +63,30 @@ public class NpcRecord : NpcCharacter
 
         switch (choices[choices.Pick()].value)
         {
-        case Offer.MissionType:
+        case OfferType.Mission:
             {
                 int missionIndex = GameRandom.ElementIndex(Missions);
-                uint ship = 0;
+                ArchetypeId ship = ArchetypeId.None;
                 Player.GetShipId(player.GetClient(), ref ship);
-                if (missionIndex == -1 || ship == 0)
+                if (missionIndex == -1 || ship == ArchetypeId.None)
                 {
                     break;
                 }
 
                 MissionCreateInfo info = new();
-                if (VendorMissions.CreateNpcMission(Missions[missionIndex], player, player.GetBase()!.Base, Affiliation, info))
+                if (VendorMissions.CreateNpcMission(Missions[missionIndex], player, player.RequiredBase.Base, Affiliation, info))
                 {
-                    offer.Type = Offer.MissionType;
-                    offer.Mission = new MissionOffer(info);
+                    offer.Content = new MissionOffer(info);
                 }
                 else
                 {
-                    info.Creator!.DestroyParameters();
-                    ((IReferenceCounted)info.Creator).Release();
+                    info.RequiredCreator.DestroyParameters();
+                    ((IReferenceCounted)info.RequiredCreator).Release();
                 }
             }
             break;
 
-        case Offer.BribeType:
+        case OfferType.Bribe:
             {
                 List<BribeRecord> candidates = Bribes.ConvertAll(record => record.Clone());
                 int picked = GameRandom.ElementIndex(candidates);
@@ -105,12 +104,11 @@ public class NpcRecord : NpcCharacter
                 bribeOffer.Faction = bribe.Faction;
                 bribeOffer.TextId = bribe.TextId;
                 Empathy.GetResentfulGroups(bribeOffer.Faction, bribeOffer.ResentfulGroups, 3);
-                offer.Bribe = bribeOffer;
-                offer.Type = Offer.BribeType;
+                offer.Content = bribeOffer;
             }
             break;
 
-        case Offer.Knowledge:
+        case OfferType.Knowledge:
             {
                 List<KnowRecord> candidates = Knows.ConvertAll(record => record.Clone());
                 int picked = GameRandom.ElementIndex(candidates);
@@ -121,12 +119,11 @@ public class NpcRecord : NpcCharacter
                 }
 
                 KnowRecord pickedKnow = candidates[picked];
-                offer.Know = Knows.Find(record => record.Equal(pickedKnow));
-                offer.Type = Offer.Knowledge;
+                offer.Content = Knows.Find(record => record.Equal(pickedKnow));
             }
             break;
 
-        case Offer.RumorType:
+        case OfferType.Rumor:
             {
                 WeightedVector<RumorRecord> candidates = [];
                 foreach (RumorRecord rumor in Rumors)
@@ -138,8 +135,7 @@ public class NpcRecord : NpcCharacter
                     }
                 }
 
-                offer.Rumor = candidates[candidates.Pick()].value;
-                offer.Type = Offer.RumorType;
+                offer.Content = candidates[candidates.Pick()].value;
             }
             break;
 
@@ -148,7 +144,7 @@ public class NpcRecord : NpcCharacter
         }
     }
 
-    public static void ReadNpc(ref IdString nickname, NpcRecord npc, IniFileReader ini, uint @base)
+    public static void ReadNpc(ref IdString nickname, NpcRecord npc, IniFileReader ini, BaseId @base)
     {
         while (ini.ReadValue())
         {

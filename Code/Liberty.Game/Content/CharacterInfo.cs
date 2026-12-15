@@ -2,12 +2,12 @@ namespace Liberty.Game.Content;
 
 public class CharacterInfo
 {
-    public uint Client;
-    public uint Affiliation;
-    public int IndividualName;
+    public ClientId Client;
+    public ReputationGroupId Affiliation;
+    public StringId IndividualName;
     public Costume Costume = new();
     public uint Voice;
-    public uint Location;
+    public RoomId Location;
     public int Placement;
     public string Fixture { get; set => field = NameLimits.Cut(value ?? "", NameLimits.ShortName); } = "";
     public string Posture { get; set => field = NameLimits.Cut(value ?? "", NameLimits.LongName); } = "";
@@ -15,7 +15,7 @@ public class CharacterInfo
 
     public CharacterInfo()
     {
-        Client = 0;
+        Client = ClientId.None;
         Placement = -1;
     }
 }

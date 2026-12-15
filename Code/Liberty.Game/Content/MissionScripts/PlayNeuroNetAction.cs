@@ -6,7 +6,7 @@ public class PlayNeuroNetAction : TriggerAction
 {
     public uint Message;
 
-    public PlayNeuroNetAction(MissionBase? mission) : base(mission)
+    public PlayNeuroNetAction(MissionBase mission) : base(mission)
     {
         Message = 0;
     }

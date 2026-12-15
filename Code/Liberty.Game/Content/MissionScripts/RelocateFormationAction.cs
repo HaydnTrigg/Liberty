@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
@@ -10,7 +11,7 @@ public class RelocateFormationAction : TriggerAction
 
     public Transform Transform = Transform.Identity;
 
-    public RelocateFormationAction(MissionBase? mission) : base(mission)
+    public RelocateFormationAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -32,20 +33,20 @@ public class RelocateFormationAction : TriggerAction
             return;
         }
 
-        List<NpcDirectives?> followers = NpcGroups.CollectFollowers(leader.Leader);
+        List<NpcDirectives> followers = NpcGroups.CollectFollowers(leader.Leader);
 
         Formation? formation = leader.Formation;
-        foreach (NpcDirectives? follower in followers)
+        foreach (NpcDirectives follower in followers)
         {
             Vector offset = default;
             Matrix3 orientation = default;
-            formation.GetPlacement(follower.FormationPosition, ref offset, ref orientation);
+            (formation ?? throw new InvalidOperationException("The leader has no formation.")).GetPlacement(follower.FormationPosition, ref offset, ref orientation);
 
             Transform place = Transform;
             place.Translation = Transform.RotateTranslate(offset);
             place.Orientation = Transform.Orientation * orientation;
 
-            uint system = Mission.OwnerPlayer.GetSystem().GetId();
+            SystemId system = Mission.OwnerSystem.GetId();
             NpcGroups.RelocateShip(follower.GetId(), system, place.Translation, place.Orientation);
         }
     }

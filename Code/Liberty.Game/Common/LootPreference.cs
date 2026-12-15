@@ -1,11 +1,8 @@
 namespace Liberty.Game.Common;
 
-[global::System.Flags]
-public enum LootPreference
+public readonly record struct LootPreference(bool Commodities, bool Equipment, bool Potions)
 {
-    None = 0,
-    Commodities = 1,
-    Equipment = 2,
-    Potions = 4,
-    All = Commodities | Equipment | Potions,
+    public static LootPreference All => new(true, true, true);
+
+    public static LootPreference None => default;
 }

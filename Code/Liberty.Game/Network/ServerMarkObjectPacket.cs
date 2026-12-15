@@ -2,30 +2,30 @@ namespace Liberty.Game.Network;
 
 public class ServerMarkObjectPacket : Packet
 {
-    public uint Object = 0;
-    public byte Mark = 0;
+    public ObjectId Object = ObjectId.None;
+    public bool Marked = false;
 
     public ServerMarkObjectPacket()
     {
-        SetType(ServerPacketType.MarkObject);
+        SetType(PacketType.MarkObject);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object) ||
-            !WriteByte(Mark))
+            !WriteId(Object) ||
+            !WriteBool(Marked))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Object) ||
-            !ReadByte(ref Mark))
+        if (!ReadId(ref Object) ||
+            !ReadBool(ref Marked))
         {
             return Cursor.Error;
         }

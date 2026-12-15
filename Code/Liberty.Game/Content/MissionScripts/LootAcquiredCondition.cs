@@ -5,7 +5,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class LootAcquiredCondition : TriggerCondition
 {
-    public LootAcquiredCondition(MissionBase? mission) : base(mission)
+    public LootAcquiredCondition(MissionBase mission) : base(mission)
     {
         RequiredCount = -1;
         LootLabel.Id = 0;
@@ -34,15 +34,14 @@ public class LootAcquiredCondition : TriggerCondition
         AcquiredCount = 0;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not TractoredMessage acquired)
         {
             return false;
         }
 
-        TractoredMessage acquired = (TractoredMessage)data;
-        uint shipId = Mission.FindShipId(Ship);
+        ObjectId shipId = Mission.FindShipId(Ship);
 
         if (Mission.HasLabel(acquired.Loot, LootLabel.Id) && shipId == acquired.Ship)
         {
@@ -53,9 +52,9 @@ public class LootAcquiredCondition : TriggerCondition
             RequiredCount == AcquiredCount;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_LootAcquired = {AcquiredCount}"));
+        file.WriteLine(Invariant($"Cnd_LootAcquired = {AcquiredCount}"));
     }
 
     public override void Load(IniFileReader ini)

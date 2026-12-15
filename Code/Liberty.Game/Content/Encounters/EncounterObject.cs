@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Content.Encounters;
 
@@ -8,10 +10,8 @@ public class EncounterObject
     {
         Hostile = true;
         State = EncounterObjectState.Alive;
-        Flags = EncounterObjectFlags.None;
         Attitude = EncounterGroup.NoAttitude;
-        Object = 0;
-        Npc = null;
+        Object = ObjectId.None;
     }
 
     protected virtual void Destruct()
@@ -20,27 +20,34 @@ public class EncounterObject
 
     public void Delete() => Destruct();
 
-    public uint GetObject()
+    public ObjectId GetObject()
     {
         return Object;
     }
 
     public bool Hostile;
-    public int State;
-    public EncounterObjectFlags Flags;
+    public EncounterObjectState State;
+    public bool IsTarget;
     public float Attitude;
-    public uint Object;
-    public NpcShip? Npc;
+    public ObjectId Object;
+    [AllowNull]
+    public NpcShip Npc
+    {
+        get => _npc ?? throw new InvalidOperationException("The encounter's object is no ship.");
+        set => _npc = value;
+    }
+
+    private NpcShip? _npc;
     public List<EncounterObjectPart> Parts = new();
 
     public void CopyFrom(EncounterObject other)
     {
         Hostile = other.Hostile;
         State = other.State;
-        Flags = other.Flags;
+        IsTarget = other.IsTarget;
         Attitude = other.Attitude;
         Object = other.Object;
-        Npc = other.Npc;
+        _npc = other._npc;
         CopyParts(Parts, other.Parts);
     }
 

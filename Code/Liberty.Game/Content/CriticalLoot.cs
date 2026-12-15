@@ -1,3 +1,4 @@
+using Liberty.Game.Content.Encounters;
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.RandomMissions;
@@ -30,24 +31,24 @@ public static class CriticalLoot
                 }
                 else if (ini.IsValue("name"))
                 {
-                    loot.NameStringId = ini.GetValueInt(0);
+                    loot.DescriptionIndex = ini.GetValueInt(0);
                 }
                 else if (ini.IsValue("type"))
                 {
                     for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                     {
-                        string? type = ini.GetValueString(valueIndex);
+                        string type = ini.GetValueString(valueIndex);
                         if (string.Equals(type, "destroy", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.Goals.AddUnique(1);
+                            loot.Goals.AddUnique(LootGoal.Destroy);
                         }
                         else if (string.Equals(type, "tractor", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.Goals.AddUnique(2);
+                            loot.Goals.AddUnique(LootGoal.Tractor);
                         }
                         else if (string.Equals(type, "return", StringComparison.OrdinalIgnoreCase))
                         {
-                            loot.Goals.AddUnique(3);
+                            loot.Goals.AddUnique(LootGoal.Return);
                         }
                     }
                 }
@@ -55,12 +56,12 @@ public static class CriticalLoot
         }
     }
 
-    public static VignetteCriticalLoot? Find(uint faction, uint type)
+    public static VignetteCriticalLoot? Find(ReputationGroupId faction, LootGoal goal)
     {
         List<VignetteCriticalLoot> found = new();
         foreach (VignetteCriticalLoot loot in ContentModule.Current._criticalLoots)
         {
-            if ((loot.AllFactions || loot.Factions.Contains(faction)) && loot.Goals.Contains(type))
+            if ((loot.AllFactions || loot.Factions.Contains(faction)) && loot.Goals.Contains(goal))
             {
                 found.Add(loot);
             }

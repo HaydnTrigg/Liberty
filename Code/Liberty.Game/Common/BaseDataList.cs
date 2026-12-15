@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -5,8 +6,8 @@ namespace Liberty.Game.Common;
 public class BaseDataList
 {
     public List<BaseData> Bases = [];
-    public Dictionary<uint, BaseData> BaseMap = [];
-    public SortedDictionary<uint, RoomData> RoomMap = [];
+    public Dictionary<BaseId, BaseData> BaseMap = [];
+    public SortedDictionary<RoomId, RoomData> RoomMap = [];
 
     public BaseDataList()
     {
@@ -76,8 +77,8 @@ public class BaseDataList
                 if (ini.IsValue("base"))
                 {
                     string? name = ini.GetValueString();
-                    uint id = Universe.GetBaseId(name);
-                    if (id == 0)
+                    BaseId id = Universe.GetBaseId(name);
+                    if (id == BaseId.None)
                     {
                         GameLog.Warning($"base name {name} is unknown in market data file {path}");
                     }
@@ -89,11 +90,11 @@ public class BaseDataList
                 else if (ini.IsValue("MarketGood"))
                 {
                     GoodInfo? good = GoodList.FindByNickname(ini.GetValueString(0));
-                    uint goodId = good != null ? good.GoodId : 0;
+                    GoodId goodId = good != null ? good.GoodId : GoodId.None;
 
                     int minimum = 0;
                     int stock = 0;
-                    int transactionType = 0;
+                    TransactionType transactionType = TransactionType.BuysAndSells;
                     float priceScale = 1.0f;
                     float requiredLevel = 0.0f;
                     float requiredReputation = -1.0f;
@@ -115,16 +116,16 @@ public class BaseDataList
                     }
                     if (!ini.IsValueEmpty(5))
                     {
-                        transactionType = ini.GetValueInt(5);
+                        transactionType = (TransactionType)ini.GetValueInt(5);
                     }
                     if (!ini.IsValueEmpty(6))
                     {
                         priceScale = ini.GetValueFloat(6);
                     }
 
-                    if (goodId != 0 && @base != null)
+                    if (goodId != GoodId.None && @base != null)
                     {
-                        @base.SetMarketGood(goodId, minimum, stock, (TransactionType)transactionType, priceScale, requiredLevel, requiredReputation);
+                        @base.SetMarketGood(goodId, minimum, stock, transactionType, priceScale, requiredLevel, requiredReputation);
                     }
                 }
                 else
@@ -139,7 +140,7 @@ public class BaseDataList
         ini.Close();
     }
 
-    public BaseData? GetBaseData(uint @base)
+    public BaseData? GetBaseData(BaseId @base)
     {
         if (!BaseMap.TryGetValue(@base, out BaseData? data))
         {
@@ -149,7 +150,7 @@ public class BaseDataList
         return data;
     }
 
-    public RoomData? GetUnloadedRoomData(uint room)
+    public RoomData? GetUnloadedRoomData(RoomId room)
     {
         if (!RoomMap.TryGetValue(room, out RoomData? data))
         {
@@ -167,7 +168,7 @@ public class BaseDataList
 
     public static void LoadMarkets(string? fileName)
     {
-        s_bases.LoadMarketData(fileName);
+        Required.LoadMarketData(fileName);
     }
 
     public static void Destroy()
@@ -180,6 +181,8 @@ public class BaseDataList
     {
         return s_bases;
     }
+
+    public static BaseDataList Required => s_bases ?? throw new InvalidOperationException("The list of bases is not loaded.");
 
     internal static BaseDataList? s_bases;
 }

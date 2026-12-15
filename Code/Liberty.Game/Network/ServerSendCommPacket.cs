@@ -2,20 +2,22 @@ namespace Liberty.Game.Network;
 
 public class ServerSendCommPacket : Packet
 {
-    public uint Sender = 0;
-    public uint Receiver = 0;
+    public ObjectId Sender = ObjectId.None;
+    public ObjectId Receiver = ObjectId.None;
     public uint Voice = 0;
     public Costume Costume = new();
-    public uint Name = 0;
-    public uint[]? Lines;
+    public StringId Name = StringId.None;
+    private const float MaximumRadioSilence = 10.0f;
+
+    public uint[] Lines = [];
     public sbyte LineCount = 0;
-    public uint Kind = 0;
+    public StringId Kind = StringId.None;
     public float RadioSilence = 0.0f;
     public bool HasCostume = true;
 
     public ServerSendCommPacket()
     {
-        SetType(ServerPacketType.SendComm);
+        SetType(PacketType.SendComm);
     }
 
     public void SetLines(global::System.ReadOnlySpan<uint> ids, int count)
@@ -28,11 +30,11 @@ public class ServerSendCommPacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Sender) ||
-            !WriteUInt32(Receiver) ||
+            !WriteId(Sender) ||
+            !WriteId(Receiver) ||
             !WriteUInt32(Voice) ||
             !WriteBool(HasCostume))
         {
@@ -56,20 +58,20 @@ public class ServerSendCommPacket : Packet
             }
         }
 
-        if (!WriteUInt32(Name) ||
+        if (!WriteUInt32((uint)Name) ||
             !WriteSByte(LineCount))
         {
             return PacketResult.WriteFailed;
         }
         for (int lineIndex = 0; lineIndex < LineCount; lineIndex++)
         {
-            if (!WriteUInt32(Lines![lineIndex]))
+            if (!WriteUInt32(Lines[lineIndex]))
             {
                 return PacketResult.WriteFailed;
             }
         }
 
-        byte packedRadioSilence = (byte)Truncate((double)RadioSilence * (double)0.1f * 255.0);
+        byte packedRadioSilence = (byte)Truncate((double)RadioSilence * (double)(1.0f / MaximumRadioSilence) * 255.0);
         if (!WriteUInt16((ushort)Kind) ||
             !WriteByte(packedRadioSilence))
         {
@@ -78,11 +80,11 @@ public class ServerSendCommPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Sender) ||
-            !ReadUInt32(ref Receiver) ||
+        if (!ReadId(ref Sender) ||
+            !ReadId(ref Receiver) ||
             !ReadUInt32(ref Voice) ||
             !ReadBool(ref HasCostume))
         {
@@ -122,10 +124,10 @@ public class ServerSendCommPacket : Packet
             Costume.SetAccessories(default);
         }
 
-        Lines = null;
+        Lines = [];
         ushort packedKind = 0;
         byte packedRadioSilence = 0;
-        if (!ReadUInt32(ref Name) ||
+        if (!ReadEnum(ref Name) ||
             !ReadSByte(ref LineCount) ||
             !ReadUInt32Array(ref Lines, (uint)(int)LineCount) ||
             !ReadUInt16(ref packedKind) ||
@@ -133,8 +135,8 @@ public class ServerSendCommPacket : Packet
         {
             return Cursor.Error;
         }
-        Kind = packedKind;
-        RadioSilence = (float)(packedRadioSilence * (10.0 / 255.0));
+        Kind = (StringId)packedKind;
+        RadioSilence = (float)(packedRadioSilence * ((double)MaximumRadioSilence / 255.0));
         return EndRead(ref read);
     }
 }

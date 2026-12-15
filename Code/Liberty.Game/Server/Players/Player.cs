@@ -1,44 +1,14 @@
+using Liberty.Game.Content;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Server.Players;
 
 public static class Player
 {
-    public enum ObjectiveKind : uint
-    {
-        Done = 3,
-        Hidden = 9,
-        Step = 10,
-    }
-
-    [global::System.Flags]
-    public enum ObjectiveChanges : uint
-    {
-        None = 0,
-        Queued = 0x10,
-        Logged = 0x20,
-        QueueAgain = 0x40,
-        Reset = 0x80,
-        RepeatChanges = 0x100,
-    }
-
     public class MissionObjective
     {
-        public const uint KindMask = 0x0F;
-
-        public ObjectiveKind Kind = (ObjectiveKind)1;
-        public ObjectiveChanges Changes;
+        public ObjectiveState State = new() { Kind = ObjectiveKind.Active };
         public FormattedText Text = new();
-
-        public uint State
-        {
-            get => (uint)Kind | (uint)Changes;
-            set
-            {
-                Kind = (ObjectiveKind)(value & KindMask);
-                Changes = (ObjectiveChanges)(value & ~KindMask);
-            }
-        }
 
         protected virtual void Destruct()
         {
@@ -49,13 +19,12 @@ public static class Player
 
         public void CopyFrom(MissionObjective other)
         {
-            Kind = other.Kind;
-            Changes = other.Changes;
+            State = other.State;
             Text.CopyFrom(other.Text);
         }
     }
 
-    public static bool MarkObject(uint client, uint @object, int mark)
+    public static bool MarkObject(ClientId client, ObjectId @object, bool marked)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -68,12 +37,12 @@ public static class Player
         {
             return false;
         }
-        found.SetFlag(client, mark);
-        ServerModule.Current._client.SendMarkObject(client, @object, (uint)mark);
+        found.SetFlag(client, marked);
+        ServerModule.Current.Client.SendMarkObject(client, @object, marked);
         return true;
     }
 
-    public static void GetShip(uint client, ref uint ship)
+    public static void GetShip(ClientId client, ref ObjectId ship)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -82,7 +51,7 @@ public static class Player
         ship = ServerModule.Current.Players[client].Ship;
     }
 
-    public static void GetShipId(uint client, ref uint archetypeId)
+    public static void GetShipId(ClientId client, ref ArchetypeId archetypeId)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -91,7 +60,7 @@ public static class Player
         archetypeId = ServerModule.Current.Players[client].ShipArchetype;
     }
 
-    public static bool GetReputation(uint client, ref int vibe)
+    public static bool GetReputation(ClientId client, ref int vibe)
     {
         vibe = -1;
         if (!ServerModule.Current.Players.IsLoggedIn(client))
@@ -102,7 +71,7 @@ public static class Player
         return true;
     }
 
-    public static void EnumerateCargo(uint client, GameApi.CargoEnumerator enumerator)
+    public static void EnumerateCargo(ClientId client, GameApi.CargoEnumerator enumerator)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -118,12 +87,12 @@ public static class Player
         }
     }
 
-    public static void GetAssetValue(uint client, ref float value)
+    public static void GetAssetValue(ClientId client, ref float value)
     {
         value = 0.0f;
-        uint archetypeId = 0;
+        ArchetypeId archetypeId = ArchetypeId.None;
         GetShipId(client, ref archetypeId);
-        if ((archetypeId & ServerSpace.IdMask) == 0)
+        if (!archetypeId.IsValid)
         {
             return;
         }
@@ -136,7 +105,7 @@ public static class Player
         value = PlayerData.ShipValue * shipGood.Price;
         foreach (EquipmentItem item in ServerModule.Current.Players[client].GetEquipmentDescriptionList().Equip)
         {
-            if ((item.GetArchetypeId() & ServerSpace.IdMask) == 0)
+            if (!item.GetArchetypeId().IsValid)
             {
                 continue;
             }
@@ -156,7 +125,7 @@ public static class Player
         }
     }
 
-    public static void InspectCash(uint client, ref int cash)
+    public static void InspectCash(ClientId client, ref int cash)
     {
         cash = 0;
         if (!ServerModule.Current.Players.IsLoggedIn(client))
@@ -166,7 +135,7 @@ public static class Player
         cash = ServerModule.Current.Players[client].GetMoney();
     }
 
-    public static void AdjustCash(uint client, int amount)
+    public static void AdjustCash(ClientId client, int amount)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -175,7 +144,7 @@ public static class Player
         ServerModule.Current.Players[client].AdjustCash(amount, true);
     }
 
-    public static void GetRank(uint client, ref int rank)
+    public static void GetRank(ClientId client, ref int rank)
     {
         rank = 0;
         if (!ServerModule.Current.Players.IsLoggedIn(client))
@@ -185,17 +154,17 @@ public static class Player
         rank = ServerModule.Current.Players[client].GetRank();
     }
 
-    public static void SetRank(uint client, int rank)
+    public static void SetRank(ClientId client, int rank)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
             return;
         }
         ServerModule.Current.Players[client].Rank = rank;
-        ServerModule.Current._client.SendPlayerRank(client, client, (uint)rank);
+        ServerModule.Current.Client.SendPlayerRank(client, client, (uint)rank);
     }
 
-    public static void GetMoneyNeededToNextRank(uint client, ref int money)
+    public static void GetMoneyNeededToNextRank(ClientId client, ref int money)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -204,7 +173,7 @@ public static class Player
         money = ServerModule.Current.Players[client].MoneyNeededToNextRank;
     }
 
-    public static void SetMoneyNeededToNextRank(uint client, int money)
+    public static void SetMoneyNeededToNextRank(ClientId client, int money)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -213,7 +182,7 @@ public static class Player
         ServerModule.Current.Players[client].MoneyNeededToNextRank = money;
     }
 
-    public static void RemoveCargo(uint client, ushort id, uint count)
+    public static void RemoveCargo(ClientId client, ushort id, uint count)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -221,7 +190,7 @@ public static class Player
         }
 
         PlayerData player = ServerModule.Current.Players[client];
-        if (player.Ship != 0)
+        if (player.Ship != ObjectId.None)
         {
             ServerObject? @object = null;
             StarSystem? system = null;
@@ -229,13 +198,13 @@ public static class Player
             {
                 return;
             }
-            system.RemoveCargo(@object, id, count);
+            @object.RequiredSystem.RemoveCargo(@object, id, count);
             return;
         }
         player.RemoveItem(id, (int)count, true);
     }
 
-    public static void SetShipAndLoadout(uint client, uint ship, EquipmentItemVector equipment)
+    public static void SetShipAndLoadout(ClientId client, ArchetypeId ship, EquipmentItemVector equipment)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -253,7 +222,7 @@ public static class Player
         player.SetEquipment(list);
     }
 
-    public static bool SetInitialPosition(uint client, in Vector position)
+    public static bool SetInitialPosition(ClientId client, in Vector position)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -263,7 +232,7 @@ public static class Player
         return true;
     }
 
-    public static void SetInitialOrientation(uint client, in Matrix3 orientation)
+    public static void SetInitialOrientation(ClientId client, in Matrix3 orientation)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -272,12 +241,12 @@ public static class Player
         ServerModule.Current.Players[client].Orientation = orientation;
     }
 
-    public static void ForceLand(uint client, uint @base)
+    public static void ForceLand(ClientId client, BaseId @base)
     {
         ServerModule.Current.Server.Dock(@base, client);
     }
 
-    public static void DisplayMissionMessage(uint client, FormattedText text, MissionMessageType type, bool toGroup)
+    public static void DisplayMissionMessage(ClientId client, FormattedText text, MissionMessageType type, bool toGroup)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -286,10 +255,10 @@ public static class Player
 
         SetMissionMessage message = new SetMissionMessage();
         message.Text.CopyFrom(text);
-        message.Type = (uint)type;
+        message.Type = type;
 
         PlayerData player = ServerModule.Current.Players[client];
-        if ((int)type == 0)
+        if (type == MissionMessageType.Failed)
         {
             player.SetSkipAutosave();
         }
@@ -300,11 +269,11 @@ public static class Player
         }
         else
         {
-            ServerModule.Current._client.SendSetMissionMessage(client, message);
+            ServerModule.Current.Client.SendSetMissionMessage(client, message);
         }
     }
 
-    public static void SetMissionObjectives(uint client, uint missionId, global::System.ReadOnlySpan<Player.MissionObjective> objectives, uint count, FormattedText title, byte missionType, FormattedText text)
+    public static void SetMissionObjectives(ClientId client, uint missionId, global::System.ReadOnlySpan<Player.MissionObjective> objectives, uint count, FormattedText title, MissionKind missionType, FormattedText text)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -317,24 +286,21 @@ public static class Player
         packet.Title.CopyFrom(title);
         packet.MissionType = missionType;
         packet.Text.CopyFrom(text);
-        packet.Objectives = count != 0 ? Arrays.New<MissionObjectiveText>((int)count) : null;
+        packet.Objectives = Arrays.New<MissionObjectiveText>((int)count);
         for (uint objectiveIndex = 0; objectiveIndex < count; objectiveIndex++)
         {
             packet.Objectives[objectiveIndex].Text.CopyFrom(objectives[(int)objectiveIndex].Text);
             packet.Objectives[objectiveIndex].State = objectives[(int)objectiveIndex].State;
         }
 
-        ServerModule.Current._client.SendSetMissionObjectives(client, packet);
-        if (packet.Objectives != null)
+        ServerModule.Current.Client.SendSetMissionObjectives(client, packet);
+        foreach (MissionObjectiveText objective in packet.Objectives)
         {
-            foreach (MissionObjectiveText objective in packet.Objectives)
-            {
-                objective.Delete();
-            }
+            objective.Delete();
         }
     }
 
-    public static void SetMissionObjectiveState(uint client, uint missionId, int objective, uint state)
+    public static void SetMissionObjectiveState(ClientId client, uint missionId, int objective, ObjectiveState state)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -345,10 +311,10 @@ public static class Player
         packet.MissionId = missionId;
         packet.Objective = (byte)objective;
         packet.State = state;
-        ServerModule.Current._client.SendSetMissionObjectiveState(client, packet);
+        ServerModule.Current.Client.SendSetMissionObjectiveState(client, packet);
     }
 
-    public static void SetMissionId(uint client, uint mission, uint setBy, bool notifySave, uint saveStringId)
+    public static void SetMissionId(ClientId client, uint mission, ClientId setBy, bool notifySave, StringId saveStringId)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -357,37 +323,37 @@ public static class Player
             player.MissionSetBy = setBy;
             if (notifySave)
             {
-                ServerModule.Current._client.SendMissionSaveA(player.Client, saveStringId);
+                ServerModule.Current.Client.SendMissionSaveA(player.Client, saveStringId);
             }
-            ServerModule.Current._client.SendGroupMission(client, mission, setBy);
+            ServerModule.Current.Client.SendGroupMission(client, mission, setBy);
         }
     }
 
-    public static void SendNeuralNetMessage(uint client, uint message)
+    public static void SendNeuralNetMessage(ClientId client, uint message)
     {
         if (message == 0 || !ServerModule.Current.Players.IsLoggedIn(client))
         {
             return;
         }
-        ServerModule.Current._client.SendNeuralNetMessage(client, message);
+        ServerModule.Current.Client.SendNeuralNetMessage(client, message);
     }
 
-    public static void PopUpDialog(uint client, FormattedText title, FormattedText text, uint buttons)
+    public static void PopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons)
     {
-        ServerModule.Current._client.SendPopUpDialog(client, title, text, buttons);
+        ServerModule.Current.Client.SendPopUpDialog(client, title, text, buttons);
     }
 
-    public static void ReturnBestPath(uint client, BestPath path)
+    public static void ReturnBestPath(ClientId client, BestPath path)
     {
-        ServerModule.Current._client.SendRequestBestPath(client, path);
+        ServerModule.Current.Client.SendRequestBestPath(client, path);
     }
 
-    public static void ReturnPlayerStats(uint client, PlayerStats stats)
+    public static void ReturnPlayerStats(ClientId client, PlayerStats stats)
     {
-        ServerModule.Current._client.SendRequestPlayerStats(client, stats);
+        ServerModule.Current.Client.SendRequestPlayerStats(client, stats);
     }
 
-    public static bool SetCamera(uint client, in Transform transform)
+    public static bool SetCamera(ClientId client, in Transform transform)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -397,26 +363,26 @@ public static class Player
         SetCameraPacket packet = new SetCameraPacket();
         packet.Position = transform.Translation;
         packet.Orientation = new Quaternion(transform.Orientation);
-        ServerModule.Current._client.SendSetCamera(client, packet);
+        ServerModule.Current.Client.SendSetCamera(client, packet);
         return true;
     }
 
-    public static bool RevertCamera(uint client)
+    public static bool RevertCamera(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
             return false;
         }
-        ServerModule.Current._client.SendRevertCamera(client);
+        ServerModule.Current.Client.SendRevertCamera(client);
         return true;
     }
 
-    public static void LoadHint(uint client, CostumeHint hint)
+    public static void LoadHint(ClientId client, Costume costume)
     {
-        ServerModule.Current._client.SendLoadHint(client, hint);
+        ServerModule.Current.Client.SendLoadHint(client, costume);
     }
 
-    public static void GetName(uint client, ref string name)
+    public static void GetName(ClientId client, ref string name)
     {
         if (ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -425,7 +391,7 @@ public static class Player
         }
     }
 
-    public static void GetGroupMembers(uint client, global::System.Collections.Generic.List<uint> members)
+    public static void GetGroupMembers(ClientId client, global::System.Collections.Generic.List<ClientId> members)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -442,7 +408,7 @@ public static class Player
         }
     }
 
-    public static void GetGroupSize(uint client, ref uint size)
+    public static void GetGroupSize(ClientId client, ref uint size)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -452,7 +418,7 @@ public static class Player
         size = group != null ? group.GetMemberCount() : 1;
     }
 
-    public static void IsGroupMember(uint client, uint other, ref bool member)
+    public static void IsGroupMember(ClientId client, ClientId other, ref bool member)
     {
         if (client == other)
         {
@@ -467,7 +433,7 @@ public static class Player
         member = group != null && group.IsMember(other);
     }
 
-    public static void RemoveFromGroup(uint client)
+    public static void RemoveFromGroup(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -481,7 +447,7 @@ public static class Player
         group.RemoveMember(client);
     }
 
-    public static void RewardGroup(uint client, int money)
+    public static void RewardGroup(ClientId client, int money)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {

@@ -1,228 +1,232 @@
 using System.Collections.Generic;
+using Liberty.Game.Common;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Server;
 
 public interface IClient
 {
-    void SendFireWeapon(uint client, FireWeaponRequest request);
+    void SendFireWeapon(ClientId client, FireWeaponRequest request);
 
-    void SendActivateEquipment(uint client, ActivateEquipmentRequest request);
+    void SendActivateEquipment(ClientId client, ActivateEquipmentRequest request);
 
-    void SendActivateCruise(uint client, ActivateCruiseRequest request);
+    void SendActivateCruise(ClientId client, ActivateCruiseRequest request);
 
-    void SendActivateThrusters(uint client, ActivateThrustersRequest request);
+    void SendActivateThrusters(ClientId client, ActivateThrustersRequest request);
 
-    void SendSetTarget(uint client, SetTargetRequest request);
+    void SendSetTarget(ClientId client, SetTargetRequest request);
 
-    void SendTractorObjects(uint client, TractorRequest request);
+    void SendTractorObjects(ClientId client, TractorRequest request);
 
-    void SendGoTradelane(uint client, GoTradelaneRequest request);
+    void SendGoTradelane(ClientId client, GoTradelaneRequest request);
 
-    void SendStopTradelane(uint client, uint ship, uint firstRing);
+    void SendStopTradelane(ClientId client, ObjectId ship, ObjectId firstRing);
 
-    void SendJettisonCargo(uint client, JettisonCargoRequest request);
+    void SendJettisonCargo(ClientId client, JettisonCargoRequest request);
 
-    void SendPacket(uint client, Packet? packet);
+    void SendPacket(ClientId client, Packet? packet);
 
     bool Startup(uint maxPlayers, uint port);
 
-    void ConnectResponse(uint client);
+    void ConnectResponse(ClientId client);
 
-    void SendLoginResponse(uint client, LoginResponsePacket packet);
+    void SendLoginResponse(ClientId client, LoginResponsePacket packet);
 
-    void SendCharacterInfo(uint client, CharacterListPacket packet);
+    void SendCharacterInfo(ClientId client, CharacterListPacket packet);
 
-    void SendCharacterSelectVerified(uint client, CharacterSelectVerifiedPacket packet);
+    void SendCharacterSelectVerified(ClientId client, CharacterSelectVerifiedPacket packet);
 
     void Shutdown();
 
     void DispatchMessages();
 
-    void DropClient(uint client);
+    void DropClient(ClientId client);
 
-    double GetLinkSaturation(uint client);
+    double GetLinkSaturation(ClientId client);
 
-    void SendSetShipArchetype(uint client, uint archetypeId);
+    void SendSetShipArchetype(ClientId client, ArchetypeId archetypeId);
 
-    void SendSetHullStatus(uint client, float status);
+    void SendSetHullStatus(ClientId client, float status);
 
-    void SendSetCollisionGroups(uint client, List<CollisionGroupState> groups);
+    void SendSetCollisionGroups(ClientId client, List<CollisionGroupState> groups);
 
-    void SendSetEquipment(uint client, EquipmentItemVector equipment);
+    void SendSetEquipment(ClientId client, EquipmentItemVector equipment);
 
-    void SendAddItem(uint client, uint combined, EquipmentItem item);
+    void SendAddItem(ClientId client, bool combined, EquipmentItem item);
 
-    void SendRemoveItem(uint client, uint result, ushort id, uint count);
+    void SendRemoveItem(ClientId client, ItemRemoval result, ushort id, uint count);
 
-    void SendSetStartRoom(uint client, uint @base, uint room);
+    void SendSetStartRoom(ClientId client, BaseId @base, RoomId room);
 
-    void SendDestroyCharacter(uint client, uint room, uint id);
+    void SendDestroyCharacter(ClientId client, RoomId room, uint id);
 
-    void SendUpdateCharacter(uint client, CharacterProperties character);
+    void SendUpdateCharacter(ClientId client, CharacterProperties character);
 
-    void SendCompleteCharacterList(uint client, uint room);
+    void SendCompleteCharacterList(ClientId client, RoomId room);
 
-    void SendScriptBehavior(uint client, ScriptBehavior behavior);
+    void SendScriptBehavior(ClientId client, ScriptBehavior behavior);
 
-    void SendDestroyScriptBehavior(uint client, uint room, uint id);
+    void SendDestroyScriptBehavior(ClientId client, RoomId room, uint id);
 
-    void SendCompleteScriptBehaviorList(uint client, uint room);
+    void SendCompleteScriptBehaviorList(ClientId client, RoomId room);
 
-    void SendUpdateAmbientScript(uint client, AmbientScriptProperties script);
+    void SendUpdateAmbientScript(ClientId client, AmbientScriptProperties script);
 
-    void SendDestroyAmbientScript(uint client, uint room, uint id);
+    void SendDestroyAmbientScript(ClientId client, RoomId room, uint id);
 
-    void SendCompleteAmbientScriptList(uint client, uint room);
+    void SendCompleteAmbientScriptList(ClientId client, RoomId room);
 
-    void SendDestroyMissionComputer(uint client, uint @base, uint id);
+    void SendDestroyMissionComputer(ClientId client, BaseId @base, uint id);
 
-    void SendUpdateMissionComputer(uint client, MissionVendorProperties mission);
+    void SendUpdateMissionComputer(ClientId client, MissionVendorProperties mission);
 
-    void SendCompleteMissionComputerList(uint client, uint @base);
+    void SendCompleteMissionComputerList(ClientId client, BaseId @base);
 
-    void SendMissionVendorAcceptance(uint client, MissionVendorAcceptance acceptance);
+    void SendMissionVendorAcceptance(ClientId client, MissionVendorAcceptance acceptance);
 
-    void SendMissionVendorWhyEmpty(uint client, uint reason);
+    void SendMissionVendorWhyEmpty(ClientId client, MissionVendorEmptyReason reason);
 
-    void SendDestroyNewsBroadcast(uint client, uint @base, uint id);
+    void SendDestroyNewsBroadcast(ClientId client, BaseId @base, uint id);
 
-    void SendUpdateNewsBroadcast(uint client, NewsBroadcastProperties news);
+    void SendUpdateNewsBroadcast(ClientId client, NewsBroadcastProperties news);
 
-    void SendCompleteNewsBroadcastList(uint client, uint @base);
+    void SendCompleteNewsBroadcastList(ClientId client, BaseId @base);
 
-    void SendCreateSolar(uint client, SolarCreateInfo creation);
+    void SendCreateSolar(ClientId client, SolarCreateInfo creation);
 
-    void SendCreateShip(uint client, ShipCreateInfo creation);
+    void SendCreateShip(ClientId client, ShipCreateInfo creation);
 
-    void SendCreateLoot(uint client, CreateLootPacket packet);
+    void SendCreateLoot(ClientId client, CreateLootPacket packet);
 
-    void SendCreateMine(uint client, CreateMinePacket packet);
+    void SendCreateMine(ClientId client, CreateMinePacket packet);
 
-    void SendCreateGuided(uint client, CreateGuidedPacket packet);
+    void SendCreateGuided(ClientId client, CreateGuidedPacket packet);
 
-    void SendCreateCounterMeasure(uint client, CreateMinePacket packet);
+    void SendCreateCounterMeasure(ClientId client, CreateMinePacket packet);
 
-    void SendExplodeAsteroidMine(uint client, ExplodeAsteroidMinePacket packet);
+    void SendExplodeAsteroidMine(ClientId client, ExplodeAsteroidMinePacket packet);
 
-    void SendUpdateObject(uint client, SimpleObjectUpdateInfo update);
+    void SendUpdateObject(ClientId client, SimpleObjectUpdateInfo update);
 
-    void SendDestroyObject(uint client, DestroyObjectPacket packet);
+    void SendDestroyObject(ClientId client, DestroyObjectPacket packet);
 
-    void SendActivateObject(uint client, ActivateObjectPacket packet);
+    void SendActivateObject(ClientId client, ActivateObjectPacket packet);
 
-    void SendSystemSwitchOut(uint client, SystemSwitchOutPacket packet);
+    void SendSystemSwitchOut(ClientId client, SystemSwitchOutPacket packet);
 
-    void SendSystemSwitchIn(uint client, SystemSwitchInPacket packet);
+    void SendSystemSwitchIn(ClientId client, SystemSwitchInPacket packet);
 
-    void SendLand(uint client, LandPacket packet);
+    void SendLand(ClientId client, LandPacket packet);
 
-    void SendLaunch(uint client, LaunchPacket packet);
+    void SendLaunch(ClientId client, LaunchPacket packet);
 
-    void SendRequestCreateShipResponse(uint client, bool response, uint ship);
+    void SendRequestCreateShipResponse(ClientId client, bool response, ObjectId ship);
 
-    void SendRequestSpaceScript(uint client, RequestSpaceScriptPacket packet);
+    void SendRequestSpaceScript(ClientId client, RequestSpaceScriptPacket packet);
 
-    void SendDamageObject(uint client, uint @object, DamageList damage);
+    void SendDamageObject(ClientId client, ObjectId @object, DamageList damage);
 
-    void SendItemTractored(uint client, ItemTractoredPacket packet);
+    void SendItemTractored(ClientId client, ItemTractoredPacket packet);
 
-    void SendUseItem(uint client, UseItemPacket packet);
+    void SendUseItem(ClientId client, UseItemPacket packet);
 
-    void SendSetReputation(uint client, SetReputationPacket packet);
+    void SendSetReputation(ClientId client, SetReputationPacket packet);
 
-    void SendComm(uint client, uint sender, uint receiver, uint voice, Costume costume, uint name, global::System.ReadOnlySpan<uint> lines, int lineCount, uint type, float radioSilence, bool toPlayerShip);
+    void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool toPlayerShip);
 
-    void SendNeuralNetMessage(uint client, uint message);
+    void SendNeuralNetMessage(ClientId client, uint message);
 
-    void SendSetMissionMessage(uint client, SetMissionMessagePacket packet);
+    void SendSetMissionMessage(ClientId client, SetMissionMessagePacket packet);
 
-    void SendSetMissionObjectives(uint client, SetMissionObjectivesPacket packet);
+    void SendSetMissionObjectives(ClientId client, SetMissionObjectivesPacket packet);
 
-    void SendSetMissionObjectiveState(uint client, SetMissionObjectiveStatePacket packet);
+    void SendSetMissionObjectiveState(ClientId client, SetMissionObjectiveStatePacket packet);
 
-    void SendMissionSaveA(uint client, uint saveStringId);
+    void SendMissionSaveA(ClientId client, StringId saveStringId);
 
-    void SendMarkObject(uint client, uint @object, uint mark);
+    void SendMarkObject(ClientId client, ObjectId @object, bool marked);
 
-    void SendSetCash(uint client, uint cash);
+    void SendSetCash(ClientId client, uint cash);
 
-    void SendLoadHint(uint client, CostumeHint hint);
+    void SendLoadHint(ClientId client, Costume costume);
 
-    void SendRequestReturned(uint client, uint ship, uint type, int response, int parameter);
+    void SendDockResponse(ClientId client, ObjectId ship, ShipRequest type, DockHostResponse response, int port);
 
-    void SendRemoteObjectCargoUpdate(uint client, uint shipId, EquipmentItemVector cargo);
+    void SendFormationResponse(ClientId client, ObjectId ship, FormationRequestResult response);
 
-    void SendObjectCargoUpdate(uint client, uint @object, EquipmentItem item);
+    void SendRemoteObjectCargoUpdate(ClientId client, ObjectId shipId, EquipmentItemVector cargo);
 
-    void SendBurnFuse(uint client, BurnFusePacket packet);
+    void SendObjectCargoUpdate(ClientId client, ObjectId @object, EquipmentItem item);
 
-    void SendSetCamera(uint client, SetCameraPacket packet);
+    void SendBurnFuse(ClientId client, BurnFusePacket packet);
 
-    void SendRevertCamera(uint client);
+    void SendSetCamera(ClientId client, SetCameraPacket packet);
 
-    void SendSetWeaponGroup(uint client, string groups);
+    void SendRevertCamera(ClientId client);
 
-    void SendSetVisitedState(uint client, global::System.Collections.Generic.List<VisitEntry> visits);
+    void SendSetWeaponGroup(ClientId client, string groups);
 
-    void SendRequestBestPath(uint client, BestPath path);
+    void SendSetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits);
 
-    void SendRequestPlayerStats(uint client, PlayerStats stats);
+    void SendRequestBestPath(ClientId client, BestPath path);
 
-    void SendPopUpDialog(uint client, FormattedText title, FormattedText text, uint buttons);
+    void SendRequestPlayerStats(ClientId client, PlayerStats stats);
 
-    void SendRequestGroupPositions(uint client, global::System.Collections.Generic.List<GroupPosition> positions);
+    void SendPopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons);
 
-    void SendSetMissionLog(uint client, MissionLogData log);
+    void SendRequestGroupPositions(ClientId client, global::System.Collections.Generic.List<GroupPosition> positions);
 
-    void SendSetInterfaceState(uint client, int state);
+    void SendSetMissionLog(ClientId client, MissionLogData log);
 
-    void SendRequestRankLevel(uint client, int level);
+    void SendSetInterfaceState(ClientId client, InterfaceState state);
 
-    void SendSetDirective(uint client, in SetDirectivePacket packet);
+    void SendRequestRankLevel(ClientId client, int level);
 
-    void PlayerInitiateTrade(uint client, uint target);
+    void SendSetDirective(ClientId client, in SetDirectivePacket packet);
 
-    void PlayerTerminateTrade(uint client, TradeResult result);
+    void PlayerInitiateTrade(ClientId client, ObjectId target);
 
-    void PlayerAcceptTrade(uint client, uint target, bool accept);
+    void PlayerTerminateTrade(ClientId client, TradeResult result);
 
-    void PlayerSetTradeMoney(uint client, uint target, uint money);
+    void PlayerAcceptTrade(ClientId client, ObjectId target, bool accept);
 
-    void PlayerAddTradeEquipment(uint client, uint target, EquipmentItem item);
+    void PlayerSetTradeMoney(ClientId client, ObjectId target, uint money);
 
-    void PlayerRemoveTradeEquipment(uint client, uint target, EquipmentItem item);
+    void PlayerAddTradeEquipment(ClientId client, ObjectId target, EquipmentItem item);
 
-    void PlayerRequestTrade(uint client, uint target);
+    void PlayerRemoveTradeEquipment(ClientId client, ObjectId target, EquipmentItem item);
 
-    void PlayerStopTradeRequest(uint client, uint target);
+    void PlayerRequestTrade(ClientId client, ObjectId target);
 
-    void SendScanNotify(uint client, uint scanner, uint good);
+    void PlayerStopTradeRequest(ClientId client, ObjectId target);
 
-    void SendPlayerList(uint client, string? name, uint player, bool quiet);
+    void SendScanNotify(ClientId client, ObjectId scanner, GoodId good);
 
-    void PlayerIsLeavingServer(uint client, uint player);
+    void SendPlayerList(ClientId client, string? name, ClientId player, bool quiet);
 
-    void SendShipGroup(uint client, uint shipId, uint groupId);
+    void PlayerIsLeavingServer(ClientId client, ClientId player);
 
-    void SendGroupMission(uint client, uint mission, uint setBy);
+    void SendShipGroup(ClientId client, ObjectId shipId, uint groupId);
 
-    void SendMessageOfTheDay(uint client, string motd);
+    void SendGroupMission(ClientId client, uint mission, ClientId setBy);
 
-    void SendShipAffiliation(uint client, uint shipId, uint affiliation);
+    void SendMessageOfTheDay(ClientId client, string motd);
 
-    void SendPlayerRank(uint client, uint player, uint rank);
+    void SendShipAffiliation(ClientId client, ObjectId shipId, ReputationGroupId affiliation);
 
-    void SendPlayerGroup(uint client, uint player, uint groupId);
+    void SendPlayerRank(ClientId client, ClientId player, uint rank);
 
-    void SendPlayerSystem(uint client, uint player, uint system);
+    void SendPlayerGroup(ClientId client, ClientId player, uint groupId);
 
-    void SendFormationMembers(uint client, global::System.Collections.Generic.List<uint> members);
+    void SendPlayerSystem(ClientId client, ClientId player, SystemId system);
 
-    void SendFormationUpdate(uint client, uint ship, ref Vector offset);
+    void SendFormationMembers(ClientId client, global::System.Collections.Generic.List<ObjectId> members);
 
-    void SendSetMusic(uint client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration);
+    void SendFormationUpdate(ClientId client, ObjectId ship, ref Vector offset);
 
-    void SendCancelMusic(uint client);
+    void SendSetMusic(ClientId client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration);
 
-    void SendPlaySoundEffect(uint client, uint sound);
+    void SendCancelMusic(ClientId client);
+
+    void SendPlaySoundEffect(ClientId client, uint sound);
 }

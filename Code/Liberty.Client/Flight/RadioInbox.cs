@@ -2,6 +2,8 @@ namespace Liberty.Client.Flight;
 
 public class RadioInbox
 {
+    internal const int Capacity = 16;
+
     public RadioInbox()
     {
         Count = 0;
@@ -9,7 +11,7 @@ public class RadioInbox
 
     public void Push(RadioMessage message)
     {
-        if (Count < 16)
+        if (Count < Capacity)
         {
             Messages[Count++].CopyFrom(message);
         }
@@ -20,7 +22,7 @@ public class RadioInbox
     }
 
     public uint Count;
-    public RadioMessage[] Messages = Arrays.New<RadioMessage>(16);
+    public RadioMessage[] Messages = Arrays.New<RadioMessage>(Capacity);
 
     public static RadioInbox Player = new();
     public static RadioInbox Others = new();

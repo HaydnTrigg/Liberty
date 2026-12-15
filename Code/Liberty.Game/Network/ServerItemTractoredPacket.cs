@@ -2,21 +2,21 @@ namespace Liberty.Game.Network;
 
 public class ServerItemTractoredPacket : Packet
 {
-    public uint Loot = 0;
-    public uint Ship = 0;
+    public ObjectId Loot = ObjectId.None;
+    public ObjectId Ship = ObjectId.None;
     public ushort Tractor = 0;
     public ushort Count = 0;
 
     public ServerItemTractoredPacket()
     {
-        SetType(ServerPacketType.ItemTractored);
+        SetType(PacketType.ItemTractored);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Loot) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Loot) ||
+            !WriteId(Ship) ||
             !WriteUInt16(Tractor) ||
             !WriteUInt16(Count))
         {
@@ -25,11 +25,11 @@ public class ServerItemTractoredPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Loot) ||
-            !ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Loot) ||
+            !ReadId(ref Ship) ||
             !ReadUInt16(ref Tractor) ||
             !ReadUInt16(ref Count))
         {

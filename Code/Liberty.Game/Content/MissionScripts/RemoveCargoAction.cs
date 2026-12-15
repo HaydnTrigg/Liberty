@@ -8,7 +8,7 @@ public class RemoveCargoAction : TriggerAction
 
     public uint Count;
 
-    public RemoveCargoAction(MissionBase? mission) : base(mission)
+    public RemoveCargoAction(MissionBase mission) : base(mission)
     {
         Count = 1;
     }
@@ -30,7 +30,7 @@ public class RemoveCargoAction : TriggerAction
             return;
         }
 
-        uint good = 0;
+        GoodId good = GoodId.None;
         GameApi.TranslateArchetypeToGood(loot.Loot.ArchetypeId, ref good);
 
         CargoItemFinder finder = new(good);

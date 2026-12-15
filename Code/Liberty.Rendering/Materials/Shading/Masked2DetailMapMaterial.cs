@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -31,26 +32,26 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
         return result >= GraphicsResult.Ok;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (CurrentPassCount == 1)
         {
-            using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 0);
+            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
             ApplyPass(0);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         else
         {
-            using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 1);
-            using ScopedRenderState alphaReference = new(Pipeline, RenderState.AlphaReference, 254);
-            using ScopedRenderState alphaFunction = new(Pipeline, RenderState.AlphaFunction, D3D8Values.CompareLess);
+            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, true);
+            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 254);
+            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Less);
             ApplyPass(0);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
-            Pipeline.SetRenderState(RenderState.AlphaReference, 1);
-            Pipeline.SetRenderState(RenderState.AlphaFunction, D3D8Values.CompareGreater);
-            using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            Pipeline.SetAlphaReference(1);
+            Pipeline.SetAlphaFunction(CompareFunction.Greater);
+            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
             ApplyPass(1);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
         return true;
@@ -77,7 +78,7 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
                 SetStageStates(1, MaterialStates.StageDetail);
                 SetStageStates(2, MaterialStates.StageDisable);
                 SetRenderStates(MaterialStates.RenderOpaque);
-                Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+                Pipeline.SetTextureCoordinateIndex(1, 0);
                 SetStageTileRate(1, TileRate0);
                 break;
             case 1:
@@ -85,7 +86,7 @@ public sealed class Masked2DetailMapMaterial : TwoPassDetailMapMaterial
                 SetStageStates(2, MaterialStates.StageDisable);
                 SetRenderStates(MaterialStates.RenderAlphaBlend);
                 SetStageTexture(1, Textures[Detail1Texture]);
-                Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+                Pipeline.SetTextureCoordinateIndex(1, 0);
                 SetStageTileRate(1, TileRate1);
                 break;
         }

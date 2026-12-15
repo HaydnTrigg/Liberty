@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Engine.Meshes;
 using Liberty.Graphics;
+using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
@@ -26,9 +27,9 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
         VMeshData data = mesh.Data;
         if (_vertexFormat == VertexFormat.None)
         {
-            _vertexFormat = (VertexFormat)data.VertexFormat;
+            _vertexFormat = data.VertexFormat;
         }
-        if (_vertexFormat != (VertexFormat)data.VertexFormat)
+        if (_vertexFormat != data.VertexFormat)
         {
             return false;
         }
@@ -87,7 +88,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
         }
 
         DestroyVertexBuffer();
-        result = pipeline.CreateVertexBuffer(_vertexFormat, _vertexCount, 0, out _vertexBuffer);
+        result = pipeline.CreateVertexBuffer(_vertexFormat, _vertexCount, dynamic: false, out _vertexBuffer);
         if (result < 0)
         {
             return result;
@@ -119,7 +120,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
         }
 
         DestroyIndexBuffer();
-        result = pipeline.CreateIndexBuffer(_indexCount, 0, out _indexBuffer);
+        result = pipeline.CreateIndexBuffer(_indexCount, dynamic: false, out _indexBuffer);
         if (result < 0)
         {
             return result;
@@ -133,7 +134,7 @@ internal sealed class VMeshBufferGroup(RenderPipeline pipeline)
             foreach (VMeshEntry mesh in _meshes)
             {
                 VMeshData data = mesh.Data;
-                if ((data.Flags & VMeshData.GroupIndices) != 0)
+                if (data.HasGroupIndices)
                 {
                     int source = 0;
                     foreach (VMeshGroup group in data.Groups)

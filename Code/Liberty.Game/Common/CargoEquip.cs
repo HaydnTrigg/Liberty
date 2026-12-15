@@ -18,7 +18,7 @@ public class CargoEquip : InternalEquip
     protected internal float HitPoints;
     protected internal uint Count;
 
-    public CargoEquip(EquippedObject? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(EquipType.Cargo, owner, id, archetype, temporary)
+    public CargoEquip(EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(EquipType.Cargo, owner, id, archetype, temporary)
     {
         Container = null;
         HitPoints = 0.0f;
@@ -42,7 +42,7 @@ public class CargoEquip : InternalEquip
             return;
         }
         EquipTraverser traverser = new(EquipType.CargoPod);
-        for (CargoPodEquip? pod = CargoPodEquip.Cast(Owner!.EquipManager.Traverse(traverser)); pod != null;
+        for (CargoPodEquip? pod = CargoPodEquip.Cast(Owner.EquipManager.Traverse(traverser)); pod != null;
             pod = CargoPodEquip.Cast(Owner.EquipManager.Traverse(traverser)))
         {
             if (pod.IsConnected() && string.Equals(pod.GetParentHardpointName().GetString(), hardpoint.GetString(), StringComparison.OrdinalIgnoreCase))
@@ -54,7 +54,7 @@ public class CargoEquip : InternalEquip
         }
         if (Container == null)
         {
-            GameLog.Error($"{IdentifyEquipment()} cannot find a cargo pod attached to hardpoint {hardpoint.GetString()} for {Owner.GetArchetype()!.Nickname.GetString()}.");
+            GameLog.Error($"{IdentifyEquipment()} cannot find a cargo pod attached to hardpoint {hardpoint.GetString()} for {Owner.GetArchetype().Nickname.GetString()}.");
         }
     }
 
@@ -109,7 +109,7 @@ public class CargoEquip : InternalEquip
 
     public float GetDecayDamagePerSecond()
     {
-        if (archetype!.GetClassType() == Archetype.ClassType.Commodity)
+        if (archetype.GetClassType() == Archetype.ClassType.Commodity)
         {
             return ((Archetype.Commodity)archetype).GetDecayPerSecond();
         }
@@ -122,7 +122,7 @@ public class CargoEquip : InternalEquip
         {
             return false;
         }
-        item.SetArchetypeId(archetype!.Nickname.Id);
+        item.SetArchetypeId(archetype.GetId());
         item.SetId(Id);
         item.SetStatus(HitPoints / archetype.HitPoints);
         item.SetCount((int)Count);

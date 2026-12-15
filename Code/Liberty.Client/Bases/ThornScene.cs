@@ -1,5 +1,6 @@
 using Liberty.Client.Audio;
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Bases;
 
@@ -12,7 +13,7 @@ public class ThornScene : ThornComponent
 
     public global::Liberty.Engine.Thorn.LightRgb Ambient;
 
-    public ThornScene(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornScene(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Ambient = ((global::Liberty.Engine.Thorn.ThornSceneEntity)entity).Properties.Ambient;
     }
@@ -54,23 +55,23 @@ public class ThornScene : ThornComponent
         density = s_fog.Density;
     }
 
-    public override void SetFogMode(bool table, uint mode)
+    public override void SetFogMode(bool table, global::Liberty.Files.FogMode mode)
     {
         if (table)
         {
             s_fog.TableMode = mode;
-            s_fog.VertexMode = 0;
+            s_fog.VertexMode = global::Liberty.Files.FogMode.None;
         }
         else
         {
-            s_fog.TableMode = 0;
+            s_fog.TableMode = global::Liberty.Files.FogMode.None;
             s_fog.VertexMode = mode;
         }
     }
 
-    public override void GetFogMode(ref bool table, ref uint mode)
+    public override void GetFogMode(ref bool table, ref global::Liberty.Files.FogMode mode)
     {
-        if (s_fog.VertexMode != 0)
+        if (s_fog.VertexMode != global::Liberty.Files.FogMode.None)
         {
             table = false;
             mode = s_fog.VertexMode;
@@ -90,17 +91,17 @@ public class ThornScene : ThornComponent
         GetFogMode(ref properties.FogTable, ref properties.FogMode);
     }
 
-    public override void SetReverb(uint environment, float volume, float decay, float damping)
+    public override void SetReverb(EaxEnvironment environment, float volume, float decay, float damping)
     {
-        if (ClientSoundManager.Current != null)
+        if (ClientSoundManager.IsAvailable)
         {
             ClientSoundManager.Current.SetMasterReverb(environment, volume, decay, damping);
         }
     }
 
-    public override void GetReverb(ref uint environment, ref float volume, ref float decay, ref float damping)
+    public override void GetReverb(ref EaxEnvironment environment, ref float volume, ref float decay, ref float damping)
     {
-        if (ClientSoundManager.Current != null)
+        if (ClientSoundManager.IsAvailable)
         {
             ClientSoundManager.Current.GetMasterReverb(out environment, out volume, out decay, out damping);
         }
@@ -130,14 +131,14 @@ public class ThornScene : ThornComponent
             Start = 0;
             End = 0;
             Density = 0;
-            TableMode = 0;
-            VertexMode = 0;
+            TableMode = global::Liberty.Files.FogMode.None;
+            VertexMode = global::Liberty.Files.FogMode.None;
         }
 
         public bool IsActive()
         {
             bool active = Enabled && ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Nebula);
-            if (active && TableMode != 0)
+            if (active && TableMode != global::Liberty.Files.FogMode.None)
             {
                 uint fogW = 0;
                 RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out fogW);
@@ -148,20 +149,19 @@ public class ThornScene : ThornComponent
 
         public void Apply()
         {
-            uint active = IsActive() ? 1u : 0u;
-            if (active != 0)
+            if (IsActive())
             {
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, active);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogColor, Color);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogStart, global::System.BitConverter.SingleToUInt32Bits(Start));
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnd, global::System.BitConverter.SingleToUInt32Bits(End));
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogDensity, global::System.BitConverter.SingleToUInt32Bits(Density));
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogTableMode, TableMode);
-                RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogVertexMode, VertexMode);
+                RenderHost.Pipeline.SetFogEnable(true);
+                RenderHost.Pipeline.SetFogColor(Color);
+                RenderHost.Pipeline.SetFogStart(Start);
+                RenderHost.Pipeline.SetFogEnd(End);
+                RenderHost.Pipeline.SetFogDensity(Density);
+                RenderHost.Pipeline.SetFogTableMode(TableMode);
+                RenderHost.Pipeline.SetFogVertexMode(VertexMode);
             }
             else
             {
-                OpenGl.Disable(OpenGl.Fog);
+                OpenGl.Disable(GlCapability.Fog);
             }
         }
 
@@ -175,9 +175,9 @@ public class ThornScene : ThornComponent
 
         public float Density = 0;
 
-        public uint TableMode = 0;
+        public global::Liberty.Files.FogMode TableMode = global::Liberty.Files.FogMode.None;
 
-        public uint VertexMode = 0;
+        public global::Liberty.Files.FogMode VertexMode = global::Liberty.Files.FogMode.None;
     }
 
     internal static SceneFog s_fog = new();

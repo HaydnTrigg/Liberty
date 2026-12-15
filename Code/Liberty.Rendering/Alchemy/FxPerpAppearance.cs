@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Mathematics;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 
@@ -11,9 +12,9 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
 
     internal FxPerpAppearanceProperties PerpProperties => (FxPerpAppearanceProperties)Properties;
 
-    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(_renderer.Textures);
+    internal FxTextureInfo Texture => _texture ??= new FxTextureInfo(Renderer.Textures);
 
-    internal override FxPool<PerpParticle> Pool => _renderer.PerpPool;
+    internal override FxPool<PerpParticle> Pool => Renderer.PerpPool;
 
     internal override int VertexCount => 4 * _particleCount;
 
@@ -22,10 +23,6 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
     internal override FxNodeProperties CreateProperties() => new FxPerpAppearanceProperties();
 
     internal override FxNode Clone() => CloneAppearance(new FxPerpAppearance());
-
-    internal override FxPooledAppearance<PerpParticle> OwnerOf(PerpParticle particle) => particle.Owner;
-
-    internal override void SetOwner(PerpParticle particle) => particle.Owner = this;
 
     internal override void EmitParticle(in FxParticleMotion motion, float particleAge, float particleLifeSpan)
     {
@@ -52,7 +49,7 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
     {
         StartUpdate(seconds, _particles.Head != null);
         FxPerpAppearanceProperties properties = PerpProperties;
-        Texture.UpdateFrame(properties.TextureCrc, (properties.Flags & FxAppearanceFlags.UseCommonTextureFrame) != 0, properties.CommonTextureFrame, _parameter, _age, seconds);
+        Texture.UpdateFrame(properties.TextureCrc, properties.UseCommonTextureFrame, properties.CommonTextureFrame, _parameter, _age, seconds);
         ApplyFields(_particles.Head);
         AdvanceParticles(seconds);
     }
@@ -61,36 +58,35 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
     {
         if (_particles.Head != null)
         {
-            DrawBatched(2);
+            DrawBatched(FxBatchQueue.Perp);
         }
     }
 
     internal override bool BeginBatch(int vertexCount, int indexCount) =>
-        _renderer.PerpBatch.Begin(D3D8Values.PrimitiveTriangleList, vertexCount, indexCount);
+        Renderer.PerpBatch.Begin(PrimitiveType.TriangleList, vertexCount, indexCount);
 
     internal override void SubmitBatch()
     {
-        if (_renderer.PerpBatch.End() != 0)
+        if (Renderer.PerpBatch.End() != 0)
         {
-            SetBatchState(PerpProperties.Blend, Texture.Frame, _renderer.Camera!.InverseTransform * _world);
-            _renderer.PerpBatch.Draw();
+            SetBatchState(PerpProperties.Blend, Texture.Frame, Renderer.Camera.InverseTransform * _world);
+            Renderer.PerpBatch.Draw();
         }
     }
 
     internal override void AppendToBatch()
     {
         FxPerpAppearanceProperties properties = PerpProperties;
-        FxDrawBatch batch = _renderer.PerpBatch;
-        FxAppearanceFlags propertyFlags = properties.Flags;
+        FxDrawBatch batch = Renderer.PerpBatch;
         FxTextureInfo texture = Texture;
-        bool perParticleFrame = texture.FrameCount != 1 && (propertyFlags & FxAppearanceFlags.UseCommonTextureFrame) == 0;
-        bool angleFade = (propertyFlags & FxAppearanceFlags.ViewingAngleFade) != 0;
+        bool perParticleFrame = texture.FrameCount != 1 && !properties.UseCommonTextureFrame;
+        bool angleFade = properties.ViewingAngleFade;
 
         Transform worldToAppearance = _world.GeneralInverse();
         TextureFrame frame = texture.Frame;
         int shownFrame = -1;
-        FlipFrame(ref frame, propertyFlags);
-        Vector camera = _renderer.Camera!.Position;
+        FlipFrame(ref frame, properties);
+        Vector camera = Renderer.Camera.Position;
         float lod = properties.LodCurve.Sample(_parameter, _intensity);
         for (PerpParticle? particle = _particles.Head; particle != null; particle = particle.Next)
         {
@@ -147,7 +143,7 @@ internal sealed class FxPerpAppearance : FxPooledAppearance<PerpParticle>
                 {
                     shownFrame = frameNumber;
                     texture.GetFrame((uint)frameNumber, ref frame);
-                    FlipFrame(ref frame, properties.Flags);
+                    FlipFrame(ref frame, properties);
                 }
             }
             Vector across = Vector.Cross(previousUp, direction);

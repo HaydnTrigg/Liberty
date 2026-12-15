@@ -207,7 +207,7 @@ public class ClientConfig
 
         for (uint wordIndex = 0; wordIndex < commandLine.Count; wordIndex++)
         {
-            string word = commandLine.Words[wordIndex]!;
+            string word = commandLine.Words[wordIndex];
             if (!word.StartsWith('+') && !word.StartsWith('-'))
             {
                 continue;

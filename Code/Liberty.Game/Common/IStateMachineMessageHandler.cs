@@ -2,10 +2,10 @@ namespace Liberty.Game.Common;
 
 public interface IStateMachineMessageHandler : IStateMachine, IMessageHandler
 {
-    static void Construct(IStateMachineMessageHandler self, MessageRouter? router)
+    static void Construct(IStateMachineMessageHandler self)
     {
         IStateMachine.Construct(self);
-        IMessageHandler.Construct(self, router);
+        IMessageHandler.Construct(self);
     }
 
     static void Destruct(IStateMachineMessageHandler self)
@@ -19,7 +19,7 @@ public interface IStateMachineMessageHandler : IStateMachine, IMessageHandler
         self.Process(@event);
     }
 
-    static void SendDelayedMessageToMe(IStateMachineMessageHandler self, StateMachineMessage? message, float delay,
+    static void SendDelayedMessageToMe(IStateMachineMessageHandler self, StateMachineMessage message, float delay,
         SmMessageScope scope, int state)
     {
         if (scope == SmMessageScope.CurrentState)

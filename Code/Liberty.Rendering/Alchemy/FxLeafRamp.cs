@@ -11,7 +11,7 @@ internal abstract class FxLeafRamp<TValue>
     private float _inverseLength;
     private int _segment;
 
-    public uint Easing { get; set; } = FxEasing.Smooth;
+    public FxEasing Easing { get; set; } = FxEasing.Smooth;
 
     public int KeyCount => Keys.Count;
 

@@ -12,8 +12,8 @@ public static class InstanceLods
         {
             maxLod = ForceOne(instance, lod, 0, saved);
 
-            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-                child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.EngineFlags.None, child))
+            for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+                child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(instance, child))
             {
                 int last = ForceOne(child, lod, 1, saved);
                 if (last > maxLod)

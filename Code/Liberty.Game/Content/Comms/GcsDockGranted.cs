@@ -5,14 +5,14 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockGranted : GcsLine
 {
-    public GcsDockGranted(SystemInfo? system, uint sender, uint receiver, int dockType, int dockIndex) : base(system, sender, receiver)
+    public GcsDockGranted(SystemInfo system, ObjectId sender, ObjectId receiver, TerminalType dockType, int dockIndex) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {
             return;
         }
 
-        if (dockType == (int)TerminalType.Ring)
+        if (dockType == TerminalType.Ring)
         {
             GcsLineParts.BeginLine(this, 6);
             AddLine(GcsLineParts.GetLineVariant("gcs_misc_ack", "-", Voice));

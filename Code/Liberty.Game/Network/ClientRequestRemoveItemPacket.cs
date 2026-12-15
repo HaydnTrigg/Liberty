@@ -4,7 +4,7 @@ public class ClientRequestRemoveItemPacket : ValuePairPacket
 {
     public ClientRequestRemoveItemPacket()
     {
-        SetType(ClientPacketType.RequestRemoveItem);
+        SetType(PacketType.RequestRemoveItem);
         Second = 0xFFFFFFFF;
     }
 }

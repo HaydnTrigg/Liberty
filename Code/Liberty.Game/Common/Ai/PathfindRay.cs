@@ -65,7 +65,7 @@ public class PathfindRay
             }
         }
 
-        public PathfindRay.Hit? ClaimHit()
+        public PathfindRay.Hit ClaimHit()
         {
             float shortestLife = 1e+08f;
             int soonestIndex = -1;
@@ -99,14 +99,14 @@ public class PathfindRay
         {
             Avoiding = false;
             Blocked = false;
-            Obstacle = 0;
+            Obstacle = ObjectId.None;
             SpeedRatio = 0.0f;
             HoldTime = 0.0f;
         }
 
         public bool Avoiding;
         public Vector HitPosition;
-        public uint Obstacle;
+        public ObjectId Obstacle;
         public Vector Direction;
         public Vector Point;
         public bool Blocked;
@@ -114,30 +114,26 @@ public class PathfindRay
         public float SpeedRatio;
     }
 
-    public PathfindRay()
-    {
-    }
-
     public bool IsBlocked()
     {
         return Blockage.Avoiding || Blockage.Blocked;
     }
 
-    public BehaviorManager? Manager;
-    public uint System;
+    public readonly BehaviorManager Manager;
+    public SystemId System;
     public float NoseDistance;
     public float Width;
     public float SpinTime;
     public PathfindRay.Memory HitMemory = new();
     public PathfindRay.Blocker Blockage = new();
 
-    public void Initialize(BehaviorManager? manager)
+    public PathfindRay(BehaviorManager manager)
     {
         Manager = manager;
         SpinTime = 0.0f;
         Vector lowCorner = default;
         Vector highCorner = default;
-        manager.Owner.Get().GetArchetypeExtents(ref lowCorner, ref highCorner);
+        manager.RequiredOwner.GetArchetypeExtents(ref lowCorner, ref highCorner);
         NoseDistance = -lowCorner.Z;
         float widthX = global::System.MathF.Abs(highCorner.X - lowCorner.X);
         float widthY = global::System.MathF.Abs(highCorner.Y - lowCorner.Y);
@@ -146,7 +142,7 @@ public class PathfindRay
 
     public void Update(float deltaTime)
     {
-        SpaceObject? ship = Manager.Owner.Get();
+        SpaceObject ship = Manager.RequiredOwner;
 
         HitMemory.Update(deltaTime);
         SpinTime += deltaTime;
@@ -156,7 +152,7 @@ public class PathfindRay
             Blockage.HoldTime = 0.0f;
         }
 
-        if (System == 0)
+        if (System == SystemId.None)
         {
             Blockage.Reset();
             return;
@@ -200,7 +196,8 @@ public class PathfindRay
         for (int hitIndex = 0; hitIndex < hitCount; hitIndex++)
         {
             SimpleObject? simple = SimpleObject.Cast(hits[hitIndex].Object);
-            if (simple != null && (simple.Type & (ObjectType.Satellite | ObjectType.JumpGate | ObjectType.Station | ObjectType.NonTargetable | ObjectType.MissionSatellite | ObjectType.Capital)) != 0 && simple.Type != ownType)
+            if (simple != null && simple.Type is ObjectType.Satellite or ObjectType.JumpGate or ObjectType.Station
+                    or ObjectType.NonTargetable or ObjectType.MissionSatellite or ObjectType.Capital && simple.Type != ownType)
             {
                 float distance = FastMath.Length(hits[hitIndex].Position - origin);
 
@@ -309,7 +306,7 @@ public class PathfindRay
         return 1.0f;
     }
 
-    public bool GetDirection(ref Vector direction, ref uint obstacle)
+    public bool GetDirection(ref Vector direction, ref ObjectId obstacle)
     {
         if (Blockage.Avoiding)
         {
@@ -320,7 +317,7 @@ public class PathfindRay
         return false;
     }
 
-    public bool GetPoint(ref Vector point, ref uint obstacle)
+    public bool GetPoint(ref Vector point, ref ObjectId obstacle)
     {
         if (Blockage.Avoiding)
         {

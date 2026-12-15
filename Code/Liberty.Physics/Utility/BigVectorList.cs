@@ -30,7 +30,7 @@ internal class BigVectorList<T>
 	{
 		Capacity = capacity;
 		ElementCount = 0;
-		Elements = capacity != 0 ? new T[capacity] : null;
+		Elements = capacity != 0 ? new T[capacity] : [];
 	}
 
 	public int Count()

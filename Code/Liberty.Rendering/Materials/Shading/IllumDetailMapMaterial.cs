@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
@@ -40,26 +41,26 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
         return result >= GraphicsResult.Ok;
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (CurrentPassCount == 1)
         {
-            using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 0);
+            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
             ApplyPass(0);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         else
         {
-            using ScopedRenderState alphaTest = new(Pipeline, RenderState.AlphaTestEnable, 0);
+            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
             ApplyPass(0);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
-            Pipeline.SetRenderState(RenderState.AlphaTestEnable, 1);
-            using ScopedRenderState alphaReference = new(Pipeline, RenderState.AlphaReference, 1);
-            using ScopedRenderState alphaFunction = new(Pipeline, RenderState.AlphaFunction, D3D8Values.CompareGreater);
-            using ScopedRenderState zFunction = new(Pipeline, RenderState.ZFunction, D3D8Values.CompareLessEqual);
-            using ScopedRenderState zWrite = new(Pipeline, RenderState.ZWriteEnable, 0);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            Pipeline.SetAlphaTestEnable(true);
+            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 1);
+            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Greater);
+            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
+            using ScopedRenderState zWrite = ScopedRenderState.SetZWriteEnable(Pipeline, false);
             ApplyPass(1);
-            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
         return true;
@@ -79,7 +80,7 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
                 {
                     SetStageTexture(1, Textures[Detail0Texture]);
                     SetStageStates(1, MaterialStates.StageDetail);
-                    Pipeline.SetStageState(1, StageState.TextureCoordinateIndex, 0);
+                    Pipeline.SetTextureCoordinateIndex(1, 0);
                     SetStageTileRate(1, TileRate0);
                     nextStage = 2;
                 }

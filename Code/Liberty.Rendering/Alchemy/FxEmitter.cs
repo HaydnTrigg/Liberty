@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Mathematics;
 using Liberty.Platform;
 
@@ -33,13 +34,10 @@ internal abstract class FxEmitter : FxNode
         Appearance?.AddEmitter();
     }
 
-    public override void SetFlags(FxNodeFlags value)
+    public override void Detach()
     {
-        if (Appearance != null && (value & FxNodeFlags.Detached) != 0)
-        {
-            Appearance.RemoveEmitter();
-        }
-        _flags = value;
+        Appearance?.RemoveEmitter();
+        base.Detach();
     }
 
     internal override void Destroy() => Appearance?.Release();
@@ -51,7 +49,7 @@ internal abstract class FxEmitter : FxNode
         {
             return;
         }
-        if (Appearance.IsDetached || (_flags & FxNodeFlags.Detached) != 0)
+        if (Appearance.IsDetached || IsDetached)
         {
             Appearance.Release();
             Appearance = null;
@@ -146,9 +144,9 @@ internal abstract class FxEmitter : FxNode
         motion.Velocity = motion.Velocity + velocity;
         motion.Velocity = ToAppearance.Rotate(motion.Velocity);
         motion.Position = ToAppearance.RotateTranslate(motion.Position);
-        if (Appearance!.AdmitParticle(motion, particleAge, ParticleLifeSpan))
+        if (Appearance is { } target && target.AdmitParticle(motion, particleAge, ParticleLifeSpan))
         {
-            Appearance.EmitParticle(motion, particleAge, ParticleLifeSpan);
+            target.EmitParticle(motion, particleAge, ParticleLifeSpan);
         }
     }
 }

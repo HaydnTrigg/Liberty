@@ -10,7 +10,7 @@ internal class ValueHashStore<TValue>
 	protected int ElementCount;
 	protected ValueHashStoreElement<TValue>[] Elements;
 
-	protected static bool AreSameKey(object first, object second)
+	protected static bool AreSameKey(object? first, object second)
 	{
 		return (first == second);
 	}
@@ -21,13 +21,13 @@ internal class ValueHashStore<TValue>
 		return ValueHash.HashIndex(keyNumber);
 	}
 
-	protected static bool IsEmpty(TValue value) => EqualityComparer<TValue>.Default.Equals(value, default);
+	protected static bool IsEmpty(TValue? value) => EqualityComparer<TValue>.Default.Equals(value, default);
 
 	public void Delete() => Destruct();
 
 	protected virtual void Destruct()
 	{
-		Elements = null;
+		Elements = [];
 	}
 
 	public ValueHashStore(int size)
@@ -66,7 +66,7 @@ internal class ValueHashStore<TValue>
 		Add(key, value, hashIndex);
 	}
 
-	public void Add(object key, TValue value, int hashIndex)
+	public void Add(object? key, TValue value, int hashIndex)
 	{
 		if (ElementCount + ElementCount >= Size)
 		{
@@ -83,7 +83,7 @@ internal class ValueHashStore<TValue>
 			int entryIdealSlot = (int)(entry.HashIndex & (uint)SizeMask);
 			if (idealSlot >= entryIdealSlot) continue;
 
-			object displacedKey = entry.Key;
+			object? displacedKey = entry.Key;
 			TValue displacedValue = entry.Value;
 			int displacedHashIndex = (int)entry.HashIndex;
 			entry.Key = key;
@@ -165,13 +165,13 @@ internal class ValueHashStore<TValue>
 		return removedValue;
 	}
 
-	public TValue Find(object key)
+	public TValue? Find(object key)
 	{
 		uint hashIndex = (uint)KeyToHashIndex(key);
 		return Find(key, hashIndex);
 	}
 
-	public TValue Find(object key, uint hashIndex)
+	public TValue? Find(object key, uint hashIndex)
 	{
 		int slot = (int)(hashIndex & (uint)SizeMask);
 		int searchedSoFar = 0;

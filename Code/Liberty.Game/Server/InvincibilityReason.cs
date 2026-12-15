@@ -2,7 +2,15 @@ namespace Liberty.Game.Server;
 
 public enum InvincibilityReason
 {
-    Docking = 2,
+    None,
 
-    CutScene = 5,
+    Launch,
+
+    Docking,
+
+    GameContent,
+
+    Fuse,
+
+    CutScene,
 }

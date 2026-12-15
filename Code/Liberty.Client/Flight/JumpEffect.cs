@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Client.Flight;
 
 public class JumpEffect
@@ -9,7 +11,7 @@ public class JumpEffect
         return JumpOutTime;
     }
 
-    public JumpShipEffectDescriptor? ShipEffect;
+    public JumpShipEffectDescriptor ShipEffect;
     public float JumpOutTime;
     public float JumpOutTunnelTime;
     public float JumpInTunnelTime;
@@ -23,12 +25,12 @@ public class JumpEffect
     public EffectInstance TunnelEffect = new();
     public EffectInstance InEffect = new();
     public EffectInstance DoneEffect = new();
-    public ClientShip? Ship;
+    public ClientShip Ship;
     public bool TunnelEffectStopped;
     public float TimeInState;
     public Vector ArrivalPosition;
     public Matrix3 ArrivalOrientation;
-    public uint DestinationSystem;
+    public SystemId DestinationSystem;
     public Transform JumpOutTransform = Transform.Identity;
     public bool JumpingIn;
 
@@ -176,7 +178,7 @@ public class JumpEffect
             using CensusScope scope = new(census, $"jump_gate_effect[{index++}]");
             census.Hex("nickname", descriptor.Nickname.Id);
             census.Integer("glow.count", descriptor.GlowCount);
-            for (int glowIndex = 0; glowIndex < 5; glowIndex++)
+            for (int glowIndex = 0; glowIndex < JumpGateEffectDescriptor.MaxGlows; glowIndex++)
             {
                 using CensusScope glow = new(census, $"glow[{glowIndex}]");
                 census.Hex("effect", descriptor.Glows[glowIndex].Effect.Id);
@@ -223,7 +225,7 @@ public class JumpEffect
 
     internal static void ReadGlowValues(IniFileReader ini, ref int valueCount, global::System.Action<int> setValue)
     {
-        for (int valueIndex = 0; valueIndex < 5; valueIndex++)
+        for (int valueIndex = 0; valueIndex < JumpGateEffectDescriptor.MaxGlows; valueIndex++)
         {
             if (!ini.IsValueEmpty((uint)valueIndex))
             {
@@ -233,7 +235,7 @@ public class JumpEffect
         }
     }
 
-    internal static JumpShipEffectDescriptor? GetShipEffect()
+    internal static JumpShipEffectDescriptor GetShipEffect()
     {
         if (s_shipEffect == null)
         {
@@ -243,13 +245,10 @@ public class JumpEffect
         return s_shipEffect;
     }
 
-    public void Init(ClientShip? owner)
+    [MemberNotNull(nameof(Ship), nameof(ShipEffect))]
+    public void Init(ClientShip owner)
     {
         ShipEffect = GetShipEffect();
-        if (ShipEffect == null)
-        {
-            GameLog.Error("no JumpShipEffect descriptor found");
-        }
         Tunnel = null;
         TunnelEffectStopped = false;
         TimeInState = 0.0f;
@@ -264,10 +263,10 @@ public class JumpEffect
         Ship = owner;
     }
 
-    public JumpEffect(ClientShip? owner, ClientSolar? gate)
+    public JumpEffect(ClientShip owner, ClientSolar? gate)
     {
         Init(owner);
-        if (gate == null || owner == null)
+        if (gate == null)
         {
             return;
         }
@@ -284,7 +283,7 @@ public class JumpEffect
         {
             ObjectType type = ObjectType.None;
             gate.QueryObjectType(ref type);
-            JumpOutTime = (type & ObjectType.JumpHole) != 0 ? 0.0f : descriptor.JumpOutTime;
+            JumpOutTime = type == ObjectType.JumpHole ? 0.0f : descriptor.JumpOutTime;
             JumpOutTunnelTime = descriptor.JumpOutTunnelTime;
             JumpInTunnelTime = descriptor.JumpInTunnelTime;
             JumpInTime = descriptor.JumpInTime;
@@ -298,9 +297,9 @@ public class JumpEffect
             GameLog.Error("no jump descriptor in JumpGateEffect");
         }
 
-        Solar? solar = Solar.Cast(gate);
-        int index = solar!.GetIndex();
-        Archetype.Solar archetype = (Archetype.Solar)solar.EquippedArchetype()!;
+        Solar solar = gate.CommonSolar();
+        int index = solar.GetIndex();
+        Archetype.Solar archetype = (Archetype.Solar)solar.EquippedArchetype();
         int hardpointIndex = 0;
         global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
         if (Hierarchy.FindHardpointInParentSpace(index, archetype.JumpOutHardpoint.Value, ref hardpointIndex, ref hardpoint))
@@ -335,7 +334,7 @@ public class JumpEffect
         temporary?.Delete();
     }
 
-    public JumpEffect(ClientShip? owner)
+    public JumpEffect(ClientShip owner)
     {
         Init(owner);
         JumpInTime = 0.5f;
@@ -345,7 +344,7 @@ public class JumpEffect
     {
         OutEffect.Stop();
         InEffect.Stop();
-        Ship!.Effects.Remove(DoneEffect);
+        Ship.Effects.Remove(DoneEffect);
         TunnelEffect.Stop();
         DoneEffect.Delete();
         InEffect.Delete();
@@ -357,12 +356,12 @@ public class JumpEffect
 
     public void Update(float seconds)
     {
-        if ((Ship!.JumpState == 2 || Ship.JumpState == 3) && Tunnel != null)
+        if ((Ship.JumpState == JumpState.OutTunnel || Ship.JumpState == JumpState.InTunnel) && Tunnel != null)
         {
             Tunnel.Update(seconds);
         }
 
-        if (Ship.JumpState == 4)
+        if (Ship.JumpState == JumpState.JumpIn)
         {
             if (!JumpingIn && !TunnelEffectStopped && JumpInTime - KillTime < TimeInState)
             {
@@ -378,16 +377,16 @@ public class JumpEffect
 
     public float GetShake()
     {
-        switch (Ship!.JumpState)
+        switch (Ship.JumpState)
         {
-            case 1:
+            case JumpState.JumpOut:
                 return JumpOutTime > 0.0f ? 0.015f / JumpOutTime * TimeInState : 0.015f;
 
-            case 2:
-            case 3:
+            case JumpState.OutTunnel:
+            case JumpState.InTunnel:
                 return 0.015f;
 
-            case 4:
+            case JumpState.JumpIn:
                 return JumpInTime > 0.0f ? (1.0f - TimeInState / JumpInTime) * 0.015f : 0.0f;
         }
         return 0.0f;
@@ -400,7 +399,7 @@ public class JumpEffect
             return;
         }
 
-        Tunnel.SetState(1);
+        Tunnel.SetState(GateTunnelState.JumpOut);
         if (!s_factory.Create(TunnelEffectName, JumpOutTransform, new Vector(0.0f, 0.0f, 0.0f), TunnelEffect))
         {
             GameLog.Warning($"jump out effect ({TunnelEffectName.GetString()}) did not create.");
@@ -412,11 +411,11 @@ public class JumpEffect
     {
         if (Tunnel != null)
         {
-            Tunnel.SetState(2);
+            Tunnel.SetState(GateTunnelState.TunnelOut);
         }
 
-        TunnelEffect.Attach(Ship, Ship!.GetIndex(), Transform.Identity);
-        if (s_factory.Create(ShipEffect!.JumpOutEffect, new Transform(Ship.GetPosition()), new Vector(0.0f, 0.0f, 0.0f), OutEffect))
+        TunnelEffect.Attach(Ship, Ship.GetIndex(), Transform.Identity);
+        if (s_factory.Create(ShipEffect.JumpOutEffect, new Transform(Ship.GetPosition()), new Vector(0.0f, 0.0f, 0.0f), OutEffect))
         {
             OutEffect.Attach(Ship, Ship.GetIndex(), Transform.Identity);
         }
@@ -430,10 +429,10 @@ public class JumpEffect
     {
         if (Tunnel != null)
         {
-            Tunnel.SetState(3);
+            Tunnel.SetState(GateTunnelState.TunnelIn);
         }
 
-        if (s_factory.Create(ShipEffect!.JumpInEffect, new Transform(Ship!.GetPosition()), new Vector(0.0f, 0.0f, 0.0f), InEffect))
+        if (s_factory.Create(ShipEffect.JumpInEffect, new Transform(Ship.GetPosition()), new Vector(0.0f, 0.0f, 0.0f), InEffect))
         {
             InEffect.Attach(Ship, Ship.GetIndex(), Transform.Identity);
         }
@@ -448,22 +447,22 @@ public class JumpEffect
     {
         if (Tunnel != null)
         {
-            Tunnel.SetState(0);
+            Tunnel.SetState(GateTunnelState.JumpDone);
         }
 
         Transform origin = new Transform(new Vector(0.0f, 0.0f, 0.0f));
         if (Ship != Space.GetPlayer())
         {
-            ref readonly IdString effect = ref ShipEffect!.JumpDoneEffectNonplayer;
-            if (!effect.IsEmpty() && !CreateEffectFactory.Basic.Create(effect, Ship, Ship!.GetIndex(), origin, DoneEffect))
+            ref readonly IdString effect = ref ShipEffect.JumpDoneEffectNonplayer;
+            if (!effect.IsEmpty() && !CreateEffectFactory.Basic.Create(effect, Ship, Ship.GetIndex(), origin, DoneEffect))
             {
                 GameLog.Warning($"non-player jump done effect ({effect.GetString()}) did not create.");
             }
         }
         else
         {
-            ref readonly IdString effect = ref ShipEffect!.JumpDoneEffectPlayer;
-            if (!effect.IsEmpty() && !CreateEffectFactory.Basic.Create(effect, Ship, Ship!.GetIndex(), origin, DoneEffect))
+            ref readonly IdString effect = ref ShipEffect.JumpDoneEffectPlayer;
+            if (!effect.IsEmpty() && !CreateEffectFactory.Basic.Create(effect, Ship, Ship.GetIndex(), origin, DoneEffect))
             {
                 GameLog.Warning($"player jump done effect ({effect.GetString()}) did not create.");
             }

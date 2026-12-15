@@ -30,7 +30,7 @@ public sealed class TriangleMeshRenderer(MaterialServices services, IEngineServi
         if (_instances.TryAdd(instance, new TriangleMeshInstance(mesh, instance)))
         {
             mesh.Data.GetBoundingSphere(out Vector center, out float radius);
-            engine.SetBoundingSphere(instance, EngineFlags.DontRecurse, radius, center);
+            engine.SetBoundingSphere(instance, radius, center, recurse: false);
         }
         return true;
     }
@@ -62,16 +62,14 @@ public sealed class TriangleMeshRenderer(MaterialServices services, IEngineServi
         return true;
     }
 
-    public void RenderInstance(IRenderCamera camera, nint instance, RenderFlags flags, Transform? modifier, IMaterial? material)
+    public void RenderInstance(IRenderCamera camera, nint instance, RenderOptions options, Transform? modifier, IMaterial? material)
     {
         if (!_instances.TryGetValue(instance, out TriangleMeshInstance? mesh))
         {
             return;
         }
-        MaterialRenderFlags renderFlags = (flags & RenderFlags.DontSort) == 0 ? MaterialRenderFlags.Sorted : 0;
-        renderFlags |= (flags & RenderFlags.DontClip) != 0 ? MaterialRenderFlags.DontClip : 0;
-        renderFlags |= (flags & RenderFlags.NoVertexBuffer) != 0 ? MaterialRenderFlags.NoVertexBuffer : 0;
-        mesh.Render(services.Pipeline, engine, camera, renderFlags, modifier, material);
+        DrawOptions drawOptions = new() { Sorted = true, NoVertexBuffer = options.NoVertexBuffer };
+        mesh.Render(services.Pipeline, engine, camera, drawOptions, modifier, material);
     }
 
     public bool SetInstanceArchetype(nint instance, object archetype)

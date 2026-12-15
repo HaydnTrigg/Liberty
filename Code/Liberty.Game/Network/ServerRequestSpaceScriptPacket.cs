@@ -2,7 +2,7 @@ namespace Liberty.Game.Network;
 
 public class ServerRequestSpaceScriptPacket : Packet
 {
-    public uint Object = 0;
+    public ObjectId Object = ObjectId.None;
     public Vector Offset;
     public bool WithoutOffset = true;
     public string? Script;
@@ -12,7 +12,7 @@ public class ServerRequestSpaceScriptPacket : Packet
     public ServerRequestSpaceScriptPacket()
     {
         Offset = new Vector(0.0f, 0.0f, 0.0f);
-        SetType(ServerPacketType.RequestSpaceScript);
+        SetType(PacketType.RequestSpaceScript);
     }
 
     public void SetScript(string script)
@@ -23,11 +23,11 @@ public class ServerRequestSpaceScriptPacket : Packet
         }
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Script);
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object) ||
+            !WriteId(Object) ||
             !WriteUInt32((uint)terminated.Length) ||
             !WriteBytes(terminated, (uint)terminated.Length))
         {
@@ -36,11 +36,11 @@ public class ServerRequestSpaceScriptPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint scriptLength = 0;
-        if (!ReadUInt32(ref Object) ||
+        if (!ReadId(ref Object) ||
             !ReadUInt32(ref scriptLength) ||
             !ReadTerminatedAnsi(ref Script, scriptLength))
         {

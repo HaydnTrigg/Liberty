@@ -22,11 +22,11 @@ public static class AsteroidFields
         {
         }
 
-        public override void CreateCommonObject(Archetype.Root? archetype)
+        public override void CreateCommonObject(Archetype.Root archetype)
         {
         }
 
-        public override void LinkCommonObject(uint id)
+        public override void LinkCommonObject(ObjectId id)
         {
             Link.CommonObject = GameObject.Find(id, GameObject.Class.Asteroid);
         }
@@ -46,7 +46,7 @@ public static class AsteroidFields
         {
         }
 
-        public object? Phantom;
+        public PhysicsSystem.Phantom? Phantom;
         public uint ShipsInside;
         public Vector LastShipDirection;
         public Archetype.Explosion? Explosion;
@@ -72,16 +72,16 @@ public static class AsteroidFields
             base.Destruct();
         }
 
-        public override void CreateCommonObject(Archetype.Root? archetype)
+        public override void CreateCommonObject(Archetype.Root archetype)
         {
         }
 
-        public override void LinkCommonObject(uint id)
+        public override void LinkCommonObject(ObjectId id)
         {
             Link.CommonObject = GameObject.Find(id, GameObject.Class.Asteroid);
         }
 
-        public void Initialize(float radius, uint system)
+        public void Initialize(float radius, SystemId system)
         {
             ShipsInside = 0;
 
@@ -90,10 +90,10 @@ public static class AsteroidFields
             parameters.Position = GetPosition();
             parameters.Callback = this;
             PhysicsSystem.CreatePhantom(parameters, radius, ref Phantom);
-            PhysicsSystem.AttachPhantom(Link.CommonObject, Phantom);
+            PhysicsSystem.AttachPhantom(CommonSimpleObject(), Phantom);
             PhysicsSystem.SetPhantomCollisionState(Phantom, true);
 
-            Archetype.Asteroid archetype = (Archetype.Asteroid)Link.CommonObject.GetArchetype();
+            Archetype.Asteroid archetype = (Archetype.Asteroid)CommonSimpleObject().GetArchetype();
             Explosion = Archetype.GetExplosion(archetype.ExplosionArchetype);
             ExplosionOffset = archetype.GetExplosionOffset();
             RechargeTime = archetype.GetRechargeTime();
@@ -111,28 +111,27 @@ public static class AsteroidFields
             {
                 if (IsDamagingExplosion(Explosion))
                 {
-                    ExplosionDamageEvent @event = new ExplosionDamageEvent();
+                    ExplosionDamageEvent @event = new ExplosionDamageEvent { Explosion = Explosion };
                     @event.SourceId = GetId();
                     @event.AttackerId = GetId();
                     @event.Cause = DamageCause.Mine;
                     @event.Position = GetPosition();
-                    @event.Explosion = Explosion;
-                    StarSystem.Explosion(@event);
+                    RequiredSystem.Explosion(@event);
                 }
 
                 ExplodeAsteroidMinePacket packet = new ExplodeAsteroidMinePacket();
                 packet.AsteroidId = GetId();
                 packet.Position = LastShipDirection * ExplosionOffset;
-                StarSystem.ExplodeAsteroidMine(packet);
+                RequiredSystem.ExplodeAsteroidMine(packet);
                 TimeSinceExplosion = 0.0f;
             }
             return !IsDead();
         }
 
-        public virtual void Enter(GameObject? @object)
+        public virtual void Enter(GameObject @object)
         {
             GameObject? root = Hierarchy.GetRoot(@object);
-            if (root != null && ObjectCast.To<Ship>(root) != null)
+            if (root is Ship)
             {
                 LastShipDirection = @object.GetPosition() - GetPosition();
                 LastShipDirection.Normalize();
@@ -140,10 +139,10 @@ public static class AsteroidFields
             }
         }
 
-        public virtual void Leave(GameObject? @object)
+        public virtual void Leave(GameObject @object)
         {
             GameObject? root = Hierarchy.GetRoot(@object);
-            if (root != null && ObjectCast.To<Ship>(root) != null)
+            if (root is Ship)
             {
                 ShipsInside--;
             }
@@ -153,14 +152,15 @@ public static class AsteroidFields
     public class SystemFields
     {
         public CommonAsteroids.AsteroidSystem? CommonSystem;
+
         public global::System.Collections.Generic.List<AsteroidFields.Field> Fields = new();
-        public uint SystemId;
+        public SystemId SystemId;
         public int ReferenceCount;
 
         public SystemFields()
         {
             CommonSystem = null;
-            SystemId = 0;
+            SystemId = SystemId.None;
             ReferenceCount = 0;
         }
 
@@ -203,11 +203,11 @@ public static class AsteroidFields
                 {
                     if (ini.IsValue("file"))
                     {
-                        fieldFile = ini.GetValueString()!;
+                        fieldFile = ini.GetValueString();
                     }
                     else if (ini.IsValue("zone"))
                     {
-                        zoneName = ini.GetValueString()!;
+                        zoneName = ini.GetValueString();
                     }
                 }
 
@@ -224,11 +224,10 @@ public static class AsteroidFields
                 }
 
                 CommonAsteroids.AsteroidField? commonField = CommonAsteroids.CreateAsteroidField(SystemId);
-                AsteroidFields.Field serverField = new AsteroidFields.Field();
+                AsteroidFields.Field serverField = new(commonField ?? throw new System.InvalidOperationException("The system's asteroids are not loaded."));
                 Fields.Add(serverField);
-                serverField.SetField(commonField);
                 serverField.System = SystemId;
-                commonField.SetZone(zone);
+                serverField.CommonField.SetZone(zone);
                 serverField.Load(fieldFile);
             }
         }
@@ -241,31 +240,21 @@ public static class AsteroidFields
             }
         }
 
-        public void SetSystemId(uint system)
+        public void SetSystemId(SystemId system)
         {
             SystemId = system;
         }
 
-        public void SetCommonSystem(CommonAsteroids.AsteroidSystem? system)
+        public void Follow(CommonAsteroids.AsteroidSystem system)
         {
             CommonSystem = system;
-            if (system == null)
-            {
-                SystemId = 0;
-                return;
-            }
             system.AddReference();
             SystemId = system.System;
-        }
-
-        public void MapAsteroidFields()
-        {
-            for (CommonAsteroids.AsteroidField? commonField = CommonSystem.FindFirst(); commonField != null; commonField = CommonSystem.FindNext())
+            for (CommonAsteroids.AsteroidField? commonField = system.FindFirst(); commonField != null; commonField = system.FindNext())
             {
                 commonField.AddReference();
-                AsteroidFields.Field serverField = new AsteroidFields.Field();
+                AsteroidFields.Field serverField = new(commonField);
                 Fields.Add(serverField);
-                serverField.SetField(commonField);
                 serverField.System = SystemId;
                 commonField.Release();
             }
@@ -286,10 +275,10 @@ public static class AsteroidFields
     {
         public Cube()
         {
-            System = 0;
+            System = SystemId.None;
         }
 
-        public uint System;
+        public SystemId System;
 
         public SortedDictionary<uint, ServerObject> Asteroids = new();
 
@@ -304,7 +293,7 @@ public static class AsteroidFields
 
         public void Delete() => Destruct();
 
-        public void Update(CommonAsteroids.AsteroidMarker? marker)
+        public void Update(CommonAsteroids.AsteroidMarker marker)
         {
             if (!marker.Active)
             {
@@ -326,42 +315,40 @@ public static class AsteroidFields
                 return;
             }
 
-            ServerObject? @object;
+            ServerObject @object;
             if (marker.Mine)
             {
-                AsteroidFields.AsteroidMine? mine = (AsteroidFields.AsteroidMine?)starSystem.CreateAsteroidMine(marker.ObjectId);
-                mine.Initialize(((Archetype.Asteroid)mine.GetCommonObject().GetArchetype()).GetDetectRadius(), System);
+                AsteroidFields.AsteroidMine mine = (AsteroidFields.AsteroidMine)starSystem.CreateAsteroidMine(marker.ObjectId);
+                mine.Initialize(((Archetype.Asteroid)mine.CommonSimpleObject().GetArchetype()).GetDetectRadius(), System);
                 @object = mine;
             }
             else
             {
                 @object = starSystem.CreateAsteroid(marker.ObjectId);
             }
-            Asteroids[marker.Id] = @object!;
+            Asteroids[marker.Id] = @object;
         }
     }
 
     public class Field
     {
-        public Field()
+        public Field(CommonAsteroids.AsteroidField commonField)
         {
-            CommonField = null;
-            CubeSize = 250;
-            System = 0;
+            CommonField = commonField;
+            commonField.AddReference();
+            CubeSize = commonField.GetCubeSize();
+            System = SystemId.None;
         }
 
-        public CommonAsteroids.AsteroidField? CommonField;
+        public readonly CommonAsteroids.AsteroidField CommonField;
 
         public SortedDictionary<uint, AsteroidFields.Cube> Cubes = new();
         public int CubeSize;
-        public uint System;
+        public SystemId System;
 
         protected virtual void Destruct()
         {
-            if (CommonField != null)
-            {
-                CommonField.Release();
-            }
+            CommonField.Release();
 
             foreach (AsteroidFields.Cube cube in global::System.Linq.Enumerable.Reverse(Cubes.Values))
             {
@@ -410,13 +397,10 @@ public static class AsteroidFields
                 }
             }
 
-            if (CommonField != null)
-            {
-                ini.SetState(state);
-                CommonField.Load(ini, CubeSize);
-                CommonField.SetFillDistance(fillDistance);
-                CommonField.SetEmptyFrequency((float)emptyCubeFrequency);
-            }
+            ini.SetState(state);
+            CommonField.Load(ini, CubeSize);
+            CommonField.SetFillDistance(fillDistance);
+            CommonField.SetEmptyFrequency((float)emptyCubeFrequency);
         }
 
         public void Update()
@@ -450,19 +434,9 @@ public static class AsteroidFields
                 Cubes.Remove(id);
             }
         }
-
-        public void SetField(CommonAsteroids.AsteroidField? commonField)
-        {
-            CommonField = commonField;
-            if (commonField != null)
-            {
-                commonField.AddReference();
-                CubeSize = commonField.GetCubeSize();
-            }
-        }
     }
 
-    internal static AsteroidFields.SystemFields AddAsteroidSystem(uint system)
+    internal static AsteroidFields.SystemFields AddAsteroidSystem(SystemId system)
     {
         if (!ServerModule.Current._asteroidSystems.TryGetValue(system, out AsteroidFields.SystemFields? asteroidSystem))
         {
@@ -473,7 +447,7 @@ public static class AsteroidFields
         return asteroidSystem;
     }
 
-    public static void Load(uint system, string? file)
+    public static void Load(SystemId system, string? file)
     {
         if (ServerModule.Current._asteroidSystems.TryGetValue(system, out AsteroidFields.SystemFields? loaded))
         {
@@ -486,7 +460,7 @@ public static class AsteroidFields
         asteroidSystem.Load(file);
     }
 
-    public static void Unload(uint system)
+    public static void Unload(SystemId system)
     {
         if (!ServerModule.Current._asteroidSystems.TryGetValue(system, out AsteroidFields.SystemFields? asteroidSystem))
         {
@@ -501,15 +475,15 @@ public static class AsteroidFields
         ServerModule.Current._asteroidSystems.Remove(system);
     }
 
-    public static void Update(SpaceObjectDatabase? database)
+    public static void Update(StarSystem database)
     {
-        if (ServerModule.Current._asteroidSystems.TryGetValue(database.GetSystem().GetId(), out AsteroidFields.SystemFields? asteroidSystem))
+        if (ServerModule.Current._asteroidSystems.TryGetValue(database.GetId(), out AsteroidFields.SystemFields? asteroidSystem))
         {
             asteroidSystem.Update();
         }
     }
 
-    public static void Attach(uint system)
+    public static void Attach(SystemId system)
     {
         CommonAsteroids.AsteroidSystem? commonSystem = CommonAsteroids.Find(system);
         if (commonSystem == null)
@@ -519,8 +493,7 @@ public static class AsteroidFields
 
         commonSystem.AddReference();
         AsteroidFields.SystemFields asteroidSystem = AddAsteroidSystem(system);
-        asteroidSystem.SetCommonSystem(commonSystem);
-        asteroidSystem.MapAsteroidFields();
+        asteroidSystem.Follow(commonSystem);
         commonSystem.Release();
     }
 }

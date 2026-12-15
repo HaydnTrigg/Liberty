@@ -5,20 +5,20 @@ namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class ColorizeMaterial : StandardMaterial
 {
-    public const uint OwnTexture = 0x01;
-
     private const int ColorizeOptionsIndex = (int)StandardOption.Count;
 
     private static readonly MaterialOption[] s_optionTable =
-        StandardOptions(MaterialOptionType.Float4, UIntOption(MaterialOptionType.UInt32, 0, "flcopt", "Colorize Options", 0, 0, 0));
+        StandardOptions(MaterialOptionType.Float4, UIntOption(MaterialOptionType.UInt32, "flcopt", "Colorize Options", 0, 0, 0));
 
     private float _alpha;
 
     private uint _colorizeOptions;
 
+    private bool UsesOwnTexture => (_colorizeOptions & 1) != 0;
+
     public override string TypeName => "ColorizeMaterial";
 
-    public override MaterialFlags Flags => (AlphaBlend || _alpha < 1.0f ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => AlphaBlend || _alpha < 1.0f;
 
     protected override MaterialOption[] Options => s_optionTable;
 
@@ -27,7 +27,7 @@ public sealed class ColorizeMaterial : StandardMaterial
     public override bool Apply(MaterialContext? context)
     {
         float opacity = _alpha;
-        if ((_colorizeOptions & OwnTexture) == 0)
+        if (!UsesOwnTexture)
         {
             if (context?.Material is not IMaterial group)
             {

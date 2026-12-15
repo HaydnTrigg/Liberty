@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Platform;
 
 namespace Liberty.Engine.Thorn;
 
@@ -17,7 +18,7 @@ internal sealed class ReverbPropertyAnimationEvent() : TypedEvent<ThornReverbPro
             }
             else
             {
-                _startProperties.Environment = 0;
+                _startProperties.Environment = EaxEnvironment.Generic;
                 _startProperties.Volume = 0.0f;
                 _startProperties.Decay = 1.0f;
                 _startProperties.Damping = 1.0f;
@@ -29,30 +30,30 @@ internal sealed class ReverbPropertyAnimationEvent() : TypedEvent<ThornReverbPro
 
     public override bool Update(uint now, List<ScriptEntity> entities)
     {
-        if (EventData.PropertyMask != 0 && Find<ScriptEntity>(entities, EntityIndex) != null)
+        if (!EventData.AnimatedProperties.IsEmpty && Find<ScriptEntity>(entities, EntityIndex) != null)
         {
             ref readonly ThornReverbProperties target = ref EventData.TargetProperties;
             float percent = GetPercent(now, false);
-            uint mask = EventData.PropertyMask;
+            PropertySet<ReverbPropertyIndex> mask = EventData.AnimatedProperties;
 
             SceneEntity? scene = Find<SceneEntity>(entities, EntityIndex, ThornEntityType.Scene);
             if (scene?.ReverbControl != null)
             {
                 ThornReverbProperties properties = _startProperties;
 
-                if (percent >= 1.0f && (mask & (1u << (int)ReverbPropertyIndex.Environment)) != 0)
+                if (percent >= 1.0f && mask.Contains(ReverbPropertyIndex.Environment))
                 {
                     properties.Environment = target.Environment;
                 }
-                if ((mask & (1u << (int)ReverbPropertyIndex.Volume)) != 0)
+                if (mask.Contains(ReverbPropertyIndex.Volume))
                 {
                     properties.Volume = Interpolate(_startProperties.Volume, target.Volume, percent);
                 }
-                if ((mask & (1u << (int)ReverbPropertyIndex.Decay)) != 0)
+                if (mask.Contains(ReverbPropertyIndex.Decay))
                 {
                     properties.Decay = Interpolate(_startProperties.Decay, target.Decay, percent);
                 }
-                if ((mask & (1u << (int)ReverbPropertyIndex.Damping)) != 0)
+                if (mask.Contains(ReverbPropertyIndex.Damping))
                 {
                     properties.Damping = Interpolate(_startProperties.Damping, target.Damping, percent);
                 }
@@ -65,9 +66,9 @@ internal sealed class ReverbPropertyAnimationEvent() : TypedEvent<ThornReverbPro
 
     protected override void SetProperties(ThornReverbPropertyAnimationEvent reverb)
     {
-        EventData.PropertyMask = reverb.PropertyMask;
+        EventData.AnimatedProperties = reverb.AnimatedProperties;
         EventData.TargetProperties = reverb.TargetProperties;
     }
 
-    protected override void ClearProperties() => EventData.PropertyMask = 0;
+    protected override void ClearProperties() => EventData.AnimatedProperties = default;
 }

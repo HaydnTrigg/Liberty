@@ -43,7 +43,7 @@ public class DamageArrow
             Rgba color = new Rgba();
             color.Set(baseColor.R / 255.0f, baseColor.G / 255.0f, baseColor.B / 255.0f, MaxAlpha < alpha ? MaxAlpha : alpha);
             Model.SetColor(color);
-            ((ObjectHandle)Model).DrawInstance(WindowManager.Camera, 0);
+            ((ObjectHandle)Model).DrawInstance(WindowManager.Camera);
         }
     }
 

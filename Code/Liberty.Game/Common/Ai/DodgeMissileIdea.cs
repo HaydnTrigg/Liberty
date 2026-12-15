@@ -1,9 +1,11 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class DodgeMissileIdea : BaseIdea
 {
     public Watcher<SpaceObject> Missile = new();
-    public int Style;
+    public DodgeMissileStyle Style;
 
     protected virtual void Destruct()
     {
@@ -12,28 +14,19 @@ public class DodgeMissileIdea : BaseIdea
 
     public void Delete() => Destruct();
 
-    public DodgeMissileIdea()
+    public DodgeMissileIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public override IdeaStatus Update(float deltaTime)
     {
-        return base.Initialize(ship, pilotState, manager);
-    }
-
-    public override int Update(float deltaTime)
-    {
-        if (Owner == null)
+        if (Missile.Get() is not { } missile)
         {
-            return 3;
-        }
-        if (Missile.Get() == null)
-        {
-            return 1;
+            return IdeaStatus.Done;
         }
 
         Vector zoneDirection = default;
-        if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection) == 0)
+        if (Manager.PathfindManager.GetZoneDirection(ref zoneDirection))
         {
             Matrix3 towardZone = TurnHelper.GetOrientation(Pilot.OwnShip.GetOrientation(), zoneDirection,
                 null);
@@ -49,21 +42,21 @@ public class DodgeMissileIdea : BaseIdea
             {
                 Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
             }
-            Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
-            return 0;
+            Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
+            return IdeaStatus.Running;
         }
 
         switch (Style)
         {
-            case 0:
+            case DodgeMissileStyle.Afterburner:
                 Pilot.Thrust.SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
-                Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
                 Pilot.Thrust.EngageAfterburner(true);
                 break;
 
-            case 1:
+            case DodgeMissileStyle.Turn:
             {
-                Vector toMissile = TurnHelper.Normalized(Missile.Get().GetPosition() - Pilot.OwnShip.GetCenter());
+                Vector toMissile = TurnHelper.Normalized(missile.GetPosition() - Pilot.OwnShip.GetCenter());
                 Vector side = default;
                 if (global::System.Math.Abs((double)Vector.Dot(toMissile, Pilot.OwnShip.GetOrientation().GetK())) < EvadeDotLimit)
                 {
@@ -80,14 +73,14 @@ public class DodgeMissileIdea : BaseIdea
                     out _);
                 TurnHelper.AddRoll(Pilot.OwnShip, Manager.GetShipUpDirection(), ref targetOrientation, ref turn, true);
                 Pilot.Thrust.SetAxisThrottle(turn);
-                Pilot.Thrust.SetThrottle(1.0f, ThrustManager.EngineThrottle);
+                Pilot.Thrust.SetThrottle(1.0f, ThrottleType.Engine);
                 Pilot.Thrust.EngageAfterburner(true);
                 break;
             }
 
-            case 2:
+            case DodgeMissileStyle.Nudge:
             {
-                Vector missileDirection = TurnHelper.Normalized(Missile.Get().GetPosition() - Pilot.OwnShip.GetCenter());
+                Vector missileDirection = TurnHelper.Normalized(missile.GetPosition() - Pilot.OwnShip.GetCenter());
                 if (global::System.Math.Abs((double)Vector.Dot(missileDirection, Pilot.OwnShip.GetOrientation().GetK())) > EvadeDotLimit)
                 {
                     Pilot.Thrust.SetNudgeVector(TurnHelper.Normalized(Vector.Cross(missileDirection, Pilot.OwnShip.GetOrientation().GetJ())));
@@ -95,7 +88,7 @@ public class DodgeMissileIdea : BaseIdea
                 break;
             }
         }
-        return 0;
+        return IdeaStatus.Running;
     }
 
     public override void Stop()
@@ -110,7 +103,7 @@ public class DodgeMissileIdea : BaseIdea
         Missile.Set(missile);
     }
 
-    public void SetStyle(int style)
+    public void SetStyle(DodgeMissileStyle style)
     {
         Style = style;
     }

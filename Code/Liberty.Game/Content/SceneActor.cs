@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Game.Content;
 
 public class SceneActor
@@ -10,6 +11,7 @@ public class SceneActor
 
     public string Fixture { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
     public NpcCharacter? Npc;
+
     public int Placement;
     public string Posture = "";
 }

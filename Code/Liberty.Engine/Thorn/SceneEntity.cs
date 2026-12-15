@@ -38,26 +38,25 @@ internal sealed class SceneEntity : ScriptEntity
         }
     }
 
-    public void SetFog(uint fogMask)
+    public void SetFog(PropertySet<FogPropertyIndex> fogMask)
     {
         if (FogControl == null)
         {
             return;
         }
-        if ((fogMask & (1u << (int)FogPropertyIndex.IsOn)) != 0)
+        if (fogMask.Contains(FogPropertyIndex.IsOn))
         {
             FogControl.SetFogOn(Properties.Fog.FogOn);
         }
-        if ((fogMask & ((1u << (int)FogPropertyIndex.Table) | (1u << (int)FogPropertyIndex.Mode))) != 0)
+        if (fogMask.Contains(FogPropertyIndex.Table) || fogMask.Contains(FogPropertyIndex.Mode))
         {
             FogControl.SetFogMode(Properties.Fog.FogTable, Properties.Fog.FogMode);
         }
-        if ((fogMask & ((1u << (int)FogPropertyIndex.Start) | (1u << (int)FogPropertyIndex.End) |
-            (1u << (int)FogPropertyIndex.Density))) != 0)
+        if (fogMask.Contains(FogPropertyIndex.Start) || fogMask.Contains(FogPropertyIndex.End) || fogMask.Contains(FogPropertyIndex.Density))
         {
             FogControl.SetFogRange(Properties.Fog.FogStart, Properties.Fog.FogEnd, Properties.Fog.FogDensity);
         }
-        if ((fogMask & (1u << (int)FogPropertyIndex.Color)) != 0)
+        if (fogMask.Contains(FogPropertyIndex.Color))
         {
             FogControl.SetFogColor(Properties.Fog.FogColor);
         }
@@ -73,7 +72,7 @@ internal sealed class SceneEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
         ScriptControl = Query<IScriptControl>(component);

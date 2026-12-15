@@ -29,7 +29,7 @@ public class ClientFuseDatabase : FuseDatabase
         }
     }
 
-    protected void LoadFile(string? file)
+    protected void LoadFile(string file)
     {
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))

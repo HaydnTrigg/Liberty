@@ -4,35 +4,35 @@ public struct NpcNameInfo
 {
     public uint Rank;
 
-    public uint FirstName;
+    public StringId FirstName;
 
     public uint LastName;
 
-    public int Kind;
+    public int ShipCount;
 
     public uint Number;
 
     public int Level;
 
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
 
     public NpcNameInfo()
     {
         Rank = 0;
-        FirstName = 0;
+        FirstName = StringId.None;
         LastName = 0;
-        Kind = 1;
+        ShipCount = 1;
         Number = 0;
         Level = 0;
-        ShipArchetype = 0;
+        ShipArchetype = ArchetypeId.None;
     }
 
-    public NpcNameInfo(uint rank, int kind, uint number, uint firstName, uint lastName)
+    public NpcNameInfo(uint rank, int shipCount, uint number, StringId firstName, uint lastName)
     {
         this.Rank = rank;
         this.FirstName = firstName;
         this.LastName = lastName;
-        this.Kind = kind;
+        this.ShipCount = shipCount;
         this.Number = number;
     }
 }

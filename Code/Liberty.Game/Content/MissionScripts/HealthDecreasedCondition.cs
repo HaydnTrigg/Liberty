@@ -5,12 +5,12 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class HealthDecreasedCondition : TriggerCondition
 {
-    public HealthDecreasedCondition(MissionBase? mission) : base(mission)
+    public HealthDecreasedCondition(MissionBase mission) : base(mission)
     {
         Object = "";
         Attacker = "";
-        ObjectId = 0;
-        AttackerId = 0;
+        ObjectId = ObjectId.None;
+        AttackerId = ObjectId.None;
     }
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
@@ -19,9 +19,9 @@ public class HealthDecreasedCondition : TriggerCondition
 
     public float RelativeHealth;
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
-    public uint AttackerId;
+    public ObjectId AttackerId;
 
     public override void Read(IniFileReader ini)
     {
@@ -45,39 +45,38 @@ public class HealthDecreasedCondition : TriggerCondition
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data != null)
+        if (message is DamageMessage damage)
         {
-            DamageMessage damage = (DamageMessage)data;
             bool missing = false;
 
-            if (NicknameId.IsNull(ObjectId) && Object.Length != 0)
+            if (!ObjectId.IsValid && Object.Length != 0)
             {
                 ObjectId = Mission.FindObjectId(Object);
-                if (NicknameId.IsNull(ObjectId))
+                if (!ObjectId.IsValid)
                 {
                     missing = true;
                 }
             }
 
-            if (NicknameId.IsNull(AttackerId) && Attacker.Length != 0)
+            if (!AttackerId.IsValid && Attacker.Length != 0)
             {
                 AttackerId = Mission.FindObjectId(Attacker);
-                if (NicknameId.IsNull(AttackerId))
+                if (!AttackerId.IsValid)
                 {
                     missing = true;
                 }
             }
 
-            return !missing && ObjectId == damage.Object && damage.EquipmentType == EquipType.None && damage.GroupType == 0 &&
+            return !missing && ObjectId == damage.Object && damage.EquipmentType == EquipType.None && damage.GroupType == CollisionGroupType.None &&
                 damage.RelativeHealth <= RelativeHealth && (Attacker.Length == 0 || AttackerId == damage.Inflictor);
         }
 
-        if (Object.Length != 0 && Attacker.Length == 0 && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.OwnerPlayer.Ship != null)
+        if (Object.Length != 0 && Attacker.Length == 0 && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.RequiredOwnerPlayer.Ship != null)
         {
             ObjectId = Mission.FindObjectId(Object);
-            if (!NicknameId.IsNull(ObjectId))
+            if (ObjectId.IsValid)
             {
                 float relative = 0.0f;
 

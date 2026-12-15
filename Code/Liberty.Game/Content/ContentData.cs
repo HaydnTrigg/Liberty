@@ -50,11 +50,11 @@ public static class ContentData
         Formation.ClearAll();
     }
 
-    private static void ReadIni(string? file, global::System.Action<IniFileReader>? reader)
+    private static void ReadIni(string file, global::System.Action<IniFileReader> reader)
     {
         IniFileReader ini = new();
         OpenIni(file, ini);
-        reader!(ini);
+        reader(ini);
         ini.Close();
     }
 
@@ -95,6 +95,6 @@ public static class ContentData
 
     public static bool OpenIni(string? file, IniFileReader ini)
     {
-        return ini.Open(Path.Join(GameApi.GetDataPath()!.GetFileName(), file));
+        return ini.Open(Path.Join(GameApi.GetDataPath().GetFileName(), file));
     }
 }

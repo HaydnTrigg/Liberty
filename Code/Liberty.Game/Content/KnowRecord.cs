@@ -1,8 +1,9 @@
+using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
 
 namespace Liberty.Game.Content;
 
-public class KnowRecord
+public class KnowRecord : IOfferContent
 {
     public bool Equal(KnowRecord other)
     {
@@ -11,11 +12,11 @@ public class KnowRecord
 
     public uint Cost;
 
-    public uint Knowledge;
+    public StringId Knowledge;
 
-    public int Text;
+    public StringId Text;
 
-    public uint ReputationLevel;
+    public OfferReputationLevel ReputationLevel;
 
     public KnowRecord Clone()
     {
@@ -32,17 +33,17 @@ public class KnowRecord
         ReputationLevel = other.ReputationLevel;
     }
 
-    public bool IsAvailable(ContentPlayer? player, float reputation)
+    public bool IsAvailable(ContentPlayer player, float reputation)
     {
-        return reputation >= ReputationLevels.Required[(int)ReputationLevel] && !player!.Knows(Knowledge);
+        return reputation >= ReputationLevels.Required[(int)ReputationLevel] && !player.Knows(Knowledge);
     }
 
     public bool Read(IniFileReader ini)
     {
-        Text = ini.GetValueInt(0);
-        Knowledge = (uint)ini.GetValueInt(1);
+        Text = (StringId)ini.GetValueInt(0);
+        Knowledge = (StringId)ini.GetValueInt(1);
         Cost = (uint)ini.GetValueInt(2);
-        ReputationLevel = (uint)ini.GetValueInt(3);
-        return ReputationLevel < 4;
+        ReputationLevel = (OfferReputationLevel)ini.GetValueInt(3);
+        return ReputationLevel is >= OfferReputationLevel.Level0 and <= OfferReputationLevel.Level3;
     }
 }

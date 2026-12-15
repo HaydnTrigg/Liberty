@@ -5,15 +5,15 @@ namespace Liberty.Game.Content.Comms;
 
 public static class NpcRoutes
 {
-    public static void GetRoute(NpcShip? npc, ref uint home, ref uint destination)
+    public static void GetRoute(NpcShip npc, ref ObjectId home, ref ObjectId destination)
     {
         BaseInfo? homeBase = null;
         BaseInfo? destinationBase = null;
-        npc.GetBehavior().GetRoute(ref home, ref destination, ref homeBase, ref destinationBase);
+        npc.Behavior.Required.GetRoute(ref home, ref destination, ref homeBase, ref destinationBase);
     }
 
-    public static int GetWaypointsLeft(NpcShip? npc)
+    public static int GetWaypointsLeft(NpcShip npc)
     {
-        return ((RouteBehavior)npc.GetBehavior()).GetWaypointsLeft();
+        return ((RouteBehavior)npc.Behavior.Required).GetWaypointsLeft();
     }
 }

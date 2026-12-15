@@ -9,29 +9,21 @@ public class TextBlock
 {
     public class Line
     {
-        public Line()
-        {
-            String = null;
-            Number = false;
-        }
-
-        public Line(Font.String? line, bool number = false)
+        public Line(Font.String line, bool number = false)
         {
             this.String = line;
             this.Number = number;
-            if (line != null)
-                line.AddRef();
+            line.AddRef();
         }
 
         protected virtual void Destruct()
         {
-            if (String != null)
-                String.Release();
+            String.Release();
         }
 
         public void Delete() => Destruct();
 
-        public Font.String? String;
+        public Font.String String;
 
         public bool Number;
     }
@@ -67,7 +59,7 @@ public class TextBlock
         {
             Font = font;
             foreach (TextBlock.Line line in Lines)
-                line.String!.SetFont(Font);
+                line.String.SetFont(Font);
             FontGeneration = 0;
         }
     }
@@ -89,16 +81,11 @@ public class TextBlock
 
     internal const uint MaxLayoutLines = 1024;
 
-    internal static void WrapText(IFont? font, string? text, float width, global::System.Span<WString> lines, ref int count, int maxLines)
+    internal static void WrapText(IFont font, string text, float width, global::System.Span<string> lines, ref int count, int maxLines)
     {
-        const int WordSpace = 0;
-        const int WordLineFeed = 1;
-        const int WordTextEnd = 2;
-        const int WordTooWide = 3;
-
         StringBuilder line = new();
         int position = 0;
-        int left = text!.Length;
+        int left = text.Length;
         int lineCount = 0;
         while (left > 0)
         {
@@ -111,31 +98,31 @@ public class TextBlock
                 int wordLength = 0;
                 float wordWidth = 0.0f;
                 bool end = false;
-                int wordEnd = -1;
+                WordEnd wordEnd = WordEnd.None;
                 do
                 {
                     if (position + wordLength == text.Length)
                     {
-                        wordEnd = WordTextEnd;
+                        wordEnd = WordEnd.TextEnd;
                         break;
                     }
 
                     char character = text[position + wordLength];
-                    float charWidth = font!.GetCharWidth(character);
+                    float charWidth = font.GetCharWidth(character);
 
                     if (character == '\r' || character == '\n')
                     {
-                        wordEnd = WordLineFeed;
+                        wordEnd = WordEnd.LineFeed;
                         end = true;
                     }
                     else if (character == ' ' || character == '\t')
                     {
-                        wordEnd = WordSpace;
+                        wordEnd = WordEnd.Space;
                         end = true;
                     }
                     else if (!(wordWidth + charWidth <= room) && !(first && wordLength == 0))
                     {
-                        wordEnd = WordTooWide;
+                        wordEnd = WordEnd.TooWide;
                         break;
                     }
 
@@ -144,7 +131,7 @@ public class TextBlock
                 }
                 while (!end);
 
-                if (first || wordEnd != WordTooWide)
+                if (first || wordEnd != WordEnd.TooWide)
                 {
                     for (int charIndex = 0; charIndex < wordLength; charIndex++, position++)
                     {
@@ -158,7 +145,7 @@ public class TextBlock
                     left -= wordLength;
                 }
 
-                if (wordEnd != WordSpace)
+                if (wordEnd != WordEnd.Space)
                 {
                     full = true;
                 }
@@ -169,7 +156,7 @@ public class TextBlock
 
             if (lineCount < maxLines)
             {
-                lines[lineCount].Assign(line.ToString());
+                lines[lineCount] = line.ToString();
                 lineCount++;
             }
         }
@@ -230,7 +217,7 @@ public class TextBlock
         SetMaxWidth((uint)DoubleToInt(global::System.Math.Floor(width + 0.5)));
     }
 
-    public Font.String? GetLine(uint index, bool number)
+    public Font.String GetLine(uint index, bool number)
     {
         Font.String? line = null;
         if (index < (uint)Lines.Count)
@@ -241,8 +228,7 @@ public class TextBlock
             }
             else
             {
-                Lines[(int)index].String!.Release();
-                Lines[(int)index].String = null;
+                Lines[(int)index].String.Release();
             }
         }
 
@@ -280,7 +266,7 @@ public class TextBlock
         Size.Height = 0;
         foreach (TextBlock.Line line in Lines)
         {
-            TextSize lineSize = line.String!.GetSize();
+            TextSize lineSize = line.String.GetSize();
             if (lineSize.Width > Size.Width)
             {
                 Size.Width = lineSize.Width;
@@ -301,17 +287,13 @@ public class TextBlock
         int count = 0;
         if (Wrap)
         {
-            WString[] split = new WString[MaxLayoutLines];
-            for (int lineIndex = 0; lineIndex < split.Length; lineIndex++)
-            {
-                split[lineIndex] = new WString();
-            }
+            string[] split = new string[MaxLayoutLines];
             int max = MaxLines < MaxLayoutLines ? (int)MaxLines : (int)MaxLayoutLines;
             WrapText(Font, Text.Value, (float)MaxWidth, split, ref count, max);
             for (int lineIndex = 0; lineIndex < count; lineIndex++)
             {
-                Font.String? line = GetLine((uint)lineIndex, false);
-                string text = split[lineIndex].Value!;
+                Font.String line = GetLine((uint)lineIndex, false);
+                string text = split[lineIndex];
                 for (int length = text.Length; length > 1;)
                 {
                     if (text[--length] != ' ')
@@ -322,8 +304,7 @@ public class TextBlock
                     text = text.Substring(0, length);
                 }
 
-                split[lineIndex].Value = text;
-                line!.SetText(split[lineIndex].ToString());
+                line.SetText(text);
             }
         }
         else
@@ -331,7 +312,7 @@ public class TextBlock
             if (Font.CountFit(MaxWidth, Text.Value, -1) > 0)
             {
                 count = 1;
-                GetLine(0, false)!.SetText(Text.Value);
+                GetLine(0, false).SetText(Text.Value);
             }
         }
 
@@ -358,14 +339,14 @@ public class TextBlock
         }
     }
 
-    public void SetNumber(string? text)
+    public void SetNumber(string text)
     {
         if (!Text.Empty())
         {
             Clear();
         }
 
-        ((Font.NumberString)GetLine(0, true)!).Print(text);
+        ((Font.NumberString)GetLine(0, true)).Print(text);
         Measure();
     }
 }

@@ -6,7 +6,7 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcFollowPlayerDirective : NpcDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.MakeNewFormation;
     }
@@ -14,9 +14,9 @@ public class NpcFollowPlayerDirective : NpcDirective
     public Formation? Formation;
     public List<string> Members = new();
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
-        SystemInfo? system = npc!.GetSystem();
+        SystemInfo? system = npc.GetSystem();
         bool result = true;
         if (Formation == null || Formation.Positions.Count == 0 || system == null)
         {

@@ -3,7 +3,7 @@ namespace Liberty.Game.Common;
 public class MissionVendorAcceptance
 {
     public uint Mission = 0xFFFFFFFF;
-    public uint Base = 0;
+    public BaseId Base = BaseId.None;
     public bool Accepted = false;
     public FormattedText Text = new();
 

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Common;
@@ -9,6 +10,8 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         public ReadOnlySpaceObject? RingObject;
         public Transform Hardpoint = Transform.Identity;
 
+        public ReadOnlySpaceObject RequiredRingObject => RingObject ?? throw new InvalidOperationException("The trade lane has no such ring.");
+
         public void CopyFrom(Ring other)
         {
             RingObject = other.RingObject;
@@ -16,28 +19,18 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         }
     }
 
-    public const int Finished = 0;
-
-    public const int Accelerating = 1;
-
-    public const int Cruising = 2;
-
-    public const int Arriving = 3;
-
-    public const int Leaving = 4;
-
-    public const int Left = 5;
-
     public override bool Update(float deltaTime)
     {
-        return State != Finished;
+        return State != LaneState.Finished;
     }
 
     public Watcher<SpaceObject> Ship = new();
+
+    private SpaceObject RequiredShip => Ship.Get() ?? throw new InvalidOperationException("The ship in the trade lane is gone.");
     public ReadOnlySpaceObject? EntranceRing;
     public LaneAction.Ring LastPassedRing = new();
     public LaneAction.Ring NextRing = new();
-    public int State;
+    public LaneState State;
     public bool Disrupted;
     public bool Forward;
     public bool Instant;
@@ -58,15 +51,15 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         ControllerState.Delete();
     }
 
-    public LaneAction(ReadOnlySpaceObject? entranceRing, ReadOnlySpaceObject? secondRing, SpaceObject? ship, bool instant)
+    public LaneAction(ReadOnlySpaceObject entranceRing, ReadOnlySpaceObject secondRing, SpaceObject? ship, bool instant)
     {
         Ship.Set(ship);
         EntranceRing = entranceRing;
 
         Forward = true;
-        uint id = 0;
-        entranceRing!.TraverseRings(ref id, true);
-        if (id != secondRing!.GetId())
+        ObjectId id = ObjectId.None;
+        entranceRing.TraverseRings(ref id, true);
+        if (id != secondRing.GetId())
         {
             Forward = false;
         }
@@ -74,7 +67,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         GetRing(entranceRing, LastPassedRing);
         GetRing(secondRing, NextRing);
         this.Instant = instant;
-        State = Finished;
+        State = LaneState.Finished;
         Disrupted = false;
         ElapsedTime = 0.0f;
         SpeedFraction = 0.0f;
@@ -87,12 +80,12 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
     {
         if (Instant)
         {
-            State = Cruising;
-            uint id = 0;
-            NextRing.RingObject!.TraverseRings(ref id, Forward);
-            if (id == 0)
+            State = LaneState.Cruising;
+            ObjectId id = ObjectId.None;
+            NextRing.RequiredRingObject.TraverseRings(ref id, Forward);
+            if (id == ObjectId.None)
             {
-                State = Arriving;
+                State = LaneState.Arriving;
             }
             MinimumSpeedFraction = 80.0f / LaneSpeed;
             SpeedFraction = 1.0f;
@@ -100,24 +93,24 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         }
         else
         {
-            State = Accelerating;
-            float squared = Ship.Get()!.GetVelocity().MagnitudeSquared();
+            State = LaneState.Accelerating;
+            float squared = RequiredShip.GetVelocity().MagnitudeSquared();
             SpeedFraction = MinimumSpeedFraction = squared * FastMath.InverseSquareRoot(squared) / LaneSpeed;
         }
 
-        GameObject? shipObject = Ship.Get()!.GetCommonObject();
-        shipObject!.EnableCollisions(false);
-        EquippedObjectOf(Ship.Get())!.SetControlExclusion(ControlExclusion.Behavior | ControlExclusion.Reserved);
+        GameObject shipObject = RequiredShip.RequiredCommonObject;
+        shipObject.EnableCollisions(false);
+        EquippedObjectOf(RequiredShip).SetControlExclusion(new ControlExclusion { Behavior = true, Scripted = true });
         PhysicsSystem.IController.Register(this, shipObject);
-        StartOrientation = new Quaternion(Ship.Get()!.GetOrientation());
-        LanePosition = Ship.Get()!.GetPosition();
+        StartOrientation = new Quaternion(RequiredShip.GetOrientation());
+        LanePosition = RequiredShip.GetPosition();
     }
 
     protected void Advance(LaneAction.Ring fromRing, LaneAction.Ring toRing, ref float progress, ref Transform placement)
     {
         Vector start = fromRing.Hardpoint.Translation;
         Vector end = toRing.Hardpoint.Translation;
-        Vector shipPosition = Ship.Get()!.GetPosition();
+        Vector shipPosition = RequiredShip.GetPosition();
         float length = (end - start).Magnitude();
         if (length > 0.00001)
         {
@@ -135,12 +128,12 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         placement.Orientation = fromRing.Hardpoint.Orientation;
     }
 
-    protected void GetRing(ReadOnlySpaceObject? ring, LaneAction.Ring laneRing)
+    protected void GetRing(ReadOnlySpaceObject ring, LaneAction.Ring laneRing)
     {
         laneRing.RingObject = ring;
         Vector hardpointPosition = default;
         Matrix3 orientation = new Matrix3();
-        ring!.GetHardpoint("HpRightLane", ref hardpointPosition, ref orientation);
+        ring.GetHardpoint("HpRightLane", ref hardpointPosition, ref orientation);
         laneRing.Hardpoint.Translation = hardpointPosition;
         if (Forward)
         {
@@ -159,21 +152,21 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
 
     public virtual void Simulate(float delta)
     {
-        if (Ship.Get() == null || State == Left)
+        if (Ship.Get() == null || State == LaneState.Left)
         {
             Finish(false);
             return;
         }
 
-        Transform shipTransform = Ship.Get()!.GetTransform();
+        Transform shipTransform = RequiredShip.GetTransform();
         float deltaTime = delta;
         ElapsedTime += deltaTime;
         float progress = 0.0f;
         LaneAction.Ring nextRing = NextRing;
 
-        if (State == Leaving)
+        if (State == LaneState.Leaving)
         {
-            ShipTransform = Ship.Get()!.GetTransform();
+            ShipTransform = RequiredShip.GetTransform();
             if (ExitSpeedFraction == 0.0f)
             {
                 ExitSpeedFraction = SpeedFraction;
@@ -190,7 +183,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
             if (SpeedFraction <= MinimumSpeedFraction)
             {
                 SpeedFraction = MinimumSpeedFraction;
-                State = Left;
+                State = LaneState.Left;
                 Finish(false);
                 return;
             }
@@ -207,66 +200,65 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
             ring.GetStatus(ref hitPoints);
             if (hitPoints != 1.0f && progress >= 0.5)
             {
-                if (Ship.Get()!.IsPlayer())
+                if (RequiredShip.IsPlayer())
                 {
-                    Ship.Get()!.RequestDockCancel(1);
+                    RequiredShip.RequestDockCancel(DockCancelReason.LaneDisrupted);
                 }
                 Disrupted = true;
-                State = Leaving;
+                State = LaneState.Leaving;
                 return;
             }
         }
 
-        if (State == Accelerating || State == Cruising || State == Arriving)
+        if (State == LaneState.Accelerating || State == LaneState.Cruising || State == LaneState.Arriving)
         {
             if (progress >= 1.0f)
             {
-                SpaceObjectDatabase? objectDatabase = SimpleObject.Cast(Ship.Get()!.GetCommonObject())!.ObjectDatabase;
+                SpaceObjectDatabase? objectDatabase = ((SimpleObject)RequiredShip.RequiredCommonObject).ObjectDatabase;
                 if (objectDatabase != null)
                 {
-                    uint id = 0;
-                    nextRing.RingObject!.TraverseRings(ref id, Forward);
+                    ObjectId id = ObjectId.None;
+                    nextRing.RequiredRingObject.TraverseRings(ref id, Forward);
                     LastPassedRing.CopyFrom(nextRing);
-                    if (id != 0)
+                    if (id != ObjectId.None)
                     {
-                        ReadOnlySpaceObject? found = objectDatabase.FindObject(id);
-                        GetRing(found, nextRing);
+                        GetRing(objectDatabase.RequireObject(id), nextRing);
                         progress = (float)(progress % 1.0);
-                        if (State != Arriving)
+                        if (State != LaneState.Arriving)
                         {
-                            uint after = id;
-                            nextRing.RingObject!.TraverseRings(ref after, Forward);
-                            if (after == 0)
+                            ObjectId after = id;
+                            nextRing.RequiredRingObject.TraverseRings(ref after, Forward);
+                            if (after == ObjectId.None)
                             {
-                                State = Arriving;
+                                State = LaneState.Arriving;
                             }
                         }
                     }
                     else
                     {
                         nextRing.RingObject = null;
-                        State = Leaving;
+                        State = LaneState.Leaving;
                     }
                 }
             }
 
             SpaceObject? leader = null;
-            Ship.Get()!.GetFormationLeader(ref leader);
+            RequiredShip.GetFormationLeader(ref leader);
             if (leader != null && leader != Ship.Get())
             {
                 Vector offset = default;
-                Ship.Get()!.GetFormationOffset(ref offset);
+                RequiredShip.GetFormationOffset(ref offset);
                 offset.Z = 0.0f;
                 ShipTransform.Translation += ShipTransform.Rotate(offset);
             }
-            else if (!Ship.Get()!.IsPlayer())
+            else if (!RequiredShip.IsPlayer())
             {
                 SpaceObject? followed = null;
-                Ship.Get()!.GetFollowLeader(ref followed);
+                RequiredShip.GetFollowLeader(ref followed);
                 if (followed != null)
                 {
                     Vector offset = default;
-                    Ship.Get()!.GetFollowOffset(ref offset);
+                    RequiredShip.GetFollowOffset(ref offset);
                     offset.Z = 0.0f;
                     ShipTransform.Translation += ShipTransform.Rotate(offset);
                 }
@@ -283,7 +275,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
                     float distance = Vector.Dot(normal, shipTransform.Translation) - Vector.Dot(normal, leader.GetPosition());
                     if (distance > -500.0)
                     {
-                        State = Leaving;
+                        State = LaneState.Leaving;
                         return;
                     }
                 }
@@ -292,20 +284,20 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
 
         switch (State)
         {
-            case Accelerating:
+            case LaneState.Accelerating:
                 SpeedFraction += (float)(deltaTime * 0.125);
                 if (SpeedFraction >= 1.0f)
                 {
-                    State = Cruising;
+                    State = LaneState.Cruising;
                     SpeedFraction = 1.0f;
                 }
                 break;
 
-            case Cruising:
+            case LaneState.Cruising:
                 SpeedFraction = 1.0f;
                 break;
 
-            case Arriving:
+            case LaneState.Arriving:
             {
                 float endSpeed = (float)(400.0 / LaneSpeed);
                 SpeedFraction = 1.0f - (1.0f - endSpeed) * progress;
@@ -318,35 +310,35 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         ShipTransform.Translation += step;
         LanePosition += step;
 
-        if (State == Accelerating && ElapsedTime < 3.0)
+        if (State == LaneState.Accelerating && ElapsedTime < 3.0)
         {
             float turnFraction = (float)(ElapsedTime * (1.0 / 3.0));
             ShipTransform.Orientation = new Matrix3(Quaternion.Slerp(StartOrientation, new Quaternion(ShipTransform.Orientation), turnFraction));
             ShipTransform.Translation = LanePosition * (1.0f - turnFraction) + ShipTransform.Translation * turnFraction;
         }
 
-        GameObject? shipObject = Ship.Get()!.GetCommonObject();
-        if (shipObject != null && (shipObject.ObjectClass & GameObject.Class.Ship) == GameObject.Class.Ship)
+        GameObject shipObject = RequiredShip.RequiredCommonObject;
+        if (shipObject is Ship)
         {
             ((Ship)shipObject).SetTradelaneSpeed(laneSpeed);
         }
-        shipObject!.BeamObject(ShipTransform.Translation, ShipTransform.Orientation, true);
+        shipObject.BeamObject(ShipTransform.Translation, ShipTransform.Orientation, true);
     }
 
     public void RequestExit()
     {
         Disrupted = true;
-        State = Leaving;
+        State = LaneState.Leaving;
     }
 
-    public uint GetEntranceRing()
+    public ObjectId GetEntranceRing()
     {
-        return EntranceRing != null ? EntranceRing.GetId() : 0;
+        return EntranceRing != null ? EntranceRing.GetId() : ObjectId.None;
     }
 
-    public uint GetExitRing()
+    public ObjectId GetExitRing()
     {
-        return LastPassedRing.RingObject != null ? LastPassedRing.RingObject.GetId() : 0;
+        return LastPassedRing.RingObject != null ? LastPassedRing.RingObject.GetId() : ObjectId.None;
     }
 
     public override string? GetId()
@@ -356,44 +348,44 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
 
     public void Finish(bool stopped)
     {
-        if (State == Finished)
+        if (State == LaneState.Finished)
         {
             return;
         }
 
-        State = Finished;
+        State = LaneState.Finished;
         PhysicsSystem.IController.UnRegister(this);
         if (Ship.Get() != null)
         {
-            EquippedObject? eqobj = EquippedObjectOf(Ship.Get());
-            eqobj!.SetControlExclusion(ControlExclusion.None);
+            EquippedObject eqobj = EquippedObjectOf(RequiredShip);
+            eqobj.SetControlExclusion(ControlExclusion.None);
             eqobj.EnableCollisions(true);
             if (!stopped)
             {
-                Ship.Get()!.StopTradelane();
+                RequiredShip.StopTradelane();
             }
-            Ship.Get()!.SetThrottle(1.0f);
+            RequiredShip.SetThrottle(1.0f);
         }
     }
 
-    public static int GetLaneStart(ReadOnlySpaceObject? self, ReadOnlySpaceObject? ring, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction, SpaceObjectDatabase? objectDatabase)
+    public static ObjectResult GetLaneStart(ReadOnlySpaceObject? self, ReadOnlySpaceObject? ring, ref ReadOnlySpaceObject? start, ref Vector position, ref Vector direction, SpaceObjectDatabase objectDatabase)
     {
         if (self == null || ring == null)
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
         bool forward = false;
-        int result = start != null ? start.GetLaneDirection(ring.GetTransform(), ref forward)
+        ObjectResult result = start != null ? start.GetLaneDirection(ring.GetTransform(), ref forward)
             : ring.GetLaneDirection(self.GetTransform(), ref forward);
-        if (result != 0)
+        if (result != ObjectResult.Ok)
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
 
-        uint id = 0;
+        ObjectId id = ObjectId.None;
         ring.TraverseRings(ref id, forward);
-        start = objectDatabase!.FindObject(id);
+        start = objectDatabase.FindObject(id);
         if (start == null)
         {
             forward = !forward;
@@ -401,26 +393,25 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
             start = objectDatabase.FindObject(id);
             if (start == null)
             {
-                return -4;
+                return ObjectResult.Invalid;
             }
         }
 
         Vector hardpointPosition = default;
         Matrix3 hardpointOrientation = new Matrix3();
-        if (ring.GetHardpoint(forward ? "HpRightLane" : "HpLeftLane", ref hardpointPosition, ref hardpointOrientation) != 0)
+        if (ring.GetHardpoint(forward ? "HpRightLane" : "HpLeftLane", ref hardpointPosition, ref hardpointOrientation) != ObjectResult.Ok)
         {
-            return -5;
+            return ObjectResult.Failed;
         }
         position = hardpointPosition;
         direction = TurnHelper.Normalized(start.GetPosition() - ring.GetPosition());
-        return 0;
+        return ObjectResult.Ok;
     }
 
     internal const float LaneSpeed = 2500.0f;
 
-    internal static EquippedObject? EquippedObjectOf(SpaceObject? ship)
+    internal static EquippedObject EquippedObjectOf(SpaceObject ship)
     {
-        GameObject? @object = ship!.GetCommonObject();
-        return @object != null && (@object.ObjectClass & GameObject.Class.EquippedObjectMask) == GameObject.Class.EquippedObjectMask ? (EquippedObject)@object : null;
+        return (EquippedObject)ship.RequiredCommonObject;
     }
 }

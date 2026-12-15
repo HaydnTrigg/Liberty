@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -14,12 +16,16 @@ public class RoomObject : SupportObject, Event.IHandler
         return Camera;
     }
 
+    public BaseCamera RequiredCamera => Camera ?? throw new InvalidOperationException("The room has no camera.");
+
+    public Universe.Base UniverseBase => Universe.GetBase(Base) ?? throw new InvalidOperationException("The universe has no such base.");
+
     public RoomCameraInfo? FindCamera(string? name)
     {
-        for (int cameraIndex = 0; cameraIndex < RoomData!.Cameras.Count(); cameraIndex++)
+        for (int cameraIndex = 0; cameraIndex < RoomData.Cameras.Count(); cameraIndex++)
         {
-            RoomCameraInfo? roomCamera = RoomData.Cameras[cameraIndex];
-            if (string.Equals(name, roomCamera!.Name, StringComparison.OrdinalIgnoreCase))
+            RoomCameraInfo roomCamera = RoomData.Cameras[cameraIndex];
+            if (string.Equals(name, roomCamera.Name, StringComparison.OrdinalIgnoreCase))
             {
                 return roomCamera;
             }
@@ -29,9 +35,9 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public int FindCharacterIndex(uint key)
     {
-        for (int slot = 0; slot < 64; slot++)
+        for (int slot = 0; slot < MaxCharacters; slot++)
         {
-            if (Characters[slot] != null && Characters[slot]!.Properties.GetKey() == key)
+            if (Characters[slot] is CharacterObject character && character.Properties.GetKey() == key)
             {
                 return slot;
             }
@@ -46,7 +52,7 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public int FindFreeCharacterIndex()
     {
-        for (int slot = 0; slot < 64; slot++)
+        for (int slot = 0; slot < MaxCharacters; slot++)
         {
             if (Characters[slot] == null)
             {
@@ -56,11 +62,12 @@ public class RoomObject : SupportObject, Event.IHandler
         return -1;
     }
 
-    public uint Base;
+    public BaseId Base;
 
-    public new uint Room;
+    public new RoomId Room;
 
-    public RoomData? RoomData;
+    [AllowNull]
+    public RoomData RoomData { get => field ?? throw new InvalidOperationException("The room has no data."); set; }
 
     public int Instance;
 
@@ -68,13 +75,13 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public ModelAnimations Animations = new();
 
-    public int[] Scripts = new int[32];
+    public int[] Scripts = new int[MaxScripts];
 
-    public SceneLight?[] Lights = new SceneLight?[128];
+    public SceneLight?[] Lights = new SceneLight?[MaxLights];
 
     public int LightCount;
 
-    public SceneLight?[] ActiveLights = new SceneLight?[128];
+    public SceneLight?[] ActiveLights = new SceneLight?[MaxLights];
 
     public int ActiveLightCount;
 
@@ -96,15 +103,11 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public bool CharacterSelected;
 
-    public CharacterObject?[] Characters = new CharacterObject?[64];
+    public CharacterObject?[] Characters = new CharacterObject?[MaxCharacters];
 
-    public PropObject?[] Props = new PropObject?[128];
+    public List<PropObject> Props = [];
 
-    public int PropCount;
-
-    public LightBulb?[] Bulbs = new LightBulb?[512];
-
-    public int BulbCount;
+    public List<LightBulb> Bulbs = [];
 
     public RoomShips Ships = new();
 
@@ -114,9 +117,7 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public RoomScriptList OneShotScripts = new();
 
-    public RoomButton?[] Buttons = new RoomButton?[128];
-
-    public int ButtonCount;
+    public List<RoomButton> Buttons = [];
 
     public bool CameraMoving;
 
@@ -134,28 +135,19 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public int CameraTrack;
 
-    public enum AmbientScriptType
-    {
-        Ambient = 1,
-
-        Traffic = 2,
-
-        OneShot = 3,
-    }
-
-    internal static void AddAmbientScript(RoomObject? room, uint type, string? name, bool loop)
+    internal static void AddAmbientScript(RoomObject room, AmbientScriptType type, string? name, bool loop)
     {
         RoomScriptList list;
         switch (type)
         {
-            case (uint)AmbientScriptType.Ambient:
-                list = room!.AmbientScripts;
+            case AmbientScriptType.Ambient:
+                list = room.AmbientScripts;
                 break;
-            case (uint)AmbientScriptType.Traffic:
-                list = room!.TrafficScripts;
+            case AmbientScriptType.Traffic:
+                list = room.TrafficScripts;
                 break;
-            case (uint)AmbientScriptType.OneShot:
-                list = room!.OneShotScripts;
+            case AmbientScriptType.OneShot:
+                list = room.OneShotScripts;
                 break;
             default:
                 return;
@@ -170,13 +162,13 @@ public class RoomObject : SupportObject, Event.IHandler
         list.Count++;
     }
 
-    internal static void StartAmbientScripts(RoomObject? room, RoomScriptList list, bool referable, int type, bool looping)
+    internal static void StartAmbientScripts(RoomObject room, RoomScriptList list, bool referable, SequenceScriptType type, bool looping)
     {
         for (int scriptIndex = 0; scriptIndex < list.Count; scriptIndex++)
         {
-            ScriptSequence? sequence = ScriptSequenceController.Instance.Create(room, referable);
-            sequence!.AddScript(list.Names[scriptIndex], type);
-            sequence.SetBindingMethod(0);
+            ScriptSequence sequence = ScriptSequenceController.Instance.Create(room, referable);
+            sequence.AddScript(list.Names[scriptIndex], type);
+            sequence.SetBindingMethod(ScriptBinding.None);
             sequence.SetLooping(looping);
             sequence.UseLetterbox(false);
             sequence.SetPlaceEntities(true);
@@ -197,18 +189,12 @@ public class RoomObject : SupportObject, Event.IHandler
 
     internal static void SetDefaultStates()
     {
-        OpenGl.DepthFunction(global::Liberty.Graphics.D3D8Values.CompareLess);
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1);
-        OpenGl.Enable(OpenGl.CullFace);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
-    }
-
-    internal static bool GetAppearance(ref global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance)
-    {
-        appearance = RenderHost.Appearance;
-        return appearance != null;
+        OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.Less);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
+        OpenGl.Enable(GlCapability.CullFace);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
     }
 
     internal static bool AreBulbsDrawn()
@@ -218,9 +204,8 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public RoomObject() : base(null)
     {
-        Base = 0;
-        Room = 0;
-        RoomData = null;
+        Base = BaseId.None;
+        Room = RoomId.None;
         for (int scriptIndex = 0; scriptIndex < Scripts.Length; scriptIndex++)
         {
             Scripts[scriptIndex] = -1;
@@ -248,20 +233,10 @@ public class RoomObject : SupportObject, Event.IHandler
         {
             Characters[characterIndex] = null;
         }
-        PropCount = 0;
-        for (int propIndex = 0; propIndex < Props.Length; propIndex++)
-        {
-            Props[propIndex] = null;
-        }
-        for (int bulbIndex = 0; bulbIndex < Bulbs.Length; bulbIndex++)
-        {
-            Bulbs[bulbIndex] = null;
-        }
-        BulbCount = 0;
         ClearButtons();
         foreach (RoomScriptList list in new RoomScriptList[] { AmbientScripts, TrafficScripts, OneShotScripts })
         {
-            for (int scriptIndex = 0; scriptIndex < 16; scriptIndex++)
+            for (int scriptIndex = 0; scriptIndex < RoomScriptList.Capacity; scriptIndex++)
             {
                 list.Names[scriptIndex] = null;
                 list.Loop[scriptIndex] = true;
@@ -283,28 +258,20 @@ public class RoomObject : SupportObject, Event.IHandler
 
         DeleteButtons();
 
-        if (RoomData!.FlashlightSets.Count() > 0)
-        {
-            for (int bulbIndex = 0; bulbIndex < BulbCount; bulbIndex++)
-            {
-                Bulbs[bulbIndex] = null;
-            }
-            BulbCount = 0;
-        }
+        Bulbs.Clear();
 
-        for (int propIndex = 0; propIndex < PropCount; propIndex++)
+        foreach (PropObject prop in Props)
         {
-            if (Props[propIndex]!.IsRoomSet())
+            if (prop.IsRoomSet())
             {
                 Animations.Scripts = null;
                 ScriptSet = null;
             }
-            Props[propIndex]!.Delete();
-            Props[propIndex] = null;
+            prop.Delete();
         }
-        PropCount = 0;
+        Props.Clear();
 
-        for (int characterIndex = 0; characterIndex < 64; characterIndex++)
+        for (int characterIndex = 0; characterIndex < MaxCharacters; characterIndex++)
         {
             DeleteCharacter(characterIndex);
         }
@@ -339,7 +306,7 @@ public class RoomObject : SupportObject, Event.IHandler
         base.Destruct();
     }
 
-    public void Init(uint baseId, uint roomId)
+    public void Init(BaseId baseId, RoomId roomId)
     {
         Base = baseId;
         Room = roomId;
@@ -347,7 +314,7 @@ public class RoomObject : SupportObject, Event.IHandler
         Instance = -1;
         ScriptSet = null;
         CreateProps();
-        RoomData!.Fixup(Instance);
+        RoomData.Fixup(Instance);
         if (ScriptSet != null)
         {
             Animations.SetScripts(ScriptSet);
@@ -362,21 +329,21 @@ public class RoomObject : SupportObject, Event.IHandler
         }
         for (int lightIndex = 0; lightIndex < LightCount; lightIndex++)
         {
-            RoomLightInfo? light = RoomData.Lights[lightIndex];
-            Lights[lightIndex] = SceneLight.Create(light!.Csys, light.D3dLight,
+            RoomLightInfo light = RoomData.Lights[lightIndex];
+            Lights[lightIndex] = SceneLight.Create(light.Csys, light.D3dLight,
                 light.Direction, light.LightGroup);
         }
 
-        RoomCameraInfo? roomCamera = RoomData.GetCameraInfo();
+        RoomCameraInfo roomCamera = RoomData.GetCameraInfo();
         Camera = RoomCamera.CreateDefault();
-        RoomCamera.SetTransform(Camera, roomCamera!.Csys.GetTransform());
+        RoomCamera.SetTransform(Camera, roomCamera.Csys.GetTransform());
         RoomCamera.SetFov(Camera, roomCamera.Fov);
         RoomCamera.SetZNear(Camera, roomCamera.NearPlane);
         RoomCamera.SetZFar(Camera, roomCamera.FarPlane);
 
         CharacterSlots.Init(RoomData.Placements);
         CreateLightBulbs();
-        Ships.Init(this, LocationController.Instance.GetMarket(Base));
+        Ships.Init(this, LocationController.Instance.RequireMarket(Base));
         CreateButtons();
 
         ScreenFade.Fade(0.0f, (float)(1.0 / ScreenFade.Duration));
@@ -391,7 +358,7 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public void CreateScripts()
     {
-        for (int scriptIndex = 0; scriptIndex < RoomData!.AnimationScriptCount; scriptIndex++)
+        for (int scriptIndex = 0; scriptIndex < RoomData.AnimationScriptCount; scriptIndex++)
         {
             int index = Animations.Find(RoomData.AnimationScripts[scriptIndex]);
             if (index == -1)
@@ -401,8 +368,8 @@ public class RoomObject : SupportObject, Event.IHandler
             }
 
             Scripts[scriptIndex] = Animations.CreateScriptInstance(Instance, index);
-            global::Liberty.Engine.Scene.Animation.AnimationFlags flags = RoomData.AnimationLoops[scriptIndex] ? global::Liberty.Engine.Scene.Animation.AnimationFlags.Loop : global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward;
-            EngineHost.Animation.ScriptStart(Scripts[scriptIndex], flags, -2.0f, 1.0f, 0, 1.0f, 1.0f, null);
+            global::Liberty.Engine.Scene.Animation.AnimationOptions options = new() { Loop = RoomData.AnimationLoops[scriptIndex] };
+            EngineHost.Animation.ScriptStart(Scripts[scriptIndex], options, -2.0f, 1.0f, 0, 1.0f, 1.0f, null);
         }
     }
 
@@ -418,7 +385,7 @@ public class RoomObject : SupportObject, Event.IHandler
         {
             CameraMoving = false;
             NeuroNet.InterfaceMoving = false;
-            RoomCameraState.Apply(Camera, CameraTarget);
+            RoomCameraState.Apply(RequiredCamera, CameraTarget);
             if (MoveCallback != null)
             {
                 MoveCallback(false);
@@ -433,7 +400,7 @@ public class RoomObject : SupportObject, Event.IHandler
         state.Fov = (CameraTarget.Fov - CameraStart.Fov) * progress + CameraStart.Fov;
         state.NearClip = (CameraTarget.NearClip - CameraStart.NearClip) * progress + CameraStart.NearClip;
         state.FarClip = (CameraTarget.FarClip - CameraStart.FarClip) * progress + CameraStart.FarClip;
-        RoomCameraState.Apply(Camera, state);
+        RoomCameraState.Apply(RequiredCamera, state);
     }
 
     public CharacterObject? FindCharacter(uint key)
@@ -446,7 +413,7 @@ public class RoomObject : SupportObject, Event.IHandler
     {
         foreach (CharacterObject? character in Characters)
         {
-            if (character != null && character.Place != null && character.Place.Occupancy == 1)
+            if (character != null && character.Place != null && character.Place.Occupancy == Occupancy.Player)
             {
                 return character;
             }
@@ -454,7 +421,7 @@ public class RoomObject : SupportObject, Event.IHandler
         return null;
     }
 
-    public CharacterObject? FindCharacterByType(int type)
+    public CharacterObject? FindCharacterByType(CharacterVendor type)
     {
         foreach (CharacterObject? character in Characters)
         {
@@ -476,7 +443,7 @@ public class RoomObject : SupportObject, Event.IHandler
             }
 
             SetpointProperties setpoint = new();
-            setpoint.ExtractFromName(character.Place.Name);
+            setpoint.ExtractFromName(character.Place.RequiredName);
             if (string.Equals(setpoint.Role, name, StringComparison.OrdinalIgnoreCase))
             {
                 return character;
@@ -487,16 +454,16 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public void DeleteCharacter(int index)
     {
-        if (Characters[index] == null)
+        if (Characters[index] is not CharacterObject character)
         {
             return;
         }
 
-        if (Characters[index]!.PlaceIndex != -1)
+        if (character.PlaceIndex != -1)
         {
-            CharacterSlots.Release(Characters[index]!.PlaceIndex);
+            CharacterSlots.Release(character.PlaceIndex);
         }
-        Characters[index]!.Delete();
+        character.Delete();
         Characters[index] = null;
     }
 
@@ -518,8 +485,8 @@ public class RoomObject : SupportObject, Event.IHandler
         }
         else
         {
-            CharacterObject? character = Characters[index];
-            character!.Properties.CopyFrom(properties);
+            CharacterObject character = Require(Characters[index]);
+            character.Properties.CopyFrom(properties);
             character.UpdateHotspot();
             character.PlayScript(properties.Script, false);
         }
@@ -530,18 +497,19 @@ public class RoomObject : SupportObject, Event.IHandler
         character = 0;
         behavior = unchecked((uint)-1);
         bool found = false;
-        MirrorDatabase<CharacterProperties>? properties = LocationController.Instance.GetCharacters(Room);
-        MirrorDatabase<ScriptBehavior>? behaviors = LocationController.Instance.GetScriptBehaviors(Room);
-        int count = properties!.Count();
+        LocationRoomState state = LocationController.Instance.RequireRoomState(Room);
+        MirrorDatabase<CharacterProperties> properties = state.Characters;
+        MirrorDatabase<ScriptBehavior> behaviors = state.Behaviors;
+        int count = properties.Count();
         for (int characterIndex = 0; characterIndex < count; characterIndex++)
         {
-            CharacterProperties? characterProperties = properties.RecordAt(characterIndex);
-            if (characterProperties!.Behavior == -1)
+            CharacterProperties characterProperties = properties.RequireRecordAt(characterIndex);
+            if (characterProperties.Behavior == -1)
             {
                 continue;
             }
 
-            ScriptBehavior? script = behaviors!.Find((uint)characterProperties.Behavior);
+            ScriptBehavior? script = behaviors.Find((uint)characterProperties.Behavior);
             if (script != null && script.Autoplay)
             {
                 character = characterProperties.GetKey();
@@ -554,15 +522,15 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public void CreateProps()
     {
-        PropCount = 0;
-        for (int propIndex = 0; propIndex < RoomData!.Props.Count(); propIndex++)
+        Props.Clear();
+        for (int propIndex = 0; propIndex < RoomData.Props.Count(); propIndex++)
         {
-            RoomPropInfo? roomProp = RoomData.Props[propIndex];
-            if (!RtcSlider.IsEnabled(roomProp!.Priority))
+            RoomPropInfo roomProp = RoomData.Props[propIndex];
+            if (!RtcSlider.IsEnabled(roomProp.Priority))
             {
                 continue;
             }
-            if (PropCount == Props.Length)
+            if (Props.Count == MaxProps)
             {
                 GameLog.Warning($"too many room props, {roomProp.Name} ignored");
                 continue;
@@ -583,7 +551,7 @@ public class RoomObject : SupportObject, Event.IHandler
             prop.SetSortGroup(roomProp.SortGroup);
             prop.SetRenderType(roomProp.RenderType);
             prop.SetRunningLights(roomProp.RunningLights);
-            Props[PropCount++] = prop;
+            Props.Add(prop);
 
             if (roomProp.Hardpoint)
             {
@@ -595,31 +563,27 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public PropObject? FindProp(string? name)
     {
-        for (int propIndex = 0; propIndex < PropCount; propIndex++)
+        foreach (PropObject prop in Props)
         {
-            if ((Props[propIndex]!.Name ?? "") == (name ?? ""))
+            if ((prop.Name ?? "") == (name ?? ""))
             {
-                return Props[propIndex];
+                return prop;
             }
         }
         return null;
     }
 
-    public void AddProp(PropObject? prop)
+    public void AddProp(PropObject prop)
     {
-        if (PropCount == Props.Length)
-        {
-            global::System.Array.Resize(ref Props, Props.Length * 2);
-        }
-        Props[PropCount++] = prop;
+        Props.Add(prop);
     }
 
     public void CreateLightBulbs()
     {
-        for (int setIndex = 0; setIndex < RoomData!.FlashlightSets.Count(); setIndex++)
+        for (int setIndex = 0; setIndex < RoomData.FlashlightSets.Count(); setIndex++)
         {
-            FlashLightSetInfo? set = RoomData.FlashlightSets[setIndex];
-            if (set!.LightCount <= 0)
+            FlashLightSetInfo set = RoomData.FlashlightSets[setIndex];
+            if (set.LightCount <= 0)
             {
                 continue;
             }
@@ -632,41 +596,41 @@ public class RoomObject : SupportObject, Event.IHandler
             }
             for (int lightIndex = 0; lightIndex < set.LightCount; lightIndex++)
             {
-                if (BulbCount == Bulbs.Length)
+                if (Bulbs.Count == MaxBulbs)
                 {
                     GameLog.Warning("too many flash lights");
                     return;
                 }
-                Bulbs[BulbCount] = new LightBulb(set.Color, new Vector(0.0f, 0.0f, 0.0f), period, -(lightIndex * step), set.Blink, set.Scale * 0.25f,
+                LightBulb bulb = new LightBulb(set.Color, new Vector(0.0f, 0.0f, 0.0f), period, -(lightIndex * step), set.Blink, set.Scale * 0.25f,
                     set.Scale);
-                Bulbs[BulbCount]!.SetFrame(set.LightCsys[lightIndex]);
-                BulbCount++;
+                bulb.SetFrame(set.LightCsys[lightIndex]);
+                Bulbs.Add(bulb);
             }
         }
     }
 
     public void StartScripts()
     {
-        for (int scriptIndex = 0; scriptIndex < RoomData!.AmbientScripts.Count(); scriptIndex++)
+        for (int scriptIndex = 0; scriptIndex < RoomData.AmbientScripts.Count(); scriptIndex++)
         {
-            AmbientScriptInfo? ambientScript = RoomData.AmbientScripts[scriptIndex];
-            if (RtcSlider.IsEnabled(ambientScript!.Priority))
+            AmbientScriptInfo ambientScript = RoomData.AmbientScripts[scriptIndex];
+            if (RtcSlider.IsEnabled(ambientScript.Priority))
             {
                 AddAmbientScript(this, ambientScript.Type, ambientScript.Name, true);
             }
         }
 
-        MirrorDatabase<AmbientScriptProperties>? list = LocationController.Instance.GetAmbientScripts(Room);
-        int count = list!.Count();
+        MirrorDatabase<AmbientScriptProperties> list = LocationController.Instance.RequireRoomState(Room).Ambients;
+        int count = list.Count();
         for (int scriptIndex = 0; scriptIndex < count; scriptIndex++)
         {
-            AmbientScriptProperties? script = list.RecordAt(scriptIndex);
-            AddAmbientScript(this, script!.Type, script.Name, script.Loop);
+            AmbientScriptProperties script = list.RequireRecordAt(scriptIndex);
+            AddAmbientScript(this, script.Type, script.Name, script.Loop);
         }
 
-        StartAmbientScripts(this, AmbientScripts, true, 0, true);
-        StartAmbientScripts(this, TrafficScripts, false, 5, false);
-        StartAmbientScripts(this, OneShotScripts, false, 0, false);
+        StartAmbientScripts(this, AmbientScripts, true, SequenceScriptType.Next, true);
+        StartAmbientScripts(this, TrafficScripts, false, SequenceScriptType.Stay, false);
+        StartAmbientScripts(this, OneShotScripts, false, SequenceScriptType.Next, false);
 
         uint character = 0;
         uint behavior = 0;
@@ -682,10 +646,10 @@ public class RoomObject : SupportObject, Event.IHandler
                 string? script = RoomData.GoodscartScript;
                 if (script != null && RtcSlider.IsEnabled(RoomData.GoodscartPriority))
                 {
-                    ScriptSequence? sequence = ScriptSequenceController.Instance.Create(this, false);
-                    sequence!.AddScript(script);
+                    ScriptSequence sequence = ScriptSequenceController.Instance.Create(this, false);
+                    sequence.AddScript(script);
                     sequence.SetRoomProps(true);
-                    sequence.SetBindingMethod(0);
+                    sequence.SetBindingMethod(ScriptBinding.None);
                     sequence.UseLetterbox(true);
                     sequence.SetPlaceEntities(true);
                     sequence.SetRestoreCamera(true);
@@ -703,28 +667,25 @@ public class RoomObject : SupportObject, Event.IHandler
                     continue;
                 }
 
-                string? script = CharacterSlots.Placements[entry.PlaceIndex].Place!.StartScript;
+                string? script = CharacterSlots.Placements[entry.PlaceIndex].Place.StartScript;
                 if (script == null || script.Length == 0)
                 {
                     continue;
                 }
 
-                ScriptSequence? sequence = ScriptSequenceController.Instance.Create(this, false);
-                if (sequence != null)
-                {
-                    sequence.AddScript(script);
-                    sequence.Bindings.Add(entry, null);
-                    sequence.SetBindingMethod(1);
-                    sequence.UseLetterbox(true);
-                    sequence.SetPlaceEntities(true);
-                    sequence.SetRestorePlayer(false);
-                    sequence.SetRestoreCamera(true);
-                    sequence.SetCameraPriority(0);
-                    sequence.SetFadeAmbience(false);
-                    sequence.SetFadeMusic(false);
-                    sequence.SetTransition(true);
-                    sequence.Start();
-                }
+                ScriptSequence sequence = ScriptSequenceController.Instance.Create(this, false);
+                sequence.AddScript(script);
+                sequence.Bindings.Add(entry, null);
+                sequence.SetBindingMethod(ScriptBinding.FirstCharacter);
+                sequence.UseLetterbox(true);
+                sequence.SetPlaceEntities(true);
+                sequence.SetRestorePlayer(false);
+                sequence.SetRestoreCamera(true);
+                sequence.SetCameraPriority(0);
+                sequence.SetFadeAmbience(false);
+                sequence.SetFadeMusic(false);
+                sequence.SetTransition(true);
+                sequence.Start();
                 ScriptsStarted = true;
             }
         }
@@ -753,7 +714,7 @@ public class RoomObject : SupportObject, Event.IHandler
                     if (character != null)
                     {
                         CharacterObject.StartBehavior(character, this, character.Place, behavior, null);
-                        ClientMain.Server!.SelectGameflowObject(key, Player.ClientId);
+                        ClientMain.Server.SelectGameflowObject(key, Player.ClientId);
                         CharacterSelected = true;
                     }
                 }
@@ -764,9 +725,9 @@ public class RoomObject : SupportObject, Event.IHandler
 
         if (AreBulbsDrawn())
         {
-            for (int bulbIndex = 0; bulbIndex < BulbCount; bulbIndex++)
+            foreach (LightBulb bulb in Bulbs)
             {
-                Bulbs[bulbIndex]!.Update(delta);
+                bulb.Update(delta);
             }
         }
         UpdateButtons(delta);
@@ -786,7 +747,7 @@ public class RoomObject : SupportObject, Event.IHandler
                 if (character != null)
                 {
                     CharacterObject.StartBehavior(character, this, character.Place, behavior, null);
-                    ClientMain.Server!.SelectGameflowObject(key, Player.ClientId);
+                    ClientMain.Server.SelectGameflowObject(key, Player.ClientId);
                     CharacterSelected = true;
                 }
             }
@@ -799,7 +760,7 @@ public class RoomObject : SupportObject, Event.IHandler
         SequenceEnded = true;
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel || !CameraMoving)
         {
@@ -808,7 +769,7 @@ public class RoomObject : SupportObject, Event.IHandler
 
         CameraMoving = false;
         NeuroNet.InterfaceMoving = false;
-        RoomCameraState.Apply(Camera, CameraTarget);
+        RoomCameraState.Apply(RequiredCamera, CameraTarget);
         if (MoveCallback != null)
         {
             MoveCallback(false);
@@ -816,11 +777,11 @@ public class RoomObject : SupportObject, Event.IHandler
         return true;
     }
 
-    public void LightObject(SupportObject? @object)
+    public void LightObject(SupportObject @object)
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.FogEnable, ThornScene.IsFogOn() && @object!.Fog ? 1u : 0u);
+        RenderHost.Pipeline.SetFogEnable(ThornScene.IsFogOn() && @object.Fog);
 
-        if (@object!.IsAmbientLit())
+        if (@object.IsAmbientLit())
         {
             if (@object.GetAmbientColor() is global::Liberty.Engine.Thorn.LightRgb color)
             {
@@ -846,9 +807,9 @@ public class RoomObject : SupportObject, Event.IHandler
         }
     }
 
-    public void DrawObject(SupportObject? @object)
+    public void DrawObject(SupportObject @object)
     {
-        int objectInstance = @object!.GetInstance();
+        int objectInstance = @object.GetInstance();
         if (objectInstance == -1)
         {
             return;
@@ -856,58 +817,48 @@ public class RoomObject : SupportObject, Event.IHandler
 
         LightObject(@object);
 
-        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = null;
-        bool hasAppearance = GetAppearance(ref appearance);
+        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer appearance = RenderHost.Appearance;
         switch (@object.GetRenderType())
         {
-            case 0:
+            case ThornRenderType.Model:
                 {
                     global::Liberty.Rendering.Materials.IMaterial? material = null;
-                    if (@object.Envmap && PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.UseEnvironmentMaps) > 0.0f && hasAppearance &&
-                        (material = appearance!.GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.EnvironmentMap)) != null)
+                    if (@object.Envmap && PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.UseEnvironmentMaps) > 0.0f &&
+                        (material = appearance.GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.EnvironmentMap)) != null)
                     {
                         appearance.SetValue(@object.GetInstance(), new global::Liberty.Rendering.Materials.Appearance.AppearanceValue(0, "envmapbasic"));
                     }
-                    RenderHost.Renderer.RenderInstance(Camera!, objectInstance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null, material);
+                    RenderHost.Renderer.RenderInstance(RequiredCamera, objectInstance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { Lod = global::Liberty.Rendering.Meshes.LodMode.Relative }, null, material);
                 }
                 break;
-            case 1:
-                if (hasAppearance)
-                {
-                    appearance!.RenderStarsphere(Camera!, objectInstance);
-                }
+            case ThornRenderType.StarSphere:
+                appearance.RenderStarsphere(RequiredCamera, objectInstance);
                 break;
-            case 2:
-                if (hasAppearance)
-                {
-                    appearance!.RenderBackdrop(Camera!, objectInstance);
-                }
+            case ThornRenderType.Backdrop:
+                appearance.RenderBackdrop(RequiredCamera, objectInstance);
                 break;
             default:
-                GameLog.Warning($"Invalid render type {@object.GetRenderType()}");
+                GameLog.Warning($"Invalid render type {(uint)@object.GetRenderType()}");
                 break;
         }
     }
 
     public void DrawShadow(int shadowInstance, float floorHeight, bool character)
     {
-        if (!ClientConfig.IsOptionOn(ConfigOption.Shadows) || !RtcSlider.IsEnabled("shadow_glare") || !RoomData!.HasShadowSource)
+        if (!ClientConfig.IsOptionOn(ConfigOption.Shadows) || !RtcSlider.IsEnabled("shadow_glare") || !RoomData.HasShadowSource)
         {
             return;
         }
 
-        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = null;
-        if (GetAppearance(ref appearance))
+        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer appearance = RenderHost.Appearance;
+        global::Liberty.Rendering.Materials.Appearance.AppearanceInstance item = new(shadowInstance, floorHeight);
+        if (character)
         {
-            global::Liberty.Rendering.Materials.Appearance.AppearanceInstance item = new(shadowInstance, floorHeight);
-            if (character)
-            {
-                appearance!.RenderCharacterShadows(Camera!, new global::System.ReadOnlySpan<global::Liberty.Rendering.Materials.Appearance.AppearanceInstance>(in item));
-            }
-            else
-            {
-                appearance!.RenderObjectShadows(Camera!, new global::System.ReadOnlySpan<global::Liberty.Rendering.Materials.Appearance.AppearanceInstance>(in item));
-            }
+            appearance.RenderCharacterShadows(RequiredCamera, new global::System.ReadOnlySpan<global::Liberty.Rendering.Materials.Appearance.AppearanceInstance>(in item));
+        }
+        else
+        {
+            appearance.RenderObjectShadows(RequiredCamera, new global::System.ReadOnlySpan<global::Liberty.Rendering.Materials.Appearance.AppearanceInstance>(in item));
         }
     }
 
@@ -926,20 +877,20 @@ public class RoomObject : SupportObject, Event.IHandler
             return;
         }
 
-        AmbientColor = RoomData!.AmbientColor;
+        AmbientColor = RoomData.AmbientColor;
         ActiveLightCount = 0;
         for (int lightIndex = 0; lightIndex < LightCount; lightIndex++)
         {
-            if (Lights[lightIndex] != null && Lights[lightIndex]!.Light != null && ActiveLightCount < 128)
+            if (Lights[lightIndex] is { Light: not null } roomLight && ActiveLightCount < MaxLights)
             {
-                ActiveLights[ActiveLightCount++] = Lights[lightIndex];
+                ActiveLights[ActiveLightCount++] = roomLight;
             }
         }
         int count = ThornLight.GetSceneLightCount();
         for (int lightIndex = 0; lightIndex < count; lightIndex++)
         {
             SceneLight? light = ThornLight.GetSceneLight(lightIndex);
-            if (light != null && light.Light != null && ActiveLightCount < 128)
+            if (light != null && light.Light != null && ActiveLightCount < MaxLights)
             {
                 ActiveLights[ActiveLightCount++] = light;
             }
@@ -955,23 +906,23 @@ public class RoomObject : SupportObject, Event.IHandler
         SetupLights();
         ThornScene.ApplyFog();
 
-        global::System.Collections.Generic.LinkedList<SupportObject?>? all = SupportObject.All();
+        global::System.Collections.Generic.LinkedList<SupportObject> all = SupportObject.All();
         SortedSet<sbyte> groups = [];
-        foreach (SupportObject? @object in all!)
+        foreach (SupportObject @object in all)
         {
-            if (@object!.OwnerRoom == this)
+            if (@object.OwnerRoom == this)
             {
                 groups.Add(@object.GetSortGroup());
             }
         }
 
-        void ForEachObject(global::System.Action<SupportObject?> draw)
+        void ForEachObject(global::System.Action<SupportObject> draw)
         {
             foreach (sbyte group in groups)
             {
-                foreach (SupportObject? @object in all)
+                foreach (SupportObject @object in all)
                 {
-                    if (@object!.OwnerRoom == this && @object.GetSortGroup() == group)
+                    if (@object.OwnerRoom == this && @object.GetSortGroup() == group)
                     {
                         draw(@object);
                     }
@@ -982,36 +933,37 @@ public class RoomObject : SupportObject, Event.IHandler
         ForEachObject(@object =>
         {
             BatcherEventHandler.SetObject(this, @object);
-            @object!.Draw(Camera);
+            @object.Draw(RequiredCamera);
             BatcherEventHandler.ClearObject();
         });
         BatcherEventHandler.Disable();
 
         ForEachObject(@object =>
         {
-            @object!.DrawLights(Camera);
+            @object.DrawLights(RequiredCamera);
         });
 
         if (AreBulbsDrawn())
         {
-            LightBulb.DrawAll(Bulbs, BulbCount, Camera);
+            LightBulb.DrawAll(CollectionsMarshal.AsSpan(Bulbs), RequiredCamera);
         }
 
         SetDefaultStates();
         SceneLight.SetAmbient(1.0f, 1.0f, 1.0f);
         SceneLight.LightsOff();
 
-        ScopedRenderState dither = new(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DitherEnable, 0);
-        if (RenderHost.Alchemy!.Begin())
+        global::Liberty.Graphics.ScopedRenderState dither = global::Liberty.Graphics.ScopedRenderState.SetDitherEnable(RenderHost.Pipeline, false);
+        global::Liberty.Rendering.Alchemy.AlchemyRenderer alchemy = RenderHost.RequiredAlchemy;
+        if (alchemy.Begin())
         {
             ForEachObject(@object =>
             {
-                @object!.DrawEffects(Camera);
+                @object.DrawEffects(RequiredCamera);
             });
-            ScriptSequenceController.Instance.Draw(this, Camera);
-            RenderHost.Alchemy.End();
+            ScriptSequenceController.Instance.Draw(this, RequiredCamera);
+            alchemy.End();
         }
-        dither.Delete();
+        dither.Dispose();
     }
 
     public bool MoveCamera(string? name, RoomCameraCallback? function)
@@ -1032,7 +984,7 @@ public class RoomObject : SupportObject, Event.IHandler
         MoveTime = 0.0f;
         MoveDuration = 2.0f;
         CameraTarget = RoomCameraState.From(roomCamera);
-        CameraStart = RoomCameraState.From(Camera);
+        CameraStart = RoomCameraState.From(RequiredCamera);
         MoveCallback = function;
 
         if (RoomCameraState.AreSame(CameraStart, CameraTarget))
@@ -1051,7 +1003,7 @@ public class RoomObject : SupportObject, Event.IHandler
             return false;
         }
         RoomCameraState wanted = RoomCameraState.From(roomCamera);
-        RoomCameraState current = RoomCameraState.From(Camera);
+        RoomCameraState current = RoomCameraState.From(RequiredCamera);
         return RoomCameraState.AreSame(current, wanted);
     }
 
@@ -1110,8 +1062,8 @@ public class RoomObject : SupportObject, Event.IHandler
         }
 
         CameraTarget = RoomCameraState.From(roomCamera);
-        CameraStart = RoomCameraState.From(Camera);
-        RoomCameraState.Apply(Camera, CameraTarget);
+        CameraStart = RoomCameraState.From(RequiredCamera);
+        RoomCameraState.Apply(RequiredCamera, CameraTarget);
     }
 
     public void StopCamera()
@@ -1127,94 +1079,107 @@ public class RoomObject : SupportObject, Event.IHandler
 
     public void ClearButtons()
     {
-        for (int buttonIndex = 0; buttonIndex < 128; buttonIndex++)
-        {
-            Buttons[buttonIndex] = null;
-        }
-        ButtonCount = 0;
+        Buttons.Clear();
     }
 
     public void CreateButtons()
     {
-        ButtonCount = 0;
-        for (int hotspotIndex = 0; hotspotIndex < RoomData!.Hotspots.Count(); hotspotIndex++)
+        Buttons.Clear();
+        for (int hotspotIndex = 0; hotspotIndex < RoomData.Hotspots.Count(); hotspotIndex++)
         {
-            if (ButtonCount == Buttons.Length)
+            if (Buttons.Count == MaxButtons)
             {
                 GameLog.Warning("too many room hotspots");
                 break;
             }
 
-            RoomButtonInfo? hotspot = RoomData.Hotspots[hotspotIndex];
-            int type = hotspot!.Behavior;
+            RoomButtonInfo hotspot = RoomData.Hotspots[hotspotIndex];
+            HotspotBehavior behavior = hotspot.Behavior;
             RoomButton button;
-            switch (type)
+            switch (behavior)
             {
-                case 1:
+                case HotspotBehavior.ExitDoor:
                     button = new ExitDoorButton();
                     break;
-                case 2:
+                case HotspotBehavior.NewsVendor:
                     button = new NewsVendorButton();
                     break;
-                case 3:
+                case HotspotBehavior.MissionVendor:
                     button = new MissionVendorButton();
                     break;
-                case 4:
+                case HotspotBehavior.Launch:
                     button = new LaunchButton();
                     break;
-                case 5:
-                case 6:
+                case HotspotBehavior.StartDealer:
+                case HotspotBehavior.FrontDesk:
                     button = new RoomButton();
                     break;
                 default:
-                    if (type < 7 || type > 12)
+                    if (behavior is < HotspotBehavior.StartShipDealer or > HotspotBehavior.Repair)
                     {
-                        GameLog.Warning($"Unknown button behavior type [{type}]");
+                        GameLog.Warning($"Unknown button behavior type [{(int)behavior}]");
                     }
                     continue;
             }
 
-            uint location = 0;
+            RoomId location = RoomId.None;
             if (hotspot.RoomSwitch != null)
             {
                 location = LocationController.Instance.LocationId(Base, hotspot.RoomSwitch);
             }
-            button.Set(location, type);
-            Buttons[ButtonCount++] = button;
+            button.Set(location, behavior);
+            Buttons.Add(button);
         }
     }
 
     public void DeleteButtons()
     {
-        for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
+        foreach (RoomButton button in Buttons)
         {
-            Buttons[buttonIndex]!.Delete();
-            Buttons[buttonIndex] = null;
+            button.Delete();
         }
+        Buttons.Clear();
     }
 
     public void UpdateButtons(float deltaTime)
     {
-        for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
+        foreach (RoomButton button in Buttons)
         {
-            Buttons[buttonIndex]!.Update(deltaTime);
+            button.Update(deltaTime);
         }
     }
 
-    public void ActivateButtons(int @event, uint location)
+    public void ActivateButtons(RoomId location)
     {
-        if (location == unchecked((uint)-1) || @event != 3)
+        foreach (RoomButton button in Buttons)
         {
-            return;
-        }
-
-        for (int buttonIndex = 0; buttonIndex < ButtonCount; buttonIndex++)
-        {
-            RoomButton? button = Buttons[buttonIndex];
-            if (button!.Location == location || (uint)button.Type == location)
+            if (button.Location == location)
             {
                 button.Activate();
             }
         }
     }
+
+    public void ActivateButtons(HotspotBehavior behavior)
+    {
+        foreach (RoomButton button in Buttons)
+        {
+            if (button.Behavior == behavior)
+            {
+                button.Activate();
+            }
+        }
+    }
+
+    public const int MaxScripts = 32;
+
+    public const int MaxLights = 128;
+
+    public const int MaxCharacters = 64;
+
+    public const int MaxProps = 128;
+
+    public const int MaxBulbs = 512;
+
+    public const int MaxButtons = 128;
 }

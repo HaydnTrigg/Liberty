@@ -24,12 +24,12 @@ public interface ISwitchableController : PhysicsSystem.IController
         }
     }
 
-    void ControlObject(GameObject? @object)
+    void ControlObject(GameObject @object)
     {
         ControlObject(this, @object);
     }
 
-    static void ControlObject(ISwitchableController self, GameObject? @object)
+    static void ControlObject(ISwitchableController self, GameObject @object)
     {
         if (!self.Enabled)
         {

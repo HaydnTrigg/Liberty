@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class RdlEntry
@@ -25,8 +27,10 @@ public class RdlEntry
 
     public RdlNode? Node;
 
+    public RdlNode RequiredNode => Node ?? throw new InvalidOperationException("The display list entry is empty.");
+
     public RdlEntry Clone()
     {
-        return new RdlEntry(Node!);
+        return new RdlEntry(RequiredNode);
     }
 }

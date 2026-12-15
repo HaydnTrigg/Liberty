@@ -1,8 +1,10 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class VertexBatch
 {
-    public VertexBatch(global::Liberty.Graphics.VertexFormat format)
+    public VertexBatch(global::Liberty.Platform.VertexFormat format)
     {
         this.Format = format;
         Pipeline = null;
@@ -45,7 +47,7 @@ public class VertexBatch
         {
             return false;
         }
-        if (VertexBufferManager!.AcquireVertexBuffer(Format, (uint)vertexCount, out Acquired) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (Require(VertexBufferManager).AcquireVertexBuffer(Format, (uint)vertexCount, out Acquired) != global::Liberty.Graphics.GraphicsResult.Ok)
         {
             return false;
         }
@@ -55,10 +57,10 @@ public class VertexBatch
 
     public void End()
     {
-        VertexBufferManager!.ReleaseVertexBuffer(Acquired.VertexBuffer);
+        Require(VertexBufferManager).ReleaseVertexBuffer(Acquired.VertexBuffer);
         if (VertexCount != 0)
         {
-            Pipeline!.DrawVertexBuffer(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, Acquired.VertexBuffer, Acquired.Offset, (uint)VertexCount);
+            Require(Pipeline).DrawVertexBuffer(global::Liberty.Files.PrimitiveType.TriangleList, Acquired.VertexBuffer, Acquired.Offset, (uint)VertexCount);
         }
     }
 
@@ -85,7 +87,7 @@ public class VertexBatch
         TextureCoordinates.Next();
     }
 
-    public global::Liberty.Graphics.VertexFormat Format;
+    public global::Liberty.Platform.VertexFormat Format;
     public global::Liberty.Graphics.RenderPipeline? Pipeline;
     public global::Liberty.Graphics.RenderPipeline? VertexBufferManager;
     public global::Liberty.Graphics.VertexAcquire Acquired;

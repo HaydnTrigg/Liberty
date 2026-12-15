@@ -2,11 +2,14 @@ namespace Liberty.Client.Interface;
 
 public class MappedFile : global::System.IDisposable
 {
-    public MappedFile(global::Liberty.Files.FileSystems.FileSystem? fileSystem)
+    public MappedFile(global::Liberty.Files.FileSystems.FileSystem fileSystem)
     {
         this.FileSystem = fileSystem;
-        fileSystem?.AddReference();
+        fileSystem.AddReference();
     }
+
+    private global::Liberty.Files.FileSystems.FileSystem RequiredFileSystem =>
+        FileSystem ?? throw new global::System.InvalidOperationException("The mapped file has been closed.");
 
     protected virtual void Destruct()
     {
@@ -20,16 +23,16 @@ public class MappedFile : global::System.IDisposable
     public global::Liberty.Files.FileSystems.GeneralResult Open(string? name)
     {
         global::Liberty.Files.FileSystems.OpenDescription fileDescription = new(name);
-        if ((File = FileSystem!.OpenChild(fileDescription)) == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
+        if ((File = RequiredFileSystem.OpenChild(fileDescription)) == global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
         {
             return DataNotFound;
         }
-        FileSystem.GetSize(File, out _);
+        RequiredFileSystem.GetSize(File, out _);
         if (File == 0)
         {
             return global::Liberty.Files.FileSystems.GeneralResult.FileError;
         }
-        if ((View = FileSystem.MapView(File, 0, 0)) == null)
+        if ((View = RequiredFileSystem.MapView(File, 0, 0)) == null)
         {
             return global::Liberty.Files.FileSystems.GeneralResult.Generic;
         }
@@ -41,7 +44,7 @@ public class MappedFile : global::System.IDisposable
         if (File != global::Liberty.Files.FileSystems.FileSystem.InvalidHandle)
         {
             View = null;
-            FileSystem!.CloseHandle(File);
+            RequiredFileSystem.CloseHandle(File);
             File = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
         }
         FileSystem?.Release();
@@ -51,6 +54,8 @@ public class MappedFile : global::System.IDisposable
     public nint File = global::Liberty.Files.FileSystems.FileSystem.InvalidHandle;
 
     public byte[]? View;
+
+    public byte[] RequiredView => View ?? throw new global::System.InvalidOperationException("No file is mapped.");
 
     public global::Liberty.Files.FileSystems.FileSystem? FileSystem;
 

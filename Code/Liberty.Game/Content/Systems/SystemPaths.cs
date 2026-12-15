@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Liberty.Game.Content.Docking;
+using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Content.Systems;
@@ -25,16 +26,16 @@ public static class SystemPaths
             return;
         }
 
-        GetTable((int)ConnectionType.JumpHole)!.Clear();
-        GetTable((int)ConnectionType.JumpGate)!.Clear();
-        GetTable((int)ConnectionType.Any)!.Clear();
+        RequireTable(ConnectionType.JumpHole).Clear();
+        RequireTable(ConnectionType.JumpGate).Clear();
+        RequireTable(ConnectionType.Any).Clear();
         ContentModule.Current._systemPathsComputed = true;
 
-        List<uint> systems = new(SystemInfo.GetAll().Keys);
+        List<SystemId> systems = new(SystemInfo.GetAll().Keys);
 
-        ComputeTable(systems, (int)ConnectionType.Any);
-        ComputeTable(systems, (int)ConnectionType.JumpGate);
-        ComputeTable(systems, (int)ConnectionType.JumpHole);
+        ComputeTable(systems, ConnectionType.Any);
+        ComputeTable(systems, ConnectionType.JumpGate);
+        ComputeTable(systems, ConnectionType.JumpHole);
 
         if (save)
         {
@@ -42,27 +43,27 @@ public static class SystemPaths
         }
     }
 
-    internal static void GetConnectedSystems(uint system, List<uint> systems, int type)
+    internal static void GetConnectedSystems(SystemId system, List<SystemId> systems, ConnectionType type)
     {
         StarSystems.ConnectionEnumerator connections = new();
-        if (!StarSystems.EnumerateConnections(system, connections, (ConnectionType)type))
+        if (!StarSystems.EnumerateConnections(system, connections, type))
         {
             return;
         }
 
         for (uint connectionIndex = 0; connectionIndex < connections.Count; connectionIndex++)
         {
-            if (!GateLocks.IsGateLocked(ObjectIds.All, connections.Gates[connectionIndex]))
+            if (!GateLocks.IsGateLocked(ClientId.All, connections.Gates[connectionIndex]))
             {
                 systems.Add(connections.DestinationSystems[connectionIndex]);
             }
         }
     }
 
-    internal static List<uint> GetShortestPath(List<List<uint>> paths)
+    internal static List<SystemId> GetShortestPath(List<List<SystemId>> paths)
     {
-        List<uint> shortest = paths[0];
-        foreach (List<uint> path in paths)
+        List<SystemId> shortest = paths[0];
+        foreach (List<SystemId> path in paths)
         {
             if (path.Count < shortest.Count)
             {
@@ -72,23 +73,23 @@ public static class SystemPaths
         return shortest;
     }
 
-    internal static void ComputeTable(List<uint> systems, int type)
+    internal static void ComputeTable(List<SystemId> systems, ConnectionType type)
     {
-        SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table = GetTable(type)!;
-        foreach (uint system in systems)
+        SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table = RequireTable(type);
+        foreach (SystemId system in systems)
         {
-            List<List<uint>> queue = new();
-            List<uint> neighbors = new();
+            List<List<SystemId>> queue = new();
+            List<SystemId> neighbors = new();
             GetConnectedSystems(system, neighbors, type);
-            foreach (uint neighbor in neighbors)
+            foreach (SystemId neighbor in neighbors)
             {
                 queue.Add([system, neighbor]);
             }
 
             while (queue.Count > 0)
             {
-                List<uint> path = GetShortestPath(queue);
-                uint last = path[^1];
+                List<SystemId> path = GetShortestPath(queue);
+                SystemId last = path[^1];
                 queue.RemoveAll(ids => ids.SequenceEqual(path));
 
                 if (SystemInfo.Get(last) == null)
@@ -96,9 +97,9 @@ public static class SystemPaths
                     continue;
                 }
 
-                if (!table.TryGetValue(system, out SortedDictionary<uint, List<uint>>? paths))
+                if (!table.TryGetValue(system, out SortedDictionary<SystemId, List<SystemId>>? paths))
                 {
-                    paths = new SortedDictionary<uint, List<uint>>();
+                    paths = new SortedDictionary<SystemId, List<SystemId>>();
                     table.Add(system, paths);
                 }
                 paths.TryAdd(system, [system]);
@@ -111,9 +112,9 @@ public static class SystemPaths
 
                 paths[last] = path;
 
-                List<uint> next = new();
+                List<SystemId> next = new();
                 GetConnectedSystems(last, next, type);
-                foreach (uint neighbor in next)
+                foreach (SystemId neighbor in next)
                 {
                     queue.Add([.. path, neighbor]);
                 }
@@ -121,23 +122,23 @@ public static class SystemPaths
         }
     }
 
-    internal static string GetSystemName(Dictionary<uint, string> names, uint system)
+    internal static string GetSystemName(Dictionary<SystemId, string> names, SystemId system)
     {
         return names.GetValueOrDefault(system, "");
     }
 
-    internal static void Write(TextWriter file, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table, Dictionary<uint, string> names)
+    internal static void Write(TextWriter file, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table, Dictionary<SystemId, string> names)
     {
-        foreach ((uint start, SortedDictionary<uint, List<uint>> paths) in table)
+        foreach ((SystemId start, SortedDictionary<SystemId, List<SystemId>> paths) in table)
         {
             file.WriteLine("[SystemConnections]");
             file.WriteLine();
-            foreach ((uint destination, List<uint> path) in paths)
+            foreach ((SystemId destination, List<SystemId> path) in paths)
             {
                 string destinationName = GetSystemName(names, destination);
                 string from = GetSystemName(names, start);
                 file.Write($"Path = {from}, {destinationName}");
-                foreach (uint system in path)
+                foreach (SystemId system in path)
                 {
                     file.Write($", {GetSystemName(names, system)}");
                 }
@@ -149,7 +150,7 @@ public static class SystemPaths
 
     internal static void Save()
     {
-        Dictionary<uint, string> names = new();
+        Dictionary<SystemId, string> names = new();
         IniFileReader ini = new();
         ContentData.OpenIni("Universe\\universe.ini", ini);
         while (ini.ReadHeader())
@@ -162,8 +163,8 @@ public static class SystemPaths
             {
                 if (ini.IsValue("nickname"))
                 {
-                    string nickname = ini.GetValueString(0)!;
-                    uint id = 0;
+                    string nickname = ini.GetValueString(0);
+                    SystemId id = SystemId.None;
                     GameApi.GetSystemId(ref id, nickname);
                     names.TryAdd(id, nickname);
                 }
@@ -176,13 +177,13 @@ public static class SystemPaths
         {
             return;
         }
-        foreach (int type in new int[] { (int)ConnectionType.Any, (int)ConnectionType.JumpGate, (int)ConnectionType.JumpHole })
+        foreach (ConnectionType type in new ConnectionType[] { ConnectionType.Any, ConnectionType.JumpGate, ConnectionType.JumpHole })
         {
-            string path = Path.Combine(folder, Files[type]);
+            string path = Path.Combine(folder, Files[(int)type]);
             try
             {
                 using StreamWriter file = new(path, false, Encoding.Latin1) { NewLine = "\r\n" };
-                Write(file, GetTable(type)!, names);
+                Write(file, RequireTable(type), names);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -190,15 +191,18 @@ public static class SystemPaths
         }
     }
 
-    public static SortedDictionary<uint, SortedDictionary<uint, List<uint>>>? GetTable(int type)
+    private static SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> RequireTable(ConnectionType type) =>
+        GetTable(type) ?? throw new InvalidOperationException("No path table has this connection type.");
+
+    public static SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>>? GetTable(ConnectionType type)
     {
         switch (type)
         {
-            case (int)ConnectionType.Any:
+            case ConnectionType.Any:
                 return ContentModule.Current._shortestPaths;
-            case (int)ConnectionType.JumpGate:
+            case ConnectionType.JumpGate:
                 return ContentModule.Current._legalPaths;
-            case (int)ConnectionType.JumpHole:
+            case ConnectionType.JumpHole:
                 return ContentModule.Current._illegalPaths;
             default:
                 return null;
@@ -210,9 +214,9 @@ public static class SystemPaths
         string folder = "";
         string file = "";
 
-        global::Liberty.Files.FileSystems.FileSystem? tableFile = GameApi.GetDataPath();
+        global::Liberty.Files.FileSystems.FileSystem tableFile = GameApi.GetDataPath();
         file = Path.Combine("Universe", Files[(int)ConnectionType.Any]);
-        if (tableFile!.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
+        if (tableFile.GetAttributes(file) != global::Liberty.Files.FileSystems.FileSystem.InvalidValue)
         {
             folder = Path.Combine(tableFile.GetFileName(), "Universe");
             Load(folder);
@@ -232,25 +236,25 @@ public static class SystemPaths
         Compute(true);
     }
 
-    public static int GetPathLength(uint origin, uint destination, int type)
+    public static int GetPathLength(SystemId origin, SystemId destination, ConnectionType type)
     {
         return FindPath(origin, destination, type)?.Count ?? -1;
     }
 
-    public static List<uint> GetPath(uint origin, uint destination, int type)
+    public static List<SystemId> GetPath(SystemId origin, SystemId destination, ConnectionType type)
     {
-        List<uint>? path = FindPath(origin, destination, type);
-        return path != null ? new List<uint>(path) : new List<uint>();
+        List<SystemId>? path = FindPath(origin, destination, type);
+        return path != null ? new List<SystemId>(path) : new List<SystemId>();
     }
 
-    public static uint GetNextJump(uint origin, uint destination, int type)
+    public static ObjectId GetNextJump(SystemId origin, SystemId destination, ConnectionType type)
     {
-        List<uint>? path = FindPath(origin, destination, type);
-        uint next = path != null && path.Count > 1 ? path[1] : 0;
+        List<SystemId>? path = FindPath(origin, destination, type);
+        SystemId next = path != null && path.Count > 1 ? path[1] : SystemId.None;
         return FindJump(origin, next, type);
     }
 
-    public static void GetJumpPosition(uint system, uint jump, ref Vector position)
+    public static void GetJumpPosition(SystemId system, ObjectId jump, ref Vector position)
     {
         StarSystems.ConnectionEnumerator connections = new();
         int index = FindConnection(system, jump, connections);
@@ -261,7 +265,7 @@ public static class SystemPaths
         position = connections.Position[index];
     }
 
-    public static bool GetJumpDestination(uint system, uint jump, ref uint destination)
+    public static bool GetJumpDestination(SystemId system, ObjectId jump, ref SystemId destination)
     {
         StarSystems.ConnectionEnumerator connections = new();
         int index = FindConnection(system, jump, connections);
@@ -273,12 +277,12 @@ public static class SystemPaths
         return true;
     }
 
-    internal static void Read(IniFileReader ini, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table)
+    internal static void Read(IniFileReader ini, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table)
     {
-        uint from = 0;
-        uint destination = 0;
-        List<uint> path = new();
-        SortedDictionary<uint, List<uint>> paths = new();
+        SystemId from = SystemId.None;
+        SystemId destination = SystemId.None;
+        List<SystemId> path = new();
+        SortedDictionary<SystemId, List<SystemId>> paths = new();
         while (ini.ReadValue())
         {
             if (ini.IsValue("Path"))
@@ -287,25 +291,25 @@ public static class SystemPaths
                 GameApi.GetSystemId(ref destination, ini.GetValueString(1));
                 for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex); valueIndex++)
                 {
-                    uint system = 0;
+                    SystemId system = SystemId.None;
                     GameApi.GetSystemId(ref system, ini.GetValueString(valueIndex));
                     path.Add(system);
                 }
             }
 
             paths.TryAdd(destination, path);
-            path = new List<uint>();
+            path = new List<SystemId>();
         }
 
-        if (!NicknameId.IsNull(from))
+        if (from.IsValid)
         {
             table.TryAdd(from, paths);
         }
     }
 
-    internal static void ReadFile(string? folder, string? file, SortedDictionary<uint, SortedDictionary<uint, List<uint>>> table)
+    internal static void ReadFile(string folder, string file, SortedDictionary<SystemId, SortedDictionary<SystemId, List<SystemId>>> table)
     {
-        string path = Path.Combine(folder!, file!);
+        string path = Path.Combine(folder, file);
         IniFileReader ini = new();
         ini.Open(path);
         while (ini.ReadHeader())
@@ -318,7 +322,7 @@ public static class SystemPaths
         ini.Close();
     }
 
-    internal static void Load(string? folder)
+    internal static void Load(string folder)
     {
         ContentModule module = ContentModule.Current;
         module._shortestPaths.Clear();
@@ -330,25 +334,25 @@ public static class SystemPaths
         ReadFile(folder, Files[(int)ConnectionType.JumpHole], module._illegalPaths);
     }
 
-    internal static List<uint>? FindPath(uint origin, uint destination, int type)
+    internal static List<SystemId>? FindPath(SystemId origin, SystemId destination, ConnectionType type)
     {
-        if (GetTable(type) is { } table && table.TryGetValue(origin, out SortedDictionary<uint, List<uint>>? paths) &&
-            paths.TryGetValue(destination, out List<uint>? path))
+        if (GetTable(type) is { } table && table.TryGetValue(origin, out SortedDictionary<SystemId, List<SystemId>>? paths) &&
+            paths.TryGetValue(destination, out List<SystemId>? path))
         {
             return path;
         }
         return null;
     }
 
-    internal static uint FindJump(uint system, uint next, int type)
+    internal static ObjectId FindJump(SystemId system, SystemId next, ConnectionType type)
     {
-        if (NicknameId.IsNull(system) || NicknameId.IsNull(next))
+        if (!system.IsValid || !next.IsValid)
         {
-            return 0;
+            return ObjectId.None;
         }
 
         StarSystems.ConnectionEnumerator connections = new();
-        if (StarSystems.EnumerateConnections(system, connections, (ConnectionType)type))
+        if (StarSystems.EnumerateConnections(system, connections, type))
         {
             for (uint connectionIndex = 0; connectionIndex < connections.Count; connectionIndex++)
             {
@@ -358,10 +362,10 @@ public static class SystemPaths
                 }
             }
         }
-        return 0;
+        return ObjectId.None;
     }
 
-    internal static int FindConnection(uint system, uint jump, StarSystems.ConnectionEnumerator connections)
+    internal static int FindConnection(SystemId system, ObjectId jump, StarSystems.ConnectionEnumerator connections)
     {
         if (StarSystems.EnumerateConnections(system, connections, ConnectionType.Any))
         {

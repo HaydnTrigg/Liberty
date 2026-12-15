@@ -21,7 +21,7 @@ internal static class HudWarnings
     {
         public void Reset()
         {
-            AnomalyId = 0;
+            AnomalyId = ObjectId.None;
             LastZoneFlags = ZoneProperties.None;
             TimeSinceZoneCheck = WarningInterval;
         }
@@ -31,14 +31,14 @@ internal static class HudWarnings
             return (zoneFlags & hazardFlag) != 0 && (LastZoneFlags & hazardFlag) == 0;
         }
 
-        public uint AnomalyId = 0;
+        public ObjectId AnomalyId = ObjectId.None;
         public ZoneProperties LastZoneFlags = ZoneProperties.None;
         public float TimeSinceZoneCheck = WarningInterval;
 
         public void Update(float deltaTime)
         {
             ClientGameObject? player = Space.GetPlayer();
-            if (player == null || player.IsVanished() || SimpleObject.Cast(player)!.GetHitPoints() == 0.0f)
+            if (player == null || player.IsVanished() || ((SimpleObject)player.RequiredCommonObject).GetHitPoints() == 0.0f)
             {
                 Reset();
                 s_inRadiation = false;
@@ -46,10 +46,10 @@ internal static class HudWarnings
             }
 
             ref readonly Vector position = ref player.GetPosition();
-            Ship? ship = Ship.Cast(player);
+            Ship ship = (Ship)player.RequiredCommonObject;
 
             bool close = false;
-            ScannerEquip? scanner = (ScannerEquip?)ship!.EquipManager.FindFirst(EquipType.Scanner);
+            ScannerEquip? scanner = (ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner);
             if (scanner != null)
             {
                 ScanList list = scanner.ScanList;
@@ -59,13 +59,13 @@ internal static class HudWarnings
                     if (other == null)
                         continue;
                     ObjectType type = ObjectType.None;
-                    if (other.QueryObjectType(ref type) != 0 || type != ObjectType.JumpHole)
+                    if (other.QueryObjectType(ref type) != ObjectResult.Ok || type != ObjectType.JumpHole)
                         continue;
                     Vector offset = other.GetPosition() - position;
                     if (offset.X * offset.X + offset.Y * offset.Y + offset.Z * offset.Z < AnomalyRangeSquared)
                     {
                         close = true;
-                        uint id = other.GetId();
+                        ObjectId id = other.GetId();
                         if (AnomalyId != id)
                         {
                             AnomalyId = id;
@@ -75,7 +75,7 @@ internal static class HudWarnings
                 }
             }
             if (!close)
-                AnomalyId = 0;
+                AnomalyId = ObjectId.None;
 
             if (ship.IsUsingTradelane())
                 return;
@@ -84,11 +84,11 @@ internal static class HudWarnings
             if (TimeSinceZoneCheck < WarningInterval)
                 return;
 
-            Universe.StarSystem? system = ObjectDatabase.Instance!.GetSystem();
+            Universe.StarSystem system = ObjectDatabase.Instance.RequiredSystem;
             Geometry.Sphere sphere = new Geometry.Sphere();
             sphere.Center = position;
             sphere.Radius = ZoneRadius;
-            ZoneProperties zoneFlags = system!.GetZoneProperties(sphere);
+            ZoneProperties zoneFlags = system.GetZoneProperties(sphere);
             if (zoneFlags != LastZoneFlags)
             {
                 if ((zoneFlags & ZoneProperties.Damage) != 0)

@@ -6,25 +6,18 @@ namespace Liberty.Game.Server;
 
 public static class ServerChat
 {
-    internal const ushort StylePlayerName = 0xD5EC;
-    internal const ushort StyleConsoleName = 0x6C0E;
-    internal const ushort StyleEcho = 0x3EA8;
-    internal const ushort StyleSystem = 0xD801;
-    internal const ushort StyleLocal = 0x1D9D;
-    internal const ushort StyleGroup = 0xBA28;
-
     internal const uint MaximumTextLength = 1024;
 
-    internal static bool EncodeText(ushort style, string? message, ref uint size)
+    internal static bool EncodeText(TextStyle style, string message, ref uint size)
     {
         RenderDisplayList list = new RenderDisplayList();
         list.Nodes.Add(new RdlEntry(new StyleNode(style)));
-        list.Nodes.Add(new RdlEntry(new TextNode(message!, -1)));
+        list.Nodes.Add(new RdlEntry(new TextNode(message, -1)));
         byte[] commandBuffer = ServerModule.Current._commandBuffer;
         return new BinaryRdlWriter().WriteBuffer(list, commandBuffer, (uint)commandBuffer.Length, ref size);
     }
 
-    internal static void Invite(uint client, uint target, string? name)
+    internal static void Invite(ClientId client, ClientId target, string? name)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || !ServerModule.Current.Players.IsLoggedIn(target))
         {
@@ -69,7 +62,7 @@ public static class ServerChat
         }
     }
 
-    internal static void Join(uint client, uint target, string? name)
+    internal static void Join(ClientId client, ClientId target, string? name)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client) || !ServerModule.Current.Players.IsLoggedIn(target))
         {
@@ -116,7 +109,7 @@ public static class ServerChat
         }
     }
 
-    internal static void Leave(uint client)
+    internal static void Leave(ClientId client)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -141,19 +134,19 @@ public static class ServerChat
             return;
         }
 
-        GroupMessage message = GroupMessage.FromBytes(data!);
+        GroupMessage message = GroupMessage.FromBytes(data);
         switch (message.Type)
         {
             case GroupMessageType.Invite:
-                Invite(from.Id, message.Client, null);
+                Invite(from.Client, message.Client, null);
                 break;
 
             case GroupMessageType.Leave:
-                Leave(from.Id);
+                Leave(from.Client);
                 break;
 
             case GroupMessageType.Join:
-                Join(from.Id, message.Client, null);
+                Join(from.Client, message.Client, null);
                 break;
 
             default:
@@ -161,11 +154,11 @@ public static class ServerChat
         }
     }
 
-    internal static uint FindCharacterClient(ChatMessage message, string name)
+    internal static ClientId FindCharacterClient(ChatMessage message, string name)
     {
         if (message.Sender.IsChannel)
         {
-            return 0;
+            return ClientId.None;
         }
 
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
@@ -175,17 +168,17 @@ public static class ServerChat
                 return player.GetClientId();
             }
         }
-        return 0;
+        return ClientId.None;
     }
 
     internal static void InviteCommand(ChatMessage message, List<string> arguments)
     {
         if (arguments.Count >= 3)
         {
-            uint target = FindCharacterClient(message, arguments[2]);
-            if (target != 0)
+            ClientId target = FindCharacterClient(message, arguments[2]);
+            if (target != ClientId.None)
             {
-                Invite(message.Sender.Id, target, arguments[2]);
+                Invite(message.Sender.Client, target, arguments[2]);
             }
         }
     }
@@ -194,10 +187,10 @@ public static class ServerChat
     {
         if (arguments.Count >= 3)
         {
-            uint target = FindCharacterClient(message, arguments[2]);
-            if (target != 0)
+            ClientId target = FindCharacterClient(message, arguments[2]);
+            if (target != ClientId.None)
             {
-                Join(message.Sender.Id, target, arguments[2]);
+                Join(message.Sender.Client, target, arguments[2]);
             }
         }
     }
@@ -206,22 +199,22 @@ public static class ServerChat
     {
         if (!message.Sender.IsChannel)
         {
-            Leave(message.Sender.Id);
+            Leave(message.Sender.Client);
         }
     }
 
     internal static void EchoCommand(ChatMessage message, List<string> arguments)
     {
         uint size = 0;
-        if (!EncodeText(StyleEcho, arguments.Count == 2 ? arguments[1] : "invalid argument count", ref size))
+        if (!EncodeText(TextStyle.Notice, arguments.Count == 2 ? arguments[1] : "invalid argument count", ref size))
         {
             GameLog.Notice("Failed to encode echo message.");
             return;
         }
-        ServerModule.Current._chatClient.DispatchChat(message.Sender, message.Sender, size, ServerModule.Current._commandBuffer);
+        ServerModule.Current.ChatClient.DispatchChat(message.Sender, message.Sender, size, ServerModule.Current._commandBuffer);
     }
 
-    internal static void SendToChannel(ChatMessage message, List<string> arguments, ChatId channel, ushort style)
+    internal static void SendToChannel(ChatMessage message, List<string> arguments, ChatId channel, TextStyle style)
     {
         if (arguments.Count != 3)
         {
@@ -242,22 +235,22 @@ public static class ServerChat
 
     internal static void UniverseCommand(ChatMessage message, List<string> arguments)
     {
-        SendToChannel(message, arguments, ChatId.Universe, StyleUniverse);
+        SendToChannel(message, arguments, ChatId.Universe, TextStyle.Universe);
     }
 
     internal static void SystemCommand(ChatMessage message, List<string> arguments)
     {
-        SendToChannel(message, arguments, ChatId.System, StyleSystem);
+        SendToChannel(message, arguments, ChatId.System, TextStyle.System);
     }
 
     internal static void LocalCommand(ChatMessage message, List<string> arguments)
     {
-        SendToChannel(message, arguments, ChatId.Local, StyleLocal);
+        SendToChannel(message, arguments, ChatId.Local, TextStyle.Local);
     }
 
     internal static void GroupCommand(ChatMessage message, List<string> arguments)
     {
-        SendToChannel(message, arguments, ChatId.Group, StyleGroup);
+        SendToChannel(message, arguments, ChatId.Group, TextStyle.Group);
     }
 
     public const string ChatSpace = "[\\s\\u180E-[\\u0085\\u00A0\\uFEFF]]+";
@@ -277,12 +270,12 @@ public static class ServerChat
     private static global::System.Text.RegularExpressions.Regex Command(string pattern) =>
         new(pattern, global::System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    internal static bool RunCommands(ChatMessage message, string? line)
+    internal static bool RunCommands(ChatMessage message, string line)
     {
         for (int index = s_commands.Length - 1; index >= 0; index--)
         {
             (global::System.Text.RegularExpressions.Regex pattern, CommandHandler handler) = s_commands[index];
-            global::System.Text.RegularExpressions.Match match = pattern.Match(line!);
+            global::System.Text.RegularExpressions.Match match = pattern.Match(line);
             if (match.Success)
             {
                 List<string> arguments = new();
@@ -307,13 +300,13 @@ public static class ServerChat
 
         for (PlayerData? other = ServerModule.Current.Players.NextActivePlayer(null); other != null; other = ServerModule.Current.Players.NextActivePlayer(other))
         {
-            ServerModule.Current._chatClient.DispatchChat(other.GetClientId(), recipient, size, ServerModule.Current._chatBuffer);
+            ServerModule.Current.ChatClient.DispatchChat(other.GetClientId(), recipient, size, ServerModule.Current._chatBuffer);
         }
     }
 
-    internal static void ChatToSystem(PlayerData? player, int system, ChatId recipient, uint size)
+    internal static void ChatToSystem(PlayerData? player, SystemId? system, ChatId recipient, uint size)
     {
-        if (player == null && system == -1)
+        if (player == null && system == null)
         {
             GameLog.Notice("System chat attempted without a player or console system.");
             return;
@@ -321,14 +314,14 @@ public static class ServerChat
 
         for (PlayerData? other = ServerModule.Current.Players.NextActivePlayer(null); other != null; other = ServerModule.Current.Players.NextActivePlayer(other))
         {
-            if ((player != null && other.System == player.System) || other.System == (uint)system)
+            if ((player != null && other.System == player.System) || other.System == system)
             {
-                ServerModule.Current._chatClient.DispatchChat(other.GetClientId(), recipient, size, ServerModule.Current._chatBuffer);
+                ServerModule.Current.ChatClient.DispatchChat(other.GetClientId(), recipient, size, ServerModule.Current._chatBuffer);
             }
         }
     }
 
-    internal static void ChatToLocal(PlayerData? player, uint client, ChatId from, ChatId recipient, uint size)
+    internal static void ChatToLocal(PlayerData? player, ClientId client, ChatId from, ChatId recipient, uint size)
     {
         if (player == null)
         {
@@ -338,15 +331,15 @@ public static class ServerChat
 
         if (ServerModule.Current._systemMap.TryGetValue(player.System, out StarSystem? system))
         {
-            SortedSet<uint> players = new();
+            SortedSet<ClientId> players = new();
             system.GetKnownPlayers(client, players);
-            foreach (uint known in players)
+            foreach (ClientId known in players)
             {
-                ServerModule.Current._chatClient.DispatchChat(known, recipient, size, ServerModule.Current._chatBuffer);
+                ServerModule.Current.ChatClient.DispatchChat(known, recipient, size, ServerModule.Current._chatBuffer);
             }
         }
 
-        ServerModule.Current._chatClient.DispatchChat(from, recipient, size, ServerModule.Current._chatBuffer);
+        ServerModule.Current.ChatClient.DispatchChat(from, recipient, size, ServerModule.Current._chatBuffer);
     }
 
     internal static void ChatToGroup(PlayerData? player, uint size)
@@ -363,20 +356,20 @@ public static class ServerChat
 
     internal static void ChatToPlayer(ChatId from, ChatId recipient, uint size)
     {
-        if (ServerModule.Current.Players.IsLoggedIn(recipient.Id))
+        if (ServerModule.Current.Players.IsLoggedIn(recipient.Client))
         {
-            ServerModule.Current._chatClient.DispatchChat(recipient, from, size, ServerModule.Current._chatBuffer);
+            ServerModule.Current.ChatClient.DispatchChat(recipient, from, size, ServerModule.Current._chatBuffer);
         }
-        ServerModule.Current._chatClient.DispatchChat(from, recipient, size, ServerModule.Current._chatBuffer);
+        ServerModule.Current.ChatClient.DispatchChat(from, recipient, size, ServerModule.Current._chatBuffer);
     }
 
-    public static void SendGroupMessage(ChatId recipient, GroupMessageType type, ChatId who)
+    public static void SendGroupMessage(ClientId recipient, GroupMessageType type, ClientId who)
     {
-        byte[] bytes = new GroupMessage { Type = type, Client = who.Id }.ToBytes();
-        ServerModule.Current._chatClient.DispatchChat(recipient, ChatId.GroupControl, (uint)bytes.Length, bytes);
+        byte[] bytes = new GroupMessage { Type = type, Client = who }.ToBytes();
+        ServerModule.Current.ChatClient.DispatchChat(recipient, ChatId.GroupControl, (uint)bytes.Length, bytes);
     }
 
-    public static void SendGroupMessageToAll(GroupMessageType type, ChatId who)
+    public static void SendGroupMessageToAll(GroupMessageType type, ClientId who)
     {
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
         {
@@ -384,5 +377,4 @@ public static class ServerChat
         }
     }
 
-    public const ushort StyleUniverse = 0xD681;
 }

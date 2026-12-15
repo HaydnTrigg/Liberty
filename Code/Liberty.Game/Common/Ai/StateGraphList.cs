@@ -4,7 +4,7 @@ public class StateGraphList
 {
     public void Clear()
     {
-        Graphs = null;
+        Graphs = [];
         Count = 0;
     }
 
@@ -15,7 +15,7 @@ public class StateGraphList
     }
 
     public int Count = 0;
-    public BehaviorStateGraph[]? Graphs;
+    public BehaviorStateGraph[] Graphs = [];
 
     internal static StateGraphList s_loaded = new();
 }

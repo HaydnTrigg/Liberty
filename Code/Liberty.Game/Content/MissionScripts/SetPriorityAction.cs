@@ -7,11 +7,11 @@ public class SetPriorityAction : TriggerAction
 {
     public IdString Label = new();
 
-    public int Priority;
+    public ShipAi.DirectivePriority Priority;
 
-    public SetPriorityAction(MissionBase? mission) : base(mission)
+    public SetPriorityAction(MissionBase mission) : base(mission)
     {
-        Priority = 0;
+        Priority = ShipAi.DirectivePriority.HoldFire;
     }
 
     public override void Read(IniFileReader ini)
@@ -20,22 +20,22 @@ public class SetPriorityAction : TriggerAction
 
         if (string.Equals(ini.GetValueString(1), "NORMAL", StringComparison.OrdinalIgnoreCase))
         {
-            Priority = 1;
+            Priority = ShipAi.DirectivePriority.MayFight;
         }
         else if (string.Equals(ini.GetValueString(1), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
         {
-            Priority = 0;
+            Priority = ShipAi.DirectivePriority.HoldFire;
         }
     }
 
     public override void Execute()
     {
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
         {
             NpcShip? npc = Mission.FindShip(node.Value);
             if (npc != null)
             {
-                npc.SetPriority((ShipAi.DirectivePriority)Priority);
+                npc.SetPriority(Priority);
             }
         }
     }

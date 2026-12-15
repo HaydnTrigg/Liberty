@@ -5,21 +5,18 @@ namespace Liberty.Client.Flight;
 
 public class DebrisType
 {
-    public const int Exploding = 0;
-    public const int Vanishing = 1;
-
     public DebrisType()
     {
         LifetimeMin = 0.0f;
         LifetimeMax = float.MaxValue;
-        DeathMethod = Vanishing;
+        DeathMethod = DebrisDeath.Vanishing;
         LinearDrag = 0.0f;
         AngularDrag = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public float LifetimeMin;
     public float LifetimeMax;
-    public int DeathMethod;
+    public DebrisDeath DeathMethod;
     public IdString Explosion = new();
     public IdString Trail = new();
     public float LinearDrag;
@@ -30,12 +27,12 @@ public class DebrisType
         return DebrisType.s_types.GetValueOrDefault(id);
     }
 
-    public static DebrisType? GetDefault()
+    public static DebrisType GetDefault()
     {
         return DebrisType.s_default;
     }
 
-    public static void Load(string? file, bool quiet)
+    public static void Load(string file, bool quiet)
     {
         IniFileReader ini = new IniFileReader();
         if (ini.Open(file))
@@ -67,7 +64,7 @@ public class DebrisType
             using CensusScope scope = new CensusScope(census, $"debris 0x{id:x8}");
             census.Real("lifetime_min", type.LifetimeMin);
             census.Real("lifetime_max", type.LifetimeMax);
-            census.Integer("death_method", type.DeathMethod);
+            census.Integer("death_method", (int)type.DeathMethod);
             census.Hex("explosion", type.Explosion.Id);
             census.Hex("trail", type.Trail.Id);
             census.Real("linear_drag", type.LinearDrag);
@@ -117,11 +114,11 @@ public class DebrisType
                 string method = ini.GetValueString() ?? "";
                 if (string.Equals(method, "exploding", StringComparison.OrdinalIgnoreCase))
                 {
-                    type.DeathMethod = DebrisType.Exploding;
+                    type.DeathMethod = DebrisDeath.Exploding;
                 }
                 else if (string.Equals(method, "vanishing", StringComparison.OrdinalIgnoreCase))
                 {
-                    type.DeathMethod = DebrisType.Vanishing;
+                    type.DeathMethod = DebrisDeath.Vanishing;
                 }
             }
             else if (ini.IsValue("linear_drag"))

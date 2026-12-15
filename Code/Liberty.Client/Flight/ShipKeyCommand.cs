@@ -1,12 +1,18 @@
+using Liberty.Client.Interface;
+
 namespace Liberty.Client.Flight;
 
 public class ShipKeyCommand
 {
-    public int Event = 0;
+    public UserCommand Event = UserCommand.None;
 
-    public uint Target = 0;
+    public ushort Equipment = SubObjectIds.None;
 
-    public int SubTarget = 0;
+    public ObjectId Target = ObjectId.None;
+
+    public ActivateMode Mode = ActivateMode.Off;
+
+    public ushort SubTarget = SubObjectIds.None;
 
     public Vector Position = new(0.0f, 0.0f, 0.0f);
 
@@ -20,16 +26,10 @@ public class ShipKeyCommand
     public void CopyFrom(ShipKeyCommand other)
     {
         Event = other.Event;
+        Equipment = other.Equipment;
         Target = other.Target;
+        Mode = other.Mode;
         SubTarget = other.SubTarget;
         Position = other.Position;
     }
-
-    public const int ActivateOff = 0;
-    public const int ActivateOn = 1;
-    public const int ActivateToggle = 2;
-
-    public const int ActivateAlone = 3;
-
-    public const int ActivateAllAlike = 4;
 }

@@ -2,24 +2,24 @@ namespace Liberty.Game.Content.Directives;
 
 public class NpcGotoSplineDirective : NpcGotoDirective
 {
-    public override int GetDirectiveType()
+    public override NpcDirectiveType GetDirectiveType()
     {
         return NpcDirectiveType.GotoSpline;
     }
 
     public string PaceName { get; set => field = NameLimits.Cut(value ?? "", NameLimits.Nickname); } = "";
 
-    public override bool Execute(NpcDirectives? npc)
+    public override bool Execute(NpcDirectives npc)
     {
         return NpcDirective.ExecuteGotoPosition(npc, PaceName, Operation);
     }
 
     public override void Read(IniFileReader ini)
     {
-        Report = 1;
+        Report = FormattedStringIds.IdsSpace;
         NpcDirective.ReadGotoKind(ini.GetValueString(0), Operation);
 
-        Operation.GotoType = 2;
+        Operation.GotoType = GotoType.Spline;
         {
             float z = ini.GetValueFloat(3);
             float y = ini.GetValueFloat(2);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Content.Space;
@@ -8,49 +9,45 @@ public class NpcShipEvents : List<NpcShipEvent>
     public ShipAi.IContentCallback.LeadProgressType LastLead;
     public ShipAi.IContentCallback.TetherStatusType LastTether;
 
-    public void Receive(int message, object? data)
+    public void Receive(ControllerMessage message)
     {
         switch (message)
         {
-            case (int)ControllerMessage.TimerExpired:
+            case TimerExpiredMessage timer:
             {
-                Controllers.TimerExpired timer = (Controllers.TimerExpired)data!;
-
                 NpcShipEvent? @event = Find(waiting => waiting.Timer == timer.Id);
                 if (@event == null)
                 {
                     break;
                 }
 
-                NpcShip? npc = @event.Npc;
+                NpcShip npc = @event.Npc;
 
                 switch (@event.Kind)
                 {
-                    case EventQuiet:
+                    case NpcShipEventKind.Quiet:
                         npc.SetQuiet(false);
                         break;
 
-                    case EventLead:
-                        LastLead = NoLead;
+                    case NpcShipEventKind.Lead:
+                        LastLead = ShipAi.IContentCallback.LeadProgressType.None;
                         npc.LeadObjectEvent(@event.Object, @event.Lead, @event.Distance, @event.Position);
                         break;
 
-                    case EventTether:
-                        LastTether = NoTether;
+                    case NpcShipEventKind.Tether:
+                        LastTether = ShipAi.IContentCallback.TetherStatusType.None;
                         npc.TetherObjectEvent(npc.Id, @event.Object, @event.Tether, @event.Position);
                         break;
                 }
-                if (@event.Kind >= EventQuiet && @event.Kind <= EventTether)
+                if (@event.Kind >= NpcShipEventKind.Quiet && @event.Kind <= NpcShipEventKind.Tether)
                 {
                     @event.Timer = 0;
                 }
                 return;
             }
 
-            case (int)ControllerMessage.ObjectDestroyed:
+            case ObjectDestroyedMessage destroyed:
             {
-                ObjectDestroyedMessage destroyed = (ObjectDestroyedMessage)data!;
-
                 int index = FindIndex(waiting => waiting.Npc.Id == destroyed.Object);
                 if (index >= 0)
                 {
@@ -60,13 +57,11 @@ public class NpcShipEvents : List<NpcShipEvent>
                 break;
             }
 
-            case (int)ControllerMessage.CommComplete:
+            case CommCompleteMessage done:
             {
-                CommCompleteMessage done = (CommCompleteMessage)data!;
-
                 foreach (NpcShipEvent waiting in this)
                 {
-                    if (waiting.Npc.Id == done.Sender && waiting.ReportLine == (int)done.Line && done.Result == 0)
+                    if (waiting.Npc.Id == done.Sender && waiting.ReportLine == (int)done.Line && done.Result == CommResult.Said)
                     {
                         waiting.Npc.ReportTarget();
                         return;
@@ -77,7 +72,7 @@ public class NpcShipEvents : List<NpcShipEvent>
         }
     }
 
-    public void SetReportLine(NpcShip? npc, int value)
+    public void SetReportLine(NpcShip npc, int value)
     {
         NpcShipEvent? found = Find(waiting => waiting.Npc.Id == npc.Id);
         if (found != null)
@@ -86,15 +81,14 @@ public class NpcShipEvents : List<NpcShipEvent>
             return;
         }
 
-        NpcShipEvent @event = new();
+        NpcShipEvent @event = new() { Npc = npc };
 
-        @event.Npc = npc;
         @event.Timer = 0;
         @event.ReportLine = value;
         Add(@event);
     }
 
-    public void Cancel(NpcShip? npc)
+    public void Cancel(NpcShip npc)
     {
         NpcShipEvent? found = Find(waiting => waiting.Npc.Id == npc.Id);
         if (found != null)
@@ -103,27 +97,27 @@ public class NpcShipEvents : List<NpcShipEvent>
         }
     }
 
-    public void Delay(NpcShip? npc, float delay)
+    public void Delay(NpcShip npc, float delay)
     {
         uint id = ContentModule.NextTimerId();
 
         npc.SetQuiet(true);
-        npc.ReportCountdown = 5;
+        npc.ReportCountdown = NpcShip.ReportCountdownStart;
 
         NpcShipEvent @event = EventOf(npc);
         @event.Timer = id;
-        @event.Kind = EventQuiet;
+        @event.Kind = NpcShipEventKind.Quiet;
 
-        LastLead = NoLead;
-        LastTether = NoTether;
+        LastLead = ShipAi.IContentCallback.LeadProgressType.None;
+        LastTether = ShipAi.IContentCallback.TetherStatusType.None;
         StartTimer(id, delay);
     }
 
-    public void DelayLead(NpcShip? npc, uint objectId, ShipAi.IContentCallback.LeadProgressType lead, float distance, in Vector position)
+    public void DelayLead(NpcShip npc, ObjectId objectId, ShipAi.IContentCallback.LeadProgressType lead, float distance, in Vector position)
     {
         uint id = ContentModule.NextTimerId();
         NpcShipEvent @event = EventOf(npc);
-        @event.Kind = EventLead;
+        @event.Kind = NpcShipEventKind.Lead;
         @event.Timer = id;
         @event.Object = objectId;
         @event.Lead = lead;
@@ -134,11 +128,11 @@ public class NpcShipEvents : List<NpcShipEvent>
         LastLead = lead;
     }
 
-    public void DelayTether(NpcShip? npc, uint objectId, ShipAi.IContentCallback.TetherStatusType tether, in Vector position)
+    public void DelayTether(NpcShip npc, ObjectId objectId, ShipAi.IContentCallback.TetherStatusType tether, in Vector position)
     {
         uint id = ContentModule.NextTimerId();
         NpcShipEvent @event = EventOf(npc);
-        @event.Kind = EventTether;
+        @event.Kind = NpcShipEventKind.Tether;
         @event.Timer = id;
         @event.Object = objectId;
         @event.Tether = tether;
@@ -156,24 +150,15 @@ public class NpcShipEvents : List<NpcShipEvent>
             return found;
         }
 
-        NpcShipEvent @event = new();
-        @event.Npc = npc;
+        NpcShipEvent @event = new() { Npc = npc };
         @event.ReportLine = 0;
         Add(@event);
         return @event;
     }
 
     internal const float ReportDelay = 30.0f;
-    internal const ShipAi.IContentCallback.LeadProgressType NoLead = (ShipAi.IContentCallback.LeadProgressType)0;
-    internal const ShipAi.IContentCallback.TetherStatusType NoTether = (ShipAi.IContentCallback.TetherStatusType)0;
-    internal const int EventQuiet = 0;
-    internal const int EventLead = 1;
-    internal const int EventTether = 3;
-
     internal static void StartTimer(uint id, float seconds)
     {
-        Controllers.TimerExpired timer = new(id);
-
-        GameApi.SetTimer(ContentModule.Current._spaceSupportId, timer, seconds);
+        GameApi.SetTimer(ContentModule.Current._spaceSupportId, new TimerExpiredMessage { Id = id }, seconds);
     }
 }

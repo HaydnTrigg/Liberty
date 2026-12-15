@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Flight;
@@ -21,16 +22,16 @@ public class GameLightAnimation
     public float Time;
     public float LightRange;
 
-    public void Start(LightAnimations.Animation? animation, float lightRange, float rangeScale, float timeScale, float startTime)
+    public void Start(LightAnimations.Animation animation, float lightRange, float rangeScale, float timeScale, float startTime)
     {
         Stop();
 
         Animation = animation;
-        Frames = Animation!.GetBuffer();
+        Frames = Animation.GetBuffer();
         FrameCount = Animation.Frames.Count;
         for (int frameIndex = 0; frameIndex < FrameCount; frameIndex++)
         {
-            Frames![frameIndex].CopyFrom(Animation.Frames[frameIndex]);
+            Frames[frameIndex].CopyFrom(Animation.Frames[frameIndex]);
             Frames[frameIndex].Time *= timeScale;
             Frames[frameIndex].Range *= rangeScale;
         }
@@ -38,7 +39,7 @@ public class GameLightAnimation
         Time = startTime;
         LightRange = lightRange;
         CurrentFrame = 0;
-        if (Frames![FrameCount - 1].Time <= Time)
+        if (Frames[FrameCount - 1].Time <= Time)
         {
             CurrentFrame = -1;
             return;
@@ -52,7 +53,7 @@ public class GameLightAnimation
         }
     }
 
-    public void Update(float seconds, GameLight? light)
+    public void Update(float seconds, GameLight light)
     {
         if (Frames == null || CurrentFrame < 0)
         {
@@ -88,16 +89,16 @@ public class GameLightAnimation
             color.R = (byte)FloatToInt(color.R + (next.Color.R - current.Color.R) * fraction);
             color.G = (byte)FloatToInt(color.G + (next.Color.G - current.Color.G) * fraction);
             color.B = (byte)FloatToInt(color.B + (next.Color.B - current.Color.B) * fraction);
-            light!.SetColor(color);
+            light.SetColor(color);
             light.SetFalloff((current.Range + (next.Range - current.Range) * fraction) * LightRange);
         }
         else if (Frames[FrameCount - 1].Last == -1)
         {
-            light!.StopAnimation();
+            light.StopAnimation();
         }
         else
         {
-            light!.SetColor(Frames[FrameCount - 1].Color);
+            light.SetColor(Frames[FrameCount - 1].Color);
             light.SetFalloff(Frames[FrameCount - 1].Range * LightRange);
         }
     }
@@ -106,7 +107,7 @@ public class GameLightAnimation
     {
         if (Animation != null)
         {
-            Animation.GiveBack(Frames);
+            Animation.GiveBack(Require(Frames));
             Frames = null;
             Animation = null;
         }

@@ -64,12 +64,9 @@ internal sealed class MotionList
 
     public void Free()
     {
-        MotionNode? node = First;
-        while (Count != 0)
+        while (First != null)
         {
-            MotionNode? next = node!.Next;
-            Free(node);
-            node = next;
+            Free(First);
         }
     }
 

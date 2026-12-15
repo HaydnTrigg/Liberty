@@ -1,3 +1,5 @@
+using Liberty.Game.Content;
+
 namespace Liberty.Game.Network;
 
 public class ServerGameflowUpdateMissionComputerPacket : Packet
@@ -6,10 +8,10 @@ public class ServerGameflowUpdateMissionComputerPacket : Packet
 
     public ServerGameflowUpdateMissionComputerPacket()
     {
-        SetType(ServerPacketType.GameflowUpdateMissionComputer);
+        SetType(PacketType.GameflowUpdateMissionComputer);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -19,10 +21,10 @@ public class ServerGameflowUpdateMissionComputerPacket : Packet
         int sizeAt = Cursor.Position;
         if (!WriteUInt32(0) ||
             !WriteUInt32(Mission.Id) ||
-            !WriteUInt32(Mission.Base) ||
+            !WriteId(Mission.Base) ||
             !WriteUInt32(Mission.OfferId) ||
-            !WriteUInt32(Mission.ResponseType) ||
-            !WriteInt32(Mission.MissionType) ||
+            !WriteUInt32((uint)Mission.ResponseType) ||
+            !WriteUInt32((uint)Mission.MissionType + 1) ||
             !WriteFormattedText(Mission.Destination) ||
             !WriteFormattedText(Mission.Title) ||
             !WriteFormattedText(Mission.Text) ||
@@ -34,7 +36,7 @@ public class ServerGameflowUpdateMissionComputerPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -45,11 +47,12 @@ public class ServerGameflowUpdateMissionComputerPacket : Packet
         }
 
         uint end = Cursor.Size + size;
+        uint kindPlusOne = 0;
         if (!ReadUInt32(ref Mission.Id) ||
-            !ReadUInt32(ref Mission.Base) ||
+            !ReadId(ref Mission.Base) ||
             !ReadUInt32(ref Mission.OfferId) ||
-            !ReadUInt32(ref Mission.ResponseType) ||
-            !ReadInt32(ref Mission.MissionType) ||
+            !ReadEnum(ref Mission.ResponseType) ||
+            !ReadUInt32(ref kindPlusOne) ||
             !ReadFormattedText(Mission.Destination) ||
             !ReadFormattedText(Mission.Title) ||
             !ReadFormattedText(Mission.Text) ||
@@ -57,6 +60,7 @@ public class ServerGameflowUpdateMissionComputerPacket : Packet
         {
             return Cursor.Error;
         }
+        Mission.MissionType = (MissionKind)(kindPlusOne - 1);
         if (Cursor.Size != end)
         {
             return PacketResult.InvalidArgument;

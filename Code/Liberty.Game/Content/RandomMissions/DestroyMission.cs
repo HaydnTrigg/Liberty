@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Players;
@@ -16,7 +19,12 @@ public class DestroyMission : RandomMission
 
     public new CountedReference<DestroyMissionInfo> Info = new();
 
-    public SystemInfo? System;
+    [AllowNull]
+    public SystemInfo System
+    {
+        get => field ?? throw new InvalidOperationException("The mission's system is not known.");
+        set;
+    }
 
     public VectorSet<uint> PendingMachines = new();
 
@@ -27,9 +35,9 @@ public class DestroyMission : RandomMission
     public DestroyMission(uint id, Controllers.CreateParameters? parameters) : base(id, parameters)
     {
         Info = new CountedReference<DestroyMissionInfo>((DestroyMissionInfo?)parameters);
-        System = SystemInfo.Get(Info.Object!.System);
+        System = SystemInfo.Get(Info.Required.System);
 
-        MissionType = Info.Object.Encounters[0].Object!.MissionType;
+        MissionType = Info.Required.Encounters[0].Required.MissionType;
         Start();
     }
 
@@ -44,47 +52,51 @@ public class DestroyMission : RandomMission
         base.Destruct();
     }
 
-    public override int GetMissionSystem()
+    public override SystemId GetMissionSystem()
     {
         if (RunningMachines.Count == 0)
         {
-            return (int)System!.GetId();
+            return System.GetId();
         }
-        return (int)FindEncounter(RunningMachines[0])!.GetSystem();
+        return FindEncounter(RunningMachines[0]).GetSystem();
     }
 
-    public override int GetJumpPref()
+    public override ConnectionType GetJumpPref()
     {
-        return Info.Object!.JumpPreference;
+        return Info.Required.JumpPreference;
     }
 
-    public override bool HandleEvent(StateMachineEvent? @event, int state)
+    private void SetState(State state) => SetState((int)state);
+
+    public override bool HandleEvent(StateMachineEvent @event, int state) => HandleEvent(@event, (State)state);
+
+    private bool HandleEvent(StateMachineEvent @event, State state)
     {
         switch (state)
         {
-            case IStateMachine.AnyState:
+            case State.StateAny:
                 break;
 
-            case (int)State.StateStart:
+            case State.StateStart:
                 if (StateMachineEvents.IsEnterEvent(@event))
                 {
                     MissionTitle.Clear();
                     MissionOffer.Clear();
-                    MissionTitle.BeginMadLib(IdsMissionTitle + Info.Object!.Encounters[0].Object!.MissionType);
-                    MissionOffer.CopyFrom(Info.Object.Text);
+                    MissionTitle.BeginMadLib(FormattedStringIds.IdsMissionTitle + (uint)Info.Required.Encounters[0].Required.MissionType);
+                    MissionOffer.CopyFrom(Info.Required.Text);
 
-                    StateMachineMessage timeout = new(IStateMachine.TimeoutMessage);
+                    TimeoutStateMessage timeout = new();
                     SendDelayedMessageToSelf(timeout, StartDelay, SmMessageScope.CurrentState, 0);
                     return true;
                 }
-                if (StateMachineEvents.GetStateMessage(@event, GetState(), IStateMachine.TimeoutMessage) != null)
+                if (StateMachineEvents.GetStateMessage<TimeoutStateMessage>(@event, GetState()) != null)
                 {
-                    SetState((int)State.StateMakeEncounters);
+                    SetState(State.StateMakeEncounters);
                     return true;
                 }
                 return false;
 
-            case (int)State.StateMakeEncounters:
+            case State.StateMakeEncounters:
                 if (StateMachineEvents.IsEnterEvent(@event))
                 {
                     StartEncounters();
@@ -93,19 +105,19 @@ public class DestroyMission : RandomMission
                 }
                 return false;
 
-            case (int)State.StateRunning:
+            case State.StateRunning:
             {
-                StateMachineMessage? failed = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterTimer);
+                EncounterTimerMessage? failed = StateMachineEvents.GetStateMessage<EncounterTimerMessage>(@event, GetState());
                 if (failed != null)
                 {
                     uint machine = failed.GetSender();
                     RunningMachines.Remove(machine);
                     RemoveStateMachineById(machine);
-                    FailureReason = (int)((EncounterTimerMessage)failed).Value;
-                    SetState((int)State.StateFailed);
+                    FailureReason = failed.Value;
+                    SetState(State.StateFailed);
                     return true;
                 }
-                StateMachineMessage? done = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterDone);
+                EncounterDoneMessage? done = StateMachineEvents.GetStateMessage<EncounterDoneMessage>(@event, GetState());
                 if (done != null)
                 {
                     EndEncounter(done.GetSender());
@@ -113,7 +125,7 @@ public class DestroyMission : RandomMission
                     {
                         if (PendingMachines.Count == 0)
                         {
-                            SetState((int)State.StateSucceeded);
+                            SetState(State.StateSucceeded);
                         }
                         else
                         {
@@ -125,7 +137,7 @@ public class DestroyMission : RandomMission
                 return false;
             }
 
-            case (int)State.StateSucceeded:
+            case State.StateSucceeded:
                 if (StateMachineEvents.IsEnterEvent(@event))
                 {
                     Succeed();
@@ -133,7 +145,7 @@ public class DestroyMission : RandomMission
                 }
                 return false;
 
-            case (int)State.StateFailed:
+            case State.StateFailed:
                 if (StateMachineEvents.IsEnterEvent(@event))
                 {
                     MissionFailed(FailureReason);
@@ -145,41 +157,45 @@ public class DestroyMission : RandomMission
                 return false;
         }
 
-        StateMachineMessage? started = StateMachineEvents.GetStateMessage(@event, GetState(), EncounterMessageId.EncounterStarted);
+        EncounterStartedMessage? started = StateMachineEvents.GetStateMessage<EncounterStartedMessage>(@event, GetState());
         if (started != null)
         {
             if (RunningMachines.Count == 0)
             {
-                SetState((int)State.StateRunning);
+                SetState(State.StateRunning);
             }
             StartingMachines.Remove(started.GetSender());
             RunningMachines.AddUnique(started.GetSender());
             return true;
         }
 
-        if (@event!.GetEventType() != StateMachineEventType.User)
+        ControllerMessage? controller = StateMachineEvents.GetControllerMessage<ControllerMessage>(@event);
+
+        if (controller == null)
+
         {
+
             return false;
+
         }
 
-        ControllerEvent controller = (ControllerEvent)@event;
 
-        switch (controller.Event)
+        switch (controller)
         {
-            case (int)ControllerMessage.Heartbeat:
+            case HeartbeatMessage:
                 RefreshObjectives();
                 break;
 
-            case (int)ControllerMessage.ObjectDestroyed:
+            case ObjectDestroyedMessage:
                 if (RunningMachines.Count != 0)
                 {
                     return true;
                 }
                 break;
 
-            case (int)ControllerMessage.GroupMemberRemoved:
+            case GroupMemberRemovedMessage removed:
             {
-                EncounterEventMessage message = new((uint)controller.Data!);
+                EncounterEventMessage message = new() { Client = removed.Client };
                 foreach (uint machine in RunningMachines)
                 {
                     SendImmediateMessage(message, machine);
@@ -187,15 +203,15 @@ public class DestroyMission : RandomMission
                 break;
             }
 
-            case (int)ControllerMessage.WriteSave:
+            case WriteSaveMessage save:
             {
-                ContentSaveData save = (ContentSaveData)controller.Data!;
-                if (GameApi.SinglePlayer() && save.Client == OwnerPlayer!.GetClient() &&
-                    (RunningMachines.Count == 0 || FindEncounter(RunningMachines[0])!.IsRunning()))
+                if (GameApi.SinglePlayer() && save.Client == RequiredOwnerPlayer.GetClient() &&
+                    (RunningMachines.Count == 0 || FindEncounter(RunningMachines[0]).IsRunning()))
                 {
-                    save.File!.WriteLine("[RandomMission]");
-                    save.File!.WriteLine(Invariant($"type = {Name}"));
-                    Info.Object!.Save(save.File);
+                    TextWriter file = save.File;
+                    file.WriteLine("[RandomMission]");
+                    file.WriteLine(Invariant($"type = {Name}"));
+                    Info.Required.Save(file);
                 }
                 break;
             }
@@ -210,15 +226,13 @@ public class DestroyMission : RandomMission
 
     public void StartEncounters()
     {
-        foreach (CountedReference<EncounterDescription> encounter in Info.Object!.Encounters)
+        foreach (CountedReference<EncounterDescription> encounter in Info.Required.Encounters)
         {
-            EncounterGroup? group = null;
-
-            encounter.Object!.Mission = this;
-            EncounterGroup.CreateEncounter(encounter.Object, ref group);
+            encounter.Required.Mission = this;
+            EncounterGroup group = EncounterGroup.CreateEncounter(encounter.Required);
 
             AddStateMachine(group);
-            PendingMachines.AddUnique(group!.GetId());
+            PendingMachines.AddUnique(group.GetId());
         }
     }
 
@@ -233,7 +247,7 @@ public class DestroyMission : RandomMission
         StartingMachines.AddUnique(machine);
         PendingMachines.Remove(machine);
 
-        StateMachineMessage message = new(EncounterMessageId.EncounterStart);
+        EncounterStartMessage message = new();
         SendDelayedMessage(message, NextEncounterDelay, machine);
     }
 
@@ -243,57 +257,57 @@ public class DestroyMission : RandomMission
         RemoveStateMachineById(id);
     }
 
-    public virtual uint GetFailureText(int reason)
+    public virtual StringId GetFailureText(MissionFailureReason reason)
     {
         switch (reason)
         {
-            case 0:
-                return 13085;
-            case 1:
-                return 13086;
-            case 2:
-                return 13087;
-            case 3:
-                return 13088;
-            case 4:
-                return 13089;
-            case 5:
-                return 13090;
-            case 6:
-                return 13096;
-            case 7:
-                return 13097;
-            case 8:
-                return 13098;
-            case 9:
-                return 13091;
-            case 10:
-                return 13092;
-            case 11:
-            case 13:
-                return 13093;
-            case 12:
-                return 13094;
-            case 14:
-                return 13095;
+            case MissionFailureReason.None:
+                return (StringId)13085;
+            case MissionFailureReason.Aborted:
+                return (StringId)13086;
+            case MissionFailureReason.PlayerDied:
+                return (StringId)13087;
+            case MissionFailureReason.GroupLivesExhausted:
+                return (StringId)13088;
+            case MissionFailureReason.CargoDestroyed:
+                return (StringId)13089;
+            case MissionFailureReason.EscapePodDestroyed:
+                return (StringId)13090;
+            case MissionFailureReason.DestroyTargetAbandoned:
+                return (StringId)13096;
+            case MissionFailureReason.TractorTargetAbandoned:
+                return (StringId)13097;
+            case MissionFailureReason.EscapePodAbandoned:
+                return (StringId)13098;
+            case MissionFailureReason.EscapePodDestroyedInTransit:
+                return (StringId)13091;
+            case MissionFailureReason.EscapePodAtWrongBase:
+                return (StringId)13092;
+            case MissionFailureReason.RanFromBattle:
+            case MissionFailureReason.DockedDuringBattle:
+                return (StringId)13093;
+            case MissionFailureReason.GroupRanFromBattle:
+                return (StringId)13094;
+            case MissionFailureReason.LeftGame:
+                return (StringId)13095;
             default:
-                return 1;
+                return FormattedStringIds.IdsSpace;
         }
     }
 
-    public override void MissionFailed(int reason)
+    public override void MissionFailed(MissionFailureReason reason)
     {
         FormattedText text = new();
         text.BeginMadLib(GetFailureText(reason));
         if (PlayerList.Count != 0)
         {
-            Player.DisplayMissionMessage(PlayerList[0]!.GetClient(), text, MissionMessageType.Failure, true);
+            Player.DisplayMissionMessage(PlayerList[0].GetClient(), text, MissionMessageType.Failure, true);
         }
 
         base.MissionFailed(reason);
     }
 
-    public override void PlayerFailed(uint player, int reason)
+    public override void PlayerFailed(ClientId player, MissionFailureReason reason)
     {
         FormattedText text = new();
         text.BeginMadLib(GetFailureText(reason));
@@ -304,7 +318,7 @@ public class DestroyMission : RandomMission
 
     public override void Succeed()
     {
-        Reward = Info.Object!.Reward;
+        Reward = Info.Required.Reward;
         base.Succeed();
     }
 
@@ -312,7 +326,7 @@ public class DestroyMission : RandomMission
     {
         foreach (uint machine in RunningMachines)
         {
-            FindEncounter(machine)!.CleanUp();
+            FindEncounter(machine).CleanUp();
         }
 
         base.EndMission();
@@ -320,25 +334,26 @@ public class DestroyMission : RandomMission
 
     public enum State
     {
-        StateStart = 0,
+        StateAny = IStateMachine.AnyState,
 
-        StateMakeEncounters = 1,
+        StateStart,
 
-        StateRunning = 2,
+        StateMakeEncounters,
 
-        StateSucceeded = 3,
+        StateRunning,
 
-        StateFailed = 4,
+        StateSucceeded,
+
+        StateFailed,
     }
 
     internal const float StartDelay = 1.1f;
 
     internal const float NextEncounterDelay = 0.01f;
 
-    internal const uint IdsMissionTitle = 13050;
-
-    internal static EncounterGroup? FindEncounter(uint id)
+    internal static EncounterGroup FindEncounter(uint id)
     {
-        return (EncounterGroup?)ContentModule.Current._messageRouter!.FindHandler(id);
+        return (EncounterGroup?)ContentModule.Current.RequiredMessageRouter.FindHandler(id)
+            ?? throw new InvalidOperationException($"There is no encounter {id}.");
     }
 }

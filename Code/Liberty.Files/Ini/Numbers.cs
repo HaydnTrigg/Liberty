@@ -8,6 +8,8 @@ namespace Liberty.Files.Ini;
 
 public static class Numbers
 {
+    private const int MaxHexExponent = 100000;
+
     private const byte HexDigitClass = 0x10;
     private const byte SpaceClass = 0x40;
 
@@ -439,7 +441,7 @@ public static class Numbers
                 int exponent = 0;
                 while (exponentIndex < text.Length && IsDigit(text[exponentIndex]))
                 {
-                    exponent = Math.Min(exponent * 10 + text[exponentIndex++] - '0', 100000);
+                    exponent = Math.Min(exponent * 10 + text[exponentIndex++] - '0', MaxHexExponent);
                 }
                 scale += negative ? -exponent : exponent;
             }

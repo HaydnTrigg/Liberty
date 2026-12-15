@@ -14,19 +14,20 @@ public class GcsPlayerHailSequence : GcsSequence
 
     public SystemInfo? System;
 
-    public ContentPlayer? Player;
+    public ContentPlayer Player;
 
-    public NpcShip? Npc;
+    public NpcShip Npc;
 
-    public GcsPlayerHailSequence(GcsPlayerHailEvent? @event)
+    public GcsPlayerHailSequence(GcsPlayerHailEvent @event)
     {
-        System = @event.System;
+        SystemInfo system = @event.RequiredSystem;
+        System = system;
         Player = @event.Player;
         Npc = @event.Npc;
 
         Lines.EnsureCapacity(2);
 
-        NpcShip? speaker = Npc;
+        NpcShip speaker = Npc;
         if (Npc.Leader != -1)
         {
             NpcDirectives? leader = NpcGroups.FindGroupLeader(Npc.Leader);
@@ -37,16 +38,16 @@ public class GcsPlayerHailSequence : GcsSequence
         }
 
         float attitude = 0;
-        Reputations.GetAttitude(speaker.Reputation.GetReputation(), Player.GetReputation(), ref attitude);
+        Reputations.GetAttitude(speaker.RequiredReputation.GetReputation(), Player.GetReputation(), ref attitude);
         if (!(attitude >= ReputationScale.Hostile) || !speaker.IsSpacePop())
         {
             return;
         }
 
-        uint ship = Player.GetShip().GetId();
+        ObjectId ship = Player.RequiredShip.GetId();
         if (speaker.IsInCombat())
         {
-            GcsSequence.AddSequenceLine(this, ref System, new GcsHailCombatBlowoff(System, speaker.GetId(), ship));
+            GcsSequence.AddSequenceLine(this, ref System, new GcsHailCombatBlowoff(system, speaker.GetId(), ship));
             return;
         }
 
@@ -54,12 +55,12 @@ public class GcsPlayerHailSequence : GcsSequence
             GameSupport.GetTimeDifference(speaker.GetHailTime(), GameSupport.GetGameTime()) < GcsSequence.HailRepeatTime)
         {
             speaker.SetHailedBy(Player);
-            GcsSequence.AddSequenceLine(this, ref System, new GcsHailBlowoff(System, speaker.GetId(), ship));
+            GcsSequence.AddSequenceLine(this, ref System, new GcsHailBlowoff(system, speaker.GetId(), ship));
             return;
         }
 
         speaker.SetHailedBy(Player);
-        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsThisIs(System, speaker.GetId(), Player.GetShipId())))
+        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsThisIs(system, speaker.GetId(), Player.GetShipId())))
         {
             return;
         }
@@ -67,9 +68,9 @@ public class GcsPlayerHailSequence : GcsSequence
         switch (speaker.GetBehaviorType())
         {
             case MetaBehaviorType.Trade:
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsTradeHome(System, speaker.GetId(), ship)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsTradeHome(system, speaker.GetId(), ship)))
                 {
-                    GcsLine cargo = new GcsTradeCargo(System, speaker.GetId(), ship);
+                    GcsLine cargo = new GcsTradeCargo(system, speaker.GetId(), ship);
                     if (cargo.CanSend())
                     {
                         Lines.Add(cargo);
@@ -77,21 +78,21 @@ public class GcsPlayerHailSequence : GcsSequence
                     else
                     {
                         cargo.Delete();
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(System, speaker.GetId(), ship));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(system, speaker.GetId(), ship));
                     }
                 }
                 break;
 
             case MetaBehaviorType.PatrolPath:
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(System, speaker.GetId(), ship)) &&
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(System, speaker.GetId(), ship)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(system, speaker.GetId(), ship)) &&
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(system, speaker.GetId(), ship)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolWaypoints(System, speaker.GetId(), ship));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolWaypoints(system, speaker.GetId(), ship));
                 }
                 break;
 
             case MetaBehaviorType.Wander:
-                GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(System, speaker.GetId(), ship));
+                GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(system, speaker.GetId(), ship));
                 break;
         }
     }

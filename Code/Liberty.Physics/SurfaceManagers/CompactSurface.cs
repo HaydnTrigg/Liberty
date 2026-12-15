@@ -1,3 +1,4 @@
+using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
 
@@ -11,9 +12,9 @@ internal sealed class CompactSurface
 	public FloatTriple RotationInertia;
 	public float UpperLimitRadius;
 	public uint MaxFactorSurfaceDeviation;
-	private CompactLedgeTreeNode _ledgeTreeRoot;
+	private readonly CompactLedgeTreeNode _ledgeTreeRoot;
 
-	internal void SetCompactLedgeTreeRoot(CompactLedgeTreeNode root) { _ledgeTreeRoot = root; }
+	internal CompactSurface(CompactLedgeTreeNode ledgeTreeRoot) { _ledgeTreeRoot = ledgeTreeRoot; }
 
 	public CompactLedgeTreeNode GetCompactLedgeTreeRoot()
 	{

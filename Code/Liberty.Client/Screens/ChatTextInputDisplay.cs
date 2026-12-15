@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Interface;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Screens;
 
@@ -16,8 +18,9 @@ public class ChatTextInputDisplay : RichTextEditWindow
     }
 
     internal Chat.GroupMembers? _members;
+    private Chat.GroupMembers Members => _members ?? throw new InvalidOperationException("The chat input has no members.");
     public int MembersChanges = 0;
-    internal Chat.ChatImage _background = new();
+    internal Chat.ChatImage _background = new() { Name = "ChatBackground" };
     public ChatId Target = new();
     public RenderDisplayList SystemName = new();
     public RenderDisplayList LocalName = new();
@@ -36,20 +39,19 @@ public class ChatTextInputDisplay : RichTextEditWindow
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        bool result = base.Setup(parent, 0);
+        bool result = base.Setup(parent, null);
         Outline = true;
         _background.RepeatWidth = 0.08f;
         _background.RepeatHeight = 0.05333333f;
-        _background.Name = "ChatBackground";
         Width = Chat.InputWidth;
         Height = Chat.InputHeight;
-        Chat.ReadText(SystemName, 0, 0x6003B, "DEBUG - system");
-        Chat.ReadText(LocalName, 0, 0x6003A, "DEBUG - local");
-        Chat.ReadText(GroupName, 0, 0x60039, "DEBUG - group");
-        Chat.ReadText(ConsoleName, 0, 0x60038, "DEBUG - console");
-        Chat.ReadText(UniverseName, 0, 0x6003C, "DEBUG - universe");
+        Chat.ReadText(SystemName, TextStyle.None, IdsSystem, "DEBUG - system");
+        Chat.ReadText(LocalName, TextStyle.None, IdsLocal, "DEBUG - local");
+        Chat.ReadText(GroupName, TextStyle.None, IdsGroup, "DEBUG - group");
+        Chat.ReadText(ConsoleName, TextStyle.None, IdsConsole, "DEBUG - console");
+        Chat.ReadText(UniverseName, TextStyle.None, IdsUniverse, "DEBUG - universe");
         if (Chat.s_groupMembers != null)
         {
             _members = Chat.s_groupMembers;
@@ -60,7 +62,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         Size = new WindowSize(Width * 0.5f, Height * 0.5f, 0.0f);
         MouseAreaOffset = new Vector(Width * 0.5f, Height * 0.5f, 0.0f);
         ZOrder = 7;
-        Layer = 7;
+        Layer = NeuroNet.TopLayer;
         return result;
     }
 
@@ -71,7 +73,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         if (Target == ChatId.System)
         {
             next = ChatId.System;
-            foreach (KeyValuePair<ChatId, Chat.GroupMember> entry in _members!._members)
+            foreach (KeyValuePair<ChatId, Chat.GroupMember> entry in Members._members)
             {
                 if (!entry.Key.IsChannel && entry.Key != self)
                 {
@@ -86,7 +88,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         }
         else
         {
-            List<ChatId> ids = _members!.Ids();
+            List<ChatId> ids = Members.Ids();
             int index = ids.FindIndex(id => Chat.ChatIdGreater.s_order.Compare(id, Target) == 0);
             if (index != -1)
             {
@@ -124,7 +126,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         else if (Target == ChatId.Group || Target == ChatId.System)
         {
             previous = ChatId.System;
-            List<ChatId> ids = _members!.Ids();
+            List<ChatId> ids = Members.Ids();
             for (int idIndex = ids.Count - 1; idIndex >= 0; idIndex--)
             {
                 if (ids[idIndex].IsChannel)
@@ -141,7 +143,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         else
         {
             previous = ChatId.System;
-            List<ChatId> ids = _members!.Ids();
+            List<ChatId> ids = Members.Ids();
             int index = ids.FindIndex(id => Chat.ChatIdGreater.s_order.Compare(id, Target) == 0);
             if (index != -1)
             {
@@ -171,40 +173,40 @@ public class ChatTextInputDisplay : RichTextEditWindow
     {
         string text = " ";
         RenderDisplayList? name = null;
-        ushort style;
+        TextStyle style;
         if (id == ChatId.System)
         {
-            style = RichTextStyle.System;
+            style = TextStyle.System;
             name = SystemName;
             SetOutlineColor(InterfaceColors.LightBlue);
         }
         else if (id == ChatId.Local)
         {
-            style = Chat.StyleLocal;
+            style = TextStyle.Local;
             name = LocalName;
             SetOutlineColor(InterfaceColors.Green);
         }
         else if (id == ChatId.Group)
         {
-            style = Chat.StyleGroup;
+            style = TextStyle.Group;
             name = GroupName;
             SetOutlineColor(Chat.s_colorGroup);
         }
         else if (id == ChatId.Universe)
         {
-            style = Chat.StyleUniverse;
+            style = TextStyle.Universe;
             name = UniverseName;
             SetOutlineColor(Chat.s_colorUniverse);
         }
         else if (id == ChatId.Console)
         {
-            style = Chat.StyleConsole;
+            style = TextStyle.Console;
             name = ConsoleName;
             SetOutlineColor(InterfaceColors.Green);
         }
         else
         {
-            style = Chat.StylePlayer;
+            style = TextStyle.Private;
             if (_members != null)
             {
                 name = _members.FindName(id);
@@ -253,7 +255,7 @@ public class ChatTextInputDisplay : RichTextEditWindow
         base.Draw();
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Pause)
         {
@@ -265,9 +267,9 @@ public class ChatTextInputDisplay : RichTextEditWindow
         return true;
     }
 
-    public override bool HandleKey(KeyMapState? state)
+    public override bool HandleKey(KeyMapState state)
     {
-        if (state!.Down && Active)
+        if (state.Down && Active)
         {
             switch (state.Key)
             {
@@ -298,4 +300,10 @@ public class ChatTextInputDisplay : RichTextEditWindow
         }
         return base.HandleKey(state);
     }
+
+    internal const StringId IdsSystem = (StringId)0x6003B;
+    internal const StringId IdsLocal = (StringId)0x6003A;
+    internal const StringId IdsGroup = (StringId)0x60039;
+    internal const StringId IdsConsole = (StringId)0x60038;
+    internal const StringId IdsUniverse = (StringId)0x6003C;
 }

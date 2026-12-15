@@ -8,13 +8,14 @@ public class GcsDockHailSequence : GcsSequence
 {
     public SystemInfo? System;
 
-    public uint Sender;
+    public ObjectId Sender;
 
-    public uint Receiver;
+    public ObjectId Receiver;
 
-    public GcsDockHailSequence(GcsCommEvent? @event)
+    public GcsDockHailSequence(GcsCommEvent @event)
     {
-        System = @event.System;
+        SystemInfo system = @event.RequiredSystem;
+        System = system;
         Sender = @event.Sender;
         Receiver = @event.Receiver;
 
@@ -23,7 +24,7 @@ public class GcsDockHailSequence : GcsSequence
         int receiverReputation = 0;
         SpaceObjects.GetReputation(Receiver, ref receiverReputation);
 
-        ControlledObject? station = System.FindObject(Sender);
+        ControlledObject? station = system.FindObject(Sender);
         if (station == null)
         {
             System = null;
@@ -39,12 +40,12 @@ public class GcsDockHailSequence : GcsSequence
         float attitude = 0;
         Reputations.GetAttitude(stationReputation.GetReputation(), receiverReputation, ref attitude);
 
-        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockHail(System, Sender, Receiver, attitude)))
+        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockHail(system, Sender, Receiver, attitude)))
         {
             return;
         }
 
-        NpcShip? npc = System.FindNpcShip(Receiver);
+        NpcShip? npc = system.FindNpcShip(Receiver);
         if (npc == null || !npc.IsSpacePop())
         {
             return;
@@ -52,12 +53,12 @@ public class GcsDockHailSequence : GcsSequence
 
         if (!(attitude > ReputationScale.Hostile))
         {
-            GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailAngry(System, Receiver, Sender));
+            GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailAngry(system, Receiver, Sender));
             return;
         }
 
-        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailAnswer(System, Receiver, Sender)) ||
-            !GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailReceived(System, Sender, Receiver)))
+        if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailAnswer(system, Receiver, Sender)) ||
+            !GcsSequence.AddSequenceLine(this, ref System, new GcsDockHailReceived(system, Sender, Receiver)))
         {
             return;
         }
@@ -65,9 +66,9 @@ public class GcsDockHailSequence : GcsSequence
         switch (npc.GetBehaviorType())
         {
             case MetaBehaviorType.Trade:
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsTradeHome(System, Receiver, Sender)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsTradeHome(system, Receiver, Sender)))
                 {
-                    GcsLine cargo = new GcsTradeCargo(System, Receiver, Sender);
+                    GcsLine cargo = new GcsTradeCargo(system, Receiver, Sender);
                     if (cargo.CanSend())
                     {
                         Lines.Add(cargo);
@@ -75,23 +76,23 @@ public class GcsDockHailSequence : GcsSequence
                     else
                     {
                         cargo.Delete();
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(System, Receiver, Sender));
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(system, Receiver, Sender));
                     }
                 }
                 break;
 
             case MetaBehaviorType.PatrolPath:
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(System, Receiver, Sender)) &&
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(System, Receiver, Sender)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(system, Receiver, Sender)) &&
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(system, Receiver, Sender)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolWaypoints(System, Receiver, Sender));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolWaypoints(system, Receiver, Sender));
                 }
                 break;
 
             case MetaBehaviorType.Wander:
-                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(System, Receiver, Sender)))
+                if (GcsSequence.AddSequenceLine(this, ref System, new GcsPatrolHome(system, Receiver, Sender)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(System, Receiver, Sender));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsGoingTo(system, Receiver, Sender));
                 }
                 break;
         }

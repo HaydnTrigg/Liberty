@@ -4,11 +4,9 @@ namespace Liberty.Game.Server.Space;
 
 public static class SystemDatabase
 {
-    public const uint SolarIdBit = 0x80000000;
-
     public static void Startup()
     {
-        global::System.Collections.Generic.SortedDictionary<uint, StarSystem> systems = ServerModule.Current._systemMap;
+        global::System.Collections.Generic.SortedDictionary<SystemId, StarSystem> systems = ServerModule.Current._systemMap;
         for (Universe.StarSystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
             if (!systems.TryGetValue(system.GetId(), out StarSystem? starSystem))
@@ -46,7 +44,7 @@ public static class SystemDatabase
             AnimationDatabase.Update(delta);
         }
 
-        global::System.Collections.Generic.HashSet<uint> updated = new();
+        global::System.Collections.Generic.HashSet<SystemId> updated = new();
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
         {
             if (!updated.Add(player.System))

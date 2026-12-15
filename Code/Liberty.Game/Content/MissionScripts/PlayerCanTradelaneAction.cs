@@ -9,7 +9,7 @@ public class PlayerCanTradelaneAction : TriggerAction
 
     public List<TradeLaneException> Exceptions = new();
 
-    public PlayerCanTradelaneAction(MissionBase? mission) : base(mission)
+    public PlayerCanTradelaneAction(MissionBase mission) : base(mission)
     {
         CanUseTradeLanes = true;
     }
@@ -20,8 +20,8 @@ public class PlayerCanTradelaneAction : TriggerAction
 
         for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex += 2)
         {
-            uint first = GameApi.GetNicknameId(ini.GetValueString(valueIndex));
-            uint last = GameApi.GetNicknameId(ini.GetValueString(valueIndex + 1));
+            ObjectId first = ObjectId.FromNickname(ini.GetValueString(valueIndex));
+            ObjectId last = ObjectId.FromNickname(ini.GetValueString(valueIndex + 1));
             Exceptions.Add(new TradeLaneException(first, last));
         }
     }
@@ -30,7 +30,7 @@ public class PlayerCanTradelaneAction : TriggerAction
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            Mission.OwnerPlayer.SetTradeLanes(CanUseTradeLanes, Exceptions);
+            Mission.RequiredOwnerPlayer.SetTradeLanes(CanUseTradeLanes, Exceptions);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
 
@@ -8,7 +9,12 @@ internal class SimulationEvent
 	public float DeltaTime;
 	public float InverseDeltaTime;
 	public PhysicsEnvironment Environment;
-	public SimulationUnit SimulatedUnit;
+	private SimulationUnit? _simulatedUnit;
+	public SimulationUnit SimulatedUnit
+	{
+		get => _simulatedUnit ?? throw new InvalidOperationException("No simulation unit is running its controllers.");
+		set => _simulatedUnit = value;
+	}
 
 	public SimulationEvent(PhysicsEnvironment environment, float deltaTime)
 	{

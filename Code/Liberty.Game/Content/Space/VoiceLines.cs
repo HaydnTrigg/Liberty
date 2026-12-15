@@ -5,7 +5,7 @@ namespace Liberty.Game.Content.Space;
 
 public static class VoiceLines
 {
-    public static void SendNpcComm(uint sender, uint receiver, global::System.ReadOnlySpan<uint> lines, uint voice, uint name, Costume? costume, uint text, float delay, bool global)
+    public static void SendNpcComm(ObjectId sender, ObjectId receiver, global::System.ReadOnlySpan<uint> lines, uint voice, StringId name, Costume? costume, StringId text, float delay, bool global)
     {
         SpaceObjects.SendComm(sender, receiver, voice, costume, name, lines, text, delay, global);
     }

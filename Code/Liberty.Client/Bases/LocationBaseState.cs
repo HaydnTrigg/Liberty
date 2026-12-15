@@ -8,5 +8,5 @@ public class LocationBaseState
 
     public LocationMarket Market = new();
 
-    public uint StartRoom = 0;
+    public RoomId StartRoom;
 }

@@ -4,7 +4,7 @@ namespace Liberty.Client.Bases;
 
 public class ExitDoorButton : RoomButton
 {
-    public int State = 0;
+    public ExitDoorState State = ExitDoorState.Idle;
 
     public bool Launch = false;
 
@@ -12,9 +12,9 @@ public class ExitDoorButton : RoomButton
 
     public override void Activate()
     {
-        if (State == 0)
+        if (State == ExitDoorState.Idle)
         {
-            State = 1;
+            State = ExitDoorState.FadingOut;
             Time = 0.0f;
             ScreenFade.Fade(1.0f, (float)(1.0 / ScreenFade.Duration));
             Mouse.SetEnabled(false);
@@ -24,22 +24,22 @@ public class ExitDoorButton : RoomButton
 
     public override void Update(float deltaTime)
     {
-        if (State == 0)
+        if (State == ExitDoorState.Idle)
         {
             return;
         }
 
-        if (State == 1)
+        if (State == ExitDoorState.FadingOut)
         {
             Time += deltaTime;
             if (Time >= ScreenFade.Duration)
             {
-                State = 2;
+                State = ExitDoorState.FadedOut;
                 Mouse.SetEnabled(true);
                 ScreenFade.SetAlpha(1.0f);
             }
         }
-        else if (State == 2)
+        else if (State == ExitDoorState.FadedOut)
         {
             if (!Launch)
             {
@@ -57,7 +57,7 @@ public class ExitDoorButton : RoomButton
                     BaseSupport.EndInSpaceflight();
                 }
             }
-            State = 0;
+            State = ExitDoorState.Idle;
         }
     }
 }

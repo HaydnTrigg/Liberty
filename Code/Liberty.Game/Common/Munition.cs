@@ -6,14 +6,14 @@ public abstract class Munition : Projectile
     {
     }
 
-    public Archetype.Munition? MunitionArchetype()
+    public Archetype.Munition MunitionArchetype()
     {
-        return (Archetype.Munition?)archetype;
+        return (Archetype.Munition)GetArchetype();
     }
 
     public new static Munition? Cast(GameObject? @object)
     {
-        return @object != null && (@object.ObjectClass & GameObject.Class.MunitionMask) == GameObject.Class.MunitionMask ? (Munition)@object : null;
+        return @object as Munition;
     }
 
     public new static Munition? Cast(ICommonObjectLink? @base)

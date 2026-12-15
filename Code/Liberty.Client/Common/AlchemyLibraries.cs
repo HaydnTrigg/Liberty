@@ -27,14 +27,14 @@ public static class AlchemyLibraries
         try
         {
             var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out libraryFile) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out libraryFile) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 GameLog.Error($"Failed to load {(string)file}.");
                 return -1;
             }
 
             RenderHost.Alchemy.Nodes.Read(libraryFile);
-            RenderHost.Alchemy!.Runtime.EffectLibrary!.Read(libraryFile);
+            RenderHost.RequiredAlchemy.Runtime.EffectLibrary.Read(libraryFile);
 
             int id = s_nextId++;
             s_libraries.Add(file.Value, new LoadedLibrary { ReferenceCount = 1, Id = id });

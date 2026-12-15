@@ -12,7 +12,7 @@ public static class HotspotMouse
         s_suspended = false;
     }
 
-    public static bool MouseButton(uint message, global::Liberty.Platform.Interop.Point? point)
+    public static bool MouseButton(uint message, global::Liberty.Platform.Interop.Point point)
     {
         if (s_suspended)
         {
@@ -25,7 +25,7 @@ public static class HotspotMouse
         }
         if (message == WindowMessages.LeftButtonDown)
         {
-            s_current.Notify(Hotspot.MouseClick);
+            s_current.Notify(HotspotMouseEvent.Click);
         }
         return true;
     }
@@ -35,12 +35,12 @@ public static class HotspotMouse
         s_tracking = false;
         if (s_current != null)
         {
-            s_current.Notify(Hotspot.MouseLeave);
+            s_current.Notify(HotspotMouseEvent.Leave);
         }
         s_current = null;
     }
 
-    public static bool MouseMove(global::Liberty.Platform.Interop.Point? point)
+    public static bool MouseMove(global::Liberty.Platform.Interop.Point point)
     {
         if (s_suspended)
         {
@@ -86,10 +86,10 @@ public static class HotspotMouse
     internal static bool s_tracking = false;
     internal static global::Liberty.Platform.Interop.Point s_lastPoint;
 
-    internal static void Track(global::Liberty.Platform.Interop.Point? point)
+    internal static void Track(global::Liberty.Platform.Interop.Point point)
     {
         s_tracking = true;
-        s_lastPoint = point!.Value;
+        s_lastPoint = point;
         Hotspot? found = null;
         Hotspot.Find(point, ref found);
         if (found == s_current)
@@ -99,12 +99,12 @@ public static class HotspotMouse
 
         if (s_current != null)
         {
-            s_current.Notify(Hotspot.MouseLeave);
+            s_current.Notify(HotspotMouseEvent.Leave);
         }
         s_current = found;
         if (s_current != null)
         {
-            s_current.Notify(Hotspot.MouseEnter);
+            s_current.Notify(HotspotMouseEvent.Enter);
         }
     }
 
@@ -116,7 +116,7 @@ public static class HotspotMouse
             ((Event.IHandler)this).Add(UserCommand.Button0);
         }
 
-        public virtual bool Handle(int @event)
+        public virtual bool Handle(UserCommand @event)
         {
             global::Liberty.Platform.Interop.Point point = Mouse.Position;
             switch (@event)
@@ -132,7 +132,7 @@ public static class HotspotMouse
                     }
 
                 case UserCommand.Button0:
-                    if (KeyMap.GetState()!.Down)
+                    if (KeyMap.GetState().Down)
                     {
                         return MouseButton(WindowMessages.LeftButtonDown, point);
                     }

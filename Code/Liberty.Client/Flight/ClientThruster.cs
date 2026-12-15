@@ -1,5 +1,7 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
@@ -13,12 +15,12 @@ public class ClientThruster : ClientEquip
         base.Destruct();
     }
 
-    public ClientThruster(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientThruster(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        ThrusterEquip? thruster = (ThrusterEquip?)this.Equipment;
-        ArchetypeClient.Thruster? clientArchetype =
-            (ArchetypeClient.Thruster?)thruster!.GetArchetype()!.ClientObject;
-        if (clientArchetype!.HardpointParticles.Value.Length != 0 && !clientArchetype.Particles.IsEmpty())
+        ThrusterEquip thruster = (ThrusterEquip)this.RequiredEquipment;
+        ArchetypeClient.Thruster clientArchetype =
+            (ArchetypeClient.Thruster)thruster.GetArchetype().RequiredClientObject;
+        if (clientArchetype.HardpointParticles.Value.Length != 0 && !clientArchetype.Particles.IsEmpty())
         {
             int index = default;
             global::Liberty.Engine.Scene.HardpointInfo placement = default;
@@ -34,36 +36,36 @@ public class ClientThruster : ClientEquip
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipDisconnecting:
+            case EquipDisconnectingNotification:
                 if (OwnerIsLivingPlayer())
                 {
                     Messaging.Say(s_thrusterDestroyed);
                 }
-                Owner!.Effects.Remove(Flame);
+                Owner.Effects.Remove(Flame);
                 break;
 
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 if (Flame.Effect != null)
                 {
                     Flame.Effect.SetStrength(1.0f);
                 }
                 break;
 
-            case INotify.Event.EquipDeactivated:
+            case EquipDeactivatedNotification:
                 if (Flame.Effect != null)
                 {
                     Flame.Effect.SetStrength(0.0f);
                 }
                 break;
 
-            case INotify.Event.NotEnoughPower:
-                if (Owner!.OwnerPlayer() == Player.ClientId)
+            case NotEnoughPowerNotification:
+                if (Owner.OwnerPlayer() == Player.ClientId)
                 {
-                    Owner.ToggleThrusters(false, (int)Player.ClientId);
+                    Owner.ToggleThrusters(false, Player.ClientId);
                 }
                 break;
 
@@ -71,7 +73,7 @@ public class ClientThruster : ClientEquip
                 break;
         }
 
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
     internal static readonly uint s_thrusterDestroyed = NicknameId.Create("thruster_destroyed");

@@ -4,6 +4,6 @@ public class ClientLaunchCompletePacket : ValuePairPacket
 {
     public ClientLaunchCompletePacket()
     {
-        SetType(ClientPacketType.LaunchComplete);
+        SetType(PacketType.LaunchComplete);
     }
 }

@@ -6,7 +6,7 @@ namespace Liberty.Game.Content.Players;
 
 public class PlayerShip : NpcDirectives
 {
-    public uint LastJumpObject;
+    public ObjectId LastJumpObject;
 
     public double PeaceTime;
 
@@ -14,23 +14,23 @@ public class PlayerShip : NpcDirectives
 
     public int ThreatCount;
 
-    public PlayerShip(PlayerShipInfo? info) : base(info)
+    public PlayerShip(PlayerShipInfo info) : base(info)
     {
-        LastJumpObject = 0;
+        LastJumpObject = ObjectId.None;
         PeaceTime = ContentTime.NotSet;
         ThreatCount = 0;
 
-        Id = info!.Ship;
+        Id = info.Ship;
 
         ShipAi.SetPersonalityParameters parameters = new();
         parameters.PersonalityValid = false;
-        parameters.StateGraph = StateGraphs.GetStateGraph("PLAYER", (StateGraphs.GraphType)0);
+        parameters.StateGraph = StateGraphs.GetStateGraph("PLAYER", StateGraphs.GraphType.Leader);
         parameters.ContentCallback = null;
         parameters.DirectiveCallback = null;
         ShipAi.SubmitState(Id, parameters);
     }
 
-    public void SetLastJumpObject(uint target)
+    public void SetLastJumpObject(ObjectId target)
     {
         this.LastJumpObject = target;
 
@@ -38,12 +38,12 @@ public class PlayerShip : NpcDirectives
         SpaceObjects.GetType(target, ref type);
 
         ContentPlayer? player = ContentPlayer.FindByShip(GetId());
-        if (player != null && (type & ObjectType.JumpHole) != 0)
+        if (player != null && type == ObjectType.JumpHole)
         {
             player.Stats.VisitHole(target);
 
-            uint system = 0;
-            uint targetHole = 0;
+            SystemId system = SystemId.None;
+            ObjectId targetHole = ObjectId.None;
             SpaceObjects.GetJumpTarget(target, ref system, ref targetHole);
             player.Stats.VisitHole(targetHole);
         }
@@ -56,11 +56,11 @@ public class PlayerShip : NpcDirectives
             threat.TimeUnseen += time;
         }
 
-        SystemInfo? shipSystem = GetSystem();
+        SystemInfo shipSystem = RequiredSystem;
         Vector position = GetPosition();
-        foreach (NpcShip? npc in shipSystem!.Ships)
+        foreach (NpcShip npc in shipSystem.Ships)
         {
-            Vector offset = npc!.GetPosition() - position;
+            Vector offset = npc.GetPosition() - position;
             if (offset.MagnitudeSquared() > ThreatRange * ThreatRange)
             {
                 continue;
@@ -73,7 +73,7 @@ public class PlayerShip : NpcDirectives
             {
                 if (GameApi.SinglePlayer())
                 {
-                    Reputations.GetAttitude(npc.Reputation!.GetReputation(), Reputation!.GetReputation(), ref attitude);
+                    Reputations.GetAttitude(npc.RequiredReputation.GetReputation(), RequiredReputation.GetReputation(), ref attitude);
                     if (attitude > ReputationScale.Hostile)
                     {
                         continue;
@@ -83,7 +83,7 @@ public class PlayerShip : NpcDirectives
             }
             else
             {
-                Reputations.GetAttitude(npc.Reputation!.GetReputation(), Reputation!.GetReputation(), ref attitude);
+                Reputations.GetAttitude(npc.RequiredReputation.GetReputation(), RequiredReputation.GetReputation(), ref attitude);
                 if (attitude <= ReputationScale.Hostile)
                 {
                     NearThreats.Add(new PlayerThreat(npc));

@@ -2,8 +2,8 @@ namespace Liberty.Game.Network;
 
 public class ServerBurnFusePacket : Packet
 {
-    public uint Inflictor = 0;
-    public uint Object = 0;
+    public ObjectId Inflictor = ObjectId.None;
+    public ObjectId Object = ObjectId.None;
     public uint Fuse = 0;
     public ushort SubObject = 0;
     public float FuseTime = 0.0f;
@@ -13,14 +13,14 @@ public class ServerBurnFusePacket : Packet
     public ServerBurnFusePacket()
     {
         SubObject = SubObjectIds.None;
-        SetType(ServerPacketType.BurnFuse);
+        SetType(PacketType.BurnFuse);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Inflictor) ||
-            !WriteUInt32(Object) ||
+            !WriteId(Inflictor) ||
+            !WriteId(Object) ||
             !WriteUInt32(Fuse) ||
             !WriteUInt16(SubObject) ||
             !WriteSingle(FuseTime) ||
@@ -32,11 +32,11 @@ public class ServerBurnFusePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Inflictor) ||
-            !ReadUInt32(ref Object) ||
+        if (!ReadId(ref Inflictor) ||
+            !ReadId(ref Object) ||
             !ReadUInt32(ref Fuse) ||
             !ReadUInt16(ref SubObject) ||
             !ReadSingle(ref FuseTime) ||

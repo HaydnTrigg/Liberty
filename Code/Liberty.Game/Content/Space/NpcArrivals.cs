@@ -9,17 +9,17 @@ namespace Liberty.Game.Content.Space;
 
 public static class NpcArrivals
 {
-    public static void SetNpcRoute(SystemInfo? system, MetaBehaviorRoute? route, NpcShipInfo? info)
+    public static void SetNpcRoute(SystemInfo system, MetaBehaviorRoute route, NpcShipInfo info)
     {
-        MetaBehaviorParameters parameters = (MetaBehaviorParameters)info!.Behavior;
+        MetaBehaviorParameters parameters = (MetaBehaviorParameters)info.RequiredBehavior;
         bool wander = parameters.Type == MetaBehaviorType.Wander;
         VectorSet<uint> classes = info.Members;
-        uint affiliation = info.Reputation.Object!.GetAffiliation();
+        ReputationGroupId affiliation = info.Reputation.Required.GetAffiliation();
         Vector anywhere = new Vector(0.0f, 0.0f, 0.0f);
-        uint home = 0;
-        uint destination = 0;
+        ObjectId home = ObjectId.None;
+        ObjectId destination = ObjectId.None;
 
-        if (route!.Type == 2)
+        if (route.Type == ArrivalMethod.Object)
         {
             home = route.Home;
             if (wander)
@@ -32,9 +32,9 @@ public static class NpcArrivals
                 int min = -1;
                 int max = -1;
 
-                if (path.Usage.HasFlag(PathUsage.Trade))
+                if (path.IsTradeRoute)
                 {
-                    if (route.Patrol.PathDirection == 1)
+                    if (route.Patrol.PathDirection == PathDirection.Forward)
                     {
                         min = route.Patrol.PathStart;
                     }
@@ -45,55 +45,56 @@ public static class NpcArrivals
                     }
                 }
 
-                destination = system!.PickTarget(classes, AnyReputation, affiliation, home, path, min, max, 0.0f, AnyType);
+                destination = system.PickTarget(classes, affiliation, home, path, min, max, 0.0f, ObjectTypeSet.All);
                 route.Patrol.PathEnd = PickObjectPoint(path, destination, min, max, route.Patrol.PathEnd);
-                if (destination == 0)
+                if (destination == ObjectId.None)
                 {
                     destination = home;
                 }
             }
             else
             {
-                destination = system!.PickDockTarget(classes, AnyReputation, affiliation, home, anywhere, -1.0f,
-                    RouteObjectTypes);
+                destination = system.PickDockTarget(classes, affiliation, home, anywhere, -1.0f,
+                    s_routeObjectTypes);
             }
         }
-        else if (route.Type == 1)
+        else if (route.Type == ArrivalMethod.TradeLane)
         {
-            TradeLane? lane = null;
             Vector position = default;
 
-            system!.FindTradeLane(route.Ring, ref lane);
-            switch (system.GetLaneDirection(route.Ring, route.NextRing))
+            PathDirection direction = system.GetLaneDirection(route.Ring, route.NextRing);
+            if (direction == PathDirection.None)
             {
-            case -1:
-                position = lane!.Start;
-                home = system.PickDockTarget(classes, AnyReputation, affiliation, 0, lane.End, LaneBaseRange,
-                    RouteObjectTypes);
+                return;
+            }
+            TradeLane lane = system.RequireTradeLane(route.Ring);
+            switch (direction)
+            {
+            case PathDirection.Backward:
+                position = lane.Start;
+                home = system.PickDockTarget(classes, affiliation, ObjectId.None, lane.End, LaneBaseRange,
+                    s_routeObjectTypes);
                 break;
 
-            case 0:
-                return;
-
-            case 1:
-                position = lane!.End;
-                home = system.PickDockTarget(classes, AnyReputation, affiliation, 0, lane.Start, LaneBaseRange,
-                    RouteObjectTypes);
+            case PathDirection.Forward:
+                position = lane.End;
+                home = system.PickDockTarget(classes, affiliation, ObjectId.None, lane.Start, LaneBaseRange,
+                    s_routeObjectTypes);
                 break;
             }
 
             if (wander)
             {
-                if (home == 0)
+                if (home == ObjectId.None)
                 {
-                    home = system.PickDockTarget(classes, AnyReputation, affiliation, 0, anywhere, -1.0f,
-                        RouteObjectTypes);
+                    home = system.PickDockTarget(classes, affiliation, ObjectId.None, anywhere, -1.0f,
+                        s_routeObjectTypes);
                 }
                 destination = home;
             }
             else
             {
-                VectorSet<TradeLane?> lanes = new();
+                VectorSet<TradeLane> lanes = new();
 
                 system.FindLanes(position, LaneBaseRange, lanes);
 
@@ -101,31 +102,31 @@ public static class NpcArrivals
 
                 if (GameRandom.Chance(0.5f) || onlyLane)
                 {
-                    destination = system.PickDockTarget(classes, AnyReputation, affiliation, home, position,
-                        LaneBaseRange, RouteObjectTypes);
+                    destination = system.PickDockTarget(classes, affiliation, home, position,
+                        LaneBaseRange, s_routeObjectTypes);
                 }
 
                 lanes.Remove(lane);
-                while (destination == 0 && lanes.Count != 0)
+                while (destination == ObjectId.None && lanes.Count != 0)
                 {
                     int index = GameRandom.Index(lanes.Count);
-                    TradeLane? nearLane = lanes[index];
+                    TradeLane nearLane = lanes[index];
                     bool startNearer =
-                        (nearLane!.Start - position).MagnitudeSquared() < (nearLane.End - position).MagnitudeSquared();
+                        (nearLane.Start - position).MagnitudeSquared() < (nearLane.End - position).MagnitudeSquared();
 
-                    destination = system.PickDockTarget(classes, AnyReputation, affiliation, home,
-                        startNearer ? nearLane.End : nearLane.Start, LaneBaseRange, RouteObjectTypes);
+                    destination = system.PickDockTarget(classes, affiliation, home,
+                        startNearer ? nearLane.End : nearLane.Start, LaneBaseRange, s_routeObjectTypes);
                     lanes.RemoveAt(index);
                 }
-                if (destination == 0)
+                if (destination == ObjectId.None)
                 {
-                    destination = system.PickDockTarget(classes, AnyReputation, affiliation, home, anywhere, -1.0f,
-                        RouteObjectTypes);
+                    destination = system.PickDockTarget(classes, affiliation, home, anywhere, -1.0f,
+                        s_routeObjectTypes);
                 }
-                if (home == 0)
+                if (home == ObjectId.None)
                 {
-                    home = system.PickDockTarget(classes, AnyReputation, affiliation, destination, anywhere, -1.0f,
-                        RouteObjectTypes);
+                    home = system.PickDockTarget(classes, affiliation, destination, anywhere, -1.0f,
+                        s_routeObjectTypes);
                 }
             }
         }
@@ -136,13 +137,13 @@ public static class NpcArrivals
             if (path != null)
             {
                 int last = path.Points.Count - 1;
-                bool oneWay = path.Usage.HasFlag(PathUsage.Trade);
-                bool forward = route.Patrol.PathDirection == 1;
+                bool oneWay = path.IsTradeRoute;
+                bool forward = route.Patrol.PathDirection == PathDirection.Forward;
                 int start = route.Patrol.PathStart;
                 int min = !oneWay ? 0 : (forward ? start : 0);
                 int max = !oneWay ? last : (forward ? last : start);
 
-                destination = system!.PickTarget(classes, AnyReputation, affiliation, 0, path, min, max, 0.0f, AnyType);
+                destination = system.PickTarget(classes, affiliation, ObjectId.None, path, min, max, 0.0f, ObjectTypeSet.All);
                 route.Patrol.PathEnd = PickObjectPoint(path, destination, min, max, route.Patrol.PathEnd);
 
                 int homeMin;
@@ -159,9 +160,9 @@ public static class NpcArrivals
                     homeMax = !oneWay ? last : (forward ? start : last);
                 }
 
-                home = system.PickTarget(classes, AnyReputation, affiliation, destination, path, homeMin, homeMax,
-                    5000.0f, AnyType);
-                if (home == 0)
+                home = system.PickTarget(classes, affiliation, destination, path, homeMin, homeMax,
+                    5000.0f, ObjectTypeSet.All);
+                if (home == ObjectId.None)
                 {
                     home = destination;
                 }
@@ -170,39 +171,39 @@ public static class NpcArrivals
             {
                 if (GameRandom.Chance(0.5f))
                 {
-                    destination = system!.PickDockTarget(classes, AnyReputation, affiliation, 0, info.Position,
-                        LaneBaseRange, RouteObjectTypes);
+                    destination = system.PickDockTarget(classes, affiliation, ObjectId.None, info.Position,
+                        LaneBaseRange, s_routeObjectTypes);
                 }
-                if (destination == 0)
+                if (destination == ObjectId.None)
                 {
-                    destination = system!.PickDockTarget(classes, AnyReputation, affiliation, 0, anywhere, -1.0f,
-                        RouteObjectTypes);
+                    destination = system.PickDockTarget(classes, affiliation, ObjectId.None, anywhere, -1.0f,
+                        s_routeObjectTypes);
                 }
-                home = system!.PickDockTarget(classes, AnyReputation, affiliation, destination, anywhere, -1.0f,
-                    RouteObjectTypes);
+                home = system.PickDockTarget(classes, affiliation, destination, anywhere, -1.0f,
+                    s_routeObjectTypes);
             }
 
             if (wander)
             {
-                if (home == 0)
+                if (home == ObjectId.None)
                 {
                     home = destination;
                 }
-                else if (destination == 0)
+                else if (destination == ObjectId.None)
                 {
                     destination = home;
                 }
             }
         }
 
-        parameters.SetRoute(home, destination, info.Reputation.Object.GetReputation());
+        parameters.SetRoute(home, destination, info.Reputation.Required.GetReputation());
     }
 
-    public static void PlaceGroupSpawn(SpawnLocation? spawn, SystemInfo? system, SystemZone? zone, double maxDistance, MetaBehaviorRoute? route, List<NpcShipInfo> ships)
+    public static void PlaceGroupSpawn(SpawnLocation spawn, SystemInfo system, SystemZone? zone, double maxDistance, MetaBehaviorRoute route, List<NpcShipInfo> ships)
     {
-        ref readonly Vector origin = ref spawn!.Transform.Translation;
+        ref readonly Vector origin = ref spawn.Transform.Translation;
         List<SpawnObstacle> obstacles = new();
-        List<SystemZone?> zones = new();
+        List<SystemZone> zones = new();
 
         if (zone != null)
         {
@@ -214,27 +215,27 @@ public static class NpcArrivals
         Vector place = default;
         Vector target = default;
 
-        SystemPatrolPath? path = ships[0].Behavior.Type == MetaBehaviorType.PatrolPath && zone != null ? zone.GetPath() : null;
+        SystemPatrolPath? path = ships[0].RequiredBehavior.Type == MetaBehaviorType.PatrolPath && zone != null ? zone.GetPath() : null;
         List<(uint start, uint end)> segments = new();
 
-        if (path != null)
+        if (path != null && zone != null)
         {
-            path.GetZoneSegments(zone!.Zone, segments);
+            path.GetZoneSegments(zone.Zone, segments);
         }
 
-        if (segments.Count != 0)
+        if (segments.Count != 0 && path != null)
         {
             obstacles.Add(new SpawnObstacle(origin, spawn.Nearby ? 200.0f : PlayerClearance));
 
             (uint start, uint end) segment = segments[GameRandom.Index(segments.Count)];
 
             placed = SpawnPlaces.FindPathSpawnPlace(obstacles, null, null, zones, (float)maxDistance, origin,
-                path!.Points[(int)segment.start], path.Points[(int)segment.end], ref place, ref target, ref route!.Patrol.PathDirection,
+                path.Points[(int)segment.start], path.Points[(int)segment.end], ref place, ref target, ref route.Patrol.PathDirection,
                 system);
             if (placed)
             {
                 route.Patrol.Path = path;
-                route.Patrol.PathStart = (int)(route.Patrol.PathDirection == 1 ? segment.end : segment.start);
+                route.Patrol.PathStart = (int)(route.Patrol.PathDirection == PathDirection.Forward ? segment.end : segment.start);
             }
         }
         else
@@ -266,7 +267,7 @@ public static class NpcArrivals
             return;
         }
 
-        route.Type = 7;
+        route.Type = ArrivalMethod.Cruise;
         ships[0].Position = place;
 
         Matrix3 orientation = FacingOrientation(place, target);
@@ -276,61 +277,61 @@ public static class NpcArrivals
             ship.Orientation = orientation;
         }
 
-        AddFirstGoto(ships, target, ships[0].Behavior.Type == MetaBehaviorType.PatrolPath ? 500.0f : 100.0f);
+        AddFirstGoto(ships, target, ships[0].RequiredBehavior.Type == MetaBehaviorType.PatrolPath ? 500.0f : 100.0f);
     }
 
-    public static bool ArriveEncounter(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, bool[] methods, MetaBehaviorRoute arrival, uint affiliation, List<NpcShipInfo> ships)
+    public static bool ArriveEncounter(SpawnLocation spawn, SystemInfo system, SystemZone zone, double radius, IReadOnlySet<ArrivalMethod> methods, MetaBehaviorRoute arrival, ReputationGroupId affiliation, List<NpcShipInfo> ships)
     {
-        List<bool> methodsLeft = new(methods);
+        HashSet<ArrivalMethod> methodsLeft = new(methods);
 
         if (spawn.Nearby)
         {
-            methodsLeft[7] = true;
-            if (ships[0].Behavior == null || ships[0].Behavior.Type != MetaBehaviorType.PatrolPath)
+            methodsLeft.Add(ArrivalMethod.Cruise);
+            if (ships[0].Behavior is not { Type: MetaBehaviorType.PatrolPath })
             {
-                methodsLeft[8] = true;
-                methodsLeft[1] = false;
+                methodsLeft.Add(ArrivalMethod.Buzz);
+                methodsLeft.Remove(ArrivalMethod.TradeLane);
             }
         }
 
-        while (arrival.Type == 0)
+        while (arrival.Type == ArrivalMethod.None)
         {
-            if (!methodsLeft.Contains(true))
+            if (methodsLeft.Count == 0)
             {
                 return false;
             }
 
-            uint pick = (uint)GameRandom.Next(methodsLeft.Count);
+            ArrivalMethod method = (ArrivalMethod)GameRandom.Next((int)ArrivalMethod.Buzz + 1);
 
-            while (!methodsLeft[(int)(pick % (uint)methodsLeft.Count)])
+            while (!methodsLeft.Contains(method))
             {
-                pick++;
+                method = method == ArrivalMethod.Buzz ? ArrivalMethod.None : method + 1;
             }
 
-            switch (pick % (uint)methodsLeft.Count)
+            switch (method)
             {
-            case 7:
+            case ArrivalMethod.Cruise:
                 PlaceGroupSpawn(spawn, system, zone, radius, arrival, ships);
-                methodsLeft[7] = false;
+                methodsLeft.Remove(ArrivalMethod.Cruise);
                 break;
 
-            case 8:
+            case ArrivalMethod.Buzz:
                 ArriveCruise(spawn, system, zone, radius, arrival, ships);
-                methodsLeft[8] = false;
+                methodsLeft.Remove(ArrivalMethod.Buzz);
                 break;
 
-            case 2:
-            case 3:
-            case 4:
-            case 5:
-            case 6:
+            case ArrivalMethod.Object:
+            case ArrivalMethod.DockingRing:
+            case ArrivalMethod.JumpGate:
+            case ArrivalMethod.Station:
+            case ArrivalMethod.Capital:
                 ArriveDock(spawn, system, methodsLeft, arrival, affiliation, ships);
-                methodsLeft[2] = methodsLeft[3] = methodsLeft[4] = methodsLeft[5] = methodsLeft[6] = false;
+                methodsLeft.ExceptWith([ArrivalMethod.Object, ArrivalMethod.DockingRing, ArrivalMethod.JumpGate, ArrivalMethod.Station, ArrivalMethod.Capital]);
                 break;
 
-            case 1:
+            case ArrivalMethod.TradeLane:
                 ArriveLaunch(spawn, system, zone, arrival, ships);
-                methodsLeft[1] = false;
+                methodsLeft.Remove(ArrivalMethod.TradeLane);
                 break;
             }
         }
@@ -338,20 +339,17 @@ public static class NpcArrivals
     }
 
     internal const float PlayerClearance = 2500.0f;
-    internal const ObjectType RouteObjectTypes = ObjectType.DockingRing | ObjectType.JumpGate | ObjectType.Station | ObjectType.AirlockGate | ObjectType.JumpHole | ObjectType.Capital | ObjectType.Mining;
+    internal static readonly ObjectTypeSet s_routeObjectTypes = [ObjectType.DockingRing, ObjectType.JumpGate, ObjectType.Station, ObjectType.AirlockGate, ObjectType.JumpHole, ObjectType.Capital, ObjectType.Mining];
     internal const float LaneBaseRange = 20000.0f;
-    internal const int AnyReputation = -1;
-    internal const ObjectType AnyType = ObjectType.All;
-
-    internal static void CollectObstacles(SpawnLocation spawn, SystemInfo? system, List<SpawnObstacle> obstacles, bool spawnFirst)
+    internal static void CollectObstacles(SpawnLocation spawn, SystemInfo system, List<SpawnObstacle> obstacles, bool spawnFirst)
     {
         if (spawnFirst)
         {
             obstacles.AddRange(spawn.Obstacles);
         }
-        foreach (ContentPlayer? player in system!.GetPlayers())
+        foreach (ContentPlayer player in system.GetPlayers())
         {
-            if (player!.Ship != null && player.Ship.GetId() != spawn.PlayerShip!.Id)
+            if (player.Ship != null && player.Ship.GetId() != spawn.PlayerShip.Id)
             {
                 obstacles.Add(new SpawnObstacle(player.Ship.GetPosition(), PlayerClearance));
             }
@@ -381,17 +379,17 @@ public static class NpcArrivals
 
     internal static void AddFirstGoto(List<NpcShipInfo> ships, in Vector target, float range)
     {
-        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective directive, 1);
-        directive.SetTarget(target, range, -1.0f, 0, false, false);
+        NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective directive, ShipAi.DirectivePriority.MayFight);
+        directive.SetTarget(target, range, -1.0f, ObjectId.None, false, false);
         directive.Operation.KeepMoving = true;
         ships[0].Directives.Insert(0, directive);
     }
 
-    internal static void ArriveCruise(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, double radius, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
+    internal static void ArriveCruise(SpawnLocation spawn, SystemInfo system, SystemZone zone, double radius, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
     {
         ref readonly Vector origin = ref spawn.Transform.Translation;
         List<SpawnObstacle> obstacles = new();
-        List<SystemZone?> zones = new();
+        List<SystemZone> zones = new();
 
         zones.Add(zone);
         CollectObstacles(spawn, system, obstacles, true);
@@ -451,7 +449,7 @@ public static class NpcArrivals
             return;
         }
 
-        arrival.Type = 8;
+        arrival.Type = ArrivalMethod.Buzz;
         ships[0].Position = position;
 
         Vector back = position - target;
@@ -480,19 +478,24 @@ public static class NpcArrivals
         AddFirstGoto(ships, target, 401.0f);
     }
 
-    internal static void ArriveDock(SpawnLocation spawn, SystemInfo? system, List<bool> methods, MetaBehaviorRoute arrival, uint affiliation, List<NpcShipInfo> ships)
+    internal static void ArriveDock(SpawnLocation spawn, SystemInfo system, IReadOnlySet<ArrivalMethod> methods, MetaBehaviorRoute arrival, ReputationGroupId affiliation, List<NpcShipInfo> ships)
     {
         if (ships.Count != 1)
         {
             return;
         }
 
-        ObjectType types = (methods[3] ? ObjectType.DockingRing : 0) | (methods[4] ? ObjectType.JumpGate : 0) |
-            (methods[6] ? ObjectType.Capital : 0) | (methods[5] ? ObjectType.Station : 0);
+        ObjectTypeSet types =
+        [
+            methods.Contains(ArrivalMethod.DockingRing) ? ObjectType.DockingRing : ObjectType.None,
+            methods.Contains(ArrivalMethod.JumpGate) ? ObjectType.JumpGate : ObjectType.None,
+            methods.Contains(ArrivalMethod.Capital) ? ObjectType.Capital : ObjectType.None,
+            methods.Contains(ArrivalMethod.Station) ? ObjectType.Station : ObjectType.None,
+        ];
 
         if (spawn.Nearby)
         {
-            types &= ~(ObjectType.Gates | ObjectType.DockingRing);
+            types = types.Except(ObjectTypeSet.Gates).Except([ObjectType.DockingRing]);
         }
 
         VectorSet<uint> members = ships[0].Members;
@@ -510,7 +513,7 @@ public static class NpcArrivals
             radius = NpcRanges.DockArrival;
             nearOnly = true;
         }
-        else if (!spawn.Nearby && (types & ObjectType.Gates) != 0)
+        else if (!spawn.Nearby && types.Overlaps(ObjectTypeSet.Gates))
         {
             radius = NpcRanges.DockArrival;
             nearOnly = true;
@@ -526,12 +529,12 @@ public static class NpcArrivals
         List<SpawnObstacle> obstacles = new();
         bool found = false;
 
-        arrival.Home = 0;
+        arrival.Home = ObjectId.None;
         for (int tries = 0; tries < 3 && !found && usable; tries++)
         {
-            arrival.Home = system!.PickDockTarget(members, AnyReputation, affiliation, arrival.Home, origin, radius,
+            arrival.Home = system.PickDockTarget(members, affiliation, arrival.Home, origin, radius,
                 types);
-            if (NicknameId.IsNull(arrival.Home))
+            if (!arrival.Home.IsValid)
             {
                 continue;
             }
@@ -555,21 +558,21 @@ public static class NpcArrivals
             {
                 continue;
             }
-            arrival.Type = 2;
+            arrival.Type = ArrivalMethod.Object;
             found = true;
         }
     }
 
-    internal static void ArriveLaunch(SpawnLocation spawn, SystemInfo? system, SystemZone? zone, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
+    internal static void ArriveLaunch(SpawnLocation spawn, SystemInfo system, SystemZone? zone, MetaBehaviorRoute arrival, List<NpcShipInfo> ships)
     {
-        float range = spawn.ZoneKind != 2 ? 3750.0f : 0.0f;
-        uint entry = 0;
-        uint exit = 0;
+        float range = spawn.ZoneKind != SpawnZoneKind.ZoneAhead ? 3750.0f : 0.0f;
+        ObjectId entry = ObjectId.None;
+        ObjectId exit = ObjectId.None;
         Vector position = default;
         Matrix3 orientation = new Matrix3();
 
         LaneRingFinder.FindLaneSpawn(system, zone, spawn, ref entry, ref exit, ref position, ref orientation, range);
-        if (entry == 0)
+        if (entry == ObjectId.None)
         {
             return;
         }
@@ -585,21 +588,21 @@ public static class NpcArrivals
 
         arrival.Ring = entry;
         arrival.NextRing = exit;
-        arrival.Type = 1;
+        arrival.Type = ArrivalMethod.TradeLane;
         ships[0].Position = position;
         ships[0].Orientation = orientation;
 
-        NpcInstantTradelaneDirective? directive = (NpcInstantTradelaneDirective?)NpcDirective.Create(NpcDirectiveType.InstantTradelane);
+        NpcInstantTradelaneDirective directive = new();
         directive.SetTarget(entry, exit);
         ships[0].Directives.Insert(0, directive);
     }
 
-    internal static int PickObjectPoint(SystemPatrolPath? path, uint objectId, int min, int max, int fallbackPoint)
+    internal static int PickObjectPoint(SystemPatrolPath path, ObjectId objectId, int min, int max, int fallbackPoint)
     {
         List<int> points = new();
         List<int> inside = new();
 
-        path!.GetObjectPoints(objectId, points);
+        path.GetObjectPoints(objectId, points);
         foreach (int index in points)
         {
             if (index >= min && index <= max)

@@ -7,6 +7,8 @@ internal sealed class IKMatrix(int rows, int columns)
 {
     public const int MaximumDimension = 12;
 
+    private const int MaxIterations = 30;
+
     public readonly float[,] Elements = new float[MaximumDimension, MaximumDimension];
 
     public int Rows = rows;
@@ -226,7 +228,7 @@ internal sealed class IKMatrix(int rows, int columns)
 
         for (k = columnCount - 1; k >= 0; k--)
         {
-            for (iteration = 1; iteration <= 30; iteration++)
+            for (iteration = 1; iteration <= MaxIterations; iteration++)
             {
                 needsCancellation = true;
                 for (l = k; l >= 0; l--)
@@ -282,7 +284,7 @@ internal sealed class IKMatrix(int rows, int columns)
                     }
                     break;
                 }
-                if (iteration == 30)
+                if (iteration == MaxIterations)
                 {
                     return false;
                 }

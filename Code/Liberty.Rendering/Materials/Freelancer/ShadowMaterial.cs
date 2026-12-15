@@ -1,3 +1,4 @@
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Rendering.Materials.Appearance;
 
@@ -11,7 +12,7 @@ public sealed class ShadowMaterial : MaterialBase
 
     public override string TypeName => "ShadowMaterial";
 
-    public override MaterialFlags Flags => MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => false;
 
     public override bool Apply(MaterialContext? context)
     {
@@ -26,36 +27,36 @@ public sealed class ShadowMaterial : MaterialBase
 
     public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         bool result = false;
-        Pipeline.GetRenderState(RenderState.ZFunction, out uint oldZFunction);
+        Pipeline.GetRenderState(RenderState.ZFunction, out StateValue oldZFunction);
         uint stage = _passCount <= 1 ? 1u : 0u;
         Pipeline.SetTexture(stage, _shadow.Texture);
         if (stage == 1)
         {
             SetStageStates(1, MaterialStates.StageModulateCurrent);
         }
-        Pipeline.SetStageState(stage, StageState.AddressU, D3D8Values.AddressClamp);
-        Pipeline.SetStageState(stage, StageState.AddressV, D3D8Values.AddressClamp);
-        Pipeline.SetStageState(stage, StageState.TextureCoordinateIndex, D3D8Values.TextureCoordinateCameraSpacePosition);
-        Pipeline.SetStageState(stage, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount3 | D3D8Values.TextureTransformProjected);
+        Pipeline.SetTextureAddressU(stage, TextureAddress.Clamp);
+        Pipeline.SetTextureAddressV(stage, TextureAddress.Clamp);
+        Pipeline.SetTextureCoordinateGeneration(stage, TextureCoordinateGeneration.CameraSpacePosition);
+        Pipeline.SetTextureTransformFlags(stage, TextureTransformFlags.Count3 | TextureTransformFlags.Projected);
 
         if (context.Material != null)
         {
-            result = GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags);
+            result = GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         if (_passCount > 1)
         {
-            Pipeline.SetRenderState(RenderState.Lighting, 0);
-            Pipeline.SetRenderState(RenderState.ZFunction, D3D8Values.CompareLessEqual);
-            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
+            Pipeline.SetLighting(false);
+            Pipeline.SetZFunction(CompareFunction.LessEqual);
+            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
         }
 
-        Pipeline.SetStageState(stage, StageState.TextureCoordinateIndex, stage);
-        Pipeline.SetStageState(stage, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+        Pipeline.SetTextureCoordinateIndex(stage, stage);
+        Pipeline.SetTextureTransformFlags(stage, TextureTransformFlags.Disable);
         Pipeline.SetRenderState(RenderState.ZFunction, oldZFunction);
-        Pipeline.SetRenderState(RenderState.Lighting, 1);
+        Pipeline.SetLighting(true);
         return result;
     }
 

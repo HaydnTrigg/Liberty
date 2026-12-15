@@ -4,6 +4,6 @@ public class ServerSetEquipmentPacket : EquipmentListPacket
 {
     public ServerSetEquipmentPacket()
     {
-        SetType(ServerPacketType.SetEquipment);
+        SetType(PacketType.SetEquipment);
     }
 }

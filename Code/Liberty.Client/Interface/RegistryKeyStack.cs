@@ -63,7 +63,7 @@ public class RegistryKeyStack : global::System.IDisposable
         }
     }
 
-    public global::Microsoft.Win32.RegistryKey? Open(string? name, uint access)
+    public global::Microsoft.Win32.RegistryKey? Open(string? name)
     {
         global::Microsoft.Win32.RegistryKey? parent = Top();
         if (parent == null)
@@ -75,7 +75,7 @@ public class RegistryKeyStack : global::System.IDisposable
             return null;
         }
 
-        global::Microsoft.Win32.RegistryKey? key = parent.OpenSubKey(name ?? "", (access & KeyWrite) == KeyWrite);
+        global::Microsoft.Win32.RegistryKey? key = parent.OpenSubKey(name ?? "");
         if (key != null)
         {
             Push(key);
@@ -191,9 +191,9 @@ public class RegistryKeyStack : global::System.IDisposable
         return true;
     }
 
-    public void SetString(string? name, string? value)
+    public void SetString(string? name, string value)
     {
-        Top()?.SetValue(name, value!, global::Microsoft.Win32.RegistryValueKind.String);
+        Top()?.SetValue(name, value, global::Microsoft.Win32.RegistryValueKind.String);
     }
 
     public void SetInt(string? name, int value)
@@ -204,8 +204,4 @@ public class RegistryKeyStack : global::System.IDisposable
     public int Count;
 
     public global::Microsoft.Win32.RegistryKey?[] Keys = new global::Microsoft.Win32.RegistryKey?[MaxKeys];
-
-    public const uint KeyRead = 0x20019;
-
-    public const uint KeyWrite = 0x20006;
 }

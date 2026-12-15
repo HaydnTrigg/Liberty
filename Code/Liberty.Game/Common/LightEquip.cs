@@ -1,10 +1,12 @@
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class LightEquip : ExternalEquip
 {
-    public LightEquip(EquippedObject? owner, ushort id, Archetype.Light? archetype, bool temporary) : base(EquipType.Light, owner, id, archetype, temporary)
+    public LightEquip(EquippedObject owner, ushort id, Archetype.Light archetype, bool temporary) : base(EquipType.Light, owner, id, archetype, temporary)
     {
-        if (archetype!.AlwaysOn)
+        if (archetype.AlwaysOn)
         {
             base.Activate(true);
         }
@@ -16,9 +18,9 @@ public class LightEquip : ExternalEquip
         base.Destruct();
     }
 
-    public Archetype.Light? LightArchetype()
+    public Archetype.Light LightArchetype()
     {
-        return (Archetype.Light?)archetype;
+        return (Archetype.Light)archetype;
     }
 
     public override void NotifyCollisionGroupDestroyed(ushort group)
@@ -26,7 +28,7 @@ public class LightEquip : ExternalEquip
         if (IsUnderCollisionGroup(this, Owner, ParentConnector, group))
         {
             Disconnect();
-            Notify(INotify.Event.EquipDisconnecting, (long)Id);
+            Notify(new EquipDisconnectingNotification());
         }
     }
 }

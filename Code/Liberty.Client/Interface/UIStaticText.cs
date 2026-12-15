@@ -6,11 +6,11 @@ public class UIStaticText : StaticText
 
     public float BoxHeight = 0.0f;
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.TextParameters? textParameters = (UIPage.TextParameters?)argument;
+        UIPage.TextParameters? textParameters = (UIPage.TextParameters?)setup;
 
-        base.Setup(parent, argument);
+        base.Setup(parent, setup);
         Active = false;
         SetText("StaticText");
         if (textParameters != null)

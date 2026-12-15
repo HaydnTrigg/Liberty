@@ -6,7 +6,7 @@ namespace Liberty.Game.Content;
 
 public class SystemZone
 {
-    public SystemZone(uint id, SystemInfo? system)
+    public SystemZone(uint id, SystemInfo system)
     {
         Zone = id;
         this.System = system;
@@ -15,7 +15,7 @@ public class SystemZone
         IsTradeLane = false;
         LawfulMissions = false;
         UnlawfulMissions = false;
-        Type = 1;
+        Type = VignetteZoneTypes.Open;
     }
 
     public float GetRadius()
@@ -24,13 +24,13 @@ public class SystemZone
     }
 
     public uint Zone;
-    public SystemInfo? System;
+    public SystemInfo System;
     public SystemPatrolPath? Path;
     public bool Unpopulated;
     public bool IsTradeLane;
     public bool LawfulMissions;
     public bool UnlawfulMissions;
-    public uint Type;
+    public VignetteZoneTypes Type;
     public ZonePopulation Population = new();
 
     public bool Read(IniFileReader ini, SystemPathLabel pathLabel, bool readPopulation)
@@ -39,7 +39,7 @@ public class SystemZone
         {
             if (ini.IsValue("nickname"))
             {
-                if (ini.GetValueString()!.IndexOf("Tradelane", global::System.StringComparison.Ordinal) != -1)
+                if (ini.GetValueString().IndexOf("Tradelane", global::System.StringComparison.Ordinal) != -1)
                 {
                     ZoneShape shape = default;
                     Zones.GetShape(Zone, ref shape);
@@ -53,7 +53,7 @@ public class SystemZone
                         }
                     }
                 }
-                else if (ini.GetValueString()!.IndexOf("vignette", global::System.StringComparison.Ordinal) != -1)
+                else if (ini.GetValueString().IndexOf("vignette", global::System.StringComparison.Ordinal) != -1)
                 {
                     LawfulMissions = true;
                 }
@@ -72,14 +72,10 @@ public class SystemZone
             {
                 for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                 {
-                    string? usage = ini.GetValueString(valueIndex);
+                    string usage = ini.GetValueString(valueIndex);
                     if (string.Equals(usage, "trade", StringComparison.OrdinalIgnoreCase))
                     {
-                        pathLabel.Usage |= PathUsage.Trade;
-                    }
-                    else if (string.Equals(usage, "patrol", StringComparison.OrdinalIgnoreCase))
-                    {
-                        pathLabel.Usage |= PathUsage.Patrol;
+                        pathLabel.IsTradeRoute = true;
                     }
                 }
             }
@@ -106,7 +102,7 @@ public class SystemZone
                 LawfulMissions = false;
                 for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                 {
-                    string? type = ini.GetValueString(valueIndex);
+                    string type = ini.GetValueString(valueIndex);
                     if (string.Equals(type, "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
                         UnlawfulMissions = true;
@@ -123,18 +119,18 @@ public class SystemZone
             }
             else if (ini.IsValue("vignette_type"))
             {
-                string? type = ini.GetValueString(0);
+                string type = ini.GetValueString(0);
                 if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
                 {
-                    this.Type = 2;
+                    this.Type = VignetteZoneTypes.Field;
                 }
                 else if (string.Equals(type, "exclusion", StringComparison.OrdinalIgnoreCase))
                 {
-                    this.Type = 4;
+                    this.Type = VignetteZoneTypes.Exclusion;
                 }
                 else
                 {
-                    this.Type = 1;
+                    this.Type = VignetteZoneTypes.Open;
                 }
             }
             else if (readPopulation)
@@ -151,12 +147,14 @@ public class SystemZone
         return !Unpopulated || pathLabel.Zone != 0 || LawfulMissions || UnlawfulMissions;
     }
 
-    public WeightedVector<uint>? GetPopulation()
+    public WeightedVector<ReputationGroupId>? GetPopulation()
     {
-        WeightedVector<uint>? table = null;
+        WeightedVector<ReputationGroupId>? table = null;
         Zones.GetPopulation(Zone, ref table);
         return table;
     }
+
+    public WeightedVector<ReputationGroupId> RequiredPopulation => GetPopulation() ?? throw new InvalidOperationException("The zone has no population.");
 
     public float GetAttackWeight()
     {
@@ -180,7 +178,7 @@ public class SystemZone
         end = transform.RotateTranslate(new Vector(0.0f, size.Y * -0.5f, 0.0f));
     }
 
-    public void SetPath(SystemPatrolPath? path)
+    public void SetPath(SystemPatrolPath path)
     {
         this.Path = path;
     }

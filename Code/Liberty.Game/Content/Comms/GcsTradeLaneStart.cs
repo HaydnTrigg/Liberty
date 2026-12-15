@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsTradeLaneStart : GcsLine
 {
-    public GcsTradeLaneStart(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsTradeLaneStart(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDocker))
         {

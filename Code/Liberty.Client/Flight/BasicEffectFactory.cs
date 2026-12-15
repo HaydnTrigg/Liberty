@@ -6,7 +6,7 @@ public class BasicEffectFactory : CreateEffectFactory
 {
     public override Effect? CreateEffect()
     {
-        return new ParticleEffect(0);
+        return new ParticleEffect(EffectType.None);
     }
 
     public override Sound.Source? CreateSound()

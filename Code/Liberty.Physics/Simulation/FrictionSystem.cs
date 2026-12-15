@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
@@ -16,10 +17,10 @@ internal class FrictionSystem : IDependentController
 
 	internal PhysicsEnvironment _environment;
 
-	internal FrictionSystemStatic _staticController = new FrictionSystemStatic();
-	internal FrictionSystemEnergy _energyController = new FrictionSystemEnergy();
+	internal readonly FrictionSystemStatic _staticController;
+	internal readonly FrictionSystemEnergy _energyController;
 
-	internal ContactPoint _firstContactPoint;
+	internal ContactPoint? _firstContactPoint;
 
 	public VectorList<Core> CoresOfFrictionSystem = new VectorList<Core>();
 	public VectorList<Core> MovableCoresOfFrictionSystem = new VectorList<Core>();
@@ -31,9 +32,9 @@ internal class FrictionSystem : IDependentController
 
 	public bool UnionFindNecessary;
 
-	public ContactPoint GetFirstContactPoint() { return _firstContactPoint; }
-	public ContactPoint GetNextContactPoint(ContactPoint contactPoint) { return contactPoint._nextInFrictionSystem; }
-	public ContactPoint GetPreviousContactPoint(ContactPoint contactPoint) { return contactPoint._previousInFrictionSystem; }
+	public ContactPoint? GetFirstContactPoint() { return _firstContactPoint; }
+	public ContactPoint? GetNextContactPoint(ContactPoint contactPoint) { return contactPoint._nextInFrictionSystem; }
+	public ContactPoint? GetPreviousContactPoint(ContactPoint contactPoint) { return contactPoint._previousInFrictionSystem; }
 
 	public virtual ControllerPriority GetControllerPriority() { return ControllerPriority.DynamicFriction; }
 
@@ -45,8 +46,8 @@ internal class FrictionSystem : IDependentController
 		_coreCount = 0;
 		_contactPointCount = 0;
 
-		_staticController.OwnerSystem = this;
-		_energyController.OwnerSystem = this;
+		_staticController = new FrictionSystemStatic(this);
+		_energyController = new FrictionSystemEnergy(this);
 	}
 
 	public void Delete() => Destruct();
@@ -80,7 +81,7 @@ internal class FrictionSystem : IDependentController
 	public bool ContactRemovedUpdatePairInfo(ContactPoint oldContact)
 	{
 		{
-			FrictionCorePair pairInfo;
+			FrictionCorePair? pairInfo;
 			Core firstCore, secondCore;
 			firstCore = oldContact.GetSynapse(0).OwnerObject.PhysicalCore;
 			secondCore = oldContact.GetSynapse(1).OwnerObject.PhysicalCore;
@@ -106,8 +107,8 @@ internal class FrictionSystem : IDependentController
 	public void RemoveContactFromSystem(ContactPoint oldContact)
 	{
 		{
-			ContactPoint previous = oldContact._previousInFrictionSystem;
-			ContactPoint following = oldContact._nextInFrictionSystem;
+			ContactPoint? previous = oldContact._previousInFrictionSystem;
+			ContactPoint? following = oldContact._nextInFrictionSystem;
 			if (following != null)
 			{
 				following._previousInFrictionSystem = previous;
@@ -127,7 +128,7 @@ internal class FrictionSystem : IDependentController
 	public void ContactAddedUpdatePairInfo(ContactPoint newContact)
 	{
 		{
-			FrictionCorePair pairInfo;
+			FrictionCorePair? pairInfo;
 			Core firstCore, secondCore;
 			firstCore = newContact.GetSynapse(0).OwnerObject.PhysicalCore;
 			secondCore = newContact.GetSynapse(1).OwnerObject.PhysicalCore;
@@ -151,7 +152,7 @@ internal class FrictionSystem : IDependentController
 	{
 		newContact._frictionSystem = this;
 		{
-			ContactPoint first = _firstContactPoint;
+			ContactPoint? first = _firstContactPoint;
 			newContact._previousInFrictionSystem = null;
 			newContact._nextInFrictionSystem = first;
 			_firstContactPoint = newContact;
@@ -195,7 +196,7 @@ internal class FrictionSystem : IDependentController
 	public int GetSupposedActiveContactCount()
 	{
 		int count = 0;
-		ContactPoint contactPoint;
+		ContactPoint? contactPoint;
 		for (contactPoint = this.GetFirstContactPoint(); contactPoint != null; contactPoint = this.GetNextContactPoint(contactPoint))
 		{
 			if (contactPoint._hasNegativePullSince < 0)
@@ -213,7 +214,7 @@ internal class FrictionSystem : IDependentController
 	public void ReorderContactPointsForComplex()
 	{
 		int notInComplexCount = 0;
-		ContactPoint contactPoint, nextContactPoint;
+		ContactPoint? contactPoint, nextContactPoint;
 		contactPoint = this.GetFirstContactPoint();
 		while (contactPoint != null)
 		{
@@ -274,8 +275,8 @@ internal class FrictionSystem : IDependentController
 
 	public void SortContactPointsByImportance()
 	{
-		ContactPoint firstContact = this.GetFirstContactPoint();
-		ContactPoint secondContact;
+		ContactPoint? firstContact = this.GetFirstContactPoint();
+		ContactPoint? secondContact;
 		if (firstContact == null)
 		{
 			return;
@@ -290,7 +291,7 @@ internal class FrictionSystem : IDependentController
 			if (firstContact._hasNegativePullSince > secondContact._hasNegativePullSince)
 			{
 				SwapContactPoints(firstContact, secondContact);
-				ContactPoint previousContact;
+				ContactPoint? previousContact;
 				while ((previousContact = GetPreviousContactPoint(secondContact)) != null && (previousContact._hasNegativePullSince > secondContact._hasNegativePullSince))
 				{
 					SwapContactPoints(previousContact, secondContact);
@@ -446,8 +447,8 @@ internal class FrictionSystem : IDependentController
 			this.UnionFindNecessary = true;
 		}
 		FrictionInfoForCore firstInfo, secondInfo;
-		firstInfo = firstCore.GetFrictionInfo(this);
-		secondInfo = secondCore.GetFrictionInfo(this);
+		firstInfo = firstCore.RequireFrictionInfo(this);
+		secondInfo = secondCore.RequireFrictionInfo(this);
 
 		firstInfo.RemoveContactPoint(contactPoint);
 		if (firstInfo.GetContactPointCount() == 0)
@@ -494,7 +495,7 @@ internal class FrictionSystem : IDependentController
 	{
 		FrictionSystem firstSystem = this;
 
-		ContactPoint contactPoint, nextContactPoint;
+		ContactPoint? contactPoint, nextContactPoint;
 		contactPoint = secondSystem.GetFirstContactPoint();
 
 		while (contactPoint != null)
@@ -510,11 +511,10 @@ internal class FrictionSystem : IDependentController
 		for (int coreIndex = secondSystem.CoresOfFrictionSystem.Count() - 1; coreIndex >= 0; coreIndex--)
 		{
 			Core core = secondSystem.CoresOfFrictionSystem.ElementAt(coreIndex);
-			FrictionInfoForCore firstSystemInfo, secondSystemInfo;
-			secondSystemInfo = core.GetFrictionInfo(secondSystem);
-			if ((firstSystemInfo = core.GetFrictionInfo(firstSystem)) != null)
+			FrictionInfoForCore secondSystemInfo = core.RequireFrictionInfo(secondSystem);
+			FrictionInfoForCore? firstSystemInfo = core.GetFrictionInfo(firstSystem);
+			if (firstSystemInfo != null)
 			{
-				secondSystemInfo = core.GetFrictionInfo(secondSystem);
 				for (int springIndex = secondSystemInfo.FrictionSprings.Count() - 1; springIndex >= 0; springIndex--)
 				{
 					contactPoint = secondSystemInfo.FrictionSprings.ElementAt(springIndex);
@@ -546,7 +546,7 @@ internal class FrictionSystem : IDependentController
 		CorePairs.Remove(pair);
 	}
 
-	public FrictionCorePair GetPairInfoForCores(Core firstCore, Core secondCore)
+	public FrictionCorePair? GetPairInfoForCores(Core firstCore, Core secondCore)
 	{
 		for (int pairIndex = CorePairs.Count() - 1; pairIndex >= 0; pairIndex--)
 		{
@@ -560,7 +560,7 @@ internal class FrictionSystem : IDependentController
 		return null;
 	}
 
-	public Core UnionFindFrictionSystem()
+	public Core? UnionFindFrictionSystem()
 	{
 		FrictionSystem frictionSystem = this;
 
@@ -588,7 +588,7 @@ internal class FrictionSystem : IDependentController
 			}
 		}
 
-		Core firstFather = null, secondFather = null;
+		Core? firstFather = null, secondFather = null;
 
 		for (int coreIndex = frictionSystem.CoresOfFrictionSystem.Count() - 1; coreIndex >= 0; coreIndex--)
 		{
@@ -628,8 +628,7 @@ internal class FrictionSystem : IDependentController
 				Core core = frictionSystem.CoresOfFrictionSystem.ElementAt(coreIndex);
 				if (core.PhysicallyUnmovable)
 				{
-					FrictionInfoForCore frictionInfo = new FrictionInfoForCore();
-					frictionInfo.OwnerSystem = newSystem;
+					FrictionInfoForCore frictionInfo = new FrictionInfoForCore { OwnerSystem = newSystem };
 					newSystem.AddCoreToSystem(core);
 					core.AddFrictionInfo(frictionInfo);
 				}
@@ -639,7 +638,7 @@ internal class FrictionSystem : IDependentController
 					{
 						frictionSystem.RemoveCoreFromSystem(core);
 						newSystem.AddCoreToSystem(core);
-						FrictionInfoForCore frictionInfo = core.GetFrictionInfo(frictionSystem);
+						FrictionInfoForCore frictionInfo = core.RequireFrictionInfo(frictionSystem);
 						frictionInfo.OwnerSystem = newSystem;
 					}
 				}
@@ -652,7 +651,7 @@ internal class FrictionSystem : IDependentController
 				FrictionCorePair pair = frictionSystem.CorePairs.ElementAt(pairIndex);
 				Core identifyingCore = pair.Cores[0];
 				Core otherCore = pair.Cores[1];
-				FrictionInfoForCore oldSystemInfo = null, newSystemInfo = null;
+				FrictionInfoForCore? oldSystemInfo = null, newSystemInfo = null;
 				if (identifyingCore.PhysicallyUnmovable)
 				{
 					Core swappedCore;
@@ -674,7 +673,7 @@ internal class FrictionSystem : IDependentController
 					{
 						ContactPoint contactPoint = pair._contactPoints.ElementAt(contactIndex);
 						bool foundMine = false;
-						ContactPoint systemContactPoint;
+						ContactPoint? systemContactPoint;
 						for (systemContactPoint = frictionSystem.GetFirstContactPoint(); systemContactPoint != null; systemContactPoint = frictionSystem.GetNextContactPoint(systemContactPoint))
 						{
 							if (systemContactPoint == contactPoint)
@@ -691,6 +690,7 @@ internal class FrictionSystem : IDependentController
 						if (oldSystemInfo != null)
 						{
 							oldSystemInfo.RemoveContactPoint(contactPoint);
+							Debug.Assert(newSystemInfo != null);
 							newSystemInfo.AddContactPoint(contactPoint);
 						}
 					}
@@ -704,8 +704,8 @@ internal class FrictionSystem : IDependentController
 				Core core = frictionSystem.CoresOfFrictionSystem.ElementAt(coreIndex);
 				if (core.PhysicallyUnmovable)
 				{
-					FrictionInfoForCore newSystemInfo = core.GetFrictionInfo(newSystem);
-					FrictionInfoForCore oldSystemInfo = core.GetFrictionInfo(frictionSystem);
+					FrictionInfoForCore newSystemInfo = core.RequireFrictionInfo(newSystem);
+					FrictionInfoForCore oldSystemInfo = core.RequireFrictionInfo(frictionSystem);
 					if (newSystemInfo.GetContactPointCount() == 0)
 					{
 						core.DeleteFrictionInfo(newSystemInfo);
@@ -723,23 +723,19 @@ internal class FrictionSystem : IDependentController
 		if (newSystem._coreCount < 2)
 		{
 			Core core = newSystem.CoresOfFrictionSystem.ElementAt(0);
-			FrictionInfoForCore frictionInfo = core.GetFrictionInfo(newSystem);
-			core.DeleteFrictionInfo(frictionInfo);
-			frictionInfo = null;
+			core.DeleteFrictionInfo(core.RequireFrictionInfo(newSystem));
 			newSystem.Delete();
 			return;
 		}
 		if (frictionSystem._coreCount < 2)
 		{
 			Core core = frictionSystem.CoresOfFrictionSystem.ElementAt(0);
-			FrictionInfoForCore frictionInfo = core.GetFrictionInfo(frictionSystem);
-			core.DeleteFrictionInfo(frictionInfo);
-			frictionInfo = null;
+			core.DeleteFrictionInfo(core.RequireFrictionInfo(frictionSystem));
 			frictionSystem.Delete();
 			return;
 		}
 		{
-			Core nextSplitFather = frictionSystem.UnionFindFrictionSystem();
+			Core? nextSplitFather = frictionSystem.UnionFindFrictionSystem();
 			if (nextSplitFather != null)
 			{
 				frictionSystem.SplitFrictionSystem(nextSplitFather);
@@ -765,7 +761,7 @@ internal class FrictionSystem : IDependentController
 		}
 	}
 
-	public FrictionCorePair FindPairOfCores(Core firstCore, Core secondCore)
+	public FrictionCorePair? FindPairOfCores(Core firstCore, Core secondCore)
 	{
 		for (int pairIndex = CorePairs.Count() - 1; pairIndex >= 0; pairIndex--)
 		{
@@ -787,7 +783,8 @@ internal class FrictionSystem : IDependentController
 	{
 		if ((_contactPointCount <= 1) && true)
 		{
-			ContactPoint contactPoint = this.GetFirstContactPoint();
+			ContactPoint? contactPoint = this.GetFirstContactPoint();
+			Debug.Assert(contactPoint != null);
 
 			float maxLocalSpringLength = contactPoint.GetPossibleFrictionSlideWay() * simulationEvent.DeltaTime * simulationEvent.DeltaTime;
 

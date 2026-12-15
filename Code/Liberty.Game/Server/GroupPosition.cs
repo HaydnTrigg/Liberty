@@ -7,7 +7,7 @@ public struct GroupPosition
     }
 
     public Vector Position = new Vector(0.0f, 0.0f, 0.0f);
-    public uint Base = 0;
-    public uint System = 0;
+    public BaseId Base = BaseId.None;
+    public SystemId System = SystemId.None;
     public int Reputation = 0;
 }

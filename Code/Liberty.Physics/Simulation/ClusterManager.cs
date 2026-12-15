@@ -2,7 +2,7 @@ namespace Liberty.Physics.Simulation;
 
 internal class ClusterManager
 {
-	private Cluster _rootCluster;
+	private readonly Cluster _rootCluster;
 
 	public Cluster GetRootCluster()
 	{
@@ -18,6 +18,6 @@ internal class ClusterManager
 
 	protected virtual void Destruct()
 	{
-		_rootCluster.Delete(); _rootCluster = null;
+		_rootCluster.Delete();
 	}
 }

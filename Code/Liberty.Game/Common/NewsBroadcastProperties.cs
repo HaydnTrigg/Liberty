@@ -8,10 +8,10 @@ public class NewsBroadcastProperties
     }
 
     public uint Id = 0xFFFFFFFF;
-    public uint Base = 0;
+    public BaseId Base = BaseId.None;
     public bool Breaking = false;
     public bool Autoselect = false;
-    public int Icon = 0;
+    public NewsIcon Icon = NewsIcon.None;
     public FormattedText Category = new();
     public FormattedText Headline = new();
     public FormattedText Text = new();

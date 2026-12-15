@@ -4,6 +4,6 @@ public class ServerCancelMusicPacket : Packet
 {
     public ServerCancelMusicPacket()
     {
-        SetType(ServerPacketType.CancelMusic);
+        SetType(PacketType.CancelMusic);
     }
 }

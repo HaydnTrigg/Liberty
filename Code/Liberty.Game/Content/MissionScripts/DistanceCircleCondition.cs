@@ -4,9 +4,9 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DistanceCircleCondition : TriggerCondition
 {
-    public DistanceCircleCondition(MissionBase? mission) : base(mission)
+    public DistanceCircleCondition(MissionBase mission) : base(mission)
     {
-        CircleId = 0;
+        CircleId = ObjectId.None;
         LastPosition = new Vector(0.0f, 0.0f, 0.0f);
     }
 
@@ -14,7 +14,7 @@ public class DistanceCircleCondition : TriggerCondition
 
     public string Circle { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint CircleId;
+    public ObjectId CircleId;
 
     public Vector LastPosition;
 
@@ -36,26 +36,26 @@ public class DistanceCircleCondition : TriggerCondition
     {
         Matrix3 orientation = default;
 
-        CircleId = GameApi.GetNicknameId(Circle);
+        CircleId = ObjectId.FromNickname(Circle);
         SpaceObjects.GetLocation(CircleId, ref Center, ref orientation);
         Normal = orientation * new Vector(0.0f, 0.0f, -1.0f);
         Normal.Normalize();
         PlaneOffset = -Vector.Dot(Normal, Center);
         SpaceObjects.GetRadius(CircleId, ref Radius, ref Center);
 
-        uint ship = Mission.FindShipId(Object);
-        if (!NicknameId.IsNull(ship))
+        ObjectId ship = Mission.FindShipId(Object);
+        if (ship.IsValid)
         {
             SpaceObjects.GetLocation(ship, ref LastPosition, ref orientation);
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
         bool result = false;
-        uint ship = Mission.FindShipId(Object);
+        ObjectId ship = Mission.FindShipId(Object);
 
-        if (TriggerCondition.IsInSpace(Mission) && !NicknameId.IsNull(ship))
+        if (TriggerCondition.IsInSpace(Mission) && ship.IsValid)
         {
             Vector location = default;
             Matrix3 orientation = default;

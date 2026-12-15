@@ -2,7 +2,7 @@ namespace Liberty.Game.Server;
 
 public class LandPacket
 {
-    public uint Ship;
-    public uint DockObject;
-    public uint Base;
+    public ObjectId Ship;
+    public ObjectId DockObject;
+    public BaseId Base;
 }

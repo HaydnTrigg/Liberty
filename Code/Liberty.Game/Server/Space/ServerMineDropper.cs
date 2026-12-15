@@ -2,7 +2,7 @@ namespace Liberty.Game.Server.Space;
 
 public class ServerMineDropper : ServerLauncher
 {
-    public ServerMineDropper(Equip? equipment, ServerEquippedObject? owner) : base(equipment, owner)
+    public ServerMineDropper(Equip equipment, ServerEquippedObject owner) : base(equipment, owner)
     {
     }
 
@@ -13,7 +13,7 @@ public class ServerMineDropper : ServerLauncher
             return false;
         }
 
-        MineDropperEquip dropper = (MineDropperEquip)Equipment;
+        MineDropperEquip dropper = (MineDropperEquip)RequiredEquipment;
         if (dropper.Fire(target) != FireResult.Success)
         {
             return false;
@@ -35,17 +35,16 @@ public class ServerMineDropper : ServerLauncher
 
     public void Launch(in Vector target)
     {
-        MineDropperEquip dropper = (MineDropperEquip)Equipment;
+        MineDropperEquip dropper = (MineDropperEquip)RequiredEquipment;
 
-        MineLaunch mine = new MineLaunch();
+        MineLaunch mine = new MineLaunch { Mine = (Archetype.Mine)dropper.RequiredProjectile };
         mine.OwnerId = Owner.GetId();
-        mine.Mine = dropper.MineArchetype();
-        mine.LauncherId = Equipment.GetId();
+        mine.LauncherId = RequiredEquipment.GetId();
 
         foreach (ProjectileLaunchInfo launch in LaunchInfo(dropper, target))
         {
             FillLaunch(mine, launch);
-            Owner.StarSystem.LaunchMine(mine);
+            Owner.RequiredSystem.LaunchMine(mine);
         }
     }
 }

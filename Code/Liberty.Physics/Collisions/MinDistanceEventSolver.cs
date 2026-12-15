@@ -10,7 +10,7 @@ internal class MinDistanceEventSolver
 	public float ProjectedCenterSpeed;
 	public float MaxCollisionSpeed;
 	public float WorstCaseSpeed;
-	public MinDistance TargetMinDistance;
+	public required MinDistance TargetMinDistance;
 	public PhysicsTime CurrentTime;
 	public PhysicsTime MaxTime;
 

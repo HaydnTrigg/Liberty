@@ -2,7 +2,7 @@ namespace Liberty.Game.Content.MetaBehaviors;
 
 public class DockGuideDefinition : GotoGuideDefinition
 {
-    public uint DockTarget;
+    public ObjectId DockTarget;
 
     public override void Read(IniFileReader ini)
     {
@@ -11,7 +11,7 @@ public class DockGuideDefinition : GotoGuideDefinition
         float offsetY = (float)ini.GetValueNumber(2);
         float offsetX = (float)ini.GetValueNumber(1);
         Offset = new Vector(offsetX, offsetY, offsetZ);
-        DockTarget = GameApi.GetNicknameId(ini.GetValueString(4));
+        DockTarget = ObjectId.FromNickname(ini.GetValueString(4));
         Radius = ini.GetValueFloat(5);
     }
 }

@@ -1,8 +1,8 @@
 namespace Liberty.Game.Content;
 
-public static class MissionOwnerEvent
+public enum MissionOwnerEvent
 {
-    public const int State = 1;
+    State,
 
-    public const int End = 3;
+    End,
 }

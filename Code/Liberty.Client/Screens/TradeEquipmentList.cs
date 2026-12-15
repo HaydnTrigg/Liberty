@@ -1,9 +1,10 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Interface;
 
 namespace Liberty.Client.Screens;
 
-public class TradeEquipmentList
+public class TradeEquipmentList : IControlOwner
 {
     protected virtual void Destruct()
     {
@@ -46,14 +47,14 @@ public class TradeEquipmentList
     {
         foreach (TradeEquipmentListLine line in Lines)
             line.Hide();
-        ScrollBar!.Hide();
+        ScrollBar.Hide();
     }
 
     public void Show()
     {
         foreach (TradeEquipmentListLine line in Lines)
             line.Show();
-        ScrollBar!.Show();
+        ScrollBar.Show();
     }
 
     public EquipmentItem? GetInfocardItem()
@@ -70,7 +71,7 @@ public class TradeEquipmentList
         }
     }
 
-    public ScrollControl? ScrollBar;
+    public readonly ScrollControl ScrollBar;
     public List<TradeEquipmentListLine> Lines = [];
     public EquipmentItemList Items = new();
     public int FirstShownItem;
@@ -82,9 +83,8 @@ public class TradeEquipmentList
     public bool HighlightFrames;
     public double CargoSpaceOccupied;
 
-    public TradeEquipmentList(WindowControl? parent, string? hardpoint, string? backHardpoint, string? previousHardpoint, string? nextHardpoint, string? thumbFirstHardpoint, string? thumbLastHardpoint, bool hasInfocardButtons, bool highlightFrames)
+    public TradeEquipmentList(WindowControl parent, string? hardpoint, string? backHardpoint, string? previousHardpoint, string? nextHardpoint, string? thumbFirstHardpoint, string? thumbLastHardpoint, bool hasInfocardButtons, bool highlightFrames)
     {
-        ScrollBar = null;
         FirstShownItem = 0;
         InfocardItem = null;
         this.HasInfocardButtons = hasInfocardButtons;
@@ -93,10 +93,10 @@ public class TradeEquipmentList
         CargoSpaceOccupied = 0.0;
         Money.SetCount(0);
         Transform hardpointTransform = Transform.Identity;
-        parent!.GetHardpointTransform(hardpoint, ref hardpointTransform);
+        parent.GetHardpointTransform(hardpoint, ref hardpointTransform);
         Vector position = hardpointTransform.Translation;
         Lines.Add(new TradeEquipmentListLine(this, parent, position));
-        float lineHeight = Lines[0].InfoFrame != null ? Lines[0].InfoFrame!.Size.Y * 2.0f : 0.0f;
+        float lineHeight = Lines[0].InfoFrame.Size.Y * 2.0f;
         for (int lineIndex = 1; lineIndex < LineCount; lineIndex++)
         {
             position.Y -= lineHeight;
@@ -110,13 +110,13 @@ public class TradeEquipmentList
             "interface\\multiplayer\\trade\\TRADE_up_arrow.3db", zero, previousHardpoint, new Vector(0.012f, 0.009f, 0.0f), false,
             "interface\\multiplayer\\trade\\TRADE_scrollhandle.3db", zero, zero, thumbFirstHardpoint, thumbLastHardpoint,
             new Vector(0.01f, 0.018f, 0.0f), false, 0, 0, LineCount, false);
-        ScrollBar!.UserObject = this;
+        ScrollBar.UserObject = this;
         Refresh();
     }
 
     public int SetMoney(int amount)
     {
-        EquipmentItem? moneyItem = Items.NextOfArchetype(0, null);
+        EquipmentItem? moneyItem = Items.NextOfArchetype(ArchetypeId.None, null);
         if (moneyItem != null && amount == 0)
         {
             if (InfocardItem == moneyItem)
@@ -128,7 +128,7 @@ public class TradeEquipmentList
             if (moneyItem == null && amount != 0)
             {
                 Items.Equip.Add(Money.Clone());
-                moneyItem = Items.NextOfArchetype(0, null);
+                moneyItem = Items.NextOfArchetype(ArchetypeId.None, null);
             }
             if (amount != 0 && moneyItem != null)
                 moneyItem.SetCount(amount);
@@ -140,14 +140,14 @@ public class TradeEquipmentList
 
     public void FillFromPlayer()
     {
-        EquipmentItemList? equipment = Player.GetEquipment();
+        EquipmentItemList equipment = Player.GetEquipment();
         Items.Equip.Clear();
         if (Player.GetCash() != 0)
         {
             Money.SetCount(Player.GetCash());
             Items.Equip.Add(Money.Clone());
         }
-        foreach (EquipmentItem item in equipment!.Equip)
+        foreach (EquipmentItem item in equipment.Equip)
         {
             if (!item.Equipped && !item.Temporary)
                 Items.Equip.Add(item.Clone());
@@ -161,7 +161,7 @@ public class TradeEquipmentList
         int range = Items.Equip.Count - LineCount;
         if (range < 0)
             range = 0;
-        ScrollBar!.SetScrollRange(0, range);
+        ScrollBar.SetScrollRange(0, range);
     }
 
     public void Refresh()

@@ -9,6 +9,10 @@ public sealed class GameWindow
 {
     public const string Name = "Liberty";
 
+    public const int DefaultWidth = 640;
+
+    public const int DefaultHeight = 480;
+
     private const uint WindowStyle = User32.StyleCaption | User32.StyleSystemMenu | User32.StyleMinimizeBox | User32.StyleClipChildren;
 
     private static WindowHandlers? s_handlers;
@@ -62,8 +66,8 @@ public sealed class GameWindow
         User32.RegisterWindowClass(Name, User32.ClassDoubleClicks, instance, icon, User32.LoadCursorW(0, User32.IdcArrow),
             Gdi32.GetStockObject(Gdi32.BlackBrush), WindowProcedure);
 
-        width = width != 0 ? width : 640;
-        height = height != 0 ? height : 480;
+        width = width != 0 ? width : DefaultWidth;
+        height = height != 0 ? height : DefaultHeight;
         int x = 0;
         int y = 0;
         if (!fullscreen)

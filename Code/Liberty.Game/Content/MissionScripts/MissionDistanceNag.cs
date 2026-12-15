@@ -1,18 +1,19 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
+using Liberty.Game.Server;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Content.MissionScripts;
 
 public class MissionDistanceNag : MissionNag
 {
-    public MissionBase? Mission;
+    public readonly MissionBase Mission;
 
-    public uint Target;
+    public ObjectId Target;
 
     public float Distance;
 
-    public int FailureText;
+    public StringId FailureText;
 
     public Vector TargetPosition;
 
@@ -34,12 +35,12 @@ public class MissionDistanceNag : MissionNag
 
     public int NagsLeft;
 
-    public MissionDistanceNag()
+    public MissionDistanceNag(MissionBase mission)
     {
-        Mission = null;
-        Target = 0;
+        Mission = mission;
+        Target = ObjectId.None;
         Distance = 2000.0f;
-        FailureText = 1;
+        FailureText = MissionBase.DefaultResultText;
         TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
         LastPlayerPosition = new Vector(0.0f, 0.0f, 0.0f);
         HasPosition = false;
@@ -50,18 +51,18 @@ public class MissionDistanceNag : MissionNag
         IsTimerRunning = false;
         NagsLeft = MissionNags.NagCount;
 
-        Events.Add((uint)ControllerMessage.Heartbeat);
-        Events.Add((uint)ControllerMessage.CommComplete);
-        Events.Add((uint)ControllerMessage.TimerExpired);
-        Events.Add((uint)ControllerMessage.TradelaneEnter);
-        Events.Add((uint)ControllerMessage.JumpOut);
-        Events.Add((uint)ControllerMessage.Docked);
+        Events.Add(typeof(HeartbeatMessage));
+        Events.Add(typeof(CommCompleteMessage));
+        Events.Add(typeof(TimerExpiredMessage));
+        Events.Add(typeof(TradelaneEnterMessage));
+        Events.Add(typeof(JumpOutMessage));
+        Events.Add(typeof(DockedMessage));
     }
 
-    public override void Say(string? lineName)
+    public override void Say(string lineName)
     {
         ContentPlayer? player = ContentPlayer.Find(Client);
-        NpcShip? npc = !NicknameId.IsNull(Speaker) ? Mission!.FindShip(Speaker) : null;
+        NpcShip? npc = Speaker.IsValid ? Mission.FindShip(Speaker) : null;
         PlayerShip? ship = player != null ? player.Ship : null;
 
         if (npc == null || ship == null || npc.Leader != ship.Leader || npc.Leader == -1)
@@ -80,7 +81,7 @@ public class MissionDistanceNag : MissionNag
             }
         }
 
-        if (NicknameId.IsNull(Speaker))
+        if (!Speaker.IsValid)
         {
             CountNag();
         }
@@ -90,13 +91,13 @@ public class MissionDistanceNag : MissionNag
     {
         if (--NagsLeft == 0)
         {
-            Mission!.SetResult(0, FailureText);
+            Mission.SetResult(MissionState.Failed, FailureText);
             return false;
         }
         return true;
     }
 
-    public override void HandleEvent(int @event, object? data)
+    public override void HandleEvent(ControllerMessage message)
     {
         SystemInfo? info = SystemInfo.Get(System);
         if (info == null)
@@ -105,15 +106,15 @@ public class MissionDistanceNag : MissionNag
         }
 
         ContentPlayer? player = ContentPlayer.Find(Client);
-        if (player == null || NicknameId.IsNull(player.GetShipId()))
+        if (player == null || !player.GetShipId().IsValid)
         {
             return;
         }
 
-        switch (@event)
+        switch (message)
         {
-        case (int)ControllerMessage.Heartbeat:
-            if (!NicknameId.IsNull(Target))
+        case HeartbeatMessage:
+            if (Target.IsValid)
             {
                 Matrix3 orientation = default;
                 SpaceObjects.GetLocation(Target, ref TargetPosition, ref orientation);
@@ -125,14 +126,13 @@ public class MissionDistanceNag : MissionNag
                 IsTimerRunning = true;
                 Approach = MissionNags.NagApproach;
                 TimerId = ContentModule.NextTimerId();
-                GameApi.SetTimer(Mission!.Id, new Controllers.TimerExpired(TimerId), MissionNags.NagTime);
+                GameApi.SetTimer(Mission.Id, new TimerExpiredMessage { Id = TimerId }, MissionNags.NagTime);
             }
             break;
 
-        case (int)ControllerMessage.CommComplete:
+        case CommCompleteMessage comm:
         {
-            CommCompleteMessage comm = (CommCompleteMessage)data!;
-            if ((Speaker == comm.Sender || NicknameId.IsNull(comm.Sender)) && LastLine == comm.Line && comm.Result == 0)
+            if ((Speaker == comm.Sender || !comm.Sender.IsValid) && LastLine == comm.Line && comm.Result == CommResult.Said)
             {
                 if (!CountNag())
                 {
@@ -142,9 +142,8 @@ public class MissionDistanceNag : MissionNag
             break;
         }
 
-        case (int)ControllerMessage.TimerExpired:
+        case TimerExpiredMessage expired:
         {
-            Controllers.TimerExpired expired = (Controllers.TimerExpired)data!;
             if (!IsTimerRunning || expired.Id != TimerId)
             {
                 break;
@@ -162,12 +161,12 @@ public class MissionDistanceNag : MissionNag
 
             LastPlayerPosition = player.GetPosition();
 
-            if (!NicknameId.IsNull(Target))
+            if (Target.IsValid)
             {
                 ObjectType type = ObjectType.None;
                 if (SpaceObjects.GetType(Target, ref type))
                 {
-                    if ((type & ObjectType.Ships) != 0)
+                    if (type.IsShip)
                     {
                         NpcShip? npc = info.FindNpcShip(Target);
                         if (npc != null)
@@ -186,19 +185,19 @@ public class MissionDistanceNag : MissionNag
                             }
                         }
                     }
-                    else if ((type & ObjectType.Station) != 0 || (type & ObjectType.DockingRing) != 0)
+                    else if (type is ObjectType.Station or ObjectType.DockingRing)
                     {
                         Say("nag_dst_base");
                     }
-                    else if ((type & ObjectType.JumpHole) != 0)
+                    else if (type == ObjectType.JumpHole)
                     {
                         Say("nag_dst_hole");
                     }
-                    else if ((type & ObjectType.Gates) != 0)
+                    else if (type.IsGate)
                     {
                         Say("nag_dst_gate");
                     }
-                    else if ((type & ObjectType.TradelaneRing) != 0)
+                    else if (type == ObjectType.TradelaneRing)
                     {
                         Say("nag_dst_tl");
                     }
@@ -214,16 +213,15 @@ public class MissionDistanceNag : MissionNag
                 LastPlayerPosition = player.GetPosition();
                 Approach = MissionNags.NagApproach;
                 TimerId = ContentModule.NextTimerId();
-                GameApi.SetTimer(Mission!.Id, new Controllers.TimerExpired(TimerId), MissionNags.NagTime);
+                GameApi.SetTimer(Mission.Id, new TimerExpiredMessage { Id = TimerId }, MissionNags.NagTime);
             }
             break;
         }
 
-        case (int)ControllerMessage.JumpOut:
+        case JumpOutMessage jump:
         {
-            JumpOutMessage jump = (JumpOutMessage)data!;
             ObjectType type = ObjectType.None;
-            if (SpaceObjects.GetType(Target, ref type) && (type & ObjectType.Gates) != 0 && Target == jump.Gate &&
+            if (SpaceObjects.GetType(Target, ref type) && type.IsGate && Target == jump.Gate &&
                 player.GetShipId() == jump.Ship)
             {
                 Done = true;
@@ -231,9 +229,8 @@ public class MissionDistanceNag : MissionNag
             break;
         }
 
-        case (int)ControllerMessage.TradelaneEnter:
+        case TradelaneEnterMessage lane:
         {
-            TradelaneMessage lane = (TradelaneMessage)data!;
             if (Target == lane.FirstRing && player.GetShipId() == lane.Ship)
             {
                 Done = true;
@@ -241,16 +238,15 @@ public class MissionDistanceNag : MissionNag
             break;
         }
 
-        case (int)ControllerMessage.Docked:
+        case DockedMessage dock:
         {
-            DockedMessage dock = (DockedMessage)data!;
             ObjectType type = ObjectType.None;
-            if (dock.Ship == player.GetShipId() && !NicknameId.IsNull(dock.Ship) && SpaceObjects.GetType(Target, ref type))
+            if (dock.Ship == player.GetShipId() && dock.Ship.IsValid && SpaceObjects.GetType(Target, ref type))
             {
-                uint dockingTarget = 0;
+                BaseId dockingTarget = BaseId.None;
                 SpaceObjects.GetDockingTarget(Target, ref dockingTarget);
-                if (((type & ObjectType.Station) != 0 && !NicknameId.IsNull(dock.Target) && dockingTarget == dock.Target) ||
-                    ((type & ObjectType.DockingRing) != 0 && Target == dock.Host))
+                if ((type == ObjectType.Station && dock.Target.IsValid && dockingTarget == dock.Target) ||
+                    (type == ObjectType.DockingRing && Target == dock.Host))
                 {
                     Done = true;
                 }

@@ -2,17 +2,17 @@ namespace Liberty.Game.Common;
 
 public enum TractorFailureCode
 {
-    Ok = 0,
+    Ok,
 
-    NoTarget = 1,
+    NoTarget,
 
-    OutOfRange = 2,
+    OutOfRange,
 
-    NoCargoRoom = 3,
+    NoCargoRoom,
 
-    NoBatteryRoom = 4,
+    NoBatteryRoom,
 
-    NoRepairKitRoom = 5,
+    NoRepairKitRoom,
 
-    NoAmmoRoom = 6,
+    NoAmmoRoom,
 }

@@ -1,33 +1,35 @@
+using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Players;
 
 namespace Liberty.Game.Content;
 
 public abstract class StateTrigger : IStateMachineMessageHandler
 {
-    public abstract void OnWait(StateMachineEvent? @event, int state);
+    public abstract void OnWait(StateMachineEvent @event, TriggerState state);
 
     public uint Receiver;
-    public uint Object;
+    public ObjectId Ship;
+    public int Group;
     public bool Once;
     public float Delay;
     public double FireTime;
-    public uint Id;
+    public BattleTrigger Id;
 
     public StateMachineState StateMachineState { get; } = new();
 
-    public MessageHandlerState MessageHandlerState { get; } = new();
+    public MessageHandlerState MessageHandlerState { get; }
 
-    public virtual void Process(StateMachineEvent? @event) => IStateMachine.Process(this, @event);
+    public virtual void Process(StateMachineEvent @event) => IStateMachine.Process(this, @event);
     public virtual void HandleStateChange() => IStateMachine.HandleStateChange(this);
     public int GetState() => IStateMachine.GetState(this);
     public void Start() => IStateMachine.Start(this);
-    public void SetState(int state) => IStateMachine.SetState(this, state);
-    public virtual void SendDelayedMessage(StateMachineMessage? message, float delay, uint receiver) =>
+    public void SetState(TriggerState state) => IStateMachine.SetState(this, (int)state);
+    public virtual void SendDelayedMessage(StateMachineMessage message, float delay, uint receiver) =>
         IMessageHandler.SendDelayedMessage(this, message, delay, receiver);
     public uint GetId() => IMessageHandler.GetId(this);
     public virtual void ReceiveMessage(StateMachineMessage? message) =>
         IStateMachineMessageHandler.ReceiveMessage(this, message);
-    public void SendDelayedMessageToSelf(StateMachineMessage? message, float delay, SmMessageScope scope, int state) =>
+    public void SendDelayedMessageToSelf(StateMachineMessage message, float delay, SmMessageScope scope, int state) =>
         IStateMachineMessageHandler.SendDelayedMessageToMe(this, message, delay, scope, state);
 
     protected virtual void Destruct()
@@ -37,56 +39,52 @@ public abstract class StateTrigger : IStateMachineMessageHandler
 
     public void Delete() => Destruct();
 
-    public StateTrigger(uint id, uint receiver, bool once, float delay)
+    public StateTrigger(BattleTrigger id, uint receiver, bool once, float delay)
     {
-        IStateMachineMessageHandler.Construct(this, ContentModule.Current._messageRouter);
+        MessageHandlerState = new(ContentModule.Current.RequiredMessageRouter);
+        IStateMachineMessageHandler.Construct(this);
         this.Receiver = receiver;
-        Object = 0;
         this.Once = once;
         this.Delay = delay;
         this.Id = id;
     }
 
-    public virtual void SetObject(uint @object)
+    public virtual bool HandleEvent(StateMachineEvent @event, int state)
     {
-        this.Object = @object;
-    }
-
-    public virtual bool HandleEvent(StateMachineEvent? @event, int state)
-    {
-        switch (state)
+        TriggerState current = (TriggerState)state;
+        switch (current)
         {
-            case (int)TriggerState.TriggerStart:
-                OnStart(@event, state);
+            case TriggerState.TriggerStart:
+                OnStart(@event, current);
                 break;
-            case (int)TriggerState.TriggerWait:
-                OnWait(@event, state);
+            case TriggerState.TriggerWait:
+                OnWait(@event, current);
                 break;
-            case (int)TriggerState.TriggerFire:
-                OnFire(@event, state);
+            case TriggerState.TriggerFire:
+                OnFire(@event, current);
                 break;
-            case (int)TriggerState.TriggerDelay:
-                OnDelay(@event, state);
+            case TriggerState.TriggerDelay:
+                OnDelay(@event, current);
                 break;
-            case (int)TriggerState.TriggerDone:
+            case TriggerState.TriggerDone:
                 OnDone();
                 break;
         }
         return false;
     }
 
-    public virtual void OnStart(StateMachineEvent? @event, int state)
+    public virtual void OnStart(StateMachineEvent @event, TriggerState state)
     {
-        if (state != (int)TriggerState.TriggerStart || !StateMachineEvents.IsEnterEvent(@event))
+        if (state != TriggerState.TriggerStart || !StateMachineEvents.IsEnterEvent(@event))
         {
             return;
         }
-        SetState((int)TriggerState.TriggerWait);
+        SetState(TriggerState.TriggerWait);
     }
 
-    public virtual void OnFire(StateMachineEvent? @event, int state)
+    public virtual void OnFire(StateMachineEvent @event, TriggerState state)
     {
-        if (state != (int)TriggerState.TriggerFire || !StateMachineEvents.IsEnterEvent(@event))
+        if (state != TriggerState.TriggerFire || !StateMachineEvents.IsEnterEvent(@event))
         {
             return;
         }
@@ -94,27 +92,27 @@ public abstract class StateTrigger : IStateMachineMessageHandler
         Fire();
         if (Once)
         {
-            SetState((int)TriggerState.TriggerDone);
+            SetState(TriggerState.TriggerDone);
         }
         else if (Delay > 0.0f)
         {
-            SetState((int)TriggerState.TriggerDelay);
+            SetState(TriggerState.TriggerDelay);
         }
         else
         {
-            SetState((int)TriggerState.TriggerWait);
+            SetState(TriggerState.TriggerWait);
         }
     }
 
-    public virtual void OnDelay(StateMachineEvent? @event, int state)
+    public virtual void OnDelay(StateMachineEvent @event, TriggerState state)
     {
-        if (state != (int)TriggerState.TriggerDelay || !IsHeartbeat(@event))
+        if (state != TriggerState.TriggerDelay || !IsHeartbeat(@event))
         {
             return;
         }
         if (Delay < GameSupport.GetTimeDifference(GameSupport.GetGameTime(), FireTime))
         {
-            SetState((int)TriggerState.TriggerWait);
+            SetState(TriggerState.TriggerWait);
         }
     }
 
@@ -126,32 +124,32 @@ public abstract class StateTrigger : IStateMachineMessageHandler
     {
         FireTime = GameSupport.GetGameTime();
 
-        TriggerMessage message = new(Id, FireTime != ContentTime.NotSet && Once, Object);
+        TriggerMessage message = new(Id, FireTime != ContentTime.NotSet && Once, Ship, Group);
         SendDelayedMessage(message, 0.01f, Receiver);
     }
 
     public enum TriggerState
     {
-        TriggerStart = 0,
-        TriggerWait = 1,
-        TriggerFire = 2,
-        TriggerDelay = 3,
-        TriggerDone = 4,
+        TriggerStart,
+        TriggerWait,
+        TriggerFire,
+        TriggerDelay,
+        TriggerDone,
     }
 
-    internal static bool IsHeartbeat(StateMachineEvent? @event)
+    internal static bool IsHeartbeat(StateMachineEvent @event)
     {
-        return @event!.GetEventType() == StateMachineEventType.User &&
-            ((ControllerEvent)@event).Event == (int)ControllerMessage.Heartbeat;
+        return @event.GetEventType() == StateMachineEventType.User &&
+            ((ControllerEvent)@event).Message is HeartbeatMessage;
     }
 
-    internal static bool GetPlayerDistance(ContentPlayer? player, uint system, in Vector position, ref float distanceSquared)
+    internal static bool GetPlayerDistance(ContentPlayer player, SystemId system, in Vector position, ref float distanceSquared)
     {
-        if (player!.GetShip() == null || player.GetSystem()!.GetId() != system)
+        if (player.GetShip() == null || player.RequiredSystem.GetId() != system)
         {
             return false;
         }
-        distanceSquared = (player.GetShip()!.GetPosition() - position).MagnitudeSquared();
+        distanceSquared = (player.RequiredShip.GetPosition() - position).MagnitudeSquared();
         return true;
     }
 }

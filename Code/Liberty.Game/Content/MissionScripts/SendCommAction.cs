@@ -16,17 +16,17 @@ public class SendCommAction : TriggerAction
 
     public uint Voice;
 
-    public uint SenderNameIds;
+    public StringId SenderNameIds;
 
     public int Delay;
 
-    public SendCommAction(MissionBase? mission) : base(mission)
+    public SendCommAction(MissionBase mission) : base(mission)
     {
         Sender = "";
         Receiver = "";
         Line = 0;
         Voice = 0;
-        SenderNameIds = 0;
+        SenderNameIds = StringId.None;
         Delay = -1;
     }
 
@@ -50,7 +50,7 @@ public class SendCommAction : TriggerAction
             GameApi.GetVoiceId(ref Voice, ini.GetValueString(4));
             if (!ini.IsValueEmpty(5))
             {
-                SenderNameIds = (uint)ini.GetValueInt(5);
+                SenderNameIds = (StringId)ini.GetValueInt(5);
             }
 
             if (!ini.IsValueEmpty(6))
@@ -75,10 +75,10 @@ public class SendCommAction : TriggerAction
     public override void Execute()
     {
         bool anyone = string.Equals(Receiver, "anyone", StringComparison.OrdinalIgnoreCase);
-        uint senderId = Mission.FindObjectId(Sender);
-        uint receiverId = Mission.FindObjectId(Receiver);
+        ObjectId senderId = Mission.FindObjectId(Sender);
+        ObjectId receiverId = Mission.FindObjectId(Receiver);
 
-        if (NicknameId.IsNull(senderId) || (NicknameId.IsNull(receiverId) && !anyone))
+        if (!senderId.IsValid || (!receiverId.IsValid && !anyone))
         {
             return;
         }
@@ -88,7 +88,7 @@ public class SendCommAction : TriggerAction
             return;
         }
 
-        SystemInfo? system = Mission.OwnerPlayer.GetSystem();
+        SystemInfo? system = Mission.RequiredOwnerPlayer.GetSystem();
         if (system == null)
         {
             return;
@@ -99,7 +99,7 @@ public class SendCommAction : TriggerAction
         {
             time = (float)Delay;
         }
-        else if (receiverId == Mission.OwnerPlayer.GetShipId() && !NicknameId.IsNull(receiverId))
+        else if (receiverId == Mission.RequiredOwnerPlayer.GetShipId() && receiverId.IsValid)
         {
             time = TriggerAction.CommDelayPlayer;
         }
@@ -110,7 +110,7 @@ public class SendCommAction : TriggerAction
         }
         else
         {
-            system.SendComm(senderId, receiverId, Line, 0, 0, null, time);
+            system.SendComm(senderId, receiverId, Line, 0, StringId.None, null, time);
         }
     }
 }

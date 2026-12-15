@@ -4,18 +4,18 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsChatterEvent : GcsEvent
 {
-    public GcsChatterEvent(SystemInfo? system, NpcShip? npc) : base(system)
+    public GcsChatterEvent(SystemInfo? system, NpcShip npc) : base(system)
     {
         this.Npc = npc;
-        Topic = 0;
+        Topic = GcsChatterTopic.SmallTalk;
     }
 
-    public override int GetEventType()
+    public override GcsEventKind GetEventType()
     {
-        return 25;
+        return GcsEventKind.Chatter;
     }
 
-    public NpcShip? Npc;
+    public NpcShip Npc;
 
-    public int Topic;
+    public GcsChatterTopic Topic;
 }

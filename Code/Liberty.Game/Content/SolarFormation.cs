@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Game.Common;
 
 namespace Liberty.Game.Content;
 
@@ -8,14 +9,14 @@ public class SolarFormation
 {
     public SolarFormation()
     {
-        Type = -1;
+        Type = SolarFormationType.None;
     }
 
     public IdString Nickname = new();
-    public int Type;
+    public SolarFormationType Type;
     public List<SolarFormationEntry> Entries = new();
 
-    public void GetOptionalKinds(VectorSet<uint> kinds)
+    public void GetOptionalKinds(VectorSet<SolarKind> kinds)
     {
         foreach (SolarFormationEntry entry in Entries)
         {
@@ -26,7 +27,7 @@ public class SolarFormation
         }
     }
 
-    public void GetRequiredKinds(VectorSet<uint> kinds)
+    public void GetRequiredKinds(VectorSet<SolarKind> kinds)
     {
         foreach (SolarFormationEntry entry in Entries)
         {
@@ -70,7 +71,7 @@ public class SolarFormation
                 }
                 else if (ini.IsValue("type"))
                 {
-                    NamedValue.Find(s_formationTypes, 4, ini.GetValueString(), ref formation.Type);
+                    Archetype.FindName(s_formationTypes.AsSpan(), ini.GetValueString(), ref formation.Type);
                 }
                 else if (ini.IsValue("pos"))
                 {
@@ -80,8 +81,8 @@ public class SolarFormation
                         required = true;
                     }
 
-                    uint kind = 0;
-                    NamedValue.Find(SolarKinds, 4, ini.GetValueString(1), ref kind);
+                    SolarKind kind = SolarKind.Big;
+                    Archetype.FindName(SolarKinds.AsSpan(), ini.GetValueString(1), ref kind);
 
                     Transform transform = Transform.Identity;
                     float z = ini.GetValueFloat(4);
@@ -107,19 +108,19 @@ public class SolarFormation
         }
     }
 
-    private static readonly ImmutableArray<NamedValue> s_formationTypes =
+    private static readonly ImmutableArray<Archetype.NameValue<SolarFormationType>> s_formationTypes =
     [
-        new NamedValue { Name = "big_solar_formation", Value = 0 },
-        new NamedValue { Name = "battle_background_formation", Value = 1 },
-        new NamedValue { Name = "defensive_outpost_formation", Value = 2 },
-        new NamedValue { Name = "loot_group_formation", Value = 3 },
+        new() { Name = "big_solar_formation", Value = SolarFormationType.BigSolar },
+        new() { Name = "battle_background_formation", Value = SolarFormationType.BattleBackground },
+        new() { Name = "defensive_outpost_formation", Value = SolarFormationType.DefensiveOutpost },
+        new() { Name = "loot_group_formation", Value = SolarFormationType.LootGroup },
     ];
 
-    public static readonly ImmutableArray<NamedValue> SolarKinds =
+    internal static readonly ImmutableArray<Archetype.NameValue<SolarKind>> SolarKinds =
     [
-        new NamedValue { Name = "big_solar", Value = 0 },
-        new NamedValue { Name = "defensive_solar", Value = 1 },
-        new NamedValue { Name = "killable_neutral", Value = 2 },
-        new NamedValue { Name = "background_solar", Value = 3 },
+        new() { Name = "big_solar", Value = SolarKind.Big },
+        new() { Name = "defensive_solar", Value = SolarKind.Defensive },
+        new() { Name = "killable_neutral", Value = SolarKind.KillableNeutral },
+        new() { Name = "background_solar", Value = SolarKind.Background },
     ];
 }

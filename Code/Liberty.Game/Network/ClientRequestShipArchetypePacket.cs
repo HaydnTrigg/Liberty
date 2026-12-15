@@ -4,6 +4,6 @@ public class ClientRequestShipArchetypePacket : ValuePacket
 {
     public ClientRequestShipArchetypePacket()
     {
-        SetType(ClientPacketType.RequestShipArchetype);
+        SetType(PacketType.RequestShipArchetype);
     }
 }

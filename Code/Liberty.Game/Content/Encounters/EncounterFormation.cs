@@ -6,19 +6,19 @@ namespace Liberty.Game.Content.Encounters;
 
 public class EncounterFormation
 {
-    public int FeelingType;
-    public int Reroll;
-    public int Feeling;
+    public bool HasFeelingToFormation;
+    public RerollFrequency Reroll;
+    public FormationFeeling Feeling;
     public int TargetFormationIndex;
-    public WeightedVector<uint> Factions = new();
-    public uint Faction;
+    public WeightedVector<ReputationGroupId> Factions = new();
+    public ReputationGroupId Faction;
     public List<FormationShip> Ships = new();
     public IdString Formation = new();
     public IdString FormationByClass = new();
-    public int Behavior;
-    public bool[] Arrival = new bool[9];
+    public MetaBehaviorType Behavior;
+    public HashSet<ArrivalMethod> Arrival = new();
     public double CreationDistance;
-    public List<uint> Spawned = new();
+    public List<ObjectId> Spawned = new();
     public int TimesToCreate;
     public bool AllowSimultaneous;
     public int CreatedSinceReroll;
@@ -42,7 +42,7 @@ public class EncounterFormation
 
     public void CopyFrom(EncounterFormation other)
     {
-        FeelingType = other.FeelingType;
+        HasFeelingToFormation = other.HasFeelingToFormation;
         Reroll = other.Reroll;
         Feeling = other.Feeling;
         TargetFormationIndex = other.TargetFormationIndex;
@@ -53,7 +53,8 @@ public class EncounterFormation
         Formation = other.Formation;
         FormationByClass = other.FormationByClass;
         Behavior = other.Behavior;
-        other.Arrival.CopyTo(Arrival, 0);
+        Arrival.Clear();
+        Arrival.UnionWith(other.Arrival);
         CreationDistance = other.CreationDistance;
         Spawned.Clear();
         Spawned.AddRange(other.Spawned);
@@ -65,18 +66,18 @@ public class EncounterFormation
 
     public EncounterFormation(IniFileReader ini)
     {
-        FeelingType = 0;
-        Reroll = 2;
-        Feeling = 7;
+        HasFeelingToFormation = false;
+        Reroll = RerollFrequency.Every;
+        Feeling = FormationFeeling.Any;
         TargetFormationIndex = -1;
-        Faction = unchecked((uint)-1);
-        Behavior = 0;
+        Faction = ReputationGroupId.None;
+        Behavior = MetaBehaviorType.None;
         CreationDistance = 1500.0;
         TimesToCreate = -1;
         AllowSimultaneous = true;
         CreatedSinceReroll = 0;
-        Longevity = 24;
-        Array.Fill(Arrival, true);
+        Longevity = DefaultLongevity;
+        Arrival.UnionWith(Enum.GetValues<ArrivalMethod>());
         Read(ini);
     }
 
@@ -88,24 +89,24 @@ public class EncounterFormation
             string? value = ini.GetValueString(0);
             if (value == null)
             {
-                Reroll = 2;
+                Reroll = RerollFrequency.Every;
             }
             else if (string.CompareOrdinal(value, "synch") == 0)
             {
-                Reroll = 1;
+                Reroll = RerollFrequency.Synch;
             }
             else if (string.CompareOrdinal(value, "every") == 0)
             {
-                Reroll = 2;
+                Reroll = RerollFrequency.Every;
             }
             else if (string.CompareOrdinal(value, "once") == 0)
             {
-                Reroll = 0;
+                Reroll = RerollFrequency.Once;
             }
         }
         else if (ini.IsValue("feeling_to_formation"))
         {
-            FeelingType = 1;
+            HasFeelingToFormation = true;
 
             string? value = ini.GetValueString(0);
             if (value == null)
@@ -114,21 +115,21 @@ public class EncounterFormation
             }
             if (string.CompareOrdinal(value, "friendly") == 0)
             {
-                Feeling = 1;
+                Feeling = FormationFeeling.Friendly;
             }
             else if (string.CompareOrdinal(value, "hostile") == 0)
             {
-                Feeling = 4;
+                Feeling = FormationFeeling.Hostile;
             }
             else if (string.CompareOrdinal(value, "same") == 0)
             {
-                Feeling = 8;
+                Feeling = FormationFeeling.Same;
             }
             else if (string.CompareOrdinal(value, "any") == 0)
             {
-                Feeling = 7;
+                Feeling = FormationFeeling.Any;
             }
-            Reroll = 2;
+            Reroll = RerollFrequency.Every;
             TargetFormationIndex = ini.GetValueInt(1);
         }
     }
@@ -237,7 +238,7 @@ public class EncounterFormation
                 }
             }
             else if ((ini.IsValue("feeling_to_local") || ini.IsValue("feeling_to_group") ||
-                ini.IsValue("feeling_to_formation") || ini.IsValue("explicit_group")) && FeelingType == 0)
+                ini.IsValue("feeling_to_formation") || ini.IsValue("explicit_group")) && !HasFeelingToFormation)
             {
                 ReadFeeling(ini);
             }
@@ -246,57 +247,36 @@ public class EncounterFormation
 
     public void ReadArrival(IniFileReader ini)
     {
-        Array.Fill(Arrival, false);
+        Arrival.Clear();
 
         for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
         {
-            string value = ini.GetValueString(valueIndex)!;
+            string value = ini.GetValueString(valueIndex);
             bool enabled = !value.StartsWith('-');
-            string name = "";
+            ArrivalMethod[] named = (enabled ? value : value.Substring(1)).ToLowerInvariant() switch
+            {
+                "all" => Enum.GetValues<ArrivalMethod>()[1..],
+                "tradelane" => [ArrivalMethod.TradeLane],
+                "object_all" => [ArrivalMethod.DockingRing, ArrivalMethod.JumpGate, ArrivalMethod.Station, ArrivalMethod.Capital],
+                "object_docking_ring" => [ArrivalMethod.DockingRing],
+                "object_capital" => [ArrivalMethod.Capital],
+                "object_jump_gate" => [ArrivalMethod.JumpGate],
+                "object_station" => [ArrivalMethod.Station],
+                "cruise" => [ArrivalMethod.Cruise],
+                "buzz" => [ArrivalMethod.Buzz],
+                _ => [],
+            };
 
-            TextConversions.CopyTruncated(ref name, 50, enabled ? value : value.Substring(1));
-            if (string.Equals(name, "all", StringComparison.OrdinalIgnoreCase))
+            if (enabled)
             {
-                for (int method = 1; method <= 8; method++)
-                {
-                    Arrival[method] = enabled;
-                }
+                Arrival.UnionWith(named);
             }
-            else if (string.Equals(name, "tradelane", StringComparison.OrdinalIgnoreCase))
+            else
             {
-                Arrival[1] = enabled;
-            }
-            else if (string.Equals(name, "object_all", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[3] = enabled;
-                Arrival[4] = enabled;
-                Arrival[5] = enabled;
-                Arrival[6] = enabled;
-            }
-            else if (string.Equals(name, "object_docking_ring", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[3] = enabled;
-            }
-            else if (string.Equals(name, "object_capital", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[6] = enabled;
-            }
-            else if (string.Equals(name, "object_jump_gate", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[4] = enabled;
-            }
-            else if (string.Equals(name, "object_station", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[5] = enabled;
-            }
-            else if (string.Equals(name, "cruise", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[7] = enabled;
-            }
-            else if (string.Equals(name, "buzz", StringComparison.OrdinalIgnoreCase))
-            {
-                Arrival[8] = enabled;
+                Arrival.ExceptWith(named);
             }
         }
     }
+
+    private const int DefaultLongevity = 24;
 }

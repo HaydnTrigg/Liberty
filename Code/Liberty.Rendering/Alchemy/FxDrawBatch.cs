@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
 
@@ -8,7 +9,7 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
 {
     private FxVertex[] _vertices = [];
     private ushort[] _indices = [];
-    private uint _primitiveType;
+    private PrimitiveType _primitiveType;
     private ushort _vertexCount;
     private ushort _indexCount;
     private bool _locked;
@@ -20,7 +21,7 @@ internal sealed class FxDrawBatch(AlchemyRenderer renderer)
     private Memory<byte> _vertexMemory;
     private Memory<ushort> _indexMemory;
 
-    public bool Begin(uint type, int maxVertices, int maxIndices)
+    public bool Begin(PrimitiveType type, int maxVertices, int maxIndices)
     {
         _vertexLimit = maxVertices;
         _indexLimit = maxIndices;

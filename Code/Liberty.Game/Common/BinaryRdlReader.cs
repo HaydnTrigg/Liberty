@@ -24,7 +24,7 @@ public class BinaryRdlReader : RdlReader
             {
                 switch (header.Type)
                 {
-                    case (uint)BinaryRdlFormat.ChunkType.Attributes:
+                    case BinaryRdlFormat.ChunkType.Attributes:
                         if (header.Length < 8)
                         {
                             result = false;
@@ -38,7 +38,7 @@ public class BinaryRdlReader : RdlReader
                         }
                         break;
 
-                    case (uint)BinaryRdlFormat.ChunkType.Text:
+                    case BinaryRdlFormat.ChunkType.Text:
                         {
                             string source = BinaryRdlFormat.ReadText(buffer, data, (int)(header.Length / 2));
                             TextNode node = new(source, source.Length);
@@ -46,7 +46,7 @@ public class BinaryRdlReader : RdlReader
                         }
                         break;
 
-                    case (uint)BinaryRdlFormat.ChunkType.Position:
+                    case BinaryRdlFormat.ChunkType.Position:
                         if (header.Length < 9)
                         {
                             result = false;
@@ -62,21 +62,21 @@ public class BinaryRdlReader : RdlReader
                         }
                         break;
 
-                    case (uint)BinaryRdlFormat.ChunkType.Paragraph:
+                    case BinaryRdlFormat.ChunkType.Paragraph:
                         {
                             ParagraphNode node = new();
                             list.Nodes.Add(new RdlEntry(node));
                         }
                         break;
 
-                    case (uint)BinaryRdlFormat.ChunkType.Style:
+                    case BinaryRdlFormat.ChunkType.Style:
                         if (header.Length < 2)
                         {
                             result = false;
                             break;
                         }
                         {
-                            StyleNode node = new(BinaryRdlFormat.ReadUshort(buffer, data));
+                            StyleNode node = new((TextStyle)BinaryRdlFormat.ReadUshort(buffer, data));
                             list.Nodes.Add(new RdlEntry(node));
                         }
                         break;
@@ -111,13 +111,13 @@ public class BinaryRdlReader : RdlReader
             {
                 switch (header.Type)
                 {
-                    case (uint)BinaryRdlFormat.ChunkType.Attributes:
-                    case 3:
-                    case (uint)BinaryRdlFormat.ChunkType.Position:
-                    case (uint)BinaryRdlFormat.ChunkType.Paragraph:
+                    case BinaryRdlFormat.ChunkType.Attributes:
+                    case BinaryRdlFormat.ChunkType.Skipped:
+                    case BinaryRdlFormat.ChunkType.Position:
+                    case BinaryRdlFormat.ChunkType.Paragraph:
                         break;
 
-                    case (uint)BinaryRdlFormat.ChunkType.Text:
+                    case BinaryRdlFormat.ChunkType.Text:
                         {
                             string source = BinaryRdlFormat.ReadText(buffer, chunk + (int)ChunkSize, (int)(header.Length / 2));
                             uint length = (uint)source.Length;

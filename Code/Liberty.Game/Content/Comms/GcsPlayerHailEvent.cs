@@ -5,18 +5,18 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsPlayerHailEvent : GcsEvent
 {
-    public GcsPlayerHailEvent(SystemInfo? system) : base(system)
+    public GcsPlayerHailEvent(SystemInfo system, ContentPlayer player, NpcShip npc) : base(system)
     {
-        Player = null;
-        Npc = null;
+        Player = player;
+        Npc = npc;
     }
 
-    public override int GetEventType()
+    public override GcsEventKind GetEventType()
     {
-        return 5;
+        return GcsEventKind.PlayerHail;
     }
 
-    public ContentPlayer? Player;
+    public ContentPlayer Player;
 
-    public NpcShip? Npc;
+    public NpcShip Npc;
 }

@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsDockHostile : GcsLine
 {
-    public GcsDockHostile(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsDockHostile(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.DockRequestDock))
         {

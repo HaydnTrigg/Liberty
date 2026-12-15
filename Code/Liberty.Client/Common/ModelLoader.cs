@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Flight;
 
@@ -25,7 +26,7 @@ public static class ModelLoader
             {
                 global::Liberty.Files.FileSystems.FileSystem? scriptFileSystem = null;
                 DataFiles.CreateFileSystem(file, ref scriptFileSystem, null);
-                animations.SetScripts(EngineHost.Animation.CreateScriptSetArchetype(scriptFileSystem!));
+                animations.SetScripts(EngineHost.Animation.CreateScriptSetArchetype(Require(scriptFileSystem)));
                 DataFiles.ReleaseFileSystem(ref scriptFileSystem);
             }
 
@@ -89,14 +90,14 @@ public static class ModelLoader
         global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
         uint library = unchecked((uint)-1);
         DataFiles.CreateFileSystem(file, ref fileSystem, "UTF");
-        RenderHost.Textures!.LoadLibrary(fileSystem, out library);
+        RenderHost.Textures.LoadLibrary(fileSystem, out library);
         DataFiles.ReleaseFileSystem(ref fileSystem);
         return (int)library;
     }
 
     public static void ReleaseTextureLibrary(int library)
     {
-        RenderHost.Textures!.FreeLibrary((uint)library);
+        RenderHost.Textures.FreeLibrary((uint)library);
     }
 
     public static int LoadMaterialLibrary(string? file)

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class TextNode : RdlNode
@@ -27,9 +29,9 @@ public class TextNode : RdlNode
         Text = newText.Substring(0, count);
     }
 
-    public void AppendText(string? moreText, int length)
+    public void AppendText(string moreText, int length)
     {
-        int count = moreText!.Length;
+        int count = moreText.Length;
         if ((uint)length < (uint)count)
         {
             count = length;
@@ -77,9 +79,9 @@ public class TextNode : RdlNode
         }
     }
 
-    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
-        return SplitText(Text, Text.Length, context, size, flags, ref first, ref second);
+        return SplitText(Text, Text.Length, context, size, splitAnywhere, ref first, ref second);
     }
 
     public override RdlNode? Clone()

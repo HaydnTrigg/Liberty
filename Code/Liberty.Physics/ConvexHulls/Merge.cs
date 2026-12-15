@@ -3,7 +3,14 @@ namespace Liberty.Physics.ConvexHulls;
 internal sealed class Merge
 {
 	public double Angle;
-	public Facet? FirstFacet;
-	public Facet? SecondFacet;
-	public MergeType Type;
+	public readonly Facet FirstFacet;
+	public readonly Facet SecondFacet;
+	public readonly MergeType Type;
+
+	public Merge(Facet firstFacet, Facet secondFacet, MergeType type)
+	{
+		FirstFacet = firstFacet;
+		SecondFacet = secondFacet;
+		Type = type;
+	}
 }

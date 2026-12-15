@@ -36,7 +36,7 @@ internal sealed class ParticleSystemEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         GeoControl = Query<IGeoTransformControl>(component);
         ParticleSystemControl = Query<IParticleSystemControl>(component);

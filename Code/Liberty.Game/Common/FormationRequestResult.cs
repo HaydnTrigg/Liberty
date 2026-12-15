@@ -2,5 +2,17 @@ namespace Liberty.Game.Common;
 
 public enum FormationRequestResult
 {
-    Joined = 0,
+    Joined,
+
+    AlreadyMember,
+
+    ShipNotFound,
+
+    LeaderNotFound,
+
+    NoFreePosition,
+
+    Refused,
+
+    LeaderDocking,
 }

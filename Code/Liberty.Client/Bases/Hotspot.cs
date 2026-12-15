@@ -1,13 +1,10 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Client.Bases;
 
 public class Hotspot
 {
-    public const int MouseEnter = 1;
-    public const int MouseLeave = 2;
-    public const int MouseClick = 3;
-
     public ScreenRectangle GetRect()
     {
         return Rect;
@@ -16,7 +13,7 @@ public class Hotspot
     public SupportObject? Owner;
     public bool Enabled;
     public ScreenRectangle Rect = new();
-    public SupportObject? Target;
+    public required SupportObject Target;
 
     public Hotspot()
     {
@@ -34,7 +31,7 @@ public class Hotspot
 
     public void Delete() => Destruct();
 
-    public void Notify(int @event)
+    public void Notify(HotspotMouseEvent @event)
     {
         if (Owner == null)
         {
@@ -43,21 +40,21 @@ public class Hotspot
 
         switch (@event)
         {
-            case MouseEnter:
+            case HotspotMouseEvent.Enter:
                 Owner.OnHotspotEnter();
                 break;
-            case MouseLeave:
+            case HotspotMouseEvent.Leave:
                 Owner.OnHotspotLeave();
                 break;
-            case MouseClick:
+            case HotspotMouseEvent.Click:
                 Owner.OnHotspotClick();
                 break;
         }
     }
 
-    public void UpdateRect(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void UpdateRect(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        Vector position = EngineHost.Engine.GetPosition(Target!.GetInstance());
+        Vector position = EngineHost.Engine.GetPosition(Target.GetInstance());
         float x = 0, y = 0, radius = 0;
         if (ScreenProjection.GetBoundingCircle(camera, position, 1.0f, ref x, ref y, ref radius))
         {
@@ -73,13 +70,13 @@ public class Hotspot
         }
     }
 
-    public static void Find(global::Liberty.Platform.Interop.Point? point, ref Hotspot? found)
+    public static void Find(global::Liberty.Platform.Interop.Point point, ref Hotspot? found)
     {
         Hotspot? best = null;
         float bestDistance = 0.0f;
         foreach (var hotspot in All())
         {
-            if (!hotspot!.Enabled || !hotspot.Rect.PointIsInside(point!.Value.X, point.Value.Y))
+            if (!hotspot.Enabled || !hotspot.Rect.PointIsInside(point.X, point.Y))
             {
                 continue;
             }
@@ -90,8 +87,8 @@ public class Hotspot
             int height = hotspot.Rect.GetHeight();
             if (width > 0 && height > 0)
             {
-                float offsetX = (float)(point.Value.X - centerX) / width;
-                float offsetY = (float)(point.Value.Y - centerY) / height;
+                float offsetX = (float)(point.X - centerX) / width;
+                float offsetY = (float)(point.Y - centerY) / height;
                 distance = offsetX * offsetX + offsetY * offsetY;
             }
             if (best == null || distance < bestDistance)
@@ -112,11 +109,11 @@ public class Hotspot
         }
     }
 
-    internal static List<Hotspot?>? s_all;
+    internal static List<Hotspot>? s_all;
 
-    internal static List<Hotspot?> All()
+    internal static List<Hotspot> All()
     {
-        s_all ??= new List<Hotspot?>();
+        s_all ??= new List<Hotspot>();
         return s_all;
     }
 }

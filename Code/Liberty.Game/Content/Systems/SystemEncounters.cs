@@ -7,7 +7,7 @@ public class SystemEncounters
 {
     protected virtual void Destruct()
     {
-        foreach (Encounter? encounter in Encounters.Values)
+        foreach (Encounter encounter in Encounters.Values)
         {
             encounter?.Delete();
         }
@@ -17,8 +17,8 @@ public class SystemEncounters
 
     public Encounter Get(uint id)
     {
-        return Encounters[id]!.Clone();
+        return Encounters[id].Clone();
     }
 
-    public Dictionary<uint, Encounter?> Encounters = new();
+    public Dictionary<uint, Encounter> Encounters = new();
 }

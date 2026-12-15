@@ -7,7 +7,7 @@ public class RemoveAmbientAction : TriggerAction
 {
     public string Script { get; set => field = NameLimits.Cut(value, NameLimits.FileName); } = "";
 
-    public RemoveAmbientAction(MissionBase? mission) : base(mission)
+    public RemoveAmbientAction(MissionBase mission) : base(mission)
     {
     }
 

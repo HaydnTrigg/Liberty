@@ -4,7 +4,7 @@ public class ClientRequestDifficultyScalePacket : FloatPacket
 {
     public ClientRequestDifficultyScalePacket()
     {
-        SetType(ClientPacketType.RequestDifficultyScale);
+        SetType(PacketType.RequestDifficultyScale);
         Value = 1.0f;
     }
 }

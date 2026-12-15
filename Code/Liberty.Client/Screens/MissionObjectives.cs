@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Game.Content;
 
 namespace Liberty.Client.Screens;
 
@@ -7,7 +8,7 @@ public class MissionObjectives
     public List<MissionObjective> Objectives = [];
     public FormattedText Title = new();
     public FormattedText Text = new();
-    public byte MissionType;
+    public MissionKind MissionType;
 
     protected virtual void Destruct()
     {

@@ -1,16 +1,19 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Game.Common.Ai;
+using Liberty.Game.Common.Notifications;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Client.Flight;
 
 public class ClientShip : ClientEquippedObject
 {
-    public static ClientShip? Cast(ClientGameObject? gameObject)
+    public static ClientShip? Cast(ClientGameObject gameObject)
     {
-        return gameObject!.Kind == (int)ObjectKind.Ship ? (ClientShip)gameObject : null;
+        return gameObject.Kind == ObjectKind.Ship ? (ClientShip)gameObject : null;
     }
 
     public float SecondsUntilBaysClose;
@@ -25,7 +28,7 @@ public class ClientShip : ClientEquippedObject
     public Sound.Source? FireFailedSource;
     public float FireFailedTimer;
     public bool HullBreachWarned;
-    public int JumpState;
+    public JumpState JumpState;
     public bool ArrivalPointSet;
     public ShipLaneState LaneState = new();
     public JumpEffect? JumpEffect;
@@ -41,10 +44,10 @@ public class ClientShip : ClientEquippedObject
 
     public Archetype.Ship? GetShipArchetype()
     {
-        return Ship.Cast(this)!.ShipArchetype();
+        return CommonShip().ShipArchetype();
     }
 
-    public ClientShip() : base((uint)ObjectKind.Ship)
+    public ClientShip() : base(ObjectKind.Ship)
     {
         SecondsUntilBaysClose = 0.0f;
         OpenBays = 0;
@@ -62,7 +65,7 @@ public class ClientShip : ClientEquippedObject
         TradeRequested = false;
         Landing = false;
 
-        JumpState = 0;
+        JumpState = JumpState.None;
         ZoneTimer = GameRandom.NextSingle();
     }
 
@@ -97,9 +100,9 @@ public class ClientShip : ClientEquippedObject
         {
             if (!GameMode.IsSinglePlayer() || OwnerPlayer() == Space.GetClientId())
             {
-                EquippedObject.Cast(Link.CommonObject)!.Disconnect(ObjectDatabase.Instance);
+                CommonShip().Disconnect(ObjectDatabase.Instance);
             }
-            EquippedObject.Cast(Link.CommonObject)!.Disconnect();
+            CommonShip().Disconnect();
         }
 
         LaneState.Delete();
@@ -107,6 +110,8 @@ public class ClientShip : ClientEquippedObject
         AtmosphereBurnEffect.Delete();
         base.Destruct();
     }
+
+    internal JumpEffect RequiredJumpEffect => JumpEffect ?? throw new InvalidOperationException("The ship has no jump effect.");
 
     public void JumpOut(ClientGameObject? gate)
     {
@@ -118,7 +123,7 @@ public class ClientShip : ClientEquippedObject
         {
             gate.QueryObjectType(ref type);
         }
-        SetJumpState(1);
+        SetJumpState(JumpState.JumpOut);
         Actions.Add(new JumpOutAction(this, JumpEffect.GetJumpOutTime(), type));
     }
 
@@ -127,8 +132,8 @@ public class ClientShip : ClientEquippedObject
         ArrivalPointSet = true;
         if (this == Space.GetPlayer())
         {
-            JumpEffect!.ArrivalPosition = position;
-            JumpEffect.ArrivalOrientation = orientation;
+            RequiredJumpEffect.ArrivalPosition = position;
+            RequiredJumpEffect.ArrivalOrientation = orientation;
             Space.SetCameraCut();
             return;
         }
@@ -137,35 +142,35 @@ public class ClientShip : ClientEquippedObject
         JumpEffect = new JumpEffect(this);
         JumpEffect.ArrivalPosition = position;
         JumpEffect.ArrivalOrientation = orientation;
-        SetJumpState(4);
+        SetJumpState(JumpState.JumpIn);
     }
 
-    public void LeaveThrough(ClientGameObject? gate)
+    public void LeaveThrough(ClientGameObject gate)
     {
-        uint system = Solar.Cast(gate)!.GetDestinationSystem();
+        SystemId system = ((Solar)gate.RequiredCommonObject).GetDestinationSystem();
         Space.SetPendingSystem(system);
     }
 
     public void ArriveFromAirlock(in Vector position, in Matrix3 orientation)
     {
-        Ship.Cast(this)!.AirlockIn(position, orientation);
+        CommonShip().AirlockIn(position, orientation);
     }
 
-    public void SetJumpState(int state)
+    public void SetJumpState(JumpState state)
     {
         switch (state)
         {
-            case 0:
+            case JumpState.None:
                 JumpEffect?.Delete();
                 JumpEffect = null;
-                if (JumpState == 5 && this == Space.GetPlayer())
+                if (JumpState == JumpState.Done && this == Space.GetPlayer())
                 {
-                    Ship.Cast(this)!.SetControlExclusion(ControlExclusion.None);
+                    CommonShip().SetControlExclusion(ControlExclusion.None);
                     WindowManager.NeuroNetDialogOpen = false;
                 }
                 break;
 
-            case 1:
+            case JumpState.JumpOut:
                 if (JumpEffect != null)
                 {
                     JumpEffect.JumpOut();
@@ -173,18 +178,18 @@ public class ClientShip : ClientEquippedObject
                 if (this == Space.GetPlayer())
                 {
                     Space.SetView("player");
-                    Ship? commonShip = Ship.Cast(this);
-                    if (commonShip!.IsControlExcluded(ControlExclusion.All))
+                    Ship commonShip = CommonShip();
+                    if (commonShip.ControlExclusion.Any)
                     {
                         commonShip.SetControlExclusion(ControlExclusion.None);
                     }
                     commonShip.SetControlExclusion(ControlExclusion.All);
                     WindowManager.NeuroNetDialogOpen = true;
                 }
-                Ship.Cast(this)!.SetTarget(null);
+                CommonShip().SetTarget(null);
                 break;
 
-            case 2:
+            case JumpState.OutTunnel:
             {
                 if (JumpEffect != null)
                 {
@@ -200,12 +205,12 @@ public class ClientShip : ClientEquippedObject
                     SetVanished(true);
                     if (GameMode.IsSinglePlayer())
                     {
-                        Ship? commonShip = Ship.Cast(this);
-                        commonShip!.LaunchClear = true;
+                        Ship commonShip = CommonShip();
+                        commonShip.LaunchClear = true;
                         commonShip.AddReference();
                         if (commonShip.Release() != 1)
                         {
-                            commonShip.SetOwnerPlayer(0);
+                            commonShip.SetOwnerPlayer(ClientId.None);
                             commonShip.SetControlExclusion(ControlExclusion.None);
                         }
                     }
@@ -213,33 +218,33 @@ public class ClientShip : ClientEquippedObject
                 break;
             }
 
-            case 3:
+            case JumpState.InTunnel:
                 if (JumpEffect != null)
                 {
                     Space.SetPendingSystem(JumpEffect.DestinationSystem);
                 }
                 break;
 
-            case 4:
+            case JumpState.JumpIn:
                 if (JumpEffect != null)
                 {
                     if (GetId() == Player.ShipId)
                     {
-                        Ship.Cast(this)!.JumpIn(this, JumpEffect.ArrivalPosition, JumpEffect.ArrivalOrientation,
+                        CommonShip().JumpIn(this, JumpEffect.ArrivalPosition, JumpEffect.ArrivalOrientation,
                             JumpEffect.JumpInTime);
                         JumpEffect.TunnelIn();
                     }
                     else
                     {
-                        Ship.Cast(this)!.BeamObject(JumpEffect.ArrivalPosition, JumpEffect.ArrivalOrientation, false);
+                        CommonShip().BeamObject(JumpEffect.ArrivalPosition, JumpEffect.ArrivalOrientation, false);
                     }
                 }
-                Ship.Cast(this)!.SetTarget(null);
+                CommonShip().SetTarget(null);
                 ArrivalPointSet = false;
                 break;
 
-            case 5:
-                JumpEffect!.JumpDone();
+            case JumpState.Done:
+                RequiredJumpEffect.JumpDone();
                 if (GetId() == Player.ShipId)
                 {
                     NeuroNetArrivalText.ShowSystem();
@@ -258,12 +263,12 @@ public class ClientShip : ClientEquippedObject
         JumpState = state;
     }
 
-    public void Land(ClientGameObject? target, uint @base)
+    public void Land(ClientGameObject? target, BaseId @base)
     {
         Landing = true;
         if (target != null)
         {
-            Actions.Add(new LandAction(this, Solar.Cast(target)));
+            Actions.Add(new LandAction(this, (Solar)target.RequiredCommonObject));
             SetAxisThrottle(new Vector(0.0f, 0.0f, 0.0f));
             if (this == Space.GetPlayer())
             {
@@ -281,7 +286,7 @@ public class ClientShip : ClientEquippedObject
         }
         else if (this == Space.GetPlayer())
         {
-            if (@base == 0)
+            if (@base == BaseId.None)
             {
                 GameLog.Error("Cannot land: no base");
             }
@@ -301,12 +306,13 @@ public class ClientShip : ClientEquippedObject
             return;
         }
 
-        Ship.Cast(this)!.Launch(this, EquippedObject.Cast(from), (int)dock);
+        ClientGameObject origin = from ?? throw new InvalidOperationException("The ship is launched from no dock.");
+        CommonShip().Launch(this, (EquippedObject)origin.RequiredCommonObject, (int)dock);
         CurrentSystem.SetCollisionDelay(7.0);
         if (this == Space.GetPlayer())
         {
             Transform camera = Transform.Identity;
-            bool found = FindDockCamera(from, "HPLaunchCam", dock, ref camera) || FindDockCamera(from, "HPDockCam", dock, ref camera);
+            bool found = FindDockCamera(origin, "HPLaunchCam", dock, ref camera) || FindDockCamera(origin, "HPDockCam", dock, ref camera);
             Space.ReleaseStatusKeys();
             if (found)
             {
@@ -342,13 +348,13 @@ public class ClientShip : ClientEquippedObject
             return;
         }
 
-        PilotArchetype = Archetype.GetSimple(name.Id);
+        PilotArchetype = Archetype.GetSimple(new ArchetypeId(name.Id));
         if (PilotArchetype == null)
         {
             return;
         }
         PilotArchetype.Load();
-        ((ArchetypeClient.Root)PilotArchetype.ClientObject!).Load();
+        ((ArchetypeClient.Root)PilotArchetype.RequiredClientObject).Load();
 
         int instance = PilotArchetype.CreateInstance(null);
         if (instance == -1)
@@ -367,14 +373,14 @@ public class ClientShip : ClientEquippedObject
         base.OnCreated();
         HullHit = false;
         ShieldHit = false;
-        SetJumpState(0);
+        SetJumpState(JumpState.None);
 
-        Ship? commonShip = Ship.Cast(this);
-        LoadPilot(((ArchetypeClient.Ship)commonShip!.archetype!.ClientObject!).PilotMesh);
+        Ship commonShip = CommonShip();
+        LoadPilot(((ArchetypeClient.Ship)commonShip.GetArchetype().RequiredClientObject).PilotMesh);
 
         if (commonShip.OwnerPlayer == Player.ClientId)
         {
-            commonShip.CreateBehaviorInterface(this, StateGraphs.GetStateGraph("Player", (StateGraphs.GraphType)0));
+            commonShip.CreateBehaviorInterface(this, StateGraphs.GetStateGraph("Player", StateGraphs.GraphType.Leader));
         }
         if (!commonShip.IsLaunching() && !commonShip.IsJumping())
         {
@@ -392,7 +398,7 @@ public class ClientShip : ClientEquippedObject
             return;
         }
 
-        Ship? commonShip = Ship.Cast(this);
+        Ship commonShip = CommonShip();
         if (this == Space.GetPlayer())
         {
             if (!s_disableCollideOptionRead)
@@ -403,17 +409,17 @@ public class ClientShip : ClientEquippedObject
             if (s_disableCollideOption != ClientConfig.GetOption(ConfigOption.DisableCollide))
             {
                 s_disableCollideOption = ClientConfig.GetOption(ConfigOption.DisableCollide);
-                commonShip!.EnableCollisions(s_disableCollideOption == 0);
+                commonShip.EnableCollisions(s_disableCollideOption == 0);
             }
         }
 
         if (OwnerPlayer() == Space.GetClientId())
         {
-            commonShip!.Update(delta, UpdateFlags.Default);
+            commonShip.Update(delta, UpdateLevel.Full);
         }
         else if (!GameMode.IsSinglePlayer())
         {
-            commonShip!.Update(delta, UpdateFlags.Dumb);
+            commonShip.Update(delta, UpdateLevel.Dumb);
         }
         base.Update(delta);
 
@@ -424,14 +430,14 @@ public class ClientShip : ClientEquippedObject
             {
                 while (OpenBays > 0)
                 {
-                    Ship.Cast(this)!.CloseBay();
+                    CommonShip().CloseBay();
                     OpenBays--;
                 }
                 SecondsUntilBaysClose = 0.0f;
             }
         }
 
-        if (JumpState != 0 && JumpEffect != null)
+        if (JumpState != JumpState.None && JumpEffect != null)
         {
             float step = delta;
             if (delta > 0.1f)
@@ -439,7 +445,7 @@ public class ClientShip : ClientEquippedObject
                 step = 0.1f;
             }
             JumpEffect.TimeInState += step;
-            if (s_jumpFadeOutReady && JumpState == 2 && JumpEffect.JumpOutTunnelTime - JumpEffect.TimeInState <= JumpFadeOutTime)
+            if (s_jumpFadeOutReady && JumpState == JumpState.OutTunnel && JumpEffect.JumpOutTunnelTime - JumpEffect.TimeInState <= JumpFadeOutTime)
             {
                 s_jumpFadeOutReady = false;
                 ScreenFade.FadeOutTo(new Vector(1.0f, 1.0f, 1.0f), JumpFadeOutTime);
@@ -447,36 +453,36 @@ public class ClientShip : ClientEquippedObject
 
             switch (JumpState)
             {
-                case 1:
+                case JumpState.JumpOut:
                     if (JumpEffect.JumpOutTime < JumpEffect.TimeInState)
                     {
-                        SetJumpState(2);
+                        SetJumpState(JumpState.OutTunnel);
                     }
                     break;
-                case 2:
+                case JumpState.OutTunnel:
                     if (JumpEffect.JumpOutTunnelTime < JumpEffect.TimeInState)
                     {
                         s_jumpFadeOutReady = true;
-                        SetJumpState(3);
+                        SetJumpState(JumpState.InTunnel);
                         ScreenFade.FadeInFrom(new Vector(1.0f, 1.0f, 1.0f), JumpFadeInTime, true);
                     }
                     break;
-                case 3:
+                case JumpState.InTunnel:
                     if (JumpEffect.JumpInTunnelTime < JumpEffect.TimeInState && ArrivalPointSet)
                     {
-                        SetJumpState(4);
+                        SetJumpState(JumpState.JumpIn);
                     }
                     break;
-                case 4:
+                case JumpState.JumpIn:
                     if (JumpEffect.JumpInTime < JumpEffect.TimeInState)
                     {
-                        SetJumpState(5);
+                        SetJumpState(JumpState.Done);
                     }
                     break;
-                case 5:
+                case JumpState.Done:
                     if (JumpEffect.TimeInState > 1.0f)
                     {
-                        SetJumpState(0);
+                        SetJumpState(JumpState.None);
                     }
                     break;
             }
@@ -486,20 +492,20 @@ public class ClientShip : ClientEquippedObject
             }
         }
 
-        bool colliding = PhysicsSystem.GetCollisionState(Link.CommonObject);
+        bool colliding = PhysicsSystem.GetCollisionState(RequiredCommonObject);
         if (!AtmosphereBurnEffect.Alive())
         {
-            if (colliding && commonShip!.AtmosphereSolar != null && !Landing)
+            if (colliding && commonShip.AtmosphereSolar != null && !Landing)
             {
                 CreateEffectFactory.Basic.Create(new IdString("atmosphere_burn"), this, GetIndex(), Transform.Identity, AtmosphereBurnEffect);
                 if (this == Space.GetPlayer())
                 {
-                    if ((commonShip.AtmosphereSolar.Type & ObjectType.Sun) != 0)
+                    if (commonShip.AtmosphereSolar.Type == ObjectType.Sun)
                     {
                         Say(s_danger);
                         Say(s_enteringSunCorona);
                     }
-                    else if ((commonShip.AtmosphereSolar.Type & ObjectType.Planet) != 0)
+                    else if (commonShip.AtmosphereSolar.Type == ObjectType.Planet)
                     {
                         Say(s_danger);
                         Say(s_enteringAtmosphere);
@@ -507,12 +513,12 @@ public class ClientShip : ClientEquippedObject
                 }
             }
         }
-        else if (!colliding || commonShip!.AtmosphereSolar == null || Landing)
+        else if (!colliding || commonShip.AtmosphereSolar == null || Landing)
         {
             Effects.Remove(AtmosphereBurnEffect);
         }
 
-        if (ThrusterSound == null && commonShip!.EquipManager.FindFirst(EquipType.Thruster) != null)
+        if (ThrusterSound == null && commonShip.EquipManager.FindFirst(EquipType.Thruster) != null)
         {
             ThrusterSound = new ThrusterSound(this);
         }
@@ -530,7 +536,7 @@ public class ClientShip : ClientEquippedObject
     public override void UpdateZone(float delta)
     {
         ZoneTimer += delta;
-        if (JumpState == 2 || JumpState == 3)
+        if (JumpState == JumpState.OutTunnel || JumpState == JumpState.InTunnel)
         {
             Zone = null;
             ZoneImmersion = 0.0f;
@@ -559,56 +565,52 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.BayDoors:
+            case BayDoorsNotification doors:
             {
-                ArchetypeClient.Ship? shipArchetype = (ArchetypeClient.Ship?)CommonShipOf(this)!.ShipArchetype()!.ClientObject;
-                IdString sound = (bool)data! ? shipArchetype!.BayDoorsOpenSound : shipArchetype!.BayDoorsCloseSound;
+                ArchetypeClient.Ship shipArchetype = (ArchetypeClient.Ship)CommonShip().ShipArchetype().RequiredClientObject;
+                IdString sound = doors.Open ? shipArchetype.BayDoorsOpenSound : shipArchetype.BayDoorsCloseSound;
                 PlayAtBay(this, ArchetypeClient.IniSound.Find(sound));
                 break;
             }
 
-            case INotify.Event.CargoDecayed:
+            case CargoDecayedNotification:
                 if (this == Space.GetPlayer())
                 {
                     Say(s_cargoExpired);
                 }
                 break;
 
-            case INotify.Event.EquipDecayed:
+            case EquipDecayedNotification:
                 if (this == Space.GetPlayer())
                 {
                     Say(s_weaponExpired);
                 }
                 break;
 
-            case INotify.Event.CollisionGroupDamaged:
-                if (this == Space.GetPlayer())
+            case CollisionGroupDamagedNotification damaged:
+                if (this == Space.GetPlayer() && damaged.Group.IsEngine() && damaged.Group.GetRelativeHealth() < 0.05)
                 {
-                    CollisionGroupInstance? group = (CollisionGroupInstance?)data;
-                    if (group != null && (group.GetCollisionGroupType() & EngineGroupTypes) != 0 && group.GetRelativeHealth() < 0.05)
-                    {
-                        Say(s_engineCritical);
-                    }
+                    Say(s_engineCritical);
                 }
                 break;
 
             default:
                 break;
         }
-        base.Notify(@event, data);
+        base.Notify(notification);
     }
 
-    public override bool LightFuse(uint inflictor, in IdString fuse, ushort subObject, float fuseTime, float lifetime)
+    public override bool LightFuse(ObjectId inflictor, in IdString fuse, ushort subObject, float fuseTime, float lifetime)
     {
         bool lit = base.LightFuse(inflictor, fuse, subObject, fuseTime, lifetime);
         if (lit && fuse.Id == GameConstants.DeathCommFuse.Id)
         {
-            Ship? commonShip = Ship.Cast(this);
-            foreach (Watcher<SpaceObject> follower in commonShip!.FormationFollowers)
+            Ship commonShip = CommonShip();
+            foreach (Watcher<SpaceObject> follower in commonShip.FormationFollowers)
             {
                 TellDying(follower, GetId());
             }
@@ -618,13 +620,12 @@ public class ClientShip : ClientEquippedObject
             }
 
             ClientGameObject? player = Space.GetPlayer();
-            Ship? playerShip = Ship.Cast(player);
-            if (playerShip != null)
+            if (player != null && Ship.Cast(player) is { } playerShip)
             {
                 SpaceObject? target = playerShip.GetTarget();
                 if (target != null && target.GetId() == GetId())
                 {
-                    player!.SetTarget(null, SubObjectIds.None, (int)Player.ClientId);
+                    player.SetTarget(null, SubObjectIds.None, Player.ClientId);
                 }
             }
         }
@@ -670,7 +671,7 @@ public class ClientShip : ClientEquippedObject
         base.Explode(position);
     }
 
-    public override void HitByObject(CollisionContact contact, ushort subObject, ClientGameObject? other)
+    public override void HitByObject(CollisionContact contact, ushort subObject, ClientGameObject other)
     {
         base.HitByObject(contact, subObject, other);
         if (this == Space.GetPlayer() && HudDamageIndicator.Instance != null)
@@ -679,7 +680,7 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    public override void HitByMunition(CollisionContact contact, ushort subObject, ClientGameObject? munition)
+    public override void HitByMunition(CollisionContact contact, ushort subObject, ClientGameObject munition)
     {
         base.HitByMunition(contact, subObject, munition);
         if (!SubObjectIds.IsShieldId(subObject))
@@ -692,16 +693,16 @@ public class ClientShip : ClientEquippedObject
         }
         if (this == Space.GetPlayer() && HudDamageIndicator.Instance != null)
         {
-            HudDamageIndicator.Instance.AddMunitionHit(contact.Position, munition!.GetVelocity());
+            HudDamageIndicator.Instance.AddMunitionHit(contact.Position, munition.GetVelocity());
         }
     }
 
-    public override void ApplyDamage(DamageList? damage)
+    public override void ApplyDamage(DamageList damage)
     {
-        if (damage!.GetCause() == DamageCause.CruiseDisruptor && this == Space.GetPlayer())
+        if (damage.GetCause() == DamageCause.CruiseDisruptor && this == Space.GetPlayer())
         {
-            ToggleCruise(false, true, (int)Player.ClientId);
-            BehaviorManager? behavior = CommonShipOf(this)!.GetBehaviorInterface();
+            ToggleCruise(false, true, Player.ClientId);
+            BehaviorManager? behavior = CommonShip().GetBehaviorInterface();
             if (behavior != null)
             {
                 behavior.UpdateCurrentBehaviorCruise(false);
@@ -712,7 +713,7 @@ public class ClientShip : ClientEquippedObject
 
         if (this == Space.GetPlayer())
         {
-            if (CommonShipOf(this)!.GetRelativeHealth() >= HullBreachHealth)
+            if (CommonShip().GetRelativeHealth() >= HullBreachHealth)
             {
                 HullBreachWarned = false;
             }
@@ -725,26 +726,26 @@ public class ClientShip : ClientEquippedObject
         CurrentSystem.OnShipDamaged(this, damage);
     }
 
-    public override ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public override ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
     {
         if (Space.IsInside() && Space.GetPlayer() == this)
         {
-            return new ObjectLod((ushort)global::Liberty.Engine.Cameras.Visibility.Undetermined, -1);
+            return new ObjectLod(global::Liberty.Engine.Cameras.Visibility.Undetermined, LodLevel.NotDrawn);
         }
 
-        if (ClientConfig.GetOption(ConfigOption.Ships) > 0 && lod.Visibility >= (int)global::Liberty.Engine.Cameras.Visibility.PartiallyVisible &&
-            lod.Level < 1 && Pilot.IsValid())
+        if (ClientConfig.GetOption(ConfigOption.Ships) > 0 && lod.Visibility >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible &&
+            lod.Level < LodLevel.BeyondRenderDistance && Pilot.IsValid())
         {
-            if (EquippedObject.Cast(this)!.CloakPercentage > 0.0f)
+            if (CommonShip().CloakPercentage > 0.0f)
             {
-                EngineAppearance.GetMaterial((int)global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.Cloak, ref appearance);
+                EngineAppearance.GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.Cloak, ref appearance);
                 global::Liberty.Rendering.Materials.Appearance.AppearanceValue value = default;
                 GetAppearanceValue(GetIndex(), ref value);
                 EngineAppearance.SetValue(Pilot.Instance, value);
             }
             SetLights(camera);
             Pilot.SetTransform(GetTransform() * PilotTransform);
-            RenderHost.Renderer.RenderInstance(camera!, Pilot.Instance, 1.0f, global::Liberty.Rendering.Meshes.RenderFlags.RelativeLod, null, appearance);
+            RenderHost.Renderer.RenderInstance(camera, Pilot.Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { Lod = global::Liberty.Rendering.Meshes.LodMode.Relative }, null, appearance);
         }
         List<StarEffects.Star>? stars = StarEffects.GetStars();
         if (stars != null && stars.Count != 0)
@@ -761,7 +762,7 @@ public class ClientShip : ClientEquippedObject
 
     public override void SetLights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
     {
-        if (!((JumpState == 2 || JumpState == 3) && this == Space.GetPlayer()))
+        if (!((JumpState == JumpState.OutTunnel || JumpState == JumpState.InTunnel) && this == Space.GetPlayer()))
         {
             base.SetLights(camera);
             return;
@@ -789,14 +790,14 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Ship, archetype);
-        Ship.Cast(this)!.Open(archetype);
-        Ship.Cast(this)!.Connect(this);
+        CommonShip().Open(archetype);
+        CommonShip().Connect(this);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         Link.CommonObject = GameObject.Find(id, GameObject.Class.Ship);
         Ship.Cast(this)?.Connect(this);
@@ -808,7 +809,7 @@ public class ClientShip : ClientEquippedObject
         Vector direction = -GetOrientation().GetK();
         direction.Normalize();
         Vector lead = default;
-        if (Ship.Cast(this)!.GetTargetLeadFirePosition(ref lead))
+        if (CommonShip().GetTargetLeadFirePosition(ref lead))
         {
             direction *= (lead - GetPosition()).Magnitude();
         }
@@ -817,7 +818,7 @@ public class ClientShip : ClientEquippedObject
             direction *= 1.0e10f;
         }
         Vector target = GetPosition() + direction;
-        FireWeapons(default, 0, target, (int)Player.ClientId);
+        FireWeapons(default, 0, target, Player.ClientId);
     }
 
     public SpaceObject? FindNearestEnemy()
@@ -827,8 +828,8 @@ public class ClientShip : ClientEquippedObject
         SpaceObject? nearestListed = null;
         float nearestListedDistance = 1.0e9f;
 
-        Ship? ship = Ship.Cast(GetCommonObject());
-        ScannerEquip? scanner = (ScannerEquip?)ship!.EquipManager.FindFirst(EquipType.Scanner);
+        Ship ship = CommonShip();
+        ScannerEquip? scanner = (ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner);
         if (scanner == null)
         {
             return null;
@@ -846,12 +847,12 @@ public class ClientShip : ClientEquippedObject
             SimpleObject? simple = SimpleObject.Cast(@object.GetCommonObject());
             if (simple != null)
             {
-                ClientGameObject? clientObject = ObjectDatabase.FindById(@object.GetId(), (int)ObjectKind.Any);
+                ClientGameObject? clientObject = ObjectDatabase.FindById(@object.GetId(), ObjectKind.Any);
                 if (clientObject != null)
                 {
                     listed = ((ClientSimple)clientObject).Listed;
                 }
-                if ((simple.Type & ObjectType.Ships) == 0 && !listed)
+                if (!simple.Type.IsShip && !listed)
                 {
                     continue;
                 }
@@ -873,18 +874,18 @@ public class ClientShip : ClientEquippedObject
 
     public void TargetObject(SpaceObject? target, ushort targetSubObject)
     {
-        SetTarget(target, targetSubObject, (int)Player.ClientId);
+        SetTarget(target, targetSubObject, Player.ClientId);
         EquipTraverser traverser = new(EquipType.Gun);
         Equip? gun;
-        while ((gun = Ship.Cast(this)!.EquipManager.Traverse(traverser)) != null)
+        while ((gun = CommonShip().EquipManager.Traverse(traverser)) != null)
         {
-            base.SetGunTarget(gun.GetId(), target, targetSubObject, (int)Player.ClientId);
+            base.SetGunTarget(gun.GetId(), target, targetSubObject, Player.ClientId);
         }
     }
 
     public void TractorObject(SpaceObject? @object)
     {
-        Equip? tractor = Ship.Cast(this)!.EquipManager.FindFirst(EquipType.Tractor);
+        Equip? tractor = CommonShip().EquipManager.FindFirst(EquipType.Tractor);
         if (tractor == null)
         {
             return;
@@ -893,23 +894,23 @@ public class ClientShip : ClientEquippedObject
         {
             if (Loot.Cast(@object.GetCommonObject()) != null)
             {
-                TractorSingle(tractor.GetId(), @object, (int)Player.ClientId);
+                TractorSingle(tractor.GetId(), @object, Player.ClientId);
             }
         }
         else
         {
-            ToggleItem(tractor.GetId(), false, (int)Player.ClientId);
+            ToggleItem(tractor.GetId(), false, Player.ClientId);
         }
     }
 
     public void TractorAll(List<SpaceObject> objects)
     {
-        Equip? tractor = Ship.Cast(this)!.EquipManager.FindFirst(EquipType.Tractor);
+        Equip? tractor = CommonShip().EquipManager.FindFirst(EquipType.Tractor);
         if (tractor == null)
         {
             return;
         }
-        TractorObjects(tractor.GetId(), objects, (int)Player.ClientId);
+        TractorObjects(tractor.GetId(), objects, Player.ClientId);
     }
 
     public override bool KeyCommand(ShipKeyCommand command)
@@ -934,10 +935,10 @@ public class ClientShip : ClientEquippedObject
 
             case UserCommand.SetTarget:
             {
-                ClientGameObject? target = ObjectDatabase.FindById(copy.Target, (int)ObjectKind.Any);
+                ClientGameObject? target = ObjectDatabase.FindById(copy.Target, ObjectKind.Any);
                 if (target != null)
                 {
-                    TargetObject(target, (ushort)copy.SubTarget);
+                    TargetObject(target, copy.SubTarget);
                 }
                 break;
             }
@@ -945,7 +946,7 @@ public class ClientShip : ClientEquippedObject
         return true;
     }
 
-    public void PrepareKeyCommand(ShipKeyCommand? command)
+    public void PrepareKeyCommand(ShipKeyCommand command)
     {
         Ship? commonShip = Ship.Cast(this);
         if (commonShip == null)
@@ -954,86 +955,86 @@ public class ClientShip : ClientEquippedObject
         }
 
         EquipTraverser traverser = new(EquipType.Attached);
-        switch (command!.Event)
+        switch (command.Event)
         {
             case UserCommand.PreviousItem:
                 command.Event = UserCommand.ActivateItem;
-                command.Target = NextLauncher(() => commonShip.EquipManager.ReverseTraverse(traverser));
-                command.SubTarget = ShipKeyCommand.ActivateAlone;
+                command.Equipment = NextLauncher(() => commonShip.EquipManager.ReverseTraverse(traverser));
+                command.Mode = ActivateMode.Alone;
                 break;
 
             case UserCommand.NextItem:
                 command.Event = UserCommand.ActivateItem;
-                command.Target = NextLauncher(() => commonShip.EquipManager.Traverse(traverser));
-                command.SubTarget = ShipKeyCommand.ActivateAlone;
+                command.Equipment = NextLauncher(() => commonShip.EquipManager.Traverse(traverser));
+                command.Mode = ActivateMode.Alone;
                 break;
         }
     }
 
     public override void SetThrottle(float throttle)
     {
-        CommonShipOf(this)!.SetThrottle(throttle);
+        CommonShip().SetThrottle(throttle);
     }
 
     public override void SetAxisThrottle(in Vector throttle)
     {
-        CommonShipOf(this)!.Steering.SetAxisThrottle(throttle);
+        CommonShip().Steering.SetAxisThrottle(throttle);
     }
 
     public override void SetNudgeVector(in Vector nudge)
     {
-        CommonShipOf(this)!.SetNudgeVector(nudge);
+        CommonShip().SetNudgeVector(nudge);
     }
 
     public override void SetStrafeDirection(StrafeDirection direction)
     {
-        if (CommonShipOf(this)!.GetStrafeDirection() != direction)
+        if (CommonShip().GetStrafeDirection() != direction)
         {
             EquipTraverser traverser = new(EquipType.Engine);
-            while (CommonShipOf(this)!.EquipManager.Traverse(traverser) is Equip engine)
+            while (CommonShip().EquipManager.Traverse(traverser) is Equip engine)
             {
                 if (!engine.IsActive())
                 {
-                    ToggleItem(engine.GetId(), true, (int)Space.GetClientId());
+                    ToggleItem(engine.GetId(), true, Space.GetClientId());
                 }
             }
-            CommonShipOf(this)!.SetStrafeDirection(direction);
+            CommonShip().SetStrafeDirection(direction);
         }
     }
 
-    public override void JettisonCargo(ushort id, uint count, uint client)
+    public override void JettisonCargo(ushort id, uint count, ClientId client)
     {
-        if (client == unchecked((uint)-1) || client == Space.GetClientId())
+        if (client == ClientId.Local || client == Space.GetClientId())
         {
             JettisonCargoRequest packet = new();
             packet.Ship = GetId();
             packet.Slot = id;
             packet.Count = count;
-            ClientMain.Server!.JettisonCargo(Player.ClientId, packet);
+            ClientMain.Server.JettisonCargo(Player.ClientId, packet);
             return;
         }
 
-        CargoEquip? cargo = CargoEquip.Cast(CommonShipOf(this)!.EquipManager.FindById(id));
+        CargoEquip? cargo = CargoEquip.Cast(CommonShip().EquipManager.FindById(id));
         if (cargo != null)
         {
             cargo.RemoveFromStack(count);
-            float open = CommonShipOf(this)!.OpenBay();
+            float open = CommonShip().OpenBay();
             OpenBays++;
             SecondsUntilBaysClose += open + Ship.JettisonClearanceTime;
         }
     }
 
-    public override void SetTarget(SpaceObject? target, ushort subObject, int client)
+    public override void SetTarget(SpaceObject? target, ushort subObject, ClientId client)
     {
-        bool local = client == -1 || client == (int)Space.GetClientId();
-        Ship? ship = CommonShipOf(this);
+        bool local = client == ClientId.Local || client == Space.GetClientId();
+        Ship ship = CommonShip();
         if (local)
         {
             if (target != null)
             {
                 KeyMap.SendEvent(UserCommand.TargetChanged, false);
             }
-            if (ship!.GetTarget() != target)
+            if (ship.GetTarget() != target)
             {
                 subObject = SubObjectIds.None;
             }
@@ -1044,7 +1045,7 @@ public class ClientShip : ClientEquippedObject
             return;
         }
 
-        if (ship!.GetTarget() != target || ship.GetSubTarget() != subObject)
+        if (ship.GetTarget() != target || ship.GetSubTarget() != subObject)
         {
             ship.SetTarget(target);
             ship.SetSubTarget(subObject);
@@ -1053,16 +1054,16 @@ public class ClientShip : ClientEquippedObject
                 SetTargetRequest packet = new();
                 packet.Ship = GetId();
                 packet.Slot = SubObjectIds.None;
-                packet.Target = target != null ? target.GetId() : 0;
+                packet.Target = target != null ? target.GetId() : ObjectId.None;
                 packet.SubObjectId = subObject;
-                ClientMain.Server!.SetTarget(Player.ClientId, packet);
+                ClientMain.Server.SetTarget(Player.ClientId, packet);
             }
         }
     }
 
-    public override void ToggleCruise(bool engage, bool disrupted, int client)
+    public override void ToggleCruise(bool engage, bool disrupted, ClientId client)
     {
-        bool local = client == -1 || client == (int)Space.GetClientId();
+        bool local = client == ClientId.Local || client == Space.GetClientId();
         if (GameMode.IsSinglePlayer() && !local)
         {
             return;
@@ -1071,7 +1072,7 @@ public class ClientShip : ClientEquippedObject
         bool hasEngine = false;
         bool changed = false;
         EquipTraverser traverser = new(EquipType.Engine);
-        while (EngineEquip.Cast(CommonShipOf(this)!.EquipManager.Traverse(traverser)) is EngineEquip engine)
+        while (EngineEquip.Cast(CommonShip().EquipManager.Traverse(traverser)) is EngineEquip engine)
         {
             hasEngine = true;
 
@@ -1080,7 +1081,7 @@ public class ClientShip : ClientEquippedObject
                 changed = true;
                 if (engage && local)
                 {
-                    ToggleThrusters(false, (int)Space.GetClientId());
+                    ToggleThrusters(false, Space.GetClientId());
                 }
 
                 engine.EngageCruise(engage, disrupted);
@@ -1098,13 +1099,13 @@ public class ClientShip : ClientEquippedObject
             packet.Ship = GetId();
             packet.Activate = engage;
             packet.Disrupted = disrupted;
-            ClientMain.Server!.ActivateCruise(Player.ClientId, packet);
+            ClientMain.Server.ActivateCruise(Player.ClientId, packet);
         }
     }
 
-    public override void ToggleThrusters(bool activate, int client)
+    public override void ToggleThrusters(bool activate, ClientId client)
     {
-        bool local = client == -1 || client == (int)Space.GetClientId();
+        bool local = client == ClientId.Local || client == Space.GetClientId();
         if (GameMode.IsSinglePlayer() && !local)
         {
             return;
@@ -1112,7 +1113,7 @@ public class ClientShip : ClientEquippedObject
 
         bool hasEngine = false;
         EquipTraverser traverser = new(EquipType.Engine);
-        while (EngineEquip.Cast(CommonShipOf(this)!.EquipManager.Traverse(traverser)) is EngineEquip engine)
+        while (EngineEquip.Cast(CommonShip().EquipManager.Traverse(traverser)) is EngineEquip engine)
         {
             hasEngine = true;
             if (local && activate && engine.CruiseEngaged)
@@ -1127,7 +1128,7 @@ public class ClientShip : ClientEquippedObject
         if (local && activate)
         {
             traverser = new EquipTraverser(EquipType.Engine);
-            while (CommonShipOf(this)!.EquipManager.Traverse(traverser) is Equip engine)
+            while (CommonShip().EquipManager.Traverse(traverser) is Equip engine)
             {
                 if (!engine.IsActive())
                 {
@@ -1139,7 +1140,7 @@ public class ClientShip : ClientEquippedObject
         bool changed = false;
         traverser = new EquipTraverser(EquipType.Thruster);
         Equip? thruster;
-        while ((thruster = CommonShipOf(this)!.EquipManager.Traverse(traverser)) != null)
+        while ((thruster = CommonShip().EquipManager.Traverse(traverser)) != null)
         {
             if (thruster.IsActive() != activate)
             {
@@ -1153,11 +1154,11 @@ public class ClientShip : ClientEquippedObject
             ActivateThrustersRequest packet = new();
             packet.Ship = GetId();
             packet.Activate = activate;
-            ClientMain.Server!.ActivateThrusters(Player.ClientId, packet);
+            ClientMain.Server.ActivateThrusters(Player.ClientId, packet);
         }
     }
 
-    public void RequestReturned(uint type, int response, int eventParameter)
+    public void FormationReturned(FormationRequestResult response)
     {
         if (RequestCallback == null)
         {
@@ -1165,7 +1166,21 @@ public class ClientShip : ClientEquippedObject
             return;
         }
 
-        if (!RequestCallback.Response(type, (uint)response, (uint)eventParameter))
+        if (!RequestCallback.FormationResponse(response))
+        {
+            RequestCallback = null;
+        }
+    }
+
+    public void DockReturned(ShipRequest type, DockHostResponse response, int port)
+    {
+        if (RequestCallback == null)
+        {
+            GameLog.Warning("stale request detected");
+            return;
+        }
+
+        if (!RequestCallback.DockResponse(type, response, port))
         {
             RequestCallback = null;
         }
@@ -1176,39 +1191,39 @@ public class ClientShip : ClientEquippedObject
         }
 
         uint line = 0;
-        if (type == RequestLane)
+        if (type == ShipRequest.Lane)
         {
             switch (response)
             {
-                case 4:
+                case DockHostResponse.ProceedDock:
                     line = s_dockGranted;
                     break;
-                case 0:
-                case 1:
-                case 2:
-                case 5:
+                case DockHostResponse.Hostile:
+                case DockHostResponse.AccessDenied:
+                case DockHostResponse.DockDenied:
+                case DockHostResponse.Dock:
                     line = s_cannotDock;
                     break;
             }
         }
-        else if (type == RequestDock)
+        else if (type == ShipRequest.Dock)
         {
             switch (response)
             {
-                case 0:
+                case DockHostResponse.Hostile:
                     line = s_dockDeniedHostile;
                     break;
-                case 1:
+                case DockHostResponse.AccessDenied:
                     line = s_dockDeniedLocked;
                     break;
-                case 2:
-                case 5:
+                case DockHostResponse.DockDenied:
+                case DockHostResponse.Dock:
                     line = s_cannotDock;
                     break;
-                case 3:
+                case DockHostResponse.DockInUse:
                     line = s_waitingToDock;
                     break;
-                case 4:
+                case DockHostResponse.ProceedDock:
                     line = s_dockGranted;
                     break;
             }
@@ -1219,94 +1234,92 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    public override void RequestEvent(uint type, uint target, uint parameter, bool noTimeout, IRequestCallback? callback)
+    public override void RequestEvent(ShipRequest type, ObjectId target, ObjectId nextRing, bool noTimeout, IRequestCallback? callback)
     {
         RequestCallback = callback;
-        ClientMain.Server!.RequestEvent((int)type, GetId(), target, parameter, noTimeout);
+        ClientMain.Server.RequestEvent(type, GetId(), target, nextRing, noTimeout);
     }
 
-    public override void RequestCancel(uint type, uint target, uint parameter)
+    public override void RequestCancel(ShipRequest type, ObjectId target)
     {
         RequestCallback = null;
-        ClientMain.Server!.RequestCancel((int)type, GetId(), target, parameter);
+        ClientMain.Server.RequestCancel(type, GetId(), target);
     }
 
-    public override int GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant)
+    public override ObjectResult GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant)
     {
         if (exit == null)
         {
-            return -4;
+            return ObjectResult.Invalid;
         }
-        if (CommonShipOf(this)!.GoTradelane(entrance, exit, this, instant) != 0)
+        ReadOnlySpaceObject firstRing = entrance ?? throw new InvalidOperationException("The trade lane has no entrance ring.");
+        if (CommonShip().GoTradelane(firstRing, exit, this, instant) != ObjectResult.Ok)
         {
-            return -5;
+            return ObjectResult.Failed;
         }
 
         GoTradelaneRequest packet = new();
         packet.Ship = GetId();
-        packet.FirstRing = entrance!.GetId();
+        packet.FirstRing = firstRing.GetId();
         packet.SecondRing = exit.GetId();
         packet.Instant = instant;
-        ClientMain.Server!.GoTradelane(Player.ClientId, packet);
-        ClientGameObject? entranceRing = ObjectDatabase.FindById(entrance.GetId(), (int)ObjectKind.Solar);
-        ClientGameObject? exitRing = ObjectDatabase.FindById(exit.GetId(), (int)ObjectKind.Solar);
+        ClientMain.Server.GoTradelane(Player.ClientId, packet);
+        ClientGameObject? entranceRing = ObjectDatabase.FindById(firstRing.GetId(), ObjectKind.Solar);
+        ClientGameObject? exitRing = ObjectDatabase.FindById(exit.GetId(), ObjectKind.Solar);
         TradeLane.StartTravel(entranceRing, exitRing, this, false);
-        return 0;
+        return ObjectResult.Ok;
     }
 
     public override void StopTradelane()
     {
-        CommonShipOf(this)!.StopTradelane();
-        BehaviorManager? behavior = CommonShipOf(this)!.GetBehaviorInterface();
+        CommonShip().StopTradelane();
+        BehaviorManager? behavior = CommonShip().GetBehaviorInterface();
         if (behavior != null)
         {
             PlayerTradelaneEvent laneEvent = new();
             laneEvent.Ship = GetId();
-            laneEvent.EntryRing = CommonShipOf(this)!.GetTradelaneEntranceRing();
+            laneEvent.EntryRing = CommonShip().GetTradelaneEntranceRing();
 
-            BehaviorEvent message = new();
-            message.Type = PlayerTradelaneEvent.EventType;
-            message.Data = laneEvent;
-            behavior.Receive(message);
+            behavior.Receive(laneEvent);
         }
 
-        uint exitRing = CommonShipOf(this)!.GetTradelaneExitRing();
-        uint entranceRing = CommonShipOf(this)!.GetTradelaneEntranceRing();
-        ClientMain.Server!.StopTradelane(Player.ClientId, GetId(), entranceRing, exitRing);
+        ObjectId exitRing = CommonShip().GetTradelaneExitRing();
+        ObjectId entranceRing = CommonShip().GetTradelaneEntranceRing();
+        ClientMain.Server.StopTradelane(Player.ClientId, GetId(), entranceRing, exitRing);
         TradeLane.StopTravel(this);
     }
 
     public override void SetFormationOffset(in Vector offset)
     {
-        CommonShipOf(this)!.FormationOffset = offset;
+        CommonShip().FormationOffset = offset;
     }
 
     public override void SetFormationLeader(SpaceObject? leader)
     {
-        CommonShipOf(this)!.FormationLeader.Set(leader);
+        CommonShip().FormationLeader.Set(leader);
     }
 
     public override void AddFormationFollower(SpaceObject? follower)
     {
-        CommonShipOf(this)!.AddFormationFollower(follower);
+        CommonShip().AddFormationFollower(follower);
     }
 
     public override void RemoveFormationFollower(SpaceObject? follower)
     {
-        CommonShipOf(this)!.RemoveFormationFollower(follower);
+        CommonShip().RemoveFormationFollower(follower);
     }
 
-    public override void ReportLaunchComplete(uint @base)
+    public override void ReportLaunchComplete(ObjectId from)
     {
-        ClientMain.Server!.LaunchComplete(@base, GetId());
+        ClientMain.Server.LaunchComplete(from, GetId());
     }
 
-    public override void ReportJumpInComplete(uint system)
+    public override void ReportJumpInComplete(SystemId system)
     {
-        ClientMain.Server!.JumpInComplete(system, GetId());
+        ClientMain.Server.JumpInComplete(system, GetId());
     }
 
-    public override void RequestDockCancel(uint reason)
+    public override void RequestDockCancel(DockCancelReason reason)
     {
         if (Space.GetPlayer() != this)
         {
@@ -1316,14 +1329,17 @@ public class ClientShip : ClientEquippedObject
         uint line = 0;
         switch (reason)
         {
-            case 0:
+            case DockCancelReason.TooFar:
                 line = s_dockTooFar;
                 break;
-            case 1:
+            case DockCancelReason.LaneDisrupted:
                 line = s_tradeLaneDisrupted;
                 break;
-            case 5:
+            case DockCancelReason.FormationLost:
                 line = s_formationLost;
+                break;
+            case DockCancelReason.GaveUp:
+                line = s_cannotDock;
                 break;
         }
         if (line != 0)
@@ -1332,7 +1348,7 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    public static bool GetDockCamera(ClientGameObject? @object, uint dock, ref Transform camera)
+    public static bool GetDockCamera(ClientGameObject @object, uint dock, ref Transform camera)
     {
         return FindDockCamera(@object, "HPDockCam", dock, ref camera);
     }
@@ -1357,35 +1373,30 @@ public class ClientShip : ClientEquippedObject
     internal const float JumpFadeOutTime = 1.5f;
     internal const float JumpFadeInTime = 1.5f;
     internal static bool s_jumpFadeOutReady = true;
-    internal const uint EngineGroupTypes = 0x3F00;
-    internal const int BehaviorEventDying = 7;
-    internal const uint RequestDock = 0;
-    internal const uint RequestLane = 2;
-
     internal static void Say(uint line)
     {
         Messaging.Say(line);
     }
 
-    internal static void FindBay(ClientShip? ship, ref global::Liberty.Engine.Scene.HardpointInfo bay)
+    internal static void FindBay(ClientShip ship, ref global::Liberty.Engine.Scene.HardpointInfo bay)
     {
         int part = 0;
-        CacheString hardpoint = CommonShipOf(ship)!.ShipArchetype()!.BaySurfaceHardpoint;
-        if (hardpoint.Value.Length == 0 || !Hierarchy.FindHardpointInParentSpace(ship!.GetIndex(), hardpoint, ref part, ref bay))
+        CacheString hardpoint = ship.CommonShip().ShipArchetype().BaySurfaceHardpoint;
+        if (hardpoint.Value.Length == 0 || !Hierarchy.FindHardpointInParentSpace(ship.GetIndex(), hardpoint, ref part, ref bay))
         {
             bay.Point = new Vector(0.0f, 0.0f, 0.0f);
             bay.Orientation = Matrix3.Identity;
         }
     }
 
-    internal static void PlayAtBay(ClientShip? ship, ArchetypeClient.SoundArchetype? sound)
+    internal static void PlayAtBay(ClientShip ship, ArchetypeClient.SoundArchetype? sound)
     {
         global::Liberty.Engine.Scene.HardpointInfo bay = default;
         FindBay(ship, ref bay);
         EffectArchetype effect = new();
         effect.SoundEffect = sound;
         Transform transform = new(bay.Orientation, bay.Point);
-        CreateEffectFactory.Basic.Create(effect, ship, ship!.GetIndex(), transform, null);
+        CreateEffectFactory.Basic.Create(effect, ship, ship.GetIndex(), transform, null);
         effect.Delete();
     }
 
@@ -1398,10 +1409,10 @@ public class ClientShip : ClientEquippedObject
         }
     }
 
-    internal static bool FindDockCamera(ClientGameObject? @object, string? kind, uint dock, ref Transform camera)
+    internal static bool FindDockCamera(ClientGameObject @object, string? kind, uint dock, ref Transform camera)
     {
         string name = $"{kind}{(char)('A' + dock)}";
-        return @object!.GetHardpoint(name, ref camera.Translation, ref camera.Orientation) == 0;
+        return @object.GetHardpoint(name, ref camera.Translation, ref camera.Orientation) == ObjectResult.Ok;
     }
 
     internal static float Lerp(float start, float end, float fraction)
@@ -1409,20 +1420,17 @@ public class ClientShip : ClientEquippedObject
         return (end - start) * fraction + start;
     }
 
-    internal static void TellDying(Watcher<SpaceObject> watcher, uint ship)
+    internal static void TellDying(Watcher<SpaceObject> watcher, ObjectId ship)
     {
         SpaceObject? @object = watcher.Get();
         if (@object == null || !Space.IsPlayerShip(@object.GetId()))
         {
             return;
         }
-        BehaviorManager? behavior = Ship.Cast(@object.GetCommonObject())!.GetBehaviorInterface();
+        BehaviorManager? behavior = ((Ship)@object.RequiredCommonObject).GetBehaviorInterface();
         if (behavior != null)
         {
-            BehaviorEvent message = new();
-            message.Type = BehaviorEventDying;
-            message.Data = ship;
-            behavior.Receive(message);
+            behavior.Receive(new DyingEvent { Ship = ship });
         }
     }
 
@@ -1448,6 +1456,11 @@ public class ClientShip : ClientEquippedObject
         return next.GetId();
     }
 
+    public Ship CommonShip()
+    {
+        return Ship.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no ship.");
+    }
+
     internal static Ship? CommonShipOf(ClientShip? ship)
     {
         return Ship.Cast(ship);
@@ -1461,7 +1474,7 @@ public class ClientShip : ClientEquippedObject
         }
 
         public ClientGameObject? Ship;
-        public uint DockTarget;
+        public BaseId DockTarget;
         public float Elapsed = 0.0f;
         public float StartSpeed = 0.0f;
         public bool Instant = false;
@@ -1469,32 +1482,32 @@ public class ClientShip : ClientEquippedObject
 
         public PhysicsSystem.ControllerState ControllerState { get; } = new();
 
-        public LandAction(ClientGameObject? ship, EquippedObject? target)
+        public LandAction(ClientGameObject? ship, EquippedObject target)
         {
             this.Ship = ship;
-            DockTarget = 0;
+            DockTarget = BaseId.None;
             if (ship == null)
             {
                 return;
             }
 
-            Ship? commonShip = Liberty.Game.Common.Ship.Cast(ship);
+            Ship commonShip = (Ship)ship.RequiredCommonObject;
             PhysicsSystem.IController.Register(this, commonShip);
-            commonShip!.EnableCollisions(false);
-            if (commonShip.IsControlExcluded(ControlExclusion.All))
+            commonShip.EnableCollisions(false);
+            if (commonShip.ControlExclusion.Any)
             {
                 commonShip.SetControlExclusion(ControlExclusion.None);
             }
             commonShip.SetControlExclusion(ControlExclusion.All);
 
-            DockTarget = target!.DockTarget;
+            DockTarget = target.DockTarget;
             Vector position = default;
             target.GetLaunchPoint(ref position, ref ReversedLaunchOrientation, 0);
             ReversedLaunchOrientation.SetI(-ReversedLaunchOrientation.GetI());
             ReversedLaunchOrientation.SetK(-ReversedLaunchOrientation.GetK());
 
             StartSpeed = ship.GetVelocity().Magnitude();
-            Instant = !((Archetype.EquippedObject)target.archetype!).DockingCamera;
+            Instant = !((Archetype.EquippedObject)target.GetArchetype()).DockingCamera;
             commonShip.SetThrottle(0.0f);
         }
 
@@ -1528,7 +1541,7 @@ public class ClientShip : ClientEquippedObject
                 return;
             }
 
-            GameObject? commonObject = Ship.GetCommonObject();
+            GameObject commonObject = Ship.RequiredCommonObject;
             float velocity = Elapsed * 50.0f + StartSpeed;
             if (velocity > 100.0f)
             {
@@ -1536,7 +1549,7 @@ public class ClientShip : ClientEquippedObject
             }
             Vector step = -ReversedLaunchOrientation.GetK() * velocity * delta;
             Vector position = Ship.GetPosition() + step;
-            commonObject!.BeamObject(position, commonObject.GetOrientation(), false);
+            commonObject.BeamObject(position, commonObject.GetOrientation(), false);
         }
     }
 
@@ -1624,7 +1637,7 @@ public class ClientShip : ClientEquippedObject
             }
 
             Quaternion rotation;
-            if ((GateType & ObjectType.JumpHole) != 0)
+            if (GateType == ObjectType.JumpHole)
             {
                 rotation = StartOrientation;
             }

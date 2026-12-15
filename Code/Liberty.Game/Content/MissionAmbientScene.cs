@@ -7,8 +7,8 @@ public class MissionAmbientScene
     public MissionAmbientScene()
     {
         AmbientScript = unchecked((uint)-1);
-        Room = 0;
-        Base = 0;
+        Room = RoomId.None;
+        Base = BaseId.None;
     }
 
     public void EndAmbientScript()
@@ -24,9 +24,9 @@ public class MissionAmbientScene
 
     public uint AmbientScript;
 
-    public uint Room;
+    public RoomId Room;
 
-    public uint Base;
+    public BaseId Base;
 
     public MissionAmbientScene Clone()
     {

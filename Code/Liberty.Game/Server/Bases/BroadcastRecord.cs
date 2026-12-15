@@ -2,12 +2,12 @@ namespace Liberty.Game.Server.Bases;
 
 public class BroadcastRecord
 {
-    public bool IsFor(uint recipient)
+    public bool IsFor(ClientId recipient)
     {
-        return recipient == 0 || Client == 0 || Client == recipient;
+        return recipient == ClientId.None || Client == ClientId.All || Client == recipient;
     }
 
-    public uint Client = 0;
+    public ClientId Client;
 
     public bool Changed = false;
 }

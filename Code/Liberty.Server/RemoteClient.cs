@@ -29,7 +29,7 @@ public sealed class RemoteClient : ClientStub
         return Instance.ClientCount;
     }
 
-    public static void SetSessionName(string? name)
+    public static void SetSessionName(string name)
     {
         if (Instance.Server != null)
         {
@@ -37,7 +37,7 @@ public sealed class RemoteClient : ClientStub
         }
     }
 
-    public static void SetPassword(string? password)
+    public static void SetPassword(string password)
     {
         if (Instance.Server != null)
         {
@@ -45,7 +45,7 @@ public sealed class RemoteClient : ClientStub
         }
     }
 
-    public static void SetEnumerationResponse(bool allowPvp, bool allowNewPlayers, int version, string? description, uint serverId, string? serverSignature)
+    public static void SetEnumerationResponse(bool allowPvp, bool allowNewPlayers, int version, string description, uint serverId, string? serverSignature)
     {
         if (Instance.Server == null)
         {
@@ -57,7 +57,7 @@ public sealed class RemoteClient : ClientStub
         int written = text.Length;
         int length = global::System.Math.Min(written > 0 ? written : 0, MaxEnumerationResponse - sizeof(ushort));
         int room = (MaxEnumerationResponse - length) / sizeof(ushort) - 1;
-        int characters = global::System.Math.Min(description!.Length, room);
+        int characters = global::System.Math.Min(description.Length, room);
         const ushort Terminator = 0;
 
         global::System.MemoryExtensions.AsSpan(text, 0, global::System.Math.Min(text.Length, MaxEnumerationResponse - 1)).CopyTo(buffer);
@@ -79,39 +79,39 @@ public sealed class RemoteClient : ClientStub
 
     internal static PacketFactory? s_packetFactory;
 
-    public ClientConnection? GetClient(uint client)
+    public ClientConnection? GetClient(ClientId client)
     {
-        if (client > 0 && client <= MaxClients)
+        if (client != ClientId.None && client.Slot < MaxClients)
         {
-            return Clients[client - 1];
+            return Clients[client.Slot];
         }
 
         return null;
     }
 
-    public uint AddClient(ClientConnection? proxy)
+    public ClientId AddClient(ClientConnection proxy)
     {
         for (uint slot = 0; slot < MaxClients; slot++)
         {
             if (Clients[slot] == null)
             {
                 Clients[slot] = proxy;
-                return slot + 1;
+                return ClientId.FromSlot(slot);
             }
         }
 
-        return 0;
+        return ClientId.None;
     }
 
-    public void RemoveClient(uint client)
+    public void RemoveClient(ClientId client)
     {
-        if (client > 0 && client <= MaxClients)
+        if (client != ClientId.None && client.Slot < MaxClients)
         {
-            Clients[client - 1] = null;
+            Clients[client.Slot] = null;
         }
     }
 
-    public void DisconnectClient(uint client)
+    public void DisconnectClient(ClientId client)
     {
         if (GetClient(client) is ClientConnection proxy)
         {
@@ -119,17 +119,17 @@ public sealed class RemoteClient : ClientStub
         }
     }
 
-    public void OnConnect(uint client)
+    public void OnConnect(ClientId client)
     {
         ClientCount++;
 
-        if (PacketFactory.NewPacket<ServerConnectResponsePacket>(Factory, ServerPacketType.ConnectResponse) is ServerConnectResponsePacket packet)
+        if (PacketFactory.NewPacket<ServerConnectResponsePacket>(Factory, PacketType.ConnectResponse) is ServerConnectResponsePacket packet)
         {
-            packet.Value = client;
+            packet.Value = client.Value;
             SendPacket(client, packet);
         }
 
-        GameServer!.OnConnect(client);
+        GameServer.OnConnect(client);
     }
 
     public void GetClientStatistics(global::Liberty.Network.ConnectionStatistics[] statistics, ref int count)
@@ -155,7 +155,7 @@ public sealed class RemoteClient : ClientStub
     [global::System.ThreadStatic]
     private static byte[]? s_sendBuffer;
 
-    public override void SendPacket(uint client, Packet? packet)
+    public override void SendPacket(ClientId client, Packet? packet)
     {
         if (GetClient(client) is ClientConnection proxy)
         {
@@ -226,19 +226,19 @@ public sealed class RemoteClient : ClientStub
 
     public override void DispatchMessages()
     {
-        Server!.DispatchMessages();
+        Server?.DispatchMessages();
     }
 
-    public override void DropClient(uint client)
+    public override void DropClient(ClientId client)
     {
         ClientCount--;
 
         DisconnectClient(client);
-        GameServer!.Disconnect(client);
+        GameServer.Disconnect(client);
         RemoveClient(client);
     }
 
-    public override double GetLinkSaturation(uint client)
+    public override double GetLinkSaturation(ClientId client)
     {
         ClientConnection? proxy = GetClient(client);
         return proxy != null ? proxy.GetLinkSaturation() : 0.0;

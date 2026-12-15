@@ -11,7 +11,7 @@ public class SetOrientationAction : TriggerAction
 
     public Quaternion Orientation;
 
-    public SetOrientationAction(MissionBase? mission) : base(mission)
+    public SetOrientationAction(MissionBase mission) : base(mission)
     {
     }
 
@@ -26,8 +26,8 @@ public class SetOrientationAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = Mission.FindObjectId(Object);
-        if (NicknameId.IsNull(id))
+        ObjectId id = Mission.FindObjectId(Object);
+        if (!id.IsValid)
         {
             return;
         }
@@ -38,7 +38,7 @@ public class SetOrientationAction : TriggerAction
 
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            SystemInfo? system = Mission.OwnerPlayer.GetSystem();
+            SystemInfo? system = Mission.RequiredOwnerPlayer.GetSystem();
             if (system != null)
             {
                 NpcGroups.RelocateShip(id, system.GetId(), position, new Matrix3(Orientation));

@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Files.Text;
 using Liberty.Game.Common.Ai;
+using Liberty.Game.Server;
 
 namespace Liberty.Client.Flight;
 
@@ -15,41 +17,41 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public int FireAllGroup;
 
-    public WindowControl?[] NameTexts = new WindowControl?[10];
+    public TextControl[] NameTexts = new TextControl[WeaponRowCount];
 
-    public WindowControl?[] NumberTexts = new WindowControl?[10];
+    public TextControl[] NumberTexts = new TextControl[WeaponRowCount];
 
-    public WindowControl?[] AmmoTexts = new WindowControl?[10];
+    public TextControl[] AmmoTexts = new TextControl[WeaponRowCount];
 
-    public WindowControl? CloseButton;
+    public WindowControl CloseButton;
 
     public float SecondsSinceRefresh;
 
     public List<WeaponEntry> Weapons = [];
 
-    public WindowControl? MinimizedFrame;
+    public WindowControl MinimizedFrame;
 
     public bool WeaponListShown;
 
     public bool RowsShowWeaponList;
 
-    public WindowControl? RepairButton;
+    public WindowControl RepairButton;
 
-    public WindowControl? RepairCountText;
+    public WindowControl RepairCountText;
 
-    public WindowControl? BatteryButton;
+    public WindowControl BatteryButton;
 
-    public WindowControl? BatteryCountText;
+    public WindowControl BatteryCountText;
 
     public bool TurretView;
 
     public bool RearView;
 
-    public WindowControl? ModeText;
+    public WindowControl ModeText;
 
-    public WindowControl? CancelText;
+    public WindowControl CancelText;
 
-    public WindowControl? WeaponScroll;
+    public WindowControl WeaponScroll;
 
     public uint FirstWeapon;
 
@@ -59,13 +61,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public WString TradeLaneName = new();
 
-    public WindowControl? LootButton;
+    public WindowControl LootButton;
 
     public List<HardpointGroup> HardpointGroups = [];
 
     public ButtonScalerState ButtonScalerState { get; } = new();
 
-    private static readonly int[] s_keyEvents = new int[]
+    private static readonly UserCommand[] s_keyEvents = new UserCommand[]
     {
         UserCommand.Status, UserCommand.LaunchMissiles, UserCommand.LaunchTorpedos, UserCommand.LaunchCruiseDisruptors, UserCommand.LaunchMines,
         UserCommand.LaunchCountermeasures, UserCommand.Afterburn, UserCommand.AfterburnOn, UserCommand.AfterburnOff, UserCommand.ToggleAutoLevel,
@@ -90,7 +92,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         OpenPosition = new Vector(0.295f, -0.367f, 0.0f);
         WeaponListShown = true;
         RowsShowWeaponList = true;
-        Setup(null, 0);
+        Setup(null, null);
         Name = "HUD_Status";
         ViewCenter = new Vector(0.418f, -0.29f, -1.0f);
         Type = "HUD_Status";
@@ -103,7 +105,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         RearView = false;
         FirstWeapon = 0;
 
-        foreach (int @event in s_keyEvents)
+        foreach (UserCommand @event in s_keyEvents)
         {
             ((Event.IHandler)this).Add(@event);
         }
@@ -119,7 +121,10 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    [MemberNotNull(nameof(CloseButton), nameof(MinimizedFrame), nameof(RepairButton), nameof(RepairCountText),
+        nameof(BatteryButton), nameof(BatteryCountText), nameof(ModeText), nameof(CancelText), nameof(WeaponScroll),
+        nameof(LootButton))]
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         FrameWindow = CreateStatic("StatusBackground", "Interface\\hud\\HUD_shipinfo.cmp",
             new Vector(0.3387f, -0.243f, -0.91f), null, new Vector(0.0f, 0.0f, 0.0f), false, false, false, true, false, false,
@@ -130,56 +135,56 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         Size = new WindowSize(0.105f, 0.02f, 0.0f);
         MouseAreaOffset = new Vector(0.4f, -0.371f, 0.0f);
         OpenButton = CreateButtonControl("HudStatusOpen", "interface\\hud\\hud_ShipInfo_button.3db", null,
-            "ui_window_open", null, OpenPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, 0x3FF,
-            0, 0);
-        OpenButton!.SetRotate(true);
+            "ui_window_open", null, OpenPosition, null, new Vector(0.02f, 0.02f, 0.0f), false, false, IdsPlayerStatus,
+            StringId.None, UserCommand.None);
+        OpenButton.SetRotate(true);
 
         string name;
-        for (int row = 0; row < 10; row++)
+        for (int row = 0; row < WeaponRowCount; row++)
         {
             float y = -0.199f - row * 0.018f;
             name = $"WeaponNumberText{row}";
-            NumberTexts[row] = CreateText(name, "HudSmall", new Vector(0.27f, y, 0.0f), null, 0.02f, 0.018f - 0.001f, 0x515 + row, 1, 0, true);
-            NumberTexts[row]!.SetClickable(true);
+            NumberTexts[row] = CreateText(name, "HudSmall", new Vector(0.27f, y, 0.0f), null, 0.02f, 0.018f - 0.001f, FormattedStringIds.IdsDigits + 1 + (uint)row, TextAlignment.Center, StringId.None, true);
+            NumberTexts[row].SetClickable(true);
             name = $"WeaponText{row}";
-            NameTexts[row] = CreateText(name, "HudSmall", new Vector(0.288f, y, 0.0f), null, 0.165f, 0.018f - 0.001f, 0,
-                0, 0, true);
-            NameTexts[row]!.SetClickable(true);
+            NameTexts[row] = CreateText(name, "HudSmall", new Vector(0.288f, y, 0.0f), null, 0.165f, 0.018f - 0.001f, StringId.None,
+                TextAlignment.Near, StringId.None, true);
+            NameTexts[row].SetClickable(true);
             name = $"AmmoText{row}";
-            AmmoTexts[row] = CreateText(name, "HudSmall", new Vector(0.458f, y, 0.0f), null, 0.04f, 0.017f, 0x514, 0,
-                0, true);
-            AmmoTexts[row]!.SetClickable(true);
-            NumberTexts[row]!.Hide();
-            NameTexts[row]!.Hide();
-            AmmoTexts[row]!.Hide();
+            AmmoTexts[row] = CreateText(name, "HudSmall", new Vector(0.458f, y, 0.0f), null, 0.04f, 0.017f, FormattedStringIds.IdsDigits, TextAlignment.Near,
+                StringId.None, true);
+            AmmoTexts[row].SetClickable(true);
+            NumberTexts[row].Hide();
+            NameTexts[row].Hide();
+            AmmoTexts[row].Hide();
         }
 
         CloseButton = CreateButtonControl("StatusCloseButton", "interface\\NeuroNet\\Inventory\\x.3db", null,
-            "ui_select_item", null, new Vector(0.383f, -0.307f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, (int)ResourceStrings.IdsClose, 0, 0);
+            "ui_select_item", null, new Vector(0.383f, -0.307f, -0.5f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
         RepairButton = CreateButtonControl("HudRepairButton", "interface\\hud\\HUD_repairactivate.3db", null,
-            "ui_item_select", null, new Vector(0.341f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x43E, 0, UserCommand.RepairHealth);
+            "ui_item_select", null, new Vector(0.341f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsStartNanobots, StringId.None, UserCommand.RepairHealth);
         RepairCountText = CreateText("RepairCountText", "HudSmall", new Vector(0.347f, -0.359f, 0.0f), null, 0.034f, 0.03f,
-            0, 1, 0x4B2, true);
-        RepairCountText!.ReplaceText("123");
+            StringId.None, TextAlignment.Center, IdsNanobotsAvailable, true);
+        RepairCountText.ReplaceText("123");
         BatteryButton = CreateButtonControl("UseBatteryButton", "interface\\hud\\HUD_shieldgaugeicon.3db", null,
-            "ui_item_select", null, new Vector(0.397f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x4B5, 0, UserCommand.RepairShield);
+            "ui_item_select", null, new Vector(0.397f, -0.371f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsUseShieldBattery, StringId.None, UserCommand.RepairShield);
         BatteryCountText = CreateText("BatteryCountText", "HudSmall", new Vector(0.404f, -0.359f, 0.0f), null, 0.034f, 0.03f,
-            0, 1, 0x4B3, true);
-        BatteryCountText!.ReplaceText("123");
-        WeaponScroll = CreateScroll("WeaponListScroll", new Vector(0.49f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, 10, false);
+            StringId.None, TextAlignment.Center, IdsShieldBatteriesAvailable, true);
+        BatteryCountText.ReplaceText("123");
+        WeaponScroll = CreateScroll("WeaponListScroll", new Vector(0.49f, -0.234f, -1.0f), 0.016f, 0.118f, 0, 5, WeaponRowCount, false);
         SetButtons(true);
 
-        ModeText = CreateText("SpecialModeText", "PageHeader", new Vector(-0.513f, -0.29f, 0.0f), null, 1.022f, 0.03f, 0, 1, 0, true);
+        ModeText = CreateText("SpecialModeText", "PageHeader", new Vector(-0.513f, -0.29f, 0.0f), null, 1.022f, 0.03f, StringId.None, TextAlignment.Center, StringId.None, true);
         CancelText = CreateText("SpecialModeTextCancel", "Normal", new Vector(-0.513f, -0.321f, 0.0f), null, 1.028f, 0.03f,
-            0, 1, 0, true);
-        ModeText!.Hide();
-        CancelText!.Hide();
+            StringId.None, TextAlignment.Center, StringId.None, true);
+        ModeText.Hide();
+        CancelText.Hide();
         ListWeapons();
 
         LootButton = CreateButtonControl("LootButton", "interface\\HUD\\HUD_loot_bw.3db", null, "ui_select_item",
-            null, new Vector(0.21f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, 0x3A2,
-            0, UserCommand.CollectLoot);
-        LootButton!.Hide();
+            null, new Vector(0.21f, -0.37f, 0.0f), null, new Vector(0.014f, 0.014f, 0.0f), false, false, IdsCollectLoot,
+            StringId.None, UserCommand.CollectLoot);
+        LootButton.Hide();
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
         MoveTo(Transform.Translation);
         return SetupOwn(parent);
@@ -196,19 +201,19 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     {
         if (WeaponListShown)
         {
-            for (int row = 0; row < 10; row++)
+            for (int row = 0; row < WeaponRowCount; row++)
             {
-                NameTexts[row]!.SetShown(!collapsed);
-                NumberTexts[row]!.SetShown(!collapsed);
-                AmmoTexts[row]!.SetShown(!collapsed);
+                NameTexts[row].SetShown(!collapsed);
+                NumberTexts[row].SetShown(!collapsed);
+                AmmoTexts[row].SetShown(!collapsed);
             }
-            WeaponScroll!.SetShown(!collapsed);
+            WeaponScroll.SetShown(!collapsed);
         }
-        FrameWindow!.SetShown(!collapsed);
-        CloseButton!.SetShown(!collapsed);
+        FrameWindow.SetShown(!collapsed);
+        CloseButton.SetShown(!collapsed);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
@@ -219,7 +224,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                     return true;
                 }
 
-                for (uint row = 0; row < 10; row++)
+                for (uint row = 0; row < WeaponRowCount; row++)
                 {
                     if (sender == NameTexts[row] ||
                         sender == NumberTexts[row] ||
@@ -253,13 +258,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return;
         }
 
-        if ((((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive()) && LootButton != null && LootButton.Visible)
+        if ((((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive()) && LootButton.Visible)
         {
             LootButton.Draw();
         }
         if (((IButtonScaler)this).IsActive())
         {
-            FrameWindow!.Draw();
+            FrameWindow.Draw();
         }
         else
         {
@@ -273,7 +278,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         if (InterfaceStatePending && ShownObject.Get() != null)
         {
             InterfaceStatePending = false;
-            if (Hud.HasInterfaceState(InterfaceState.StatusOpen) != IsOpen)
+            if (Hud.InterfaceState.HasFlag(InterfaceState.StatusOpen) != IsOpen)
             {
                 Toggle();
             }
@@ -295,18 +300,18 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             BehaviorManager? behavior = ship.GetBehaviorInterface();
             if (behavior != null)
             {
-                if (!behavior.Port.Steerable && !ship.IsUsingTradelane() && behavior.Port.Kind != 0)
+                if (!behavior.Port.Steerable && !ship.IsUsingTradelane() && behavior.Port.Kind != DockingPortKind.None)
                 {
-                    ModeText!.ReplaceTextIds(0x63B);
+                    ModeText.ReplaceTextIds(IdsDocking);
                     ModeText.Show();
-                    CancelText!.Hide();
+                    CancelText.Hide();
                     ModeTextShown = true;
                     SpaceObject? target = ship.GetTarget();
                     if (target != null)
                     {
-                        SimpleObject? simple = SimpleObject.Cast(target.GetCommonObject());
-                        if ((simple!.Type & ObjectType.TradelaneRing) != 0 &&
-                            HudObjectText.Get(simple, TradeLaneName, 1, false))
+                        SimpleObject simple = (SimpleObject)target.RequiredCommonObject;
+                        if (simple.Type == ObjectType.TradelaneRing &&
+                            HudObjectText.Get(simple, TradeLaneName, ObjectTextLines.Details, false))
                         {
                             CancelText.ReplaceText(TradeLaneName.Value);
                             CancelText.Show();
@@ -317,15 +322,15 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 {
                     if (ship.IsUsingTradelane())
                     {
-                        CancelText!.ReplaceText(TradeLaneName.Value);
+                        CancelText.ReplaceText(TradeLaneName.Value);
                         CancelText.Show();
                         ModeTextShown = true;
                     }
                     else
                     {
                         ModeTextShown = false;
-                        ModeText!.Hide();
-                        CancelText!.Hide();
+                        ModeText.Hide();
+                        CancelText.Hide();
                         ShowModeTexts();
                     }
                 }
@@ -336,7 +341,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         ((IButtonScaler)this).UpdateScales();
         if (((IButtonMover)this).IsActive() || ((IButtonScaler)this).IsActive())
         {
-            OpenButton!.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
+            OpenButton.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
             return;
         }
 
@@ -344,13 +349,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             RowsShowWeaponList = WeaponListShown;
             SecondsSinceRefresh = RefreshInterval;
-            for (int row = 0; row < 10; row++)
+            for (int row = 0; row < WeaponRowCount; row++)
             {
-                NumberTexts[row]!.SetShown(WeaponListShown);
-                NameTexts[row]!.SetShown(WeaponListShown);
-                AmmoTexts[row]!.SetShown(WeaponListShown);
+                NumberTexts[row].SetShown(WeaponListShown);
+                NameTexts[row].SetShown(WeaponListShown);
+                AmmoTexts[row].SetShown(WeaponListShown);
             }
-            WeaponScroll!.SetShown(WeaponListShown);
+            WeaponScroll.SetShown(WeaponListShown);
         }
 
         if (GroupsPending && ShownObject.Get() != null)
@@ -378,11 +383,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                     ShowRepairCounts();
                     if (HasLootInRange())
                     {
-                        LootButton!.Show();
+                        LootButton.Show();
                     }
                     else
                     {
-                        LootButton!.Hide();
+                        LootButton.Hide();
                     }
                     if (IsOpen)
                     {
@@ -391,15 +396,15 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 }
             }
         }
-        OpenButton!.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
+        OpenButton.SetShown(!(IsOpen && !((IButtonMover)this).IsActive()));
     }
 
-    public override bool OnMouseButton(WindowEvent? @event)
+    public override bool OnMouseButton(WindowEvent @event)
     {
-        if (@event!.Key == KeyMap.KeyButton0)
+        if (@event.Key == KeyMap.KeyButton0)
         {
             Liberty.Client.Screens.ToolTip.HideWindow();
-            if (PickedSubObject != SubObjectIds.None && @event.Type == WindowEvent.Pressed)
+            if (PickedSubObject != SubObjectIds.None && @event.Type == WindowEventType.Pressed)
             {
                 ToggleWeapon(PickedSubObject);
             }
@@ -415,18 +420,18 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return;
         }
 
-        InterfaceSound.PlayOrRestart(InterfaceSound.WeaponSelect);
+        InterfaceSound.PlayOrRestart(InterfaceSoundId.WeaponSelect);
         ShipKeyCommand command = new();
         command.Event = UserCommand.ActivateItem;
-        command.SubTarget = ShipKeyCommand.ActivateToggle;
-        command.Target = id;
+        command.Mode = ActivateMode.Toggle;
+        command.Equipment = id;
         Space.HandleKeyCommand(command);
 
-        Ship? ship = Ship.Cast(WatchedObject());
+        Ship ship = Require(Ship.Cast(WatchedObject()));
         SimpleObject? simple = null;
-        if (ship!.GetTarget() != null)
+        if (ship.GetTarget() is { } target)
         {
-            simple = SimpleObject.Cast(ship.GetTarget()!.GetCommonObject());
+            simple = SimpleObject.Cast(target.GetCommonObject());
         }
         GunEquip? gun = GunEquip.Cast(equipment);
         if (equipment.IsActive() && gun != null)
@@ -449,17 +454,17 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return;
         }
 
-        global::System.Span<ushort> ids = stackalloc ushort[32];
+        global::System.Span<ushort> ids = stackalloc ushort[MaxFiredWeapons];
         int count = 0;
         EquipTraverser traverser = new(kind);
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null && count < 32;
+        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null && count < MaxFiredWeapons;
              equipment = equippedObject.EquipManager.Traverse(traverser))
         {
             ids[count++] = equipment.GetId();
         }
         if (count != 0)
         {
-            @object.FireWeapons(ids, (uint)count, null, (int)Player.ClientId);
+            @object.FireWeapons(ids, (uint)count, null, Player.ClientId);
         }
     }
 
@@ -475,8 +480,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return;
         }
         ushort id = Weapons[(int)index].SubObject;
-        Vector aim = HudTargetableObjects.Current!.GetAim();
-        @object.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, aim, (int)Player.ClientId);
+        Vector aim = HudTargetableObjects.Required.GetAim();
+        @object.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, aim, Player.ClientId);
     }
 
     public void ToggleListedWeapon(uint index)
@@ -503,15 +508,15 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         WeaponGroups.Instance.Store(group);
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
-        if (ClientMain.Server == null)
+        if (!ClientMain.HasServer)
         {
             return false;
         }
         if (NeuroNet.IsUnavailable())
         {
-            if (@event == UserCommand.Afterburn && !KeyMap.GetState()!.Down)
+            if (@event == UserCommand.Afterburn && !KeyMap.GetState().Down)
             {
                 PlayerControls.SetAfterburner(false);
             }
@@ -565,13 +570,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 return true;
 
             case UserCommand.LaunchMissiles:
-                FireSeeking(0);
+                FireSeeking(SeekingWeaponKind.Missile);
                 return true;
             case UserCommand.LaunchTorpedos:
-                FireSeeking(1);
+                FireSeeking(SeekingWeaponKind.Torpedo);
                 return true;
             case UserCommand.LaunchCruiseDisruptors:
-                FireSeeking(2);
+                FireSeeking(SeekingWeaponKind.CruiseDisruptor);
                 return true;
             case UserCommand.LaunchMines:
                 FireKind(EquipType.MineDropper);
@@ -581,7 +586,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 return true;
 
             case UserCommand.Afterburn:
-                KeyMap.SendEvent(KeyMap.GetState()!.Down ? UserCommand.AfterburnOn : UserCommand.AfterburnOff, false);
+                KeyMap.SendEvent(KeyMap.GetState().Down ? UserCommand.AfterburnOn : UserCommand.AfterburnOff, false);
                 return true;
             case UserCommand.AfterburnOn:
                 PlayerControls.SetAfterburner(true);
@@ -604,7 +609,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                     Toggle();
                 }
                 WeaponListShown = false;
-                Hud.SetInterfaceStateBits(InterfaceState.WeaponList, false);
+                Hud.UpdateInterfaceState(Hud.InterfaceState & ~InterfaceState.WeaponList);
                 return true;
             case UserCommand.SwitchToWeaponList:
                 if (!IsOpen)
@@ -612,7 +617,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                     Toggle();
                 }
                 WeaponListShown = true;
-                Hud.SetInterfaceStateBits(InterfaceState.WeaponList, true);
+                Hud.UpdateInterfaceState(Hud.InterfaceState | InterfaceState.WeaponList);
                 return true;
 
             case UserCommand.FireWeapon1:
@@ -673,12 +678,12 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 EquipmentItem? nanobots = Player.FindCargo(RepairItems.NanobotsId);
                 if (nanobots != null && ship.GetRelativeHealth() != 1.0f)
                 {
-                    player.UseItem(nanobots.GetId(), (uint)nanobots.GetCount(), (int)Player.ClientId);
-                    InterfaceSound.PlayOrRestart(InterfaceSound.UseNanobotsSuccess);
+                    player.UseItem(nanobots.GetId(), (uint)nanobots.GetCount(), Player.ClientId);
+                    InterfaceSound.PlayOrRestart(InterfaceSoundId.UseNanobotsSuccess);
                 }
                 else
                 {
-                    InterfaceSound.PlayOrRestart(InterfaceSound.UseNanobotsFailure);
+                    InterfaceSound.PlayOrRestart(InterfaceSoundId.UseNanobotsFailure);
                 }
                 return true;
             }
@@ -699,14 +704,14 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                         }
                     }
                 }
-                if (shield != null)
+                if (shield != null && batteries != null)
                 {
-                    player.UseItem(batteries!.GetId(), (uint)batteries.GetCount(), (int)Player.ClientId);
-                    InterfaceSound.PlayOrRestart(InterfaceSound.UseShieldBatterySuccess);
+                    player.UseItem(batteries.GetId(), (uint)batteries.GetCount(), Player.ClientId);
+                    InterfaceSound.PlayOrRestart(InterfaceSoundId.UseShieldBatterySuccess);
                 }
                 else
                 {
-                    InterfaceSound.PlayOrRestart(InterfaceSound.UseShieldBatteryFailure);
+                    InterfaceSound.PlayOrRestart(InterfaceSoundId.UseShieldBatteryFailure);
                 }
                 return true;
             }
@@ -728,7 +733,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 tradelane = true;
             }
             BehaviorManager? behavior = ship.GetBehaviorInterface();
-            if (behavior != null && behavior.CurrentBehavior == BehaviorTypes.Formation)
+            if (behavior != null && behavior.CurrentBehavior == BehaviorType.Formation)
             {
                 formation = true;
             }
@@ -746,8 +751,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             hideCancelText = false;
             hideModeText = false;
         }
-        ModeText!.SetShown(!hideModeText);
-        CancelText!.SetShown(!hideCancelText);
+        ModeText.SetShown(!hideModeText);
+        CancelText.SetShown(!hideCancelText);
         if (hideModeText)
         {
             return;
@@ -755,11 +760,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
         if (TurretView)
         {
-            ModeText.ReplaceTextIds(Hud.IsShown() ? 0x615u : 0x633u);
+            ModeText.ReplaceTextIds(Hud.IsShown() ? IdsTurretView : IdsTurretViewMouseFlight);
         }
         else if (RearView)
         {
-            ModeText.ReplaceTextIds(0x62B);
+            ModeText.ReplaceTextIds(IdsRearView);
         }
         else if (tradelane)
         {
@@ -767,7 +772,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
         else
         {
-            ModeText.ReplaceTextIds(0x62C);
+            ModeText.ReplaceTextIds(IdsMouseFlight);
         }
         if (tradelane)
         {
@@ -775,9 +780,9 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
 
         string format = "";
-        ResourceStrings.Load(0x62D, ref format, NeuroNet.BufferSize);
+        ResourceStrings.Load(IdsPressToReturnToFreeFlight, ref format, NeuroNet.BufferSize);
         string key = "???";
-        int command;
+        UserCommand command;
         if (TurretView)
         {
             command = UserCommand.AutoTurret;
@@ -806,10 +811,10 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return;
         }
-        Vector aim = HudTargetableObjects.Current!.GetAim();
+        Vector aim = HudTargetableObjects.Required.GetAim();
         if (group == FireAllGroup)
         {
-            player.FireWeapons(default, 0, aim, (int)Player.ClientId);
+            player.FireWeapons(default, 0, aim, Player.ClientId);
         }
         else
         {
@@ -817,7 +822,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             int count = WeaponGroups.Instance.GetWeapons(group, ids, 16);
             if (count > 0)
             {
-                player.FireWeapons(ids, (uint)count, aim, (int)Player.ClientId);
+                player.FireWeapons(ids, (uint)count, aim, Player.ClientId);
             }
         }
     }
@@ -844,13 +849,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             SetButtons(true);
             ((IButtonScaler)this).Begin(WindowMoveTime);
             ((IButtonScaler)this).Add(FrameWindow, 1.0f, 0.1f);
-            for (int row = 0; row < 10; row++)
+            for (int row = 0; row < WeaponRowCount; row++)
             {
-                NumberTexts[row]!.Hide();
-                NameTexts[row]!.Hide();
-                AmmoTexts[row]!.Hide();
+                NumberTexts[row].Hide();
+                NameTexts[row].Hide();
+                AmmoTexts[row].Hide();
             }
-            WeaponScroll!.Hide();
+            WeaponScroll.Hide();
         }
     }
 
@@ -860,8 +865,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         if (!IsOpen)
         {
             SetButtons(true);
-            OpenButton!.Hide();
-            MinimizedFrame!.Hide();
+            OpenButton.Hide();
+            MinimizedFrame.Hide();
             ((IButtonScaler)this).Begin(WindowMoveTime);
             ((IButtonScaler)this).Add(FrameWindow, 0.1f, 1.0f);
             ((IButtonScaler)this).UpdateScales();
@@ -869,7 +874,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         else
         {
             IsOpen = false;
-            Hud.SetInterfaceStateBits(InterfaceState.StatusOpen, false);
+            Hud.UpdateInterfaceState(Hud.InterfaceState & ~InterfaceState.StatusOpen);
             Size = new Vector(0.105f, 0.02f, 0.0f);
             MouseAreaOffset = new Vector(0.4f, -0.371f, 0.0f);
         }
@@ -880,7 +885,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         if (!IsOpen)
         {
             IsOpen = true;
-            Hud.SetInterfaceStateBits(InterfaceState.StatusOpen, true);
+            Hud.UpdateInterfaceState(Hud.InterfaceState | InterfaceState.StatusOpen);
             SetButtons(false);
             SetControlOffset(RepairButton, new Vector(0.3f, -0.171f, 0.0f));
             SetControlOffset(RepairCountText, new Vector(0.306f, -0.16f, 0.0f));
@@ -888,21 +893,21 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             SetControlOffset(BatteryCountText, new Vector(0.365f, -0.16f, 0.0f));
             if (WeaponListShown)
             {
-                for (int row = 0; row < 10; row++)
+                for (int row = 0; row < WeaponRowCount; row++)
                 {
-                    NumberTexts[row]!.Show();
-                    NameTexts[row]!.Show();
-                    AmmoTexts[row]!.Show();
+                    NumberTexts[row].Show();
+                    NameTexts[row].Show();
+                    AmmoTexts[row].Show();
                 }
-                WeaponScroll!.Show();
+                WeaponScroll.Show();
             }
-            MinimizedFrame!.Hide();
+            MinimizedFrame.Hide();
             Size = new Vector(0.131f, 0.117f, 0.0f);
             MouseAreaOffset = new Vector(0.376f, -0.267f, 0.0f);
         }
         else
         {
-            MinimizedFrame!.Show();
+            MinimizedFrame.Show();
             ((IButtonMover)this).Begin(WindowMoveTime);
             ((IButtonMover)this).Add(OpenButton, new Vector(0.371f, -0.27f, 0.0f), OpenPosition);
             SetControlOffset(RepairButton, new Vector(0.341f, -0.4f, 0.0f));
@@ -918,7 +923,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
     }
 
-    public void FireSeeking(int kind)
+    public void FireSeeking(SeekingWeaponKind kind)
     {
         ClientGameObject? player = Space.GetPlayer();
         if (player == null)
@@ -932,27 +937,27 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
 
         int count = 0;
-        global::System.Span<ushort> weapons = stackalloc ushort[32];
+        global::System.Span<ushort> weapons = stackalloc ushort[MaxFiredWeapons];
         EquipTraverser traverser = new(EquipType.Gun);
-        for (GunEquip? gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)); gun != null && count < 32;
+        for (GunEquip? gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)); gun != null && count < MaxFiredWeapons;
              gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)))
         {
-            if (gun.MunitionArchetype()!.Seeker == Archetype.Munition.SeekerType.None)
+            if (gun.MunitionArchetype().Seeker == Archetype.Munition.SeekerType.None)
             {
                 continue;
             }
 
             bool torpedo = false;
             bool disruptor = false;
-            if (gun.MunitionArchetype()!.CruiseDisruptor)
+            if (gun.MunitionArchetype().CruiseDisruptor)
             {
                 disruptor = true;
             }
             else
             {
                 CacheString hardpoint = gun.GetParentHardpointName();
-                Archetype.Ship? archetype = ship.ShipArchetype();
-                foreach (Archetype.Ship.HardpointsOfType hardpointType in archetype!.HardpointTypes)
+                Archetype.Ship archetype = ship.ShipArchetype();
+                foreach (Archetype.Ship.HardpointsOfType hardpointType in archetype.HardpointTypes)
                 {
                     foreach (CacheString name in hardpointType.Hardpoints)
                     {
@@ -971,13 +976,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             bool fire = false;
             switch (kind)
             {
-                case 0:
+                case SeekingWeaponKind.Missile:
                     fire = !torpedo && !disruptor;
                     break;
-                case 1:
+                case SeekingWeaponKind.Torpedo:
                     fire = torpedo;
                     break;
-                case 2:
+                case SeekingWeaponKind.CruiseDisruptor:
                     fire = disruptor;
                     break;
             }
@@ -989,8 +994,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
         if (count != 0)
         {
-            Vector aim = HudTargetableObjects.Current!.GetAim();
-            player.FireWeapons(weapons, (uint)count, aim, (int)Player.ClientId);
+            Vector aim = HudTargetableObjects.Required.GetAim();
+            player.FireWeapons(weapons, (uint)count, aim, Player.ClientId);
         }
     }
 
@@ -1008,8 +1013,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return 0;
         }
-        uint archetypeId = Player.GetShipArchetype();
-        if (archetypeId == 0)
+        ArchetypeId archetypeId = Player.GetShipArchetype();
+        if (archetypeId == ArchetypeId.None)
         {
             return 0;
         }
@@ -1036,14 +1041,14 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
 
         int group = 0;
-        int highestType = 0;
+        HardpointType highestType = HardpointType.None;
         int count = HardpointTypes.GetCount();
         for (int typeIndex = 0; typeIndex < count; typeIndex++)
         {
-            int type = HardpointTypes.Get(typeIndex);
+            HardpointType type = HardpointTypes.Get(typeIndex);
             foreach (HardpointType known in types)
             {
-                if (type == (int)known && type > highestType)
+                if (type == known && type > highestType)
                 {
                     highestType = type;
                     group = typeIndex;
@@ -1069,7 +1074,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 for (LauncherEquip? launcher = LauncherEquip.Cast(equipment.Traverse(traverser)); launcher != null;
                      launcher = LauncherEquip.Cast(equipment.Traverse(traverser)))
                 {
-                    Archetype.Equipment? archetype = launcher.GetArchetype();
+                    Archetype.Equipment archetype = launcher.GetArchetype();
                     string? hardpoint = null;
                     EquipmentItem description = new();
                     if (launcher.GetEquipmentItem(description))
@@ -1077,7 +1082,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                         hardpoint = description.GetHardpoint().Value;
                     }
                     int group = FindWeaponGroup(hardpoint);
-                    unordered.Add(new WeaponEntry(launcher.GetId(), launcher.GetAmmoCount(), archetype!.IdsName,
+                    unordered.Add(new WeaponEntry(launcher.GetId(), launcher.GetAmmoCount(), archetype.IdsName,
                         launcher.IsActive(), hardpoint, group));
                 }
             }
@@ -1116,7 +1121,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     {
         ListWeapons();
         int count = Weapons.Count;
-        int maxFirstWeapon = count > 10 ? count - 10 : 0;
+        int maxFirstWeapon = count > WeaponRowCount ? count - WeaponRowCount : 0;
         if ((int)FirstWeapon > maxFirstWeapon)
         {
             FirstWeapon = (uint)maxFirstWeapon;
@@ -1128,33 +1133,33 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             WeaponEntry entry = Weapons[weaponIndex];
             string text = "";
             ResourceStrings.Load(entry.IdsName, ref text, NeuroNet.BufferSize);
-            NameTexts[row]!.Show();
-            NumberTexts[row]!.Show();
-            NameTexts[row]!.ReplaceText(text);
+            NameTexts[row].Show();
+            NumberTexts[row].Show();
+            NameTexts[row].ReplaceText(text);
 
             string number = $"{weaponIndex + 1}";
-            ((TextControl)NumberTexts[row]!).SetTextAscii(number);
+            NumberTexts[row].SetTextAscii(number);
             if (entry.Ammo >= 0)
             {
-                AmmoTexts[row]!.Show();
+                AmmoTexts[row].Show();
                 string ammo = $"{entry.Ammo}";
-                ((TextControl)AmmoTexts[row]!).SetTextAscii(ammo);
+                AmmoTexts[row].SetTextAscii(ammo);
             }
             else
             {
-                AmmoTexts[row]!.Hide();
+                AmmoTexts[row].Hide();
             }
-            if (++row >= 10)
+            if (++row >= WeaponRowCount)
             {
                 break;
             }
         }
-        WeaponScroll!.SetScrollRange(0, count - 1);
-        for (; row < 10; row++)
+        WeaponScroll.SetScrollRange(0, count - 1);
+        for (; row < WeaponRowCount; row++)
         {
-            NumberTexts[row]!.Hide();
-            AmmoTexts[row]!.Hide();
-            NameTexts[row]!.Hide();
+            NumberTexts[row].Hide();
+            AmmoTexts[row].Hide();
+            NameTexts[row].Hide();
         }
     }
 
@@ -1162,7 +1167,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     {
         ListWeapons();
         int count = Weapons.Count;
-        int maxFirstWeapon = count > 10 ? count - 10 : 0;
+        int maxFirstWeapon = count > WeaponRowCount ? count - WeaponRowCount : 0;
         if ((int)FirstWeapon > maxFirstWeapon)
         {
             FirstWeapon = (uint)maxFirstWeapon;
@@ -1174,15 +1179,15 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         for (int weaponIndex = (int)FirstWeapon; weaponIndex < count; weaponIndex++)
         {
             Rgba color = Weapons[weaponIndex].Active ? InterfaceColors.Green : InterfaceColors.LightBlue;
-            if ((NumberTexts[row]!.HitTest(direction) || NameTexts[row]!.HitTest(direction) || AmmoTexts[row]!.HitTest(direction)) &&
+            if ((NumberTexts[row].HitTest(direction) || NameTexts[row].HitTest(direction) || AmmoTexts[row].HitTest(direction)) &&
                 !NeuroNet.IsUnavailable())
             {
                 color = InterfaceColors.Blink(color);
             }
-            NumberTexts[row]!.SetCustomColor(color, true);
-            NameTexts[row]!.SetCustomColor(color, true);
-            AmmoTexts[row]!.SetCustomColor(color, true);
-            if (++row >= 10)
+            NumberTexts[row].SetCustomColor(color, true);
+            NameTexts[row].SetCustomColor(color, true);
+            AmmoTexts[row].SetCustomColor(color, true);
+            if (++row >= WeaponRowCount)
             {
                 break;
             }
@@ -1196,19 +1201,19 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         int count = 0;
         if (nanobots != null)
         {
-            count = nanobots.Count > 999 ? 999 : nanobots.Count;
+            count = nanobots.Count > MaxShownRepairCount ? MaxShownRepairCount : nanobots.Count;
         }
         text = count.ToString(CultureInfo.InvariantCulture);
-        RepairCountText!.ReplaceText(text);
+        RepairCountText.ReplaceText(text);
 
         EquipmentItem? batteries = Player.FindCargo(RepairItems.BatteriesId);
         count = 0;
         if (batteries != null)
         {
-            count = batteries.Count > 999 ? 999 : batteries.Count;
+            count = batteries.Count > MaxShownRepairCount ? MaxShownRepairCount : batteries.Count;
         }
         text = count.ToString(CultureInfo.InvariantCulture);
-        BatteryCountText!.ReplaceText(text);
+        BatteryCountText.ReplaceText(text);
     }
 
     public bool HasLootInRange()
@@ -1229,11 +1234,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return false;
         }
 
-        for (ClientGameObject? loot = ObjectDatabase.First((int)ObjectKind.Loot); loot != null; loot = loot.Next)
+        for (ClientGameObject? loot = ObjectDatabase.First(ObjectKind.Loot); loot != null; loot = loot.Next)
         {
             Vector offset = loot.GetPosition() - player.GetPosition();
             if (offset.MagnitudeSquared() < LootRangeSquared &&
-                ship.GetSpaceForCargoType(Loot.Cast(loot)!.ContentsArchetype()) > 0)
+                ship.GetSpaceForCargoType(((Loot)loot.RequiredCommonObject).RequiredContents) > 0)
             {
                 return true;
             }
@@ -1250,7 +1255,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
 
         List<SpaceObject> loot = [];
-        for (ClientGameObject? @object = ObjectDatabase.First((int)ObjectKind.Loot); @object != null; @object = @object.Next)
+        for (ClientGameObject? @object = ObjectDatabase.First(ObjectKind.Loot); @object != null; @object = @object.Next)
         {
             Vector offset = @object.GetPosition() - player.GetPosition();
             if (offset.MagnitudeSquared() < LootRangeSquared)
@@ -1267,8 +1272,8 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             Loot? item = Loot.Cast(loot[lootIndex].GetCommonObject());
             if (item != null)
             {
-                Archetype.Equipment? archetype = item.ContentsArchetype();
-                uint id = archetype!.Nickname.GetId();
+                Archetype.Equipment archetype = item.RequiredContents;
+                ArchetypeId id = archetype.GetId();
                 if (archetype.Volume == 0.0f)
                 {
                     value = 1.0e30f;
@@ -1313,7 +1318,23 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     }
 
     public static HudStatus? Instance;
+    public static HudStatus Required => Instance ?? throw new InvalidOperationException("There is no status window.");
 
+    internal const StringId IdsPlayerStatus = (StringId)0x3FF;
+    internal const StringId IdsStartNanobots = (StringId)0x43E;
+    internal const StringId IdsNanobotsAvailable = (StringId)0x4B2;
+    internal const StringId IdsUseShieldBattery = (StringId)0x4B5;
+    internal const StringId IdsShieldBatteriesAvailable = (StringId)0x4B3;
+    internal const StringId IdsCollectLoot = (StringId)0x3A2;
+    internal const StringId IdsDocking = (StringId)0x63B;
+    internal const StringId IdsTurretView = (StringId)0x615;
+    internal const StringId IdsTurretViewMouseFlight = (StringId)0x633;
+    internal const StringId IdsRearView = (StringId)0x62B;
+    internal const StringId IdsMouseFlight = (StringId)0x62C;
+    internal const StringId IdsPressToReturnToFreeFlight = (StringId)0x62D;
+    internal const int WeaponRowCount = 10;
+    internal const int MaxFiredWeapons = 32;
+    internal const int MaxShownRepairCount = 999;
     internal const float RefreshInterval = 1.0f;
 
     internal const float LootRangeSquared = 1000000.0f;

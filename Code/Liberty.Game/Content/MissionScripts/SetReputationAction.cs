@@ -8,14 +8,14 @@ public class SetReputationAction : TriggerAction
 {
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint Faction;
+    public ReputationGroupId Faction;
 
     public float Value;
 
-    public SetReputationAction(MissionBase? mission) : base(mission)
+    public SetReputationAction(MissionBase mission) : base(mission)
     {
         Object = "";
-        Faction = 0;
+        Faction = default;
         Value = 0.0f;
     }
 
@@ -30,20 +30,20 @@ public class SetReputationAction : TriggerAction
         }
         else
         {
-            Value = Mission!.GetReputationValue(NameLimits.Cut(ini.GetValueString(2), NameLimits.LongName));
+            Value = Mission.GetReputationValue(NameLimits.Cut(ini.GetValueString(2), NameLimits.LongName));
         }
     }
 
     public override void Execute()
     {
-        uint id = Mission!.FindObjectId(Object);
+        ObjectId id = Mission.FindObjectId(Object);
         bool player = Object == PlayerShip.ScriptNickname;
 
-        if (NicknameId.IsNull(id) && !player)
+        if (!id.IsValid && !player)
         {
             return;
         }
-        if (NicknameId.IsNull(Faction))
+        if (Faction == default)
         {
             return;
         }

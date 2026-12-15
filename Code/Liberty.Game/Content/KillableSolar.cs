@@ -8,10 +8,10 @@ public class KillableSolar
 {
     public KillableSolar()
     {
-        Kind = -1;
-        StringId = 0;
+        Kind = SolarKind.None;
+        DescriptionIndex = 0;
         AllFactions = false;
-        Archetype = 0;
+        Archetype = ArchetypeId.None;
         Loadout = 0;
         MinHitPoints = 0.0f;
         MaxHitPoints = 0.0f;
@@ -23,15 +23,15 @@ public class KillableSolar
 
     public IdString Nickname = new();
 
-    public int Kind;
+    public SolarKind Kind;
 
-    public int StringId;
+    public int DescriptionIndex;
 
     public bool AllFactions;
 
-    public VectorSet<uint> Factions = new();
+    public VectorSet<ReputationGroupId> Factions = new();
 
-    public uint Archetype;
+    public ArchetypeId Archetype;
 
     public uint Loadout;
 
@@ -65,11 +65,11 @@ public class KillableSolar
                 }
                 else if (ini.IsValue("solar_type"))
                 {
-                    NamedValue.Find(SolarFormation.SolarKinds, 4, ini.GetValueString(), ref solar.Kind);
+                    Common.Archetype.FindName(SolarFormation.SolarKinds.AsSpan(), ini.GetValueString(), ref solar.Kind);
                 }
                 else if (ini.IsValue("string_id"))
                 {
-                    solar.StringId = ini.GetValueInt(0);
+                    solar.DescriptionIndex = ini.GetValueInt(0);
                 }
                 else if (ini.IsValue("faction"))
                 {
@@ -77,7 +77,7 @@ public class KillableSolar
                 }
                 else if (ini.IsValue("archetype"))
                 {
-                    solar.Archetype = GameApi.GetNicknameId(ini.GetValueString());
+                    solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString());
                 }
                 else if (ini.IsValue("loadout"))
                 {
@@ -105,9 +105,9 @@ public class KillableSolar
                     solar.ZoneTypes = ZoneProperties.None;
                     for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
                     {
-                        uint bit = 0;
-                        NamedValue.Find(s_zoneTypeNames, (uint)s_zoneTypeNames.Length, ini.GetValueString(valueIndex), ref bit);
-                        solar.ZoneTypes |= (ZoneProperties)bit;
+                        ZoneProperties zoneType = ZoneProperties.None;
+                        Common.Archetype.FindName(s_zoneTypeNames.AsSpan(), ini.GetValueString(valueIndex), ref zoneType);
+                        solar.ZoneTypes |= zoneType;
                     }
                 }
                 else if (ini.IsValue("pilot_choices"))
@@ -116,8 +116,8 @@ public class KillableSolar
                 }
             }
 
-            if (!solar.Nickname.IsEmpty() && solar.Kind != -1 && (solar.AllFactions || solar.Factions.Count != 0) &&
-                solar.Archetype != 0 && solar.Loadout != 0 && solar.MinHitPoints > 0.0f &&
+            if (!solar.Nickname.IsEmpty() && solar.Kind != SolarKind.None && (solar.AllFactions || solar.Factions.Count != 0) &&
+                solar.Archetype != ArchetypeId.None && solar.Loadout != 0 && solar.MinHitPoints > 0.0f &&
                 solar.MaxHitPoints >= solar.MinHitPoints && solar.MinDifficulty >= Difficulty.Minimum &&
                 solar.MinDifficulty <= solar.MaxDifficulty && solar.MaxDifficulty <= Difficulty.Maximum)
             {
@@ -134,7 +134,7 @@ public class KillableSolar
         }
     }
 
-    public static KillableSolar? Pick(uint faction, int kind, ZoneProperties properties, float difficulty)
+    public static KillableSolar? Pick(ReputationGroupId faction, SolarKind kind, ZoneProperties properties, float difficulty)
     {
         List<KillableSolar> solars = new();
         foreach (KillableSolar solar in ContentModule.Current._killableSolars.Values)
@@ -155,16 +155,16 @@ public class KillableSolar
         return ContentModule.Current._killableSolars;
     }
 
-    private static readonly ImmutableArray<NamedValue> s_zoneTypeNames =
+    private static readonly ImmutableArray<Common.Archetype.NameValue<ZoneProperties>> s_zoneTypeNames =
     [
-        new NamedValue { Name = "rock", Value = (int)ZoneProperties.Rock },
-        new NamedValue { Name = "debris", Value = (int)ZoneProperties.Debris },
-        new NamedValue { Name = "ice", Value = (int)ZoneProperties.Ice },
-        new NamedValue { Name = "lava", Value = (int)ZoneProperties.Lava },
-        new NamedValue { Name = "crystal", Value = (int)ZoneProperties.Crystal },
+        new() { Name = "rock", Value = ZoneProperties.Rock },
+        new() { Name = "debris", Value = ZoneProperties.Debris },
+        new() { Name = "ice", Value = ZoneProperties.Ice },
+        new() { Name = "lava", Value = ZoneProperties.Lava },
+        new() { Name = "crystal", Value = ZoneProperties.Crystal },
     ];
 
-    internal static void ReadFactions(IniFileReader ini, ref bool allFactions, VectorSet<uint> factions)
+    internal static void ReadFactions(IniFileReader ini, ref bool allFactions, VectorSet<ReputationGroupId> factions)
     {
         if (string.Equals(ini.GetValueString(), "all", StringComparison.OrdinalIgnoreCase))
         {
@@ -175,7 +175,7 @@ public class KillableSolar
         allFactions = false;
         for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
         {
-            uint group = 0;
+            ReputationGroupId group = default;
             Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
             factions.AddUnique(group);
         }

@@ -9,7 +9,7 @@ public class StartCameraParticlesAction : ClientFuseAction
         LoadedEffect = null;
     }
 
-    public override FuseAction? Clone()
+    public override FuseAction Clone()
     {
         StartCameraParticlesAction action = new StartCameraParticlesAction();
         action.CopyArchetypeProperties(this);
@@ -37,11 +37,11 @@ public class StartCameraParticlesAction : ClientFuseAction
         Effect = source.Effect;
     }
 
-    public override void Trigger(uint id, ushort subObject)
+    public override void Trigger(ObjectId id, ushort subObject)
     {
         if (!IsTriggered())
         {
-            CreateEffectFactory.Camera.Create(Effect, Owner!.GetTransform(), new Vector(0.0f, 0.0f, 0.0f), null);
+            CreateEffectFactory.Camera.Create(Effect, Owner.GetTransform(), new Vector(0.0f, 0.0f, 0.0f), null);
         }
         base.Trigger(id, subObject);
     }

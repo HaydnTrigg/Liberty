@@ -2,7 +2,7 @@ namespace Liberty.Game.Content;
 
 public class MissionCreateParameters : Controllers.CreateParameters
 {
-    public uint Client;
+    public ClientId Client;
 
     public IMissionOwner? Owner;
 }

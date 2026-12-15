@@ -4,10 +4,10 @@ namespace Liberty.Game.Content;
 
 public class TimerMessageRouter : MessageRouter
 {
-    public LinkedList<StateMachineMessage?> Messages = new();
+    public LinkedList<StateMachineMessage> Messages = new();
     public uint TimerId;
     public uint LastHandlerId;
-    public List<IMessageHandler?> Handlers = new();
+    public List<IMessageHandler> Handlers = new();
 
     public TimerMessageRouter()
     {
@@ -18,20 +18,20 @@ public class TimerMessageRouter : MessageRouter
 
     protected virtual void Destruct()
     {
-        foreach (StateMachineMessage? message in Messages)
+        foreach (StateMachineMessage message in Messages)
         {
-            message?.Delete();
+            message.Delete();
         }
         ContentModule.Current._messageRouter = null;
     }
 
     public void Delete() => Destruct();
 
-    public override void SendMessage(StateMachineMessage? message, float delay, uint receiver, uint sender, int state)
+    public override void SendMessage(StateMachineMessage message, float delay, uint receiver, uint sender, int state)
     {
         if (delay <= 0.0f)
         {
-            message!.SetDeliveryOptions(0.0f, sender, receiver, state);
+            message.SetDeliveryOptions(0.0f, sender, receiver, state);
 
             IMessageHandler? handler = FindHandler(message.GetReceiver());
             if (handler != null)
@@ -42,14 +42,14 @@ public class TimerMessageRouter : MessageRouter
         }
 
         float time = (float)(GameSupport.GetGameTime() + delay);
-        LinkedListNode<StateMachineMessage?>? firstDueLater = Messages.First;
-        while (firstDueLater != null && firstDueLater.Value!.GetDeliveryTime() <= time)
+        LinkedListNode<StateMachineMessage>? firstDueLater = Messages.First;
+        while (firstDueLater != null && firstDueLater.Value.GetDeliveryTime() <= time)
         {
             firstDueLater = firstDueLater.Next;
         }
 
-        StateMachineMessage? copy = message!.CloneMessage();
-        copy!.SetDeliveryOptions(time, sender, receiver, state);
+        StateMachineMessage copy = message.CloneMessage();
+        copy.SetDeliveryOptions(time, sender, receiver, state);
         if (firstDueLater != null)
         {
             Messages.AddBefore(firstDueLater, copy);
@@ -59,19 +59,19 @@ public class TimerMessageRouter : MessageRouter
             Messages.AddLast(copy);
         }
 
-        GameApi.SetTimer(ContentModule.Current._spaceSupportId, new Controllers.TimerExpired(TimerId), delay);
+        GameApi.SetTimer(ContentModule.Current._spaceSupportId, new TimerExpiredMessage { Id = TimerId }, delay);
     }
 
-    public virtual void TimerExpired(Controllers.TimerExpired timer)
+    public virtual void TimerExpired(TimerExpiredMessage timer)
     {
         if (timer.Id != TimerId)
         {
             return;
         }
 
-        LinkedListNode<StateMachineMessage?> node = Messages.First!;
-        StateMachineMessage? message = node.Value;
-        IMessageHandler? handler = FindHandler(message!.GetReceiver());
+        LinkedListNode<StateMachineMessage> node = Messages.First ?? throw new System.InvalidOperationException("No message waits.");
+        StateMachineMessage message = node.Value;
+        IMessageHandler? handler = FindHandler(message.GetReceiver());
         if (handler != null)
         {
             handler.ReceiveMessage(message);
@@ -81,22 +81,22 @@ public class TimerMessageRouter : MessageRouter
         Messages.Remove(node);
     }
 
-    public override uint RegisterHandler(IMessageHandler? handler)
+    public override uint RegisterHandler(IMessageHandler handler)
     {
         Handlers.Add(handler);
         return ++LastHandlerId;
     }
 
-    public override void UnregisterHandler(IMessageHandler? handler)
+    public override void UnregisterHandler(IMessageHandler handler)
     {
         Handlers.Remove(handler);
     }
 
     public override IMessageHandler? FindHandler(uint id)
     {
-        foreach (IMessageHandler? handler in Handlers)
+        foreach (IMessageHandler handler in Handlers)
         {
-            if (handler!.GetId() == id)
+            if (handler.GetId() == id)
             {
                 return handler;
             }

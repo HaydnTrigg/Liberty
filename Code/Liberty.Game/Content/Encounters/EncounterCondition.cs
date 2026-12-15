@@ -8,12 +8,12 @@ public class EncounterCondition : GcsCopyableSequence
     {
         Started = false;
         Delay = 0.0f;
-        Event = 0;
+        Event = EncounterCommEvent.None;
     }
 
     public bool Started;
     public float Delay;
-    public int Event;
+    public EncounterCommEvent Event;
 
     public EncounterCondition Clone()
     {
@@ -40,7 +40,7 @@ public class EncounterCondition : GcsCopyableSequence
         }
         foreach (GcsLine? line in Lines)
         {
-            if (!line!.CanSend())
+            if (!line.CanSend())
             {
                 return false;
             }
@@ -48,7 +48,7 @@ public class EncounterCondition : GcsCopyableSequence
         return true;
     }
 
-    public override GcsCopyableSequence? CloneSequence()
+    public override GcsCopyableSequence CloneSequence()
     {
         EncounterCondition copy = Clone();
         copy.CloneLines();

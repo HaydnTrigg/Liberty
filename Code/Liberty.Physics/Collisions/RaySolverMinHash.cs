@@ -15,14 +15,14 @@ internal class RaySolverMinHash : RaySolver
 		;
 	}
 
-	public override void AddHitObject(RealObject realObject, CompactLedge compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace)
+	public override void AddHitObject(RealObject realObject, CompactLedge? compactLedge, float hitDistance, ref FloatPoint hitSurfaceDirectionObjectSpace)
 	{
 		if (_outputMinHash.ElementCount >= MaxRayHits)
 		{
 			return;
 		}
 
-		RayHit rayHit = _hits[_outputMinHash.ElementCount] ??= new RayHit();
+		RayHit rayHit = _hits[_outputMinHash.ElementCount] ??= new RayHit { HitRealObject = realObject };
 		rayHit.HitRealObject = realObject;
 		rayHit.HitCompactLedge = compactLedge;
 		rayHit.HitSurfaceDirectionObjectSpace.Set(in hitSurfaceDirectionObjectSpace);

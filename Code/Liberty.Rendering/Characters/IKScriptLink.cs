@@ -22,7 +22,11 @@ internal sealed class IKScriptLink : IVirtualChannel
     private readonly AnimationComponent _animation;
     private readonly Func<Vector> _target;
     private readonly Func<Matrix3> _orientation;
-    private readonly AimFlags _flags;
+    private readonly bool _aimsAtPoint;
+    private readonly AimAxis? _axis;
+    private readonly bool _placesEndEffector;
+    private readonly bool _orientsEndEffector;
+    private readonly bool _ignoresLimits;
     private readonly float _dampingFactor;
     private readonly bool _childOffset;
 
@@ -39,7 +43,11 @@ internal sealed class IKScriptLink : IVirtualChannel
         PreferredOrientations = new Matrix3[chain.Length];
         _target = description.Target;
         _orientation = description.Orientation;
-        _flags = description.Flags;
+        _aimsAtPoint = description.AimsAtPoint;
+        _axis = description.Axis;
+        _placesEndEffector = description.PlacesEndEffector;
+        _orientsEndEffector = description.OrientsEndEffector;
+        _ignoresLimits = description.IgnoresLimits;
         _dampingFactor = description.DampingFactor;
         _childOffset = childOffset;
     }
@@ -76,7 +84,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             {
                 if (Channels[channelIndex] == channel)
                 {
-                    Span<float> state = new float[7];
+                    Span<float> state = new float[Pose.FloatCount];
                     destination.CopyTo(state);
                     _engine.GetJointState(Joints[channelIndex], state);
                     state[..destination.Length].CopyTo(destination);
@@ -118,6 +126,9 @@ internal sealed class IKScriptLink : IVirtualChannel
     }
 
     private static float Square(float value) => value * value;
+
+    private JointInfo JointAbove(int element) =>
+        _engine.GetJointInfo(Joints[element]) ?? throw new InvalidOperationException("The joint of the chain is not connected.");
 
     private static int CheckLimits(in JointInfo joint, float angleX, float angleY, float angleZ)
     {
@@ -207,11 +218,11 @@ internal sealed class IKScriptLink : IVirtualChannel
         return limit ? MatrixFromEulerAngles(angleX, angleY, angleZ) : orientation;
     }
 
-    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 orientation, AimFlags aimFlags)
+    private static Matrix3 ComputeGoalOrientation(in Vector look, in Matrix3 orientation, AimAxis? axis)
     {
         Vector axisI, axisJ, axisK;
 
-        if ((aimFlags & AimFlags.AimI) != 0)
+        if (axis == AimAxis.I)
         {
             axisI = look;
             axisK = orientation.GetK();
@@ -219,7 +230,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             axisJ.Normalize();
             axisK = Vector.Cross(axisI, axisJ);
         }
-        else if ((aimFlags & AimFlags.AimJ) != 0)
+        else if (axis == AimAxis.J)
         {
             axisJ = look;
             axisI = orientation.GetI();
@@ -227,7 +238,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             axisK.Normalize();
             axisI = Vector.Cross(axisJ, axisK);
         }
-        else if ((aimFlags & AimFlags.AimK) != 0)
+        else if (axis == AimAxis.K)
         {
             axisK = look;
             axisJ = orientation.GetJ();
@@ -286,20 +297,20 @@ internal sealed class IKScriptLink : IVirtualChannel
         Matrix3 relative;
         Matrix3 parentOrientation = _engine.GetOrientation(parent);
 
-        if ((_flags & AimFlags.EndEffectorOrientation) != 0)
+        if (_orientsEndEffector)
         {
             relative = parentOrientation.Transpose() * _orientation();
         }
         else
         {
             Vector effectorPosition = _engine.GetPosition(effector);
-            Vector aim = (_flags & AimFlags.Point) != 0 ? _target() - effectorPosition : _target();
+            Vector aim = _aimsAtPoint ? _target() - effectorPosition : _target();
             aim.Normalize();
 
-            relative = parentOrientation.Transpose() * ComputeGoalOrientation(aim, parentOrientation, _flags);
+            relative = parentOrientation.Transpose() * ComputeGoalOrientation(aim, parentOrientation, _axis);
         }
 
-        if ((_flags & AimFlags.IgnoreLimits) == 0 && joint is JointInfo info)
+        if (!_ignoresLimits && joint is JointInfo info)
         {
             relative = EnforceLimits(info, relative);
         }
@@ -309,8 +320,8 @@ internal sealed class IKScriptLink : IVirtualChannel
 
     private void SolveSingularityRobust()
     {
-        bool computePosition = (_flags & AimFlags.EndEffectorPosition) != 0;
-        bool computeOrientation = (_flags & AimFlags.EndEffectorOrientation) != 0;
+        bool computePosition = _placesEndEffector;
+        bool computeOrientation = _orientsEndEffector;
 
         int lastJoint = computeOrientation || _childOffset ? JointCount : JointCount - 1;
 
@@ -321,7 +332,7 @@ internal sealed class IKScriptLink : IVirtualChannel
         s_orientations[0] = s_trialOrientations[0] = _engine.GetOrientation(Root);
 
         int element;
-        Span<float> state = new float[7];
+        Span<float> state = new float[Pose.FloatCount];
         for (element = 0; element < JointCount; element++)
         {
             Rotations[element].CopyTo(state);
@@ -397,7 +408,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             {
                 if (computePosition)
                 {
-                    Vector leverArm = element == JointCount ? new Vector(0, 0, 0) : s_orientations[element] * _engine.GetJointInfo(Joints[element])!.Value.ParentPoint;
+                    Vector leverArm = element == JointCount ? new Vector(0, 0, 0) : s_orientations[element] * JointAbove(element).ParentPoint;
 
                     jacobian.Elements[0, columnOffset + 0] = jacobian.Elements[1, columnOffset + 1] = jacobian.Elements[2, columnOffset + 2] = 0;
                     jacobian.Elements[0, columnOffset + 1] = leverArm.Z;
@@ -442,7 +453,7 @@ internal sealed class IKScriptLink : IVirtualChannel
             damped.GetPseudoInverse(dampedInverse);
 
             IKVector secondaryTask = new(degreesOfFreedom);
-            bool secondary = (_flags & AimFlags.IgnoreLimits) == 0;
+            bool secondary = !_ignoresLimits;
             if (secondary)
             {
                 int index = 0;
@@ -504,7 +515,7 @@ internal sealed class IKScriptLink : IVirtualChannel
                 Vector turn = new(0, 0, 0);
                 for (element = 0; element < lastJoint; element++)
                 {
-                    JointInfo joint = _engine.GetJointInfo(Joints[element])!.Value;
+                    JointInfo joint = JointAbove(element);
 
                     turn = new Vector(dTheta[thetaIndex], dTheta[thetaIndex + 1], dTheta[thetaIndex + 2]);
                     thetaIndex += 3;

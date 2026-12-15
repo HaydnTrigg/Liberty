@@ -4,6 +4,6 @@ public class ServerGameflowDestroyCharacterPacket : ValuePairPacket
 {
     public ServerGameflowDestroyCharacterPacket()
     {
-        SetType(ServerPacketType.GameflowDestroyCharacter);
+        SetType(PacketType.GameflowDestroyCharacter);
     }
 }

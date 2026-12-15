@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Ini;
@@ -10,6 +11,7 @@ public class SplinePath : IMotionPath
 {
     private protected CatmullRomSpline? Spline { get; private set; }
 
+    [MemberNotNull(nameof(Spline))]
     public virtual void SetControlPoints(IReadOnlyList<Vector> points)
     {
         Spline = new CatmullRomSpline(points);
@@ -39,7 +41,7 @@ public class SplinePath : IMotionPath
         if (points.Count > 1)
         {
             SetControlPoints(points);
-            Spline!.SetClosed(closed);
+            Spline.SetClosed(closed);
         }
     }
 
@@ -94,7 +96,7 @@ public class SplinePath : IMotionPath
 
     private protected static bool ParseVector(byte[] text, ref int next, out Vector vector)
     {
-        Span<float> values = new float[3];
+        Span<float> values = new float[Vector.FloatCount];
         bool parsed = ParseNumbers(text, ref next, values);
         vector = parsed ? new Vector(values[0], values[1], values[2]) : default;
         return parsed;
@@ -102,7 +104,7 @@ public class SplinePath : IMotionPath
 
     private protected static bool ParseQuaternion(byte[] text, ref int next, out Quaternion quaternion)
     {
-        Span<float> values = new float[4];
+        Span<float> values = new float[Quaternion.FloatCount];
         bool parsed = ParseNumbers(text, ref next, values);
         quaternion = parsed ? new Quaternion(values[0], values[1], values[2], values[3]) : default;
         return parsed;

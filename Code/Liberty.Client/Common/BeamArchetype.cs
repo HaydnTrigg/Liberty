@@ -7,11 +7,11 @@ public class BeamArchetype
 {
     public CacheString Nickname = new();
 
-    public int Type;
+    public BeamType Type;
 
-    public int HeadTexture;
+    public BeamHeadTexture HeadTexture;
 
-    public int TrailTexture;
+    public BeamTrailTexture TrailTexture;
     public Vector TipColor;
     public Vector TailColor;
     public Vector CoreColor;
@@ -49,11 +49,11 @@ public class BeamArchetype
                 beam.Nickname = nickname;
                 if (ini.IsHeader("BeamSpear"))
                 {
-                    beam.Type = 0;
+                    beam.Type = BeamType.Spear;
                 }
                 else if (ini.IsHeader("BeamBolt"))
                 {
-                    beam.Type = 1;
+                    beam.Type = BeamType.Bolt;
                 }
             }
             else if (beam != null)
@@ -77,8 +77,8 @@ public class BeamArchetype
 
     public BeamArchetype()
     {
-        HeadTexture = 0;
-        TrailTexture = 0;
+        HeadTexture = BeamHeadTexture.Star;
+        TrailTexture = BeamTrailTexture.Wide;
         TipColor = new Vector(1.0f, 1.0f, 1.0f);
         TailColor = new Vector(1.0f, 1.0f, 1.0f);
         CoreColor = new Vector(1.0f, 1.0f, 1.0f);
@@ -160,11 +160,11 @@ public class BeamArchetype
         }
         else if (ini.IsValue("head_texture"))
         {
-            HeadTexture = string.CompareOrdinal(ini.GetValueString(), "ball") == 0 ? 1 : 0;
+            HeadTexture = string.CompareOrdinal(ini.GetValueString(), "ball") == 0 ? BeamHeadTexture.Ball : BeamHeadTexture.Star;
         }
         else if (ini.IsValue("trail_texture"))
         {
-            TrailTexture = string.CompareOrdinal(ini.GetValueString(), "thin") == 0 ? 1 : 0;
+            TrailTexture = string.CompareOrdinal(ini.GetValueString(), "thin") == 0 ? BeamTrailTexture.Thin : BeamTrailTexture.Wide;
         }
     }
 
@@ -175,14 +175,14 @@ public class BeamArchetype
             TipLength = CoreWidth;
         }
 
-        if (Type == 0)
+        if (Type == BeamType.Spear)
         {
             if (TailLength < CoreWidth)
             {
                 TailLength = CoreWidth;
             }
         }
-        else if (Type == 1)
+        else if (Type == BeamType.Bolt)
         {
             if (TailLength < SecondaryCoreWidth)
             {

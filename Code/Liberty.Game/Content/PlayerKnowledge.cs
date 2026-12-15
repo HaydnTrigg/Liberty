@@ -1,3 +1,3 @@
 namespace Liberty.Game.Content;
 
-public record struct PlayerKnowledge(uint Id, uint Count);
+public record struct PlayerKnowledge(StringId Id, uint Count);

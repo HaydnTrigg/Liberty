@@ -1,8 +1,13 @@
+using System;
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Game.Common;
 
 public class AttachedEquip : ExternalEquip
 {
     protected EquipmentAttachment? Attachment;
+
+    protected EquipmentAttachment RequiredAttachment => Attachment ?? throw new InvalidOperationException("The equipment is not connected.");
     protected GameObject? DebrisObject;
     protected float HitPoints;
     protected DamageEntry.SubObjectFate Fate;
@@ -10,7 +15,7 @@ public class AttachedEquip : ExternalEquip
     protected float SphereRadius;
     protected Vector SphereCenter;
 
-    public AttachedEquip(EquipType type, EquippedObject? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public AttachedEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
         Attachment = null;
         DebrisObject = null;
@@ -19,7 +24,7 @@ public class AttachedEquip : ExternalEquip
         SphereCached = false;
         SphereRadius = 0.0f;
         SphereCenter = new Vector(0.0f, 0.0f, 0.0f);
-        this.archetype!.Load();
+        this.archetype.Load();
         HitPoints = base.GetMaxHitPoints();
     }
 
@@ -32,7 +37,7 @@ public class AttachedEquip : ExternalEquip
             DebrisObject = null;
         }
         Attachment?.Delete();
-        archetype!.Release();
+        archetype.Release();
         base.Destruct();
     }
 
@@ -45,18 +50,18 @@ public class AttachedEquip : ExternalEquip
         return null;
     }
 
-    public Archetype.AttachedEquipment? AttachedEquipmentArchetype()
+    public Archetype.AttachedEquipment AttachedEquipmentArchetype()
     {
-        return (Archetype.AttachedEquipment?)archetype;
+        return (Archetype.AttachedEquipment)archetype;
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (IsDestroyed() && DebrisObject != null)
         {
             return true;
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override float GetHitPoints()
@@ -84,14 +89,14 @@ public class AttachedEquip : ExternalEquip
         return false;
     }
 
-    public override bool Connect(string? hardpoint)
+    public override bool Connect(string hardpoint)
     {
         bool result = base.Connect(hardpoint);
         if (result)
         {
-            uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(hardpoint!);
-            GameObject? parent = (GameObject?)EngineHost.Engine.GetUserObject(ParentConnector);
-            PhysicsArchetype.Part? part = parent!.SurfaceExtents;
+            uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(hardpoint);
+            GameObject parent = Hierarchy.RequireObject(ParentConnector);
+            PhysicsArchetype.Part? part = parent.SurfaceExtents;
             if (part != null && part.Hardpoints.Contains(crc))
             {
                 Attachment = new NonPhysicalAttachment();
@@ -115,26 +120,26 @@ public class AttachedEquip : ExternalEquip
                 Vector childImpulse = default;
                 Vector point = default;
                 ExplosiveImpulses.Compute(GetRootIndex(), ref parentImpulse, ref childImpulse, ref point);
-                parentImpulse *= AttachedEquipmentArchetype()!.ParentImpulse;
-                childImpulse *= AttachedEquipmentArchetype()!.ChildImpulse;
-                DebrisObject = Attachment!.Disconnect(this, true);
+                parentImpulse *= AttachedEquipmentArchetype().ParentImpulse;
+                childImpulse *= AttachedEquipmentArchetype().ChildImpulse;
+                DebrisObject = RequiredAttachment.Disconnect(this, true);
                 if (DebrisObject != null)
                 {
                     DebrisObject.AddImpulse(childImpulse, point);
-                    Owner!.Notify(INotify.Event.EquipDebris, this);
+                    Owner.Notify(new EquipDebrisNotification(this));
                 }
-                Owner!.AddImpulse(parentImpulse, point);
+                Owner.AddImpulse(parentImpulse, point);
             }
             else if (Fate != DamageEntry.SubObjectFate.Destroyed)
             {
-                Owner!.Notify(INotify.Event.EquipDetached, this);
-                Attachment!.Disconnect(this, false);
+                Owner.Notify(new EquipDetachedNotification(this));
+                RequiredAttachment.Disconnect(this, false);
                 if (Fate != DamageEntry.SubObjectFate.Disappear && Fate != DamageEntry.SubObjectFate.Loot)
                 {
                     GameLog.Warning("Disconnecting equipment with an unknown fate, using Disappear");
                 }
             }
-            Attachment!.Delete();
+            RequiredAttachment.Delete();
             Attachment = null;
         }
         base.Disconnect();
@@ -145,7 +150,7 @@ public class AttachedEquip : ExternalEquip
         velocity = new Vector(0.0f, 0.0f, 0.0f);
         if (IsConnected())
         {
-            GameObject? @object = Attachment!.GetPhysicsOwner();
+            GameObject? @object = RequiredAttachment.GetPhysicsOwner();
             if (@object != null)
             {
                 velocity = @object.GetVelocity();
@@ -167,7 +172,7 @@ public class AttachedEquip : ExternalEquip
             SphereCached = true;
             ComputeBoundingSphere(ref SphereRadius, ref SphereCenter);
         }
-        center = EngineHost.Engine.GetTransform(Attachment!.GetRootIndex()) * SphereCenter;
+        center = EngineHost.Engine.GetTransform(RequiredAttachment.GetRootIndex()) * SphereCenter;
         return true;
     }
 
@@ -198,7 +203,7 @@ public class AttachedEquip : ExternalEquip
     {
         if (IsConnected())
         {
-            return Attachment!.GetRootIndex();
+            return RequiredAttachment.GetRootIndex();
         }
         return -1;
     }
@@ -207,7 +212,7 @@ public class AttachedEquip : ExternalEquip
     {
         if (IsConnected())
         {
-            return Attachment!.GetPhysicsOwner();
+            return RequiredAttachment.GetPhysicsOwner();
         }
         return null;
     }
@@ -221,7 +226,7 @@ public class AttachedEquip : ExternalEquip
 
     protected virtual void ComputeBoundingSphere(ref float radius, ref Vector center)
     {
-        EngineHost.Engine.GetInstanceBoundingSphere(GetRootIndex(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(GetRootIndex(), out radius, out center);
     }
 
     internal static global::Liberty.Engine.Scene.JointInfo? ConnectHardpoints(int parent, string? parentHardpoint, int child, string? childHardpoint)
@@ -297,13 +302,13 @@ public class AttachedEquip : ExternalEquip
         return joint;
     }
 
-    internal static void ReportConnectFailure(AttachedEquip? equipment)
+    internal static void ReportConnectFailure(AttachedEquip equipment)
     {
-        GameLog.Error($"AttachedEquip: Failed to connect {equipment!.AttachedEquipmentArchetype()!.ChildHardpoint.Value} on {equipment.GetArchetype()!.ArchetypeFile.GetString()} to {equipment.GetParentHardpointName().Value} (Ignorable)");
+        GameLog.Error($"AttachedEquip: Failed to connect {equipment.AttachedEquipmentArchetype().ChildHardpoint.Value} on {equipment.GetArchetype().ArchetypeFile.GetString()} to {equipment.GetParentHardpointName().Value} (Ignorable)");
     }
 
-    internal static void ReportPhysicsFailure(AttachedEquip? equipment)
+    internal static void ReportPhysicsFailure(AttachedEquip equipment)
     {
-        GameLog.Error($"AttachedEquip: Failed to create physics for [{equipment!.GetArchetype()!.Nickname.GetString()}]: {equipment.GetArchetype()!.ArchetypeFile.GetString()} (Ignorable)");
+        GameLog.Error($"AttachedEquip: Failed to create physics for [{equipment.GetArchetype().Nickname.GetString()}]: {equipment.GetArchetype().ArchetypeFile.GetString()} (Ignorable)");
     }
 }

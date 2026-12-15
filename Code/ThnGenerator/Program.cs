@@ -118,7 +118,7 @@ internal static class Program
         string outputPath = Path.GetFullPath(arguments[1]);
         if (!File.Exists(outputPath) || File.ReadAllText(outputPath) != text)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
+            new FileInfo(outputPath).Directory?.Create();
             File.WriteAllText(outputPath, text);
         }
         Console.WriteLine($"ThnGenerator: {paths.Length} scripts ({scripts.Count} distinct) from {dataFolder}");

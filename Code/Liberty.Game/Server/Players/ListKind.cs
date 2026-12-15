@@ -2,9 +2,9 @@ namespace Liberty.Game.Server.Players;
 
 public enum ListKind
 {
-    All = 0,
+    All,
 
-    Folders = 1,
+    Folders,
 
-    Files = 2,
+    Files,
 }

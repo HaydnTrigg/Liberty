@@ -1,12 +1,16 @@
 namespace Liberty.Game.Server.Space;
 
-public static class LootKind
+public enum LootKind : uint
 {
-    public const uint Jettisoned = 1;
+    None,
 
-    public const uint Dropped = 2;
+    Jettisoned,
 
-    public const uint Spawned = 3;
+    Dropped,
 
-    public const uint Content = 4;
+    Spawned,
+
+    Content,
+
+    Existing,
 }

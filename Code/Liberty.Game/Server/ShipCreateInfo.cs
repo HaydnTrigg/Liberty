@@ -4,7 +4,7 @@ public class ShipCreateInfo : EquippedObjectCreateInfo
 {
     public ShipCreateInfo()
     {
-        OwnerPlayer = 0;
+        OwnerPlayer = ClientId.None;
         Rank = 0;
         PlayerVibe = -1;
         GroupId = 0;
@@ -14,14 +14,14 @@ public class ShipCreateInfo : EquippedObjectCreateInfo
     public override void Clear()
     {
         base.Clear();
-        OwnerPlayer = 0;
+        OwnerPlayer = ClientId.None;
         Rank = 0;
         PlayerVibe = -1;
         GroupId = 0;
         UsingTradelane = false;
     }
 
-    public uint OwnerPlayer;
+    public ClientId OwnerPlayer;
     public uint Rank;
     public Vector Velocity;
     public Vector AngularVelocity;

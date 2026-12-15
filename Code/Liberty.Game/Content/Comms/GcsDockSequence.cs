@@ -7,21 +7,22 @@ public class GcsDockSequence : GcsSequence
 {
     public SystemInfo? System;
 
-    public uint Station;
+    public ObjectId Station;
 
-    public uint Ship;
+    public ObjectId Ship;
 
     public int DockIndex;
 
-    public int DockType;
+    public TerminalType DockType;
 
-    public int Response;
+    public DockHostResponse Response;
 
     public bool Cleared;
 
-    public GcsDockSequence(GcsDockEvent? @event)
+    public GcsDockSequence(GcsDockEvent @event)
     {
-        System = @event.System;
+        SystemInfo system = @event.RequiredSystem;
+        System = system;
         Station = @event.Sender;
         Ship = @event.Receiver;
         DockIndex = @event.DockIndex;
@@ -37,10 +38,10 @@ public class GcsDockSequence : GcsSequence
         {
             case ObjectType.TradelaneRing:
             {
-                NpcShip? npc = System.FindNpcShip(Ship);
+                NpcShip? npc = system.FindNpcShip(Ship);
                 if (npc != null && npc.IsSpacePop() && GcsSpeakers.InGroup(npc) && GcsSpeakers.IsFormationLeader(npc))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsTradeLaneStart(System, Ship, 0));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsTradeLaneStart(system, Ship, ObjectId.None));
                 }
             }
             break;
@@ -51,42 +52,43 @@ public class GcsDockSequence : GcsSequence
             case ObjectType.JumpGate:
             case ObjectType.JumpHole:
             {
-                NpcShip? npc = System.FindNpcShip(Ship);
+                NpcShip? npc = system.FindNpcShip(Ship);
                 if (npc == null || !npc.IsSpacePop() || !GcsSpeakers.InGroup(npc) || !GcsSpeakers.IsFormationLeader(npc))
                 {
                     break;
                 }
 
-                uint destination = 0, gate = 0;
+                SystemId destination = SystemId.None;
+                ObjectId gate = ObjectId.None;
                 SpaceObjects.GetJumpTarget(Station, ref destination, ref gate);
-                if (Response != 4)
+                if (Response != DockHostResponse.ProceedDock)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateDelayed(System, Ship, 0, destination));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateDelayed(system, Ship, ObjectId.None, destination));
                 }
-                else if (!Cleared || GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateReady(System, Ship, 0)))
+                else if (!Cleared || GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateReady(system, Ship, ObjectId.None)))
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateOpen(System, Ship, 0, destination));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsJumpGateOpen(system, Ship, ObjectId.None, destination));
                 }
             }
             break;
 
             default:
             {
-                NpcShip? npc = System.FindNpcShip(Ship);
+                NpcShip? npc = system.FindNpcShip(Ship);
                 if (Cleared)
                 {
-                    GcsSequence.AddSequenceLine(this, ref System, new GcsDockCleared(System, Station, Ship, DockType));
+                    GcsSequence.AddSequenceLine(this, ref System, new GcsDockCleared(system, Station, Ship, DockType));
                     return;
                 }
 
                 if (npc != null && npc.IsSpacePop())
                 {
                     if (GcsSpeakers.InGroup(npc) && GcsSpeakers.IsFormationLeader(npc) &&
-                        !GcsSequence.AddSequenceLine(this, ref System, new GcsTradeLaneStop(System, Ship, 0)))
+                        !GcsSequence.AddSequenceLine(this, ref System, new GcsTradeLaneStop(system, Ship, ObjectId.None)))
                     {
                         return;
                     }
-                    if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockRequest(System, Ship, Station, DockType)))
+                    if (!GcsSequence.AddSequenceLine(this, ref System, new GcsDockRequest(system, Ship, Station, DockType)))
                     {
                         return;
                     }
@@ -94,20 +96,20 @@ public class GcsDockSequence : GcsSequence
 
                 switch (Response)
                 {
-                    case 4:
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockGranted(System, Station, Ship, DockType, DockIndex));
+                    case DockHostResponse.ProceedDock:
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockGranted(system, Station, Ship, DockType, DockIndex));
                         break;
 
-                    case 3:
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockStandby(System, Station, Ship));
+                    case DockHostResponse.DockInUse:
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockStandby(system, Station, Ship));
                         break;
 
-                    case 2:
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockDenied(System, Station, Ship, DockType));
+                    case DockHostResponse.DockDenied:
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockDenied(system, Station, Ship, DockType));
                         break;
 
-                    case 0:
-                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockHostile(System, Station, Ship));
+                    case DockHostResponse.Hostile:
+                        GcsSequence.AddSequenceLine(this, ref System, new GcsDockHostile(system, Station, Ship));
                         break;
                 }
             }

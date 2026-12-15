@@ -2,13 +2,13 @@ namespace Liberty.Network;
 
 public enum ConnectResult
 {
-    Ok = 0,
+    Ok,
 
-    Failed = -1,
+    Failed,
 
-    SessionFull = -2,
+    SessionFull,
 
-    InvalidPassword = -3,
+    InvalidPassword,
 
-    WrongProtocol = -4,
+    WrongProtocol,
 }

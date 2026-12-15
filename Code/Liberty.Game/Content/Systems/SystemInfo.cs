@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Liberty.Game.Content.Docking;
 using Liberty.Game.Content.Encounters;
@@ -12,17 +13,17 @@ namespace Liberty.Game.Content.Systems;
 
 public class SystemInfo : ICommReferrable
 {
-    public TradeLane? FindLane(uint ring)
+    public TradeLane? FindLane(ObjectId ring)
     {
         return LanesByRing.GetValueOrDefault(ring);
     }
 
-    public uint GetId()
+    public SystemId GetId()
     {
         return SystemId;
     }
 
-    public uint SystemId;
+    public SystemId SystemId;
 
     public int UseCount;
 
@@ -30,31 +31,32 @@ public class SystemInfo : ICommReferrable
 
     public List<SystemZone> ZoneList = new();
 
-    public Dictionary<uint, SystemZone?> Zones = new();
+    public Dictionary<uint, SystemZone> Zones = new();
 
     public List<NpcPersonality> NpcObjects = new();
 
-    public List<uint> SpawnedSolars = new();
+    public List<ObjectId> SpawnedSolars = new();
 
-    public List<uint> FarSolars = new();
+    public List<ObjectId> FarSolars = new();
 
-    public VectorSet<ContentPlayer?> Players = new();
+    public VectorSet<ContentPlayer> Players = new();
 
-    public List<NpcShip?> Ships = new();
+    public List<NpcShip> Ships = new();
 
     public List<TradeLane> Lanes = new();
 
-    public Dictionary<uint, TradeLane?> LanesByRing = new();
+    public Dictionary<ObjectId, TradeLane> LanesByRing = new();
 
     public List<SystemConnection> Connections = new();
 
     public bool RpopSolarDetection;
 
     public SystemEncounters? EncounterParameters;
+    public SystemEncounters RequiredEncounterParameters => EncounterParameters ?? throw new InvalidOperationException("The system's zones are not being read.");
 
     public CommReferrableState CommReferrableState { get; } = new();
 
-    public SystemInfo(uint id)
+    public SystemInfo(SystemId id)
     {
         SystemId = id;
         UseCount = 0;
@@ -67,14 +69,18 @@ public class SystemInfo : ICommReferrable
         return Zones.GetValueOrDefault(zone);
     }
 
+    public SystemZone RequireZone(uint zone) =>
+        FindZone(zone) ?? throw new InvalidOperationException($"The system has no zone {zone}.");
+
     public SystemZone? FindSmallestZone(in Vector position)
     {
         SystemZone? smallest = null;
         float smallestRadius = float.MaxValue;
-        global::System.Span<uint> found = stackalloc uint[8];
+        const int MaxZones = 8;
+        global::System.Span<uint> found = stackalloc uint[MaxZones];
         uint count = 0;
 
-        StarSystems.InZones(SystemId, position, 0.0f, found, 8, ref count);
+        StarSystems.InZones(SystemId, position, 0.0f, found, MaxZones, ref count);
         for (uint zoneIndex = 0; zoneIndex < count; zoneIndex++)
         {
             SystemZone? zone = FindZone(found[(int)zoneIndex]);
@@ -107,9 +113,9 @@ public class SystemInfo : ICommReferrable
                 bool dockable;
                 if (info.Nickname.Length != 0 && info.Base == null)
                 {
-                    uint dock = 0;
-                    SpaceObjects.GetDockingTarget(GameApi.GetNicknameId(info.Nickname), ref dock);
-                    dockable = dock != 0;
+                    BaseId dock = BaseId.None;
+                    SpaceObjects.GetDockingTarget(ObjectId.FromNickname(info.Nickname), ref dock);
+                    dockable = dock != BaseId.None;
                 }
                 else
                 {
@@ -117,7 +123,7 @@ public class SystemInfo : ICommReferrable
                 }
 
                 if (info.Nickname.Length != 0 && (info.StateGraph != -1 || info.Base != null || dockable ||
-                    info.ReputationGroup != unchecked((uint)(-1)) || info.CommReferrableState.MessageIdPrefix.Length != 0))
+                    info.ReputationGroup != ReputationGroupId.None || info.CommReferrableState.MessageIdPrefix.Length != 0))
                 {
                     NpcObjects.Add(new NpcPersonality(info));
                 }
@@ -153,7 +159,7 @@ public class SystemInfo : ICommReferrable
             GameApi.BuildSystemReader(systemIni, SystemId);
         }
 
-        SortedDictionary<uint, TradeLaneRingInfo> rings = new();
+        SortedDictionary<ObjectId, TradeLaneRingInfo> rings = new();
 
         if (full)
         {
@@ -168,12 +174,12 @@ public class SystemInfo : ICommReferrable
                 IdString nickname = new(ini.GetValueString());
                 ini.ReadValue();
                 string file = "";
-                file = ini.GetValueString()!;
+                file = ini.GetValueString();
 
                 IniFileReader encounterIni = new();
                 if (ContentData.OpenIni(file, encounterIni))
                 {
-                    EncounterParameters!.Encounters[nickname.GetId()] = new Encounter(encounterIni, SystemId);
+                    RequiredEncounterParameters.Encounters[nickname.GetId()] = new Encounter(encounterIni, SystemId);
                 }
             }
             else if (ini.IsHeader("Object"))
@@ -182,14 +188,14 @@ public class SystemInfo : ICommReferrable
                 bool isRing = false;
                 bool isGate = false;
                 bool isHole = false;
-                uint gotoSystem = 0;
-                uint gotoObject = 0;
+                SystemId gotoSystem = SystemId.None;
+                ObjectId gotoObject = ObjectId.None;
 
                 while (ini.ReadValue())
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        ring.RingId = GameApi.GetNicknameId(ini.GetValueString(0));
+                        ring.RingId = ObjectId.FromNickname(ini.GetValueString(0));
                     }
                     else if (ini.IsValue("pos"))
                     {
@@ -207,7 +213,7 @@ public class SystemInfo : ICommReferrable
                     }
                     else if (ini.IsValue("archetype"))
                     {
-                        string? archetype = ini.GetValueString(0);
+                        string archetype = ini.GetValueString(0);
                         if (string.Equals("Trade_Lane_Ring", archetype, StringComparison.OrdinalIgnoreCase))
                         {
                             isRing = true;
@@ -227,16 +233,16 @@ public class SystemInfo : ICommReferrable
                     }
                     else if (ini.IsValue("prev_ring"))
                     {
-                        ring.PreviousRing = GameApi.GetNicknameId(ini.GetValueString(0));
+                        ring.PreviousRing = ObjectId.FromNickname(ini.GetValueString(0));
                     }
                     else if (ini.IsValue("next_ring"))
                     {
-                        ring.NextRing = GameApi.GetNicknameId(ini.GetValueString(0));
+                        ring.NextRing = ObjectId.FromNickname(ini.GetValueString(0));
                     }
                     else if (ini.IsValue("goto"))
                     {
                         GameApi.GetSystemId(ref gotoSystem, ini.GetValueString(0));
-                        gotoObject = GameApi.GetNicknameId(ini.GetValueString(1));
+                        gotoObject = ObjectId.FromNickname(ini.GetValueString(1));
                     }
                 }
 
@@ -249,7 +255,7 @@ public class SystemInfo : ICommReferrable
                 {
                     SystemConnection connection = new();
                     connection.Object = ring.RingId;
-                    connection.Type = isGate ? 1u : 2u;
+                    connection.Type = isGate ? ConnectionType.JumpGate : ConnectionType.JumpHole;
                     connection.Position = ring.Position;
                     connection.System = gotoSystem;
                     connection.Destination = gotoObject;
@@ -264,7 +270,7 @@ public class SystemInfo : ICommReferrable
         StarSystems.EnumerateZones(SystemId, reader);
         if (full)
         {
-            EncounterParameters!.Delete();
+            RequiredEncounterParameters.Delete();
             EncounterParameters = null;
         }
 
@@ -344,7 +350,7 @@ public class SystemInfo : ICommReferrable
 
     public void GetZoneEncounter(uint id, Encounter encounter)
     {
-        Encounter copy = EncounterParameters!.Get(id);
+        Encounter copy = RequiredEncounterParameters.Get(id);
         encounter.CopyFrom(copy);
         copy.Delete();
     }
@@ -372,17 +378,19 @@ public class SystemInfo : ICommReferrable
             path.GetZones(pathZones);
             foreach (uint zone in pathZones)
             {
-                FindZone(zone)!.SetPath(path);
+                RequireZone(zone).SetPath(path);
             }
         }
 
-        global::System.Span<uint> objects = stackalloc uint[32];
+        const int MaxObjects = 32;
+        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
-        StarSystems.ScanObjects(SystemId, objects, 32, new Vector(0.0f, 0.0f, 0.0f), -1.0f,
-            ObjectType.DockingRing | ObjectType.Station | ObjectType.Gates | ObjectType.Capital | ObjectType.Mining, ref count);
+        StarSystems.ScanObjects(SystemId, objects, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f,
+            [ObjectType.DockingRing, ObjectType.Station, .. ObjectTypeSet.Gates, ObjectType.Capital, ObjectType.Mining], ref count);
 
         float range = global::System.MathF.Sqrt(PatrolPathObject.PathObjectRangeSquared);
-        global::System.Span<uint> zoneIds = stackalloc uint[75];
+        const int MaxZones = 75;
+        global::System.Span<uint> zoneIds = stackalloc uint[MaxZones];
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             Vector position = default;
@@ -390,34 +398,37 @@ public class SystemInfo : ICommReferrable
             uint zoneCount = 0;
 
             SpaceObjects.GetLocation(objects[(int)objectIndex], ref position, ref orientation);
-            StarSystems.InZones(SystemId, position, range, zoneIds, 75, ref zoneCount);
+            StarSystems.InZones(SystemId, position, range, zoneIds, MaxZones, ref zoneCount);
 
-            VectorSet<SystemPatrolPath?> paths = new();
+            VectorSet<SystemPatrolPath> paths = new();
             for (uint zoneIndex = 0; zoneIndex < zoneCount; zoneIndex++)
             {
                 SystemZone? zone = FindZone(zoneIds[(int)zoneIndex]);
                 if (zone != null && zone.Path != null)
                 {
-                    paths.AddUnique(zone.GetPath());
+                    paths.AddUnique(zone.Path);
                 }
             }
 
-            foreach (SystemPatrolPath? path in paths)
+            foreach (SystemPatrolPath path in paths)
             {
-                path!.AddObject(objects[(int)objectIndex], position);
+                path.AddObject(objects[(int)objectIndex], position);
             }
         }
     }
 
-    public static SortedDictionary<uint, SystemInfo> GetAll()
+    public static SortedDictionary<SystemId, SystemInfo> GetAll()
     {
         return ContentModule.Current._systems;
     }
 
-    public static SystemInfo? Get(uint system)
+    public static SystemInfo? Get(SystemId system)
     {
         return ContentModule.Current._systems.GetValueOrDefault(system);
     }
+
+    public static SystemInfo Require(SystemId system) =>
+        Get(system) ?? throw new InvalidOperationException($"The system {system.Value} is not known.");
 
     public static void ClearAll()
     {
@@ -432,7 +443,7 @@ public class SystemInfo : ICommReferrable
 
     internal static void CreateAll()
     {
-        uint system = 0;
+        SystemId system = SystemId.None;
         while (GameApi.NextSystemId(ref system))
         {
             ContentModule.Current._systems.TryAdd(system, new SystemInfo(system));
@@ -444,37 +455,37 @@ public class SystemInfo : ICommReferrable
         return Lanes;
     }
 
-    public void BuildTradeLanes(SortedDictionary<uint, TradeLaneRingInfo> rings)
+    public void BuildTradeLanes(SortedDictionary<ObjectId, TradeLaneRingInfo> rings)
     {
         Lanes.Clear();
 
         while (rings.Count != 0)
         {
-            (uint key, TradeLaneRingInfo start) = rings.First();
+            (ObjectId key, TradeLaneRingInfo start) = rings.First();
             TradeLane lane = new();
 
             lane.Rings.Add(MakeLaneRing(start));
             lane.Orientation.Orientation = start.Transform.Orientation;
-            if (NicknameId.IsNull(start.PreviousRing))
+            if (!start.PreviousRing.IsValid)
             {
                 lane.Start = start.Position;
             }
-            if (NicknameId.IsNull(start.NextRing))
+            if (!start.NextRing.IsValid)
             {
                 lane.End = start.Position;
             }
 
-            uint first = start.RingId;
-            uint previousRing = start.PreviousRing;
-            uint next = start.NextRing;
+            ObjectId first = start.RingId;
+            ObjectId previousRing = start.PreviousRing;
+            ObjectId next = start.NextRing;
             rings.Remove(key);
 
-            uint id = first;
+            ObjectId id = first;
             while (rings.Remove(previousRing, out TradeLaneRingInfo? previous))
             {
                 TradeLaneRing made = MakeLaneRing(previous);
                 lane.Rings.Insert(lane.FindRing(id), made);
-                if (NicknameId.IsNull(previous.PreviousRing))
+                if (!previous.PreviousRing.IsValid)
                 {
                     lane.Start = previous.Position;
                 }
@@ -487,7 +498,7 @@ public class SystemInfo : ICommReferrable
             {
                 TradeLaneRing made = MakeLaneRing(following);
                 lane.Rings.Insert(lane.FindRing(id) + 1, made);
-                if (NicknameId.IsNull(following.NextRing))
+                if (!following.NextRing.IsValid)
                 {
                     lane.End = following.Position;
                 }
@@ -503,13 +514,14 @@ public class SystemInfo : ICommReferrable
     {
         Lanes.Clear();
 
-        global::System.Span<uint> found = stackalloc uint[128];
+        const int MaxObjects = 128;
+        global::System.Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
-        StarSystems.ScanObjects(SystemId, found, 128, new Vector(0.0f, 0.0f, 0.0f), -1.0f, ObjectType.TradelaneRing, ref count);
+        StarSystems.ScanObjects(SystemId, found, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f, [ObjectType.TradelaneRing], ref count);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
-            if (found[(int)objectIndex] == 0)
+            if (found[(int)objectIndex] == ObjectId.None)
             {
                 continue;
             }
@@ -521,11 +533,11 @@ public class SystemInfo : ICommReferrable
             SpaceObjects.GetLocation(found[(int)objectIndex], ref position, ref orientation);
             rings.Add(new TradeLaneRing(found[(int)objectIndex], position, new Transform(orientation, new Vector(0.0f, 0.0f, 0.0f))));
 
-            uint next = 0;
-            uint previous = 0;
+            ObjectId next = ObjectId.None;
+            ObjectId previous = ObjectId.None;
 
             SpaceObjects.GetTradelaneNextAndPrevious(found[(int)objectIndex], ref next, ref previous);
-            while (next != 0)
+            while (next != ObjectId.None)
             {
                 Vector nextPosition = default;
                 Matrix3 nextOrientation = default;
@@ -538,7 +550,7 @@ public class SystemInfo : ICommReferrable
                 {
                     if (found[(int)foundIndex] == next)
                     {
-                        found[(int)foundIndex] = 0;
+                        found[(int)foundIndex] = ObjectId.None;
                         break;
                     }
                 }
@@ -548,12 +560,12 @@ public class SystemInfo : ICommReferrable
                     {
                         if (found[earlierIndex] == next)
                         {
-                            found[earlierIndex] = 0;
+                            found[earlierIndex] = ObjectId.None;
                         }
                     }
                 }
 
-                uint ring = next;
+                ObjectId ring = next;
                 if (!SpaceObjects.GetTradelaneNextAndPrevious(ring, ref next, ref previous))
                 {
                     break;
@@ -561,7 +573,7 @@ public class SystemInfo : ICommReferrable
             }
 
             SpaceObjects.GetTradelaneNextAndPrevious(found[(int)objectIndex], ref next, ref previous);
-            while (previous != 0)
+            while (previous != ObjectId.None)
             {
                 Vector previousPosition = default;
                 Matrix3 previousOrientation = default;
@@ -573,19 +585,19 @@ public class SystemInfo : ICommReferrable
                 {
                     if (found[earlierIndex] == previous)
                     {
-                        found[earlierIndex] = 0;
+                        found[earlierIndex] = ObjectId.None;
                     }
                 }
                 for (uint foundIndex = objectIndex; foundIndex < count; foundIndex++)
                 {
                     if (found[(int)foundIndex] == previous)
                     {
-                        found[(int)foundIndex] = 0;
+                        found[(int)foundIndex] = ObjectId.None;
                         break;
                     }
                 }
 
-                uint ring = previous;
+                ObjectId ring = previous;
                 if (!SpaceObjects.GetTradelaneNextAndPrevious(ring, ref next, ref previous))
                 {
                     break;
@@ -602,7 +614,7 @@ public class SystemInfo : ICommReferrable
 
         foreach (TradeLane lane in Lanes)
         {
-            uint affiliation = unchecked((uint)(-1));
+            ReputationGroupId affiliation = ReputationGroupId.None;
             float chance = 0.0f;
 
             for (uint ringIndex = 0; ringIndex < (uint)lane.Rings.Count; ringIndex++)
@@ -641,25 +653,25 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public void FindAttackZones(in Vector position, uint affiliation, TradeLaneTarget target)
+    public void FindAttackZones(in Vector position, ReputationGroupId affiliation, TradeLaneTarget target)
     {
-        List<SystemZone?> zonesAt = new();
-        List<SystemZone?> fields = new();
-        List<SystemZone?> others = new();
+        List<SystemZone> zonesAt = new();
+        List<SystemZone> fields = new();
+        List<SystemZone> others = new();
         bool empty = false;
 
         SpacePop.GetZonesAt(this, new Transform(position), zonesAt, fields, others, ref empty);
 
-        foreach (List<SystemZone?> zones in new List<SystemZone?>[] { zonesAt, fields })
+        foreach (List<SystemZone> zones in new List<SystemZone>[] { zonesAt, fields })
         {
-            foreach (SystemZone? zone in zones)
+            foreach (SystemZone zone in zones)
             {
-                if (zone!.Path == null)
+                if (zone.Path == null)
                 {
                     continue;
                 }
 
-                if (Factions.GetHostileToShare(zone.GetPopulation()!, affiliation) > 0.0f)
+                if (Factions.GetHostileToShare(zone.RequiredPopulation, affiliation) > 0.0f)
                 {
                     float weight = zone.GetAttackWeight();
                     if (weight > 0.0f)
@@ -671,31 +683,31 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public int GetLaneDirection(uint origin, uint destination)
+    public PathDirection GetLaneDirection(ObjectId origin, ObjectId destination)
     {
-        TradeLane? lane = origin != 0 && destination != 0 ? FindLane(origin) : null;
+        TradeLane? lane = origin != ObjectId.None && destination != ObjectId.None ? FindLane(origin) : null;
         if (lane == null)
         {
-            return 0;
+            return PathDirection.None;
         }
 
         int first = lane.FindRing(origin);
         int second = lane.FindRing(destination);
-        return first != lane.Rings.Count && second == first + 1 ? 1 : -1;
+        return first != lane.Rings.Count && second == first + 1 ? PathDirection.Forward : PathDirection.Backward;
     }
 
-    public bool GetTradeLane(uint ring, List<TradeLaneRing> rings)
+    public bool GetTradeLane(ObjectId ring, List<TradeLaneRing> rings)
     {
         if (!LanesByRing.TryGetValue(ring, out TradeLane? lane))
         {
             return false;
         }
 
-        TradeLaneRings.CopyRings(lane!.Rings, rings);
+        TradeLaneRings.CopyRings(lane.Rings, rings);
         return true;
     }
 
-    public bool FindTradeLane(uint ring, ref TradeLane? lane)
+    public bool FindTradeLane(ObjectId ring, [NotNullWhen(true)] ref TradeLane? lane)
     {
         if (!LanesByRing.TryGetValue(ring, out lane))
         {
@@ -705,7 +717,10 @@ public class SystemInfo : ICommReferrable
         return true;
     }
 
-    public void FindLanes(in Vector position, float radius, VectorSet<TradeLane?> found)
+    public TradeLane RequireTradeLane(ObjectId ring) =>
+        LanesByRing.GetValueOrDefault(ring) ?? throw new InvalidOperationException($"No trade lane has the ring {ring.Value}.");
+
+    public void FindLanes(in Vector position, float radius, VectorSet<TradeLane> found)
     {
         found.Clear();
 
@@ -735,7 +750,7 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public bool GetNearestLaneShip(int direction, uint ring, in Vector position, ref float distance)
+    public bool GetNearestLaneShip(PathDirection direction, ObjectId ring, in Vector position, ref float distance)
     {
         TradeLane? lane = FindLane(ring);
         if (lane == null)
@@ -743,7 +758,7 @@ public class SystemInfo : ICommReferrable
             return false;
         }
 
-        List<uint> laneShips = direction == 1 ? lane.ForwardShips : lane.BackwardShips;
+        List<ObjectId> laneShips = direction == PathDirection.Forward ? lane.ForwardShips : lane.BackwardShips;
         if (laneShips.Count == 0)
         {
             return false;
@@ -751,7 +766,7 @@ public class SystemInfo : ICommReferrable
 
         float nearest = -1.0f;
         Vector nearestPosition = default;
-        foreach (uint ship in laneShips)
+        foreach (ObjectId ship in laneShips)
         {
             Vector shipPosition = default;
             Matrix3 orientation = default;
@@ -769,14 +784,14 @@ public class SystemInfo : ICommReferrable
         distance = nearest;
 
         float along = Vector.Dot(position - nearestPosition, lane.Orientation.Orientation.GetK());
-        if (direction == 1 ? along < 0.0f : along > 0.0f)
+        if (direction == PathDirection.Forward ? along < 0.0f : along > 0.0f)
         {
             distance = -nearest;
         }
         return true;
     }
 
-    public float GetLaneIdleTime(int direction, uint ring)
+    public float GetLaneIdleTime(PathDirection direction, ObjectId ring)
     {
         TradeLane? lane = FindLane(ring);
         if (lane == null)
@@ -784,7 +799,7 @@ public class SystemInfo : ICommReferrable
             return -1.0f;
         }
 
-        float time = direction == 1 ? lane.ForwardTime : lane.BackwardTime;
+        float time = direction == PathDirection.Forward ? lane.ForwardTime : lane.BackwardTime;
         if (time != -1.0f)
         {
             return (float)(GameSupport.GetGameTime() - time);
@@ -792,7 +807,7 @@ public class SystemInfo : ICommReferrable
         return -1.0f;
     }
 
-    public void EnterTradeLane(uint ring, int direction, uint ship)
+    public void EnterTradeLane(ObjectId ring, PathDirection direction, ObjectId ship)
     {
         TradeLane? lane = FindLane(ring);
         if (lane == null)
@@ -800,7 +815,7 @@ public class SystemInfo : ICommReferrable
             return;
         }
 
-        if (direction == 1)
+        if (direction == PathDirection.Forward)
         {
             lane.ForwardShips.Add(ship);
         }
@@ -810,11 +825,11 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public void LeaveTradeLane(uint ship, uint ring)
+    public void LeaveTradeLane(ObjectId ship, ObjectId ring)
     {
         int first;
         int last;
-        if (ring != 0)
+        if (ring != ObjectId.None)
         {
             TradeLane? ringLane = FindLane(ring);
             if (ringLane == null)
@@ -850,14 +865,14 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public void AttackTradeLane(PlayerShip? ship, int direction, int index, ref TradeLane? lane)
+    public void AttackTradeLane(PlayerShip ship, PathDirection direction, int index, TradeLane lane)
     {
-        if (ContentPlayer.FindByShip(ship!.GetId())!.GetFlags().HasFlag(PlayerFlags.NoTradeLaneAttacks))
+        if (ContentPlayer.RequireByShip(ship.GetId()).NoTradeLaneAttacks)
         {
             return;
         }
 
-        if (!(GameSupport.GetGameTime() - lane!.AttackTime > 180.0 || lane.AttackTime == 0.0f))
+        if (!(GameSupport.GetGameTime() - lane.AttackTime > 180.0 || lane.AttackTime == 0.0f))
         {
             return;
         }
@@ -884,7 +899,8 @@ public class SystemInfo : ICommReferrable
         {
             int pick = targets.Pick();
             TradeLaneTarget candidate = targets[pick].value;
-            if ((direction == 1 && candidate.RingIndex > index + 1) || (direction == -1 && candidate.RingIndex < index - 1))
+            if ((direction == PathDirection.Forward && candidate.RingIndex > index + 1) ||
+                (direction == PathDirection.Backward && candidate.RingIndex < index - 1))
             {
                 float nearest = 0;
                 if (!IsNearPlayer(lane.Rings[candidate.RingIndex].Position, LaneAttackPlayerRange, ref nearest))
@@ -901,19 +917,19 @@ public class SystemInfo : ICommReferrable
             return;
         }
 
-        SystemZone? zone = target.Zones[target.Zones.Pick()].value;
-        WeightedVector<Encounter> zoneEncounters = zone!.Population.Encounters;
+        SystemZone zone = target.Zones[target.Zones.Pick()].value;
+        WeightedVector<Encounter> zoneEncounters = zone.Population.Encounters;
 
-        uint startRing = lane.Rings[target.RingIndex].Ring;
+        ObjectId startRing = lane.Rings[target.RingIndex].Ring;
         int reputation = 0;
-        uint affiliation = 0;
+        ReputationGroupId affiliation = default;
         SpaceObjects.GetSolarReputation(startRing, ref reputation);
         Reputations.GetAffiliation(reputation, ref affiliation);
 
         List<uint> encounters = new(zoneEncounters.Count);
         for (uint zoneEncounterIndex = 0; zoneEncounterIndex < (uint)zoneEncounters.Count; zoneEncounterIndex++)
         {
-            WeightedVector<uint> factions = [];
+            WeightedVector<ReputationGroupId> factions = [];
             GetHostileFactions(zoneEncounters[(int)zoneEncounterIndex].value.Factions, affiliation, factions);
             if (factions.Count != 0)
             {
@@ -929,29 +945,27 @@ public class SystemInfo : ICommReferrable
         int count = encounters.Count;
         Encounter encounter = zoneEncounters[(int)encounters[GameRandom.Next(count)]].value;
         EncounterFormation formation = encounter.Formations[0];
-        WeightedVector<uint> hostile = new();
+        WeightedVector<ReputationGroupId> hostile = new();
         GetHostileFactions(formation.Factions, affiliation, hostile);
 
-        RandomEncounterParameters? parameters = RandomEncounterParameters.Create(3);
-
-        TradeLaneAttackParameters laneParameters = (TradeLaneAttackParameters)parameters!;
-        laneParameters.TargetRing = startRing;
-        parameters!.TargetShip = startRing;
+        TradeLaneAttackParameters parameters = new();
+        parameters.TargetRing = startRing;
+        parameters.TargetShip = startRing;
         parameters.Target = startRing;
-        laneParameters.Direction = direction;
-        laneParameters.Zone = zone;
+        parameters.Direction = direction;
+        parameters.Zone = zone;
         int picked = hostile.Pick();
         if (picked == -1)
         {
             return;
         }
-        parameters.Faction = (int)hostile[picked].value;
+        parameters.Faction = hostile[picked].value;
         parameters.System = this;
 
-        Vector offset = new Vector(0.0f, 0.0f, (float)(1400 * direction));
+        Vector offset = new Vector(0.0f, 0.0f, (float)(1400 * (int)direction));
         parameters.Spawns.Add((offset, 80.0f));
         parameters.Encounters = 1;
-        parameters.Client = ContentModule.Current._spacePopController;
+        parameters.Controller = ContentModule.Current._spacePopController;
 
         for (int encounterIndex = 0; encounterIndex < parameters.Encounters; encounterIndex++)
         {
@@ -959,7 +973,7 @@ public class SystemInfo : ICommReferrable
 
             if (!formation.FormationByClass.IsEmpty())
             {
-                FactionProperties.Find(formation.Faction)!.GetFormation(formation.FormationByClass.Id, ref group.Name.Id);
+                FactionProperties.Require(formation.Faction).GetFormation(formation.FormationByClass.Id, ref group.Name.Id);
             }
             else
             {
@@ -984,12 +998,12 @@ public class SystemInfo : ICommReferrable
 
     internal const float LaneAttackPlayerRange = 5000.0f;
 
-    internal static void GetHostileFactions(WeightedVector<uint> factions, uint affiliation, WeightedVector<uint> hostile)
+    internal static void GetHostileFactions(WeightedVector<ReputationGroupId> factions, ReputationGroupId affiliation, WeightedVector<ReputationGroupId> hostile)
     {
-        WeightedVector<uint> all = factions.Clone();
+        WeightedVector<ReputationGroupId> all = factions.Clone();
 
         hostile.Clear();
-        foreach ((uint value, float weight) faction in all)
+        foreach ((ReputationGroupId value, float weight) faction in all)
         {
             if (Factions.GetAttitude(faction.value, affiliation) == Attitude.Hostile)
             {
@@ -1003,12 +1017,13 @@ public class SystemInfo : ICommReferrable
         return new TradeLaneRing(info.RingId, info.Position, info.Transform);
     }
 
-    public void CollectDockTargets(VectorSet<uint> classes, int reputation, uint affiliation, uint exclude, in Vector position, float radius, ObjectType type, List<uint> targets)
+    public void CollectDockTargets(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId exclude, in Vector position, float radius, ObjectTypeSet types, List<ObjectId> targets)
     {
-        global::System.Span<uint> found = stackalloc uint[32];
+        const int MaxObjects = 32;
+        global::System.Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
-        StarSystems.ScanObjects(SystemId, found, 32, position, radius, type, ref count);
+        StarSystems.ScanObjects(SystemId, found, MaxObjects, position, radius, types, ref count);
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             if (found[(int)objectIndex] == exclude || GateLocks.IsDockDenied(found[(int)objectIndex]))
@@ -1018,22 +1033,21 @@ public class SystemInfo : ICommReferrable
 
             ObjectType objectType = ObjectType.None;
             SpaceObjects.GetType(found[(int)objectIndex], ref objectType);
-            if (!DockPoints.CanDockWith(classes, reputation, affiliation, 0, found[(int)objectIndex]))
+            if (!DockPoints.CanDockWith(classes, affiliation, ObjectId.None, found[(int)objectIndex]))
             {
                 continue;
             }
 
-            if ((objectType & ObjectType.Gates) == 0)
+            if (!objectType.IsGate)
             {
-                uint faction = reputation != -1 ? (uint)reputation : affiliation;
-                if (!DockPoints.IsDockedAtFactionBase(faction, found[(int)objectIndex]))
+                if (!DockPoints.IsDockedAtFactionBase(affiliation, found[(int)objectIndex]))
                 {
                     continue;
                 }
 
-                uint dock = 0;
+                BaseId dock = BaseId.None;
                 SpaceObjects.GetDockingTarget(found[(int)objectIndex], ref dock);
-                if (dock != 0)
+                if (dock != BaseId.None)
                 {
                     targets.Add(found[(int)objectIndex]);
                 }
@@ -1044,35 +1058,35 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public uint PickDockTarget(VectorSet<uint> classes, int reputation, uint affiliation, uint exclude, in Vector position, float radius, ObjectType type)
+    public ObjectId PickDockTarget(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId exclude, in Vector position, float radius, ObjectTypeSet types)
     {
-        List<uint> targets = new();
-        CollectDockTargets(classes, reputation, affiliation, exclude, position, radius, type, targets);
+        List<ObjectId> targets = new();
+        CollectDockTargets(classes, affiliation, exclude, position, radius, types, targets);
 
         int count = targets.Count;
         if (count == 0)
         {
-            return 0;
+            return ObjectId.None;
         }
         return targets[GameRandom.Next(count)];
     }
 
-    public uint PickTarget(VectorSet<uint> classes, int reputation, uint affiliation, uint exclude, SystemPatrolPath path, int min, int max, float minDistanceSquared, ObjectType type)
+    public ObjectId PickTarget(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId exclude, SystemPatrolPath path, int min, int max, float minDistanceSquared, ObjectTypeSet types)
     {
         VectorSet<PatrolPathObject> entries = new();
-        path.Collect(entries, min, max, type);
+        path.Collect(entries, min, max, types);
 
-        List<uint> targets = new(entries.Count);
+        List<ObjectId> targets = new(entries.Count);
         foreach (PatrolPathObject entry in entries)
         {
-            uint objectId = entry.Object;
+            ObjectId objectId = entry.Object;
             if (objectId == exclude)
             {
                 continue;
             }
 
             float distance = 0.0f;
-            if (exclude != 0)
+            if (exclude != ObjectId.None)
             {
                 Vector from = default;
                 Vector destination = default;
@@ -1088,7 +1102,7 @@ public class SystemInfo : ICommReferrable
             }
 
             ObjectType objectType = ObjectType.None;
-            if (IsDockTarget(classes, reputation, affiliation, objectId, ref objectType))
+            if (IsDockTarget(classes, affiliation, objectId, ref objectType))
             {
                 targets.Add(objectId);
             }
@@ -1096,23 +1110,23 @@ public class SystemInfo : ICommReferrable
 
         if (targets.Count == 0)
         {
-            return 0;
+            return ObjectId.None;
         }
 
         int count = targets.Count;
         return targets[GameRandom.Next(count)];
     }
 
-    public void SendComm(uint sender, uint receiver, uint line, uint voice, uint name, Costume? costume, float delay)
+    public void SendComm(ObjectId sender, ObjectId receiver, uint line, uint voice, StringId name, Costume? costume, float delay)
     {
-        VoiceLines.SendNpcComm(sender, receiver, [line], voice, name, costume, 0, delay, true);
+        VoiceLines.SendNpcComm(sender, receiver, [line], voice, name, costume, StringId.None, delay, true);
     }
 
     public void CancelComm(uint comm)
     {
-        foreach (NpcShip? ship in Ships)
+        foreach (NpcShip ship in Ships)
         {
-            ship!.CancelComm(comm);
+            ship.CancelComm(comm);
         }
 
         foreach (NpcPersonality personality in NpcObjects)
@@ -1120,40 +1134,40 @@ public class SystemInfo : ICommReferrable
             personality.CancelComm(comm);
         }
 
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            if (player!.Ship != null)
+            if (player.Ship != null)
             {
                 player.Ship.CancelComm(comm);
             }
         }
     }
 
-    public void AddPlayer(ContentPlayer? player)
+    public void AddPlayer(ContentPlayer player)
     {
         Players.AddUnique(player);
     }
 
     public void DespawnAll()
     {
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            if (player!.Ship != null)
+            if (player.Ship != null)
             {
                 return;
             }
         }
 
-        List<NpcShip?> shipList = new(Ships);
-        foreach (NpcShip? ship in shipList)
+        List<NpcShip> shipList = new(Ships);
+        foreach (NpcShip ship in shipList)
         {
-            ship!.Destroy();
+            ship.Destroy();
         }
 
         DestroySolars();
     }
 
-    public void RemovePlayer(ContentPlayer? player)
+    public void RemovePlayer(ContentPlayer player)
     {
         Players.Remove(player);
         if (GameApi.SinglePlayer())
@@ -1170,7 +1184,7 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public VectorSet<ContentPlayer?> GetPlayers()
+    public VectorSet<ContentPlayer> GetPlayers()
     {
         return Players;
     }
@@ -1181,9 +1195,9 @@ public class SystemInfo : ICommReferrable
         bool nearPlayer = false;
 
         nearestDistanceSquared = -1.0f;
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc == null)
             {
                 continue;
@@ -1206,14 +1220,14 @@ public class SystemInfo : ICommReferrable
         return nearPlayer;
     }
 
-    public void GetPlayersNear(in Vector position, float radius, List<ContentPlayer?> nearby)
+    public void GetPlayersNear(in Vector position, float radius, List<ContentPlayer> nearby)
     {
         nearby.Clear();
 
         float radiusSquared = radius * radius;
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            if (player!.HasShip() && (position - player.GetShip()!.GetPosition()).MagnitudeSquared() <= radiusSquared)
+            if (player.HasShip() && (position - player.RequiredShip.GetPosition()).MagnitudeSquared() <= radiusSquared)
             {
                 nearby.Add(player);
             }
@@ -1222,9 +1236,9 @@ public class SystemInfo : ICommReferrable
 
     public bool IsSeenByPlayer(in Vector position, float range, float angle)
     {
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc != null && NpcGroups.IsInView(position, npc.GetTransform(), range, angle))
             {
                 return true;
@@ -1237,16 +1251,16 @@ public class SystemInfo : ICommReferrable
     {
         float radiusSquared = radius * radius;
 
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc == null || !npc.InTradeLane())
             {
                 continue;
             }
 
-            uint first = 0;
-            uint last = 0;
+            ObjectId first = ObjectId.None;
+            ObjectId last = ObjectId.None;
             Vector ring = default;
             Matrix3 orientation = default;
 
@@ -1264,16 +1278,16 @@ public class SystemInfo : ICommReferrable
     {
         float radiusSquared = radius * radius;
 
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc == null || !npc.InTradeLane())
             {
                 continue;
             }
 
-            uint first = 0;
-            uint last = 0;
+            ObjectId first = ObjectId.None;
+            ObjectId last = ObjectId.None;
             Vector start = default;
             Vector end = default;
             Vector nearest = default;
@@ -1290,19 +1304,19 @@ public class SystemInfo : ICommReferrable
         return false;
     }
 
-    public bool IsPlayerTarget(uint ship)
+    public bool IsPlayerTarget(ObjectId ship)
     {
         if (!GameApi.SinglePlayer())
         {
             return false;
         }
 
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc != null)
             {
-                uint target = 0;
+                ObjectId target = ObjectId.None;
                 SpaceObjects.GetTarget(npc.GetId(), ref target);
                 if (target == ship)
                 {
@@ -1313,12 +1327,12 @@ public class SystemInfo : ICommReferrable
         return false;
     }
 
-    public bool CreateShip(NpcShipInfo info, uint queue, out NpcShip? ship)
+    public bool CreateShip(NpcShipInfo info, ObjectId queue, out NpcShip? ship)
     {
         NpcShipInfo shipInfo = info.Clone();
         shipInfo.System = this;
 
-        if (!NicknameId.IsNull(queue))
+        if (queue.IsValid)
         {
             bool queued = ShipQueue.QueueNpcShip(shipInfo, queue, out ship);
             shipInfo.Delete();
@@ -1329,13 +1343,12 @@ public class SystemInfo : ICommReferrable
         ship = created;
         Ships.Add(created);
 
-        ControlledObject? createdObject = created;
-        ContentMessage.Send(ObjectIds.All, ContentMessage.NpcCreated, createdObject);
+        Controllers.SendMessage(ObjectIds.All, new NpcCreatedMessage { Ship = created });
         shipInfo.Delete();
         return false;
     }
 
-    public void CreateShips(List<NpcShipInfo> infos, uint queue, List<NpcShip?>? created)
+    public void CreateShips(List<NpcShipInfo> infos, ObjectId queue, List<NpcShip>? created)
     {
         foreach (NpcShipInfo info in infos)
         {
@@ -1352,17 +1365,17 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public void JumpIn(NpcShip? ship, uint gate)
+    public void JumpIn(NpcShip ship, ObjectId gate)
     {
         AddShip(ship);
-        SpaceObjects.JumpIn(ship!.GetId(), gate);
+        SpaceObjects.JumpIn(ship.GetId(), gate);
     }
 
-    public NpcDirectives? FindShip(uint id)
+    public NpcDirectives? FindShip(ObjectId id)
     {
-        foreach (ContentPlayer? player in Players)
+        foreach (ContentPlayer player in Players)
         {
-            NpcDirectives? npc = player!.Ship;
+            NpcDirectives? npc = player.Ship;
             if (npc != null && npc.Id == id)
             {
                 return npc;
@@ -1371,11 +1384,14 @@ public class SystemInfo : ICommReferrable
         return FindNpcShip(id);
     }
 
-    public NpcShip? FindNpcShip(uint id)
+    public NpcDirectives RequireShip(ObjectId id) =>
+        FindShip(id) ?? throw new InvalidOperationException($"The system has no ship {id.Value}.");
+
+    public NpcShip? FindNpcShip(ObjectId id)
     {
-        foreach (NpcShip? ship in Ships)
+        foreach (NpcShip ship in Ships)
         {
-            if (ship!.Id == id)
+            if (ship.Id == id)
             {
                 return ship;
             }
@@ -1385,9 +1401,9 @@ public class SystemInfo : ICommReferrable
 
     public NpcShip? FindNpcShip(string nickname)
     {
-        foreach (NpcShip? ship in Ships)
+        foreach (NpcShip ship in Ships)
         {
-            string name = ship!.Nickname;
+            string name = ship.Nickname;
             if (nickname == name)
             {
                 return ship;
@@ -1396,7 +1412,7 @@ public class SystemInfo : ICommReferrable
         return null;
     }
 
-    public ControlledObject? FindObject(uint id)
+    public ControlledObject? FindObject(ObjectId id)
     {
         ControlledObject? found = FindShip(id);
         if (found == null)
@@ -1412,11 +1428,11 @@ public class SystemInfo : ICommReferrable
         return found;
     }
 
-    public uint FindObjectId(string nickname, uint mission)
+    public ObjectId FindObjectId(string nickname, uint mission)
     {
         if (nickname.Length == 0)
         {
-            return 0;
+            return ObjectId.None;
         }
 
         if (nickname == PlayerShip.ScriptNickname)
@@ -1426,7 +1442,7 @@ public class SystemInfo : ICommReferrable
             {
                 player = ContentModule.Current._players.First().Value;
             }
-            return player != null && player.Ship != null ? player.Ship.Id : 0;
+            return player != null && player.Ship != null ? player.Ship.Id : ObjectId.None;
         }
 
         NpcShip? ship = FindNpcShip(nickname);
@@ -1435,21 +1451,21 @@ public class SystemInfo : ICommReferrable
             return ship.GetId();
         }
 
-        uint id = GameApi.GetNicknameId(nickname);
-        return ShipAttitudes.IsSolar(id) ? id : 0;
+        ObjectId id = ObjectId.FromNickname(nickname);
+        return ShipAttitudes.IsSolar(id) ? id : ObjectId.None;
     }
 
     public void SetShipsVoices(bool voicesOn)
     {
-        foreach (NpcShip? ship in Ships)
+        foreach (NpcShip ship in Ships)
         {
-            ship!.SetQuiet(!voicesOn);
+            ship.SetQuiet(!voicesOn);
         }
     }
 
-    public float GetShipDespawnRate(NpcShip? ship)
+    public float GetShipDespawnRate(NpcShip ship)
     {
-        if (ship!.InTradeLane())
+        if (ship.InTradeLane())
         {
             return -1.0f;
         }
@@ -1478,16 +1494,16 @@ public class SystemInfo : ICommReferrable
             return;
         }
 
-        List<NpcShip?> despawn = new();
+        List<NpcShip> despawn = new();
 
-        foreach (NpcShip? ship in Ships)
+        foreach (NpcShip ship in Ships)
         {
             if (NpcDirectives.IsFollower(ship))
             {
                 ResetDespawnTimer(ship);
                 continue;
             }
-            if (ship!.GetDespawnTime() == NoDespawnTime)
+            if (ship.GetDespawnTime() == NoDespawnTime)
             {
                 continue;
             }
@@ -1509,12 +1525,12 @@ public class SystemInfo : ICommReferrable
                 continue;
             }
 
-            List<NpcDirectives?> group = NpcGroups.CollectFollowers(ship.GetLeaderId());
+            List<NpcDirectives> group = NpcGroups.CollectFollowers(ship.GetLeaderId());
 
             bool seen = false;
-            foreach (NpcDirectives? member in group)
+            foreach (NpcDirectives member in group)
             {
-                if (ContentPlayer.FindByShip(member!.GetId()) != null || IsPlayerTarget(member.Id))
+                if (ContentPlayer.FindByShip(member.GetId()) != null || IsPlayerTarget(member.Id))
                 {
                     seen = true;
                     break;
@@ -1523,24 +1539,24 @@ public class SystemInfo : ICommReferrable
 
             if (!seen)
             {
-                foreach (NpcDirectives? member in group)
+                foreach (NpcDirectives member in group)
                 {
-                    despawn.Add((NpcShip?)member);
+                    despawn.Add((NpcShip)member);
                 }
             }
         }
 
-        foreach (NpcShip? ship in despawn)
+        foreach (NpcShip ship in despawn)
         {
-            ship!.Destroy();
+            ship.Destroy();
         }
     }
 
-    public void RemoveShip(uint id, bool destroy)
+    public void RemoveShip(ObjectId id, bool destroy)
     {
         for (int index = 0; index < Ships.Count; index++)
         {
-            NpcShip ship = Ships[index]!;
+            NpcShip ship = Ships[index];
             if (ship.Id == id)
             {
                 if (destroy)
@@ -1553,18 +1569,18 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public void AddShip(NpcShip? ship)
+    public void AddShip(NpcShip ship)
     {
         Ships.Add(ship);
-        ship!.SetSystem(this);
+        ship.SetSystem(this);
     }
 
-    public void AddSolar(uint solar)
+    public void AddSolar(ObjectId solar)
     {
         SpawnedSolars.Add(solar);
     }
 
-    public void RemoveSolar(uint solar)
+    public void RemoveSolar(ObjectId solar)
     {
         if (SpawnedSolars.Remove(solar))
         {
@@ -1578,7 +1594,7 @@ public class SystemInfo : ICommReferrable
         FarSolars.Remove(solar);
     }
 
-    public void SetFarSolar(uint solar, bool add)
+    public void SetFarSolar(ObjectId solar, bool add)
     {
         if (add)
         {
@@ -1593,15 +1609,15 @@ public class SystemInfo : ICommReferrable
         }
     }
 
-    public List<uint> GetSolars()
+    public List<ObjectId> GetSolars()
     {
         return SpawnedSolars;
     }
 
     public void DestroySolars()
     {
-        List<uint> solarList = new(SpawnedSolars);
-        foreach (uint solar in solarList)
+        List<ObjectId> solarList = new(SpawnedSolars);
+        foreach (ObjectId solar in solarList)
         {
             SpaceObjects.Destroy(solar, DestroyType.Vanish);
             RemoveSolar(solar);
@@ -1615,8 +1631,8 @@ public class SystemInfo : ICommReferrable
             return;
         }
 
-        List<uint> distant = new();
-        foreach (uint solar in FarSolars)
+        List<ObjectId> distant = new();
+        foreach (ObjectId solar in FarSolars)
         {
             Vector position = default;
             Matrix3 orientation = default;
@@ -1629,7 +1645,7 @@ public class SystemInfo : ICommReferrable
             }
         }
 
-        foreach (uint solar in distant)
+        foreach (ObjectId solar in distant)
         {
             SpaceObjects.Destroy(solar, DestroyType.Vanish);
             RemoveSolar(solar);
@@ -1639,7 +1655,7 @@ public class SystemInfo : ICommReferrable
     internal const float NoDespawnTime = -1.0f;
     internal const float SolarDespawnRange = 10000.0f;
 
-    internal static bool IsDockTarget(VectorSet<uint> classes, int reputation, uint affiliation, uint objectId, ref ObjectType objectType)
+    internal static bool IsDockTarget(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId objectId, ref ObjectType objectType)
     {
         if (GateLocks.IsDockDenied(objectId))
         {
@@ -1647,15 +1663,14 @@ public class SystemInfo : ICommReferrable
         }
 
         SpaceObjects.GetType(objectId, ref objectType);
-        if (!DockPoints.CanDockWith(classes, reputation, affiliation, 0, objectId))
+        if (!DockPoints.CanDockWith(classes, affiliation, ObjectId.None, objectId))
         {
             return false;
         }
 
-        if ((objectType & ObjectType.Gates) == 0)
+        if (!objectType.IsGate)
         {
-            uint faction = reputation != -1 ? (uint)reputation : affiliation;
-            if (!DockPoints.IsDockedAtFactionBase(faction, objectId))
+            if (!DockPoints.IsDockedAtFactionBase(affiliation, objectId))
             {
                 return false;
             }
@@ -1673,17 +1688,17 @@ public class SystemInfo : ICommReferrable
         return 15.0f;
     }
 
-    internal static void ResetDespawnTimer(NpcShip? ship)
+    internal static void ResetDespawnTimer(NpcShip ship)
     {
-        if (ship!.DespawnTimer < ship.DespawnTime)
+        if (ship.DespawnTimer < ship.DespawnTime)
         {
             ship.SetDespawnTimer(ship.DespawnTime);
         }
     }
 
-    internal static bool CountDownDespawnTimer(NpcShip? ship, float rate)
+    internal static bool CountDownDespawnTimer(NpcShip ship, float rate)
     {
-        if (ship!.DespawnTimer < 0.0f)
+        if (ship.DespawnTimer < 0.0f)
         {
             return false;
         }

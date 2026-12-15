@@ -11,7 +11,7 @@ public abstract class WireMaterialBase : MaterialBase
 
     private static readonly MaterialOption[] s_optionTable =
     [
-        FloatOption(MaterialOptionType.Float4, 0, "Dc", "Color", 1.0f, 0.0f, 1.0f),
+        FloatOption(MaterialOptionType.Float4, "Dc", "Color", 1.0f, 0.0f, 1.0f),
     ];
 
     protected Vector4 Color = Vector4.One;
@@ -20,7 +20,11 @@ public abstract class WireMaterialBase : MaterialBase
 
     private int _faceGroup;
 
-    public override MaterialFlags Flags => MaterialFlags.ApplyPerPrimitive;
+    public override bool IsTranslucent => false;
+
+    public override bool DrawsOpacityPass => false;
+
+    public override bool AppliesPerPrimitive => true;
 
     protected override MaterialOption[] Options => s_optionTable;
 

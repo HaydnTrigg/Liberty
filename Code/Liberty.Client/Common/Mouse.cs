@@ -1,7 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
-using Liberty.Client.Screens;
 using Liberty.Client.Interface;
+using Liberty.Client.Screens;
 
 namespace Liberty.Client.Common;
 
@@ -9,7 +10,9 @@ public static class Mouse
 {
     public static global::Liberty.Platform.Interop.Point Position = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
     public static int Wheel = 0;
-    public static int Buttons = 0;
+    public static bool LeftDown = false;
+    public static bool RightDown = false;
+    public static bool MiddleDown = false;
 
     public static bool IsEnabled()
     {
@@ -70,12 +73,7 @@ public static class Mouse
     public static void Shutdown()
     {
         s_currentCursor = null;
-        for (uint cursorIndex = 0; cursorIndex < s_cursorCount; cursorIndex++)
-        {
-            s_cursors[cursorIndex] = null;
-        }
-
-        s_cursorCount = 0;
+        s_cursors.Clear();
         s_cursorShapes.Unload();
         s_cursorsLoaded = false;
     }
@@ -109,7 +107,9 @@ public static class Mouse
         Position.X = state.X;
         Position.Y = state.Y;
         Wheel = state.Wheel;
-        Buttons = state.Buttons;
+        LeftDown = state.LeftDown;
+        RightDown = state.RightDown;
+        MiddleDown = state.MiddleDown;
 
         if (!IsEnabled())
         {
@@ -139,53 +139,53 @@ public static class Mouse
         }
 
         OpenGl.OrthoScreen();
-        using ScopedRenderState depthEnableState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZEnable, 0);
-        using ScopedRenderState cullModeState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.CullMode, global::Liberty.Graphics.D3D8Values.CullNone);
-        using ScopedRenderState alphaTestState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaTestEnable, 0);
+        using global::Liberty.Graphics.ScopedRenderState depthEnableState = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
+        using global::Liberty.Graphics.ScopedRenderState cullModeState = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
+        using global::Liberty.Graphics.ScopedRenderState alphaTestState = global::Liberty.Graphics.ScopedRenderState.SetAlphaTestEnable(RenderHost.Pipeline, false);
         OpenGl.BindTexture(shape.GetPipelineHandle(0));
 
         using ScopedTextureClamp clamp = new ScopedTextureClamp();
 
         OpenGl.Color4ubv(stackalloc byte[] { cursor.Red, cursor.Green, cursor.Blue, cursor.Alpha });
 
-        uint sourceBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
-        uint destinationBlend = global::Liberty.Graphics.D3D8Values.BlendZero;
+        global::Liberty.Graphics.BlendFactor sourceBlend = global::Liberty.Graphics.BlendFactor.One;
+        global::Liberty.Graphics.BlendFactor destinationBlend = global::Liberty.Graphics.BlendFactor.Zero;
         switch (cursor.Blend)
         {
-            case 1:
-                sourceBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
-                destinationBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
+            case CursorBlend.Additive:
+                sourceBlend = global::Liberty.Graphics.BlendFactor.One;
+                destinationBlend = global::Liberty.Graphics.BlendFactor.One;
                 break;
 
-            case 2:
-                sourceBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
-                destinationBlend = global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor;
+            case CursorBlend.InverseColor:
+                sourceBlend = global::Liberty.Graphics.BlendFactor.One;
+                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceColor;
                 break;
 
-            case 3:
-                sourceBlend = global::Liberty.Graphics.D3D8Values.BlendSourceAlpha;
-                destinationBlend = global::Liberty.Graphics.D3D8Values.BlendOne;
+            case CursorBlend.AlphaAdditive:
+                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
+                destinationBlend = global::Liberty.Graphics.BlendFactor.One;
                 break;
 
-            case 4:
-                sourceBlend = global::Liberty.Graphics.D3D8Values.BlendSourceAlpha;
-                destinationBlend = global::Liberty.Graphics.D3D8Values.BlendInverseSourceAlpha;
+            case CursorBlend.Alpha:
+                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
+                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceAlpha;
                 break;
 
-            case 5:
-                sourceBlend = global::Liberty.Graphics.D3D8Values.BlendSourceAlpha;
-                destinationBlend = global::Liberty.Graphics.D3D8Values.BlendInverseSourceColor;
+            case CursorBlend.AlphaInverseColor:
+                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
+                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceColor;
                 break;
         }
 
-        using ScopedRenderState sourceBlendState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.SourceBlend, sourceBlend);
-        using ScopedRenderState destinationBlendState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.DestinationBlend, destinationBlend);
-        using ScopedRenderState alphaBlendState = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.AlphaBlendEnable, cursor.Blend != 0 ? 1u : 0u);
+        using global::Liberty.Graphics.ScopedRenderState sourceBlendState = global::Liberty.Graphics.ScopedRenderState.SetSourceBlend(RenderHost.Pipeline, sourceBlend);
+        using global::Liberty.Graphics.ScopedRenderState destinationBlendState = global::Liberty.Graphics.ScopedRenderState.SetDestinationBlend(RenderHost.Pipeline, destinationBlend);
+        using global::Liberty.Graphics.ScopedRenderState alphaBlendState = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, cursor.Blend != CursorBlend.None);
 
         global::System.Span<float> corners = stackalloc float[8];
         if (cursor.GetCorners(corners, Position.X, Position.Y))
         {
-            OpenGl.Begin(OpenGl.Quads);
+            OpenGl.Begin(PrimitiveMode.Quads);
             OpenGl.TexCoord2f(shape.U0, shape.V0);
             OpenGl.Vertex3f(corners[0], corners[1], 0.0f);
             OpenGl.TexCoord2f(shape.U1, shape.V0);
@@ -208,9 +208,9 @@ public static class Mouse
         census.Section("client.cursor");
         census.Flag("cursor.loaded", s_cursorsLoaded);
         ClientCensus.WriteShapeMap(census, "cursor.shape", s_cursorShapes);
-        for (uint cursorIndex = 0; cursorIndex < s_cursorCount; cursorIndex++)
+        for (int cursorIndex = 0; cursorIndex < s_cursors.Count; cursorIndex++)
         {
-            Cursor cursor = s_cursors[cursorIndex]!;
+            Cursor cursor = s_cursors[cursorIndex];
             using CensusScope scope = new CensusScope(census, $"cursor[{cursorIndex}]");
             census.Text("nickname", cursor.Name);
             census.Text("shape", cursor.ShapeName);
@@ -220,7 +220,7 @@ public static class Mouse
             census.Integer("color.g", cursor.Green);
             census.Integer("color.b", cursor.Blue);
             census.Integer("color.a", cursor.Alpha);
-            census.Integer("blend", cursor.Blend);
+            census.Integer("blend", (int)cursor.Blend);
             census.Real("scale", cursor.Scale);
             census.Real("angle", cursor.Angle);
             census.Real("spin", cursor.Spin);
@@ -229,7 +229,7 @@ public static class Mouse
             census.Real("anim.fps", cursor.FramesPerSecond);
         }
         using CensusScope countScope = new CensusScope(census, "cursor");
-        census.Integer("count", s_cursorCount);
+        census.Integer("count", s_cursors.Count);
     }
 
     internal const uint MaxCursors = 20;
@@ -239,7 +239,7 @@ public static class Mouse
     {
         public MouseSpeedOption() : base("mouse_speed")
         {
-            NameTextId = 1501;
+            NameTextId = (StringId)1501;
         }
 
         public override void Apply(float value)
@@ -291,7 +291,7 @@ public static class Mouse
         public byte Green = 255;
         public byte Blue = 255;
         public byte Alpha = 255;
-        public int Blend = 1;
+        public CursorBlend Blend = CursorBlend.Additive;
         public float Scale = 1.0f;
         public float Angle = 0.0f;
         public float Spin = 0.0f;
@@ -327,7 +327,7 @@ public static class Mouse
             return true;
         }
 
-        public void Update(ShapeMap? shapes, float time)
+        public void Update(ShapeMap shapes, float time)
         {
             if (AnimationName.Length != 0 && (FrameCount > 1 || ShapeName.Length == 0))
             {
@@ -342,7 +342,7 @@ public static class Mouse
 
             if (Shape == null)
             {
-                Shape = shapes!.FindShape(ShapeName);
+                Shape = shapes.FindShape(ShapeName);
                 if (Shape == null)
                 {
                     GameLog.Warning($"missing cursor shape ({ShapeName})");
@@ -391,8 +391,7 @@ public static class Mouse
     internal static bool s_cursorsLoaded = false;
     internal static Cursor? s_currentCursor;
     internal static string s_defaultCursorName = "";
-    internal static uint s_cursorCount = 0;
-    internal static Cursor?[] s_cursors = new Cursor?[20];
+    internal static List<Cursor> s_cursors = [];
     internal static ShapeMap s_cursorShapes = new();
 
     internal static Cursor? FindCursor(string? name)
@@ -408,11 +407,11 @@ public static class Mouse
             wantedName = s_defaultCursorName;
         }
 
-        for (uint cursorIndex = 0; cursorIndex < s_cursorCount; cursorIndex++)
+        foreach (Cursor cursor in s_cursors)
         {
-            if (string.Equals(s_cursors[cursorIndex]!.Name, wantedName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(cursor.Name, wantedName, StringComparison.OrdinalIgnoreCase))
             {
-                return s_cursors[cursorIndex];
+                return cursor;
             }
         }
 
@@ -421,7 +420,7 @@ public static class Mouse
 
     internal static Cursor? AddCursor(string? name)
     {
-        if (s_cursorCount >= MaxCursors)
+        if (s_cursors.Count >= MaxCursors)
         {
             GameLog.Warning($"too many cursors, {name} skipped");
             return null;
@@ -429,11 +428,11 @@ public static class Mouse
 
         Cursor cursor = new Cursor();
         cursor.Name = name ?? "";
-        s_cursors[s_cursorCount++] = cursor;
+        s_cursors.Add(cursor);
         return cursor;
     }
 
-    internal static void ReadCursors(string? file, global::Liberty.Files.FileSystems.FileSystem? directory)
+    internal static void ReadCursors(string file, global::Liberty.Files.FileSystems.FileSystem? directory)
     {
         string path;
         if (directory != null)
@@ -486,7 +485,7 @@ public static class Mouse
                 }
                 else if (ini.IsValue("blend"))
                 {
-                    cursor.Blend = DoubleToInt(ini.GetValueNumber(0));
+                    cursor.Blend = (CursorBlend)DoubleToInt(ini.GetValueNumber(0));
                 }
                 else if (ini.IsValue("color"))
                 {

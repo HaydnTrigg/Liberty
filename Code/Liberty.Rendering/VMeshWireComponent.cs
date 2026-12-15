@@ -21,8 +21,6 @@ public sealed class VMeshWireComponent(VMeshWire wires) : IEngineComponent
 
     public void DestroyArchetype(int archetype) => wires.DestroyArchetype(archetype);
 
-    public object? QueryArchetypeInterface(int archetype, string interfaceName) => null;
-
     public void CreateInstance(int instance, int archetype)
     {
     }

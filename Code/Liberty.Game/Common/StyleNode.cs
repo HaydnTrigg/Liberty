@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public class StyleNode : RdlNode
@@ -20,7 +22,7 @@ public class StyleNode : RdlNode
         size.Descent = 0;
     }
 
-    public override bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second)
+    public override bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
         second = null;
         first = null;
@@ -36,24 +38,24 @@ public class StyleNode : RdlNode
         return this;
     }
 
-    private ushort _styleId;
+    private TextStyle _styleId;
 
     public StyleNode()
     {
-        _styleId = 0;
+        _styleId = TextStyle.None;
     }
 
-    public StyleNode(ushort newStyleId)
+    public StyleNode(TextStyle newStyleId)
     {
         _styleId = newStyleId;
     }
 
-    public ushort GetStyleId()
+    public TextStyle GetStyleId()
     {
         return _styleId;
     }
 
-    public void SetStyleId(ushort newStyleId)
+    public void SetStyleId(TextStyle newStyleId)
     {
         _styleId = newStyleId;
     }

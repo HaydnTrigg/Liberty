@@ -11,17 +11,17 @@ public class EtherCommAction : TriggerAction
 
     public uint Voice;
 
-    public uint SenderNameIds;
+    public StringId SenderNameIds;
 
     public uint Line;
 
     public int Priority;
 
-    public EtherCommAction(MissionBase? mission) : base(mission)
+    public EtherCommAction(MissionBase mission) : base(mission)
     {
         Sender = "";
         Voice = 0;
-        SenderNameIds = 0;
+        SenderNameIds = StringId.None;
         Line = 0;
         Priority = -1;
     }
@@ -29,7 +29,7 @@ public class EtherCommAction : TriggerAction
     public override void Read(IniFileReader ini)
     {
         GameApi.GetVoiceId(ref Voice, ini.GetValueString(0));
-        SenderNameIds = (uint)ini.GetValueInt(1);
+        SenderNameIds = (StringId)ini.GetValueInt(1);
         Sender = ini.GetValueString(2);
         Line = GameApi.GetNicknameId(ini.GetValueString(3));
 
@@ -45,18 +45,18 @@ public class EtherCommAction : TriggerAction
 
     public override void Execute()
     {
-        uint ship = Mission.FindShipId(Sender);
+        ObjectId ship = Mission.FindShipId(Sender);
         float time = TriggerAction.CommDelay;
 
         if (Priority != -1)
         {
             time = (float)Priority;
         }
-        else if (ContentPlayer.Find(Mission.OwnerClient) != null && ship == Mission.OwnerPlayer.GetShipId() && !NicknameId.IsNull(ship))
+        else if (ContentPlayer.Find(Mission.OwnerClient) != null && ship == Mission.RequiredOwnerPlayer.GetShipId() && ship.IsValid)
         {
             time = TriggerAction.CommDelayPlayer;
         }
 
-        SpaceObjects.SendComm(0, ship, Voice, Costume, SenderNameIds, [Line], 0, time, true);
+        SpaceObjects.SendComm(ObjectId.None, ship, Voice, Costume, SenderNameIds, [Line], StringId.None, time, true);
     }
 }

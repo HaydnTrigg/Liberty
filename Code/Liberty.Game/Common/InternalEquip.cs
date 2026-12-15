@@ -2,7 +2,7 @@ namespace Liberty.Game.Common;
 
 public class InternalEquip : Equip
 {
-    public InternalEquip(EquipType type, EquippedObject? owner, ushort id, Archetype.Equipment? archetype, bool temporary) : base(type, owner, id, archetype, temporary)
+    public InternalEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Equipment archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
     }
 

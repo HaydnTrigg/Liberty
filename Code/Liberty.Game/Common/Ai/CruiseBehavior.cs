@@ -2,12 +2,7 @@ namespace Liberty.Game.Common.Ai;
 
 public class CruiseBehavior : Behavior
 {
-    public override bool Initialize(SpaceObject? owner, BehaviorManager? manager, PilotState? state)
-    {
-        return base.Initialize(owner, manager, state);
-    }
-
-    public CruiseBehavior() : base()
+    public CruiseBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
     }
 
@@ -23,22 +18,18 @@ public class CruiseBehavior : Behavior
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 }

@@ -1,5 +1,7 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
@@ -19,7 +21,7 @@ public class ClientShield : ClientEquip
 
     public ArchetypeClient.SoundArchetype? RebuiltSound;
 
-    public ClientShield(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    public ClientShield(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
         CollapseSound = null;
         RebuiltSound = null;
@@ -40,13 +42,13 @@ public class ClientShield : ClientEquip
         {
             if (!clientArchetype.ShieldCollapseSound.IsEmpty())
             {
-                CollapseSound = ArchetypeClient.IniSound.Find(clientArchetype.ShieldCollapseSound);
-                CollapseSound!.AddRef();
+                CollapseSound = Require(ArchetypeClient.IniSound.Find(clientArchetype.ShieldCollapseSound));
+                CollapseSound.AddRef();
             }
             if (!clientArchetype.ShieldRebuiltSound.IsEmpty())
             {
-                RebuiltSound = ArchetypeClient.IniSound.Find(clientArchetype.ShieldRebuiltSound);
-                RebuiltSound!.AddRef();
+                RebuiltSound = Require(ArchetypeClient.IniSound.Find(clientArchetype.ShieldRebuiltSound));
+                RebuiltSound.AddRef();
             }
         }
     }
@@ -65,36 +67,36 @@ public class ClientShield : ClientEquip
         }
     }
 
-    public override void Notify(INotify.Event @event, object? data)
+    public override void Notify(Notification notification)
     {
-        switch (@event)
+        switch (notification)
         {
-            case INotify.Event.EquipActivated:
+            case EquipActivatedNotification:
                 if (Owner == Space.GetPlayer())
                 {
                     Messaging.Say(s_shieldActivated);
                 }
                 break;
 
-            case INotify.Event.EquipDeactivated:
-                if (Owner == Space.GetPlayer() && !Ship.Cast(Owner)!.IsLaunching())
+            case EquipDeactivatedNotification:
+                if (Owner == Space.GetPlayer() && !((Ship)Owner.RequiredCommonObject).IsLaunching())
                 {
                     Messaging.Say(s_shieldDeactivated);
                 }
                 break;
 
-            case INotify.Event.ShieldOffline:
-                if (!Owner!.IsFused())
+            case ShieldOfflineNotification:
+                if (!Owner.IsFused())
                 {
                     if (OwnerIsLivingPlayer())
                     {
                         Messaging.Say(s_shieldFailed);
                     }
 
-                    Transform transform = EngineHost.Engine.GetTransform(ShieldEquip.Cast(Equipment)!.GetRootIndex());
-                    if (ClientArchetype() != null)
+                    Transform transform = EngineHost.Engine.GetTransform(((ShieldEquip)RequiredEquipment).GetRootIndex());
+                    if (ClientArchetype() is { } clientArchetype)
                     {
-                        CreateEffectFactory.Basic.Create(ClientArchetype()!.ShieldCollapseParticle, transform, Equipment!.GetOwner()!.GetVelocity(),
+                        CreateEffectFactory.Basic.Create(clientArchetype.ShieldCollapseParticle, transform, RequiredEquipment.GetOwner().GetVelocity(),
                             null);
                     }
                     if (CollapseSound != null)
@@ -104,22 +106,22 @@ public class ClientShield : ClientEquip
                 }
                 break;
 
-            case INotify.Event.UpdateShieldHealth:
+            case UpdateShieldHealthNotification:
                 if (OwnerIsLivingPlayer())
                 {
                     Messaging.Say(s_shieldRestored);
                 }
                 break;
 
-            case INotify.Event.SetShieldInternal:
-                if ((bool)data! && RebuiltSound != null)
+            case SetShieldInternalNotification shield:
+                if (shield.Online && RebuiltSound != null)
                 {
-                    PlaySoundAt(RebuiltSound, EngineHost.Engine.GetTransform(ShieldEquip.Cast(Equipment)!.GetRootIndex()));
+                    PlaySoundAt(RebuiltSound, EngineHost.Engine.GetTransform(((ShieldEquip)RequiredEquipment).GetRootIndex()));
                 }
-                ((ClientEquippedObject)Owner!).Notify(@event, data);
+                ((ClientEquippedObject)Owner).Notify(notification);
                 break;
 
-            case INotify.Event.RemoveShieldGenerator:
+            case RemoveShieldGeneratorNotification:
                 ReleaseSounds();
                 LoadSounds();
                 break;
@@ -128,45 +130,45 @@ public class ClientShield : ClientEquip
                 break;
         }
 
-        base.Notify(@event, null);
+        base.Notify(notification);
     }
 
-    public virtual void Hit(CollisionContact collision, ClientGameObject? other)
+    public virtual void Hit(CollisionContact collision, ClientGameObject other)
     {
-        if (ClientArchetype() != null)
+        if (ClientArchetype() is { } clientArchetype)
         {
-            float speed = (other!.GetVelocity() - Owner!.GetVelocity()).Magnitude();
+            float speed = (other.GetVelocity() - Owner.GetVelocity()).Magnitude();
             float damage = other.GetMass() * GameConstants.CollisionDamageFactor * speed;
-            EffectArchetype? effect = ClientArchetype()!.GetHitEffect(damage);
+            EffectArchetype? effect = clientArchetype.GetHitEffect(damage);
 
             EffectInstance instance = new EffectInstance();
             Owner.AddHitEffect(other.GetId(), effect, collision.Position, collision.Normal);
             if (instance.Effect != null)
             {
-                instance.Effect.SetStrength(Equipment!.GetRelativeHealth());
+                instance.Effect.SetStrength(RequiredEquipment.GetRelativeHealth());
             }
             instance.Delete();
         }
     }
 
-    public virtual void HitByMunition(CollisionContact collision, ClientGameObject? munition)
+    public virtual void HitByMunition(CollisionContact collision, ClientGameObject munition)
     {
-        if (ClientArchetype() != null)
+        if (ClientArchetype() is { } clientArchetype)
         {
-            Archetype.Munition? archetype =
-                (Archetype.Munition?)Projectile.Cast(munition!.Link.CommonObject)!.ProjectileArchetype();
-            float damage = archetype!.HullDamage * ShieldConstants.HullDamageFactor + archetype.EnergyDamage;
-            EffectArchetype? effect = ClientArchetype()!.GetHitEffect(damage);
+            Archetype.Munition archetype =
+                (Archetype.Munition)((Projectile)munition.RequiredCommonObject).ProjectileArchetype();
+            float damage = archetype.HullDamage * ShieldConstants.HullDamageFactor + archetype.EnergyDamage;
+            EffectArchetype? effect = clientArchetype.GetHitEffect(damage);
 
             EffectInstance instance = new EffectInstance();
-            Owner!.AddHitEffect(Munition.Cast(munition)!.GetOwner(), effect, collision.Position, collision.Normal);
+            Owner.AddHitEffect(((Munition)munition.RequiredCommonObject).GetOwner(), effect, collision.Position, collision.Normal);
             if (instance.Effect != null)
             {
-                instance.Effect.SetStrength(Equipment!.GetRelativeHealth());
+                instance.Effect.SetStrength(RequiredEquipment.GetRelativeHealth());
             }
 
-            ArchetypeClient.Munition? clientMunition = (ArchetypeClient.Munition?)archetype.ClientObject;
-            Owner.AddImpactEffect(clientMunition!.GetHitEffect(), collision.Position, collision.Normal, GameObject.Cast(munition)!.GetVelocity(),
+            ArchetypeClient.Munition clientMunition = (ArchetypeClient.Munition)archetype.RequiredClientObject;
+            Owner.AddImpactEffect(clientMunition.GetHitEffect(), collision.Position, collision.Normal, munition.RequiredCommonObject.GetVelocity(),
                 null);
             instance.Delete();
         }

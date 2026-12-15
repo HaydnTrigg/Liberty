@@ -1,6 +1,6 @@
 namespace Liberty.Engine.Thorn;
 
-public interface IScriptControl
+public interface IScriptControl : IThornComponent
 {
     bool StartScript(uint startTime);
 

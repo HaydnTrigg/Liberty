@@ -53,7 +53,7 @@ public class DetailSwitchTable
         Table.Add((distance, value));
     }
 
-    public void ReadFromIni(IniFileReader? ini)
+    public void ReadFromIni(IniFileReader ini)
     {
         while (ini.ReadValue())
         {

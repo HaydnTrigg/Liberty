@@ -6,7 +6,7 @@ public class StaticCameraAction : TriggerAction
 {
     public Transform Transform = Transform.Identity;
 
-    public StaticCameraAction(MissionBase? mission) : base(mission)
+    public StaticCameraAction(MissionBase mission) : base(mission)
     {
     }
 

@@ -13,9 +13,9 @@ public class UIShipViewControl : ShipViewControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)argument;
+        UIPage.SizeParameters? sizeParameters = (UIPage.SizeParameters?)setup;
 
         bool result = base.Setup(parent, null);
         if (result)

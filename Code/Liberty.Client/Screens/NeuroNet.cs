@@ -54,7 +54,7 @@ public static class NeuroNet
         }
     }
 
-    public static void SetWindowPosition(uint id, in Vector position)
+    public static void SetWindowPosition(UserCommand id, in Vector position)
     {
         if (NeuroNetMainButton.Opened != null)
         {
@@ -62,7 +62,7 @@ public static class NeuroNet
         }
     }
 
-    public static Window3D? GetButton(uint id)
+    public static Window3D? GetButton(UserCommand id)
     {
         if (NeuroNetMainButton.Opened == null)
         {
@@ -142,21 +142,21 @@ public static class NeuroNet
         return color;
     }
 
-    public static int GetAttitude(ClientGameObject? player, ClientGameObject? @object)
+    public static Standing GetStanding(ClientGameObject? player, ClientGameObject? @object)
     {
         float attitude = 0;
-        if (player != null && @object != null && @object.GetAttitudeTowards(ref attitude, player) == 0)
+        if (player != null && @object != null && @object.GetAttitudeTowards(ref attitude, player) == ObjectResult.Ok)
         {
             if (attitude <= Reputation.HostileReputation)
             {
-                return -1;
+                return Standing.Hostile;
             }
             if (attitude >= Reputation.FriendlyReputation)
             {
-                return 1;
+                return Standing.Friendly;
             }
         }
-        return 0;
+        return Standing.Neutral;
     }
 
     public static void Create(bool createButtons)
@@ -183,7 +183,7 @@ public static class NeuroNet
             return InterfaceColors.White;
         }
 
-        ClientGameObject? found = ObjectDatabase.FindById(@object.GetId(), (int)ObjectKind.Ship);
+        ClientGameObject? found = ObjectDatabase.FindById(@object.GetId(), ObjectKind.Ship);
         if (found != null)
         {
             if (((ClientShip)found).TradeRequested)
@@ -196,7 +196,7 @@ public static class NeuroNet
                 if (ship != null && ship.PlayerGroupId != 0)
                 {
                     ClientGameObject? playerShip = Space.GetPlayer();
-                    if (playerShip != null && Ship.Cast(playerShip)!.PlayerGroupId == ship.PlayerGroupId)
+                    if (playerShip != null && ((ClientShip)playerShip).CommonShip().PlayerGroupId == ship.PlayerGroupId)
                     {
                         return InterfaceColors.Pink;
                     }
@@ -205,7 +205,7 @@ public static class NeuroNet
         }
 
         float attitude = 0;
-        if (@object.GetAttitudeTowards(ref attitude, player) != 0)
+        if (@object.GetAttitudeTowards(ref attitude, player) != ObjectResult.Ok)
         {
             return InterfaceColors.White;
         }
@@ -225,38 +225,51 @@ public static class NeuroNet
         return InterfaceColors.White;
     }
 
-    public static int GetReputationLevel(float reputation)
+    public static ReputationLevel GetReputationLevel(float reputation)
     {
         if (reputation <= Reputation.HostileReputation)
         {
-            return 0;
+            return ReputationLevel.Hostile;
         }
         if (reputation <= UnfriendlyReputation)
         {
-            return 1;
+            return ReputationLevel.Unfriendly;
         }
         if (reputation >= Reputation.FriendlyReputation)
         {
-            return 4;
+            return ReputationLevel.Ally;
         }
         if (reputation > LikedReputation)
         {
-            return 3;
+            return ReputationLevel.Friendly;
         }
-        return 2;
+        return ReputationLevel.Neutral;
     }
 
-    public static uint GetTypeName(ObjectType type)
+    public static StringId GetPartName(CollisionGroupType type) => type switch
     {
-        foreach (var name in s_typeNames)
-        {
-            if (name.type == type)
-            {
-                return name.ids;
-            }
-        }
-        return 0;
-    }
+        CollisionGroupType.None or CollisionGroupType.Component => (StringId)0x708,
+        CollisionGroupType.Fin => (StringId)0x709,
+        CollisionGroupType.TopFin => (StringId)0x70A,
+        CollisionGroupType.PortFin => (StringId)0x70B,
+        CollisionGroupType.StarboardFin => (StringId)0x70C,
+        CollisionGroupType.PortWing => (StringId)0x70D,
+        CollisionGroupType.StarboardWing => (StringId)0x70E,
+        CollisionGroupType.MiddleWing => (StringId)0x70F,
+        CollisionGroupType.Engine => (StringId)0x710,
+        CollisionGroupType.PortEngine => (StringId)0x711,
+        CollisionGroupType.MiddleEngine => (StringId)0x712,
+        CollisionGroupType.StarboardEngine => (StringId)0x713,
+        CollisionGroupType.TopEngine => (StringId)0x714,
+        CollisionGroupType.BottomEngine => (StringId)0x715,
+        CollisionGroupType.Spoiler => (StringId)0x716,
+        CollisionGroupType.Tail => (StringId)0x717,
+        CollisionGroupType.PortSidePanel => (StringId)0x718,
+        CollisionGroupType.StarboardSidePanel => (StringId)0x719,
+        CollisionGroupType.PortArm => (StringId)0x71A,
+        CollisionGroupType.StarboardArm => (StringId)0x71B,
+        _ => StringId.None,
+    };
 
     public static void Watch(ClientSimple? @object)
     {
@@ -285,15 +298,15 @@ public static class NeuroNet
     public static bool InterfaceMoving = false;
     public static bool KeepStoryObjectives = false;
     public const int BufferSize = 4096;
-    public static ushort[] BufferCharacters = new ushort[4096];
-    public static ushort[] TextCharacters = new ushort[4096];
+    public static ushort[] BufferCharacters = new ushort[BufferSize];
+    public static ushort[] TextCharacters = new ushort[BufferSize];
 
     public static string? Buffer()
     {
         return Read(BufferCharacters, 0);
     }
 
-    public static string? Text()
+    public static string Text()
     {
         return Read(TextCharacters, 0);
     }
@@ -318,32 +331,8 @@ public static class NeuroNet
 
     internal const float UnfriendlyReputation = -0.2f;
     internal const float LikedReputation = 0.2f;
-    internal const uint IdsClickTip = 0x45E;
-    internal const uint IdsClickTipCityscape = 0x3A0;
-    internal static readonly (ObjectType type, uint ids)[] s_typeNames =
-    {
-        (ObjectType.None, 0x708),
-        (ObjectType.Moon, 0x708),
-        (ObjectType.Planet, 0x709),
-        (ObjectType.Sun, 0x70A),
-        (ObjectType.BlackHole, 0x70B),
-        (ObjectType.Satellite, 0x70C),
-        (ObjectType.DockingRing, 0x70D),
-        (ObjectType.JumpGate, 0x70E),
-        (ObjectType.TradelaneRing, 0x70F),
-        (ObjectType.Station, 0x710),
-        (ObjectType.Waypoint, 0x711),
-        (ObjectType.AirlockGate, 0x712),
-        (ObjectType.JumpHole, 0x713),
-        (ObjectType.WeaponsPlatform, 0x714),
-        (ObjectType.DestroyableDepot, 0x715),
-        (ObjectType.NonTargetable, 0x716),
-        (ObjectType.MissionSatellite, 0x717),
-        (ObjectType.Fighter, 0x718),
-        (ObjectType.Freighter, 0x719),
-        (ObjectType.Gunboat, 0x71A),
-        (ObjectType.Cruiser, 0x71B),
-    };
+    internal const StringId IdsClickTip = (StringId)0x45E;
+    internal const StringId IdsClickTipCityscape = (StringId)0x3A0;
 
     internal static bool InCityscape()
     {
@@ -351,4 +340,12 @@ public static class NeuroNet
         BaseData? @base = LocationController.Instance.GetCurrentBaseData();
         return room != null && @base != null && room.Room == BaseData.MakeLocationId(@base.GetBaseId(), "Cityscape");
     }
+
+    internal const uint TopLayer = 7;
+
+    internal const uint OrderBackground = 99;
+    internal const uint OrderControls = 100;
+    internal const uint OrderHover = 101;
+    internal const uint OrderSelected = 102;
+    internal const uint OrderText = 103;
 }

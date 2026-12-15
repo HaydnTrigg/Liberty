@@ -1,3 +1,4 @@
+using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 
@@ -7,13 +8,16 @@ public sealed class DeformablePart
 {
     private readonly DeformableComponent _component;
     private DeformableMesh[] _meshes = [];
+    private SkeletonInstance? _skeleton;
 
     internal DeformablePart(DeformableComponent component)
     {
         _component = component;
     }
 
-    public SkeletonInstance? Skeleton { get; private set; }
+    public SkeletonInstance Skeleton => _skeleton ?? throw new InvalidOperationException("The part has no skeleton.");
+
+    internal bool HasSkeleton => _skeleton != null;
 
     public DeformableMesh? Mesh { get; private set; }
 
@@ -33,7 +37,7 @@ public sealed class DeformablePart
 
     internal bool Create(SkeletonInstance skeleton, DeformableMesh[] partMeshes)
     {
-        Skeleton = skeleton;
+        _skeleton = skeleton;
         _meshes = partMeshes;
 
         int maxVertices = 0;
@@ -65,7 +69,7 @@ public sealed class DeformablePart
         }
         _meshes = [];
         Mesh = null;
-        Skeleton?.Release();
+        _skeleton?.Release();
     }
 
     internal DfmVertex[]? LockVertices(int count) => Vertices.Length != 0 && count <= Vertices.Length ? Vertices : null;
@@ -97,7 +101,7 @@ public sealed class DeformablePart
         bool result = _meshes[0].GetBoundingSphere(out radius, out center);
         if (result)
         {
-            center = Skeleton!.Bones[0].Transform * center;
+            center = Skeleton.Bones[0].Transform * center;
         }
         return result;
     }
@@ -137,7 +141,7 @@ public sealed class DeformablePart
         bool all = _meshChanged || !selected;
         if (_poseChanged || all)
         {
-            if (!Mesh.FillVertices(Skeleton!, this, all))
+            if (!Mesh.FillVertices(Skeleton, this, all))
             {
                 return;
             }

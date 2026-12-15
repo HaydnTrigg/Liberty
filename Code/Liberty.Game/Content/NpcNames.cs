@@ -4,7 +4,7 @@ namespace Liberty.Game.Content;
 
 public static class NpcNames
 {
-    public static void PickGender(uint faction, NpcReputationInfo info)
+    public static void PickGender(ReputationGroupId faction, NpcReputationInfo info)
     {
         FactionProperties? properties = FactionProperties.Find(faction);
         if (properties != null)
@@ -13,31 +13,31 @@ public static class NpcNames
         }
     }
 
-    public static bool Create(uint faction, in NpcNameInfo name, NpcReputationInfo info, bool personal)
+    public static bool Create(ReputationGroupId faction, in NpcNameInfo name, NpcReputationInfo info, bool personal)
     {
         info.Affiliation = faction;
-        FactionNames? names = FactionNames.Find(faction);
+        FactionNames names = FactionNames.Require(faction);
 
         if (name.Rank == 0)
         {
             if (personal)
             {
-                info.Name.BeginMadLib((uint)NameMadLib.NamePersonal);
+                info.Name.BeginMadLib(NameMadLib.NamePersonal);
                 info.Name.AppendString(names.GetShortName());
                 AppendFormation(info.Name, names, in name);
             }
 
             if (name.Level != 0)
             {
-                info.CallSign.BeginMadLib((uint)NameMadLib.CallSignRanked);
+                info.CallSign.BeginMadLib(NameMadLib.CallSignRanked);
                 info.CallSign.AppendString(names.GetRankDesignation(name.Level));
             }
             else
             {
-                info.CallSign.BeginMadLib((uint)NameMadLib.CallSignPlain);
+                info.CallSign.BeginMadLib(NameMadLib.CallSignPlain);
             }
 
-            names.PickName(out uint first, out uint last, info.Gender, true);
+            names.PickName(out StringId first, out StringId last, info.Gender, true);
             info.CallSign.AppendString(first);
             info.CallSign.AppendString(last);
             return true;
@@ -45,19 +45,19 @@ public static class NpcNames
 
         ObjectType type = ObjectType.None;
         GameApi.GetType(name.ShipArchetype, ref type);
-        bool fighter = (type & (ObjectType.Fighter | ObjectType.Freighter)) != 0;
+        bool fighter = type.IsFighterOrFreighter;
 
-        if (name.Kind == 1)
+        if (name.ShipCount == 1)
         {
-            info.Name.BeginMadLib((uint)(fighter ? NameMadLib.NameFighter : NameMadLib.NameLargeShip));
+            info.Name.BeginMadLib(fighter ? NameMadLib.NameFighter : NameMadLib.NameLargeShip);
         }
         else if (fighter)
         {
-            info.Name.BeginMadLib((uint)(name.Number == 0 ? NameMadLib.NameFighterWing : NameMadLib.NameFighterNumbered));
+            info.Name.BeginMadLib(name.Number == 0 ? NameMadLib.NameFighterWing : NameMadLib.NameFighterNumbered);
         }
         else
         {
-            info.Name.BeginMadLib((uint)NameMadLib.NameLargeShipWing);
+            info.Name.BeginMadLib(NameMadLib.NameLargeShipWing);
         }
         info.Name.AppendString(names.GetShortName());
         info.Name.AppendString(names.GetText((int)name.Rank));
@@ -66,25 +66,25 @@ public static class NpcNames
         FormattedText callSign = info.CallSign;
         if (fighter)
         {
-            if (name.Kind == 1)
+            if (name.ShipCount == 1)
             {
-                callSign.BeginMadLib((uint)NameMadLib.CallSignFighter);
+                callSign.BeginMadLib(NameMadLib.CallSignFighter);
             }
             else
             {
-                callSign.BeginMadLib((uint)(name.Number == 0 ? NameMadLib.CallSignFighterWing : NameMadLib.CallSignFighterNumbered));
+                callSign.BeginMadLib(name.Number == 0 ? NameMadLib.CallSignFighterWing : NameMadLib.CallSignFighterNumbered);
             }
 
-            if (callSign.StringId != (uint)NameMadLib.CallSignFighterNumbered)
+            if (callSign.StringId != NameMadLib.CallSignFighterNumbered)
             {
                 callSign.AppendString(names.GetRankDesignation(name.Level));
-                names.PickName(out uint first, out uint last, info.Gender, true);
+                names.PickName(out StringId first, out StringId last, info.Gender, true);
                 callSign.AppendString(first);
                 callSign.AppendString(last);
             }
             else
             {
-                callSign.AppendString((uint)NameMadLib.NumberText);
+                callSign.AppendString(NameMadLib.NumberText);
                 callSign.AppendInt(name.Number);
                 callSign.AppendString(names.GetRankDesignation(name.Level));
                 callSign.AppendString(names.PickLastName(info.Gender, true));
@@ -92,71 +92,71 @@ public static class NpcNames
             return true;
         }
 
-        callSign.BeginMadLib((uint)(name.Kind == 1 ? NameMadLib.CallSignLargeShip : NameMadLib.CallSignLargeShipWing));
-        uint archetypeNameId = 0;
+        callSign.BeginMadLib(name.ShipCount == 1 ? NameMadLib.CallSignLargeShip : NameMadLib.CallSignLargeShipWing);
+        StringId archetypeNameId = StringId.None;
         GameApi.GetShipNameId(name.ShipArchetype, ref archetypeNameId);
         callSign.AppendString(archetypeNameId);
         callSign.AppendString(names.GetLargeShipDesignation());
-        uint shipName = 0;
+        StringId shipName = StringId.None;
         names.PickLargeShipName(ref shipName, true);
         callSign.AppendString(shipName);
         return true;
     }
 
-    public static void GetCallSign(FormattedText callSign, ref int firstName, ref int lastName)
+    public static void GetCallSign(FormattedText callSign, ref StringId firstName, ref StringId lastName)
     {
-        lastName = 1;
-        firstName = 1;
+        lastName = FormattedStringIds.IdsSpace;
+        firstName = FormattedStringIds.IdsSpace;
 
         switch (callSign.StringId)
         {
-            case (uint)NameMadLib.CallSignFighter:
-            case (uint)NameMadLib.CallSignFighterWing:
-            case (uint)NameMadLib.CallSignRanked:
-                firstName = ValueOf(callSign.Arguments.Next);
-                lastName = ValueOf(callSign.Arguments.Next.Next);
+            case NameMadLib.CallSignFighter:
+            case NameMadLib.CallSignFighterWing:
+            case NameMadLib.CallSignRanked:
+                firstName = StringOf(callSign, 1);
+                lastName = StringOf(callSign, 2);
                 return;
 
-            case (uint)NameMadLib.CallSignPlain:
-                firstName = ValueOf(callSign.Arguments);
-                lastName = ValueOf(callSign.Arguments.Next);
+            case NameMadLib.CallSignPlain:
+                firstName = StringOf(callSign, 0);
+                lastName = StringOf(callSign, 1);
                 return;
 
-            case (uint)NameMadLib.CallSignFighterNumbered:
-                lastName = ValueOf(callSign.Arguments.Next.Next.Next);
+            case NameMadLib.CallSignFighterNumbered:
+                lastName = StringOf(callSign, 3);
                 return;
         }
     }
 
-    public static void GetLargeShipName(FormattedText callSign, ref int shipName)
+    public static void GetLargeShipName(FormattedText callSign, ref StringId shipName)
     {
-        shipName = 1;
+        shipName = FormattedStringIds.IdsSpace;
 
         switch (callSign.StringId)
         {
-            case (uint)NameMadLib.CallSignLargeShip:
-            case (uint)NameMadLib.CallSignLargeShipWing:
-                shipName = ValueOf(callSign.Arguments.Next.Next);
+            case NameMadLib.CallSignLargeShip:
+            case NameMadLib.CallSignLargeShipWing:
+                shipName = StringOf(callSign, 2);
                 return;
         }
     }
 
-    public static bool GetFormationDesignation(FormattedText name, ref int designation)
+    public static bool GetFormationDesignation(FormattedText name, ref StringId designation)
     {
-        designation = 1;
+        designation = FormattedStringIds.IdsSpace;
 
         switch (name.StringId)
         {
-            case (uint)NameMadLib.NameFighter:
-            case (uint)NameMadLib.NameLargeShip:
-            case (uint)NameMadLib.NameLargeShipWing:
-            case (uint)NameMadLib.NameFighterNumbered:
-            case (uint)NameMadLib.NameFighterWing:
-                designation = ValueOf(name.Arguments.Next.Next);
+            case NameMadLib.NameFighter:
+            case NameMadLib.NameLargeShip:
+            case NameMadLib.NameLargeShipWing:
+            case NameMadLib.NameFighterNumbered:
+            case NameMadLib.NameFighterWing:
+                designation = StringOf(name, 2);
                 return true;
 
-            case (uint)NameMadLib.NamePersonal:
-                designation = ValueOf(name.Arguments.Next);
+            case NameMadLib.NamePersonal:
+                designation = StringOf(name, 1);
                 return true;
         }
         return false;
@@ -168,16 +168,16 @@ public static class NpcNames
 
         switch (name.StringId)
         {
-            case (uint)NameMadLib.NameFighter:
-            case (uint)NameMadLib.NameLargeShip:
-            case (uint)NameMadLib.NameLargeShipWing:
-            case (uint)NameMadLib.NameFighterNumbered:
-            case (uint)NameMadLib.NameFighterWing:
-                number = ValueOf(name.Arguments.Next.Next.Next);
+            case NameMadLib.NameFighter:
+            case NameMadLib.NameLargeShip:
+            case NameMadLib.NameLargeShipWing:
+            case NameMadLib.NameFighterNumbered:
+            case NameMadLib.NameFighterWing:
+                number = ValueOf(name, 3);
                 return true;
 
-            case (uint)NameMadLib.NamePersonal:
-                number = ValueOf(name.Arguments.Next.Next);
+            case NameMadLib.NamePersonal:
+                number = ValueOf(name, 2);
                 return true;
         }
         return false;
@@ -188,47 +188,56 @@ public static class NpcNames
         value = GameRandom.Index(5) + 1;
     }
 
-    public enum NameMadLib : uint
+    public static class NameMadLib
     {
-        NameFighter = 0x3F17,
+        public const StringId NameFighter = (StringId)0x3F17;
 
-        CallSignFighter = 0x3F18,
+        public const StringId CallSignFighter = (StringId)0x3F18;
 
-        NameLargeShip = 0x3F19,
+        public const StringId NameLargeShip = (StringId)0x3F19;
 
-        CallSignLargeShip = 0x3F1A,
+        public const StringId CallSignLargeShip = (StringId)0x3F1A;
 
-        NameLargeShipWing = 0x3F1B,
+        public const StringId NameLargeShipWing = (StringId)0x3F1B;
 
-        CallSignLargeShipWing = 0x3F1C,
+        public const StringId CallSignLargeShipWing = (StringId)0x3F1C;
 
-        NameFighterNumbered = 0x3F1D,
+        public const StringId NameFighterNumbered = (StringId)0x3F1D;
 
-        CallSignFighterNumbered = 0x3F1E,
+        public const StringId CallSignFighterNumbered = (StringId)0x3F1E;
 
-        NumberText = 0x3F1F,
+        public const StringId NumberText = (StringId)0x3F1F;
 
-        NameFighterWing = 0x3F20,
+        public const StringId NameFighterWing = (StringId)0x3F20;
 
-        CallSignFighterWing = 0x3F21,
+        public const StringId CallSignFighterWing = (StringId)0x3F21;
 
-        CallSignRanked = 0x3F22,
+        public const StringId CallSignRanked = (StringId)0x3F22;
 
-        CallSignPlain = 0x3F23,
+        public const StringId CallSignPlain = (StringId)0x3F23;
 
-        NamePersonal = 0x3F24,
+        public const StringId NamePersonal = (StringId)0x3F24;
     }
 
-    private static int ValueOf(FormattedText.Argument? value)
+    private static StringId StringOf(FormattedText text, int position) => ArgumentAt(text, position).StringId;
+
+    private static int ValueOf(FormattedText text, int position) => unchecked((int)ArgumentAt(text, position).Number);
+
+    private static FormattedText.Argument ArgumentAt(FormattedText text, int position)
     {
-        return unchecked((int)(uint)value.Value);
+        FormattedText.Argument? value = text.Arguments;
+        for (int index = 0; index < position && value != null; index++)
+        {
+            value = value.Next;
+        }
+        return value ?? throw new System.InvalidOperationException("The text lacks an argument.");
     }
 
-    private static void AppendFormation(FormattedText name, FactionNames? names, in NpcNameInfo info)
+    private static void AppendFormation(FormattedText name, FactionNames names, in NpcNameInfo info)
     {
-        uint designation = info.FirstName;
+        StringId designation = info.FirstName;
         int number = (int)info.LastName;
-        if (designation != 0)
+        if (designation != StringId.None)
         {
             names.UseFormation(designation, number);
         }

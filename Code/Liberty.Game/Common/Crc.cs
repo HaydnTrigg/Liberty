@@ -15,10 +15,10 @@ public class Crc
         }
     }
 
-    public uint Compute(string? text)
+    public uint Compute(string text)
     {
         uint register = 0;
-        foreach (byte textByte in global::System.Text.Encoding.Latin1.GetBytes(text!))
+        foreach (byte textByte in global::System.Text.Encoding.Latin1.GetBytes(text))
         {
             register = (register >> 8) ^ _table[(register & 0xFF) ^ (uint)(textByte is >= (byte)'A' and <= (byte)'Z' ? textByte + 32 : textByte)];
         }

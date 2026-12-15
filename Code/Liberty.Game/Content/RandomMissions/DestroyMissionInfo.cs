@@ -38,19 +38,19 @@ public class DestroyMissionInfo : RandomMissionInfo
         base.Destruct();
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
         base.Save(file);
-        file!.WriteLine(Invariant($"enemy_group = {EnemyGroup}"));
-        file!.WriteLine(Invariant($"dest_sys = {System}"));
+        file.WriteLine(Invariant($"enemy_group = {EnemyGroup}"));
+        file.WriteLine(Invariant($"dest_sys = {System}"));
 
         string x = Numbers.FormatG(ObjectivePosition.X);
         string y = Numbers.FormatG(ObjectivePosition.Y);
         string z = Numbers.FormatG(ObjectivePosition.Z);
-        file!.WriteLine($"objective_pos = {x},{y},{z}");
-        file!.WriteLine(Invariant($"objective_zone = {ObjectiveZone}"));
-        file!.WriteLine(Invariant($"random_seed = {RandomSeed}"));
-        file!.WriteLine();
+        file.WriteLine($"objective_pos = {x},{y},{z}");
+        file.WriteLine(Invariant($"objective_zone = {ObjectiveZone}"));
+        file.WriteLine(Invariant($"random_seed = {RandomSeed}"));
+        file.WriteLine();
     }
 
     public override void ReadValue(IniFileReader ini)
@@ -59,11 +59,11 @@ public class DestroyMissionInfo : RandomMissionInfo
 
         if (ini.IsValue("enemy_group"))
         {
-            EnemyGroup = (uint)ini.GetValueInt(0);
+            EnemyGroup = new ReputationGroupId((uint)ini.GetValueInt(0));
         }
         else if (ini.IsValue("dest_sys"))
         {
-            System = (uint)ini.GetValueInt(0);
+            System = new SystemId((uint)ini.GetValueInt(0));
         }
         else if (ini.IsValue("objective_pos"))
         {

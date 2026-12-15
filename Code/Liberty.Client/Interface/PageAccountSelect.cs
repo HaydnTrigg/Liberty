@@ -1,5 +1,7 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Game.Common;
 
 namespace Liberty.Client.Interface;
 
@@ -8,77 +10,69 @@ public class PageAccountSelect : UIPage.MasterWindow
     public PageAccountSelect() : base(null)
     {
         Description = Loader.GetPage();
-        NextState = Intro.None;
+        NextState = IntroState.None;
     }
 
     public override void OnClose()
     {
         ((Event.IHandler)this).Remove(UserCommand.Cancel);
         base.OnClose();
-        AccountId.CopyFrom(null);
-        SelectServer.CopyFrom(null);
-        Back.CopyFrom(null);
-        Explain.CopyFrom(null);
-        AccountBox.CopyFrom(null);
+        _controls = null;
     }
 
     private const string AccountKeyCharacters = "0123456789-ABCDEF";
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        if (!base.Setup(parent, 0))
+        if (!base.Setup(parent, null))
         {
             return false;
         }
-        NextState = Intro.None;
-        AccountId.CopyFrom(Find("AccountID"));
-        SelectServer.CopyFrom(Find("SelectServer"));
-        Back.CopyFrom(Find("Back"));
-        Explain.CopyFrom(Find("Explain"));
-        AccountBox.CopyFrom(Find("AccountBoxShort"));
-        AccountId.Window.GetToolTip().TextId = 2762;
-        SelectServer.Window.GetToolTip().TextId = 2766;
-        Back.Window.GetToolTip().TextId = 2758;
+        NextState = IntroState.None;
+        _controls = new ControlSet(this);
+        Controls.AccountId.Tip.TextId = IdsAccountIdTip;
+        Controls.SelectServer.Tip.TextId = IdsNewAccountTip;
+        Controls.Back.Tip.TextId = ResourceStrings.IdsBackToMainMenuTip;
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
         ExplainText.Nodes.Clear();
-        ExplainText.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
-        Intro.ReadInfocard(0x60005, ExplainText);
+        ExplainText.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+        Intro.ReadInfocard(IdsAccountIdExplanation, ExplainText);
 
-        AccountId.Window.SetUseStyle(true);
-        AccountId.Window.SetIme(false);
-        AccountId.Window.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
-        AccountId.Window.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
-        AccountId.Window.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
-        AccountId.Window.SetMaxLength(40);
-        AccountId.Window.SetOutline(true);
-        AccountId.Window.SetOutlineColor(InterfaceColors.LightBlueAlpha);
-        AccountId.Window.SetVerticalAlign(BaseRichTextWindow.AlignCenter);
-        AccountId.Window.AddFilterCharacters(AccountKeyCharacters, AccountKeyCharacters.Length + 1);
-        AccountId.Window.SetReplacement('-');
-        AccountId.Window.SetCaseMode(RichTextEditWindow.CaseUpper);
-        AccountId.Window.SetWhitelist(true);
+        Controls.AccountId.SetUseStyle(true);
+        Controls.AccountId.SetIme(false);
+        Controls.AccountId.GetStyle().Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
+        Controls.AccountId.GetPrefix().Nodes.Add(new RdlEntry(new JustifyNode(TextJustify.Center)));
+        Controls.AccountId.GetPrefix().Nodes.Add(new RdlEntry(new TextNode(" ", -1)));
+        Controls.AccountId.SetMaxLength(MaxAccountIdLength);
+        Controls.AccountId.SetOutline(true);
+        Controls.AccountId.SetOutlineColor(InterfaceColors.LightBlueAlpha);
+        Controls.AccountId.SetVerticalAlign(RichTextAlignment.Center);
+        Controls.AccountId.AddFilterCharacters(AccountKeyCharacters, AccountKeyCharacters.Length + 1);
+        Controls.AccountId.SetReplacement('-');
+        Controls.AccountId.SetCaseMode(EditCase.Upper);
+        Controls.AccountId.SetWhitelist(true);
 
-        Explain.Window.Clear();
-        Explain.Window.Append(new RdlReferenceNode(ExplainText));
-        Explain.Window.SetAutoScrollBar(true);
+        Controls.Explain.Clear();
+        Controls.Explain.Append(new RdlReferenceNode(ExplainText));
+        Controls.Explain.SetAutoScrollBar(true);
 
         string key = "";
         if (PlayerAccount.GenerateTextKey(ref key))
         {
             string text = key;
-            AccountId.Window.SetText(text);
+            Controls.AccountId.SetText(text);
         }
-        AccountId.Window.Focus();
+        Controls.AccountId.Focus();
 
         Time = -1.5;
         Closing = false;
-        Choice = 0;
-        Back.Window.SetFrozen(true);
-        SelectServer.Window.SetFrozen(true);
-        AccountId.Window.Hide();
-        Explain.Window.Hide();
-        AccountBoxPosition = AccountBox.Window.Transform.Translation;
+        Choice = PageChoice.None;
+        Controls.Back.SetFrozen(true);
+        Controls.SelectServer.SetFrozen(true);
+        Controls.AccountId.Hide();
+        Controls.Explain.Hide();
+        AccountBoxPosition = Controls.AccountBox.Transform.Translation;
         return true;
     }
 
@@ -87,9 +81,9 @@ public class PageAccountSelect : UIPage.MasterWindow
         Vector right = new((float)Time, 0.0f, 0.0f);
         Vector left = new((float)(-Time), 0.0f, 0.0f);
         Vector upward = new(0.0f, (float)Time, 0.0f);
-        Intro.SetOffset(Back.Window, right);
-        Intro.SetOffset(SelectServer.Window, left);
-        AccountBox.Window.MoveTo(AccountBoxPosition + upward);
+        Intro.SetOffset(Controls.Back, right);
+        Intro.SetOffset(Controls.SelectServer, left);
+        Controls.AccountBox.MoveTo(AccountBoxPosition + upward);
     }
 
     public override void Update()
@@ -104,39 +98,39 @@ public class PageAccountSelect : UIPage.MasterWindow
             else
             {
                 Vector none = new(0.0f, 0.0f, 0.0f);
-                Intro.SetOffset(Back.Window, none);
-                Intro.SetOffset(SelectServer.Window, none);
-                AccountBox.Window.MoveTo(AccountBoxPosition);
-                Explain.Window.Show();
-                AccountId.Window.Show();
-                Back.Window.SetFrozen(false);
-                SelectServer.Window.SetFrozen(false);
+                Intro.SetOffset(Controls.Back, none);
+                Intro.SetOffset(Controls.SelectServer, none);
+                Controls.AccountBox.MoveTo(AccountBoxPosition);
+                Controls.Explain.Show();
+                Controls.AccountId.Show();
+                Controls.Back.SetFrozen(false);
+                Controls.SelectServer.SetFrozen(false);
                 SetTips(true);
                 Time = 2.0;
             }
             if (Time > -0.8 && Time < -0.1)
             {
-                InterfaceSound.Play(InterfaceSound.MotionSwish);
+                InterfaceSound.Play(InterfaceSoundId.MotionSwish);
             }
         }
-        if (Closing && Choice != 0)
+        if (Closing && Choice != PageChoice.None)
         {
             Time -= FrameTiming.GetDelta() * 1.5;
             Slide();
             if (Time <= -0.9)
             {
-                Back.Window.Hide();
-                Explain.Window.Hide();
-                SelectServer.Window.Hide();
-                AccountId.Window.Hide();
-                AccountBox.Window.Hide();
-                if (Choice == unchecked((uint)-1))
+                Controls.Back.Hide();
+                Controls.Explain.Hide();
+                Controls.SelectServer.Hide();
+                Controls.AccountId.Hide();
+                Controls.AccountBox.Hide();
+                if (Choice == PageChoice.Back)
                 {
-                    NextState = Intro.Menu;
+                    NextState = IntroState.Menu;
                 }
-                else if (Choice == 1)
+                else if (Choice == PageChoice.Next)
                 {
-                    NextState = Intro.Servers;
+                    NextState = IntroState.Servers;
                 }
                 Closing = false;
             }
@@ -149,20 +143,20 @@ public class PageAccountSelect : UIPage.MasterWindow
     {
         Closing = true;
         Time = 0.0;
-        Back.Window.Enabled = false;
-        SelectServer.Window.Enabled = false;
-        Back.Window.SetFrozen(true);
-        SelectServer.Window.SetFrozen(true);
-        AccountId.Window.Hide();
-        Explain.Window.Hide();
-        InterfaceSound.Play(InterfaceSound.MotionSwish);
+        Controls.Back.Enabled = false;
+        Controls.SelectServer.Enabled = false;
+        Controls.Back.SetFrozen(true);
+        Controls.SelectServer.SetFrozen(true);
+        Controls.AccountId.Hide();
+        Controls.Explain.Hide();
+        InterfaceSound.Play(InterfaceSoundId.MotionSwish);
         SetTips(false);
     }
 
     public void Accept()
     {
         string text = "";
-        AccountId.Window.GetText(ref text, 41);
+        Controls.AccountId.GetText(ref text, MaxAccountIdLength + 1);
         char[] chars = text.ToCharArray();
         for (int characterIndex = 0; characterIndex < chars.Length; characterIndex++)
         {
@@ -173,40 +167,40 @@ public class PageAccountSelect : UIPage.MasterWindow
         if (PlayerAccount.SetTextKey(ref key))
         {
             Close();
-            Choice = 1;
+            Choice = PageChoice.Next;
         }
         else
         {
-            GeneralDialogs.ShowError(1898, false);
-            Choice = 0;
+            GeneralDialogs.ShowError(IdsInvalidAccountId, false);
+            Choice = PageChoice.None;
         }
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (command == ControlNotification.TextMessageButtonClicked)
+        if (command == WindowCommand.TextMessageButtonClicked)
         {
-            InterfaceSound.PlayOrRestart(InterfaceSound.SelectItem);
-            switch (value)
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.SelectItem);
+            switch ((AccountPageButton)value)
             {
-                case AccountButtonSelectServer:
+                case AccountPageButton.SelectServer:
                     Accept();
                     return true;
-                case AccountButtonBack:
+                case AccountPageButton.Back:
                     Close();
-                    Choice = unchecked((uint)-1);
+                    Choice = PageChoice.Back;
                     return true;
             }
             return false;
         }
         switch (command)
         {
-            case ControlNotification.EditEntered:
+            case WindowCommand.EditEntered:
                 Accept();
                 return true;
-            case ControlNotification.EditCancelled:
+            case WindowCommand.EditCancelled:
                 Close();
-                Choice = unchecked((uint)-1);
+                Choice = PageChoice.Back;
                 return true;
         }
         return false;
@@ -214,43 +208,50 @@ public class PageAccountSelect : UIPage.MasterWindow
 
     public void SetTips(bool value)
     {
-        AccountId.Window.SetHasTip(value);
-        SelectServer.Window.SetHasTip(value);
-        Back.Window.SetHasTip(value);
+        Controls.AccountId.SetHasTip(value);
+        Controls.SelectServer.SetHasTip(value);
+        Controls.Back.SetHasTip(value);
     }
 
-    public override bool Handle(int @event)
+    public override bool Handle(UserCommand @event)
     {
         if (@event != UserCommand.Cancel)
         {
             return base.Handle(@event);
         }
         Close();
-        Choice = unchecked((uint)-1);
+        Choice = PageChoice.Back;
         return true;
     }
 
     public UIPage.PageLoader Loader = new();
 
-    public int NextState;
+    public IntroState NextState;
 
     public double Time;
 
     public bool Closing;
 
-    public uint Choice;
+    public PageChoice Choice;
 
     public Vector AccountBoxPosition;
 
-    public UIPage.WindowReference<UITextEdit> AccountId = new();
+    public ControlSet Controls => _controls ?? throw new InvalidOperationException("The page is not set up.");
 
-    public UIPage.WindowReference<UITextMessageButton> SelectServer = new();
+    private ControlSet? _controls;
 
-    public UIPage.WindowReference<UITextMessageButton> Back = new();
+    public sealed class ControlSet(PageAccountSelect page)
+    {
+        public readonly UITextEdit AccountId = page.RequireWindow<UITextEdit>("AccountID");
 
-    public UIPage.WindowReference<UIRichTextWindow> Explain = new();
+        public readonly UITextMessageButton SelectServer = page.RequireWindow<UITextMessageButton>("SelectServer");
 
-    public UIPage.WindowReference<Window3D> AccountBox = new();
+        public readonly UITextMessageButton Back = page.RequireWindow<UITextMessageButton>("Back");
+
+        public readonly UIRichTextWindow Explain = page.RequireWindow<UIRichTextWindow>("Explain");
+
+        public readonly Window3D AccountBox = page.RequireWindow<Window3D>("AccountBoxShort");
+    }
 
     public RenderDisplayList ExplainText = new();
 
@@ -261,7 +262,13 @@ public class PageAccountSelect : UIPage.MasterWindow
         base.Destruct();
     }
 
-    public const int AccountButtonBack = 1001;
+    private const StringId IdsAccountIdTip = (StringId)2762;
 
-    public const int AccountButtonSelectServer = 1002;
+    private const StringId IdsNewAccountTip = (StringId)2766;
+
+    private const StringId IdsAccountIdExplanation = (StringId)0x60005;
+
+    private const StringId IdsInvalidAccountId = (StringId)1898;
+
+    private const int MaxAccountIdLength = 40;
 }

@@ -12,10 +12,10 @@ public class RoomCameraState
 
     public float FarClip;
 
-    internal static RoomCameraState From(BaseCamera? camera)
+    internal static RoomCameraState From(BaseCamera camera)
     {
         RoomCameraState state = new();
-        state.Orientation = new Quaternion(camera!.GetOrientation());
+        state.Orientation = new Quaternion(camera.GetOrientation());
         state.Position = camera.GetPosition();
         state.Fov = camera.GetFovx();
         state.NearClip = camera.GetZnear();
@@ -23,10 +23,10 @@ public class RoomCameraState
         return state;
     }
 
-    internal static RoomCameraState From(RoomCameraInfo? roomCamera)
+    internal static RoomCameraState From(RoomCameraInfo roomCamera)
     {
         RoomCameraState state = new();
-        state.Orientation = new Quaternion(roomCamera!.Csys.Orientation);
+        state.Orientation = new Quaternion(roomCamera.Csys.Orientation);
         state.Position = roomCamera.Csys.Position;
         state.Fov = roomCamera.Fov;
         state.NearClip = roomCamera.NearPlane;
@@ -34,7 +34,7 @@ public class RoomCameraState
         return state;
     }
 
-    internal static void Apply(BaseCamera? camera, RoomCameraState state)
+    internal static void Apply(BaseCamera camera, RoomCameraState state)
     {
         RoomCamera.SetTransform(camera, new Transform(new Matrix3(state.Orientation), state.Position));
         RoomCamera.SetFov(camera, state.Fov);

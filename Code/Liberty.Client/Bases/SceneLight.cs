@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Bases;
 
@@ -26,13 +27,13 @@ public class SceneLight
         EngineLight.SetAmbient(rgb);
     }
 
-    public static SceneLight? Create(Csys frame, global::Liberty.Engine.Thorn.D3DLight values, in Vector direction, byte group)
+    public static SceneLight Create(Csys frame, global::Liberty.Engine.Thorn.D3DLight values, in Vector direction, byte group)
     {
         SceneLight light = new SceneLight();
-        light.Light = new EngineLight(EngineLight.Invalid);
+        light.Light = new EngineLight(LightType.Invalid);
 
         global::Liberty.Engine.Thorn.D3DLight d3d = values;
-        if (d3d.Type == global::Liberty.Engine.Thorn.D3DLightType.Point)
+        if (d3d.Type == LightType.Point)
         {
             d3d.Theta = MathConstants.Pi;
             d3d.Phi = MathConstants.Pi;
@@ -75,7 +76,7 @@ public class SceneLight
 
     internal static bool LightStrength(global::Liberty.Engine.Thorn.D3DLight light, in Vector position, in Vector direction, in Vector point, ref float strength)
     {
-        if (light.Type == global::Liberty.Engine.Thorn.D3DLightType.Directional)
+        if (light.Type == LightType.Directional)
         {
             strength = 3.0f;
             return true;
@@ -91,7 +92,7 @@ public class SceneLight
         Vector offset = point - position;
         float distanceSquared = offset.MagnitudeSquared();
         float scale = 2.0f;
-        if (light.Type != global::Liberty.Engine.Thorn.D3DLightType.Point && distanceSquared >= 0.00001)
+        if (light.Type != LightType.Point && distanceSquared >= 0.00001)
         {
             float cosine = (float)(Vector.Dot(direction, offset) / global::System.Math.Sqrt(distanceSquared));
             if (global::System.Math.Cos(light.Phi * 0.5f) >= cosine)

@@ -4,6 +4,6 @@ public class ClientDestroyCharacterPacket : CharacterIdPacket
 {
     public ClientDestroyCharacterPacket()
     {
-        SetType(ClientPacketType.DestroyCharacter);
+        SetType(PacketType.DestroyCharacter);
     }
 }

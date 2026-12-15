@@ -1,12 +1,14 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+using Liberty.Client.Bases;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Flight;
 
 public class TractorEffect : Effect
 {
-    public TractorEffect() : base(EffectTypes.TractorBeam)
+    public TractorEffect() : base(EffectType.TractorBeam)
     {
-        Tractor = null;
         Color = new Vector(0.0f, 0.0f, 0.0f);
         LineShape = null;
         BulbShape = null;
@@ -17,23 +19,24 @@ public class TractorEffect : Effect
         return true;
     }
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         return true;
     }
 
-    public ClientTractor? Tractor;
+    [AllowNull]
+    public ClientTractor Tractor { get => field ?? throw new InvalidOperationException("The beam has no tractor."); set; }
     public Vector Color;
     public Shape? LineShape;
     public Shape? BulbShape;
 
     internal const int MaxArmIndex = 10;
 
-    public bool Init(ClientTractor? tractor)
+    public bool Init(ClientTractor tractor)
     {
         Tractor = tractor;
 
-        byte[] rgb = ((ArchetypeClient.Tractor)tractor.Tractor().GetArchetype().ClientObject).Color;
+        byte[] rgb = tractor.RequiredTractor.GetArchetype().RequireClientObject<ArchetypeClient.Tractor>().Color;
         Color = new Vector(rgb[0], rgb[1], rgb[2]) * (1.0f / 255.0f);
 
         LineShape = ShapeMap.Effects.FindShape("line");
@@ -54,20 +57,20 @@ public class TractorEffect : Effect
 
     public override float GetSphere(ref Vector center)
     {
-        TractorEquip tractor = Tractor.Tractor();
+        TractorEquip tractor = Tractor.RequiredTractor;
 
         center = tractor.GetSourcePosition();
         return tractor.TractorArchetype().MaxLength;
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         return Visible(camera);
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        TractorEquip tractor = Tractor.Tractor();
+        TractorEquip tractor = Tractor.RequiredTractor;
         if (!tractor.IsFunctioning())
         {
             return;
@@ -78,12 +81,12 @@ public class TractorEffect : Effect
         BeamSegment beam = new BeamSegment();
         beam.Color = Color;
         beam.Wander = 0.2f;
-        beam.Texture = LineShape.Texture;
+        beam.Texture = Require(LineShape).Texture;
         beam.Eye = camera.Position;
         beam.Thickness = 1.0f;
 
-        OpenGl.DepthMask(0);
-        OpenGl.Disable(OpenGl.CullFace);
+        OpenGl.DepthMask(false);
+        OpenGl.Disable(GlCapability.CullFace);
         OpenGl.SetCamera(camera);
 
         int count = 0;
@@ -158,8 +161,8 @@ public class TractorEffect : Effect
             ++count;
         }
 
-        OpenGl.DepthMask(1);
-        OpenGl.Enable(OpenGl.CullFace);
-        OpenGl.Disable(OpenGl.Blend);
+        OpenGl.DepthMask(true);
+        OpenGl.Enable(GlCapability.CullFace);
+        OpenGl.Disable(GlCapability.Blend);
     }
 }

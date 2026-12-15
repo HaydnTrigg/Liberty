@@ -4,27 +4,27 @@ namespace Liberty.Game.Network;
 
 public class CommonTractorObjectsPacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public ushort Tractor = 0;
-    public List<uint> Objects = new();
+    public List<ObjectId> Objects = new();
 
     public CommonTractorObjectsPacket()
     {
-        SetType(CommonPacketType.TractorObjects);
+        SetType(PacketType.TractorObjects);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteUInt16(Tractor) ||
             !WriteUInt16((ushort)Objects.Count))
         {
             return PacketResult.WriteFailed;
         }
-        foreach (uint @object in Objects)
+        foreach (ObjectId @object in Objects)
         {
-            if (!WriteUInt32(@object))
+            if (!WriteId(@object))
             {
                 return PacketResult.WriteFailed;
             }
@@ -32,11 +32,11 @@ public class CommonTractorObjectsPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort count = 0;
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadUInt16(ref Tractor) ||
             !ReadUInt16(ref count))
         {
@@ -44,8 +44,8 @@ public class CommonTractorObjectsPacket : Packet
         }
         for (ushort objectIndex = 0; objectIndex < count; objectIndex++)
         {
-            uint @object = 0;
-            if (!ReadUInt32(ref @object))
+            ObjectId @object = ObjectId.None;
+            if (!ReadId(ref @object))
             {
                 return Cursor.Error;
             }

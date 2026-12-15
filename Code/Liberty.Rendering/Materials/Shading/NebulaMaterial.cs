@@ -16,22 +16,22 @@ public class NebulaMaterial : MaterialBase
     [
         TextureNameOption("Dt_name", "Texture Name"),
         WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressU, "Dt_flags", "Texture U Address Mode"),
-        AddressModeOption(MaterialOptionFlags.AddressV, "Dt_flags", "Texture V Address Mode"),
+        AddressUOption("Dt_flags", "Texture U Address Mode"),
+        AddressVOption("Dt_flags", "Texture V Address Mode"),
     ];
 
-    private static readonly (RenderState State, uint Value)[] s_renderAdditive =
+    private static readonly (RenderState State, StateValue Value)[] s_renderAdditive =
     [
-        (RenderState.Lighting, 0),
-        (RenderState.SpecularEnable, 0),
-        (RenderState.AlphaBlendEnable, 1),
-        (RenderState.SourceBlend, D3D8Values.BlendSourceAlpha),
-        (RenderState.DestinationBlend, D3D8Values.BlendOne),
+        (RenderState.Lighting, false),
+        (RenderState.SpecularEnable, false),
+        (RenderState.AlphaBlendEnable, true),
+        (RenderState.SourceBlend, BlendFactor.SourceAlpha),
+        (RenderState.DestinationBlend, BlendFactor.One),
     ];
 
     public override string TypeName => "Nebula";
 
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.Translucent | MaterialFlags.OpacityPass;
+    public override bool IsTranslucent => true;
 
     protected override MaterialOption[] Options => s_optionTable;
 

@@ -8,10 +8,12 @@ public class EncounterShipMachine : EncounterObjectMachine
     {
     }
 
-    public EncounterObject? Find(uint objectId)
+    public EncounterObject? Find(ObjectId objectId)
     {
         return Ships.Find(objectId);
     }
+
+    public EncounterObject Get(ObjectId objectId) => Ships.Require(objectId);
 
     public void Add(EncounterShip record)
     {
@@ -26,7 +28,7 @@ public class EncounterShipMachine : EncounterObjectMachine
         base.Destruct();
     }
 
-    public override bool HandleEvent(StateMachineEvent? @event, int state)
+    public override bool HandleEvent(StateMachineEvent @event, int state)
     {
         if (state != 0)
         {
@@ -34,7 +36,7 @@ public class EncounterShipMachine : EncounterObjectMachine
         }
 
         ObjectDestroyedMessage? destroyedMessage =
-            (ObjectDestroyedMessage?)StateMachineEvents.GetControllerData(@event, (int)ControllerMessage.ObjectDestroyed);
+            StateMachineEvents.GetControllerMessage<ObjectDestroyedMessage>(@event);
         if (destroyedMessage != null)
         {
             EncounterShip? ship = (EncounterShip?)Find(destroyedMessage.Object);
@@ -42,7 +44,7 @@ public class EncounterShipMachine : EncounterObjectMachine
             {
                 ship.State = EncounterObjectState.Destroyed;
 
-                ShipStateMessage destroyed = new(EncounterMessageId.ShipDestroyed, ship.Object);
+                EncounterShipDestroyedMessage destroyed = new() { Object = ship.Object };
                 SendImmediateMessage(destroyed, Owner);
 
                 EncounterObjectList group = FindGroup(ship.GroupId);
@@ -50,23 +52,23 @@ public class EncounterShipMachine : EncounterObjectMachine
                 bool targetsLeft = false;
                 foreach (EncounterObject? other in group)
                 {
-                    if (other!.State == EncounterObjectState.Destroyed)
+                    if (other.State == EncounterObjectState.Destroyed)
                     {
                         destroyedCount++;
                     }
-                    if (other.State == EncounterObjectState.Alive && other.Flags.HasFlag(EncounterObjectFlags.Target))
+                    if (other.State == EncounterObjectState.Alive && other.IsTarget)
                     {
                         targetsLeft = true;
                     }
                 }
                 if (destroyedCount == (uint)group.Count)
                 {
-                    ShipStateMessage groupDestroyed = new(EncounterMessageId.ShipGroupDestroyed, ship.Object);
+                    EncounterShipGroupDestroyedMessage groupDestroyed = new() { Object = ship.Object };
                     SendImmediateMessage(groupDestroyed, Owner);
                 }
-                if (ship.Flags.HasFlag(EncounterObjectFlags.Target) && !targetsLeft)
+                if (ship.IsTarget && !targetsLeft)
                 {
-                    ShipStateMessage last = new(EncounterMessageId.ShipLastDestroyed, ship.Object);
+                    EncounterShipLastDestroyedMessage last = new() { Object = ship.Object };
                     SendImmediateMessage(last, Owner);
                 }
             }
@@ -75,13 +77,13 @@ public class EncounterShipMachine : EncounterObjectMachine
         return false;
     }
 
-    public EncounterObjectList Find(int role, int state, EncounterObjectFlags flags)
+    public EncounterObjectList Find(EncounterShipRole? role, EncounterObjectState state, bool targetsOnly = false)
     {
         EncounterObjectList result = new();
         foreach (EncounterObject? ship in Ships)
         {
-            if ((role == 0 || ((EncounterShip)ship!).Role == role) && (state == 0 || ship!.State == state) &&
-                (flags == EncounterObjectFlags.None || (ship!.Flags & flags) != 0))
+            if ((role == null || ((EncounterShip)ship).Role == role) && ship.State == state &&
+                (!targetsOnly || ship.IsTarget))
             {
                 result.Add(ship);
             }
@@ -96,7 +98,7 @@ public class EncounterShipMachine : EncounterObjectMachine
         {
             foreach (EncounterObject? ship in Ships)
             {
-                if (((EncounterShip)ship!).GroupId == group)
+                if (((EncounterShip)ship).GroupId == group)
                 {
                     result.Add(ship);
                 }

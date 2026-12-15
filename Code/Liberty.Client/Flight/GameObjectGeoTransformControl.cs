@@ -12,18 +12,20 @@ public class GameObjectGeoTransformControl : GeoTransformControl
 
     public override void GetPosition(ref Vector value)
     {
-        if (Object.Get() != null)
+        SpaceObject? watched = Object.Get();
+        if (watched != null)
         {
-            World.Translation = Object.Get()!.GetPosition();
+            World.Translation = watched.GetPosition();
         }
         value = Frame.InverseRotateTranslate(World.Translation);
     }
 
     public override void GetOrientation(ref Matrix3 value)
     {
-        if (Object.Get() != null)
+        SpaceObject? watched = Object.Get();
+        if (watched != null)
         {
-            World.Orientation = Object.Get()!.GetOrientation();
+            World.Orientation = watched.GetOrientation();
         }
         value = Frame.Orientation.Transpose() * World.Orientation;
     }

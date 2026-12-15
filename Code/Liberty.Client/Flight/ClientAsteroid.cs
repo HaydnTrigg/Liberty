@@ -25,7 +25,7 @@ public static class ClientAsteroid
 
         public void Delete() => Destruct();
 
-        public void Update(CommonAsteroids.AsteroidMarker? marker)
+        public void Update(CommonAsteroids.AsteroidMarker marker)
         {
             Asteroids.TryGetValue(marker.Id, out ClientGameObject? existing);
             if (marker.Active)
@@ -58,19 +58,19 @@ public static class ClientAsteroid
 
     public class MediumAsteroid : ClientGameObject
     {
-        public MediumAsteroid() : base((uint)ObjectKind.Asteroid)
+        public MediumAsteroid() : base(ObjectKind.Asteroid)
         {
         }
 
         public bool Mine;
 
-        public override bool FindCommonObject(uint id)
+        public override bool FindCommonObject(ObjectId id)
         {
             ((ICommonObjectLink)this).SetCommonObject(GameObject.Find(id, GameObject.Class.Asteroid));
             return Link.CommonObject != null;
         }
 
-        public override void HitByObject(CollisionContact collision, ushort subObject, ClientGameObject? other)
+        public override void HitByObject(CollisionContact collision, ushort subObject, ClientGameObject other)
         {
             if (Mine && Ship.Cast(other) != null)
             {
@@ -82,11 +82,11 @@ public static class ClientAsteroid
             }
         }
 
-        public override void HitObject(ClientGameObject? other, ushort otherSubObject)
+        public override void HitObject(ClientGameObject other, ushort otherSubObject)
         {
             if (Mine)
             {
-                if (other.GetId() != 0 && (GameMode.IsSinglePlayer() || other.OwnerPlayer() == Player.ClientId))
+                if (other.GetId() != ObjectId.None && (GameMode.IsSinglePlayer() || other.OwnerPlayer() == Player.ClientId))
                 {
                     BadlandsCollisionInfo hit = default;
                     hit.Mine = GetId();
@@ -111,7 +111,7 @@ public static class ClientAsteroid
                 GameLog.Warning("asteroid_mine told to explode but has no explosion archetype");
                 return;
             }
-            if (Explosion.Process != ExplosionAction.ProcessNone)
+            if (Explosion.Process != ExplosionProcess.None)
             {
                 GameLog.Warning("Explosion process for asteroid should be set to none");
                 return;
@@ -123,7 +123,7 @@ public static class ClientAsteroid
 
     public class DynamicAsteroid : ClientGameObject
     {
-        public DynamicAsteroid(DynamicAsteroidManager? owner) : base((uint)ObjectKind.DynamicAsteroid)
+        public DynamicAsteroid(DynamicAsteroidManager? owner) : base(ObjectKind.DynamicAsteroid)
         {
             Manager = owner;
             Alive = false;
@@ -131,7 +131,7 @@ public static class ClientAsteroid
             Alpha = 0.0f;
         }
 
-        public override bool FindCommonObject(uint id)
+        public override bool FindCommonObject(ObjectId id)
         {
             return false;
         }
@@ -140,7 +140,7 @@ public static class ClientAsteroid
         {
             if (Link.CommonObject != null)
             {
-                PhysicsSystem.SetCollisionState(Link.CommonObject, enabled);
+                PhysicsSystem.SetCollisionState(RequiredCommonObject, enabled);
             }
         }
 
@@ -164,22 +164,22 @@ public static class ClientAsteroid
             base.Destruct();
         }
 
-        public override int QueryObjectType(ref ObjectType type)
+        public override ObjectResult QueryObjectType(ref ObjectType type)
         {
             type = ObjectType.Asteroid;
-            return 0;
+            return ObjectResult.Ok;
         }
 
-        public override void MakeCommonObject(Archetype.Root? archetype)
+        public override void MakeCommonObject(Archetype.Root archetype)
         {
             CreateCommonObject(GameObject.Class.DynamicAsteroid, archetype);
-            Link.CommonObject.Open(archetype);
+            RequiredCommonObject.Open(archetype);
         }
 
         public void Place(in Vector position, float maxVelocity, float maxAngularVelocity)
         {
             Matrix3 orientation = Matrix3.Identity;
-            PhysicsSystem.BeamWithChildren(Link.CommonObject, position, orientation, true);
+            PhysicsSystem.BeamWithChildren(RequiredCommonObject, position, orientation, true);
 
             float x = (float)(SpaceRandom.NextFraction() * 2.0 - 1.0);
             float y = (float)(SpaceRandom.NextFraction() * 2.0 - 1.0);
@@ -189,22 +189,22 @@ public static class ClientAsteroid
             direction.Y = y > 0.0f ? y * y : -(y * y);
             direction.Z = z > 0.0f ? z * z : -(z * z);
             direction *= maxVelocity;
-            Vector currentVelocity = PhysicsSystem.GetVelocity(Link.CommonObject);
-            PhysicsSystem.AddToVelocity(Link.CommonObject, direction - currentVelocity);
+            Vector currentVelocity = PhysicsSystem.GetVelocity(RequiredCommonObject);
+            PhysicsSystem.AddToVelocity(RequiredCommonObject, direction - currentVelocity);
 
-            Vector spin = PhysicsSystem.GetLocalAngularVelocity(Link.CommonObject);
+            Vector spin = PhysicsSystem.GetLocalAngularVelocity(RequiredCommonObject);
             float randomY = (float)SpaceRandom.NextFraction();
             float randomX = (float)SpaceRandom.NextFraction();
             Vector targetSpin = default;
             targetSpin.X = randomX * maxAngularVelocity * 2.0f - maxAngularVelocity;
             targetSpin.Y = randomY * maxAngularVelocity * 2.0f - maxAngularVelocity;
             targetSpin.Z = GameRandom.NextSingle(-maxAngularVelocity, maxAngularVelocity);
-            PhysicsSystem.AddToLocalAngularVelocity(Link.CommonObject, targetSpin - spin);
+            PhysicsSystem.AddToLocalAngularVelocity(RequiredCommonObject, targetSpin - spin);
 
             SetStrength(0.0f);
         }
 
-        public override void Collide(CollisionContact collision, ClientGameObject? other, ushort otherSubObject)
+        public override void Collide(CollisionContact collision, ClientGameObject other, ushort otherSubObject)
         {
             other.HitByObject(collision, otherSubObject, this);
             if (!Alive)
@@ -221,7 +221,7 @@ public static class ClientAsteroid
             {
                 return;
             }
-            Universe.Zone? lootZone = Manager.CommonField.GetLootableZone(Manager.CameraPosition);
+            Universe.Zone? lootZone = Require(Manager.CommonField).GetLootableZone(Manager.CameraPosition);
             if (lootZone == null)
             {
                 return;
@@ -233,8 +233,8 @@ public static class ClientAsteroid
                 float range = loot.DynamicLootCountMax - minimum;
                 float scale = Manager.InverseDensity;
                 int count = FloatToInt(GameRandom.NextSingle() * scale * range + minimum + 0.5f);
-                ClientMain.Server.MineAsteroid(CurrentSystem.GetId(), GetPosition(), loot.DynamicLootContainer.Id,
-                    loot.DynamicLootCommodity.Id, (uint)count);
+                ClientMain.Server.MineAsteroid(CurrentSystem.GetId(), GetPosition(), new ArchetypeId(loot.DynamicLootContainer.Id),
+                    new ArchetypeId(loot.DynamicLootCommodity.Id), (uint)count);
             }
         }
 
@@ -246,7 +246,7 @@ public static class ClientAsteroid
             Vector point = position ?? GetPosition();
             if (Explosion != null)
             {
-                if (Explosion.Process != ExplosionAction.ProcessNone)
+                if (Explosion.Process != ExplosionProcess.None)
                 {
                     GameLog.Warning("Explosion process for dynamic asteroid should be set to NONE");
                     return;
@@ -255,7 +255,7 @@ public static class ClientAsteroid
             }
         }
 
-        public void StartEffect(Archetype.Root? archetype)
+        public void StartEffect(Archetype.Root archetype)
         {
             if (Effect.Alive())
             {

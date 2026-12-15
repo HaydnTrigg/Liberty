@@ -15,7 +15,7 @@ public class StaticDockingCamera : GameCamera
         Elapsed = 0.0f;
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
     {
         bool result = base.Activate(pane);
         Letterbox.Set(1.0f, 3.0f);
@@ -33,7 +33,7 @@ public class StaticDockingCamera : GameCamera
     public override void SetTarget(SpaceObject? @object)
     {
         PlayerControls.ResetDirection();
-        PlayerControls.StrafeBurst(0);
+        PlayerControls.StrafeBurst(StrafeDirection.None);
         Target.CopyFrom(@object);
     }
 

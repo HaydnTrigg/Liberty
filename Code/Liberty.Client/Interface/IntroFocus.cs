@@ -6,9 +6,9 @@ namespace Liberty.Client.Interface;
 
 public class IntroFocus : GameEnvironment
 {
-    public override int GetKind()
+    public override GameEnvironmentKind GetKind()
     {
-        return 2;
+        return GameEnvironmentKind.Intro;
     }
 
     public override void Init()
@@ -30,34 +30,34 @@ public class IntroFocus : GameEnvironment
         Player.ClearGroupMission();
         LoginManager.Instance.Reset();
         CharacterSet = false;
-        PreviousState = Intro.None;
+        PreviousState = IntroState.None;
         EnteredMode = Intro.s_returnMode;
-        Intro.s_returnMode = Intro.ReturnNone;
-        if (EnteredMode == Intro.ReturnNone)
+        Intro.s_returnMode = IntroReturnMode.None;
+        if (EnteredMode == IntroReturnMode.None)
         {
-            State = Intro.Menu;
+            State = IntroState.Menu;
             if (!StartSinglePlayer())
             {
-                State = Intro.Quit;
+                State = IntroState.Quit;
             }
         }
-        else if (EnteredMode == Intro.ReturnCharacters || EnteredMode == Intro.ReturnRespawn)
+        else if (EnteredMode == IntroReturnMode.Characters || EnteredMode == IntroReturnMode.Respawn)
         {
-            State = Intro.Return;
+            State = IntroState.Return;
         }
-        else if (EnteredMode == Intro.ReturnServerList)
+        else if (EnteredMode == IntroReturnMode.ServerList)
         {
-            State = Intro.Servers;
+            State = IntroState.Servers;
         }
         else if (!StartSinglePlayer())
         {
-            State = Intro.Quit;
+            State = IntroState.Quit;
         }
 
         OpenPage = null;
         Image.Load(Intro.s_screenLogo);
 
-        if (!Intro.s_drawScripts || EnteredMode == Intro.ReturnRespawn)
+        if (!Intro.s_drawScripts || EnteredMode == IntroReturnMode.Respawn)
         {
             return true;
         }
@@ -99,11 +99,11 @@ public class IntroFocus : GameEnvironment
 
     public void StartScene(string? name)
     {
-        uint baseId = Universe.GetBaseId(name);
+        BaseId baseId = Universe.GetBaseId(name);
         Mouse.SetCursor("Arrow", true);
         Mouse.SetEnabled(true);
         BarMade = false;
-        Sound.SetViewMode(SoundViewCutScene);
+        Sound.SetViewMode(SoundViewMode.CutScene);
         ScreenFade.SetAlpha(1.0f);
         ScreenFade.Fade(0.0f, (float)(1.0 / ScreenFade.Duration));
         ScriptSequenceController.Instance.Init();
@@ -117,9 +117,9 @@ public class IntroFocus : GameEnvironment
     {
         LocationController.Instance.LeaveCurrentBase();
         ScriptSequenceController.Instance.Shutdown();
-        uint baseId = 0;
+        BaseId baseId = BaseId.None;
         Player.SetBase(baseId);
-        Player.SetLocation(0);
+        Player.SetLocation(RoomId.None);
         ScreenFade.SetAlpha(1.0f);
         ScreenFade.Fade(0.0f, (float)(1.0 / ScreenFade.Duration));
         LocationController.Instance.Offline = false;
@@ -134,9 +134,9 @@ public class IntroFocus : GameEnvironment
         }
     }
 
-    public void OpenWindow(Window3D? page)
+    public void OpenWindow(Window3D page)
     {
-        page.Setup(null, 0);
+        page.Setup(null, null);
         OpenPage = page;
     }
 
@@ -153,23 +153,23 @@ public class IntroFocus : GameEnvironment
         Image.Release();
     }
 
-    public void ExitState(int left)
+    public void ExitState(IntroState left)
     {
         switch (left)
         {
-            case Intro.Servers:
+            case IntroState.Servers:
                 Intro.s_serverSelectOpen = false;
                 break;
 
-            case Intro.Options:
-                this.State = Intro.Menu;
+            case IntroState.Options:
+                this.State = IntroState.Menu;
                 break;
         }
     }
 
-    public override int Update(float deltaTime)
+    public override GameState Update(float deltaTime)
     {
-        int result = 0;
+        GameState result = GameState.None;
         bool changed = false;
         while (State != PreviousState)
         {
@@ -184,54 +184,54 @@ public class IntroFocus : GameEnvironment
 
         switch (State)
         {
-            case Intro.Menu:
+            case IntroState.Menu:
             {
-                int selection = Intro.GetTypeSelect().Selection;
-                if (selection != 0)
+                IntroState selection = Intro.GetTypeSelect().Selection;
+                if (selection != IntroState.None)
                 {
                     State = selection;
                 }
                 break;
             }
 
-            case Intro.Options:
+            case IntroState.Options:
             {
                 PageOptions page = Intro.GetPageOptions();
                 if (page.IsDone())
                 {
                     State = page.GetNext();
-                    page.NextState = Intro.None;
+                    page.NextState = IntroState.None;
                 }
                 break;
             }
 
-            case Intro.Game:
-                result = Player.IsDocked() ? 3 : 2;
+            case IntroState.Game:
+                result = Player.IsDocked() ? GameState.Base : GameState.Space;
                 break;
 
-            case Intro.Servers:
+            case IntroState.Servers:
             {
                 PageServerSelect page = Intro.GetPageServerSelect();
-                if (page.NextState != Intro.None)
+                if (page.NextState != IntroState.None)
                 {
                     State = page.NextState;
-                    page.NextState = Intro.None;
+                    page.NextState = IntroState.None;
                 }
                 break;
             }
 
-            case Intro.Account:
+            case IntroState.Account:
             {
                 PageAccountSelect page = Intro.GetPageAccountSelect();
-                if (page.NextState != Intro.None)
+                if (page.NextState != IntroState.None)
                 {
                     State = page.NextState;
-                    page.NextState = Intro.None;
+                    page.NextState = IntroState.None;
                 }
                 break;
             }
 
-            case Intro.Characters:
+            case IntroState.Characters:
             {
                 PageCharacterSelect page = Intro.GetPageCharacterSelect();
                 if (page.Gone)
@@ -240,13 +240,13 @@ public class IntroFocus : GameEnvironment
                     {
                         StopScene();
                     }
-                    if (EnteredMode == Intro.ReturnRespawn)
+                    if (EnteredMode == IntroReturnMode.Respawn)
                     {
                         LocationController.Instance.Offline = false;
                     }
                     page.LoadNow = true;
                 }
-                if (page.NextState != Intro.None)
+                if (page.NextState != IntroState.None)
                 {
                     State = page.NextState;
                     Character = page.Selected;
@@ -255,7 +255,7 @@ public class IntroFocus : GameEnvironment
                 break;
             }
 
-            case Intro.SingleCharacters:
+            case IntroState.SingleCharacters:
             {
                 PageCharacterSelectSingle page = Intro.GetPageCharacterSelectSingle();
                 if (page.Gone)
@@ -266,7 +266,7 @@ public class IntroFocus : GameEnvironment
                     }
                     page.LoadNow = true;
                 }
-                if (page.NextState != Intro.None)
+                if (page.NextState != IntroState.None)
                 {
                     State = page.NextState;
                     Character = page.Character;
@@ -275,19 +275,19 @@ public class IntroFocus : GameEnvironment
                 break;
             }
 
-            case Intro.NewCharacter:
+            case IntroState.NewCharacter:
                 if (Intro.GetPagePilotSelect().IsDone())
                 {
                     State = Intro.GetPagePilotSelect().GetNext();
                 }
                 break;
 
-            case Intro.Quit:
-                result = 1;
+            case IntroState.Quit:
+                result = GameState.Quit;
                 break;
         }
 
-        Sound.SetViewMode(SoundViewCutScene);
+        Sound.SetViewMode(SoundViewMode.CutScene);
         Sound.UpdateAll(null, deltaTime);
         if (!changed && Intro.s_drawScripts)
         {
@@ -309,7 +309,7 @@ public class IntroFocus : GameEnvironment
         ScriptSequenceController.Instance.Update(DoubleToInt(milliseconds));
         float stepSeconds = (float)step;
         LocationController.Instance.Update(stepSeconds);
-        foreach (SupportObject? supportObject in SupportObject.All())
+        foreach (SupportObject supportObject in SupportObject.All())
         {
             if (!supportObject.SkipUpdate)
             {
@@ -324,10 +324,10 @@ public class IntroFocus : GameEnvironment
             LoadingScreen.Start();
             OpenGl.SetViewportToCamera(null);
             OpenGl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+            OpenGl.Clear(color: true, depth: true);
             LocationController.Instance.DrawCurrentRoom();
             Image.Draw();
-            OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
+            OpenGl.Clear(color: false, depth: true);
             WindowManager.Draw();
             if (!FrameTiming.IsSuspended())
             {
@@ -351,7 +351,7 @@ public class IntroFocus : GameEnvironment
         bool selected = false;
         LoadingScreen.SetClear(true);
         LoadingScreen.Show();
-        if (Intro.s_drawScripts && EnteredMode != Intro.ReturnRespawn)
+        if (Intro.s_drawScripts && EnteredMode != IntroReturnMode.Respawn)
         {
             StopScene();
         }
@@ -371,15 +371,15 @@ public class IntroFocus : GameEnvironment
         LoadingProgress.Refresh();
         if (selected)
         {
-            State = Intro.Game;
+            State = IntroState.Game;
         }
         else if (!GameMode.IsSinglePlayer() && LoginManager.Instance.CharacterRefused())
         {
-            State = Intro.Characters;
+            State = IntroState.Characters;
         }
         else
         {
-            State = Intro.Servers;
+            State = IntroState.Servers;
         }
     }
 
@@ -387,7 +387,7 @@ public class IntroFocus : GameEnvironment
     {
         if (GameMode.IsSinglePlayer())
         {
-            State = Intro.SingleCharacters;
+            State = IntroState.SingleCharacters;
             return;
         }
 
@@ -396,7 +396,7 @@ public class IntroFocus : GameEnvironment
         account.LoadAccount();
         if (!account.VerifyAccount())
         {
-            State = Intro.Servers;
+            State = IntroState.Servers;
             return;
         }
 
@@ -406,20 +406,20 @@ public class IntroFocus : GameEnvironment
         if (ListServer.Login())
         {
             LoginManager.Instance.Reset();
-            State = Intro.Characters;
+            State = IntroState.Characters;
         }
         else
         {
-            State = Intro.Multiplayer;
+            State = IntroState.Multiplayer;
         }
     }
 
-    public void EnterState(int entered)
+    public void EnterState(IntroState entered)
     {
         LoadingProgress.Refresh();
         switch (entered)
         {
-            case Intro.Menu:
+            case IntroState.Menu:
                 if (Multiplayer)
                 {
                     ListServer.Disconnect();
@@ -427,7 +427,7 @@ public class IntroFocus : GameEnvironment
                     LoginManager.Instance.Reset();
                     if (!StartSinglePlayer())
                     {
-                        this.State = Intro.Quit;
+                        this.State = IntroState.Quit;
                     }
                 }
                 Mouse.SetEnabled(true);
@@ -437,47 +437,47 @@ public class IntroFocus : GameEnvironment
                 Intro.GetPageCharacterSelect().Character = Intro.s_noCharacter;
                 break;
 
-            case Intro.Return:
+            case IntroState.Return:
                 if (LoginManager.Instance.RequestCharacters() != WaitResult.None)
                 {
-                    if (EnteredMode == Intro.ReturnCharacters)
+                    if (EnteredMode == IntroReturnMode.Characters)
                     {
-                        this.State = Intro.Characters;
+                        this.State = IntroState.Characters;
                     }
                     else if (LoginManager.Instance.SelectCharacter(LoginManager.Instance.FindCharacter(Player.Name)))
                     {
-                        this.State = Intro.Game;
+                        this.State = IntroState.Game;
                     }
                 }
                 break;
 
-            case Intro.LoadGame:
-                this.State = Intro.Login;
+            case IntroState.LoadGame:
+                this.State = IntroState.Login;
                 break;
 
-            case Intro.Multiplayer:
+            case IntroState.Multiplayer:
             {
                 Intro.BeginMultiplayer();
-                this.State = Intro.Servers;
+                this.State = IntroState.Servers;
                 PlayerAccount account = new();
                 if (!account.LoadAccount() || !account.VerifyAccount())
                 {
-                    this.State = Intro.Account;
+                    this.State = IntroState.Account;
                 }
                 LoadingScreen.Show();
                 break;
             }
 
-            case Intro.Options:
+            case IntroState.Options:
                 CloseWindow();
                 OpenWindow(Intro.GetPageOptions());
                 break;
 
-            case Intro.StartingGame:
+            case IntroState.StartingGame:
                 StartGame();
                 break;
 
-            case Intro.Servers:
+            case IntroState.Servers:
             {
                 Intro.GetPageCharacterSelect().Character = Intro.s_noCharacter;
                 LoadingScreen.Show();
@@ -500,13 +500,13 @@ public class IntroFocus : GameEnvironment
                     }
                     else
                     {
-                        this.State = Intro.Menu;
+                        this.State = IntroState.Menu;
                     }
                 }
                 break;
             }
 
-            case Intro.Account:
+            case IntroState.Account:
             {
                 CloseWindow();
                 Mouse.SetEnabled(true);
@@ -524,17 +524,17 @@ public class IntroFocus : GameEnvironment
                     }
                     else
                     {
-                        this.State = Intro.Menu;
+                        this.State = IntroState.Menu;
                     }
                 }
                 break;
             }
 
-            case Intro.Login:
+            case IntroState.Login:
                 Login();
                 break;
 
-            case Intro.Characters:
+            case IntroState.Characters:
             {
                 Player.Reset();
                 CloseWindow();
@@ -549,12 +549,12 @@ public class IntroFocus : GameEnvironment
                 }
                 else
                 {
-                    this.State = Intro.Menu;
+                    this.State = IntroState.Menu;
                 }
                 break;
             }
 
-            case Intro.SingleCharacters:
+            case IntroState.SingleCharacters:
             {
                 CloseWindow();
                 PageCharacterSelectSingle page = Intro.GetPageCharacterSelectSingle();
@@ -565,16 +565,16 @@ public class IntroFocus : GameEnvironment
                 else
                 {
                     page.Time = -2.0;
-                    this.State = Intro.Menu;
+                    this.State = IntroState.Menu;
                 }
                 break;
             }
 
-            case Intro.NewCharacter:
+            case IntroState.NewCharacter:
                 CloseWindow();
                 if (!Intro.GetPagePilotSelect().Load("Interface\\intro\\PAGE_CharacterCreate.page"))
                 {
-                    this.State = Intro.Characters;
+                    this.State = IntroState.Characters;
                 }
                 else
                 {
@@ -582,23 +582,23 @@ public class IntroFocus : GameEnvironment
                 }
                 break;
 
-            case Intro.CharacterMade:
-                this.State = Intro.Characters;
+            case IntroState.CharacterMade:
+                this.State = IntroState.Characters;
                 break;
 
-            case Intro.NewGame:
+            case IntroState.NewGame:
             {
                 CharacterSet.CharacterInfo? newGame = LoginManager.Instance.GetNewGameCharacter();
                 if (newGame == null)
                 {
                     GameLog.Error("New game character file not found");
-                    this.State = Intro.Menu;
+                    this.State = IntroState.Menu;
                 }
                 else
                 {
                     Character = newGame.Id;
                     CharacterSet = true;
-                    this.State = Intro.StartingGame;
+                    this.State = IntroState.StartingGame;
                 }
                 break;
             }
@@ -606,9 +606,9 @@ public class IntroFocus : GameEnvironment
         LoadingProgress.Refresh();
     }
 
-    public int State = Intro.None;
+    public IntroState State = IntroState.None;
 
-    public int PreviousState = Intro.None;
+    public IntroState PreviousState = IntroState.None;
 
     public CharacterId Character = new();
 
@@ -624,7 +624,6 @@ public class IntroFocus : GameEnvironment
 
     public float SceneTime = 0.0f;
 
-    public int EnteredMode = Intro.ReturnNone;
+    public IntroReturnMode EnteredMode = IntroReturnMode.None;
 
-    internal const int SoundViewCutScene = 3;
 }

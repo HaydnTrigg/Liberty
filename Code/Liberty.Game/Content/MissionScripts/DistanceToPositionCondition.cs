@@ -6,13 +6,13 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class DistanceToPositionCondition : TriggerCondition
 {
-    public DistanceToPositionCondition(MissionBase? mission) : base(mission)
+    public DistanceToPositionCondition(MissionBase mission) : base(mission)
     {
         Object = "";
         Inside = false;
         Duration = 0.0f;
-        Tick = 0;
-        ObjectId = 0;
+        Tick = DistanceTick.TickAlways;
+        ObjectId = ObjectId.None;
     }
 
     public Vector Position;
@@ -27,11 +27,11 @@ public class DistanceToPositionCondition : TriggerCondition
 
     public float Duration;
 
-    public int Tick;
+    public DistanceTick Tick;
 
     public float LastDistanceSquared;
 
-    public uint ObjectId;
+    public ObjectId ObjectId;
 
     public override void Read(IniFileReader ini)
     {
@@ -65,9 +65,9 @@ public class DistanceToPositionCondition : TriggerCondition
         LastDistanceSquared = 0.0f;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null || !TriggerCondition.IsInSpace(Mission))
+        if (message is not HeartbeatMessage heartbeat || !TriggerCondition.IsInSpace(Mission))
         {
             return false;
         }
@@ -77,18 +77,18 @@ public class DistanceToPositionCondition : TriggerCondition
         Vector location = default;
         Matrix3 orientation = default;
 
-        if (NicknameId.IsNull(ObjectId) || !SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
+        if (!ObjectId.IsValid || !SpaceObjects.GetLocation(ObjectId, ref location, ref orientation))
         {
             return false;
         }
 
-        return TriggerCondition.CountDistance(TriggerCondition.SquaredDistance(location, Position), Inside, DistanceSquared, Tick, (float)data!,
+        return TriggerCondition.CountDistance(TriggerCondition.SquaredDistance(location, Position), Inside, DistanceSquared, Tick, heartbeat.Seconds,
             ref LastDistanceSquared, ref TimeLeft, Duration);
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_DistVec = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
+        file.WriteLine(Invariant($"Cnd_DistVec = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
     }
 
     public override void Load(IniFileReader ini)

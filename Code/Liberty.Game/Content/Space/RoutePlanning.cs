@@ -7,7 +7,7 @@ namespace Liberty.Game.Content.Space;
 
 public static class RoutePlanning
 {
-    public static bool PlanWaypoints(SystemInfo? system, in Vector origin, in Vector destination, List<GuideWaypoint> waypoints, float radius)
+    public static bool PlanWaypoints(SystemInfo system, in Vector origin, in Vector destination, List<GuideWaypoint> waypoints, float radius)
     {
         TradeLaneRing target = LaneRingFinder.FindNearestLaneEnd(system, destination);
         RoutePlanner planner = new(origin, destination);
@@ -63,7 +63,7 @@ public static class RoutePlanning
         return true;
     }
 
-    public static bool FindPlayerPath(SystemInfo? system, in Vector origin, in Vector destination, List<GuideWaypoint> path, float radius)
+    public static bool FindPlayerPath(SystemInfo system, in Vector origin, in Vector destination, List<GuideWaypoint> path, float radius)
     {
         bool found = PlanWaypoints(system, origin, destination, path, radius);
 
@@ -75,23 +75,23 @@ public static class RoutePlanning
         return found;
     }
 
-    public static void PlanRoute(SystemInfo? system, in Vector origin, in Vector destination, DirectiveList directives, float radius)
+    public static void PlanRoute(SystemInfo system, in Vector origin, in Vector destination, DirectiveList directives, float radius)
     {
         List<GuideWaypoint> waypoints = new();
 
         PlanWaypoints(system, origin, destination, waypoints, radius);
         foreach (GuideWaypoint waypoint in waypoints)
         {
-            if (waypoint.Kind == 0)
+            if (waypoint.Kind == GuideWaypointKind.TradeLane)
             {
-                NpcDirective.CreateWithPriority(NpcDirectiveType.Dock, out NpcDockDirective directive, 1);
+                NpcDirective.CreateWithPriority(NpcDirectiveType.Dock, out NpcDockDirective directive, ShipAi.DirectivePriority.MayFight);
                 directive.SetTarget(waypoint.StartRing, waypoint.EndRing);
                 directives.Add(directive);
             }
-            else if (waypoint.Kind == 1)
+            else if (waypoint.Kind == GuideWaypointKind.StraightFlight)
             {
-                NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective directive, 1);
-                directive.SetTarget(waypoint.End, radius, -1.0f, 0, false, false);
+                NpcDirective.CreateWithPriority(NpcDirectiveType.GotoPosition, out NpcGotoDirective directive, ShipAi.DirectivePriority.MayFight);
+                directive.SetTarget(waypoint.End, radius, -1.0f, ObjectId.None, false, false);
                 directives.Add(directive);
             }
         }
@@ -110,7 +110,7 @@ public static class RoutePlanning
     {
         GuideWaypoint reverse = new();
 
-        reverse.Kind = 0;
+        reverse.Kind = GuideWaypointKind.TradeLane;
         reverse.StartRing = leg.EndRing;
         reverse.EndRing = leg.StartRing;
         reverse.Start = leg.End;

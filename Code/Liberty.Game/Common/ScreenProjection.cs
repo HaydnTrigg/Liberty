@@ -2,9 +2,9 @@ namespace Liberty.Game.Common;
 
 public static class ScreenProjection
 {
-    public static bool GetBoundingCircle(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref float x, ref float y, ref float screenRadius)
+    public static bool GetBoundingCircle(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector center, float radius, ref float x, ref float y, ref float screenRadius)
     {
-        Vector view = new Transform(camera!.Orientation, camera.Position).InverseRotateTranslate(center);
+        Vector view = new Transform(camera.Orientation, camera.Position).InverseRotateTranslate(center);
         if (view.Z > -camera.ZNear)
         {
             return false;
@@ -36,7 +36,7 @@ public static class ScreenProjection
         return ((pane.Right - pane.Left + 1) >> 1) + screenRadius > offsetX && offsetY < ((pane.Bottom - pane.Top + 1) >> 1) + screenRadius;
     }
 
-    public static bool GetBoundingRectangle(global::Liberty.Engine.Cameras.IRenderCamera? camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane bounds)
+    public static bool GetBoundingRectangle(global::Liberty.Engine.Cameras.IRenderCamera camera, in Vector center, float radius, ref global::Liberty.Engine.Cameras.ViewPane bounds)
     {
         float x = 0;
         float y = 0;

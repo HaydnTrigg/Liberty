@@ -4,6 +4,6 @@ public class ServerGameflowCompleteScriptBehaviorListPacket : ValuePacket
 {
     public ServerGameflowCompleteScriptBehaviorListPacket()
     {
-        SetType(ServerPacketType.GameflowCompleteScriptBehaviorList);
+        SetType(PacketType.GameflowCompleteScriptBehaviorList);
     }
 }

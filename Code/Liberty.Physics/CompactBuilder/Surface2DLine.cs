@@ -5,8 +5,8 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class Surface2DLine : IIntrusiveListElement<Surface2DLine>
 {
-	public Surface2DLine Next;
-	public Surface2DLine Previous;
+	public Surface2DLine? Next;
+	public Surface2DLine? Previous;
 
 	public Surface2DPoint StartPoint;
 	public Surface2DPoint EndPoint;
@@ -14,19 +14,16 @@ internal class Surface2DLine : IIntrusiveListElement<Surface2DLine>
 	public float DeltaX;
 	public float DeltaY;
 
-	Surface2DLine IIntrusiveListElement<Surface2DLine>.Next { get => Next; set => Next = value; }
-	Surface2DLine IIntrusiveListElement<Surface2DLine>.Previous { get => Previous; set => Previous = value; }
+	Surface2DLine? IIntrusiveListElement<Surface2DLine>.Next { get => Next; set => Next = value; }
+	Surface2DLine? IIntrusiveListElement<Surface2DLine>.Previous { get => Previous; set => Previous = value; }
 
 	public Surface2DLine(Surface2DPoint startPoint, Surface2DPoint endPoint)
 	{
 		StartPoint = startPoint;
 		EndPoint = endPoint;
 
-		if (startPoint != null && endPoint != null)
-		{
-			this.DeltaX = endPoint.BasePoint.Coordinates[0] - startPoint.BasePoint.Coordinates[0];
-			this.DeltaY = endPoint.BasePoint.Coordinates[1] - startPoint.BasePoint.Coordinates[1];
-		}
+		this.DeltaX = endPoint.BasePoint.Coordinates[0] - startPoint.BasePoint.Coordinates[0];
+		this.DeltaY = endPoint.BasePoint.Coordinates[1] - startPoint.BasePoint.Coordinates[1];
 	}
 
 	public bool PointLiesToTheLeft(in FloatPoint point)
@@ -36,7 +33,7 @@ internal class Surface2DLine : IIntrusiveListElement<Surface2DLine>
 		return true;
 	}
 
-	public bool HasPoints(Surface2DPoint firstPoint, Surface2DPoint secondPoint = null)
+	public bool HasPoints(Surface2DPoint firstPoint, Surface2DPoint? secondPoint = null)
 	{
 		if (secondPoint == null)
 		{

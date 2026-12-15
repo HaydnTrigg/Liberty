@@ -6,12 +6,12 @@ public class CloakingDeviceEquip : AttachedEquip
     public bool Cloaking;
     public bool Cloaked;
 
-    public CloakingDeviceEquip(EquippedObject? owner, ushort id, Archetype.CloakingDevice? archetype, bool temporary) : base(EquipType.CloakingDevice, owner, id, archetype, temporary)
+    public CloakingDeviceEquip(EquippedObject owner, ushort id, Archetype.CloakingDevice archetype, bool temporary) : base(EquipType.CloakingDevice, owner, id, archetype, temporary)
     {
         Cloaking = false;
         Cloaked = false;
         ActivateOwn(true);
-        Timer = CloakingDeviceArchetype()!.CloakoutTime;
+        Timer = CloakingDeviceArchetype().CloakoutTime;
     }
 
     protected override void Destruct()
@@ -20,9 +20,9 @@ public class CloakingDeviceEquip : AttachedEquip
         base.Destruct();
     }
 
-    public Archetype.CloakingDevice? CloakingDeviceArchetype()
+    public Archetype.CloakingDevice CloakingDeviceArchetype()
     {
-        return (Archetype.CloakingDevice?)archetype;
+        return (Archetype.CloakingDevice)archetype;
     }
 
     public float CloakPercent()
@@ -33,7 +33,7 @@ public class CloakingDeviceEquip : AttachedEquip
         }
         if (Cloaking)
         {
-            float cloakOutTime = CloakingDeviceArchetype()!.CloakoutTime;
+            float cloakOutTime = CloakingDeviceArchetype().CloakoutTime;
             float percent = 1.0f;
             if (cloakOutTime > 0.001)
             {
@@ -41,7 +41,7 @@ public class CloakingDeviceEquip : AttachedEquip
             }
             return percent;
         }
-        float cloakInTime = CloakingDeviceArchetype()!.CloakinTime;
+        float cloakInTime = CloakingDeviceArchetype().CloakinTime;
         float uncloakedPercent = 0.0f;
         if (cloakInTime > 0.001)
         {
@@ -50,11 +50,11 @@ public class CloakingDeviceEquip : AttachedEquip
         return (float)(1.0 - uncloakedPercent);
     }
 
-    public override bool Update(float delta, UpdateFlags flags)
+    public override bool Update(float delta, UpdateLevel level)
     {
         if (!IsDestroyed() && Cloaking != Cloaked)
         {
-            float duration = Cloaking ? CloakingDeviceArchetype()!.CloakoutTime : CloakingDeviceArchetype()!.CloakinTime;
+            float duration = Cloaking ? CloakingDeviceArchetype().CloakoutTime : CloakingDeviceArchetype().CloakinTime;
             Timer += delta;
             if (Timer > duration)
             {
@@ -66,7 +66,7 @@ public class CloakingDeviceEquip : AttachedEquip
                 Owner.CloakPercentage = CloakPercent();
             }
         }
-        return base.Update(delta, flags);
+        return base.Update(delta, level);
     }
 
     public override bool Activate(bool activate)
@@ -93,11 +93,11 @@ public class CloakingDeviceEquip : AttachedEquip
                 float percent = CloakPercent();
                 if (Cloaking)
                 {
-                    Timer = (float)((1.0 - percent) * CloakingDeviceArchetype()!.CloakinTime);
+                    Timer = (float)((1.0 - percent) * CloakingDeviceArchetype().CloakinTime);
                 }
                 else
                 {
-                    Timer = percent * CloakingDeviceArchetype()!.CloakoutTime;
+                    Timer = percent * CloakingDeviceArchetype().CloakoutTime;
                 }
                 Cloaking = Active;
             }

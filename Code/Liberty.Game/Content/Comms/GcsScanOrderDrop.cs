@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsScanOrderDrop : GcsLine
 {
-    public GcsScanOrderDrop(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsScanOrderDrop(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         GcsLineParts.AddSingleLine(this, VoiceFlags.Scan, "gcs_scan_orderdrop");
     }

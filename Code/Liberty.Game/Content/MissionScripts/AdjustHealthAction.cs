@@ -9,7 +9,7 @@ public class AdjustHealthAction : TriggerAction
 
     public float Amount;
 
-    public AdjustHealthAction(MissionBase? mission) : base(mission)
+    public AdjustHealthAction(MissionBase mission) : base(mission)
     {
         Amount = 0.0f;
     }
@@ -22,9 +22,9 @@ public class AdjustHealthAction : TriggerAction
 
     public override void Execute()
     {
-        SortedDictionary<uint, float> healths = new();
+        SortedDictionary<ObjectId, float> healths = new();
 
-        for (LinkedListNode<uint>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
+        for (LinkedListNode<ObjectId>? node = Mission.LabelObjects.First(Label.Id); node != null; node = node.Next)
         {
             float health = 0.0f;
             SpaceObjects.GetRelativeHealth(node.Value, ref health);
@@ -40,7 +40,7 @@ public class AdjustHealthAction : TriggerAction
             healths.TryAdd(node.Value, health);
         }
 
-        foreach ((uint objectId, float health) in healths)
+        foreach ((ObjectId objectId, float health) in healths)
         {
             SpaceObjects.SetRelativeHealth(objectId, health);
         }

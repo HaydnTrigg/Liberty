@@ -2,22 +2,22 @@ namespace Liberty.Game.Network;
 
 public class ClientObjectCollisionPacket : Packet
 {
-    public uint Target = 0;
+    public ObjectId Target = ObjectId.None;
     public ushort SubObject = 0;
-    public uint Attacker = 0;
+    public ObjectId Attacker = ObjectId.None;
     public float Damage = 0.0f;
 
     public ClientObjectCollisionPacket()
     {
-        SetType(ClientPacketType.ObjectCollision);
+        SetType(PacketType.ObjectCollision);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Target) ||
+            !WriteId(Target) ||
             !WriteUInt16(SubObject) ||
-            !WriteUInt32(Attacker) ||
+            !WriteId(Attacker) ||
             !WriteSingle(Damage))
         {
             return PacketResult.WriteFailed;
@@ -25,12 +25,12 @@ public class ClientObjectCollisionPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Target) ||
+        if (!ReadId(ref Target) ||
             !ReadUInt16(ref SubObject) ||
-            !ReadUInt32(ref Attacker) ||
+            !ReadId(ref Attacker) ||
             !ReadSingle(ref Damage))
         {
             return Cursor.Error;

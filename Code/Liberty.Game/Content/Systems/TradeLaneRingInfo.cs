@@ -4,18 +4,18 @@ public class TradeLaneRingInfo
 {
     public TradeLaneRingInfo()
     {
-        RingId = 0;
-        PreviousRing = 0;
-        NextRing = 0;
+        RingId = ObjectId.None;
+        PreviousRing = ObjectId.None;
+        NextRing = ObjectId.None;
     }
 
-    public uint RingId;
+    public ObjectId RingId;
 
     public Vector Position;
 
     public Transform Transform = Transform.Identity;
 
-    public uint PreviousRing;
+    public ObjectId PreviousRing;
 
-    public uint NextRing;
+    public ObjectId NextRing;
 }

@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class LeadMark
@@ -10,6 +12,7 @@ public class LeadMark
     }
 
     public Watcher<SpaceObject> Object = new();
+    public SpaceObject RequiredObject => Object.Get() ?? throw new InvalidOperationException("The lead mark's object is gone.");
     public Vector Lead;
     public Vector ScreenPosition;
 

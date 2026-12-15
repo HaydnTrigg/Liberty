@@ -24,10 +24,10 @@ internal static class Crc16
 
     internal static readonly Crc16.Table s_table = Crc16.MakeTable();
 
-    public static ushort MakeId(string? name)
+    public static ushort MakeId(string name)
     {
         ushort id = 0xFFFF;
-        foreach (byte character in global::System.Text.Encoding.Latin1.GetBytes(name!))
+        foreach (byte character in global::System.Text.Encoding.Latin1.GetBytes(name))
         {
             if (character == 0)
             {

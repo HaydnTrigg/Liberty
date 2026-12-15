@@ -4,6 +4,6 @@ public class ClientDockPacket : ValuePacket
 {
     public ClientDockPacket()
     {
-        SetType(ClientPacketType.Dock);
+        SetType(PacketType.Dock);
     }
 }

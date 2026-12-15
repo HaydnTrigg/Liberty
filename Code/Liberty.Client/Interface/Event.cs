@@ -6,7 +6,7 @@ public static class Event
 {
     public interface IHandler
     {
-        bool Handle(int @event);
+        bool Handle(UserCommand @event);
 
         static void Destruct(IHandler self)
         {
@@ -15,20 +15,20 @@ public static class Event
             self.RemoveCancel();
         }
 
-        void Add(int @event)
+        void Add(UserCommand @event)
         {
-            Dictionary<int, List<Event.IHandler?>> handlers = KeyMap.Registry().Handlers;
-            if (!handlers.TryGetValue(@event, out List<Event.IHandler?>? registered))
+            Dictionary<UserCommand, List<Event.IHandler>> handlers = KeyMap.Registry().Handlers;
+            if (!handlers.TryGetValue(@event, out List<Event.IHandler>? registered))
             {
                 handlers[@event] = registered = [];
             }
             registered.Add(this);
         }
 
-        void Remove(int @event)
+        void Remove(UserCommand @event)
         {
-            Dictionary<int, List<Event.IHandler?>> handlers = KeyMap.Registry().Handlers;
-            if (handlers.TryGetValue(@event, out List<Event.IHandler?>? registered) &&
+            Dictionary<UserCommand, List<Event.IHandler>> handlers = KeyMap.Registry().Handlers;
+            if (handlers.TryGetValue(@event, out List<Event.IHandler>? registered) &&
                 registered.RemoveAll(handler => handler == this) != 0 && registered.Count == 0)
             {
                 handlers.Remove(@event);
@@ -37,8 +37,8 @@ public static class Event
 
         void RemoveAll()
         {
-            Dictionary<int, List<Event.IHandler?>> handlers = KeyMap.Registry().Handlers;
-            foreach ((int @event, List<Event.IHandler?> registered) in handlers)
+            Dictionary<UserCommand, List<Event.IHandler>> handlers = KeyMap.Registry().Handlers;
+            foreach ((UserCommand @event, List<Event.IHandler> registered) in handlers)
             {
                 if (registered.RemoveAll(handler => handler == this) != 0 && registered.Count == 0)
                 {

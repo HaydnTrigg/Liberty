@@ -6,31 +6,31 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsChatterHandler : GcsHandler
 {
-    public override void Handle(int message, object? data)
+    public override void Handle(ControllerMessage message)
     {
-        if (message != (int)ControllerMessage.Heartbeat)
+        if (message is not HeartbeatMessage)
         {
             return;
         }
 
-        VectorSet<ContentPlayer?> talked = new();
-        foreach (KeyValuePair<uint, ContentPlayer?> playerEntry in ContentModule.Current._players)
+        VectorSet<ContentPlayer> talked = new();
+        foreach (KeyValuePair<ClientId, ContentPlayer> playerEntry in ContentModule.Current._players)
         {
-            ContentPlayer? player = playerEntry.Value;
+            ContentPlayer player = playerEntry.Value;
             if (!player.HasShip() || talked.Contains(player) || !GameRandom.Chance(GcsHandlers.ChatterChance))
             {
                 continue;
             }
 
-            PlayerShip? ship = player.GetShip();
-            if (!GcsSettings.CanSendLine(25, ship.GetSystem(), 0, ship.GetId()))
+            PlayerShip ship = player.RequiredShip;
+            if (!GcsSettings.CanSendLine(GcsEventKind.Chatter, ship.GetSystem(), ObjectId.None, ship.GetId()))
             {
                 continue;
             }
 
-            SystemInfo? system = ship.GetSystem();
-            List<NpcShip?> candidates = new();
-            foreach (NpcShip? npc in system.Ships)
+            SystemInfo system = ship.RequiredSystem;
+            List<NpcShip> candidates = new();
+            foreach (NpcShip npc in system.Ships)
             {
                 if (npc.IsSpacePop() && !NpcDirectives.IsFollower(npc) && !npc.IsInCombat())
                 {
@@ -47,10 +47,10 @@ public class GcsChatterHandler : GcsHandler
                 if ((position - npcPosition).MagnitudeSquared() < GcsHandlers.ChatterDistanceSquared && !GcsHandlers.IsGroupInCombat(candidates[candidateIndex]))
                 {
                     partner = candidates[candidateIndex];
-                    foreach (KeyValuePair<uint, ContentPlayer?> other in ContentModule.Current._players)
+                    foreach (KeyValuePair<ClientId, ContentPlayer> other in ContentModule.Current._players)
                     {
                         if (!talked.Contains(other.Value) && other.Value.HasShip() &&
-                            (other.Value.GetShip().GetPosition() - npcPosition).MagnitudeSquared() < GcsHandlers.ChatterDistanceSquared)
+                            (other.Value.RequiredShip.GetPosition() - npcPosition).MagnitudeSquared() < GcsHandlers.ChatterDistanceSquared)
                         {
                             talked.AddUnique(other.Value);
                         }
@@ -67,20 +67,20 @@ public class GcsChatterHandler : GcsHandler
                 continue;
             }
 
-            GcsSettings.AddHistory(25, partner.GetId(), ship.GetId());
+            GcsSettings.AddHistory(GcsEventKind.Chatter, partner.GetId(), ship.GetId());
 
             GcsChatterEvent @event = new(system, partner);
             if (GameRandom.Chance(GcsHandlers.ChatterRumorChance))
             {
-                @event.Topic = 2;
+                @event.Topic = GcsChatterTopic.Rumor;
             }
             else if (GameRandom.Chance(GcsHandlers.ChatterWingChance))
             {
-                @event.Topic = 1;
+                @event.Topic = GcsChatterTopic.WingStatus;
             }
             else
             {
-                @event.Topic = 0;
+                @event.Topic = GcsChatterTopic.SmallTalk;
             }
             ContentModule.Current._gcsManager.Handle(@event);
         }

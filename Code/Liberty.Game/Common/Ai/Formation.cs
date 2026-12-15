@@ -1,7 +1,13 @@
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Common.Ai;
 
 public class Formation
 {
+    public const int MaxFollowers = 32;
+
+    public const int ListedFollowers = 16;
+
     public void Reset()
     {
         InLane = false;
@@ -17,14 +23,14 @@ public class Formation
 
     public float ForceAttackCycleTime;
     public float ExitTime;
-    public PilotState? Pilot;
+    public readonly PilotState Pilot;
     public Watcher<SpaceObject> Leader = new();
     public Watcher<SpaceObject> FollowLeader = new();
-    public SpaceObject?[] Followers = new SpaceObject?[32];
+    public SpaceObject?[] Followers = new SpaceObject?[MaxFollowers];
     public float FreeTurnAngle;
     public float SlowTurnAngle;
-    public int LaneRing;
-    public int LaneNextRing;
+    public ObjectId LaneRing;
+    public ObjectId LaneNextRing;
     public bool InLane;
     public bool LeaderGone;
     public bool LeaderDocking;
@@ -44,8 +50,9 @@ public class Formation
 
     public void Delete() => Destruct();
 
-    public Formation()
+    public Formation(PilotState pilot)
     {
+        Pilot = pilot;
         FreeTurnAngle = 0.1f;
         SlowTurnAngle = 0.2f;
         Exiting = false;
@@ -57,8 +64,8 @@ public class Formation
         Leader.Set(null);
         FollowLeader.Set(null);
         LeaderDocking = false;
-        LaneRing = 0;
-        LaneNextRing = 0;
+        LaneRing = ObjectId.None;
+        LaneNextRing = ObjectId.None;
         LeaderHoldsFire = false;
         ForceAttack = false;
         LeaderDying = false;
@@ -66,30 +73,18 @@ public class Formation
         LeftFormation = false;
     }
 
-    public void Initialize(PilotState? pilot)
-    {
-        if (pilot.Ship.Get() == null)
-        {
-            return;
-        }
-        Pilot = pilot;
-    }
-
     public void UpdatePersonality()
     {
-        if (Pilot != null)
-        {
-            ForceAttack = Pilot.Personality.Job.ForceAttackFormation;
-        }
+        ForceAttack = Pilot.Personality.Job.ForceAttackFormation;
     }
 
-    public void ObjectDestroyed(uint id)
+    public void ObjectDestroyed(ObjectId id)
     {
-        if (Leader.Get() != null && Leader.Get().GetId() == id)
+        if (Leader.Get() is SpaceObject leader && leader.GetId() == id)
         {
             Leader.Set(null);
         }
-        if (FollowLeader.Get() != null && FollowLeader.Get().GetId() == id)
+        if (FollowLeader.Get() is SpaceObject followLeader && followLeader.GetId() == id)
         {
             FollowLeader.Set(null);
         }
@@ -173,15 +168,15 @@ public class Formation
         }
 
         bool cruise = false;
-        Pilot.Ship.Get().IsCruiseActive(ref cruise);
-        int thrust = cruise ? (int)MotionEstimate.ThrustEquipType.Cruise : (int)MotionEstimate.ThrustEquipType.Normal;
+        Pilot.RequiredShip.IsCruiseActive(ref cruise);
+        MotionEstimate.ThrustEquipType thrust = cruise ? MotionEstimate.ThrustEquipType.Cruise : MotionEstimate.ThrustEquipType.Normal;
         float speed = TurnHelper.GetSpeed(Pilot.Ship.Get(), 1.0f, thrust);
         float turnSpeed = float.MaxValue;
         limit.Speed = speed;
         limit.Throttle = 1.0f;
         limit.FollowersInPlace = true;
 
-        uint count = (uint)Ship.Cast(Pilot.Ship.Get().GetCommonObject()).GetFormationFollowers(Followers, 32);
+        uint count = (uint)Pilot.RequiredShip.RequireCommonObject<Ship>().GetFormationFollowers(Followers, MaxFollowers);
         if (count == 0)
         {
             return false;
@@ -199,7 +194,7 @@ public class Formation
                 continue;
             }
 
-            float followerSpeed = follower.GetSpeed(1.0f, (MotionEstimate.ThrustEquipType)thrust);
+            float followerSpeed = follower.GetSpeed(1.0f, thrust);
             speed = followerSpeed < speed ? followerSpeed : speed;
             float followerTurnSpeed = follower.GetAngularSpeedXY(1.0f, 0.0f);
             turnSpeed = followerTurnSpeed < turnSpeed ? followerTurnSpeed : turnSpeed;
@@ -267,16 +262,16 @@ public class Formation
         return true;
     }
 
-    public bool IsFollower(uint id)
+    public bool IsFollower(ObjectId id)
     {
         if (Pilot.Ship.Get() == null)
         {
             return false;
         }
-        uint count = (uint)Pilot.Ship.Get().GetFormationFollowers(Followers, 32);
+        uint count = (uint)Pilot.RequiredShip.GetFormationFollowers(Followers, MaxFollowers);
         for (uint followerIndex = 0; followerIndex < count; followerIndex++)
         {
-            if (Followers[followerIndex] != null && Followers[followerIndex].GetId() == id)
+            if (Followers[followerIndex] is SpaceObject follower && follower.GetId() == id)
             {
                 return true;
             }
@@ -284,7 +279,7 @@ public class Formation
         return false;
     }
 
-    public void SetFormationInfo(bool newInLane, int newRing, int newNextRing, bool newInstant)
+    public void SetFormationInfo(bool newInLane, ObjectId newRing, ObjectId newNextRing, bool newInstant)
     {
         InLane = newInLane;
         LaneRing = newRing;
@@ -294,8 +289,8 @@ public class Formation
 
     public void GetFormationInfo(FormationInfo formationInfo)
     {
-        formationInfo.Ring = (uint)LaneRing;
-        formationInfo.NextRing = (uint)LaneNextRing;
+        formationInfo.Ring = LaneRing;
+        formationInfo.NextRing = LaneNextRing;
         formationInfo.InLane = InLane;
         formationInfo.Instant = LaneInstant;
     }
@@ -308,26 +303,26 @@ public class Formation
     public void UpdateLeader()
     {
         SpaceObject? leader = null;
-        if (Pilot != null && Pilot.Ship.Get() != null)
+        if (Pilot.Ship.Get() != null)
         {
-            Pilot.Ship.Get().GetFormationLeader(ref leader);
+            Pilot.RequiredShip.GetFormationLeader(ref leader);
         }
         if (leader != null && leader.GetId() != Pilot.OwnShip.GetId() && !leader.IsDying())
         {
             SetLeader(leader);
 
             LeaderHoldsFire = false;
-            if (EquippedObject.Cast(leader.GetCommonObject()).GetBehaviorInterface() is BehaviorManager manager)
+            if (leader.RequireCommonObject<EquippedObject>().GetBehaviorInterface() is BehaviorManager manager)
             {
-                DirectiveInfo? directive = manager.GetCurrentDirective();
-                LeaderHoldsFire = directive.Kind == 1 && directive.FireWeapons == 0;
+                DirectiveInfo directive = manager.GetCurrentDirective();
+                LeaderHoldsFire = directive.Kind == DirectiveInfoKind.Behavior && directive.FireWeapons == ShipAi.DirectivePriority.HoldFire;
             }
         }
         else
         {
             if ((leader != null && leader.IsDying()) || (!LeftFormation && !LeaderDying && Leader.Get() != null && !LeaderGone))
             {
-                Pilot.Ship.Get().RequestDockCancel(5);
+                Pilot.RequiredShip.RequestDockCancel(DockCancelReason.FormationLost);
             }
             SetLeader(null);
         }
@@ -342,11 +337,11 @@ public class Formation
             {
                 return;
             }
-            if (Leader.Get() != null && Leader.Get().GetId() != leader.GetId())
+            if (Leader.Get() is SpaceObject oldLeader && oldLeader.GetId() != leader.GetId())
             {
                 LeaderDying = false;
             }
-            if (Leader.Get() == null || leader.GetId() != Leader.Get().GetId())
+            if (Leader.Get() is not SpaceObject currentLeader || leader.GetId() != currentLeader.GetId())
             {
                 Reset();
             }
@@ -368,11 +363,11 @@ public class Formation
         {
             if (leader != null)
             {
-                if (FollowLeader.Get() != null && FollowLeader.Get().GetId() != leader.GetId())
+                if (FollowLeader.Get() is SpaceObject oldLeader && oldLeader.GetId() != leader.GetId())
                 {
                     LeaderDying = false;
                 }
-                if (FollowLeader.Get() == null || leader.GetId() != FollowLeader.Get().GetId())
+                if (FollowLeader.Get() is not SpaceObject currentLeader || leader.GetId() != currentLeader.GetId())
                 {
                     Reset();
                 }
@@ -383,7 +378,7 @@ public class Formation
             }
             FollowLeader.Set(leader);
         }
-        Pilot.Ship.Get().SetFollowLeader(FollowLeader.Get());
+        Pilot.RequiredShip.SetFollowLeader(FollowLeader.Get());
     }
 
     public SpaceObject? GetLeader()
@@ -418,11 +413,11 @@ public class Formation
         }
         if (Exiting || !ForceAttack)
         {
-            return Pilot.Manager.CurrentBehavior == BehaviorTypes.Formation && Exiting &&
+            return Pilot.Manager.CurrentBehavior == BehaviorType.Formation && Exiting &&
                 ExitTime < Pilot.Personality.Formation.FormationExitMaxTime;
         }
         BehaviorManager? manager = BehaviorManager.GetOrCreate(leader);
-        return (manager == null || manager.CurrentBehavior != BehaviorTypes.Face) &&
+        return (manager == null || manager.CurrentBehavior != BehaviorType.Face) &&
             ForceAttackCycleTime <= Pilot.Personality.Formation.ForceAttackFormationActiveTime;
     }
 
@@ -439,13 +434,13 @@ public class Formation
     public void BreakFormation(float time)
     {
         SpaceObject? leader = null;
-        Pilot.Ship.Get().GetFormationLeader(ref leader);
+        Pilot.RequiredShip.GetFormationLeader(ref leader);
         if (leader != null)
         {
-            Pilot.Manager.NotifyFollowers(leader, 1, 0.0f);
+            Pilot.Manager.NotifyFollowers(leader, FollowerOrder.EndForceAttack, 0.0f);
             if (time > 0.0f)
             {
-                Pilot.Manager.NotifyFollowers(leader, 2, time);
+                Pilot.Manager.NotifyFollowers(leader, FollowerOrder.ForceAttack, time);
             }
         }
     }
@@ -453,17 +448,17 @@ public class Formation
     public void Regroup()
     {
         SpaceObject? leader = null;
-        Pilot.Ship.Get().GetFormationLeader(ref leader);
+        Pilot.RequiredShip.GetFormationLeader(ref leader);
         if (leader != null)
         {
-            Pilot.Manager.NotifyFollowers(leader, 2, 0.0f);
+            Pilot.Manager.NotifyFollowers(leader, FollowerOrder.ForceAttack, 0.0f);
         }
     }
 
     public void Leave()
     {
         LeftFormation = true;
-        uint id = Pilot.OwnShip.GetId();
-        Pilot.Ship.Get().RequestCancel(1, id, 0xFFFFFFFFu);
+        ObjectId id = Pilot.OwnShip.GetId();
+        Pilot.RequiredShip.RequestCancel(ShipRequest.Formation, id);
     }
 }

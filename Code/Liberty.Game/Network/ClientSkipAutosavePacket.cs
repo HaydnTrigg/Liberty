@@ -4,6 +4,6 @@ public class ClientSkipAutosavePacket : Packet
 {
     public ClientSkipAutosavePacket()
     {
-        SetType(ClientPacketType.SkipAutosave);
+        SetType(PacketType.SkipAutosave);
     }
 }

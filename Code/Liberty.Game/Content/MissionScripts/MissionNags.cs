@@ -12,14 +12,14 @@ public static class MissionNags
 
     internal const int NagCount = 4;
 
-    internal static SpaceNpc? FindNagNpc(MissionBase? mission, string objectName)
+    internal static SpaceNpc? FindNagNpc(MissionBase mission, string objectName)
     {
         if (string.Equals(objectName, "none", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
 
-        MissionShip? ship = mission!.FindMissionShip(objectName);
+        MissionShip? ship = mission.FindMissionShip(objectName);
         if (ship == null)
         {
             return null;
@@ -33,13 +33,13 @@ public static class MissionNags
         return npc;
     }
 
-    internal static void SetNagSpeaker(MissionNag? nag, MissionBase? mission, SpaceNpc? npc)
+    internal static void SetNagSpeaker(MissionNag nag, MissionBase mission, SpaceNpc? npc)
     {
-        nag!.Client = mission!.OwnerClient;
-        nag.System = mission.OwnerPlayer!.GetSystem()!.GetId();
+        nag.Client = mission.OwnerClient;
+        nag.System = mission.OwnerSystem.GetId();
         nag.Costume = npc != null ? npc.Costume : null;
         nag.Voice = npc != null ? npc.Voice : 0;
-        nag.IndividualName = npc != null ? npc.IndividualName : 1;
+        nag.IndividualName = npc != null ? npc.IndividualName : FormattedStringIds.IdsSpace;
     }
 
     internal static void ReadNagCombat(IniFileReader ini, uint index, ref bool inCombat, ref bool outOfCombat)
@@ -49,7 +49,7 @@ public static class MissionNags
             return;
         }
 
-        string? value = ini.GetValueString(index);
+        string value = ini.GetValueString(index);
         if (string.Equals(value, "NAG_IN_COMBAT", StringComparison.OrdinalIgnoreCase))
         {
             inCombat = true;

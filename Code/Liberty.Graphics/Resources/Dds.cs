@@ -37,7 +37,7 @@ internal static class Dds
             Width = header.Width,
             Height = header.Height,
             MipLevels = header.FileLevels,
-            Format = (uint)header.Format,
+            Format = header.Format,
             ImageFileFormat = ImageFileDds,
         };
         return GraphicsResult.Ok;
@@ -153,9 +153,9 @@ internal static class Dds
                 upper = pixels;
             }
 
-            for (int level = 1; makeMips && level < texture.Levels; level++)
+            for (int level = 1; makeMips && upper != null && level < texture.Levels; level++)
             {
-                byte[] lower = BoxFilter(upper!, texture.LevelWidth(level - 1), texture.LevelHeight(level - 1), texture.LevelWidth(level), texture.LevelHeight(level));
+                byte[] lower = BoxFilter(upper, texture.LevelWidth(level - 1), texture.LevelHeight(level - 1), texture.LevelWidth(level), texture.LevelHeight(level));
                 texture.Upload(face, level, lower, texture.LevelWidth(level) * 4);
                 upper = lower;
             }

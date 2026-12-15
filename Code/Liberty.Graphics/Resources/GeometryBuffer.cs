@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Graphics.Interop;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
@@ -38,6 +39,7 @@ internal sealed class GeometryBuffer : IDisposable
 
     public uint Count { get; private set; }
 
+    [MemberNotNullWhen(true, nameof(_buffer))]
     public bool HasMemory => _buffer != null;
 
     public ID3D11Buffer? Buffer => _buffer;
@@ -146,7 +148,7 @@ internal sealed class GeometryBuffer : IDisposable
         {
             if (_contents == null && _lockedBefore)
             {
-                _contents = ReadContents();
+                _contents = ReadContents(_buffer);
             }
             _lockedBefore = true;
             _lockedBytes = _contents != null ? _contents.AsMemory((int)(start * Stride)) : new byte[count * Stride];
@@ -169,27 +171,27 @@ internal sealed class GeometryBuffer : IDisposable
         int bytes = (int)_lockCount * Stride;
         if (IsIndexBuffer)
         {
-            Write<ushort>(_indices.AsSpan((int)_lockStart, (int)_lockCount), bytes);
+            Write<ushort>(_buffer, _indices.AsSpan((int)_lockStart, (int)_lockCount), bytes);
         }
         else
         {
-            Write<byte>(_lockedBytes.Span[..bytes], bytes);
+            Write<byte>(_buffer, _lockedBytes.Span[..bytes], bytes);
         }
         _locked = false;
         _lockedBytes = default;
         return true;
     }
 
-    private byte[]? ReadContents()
+    private byte[]? ReadContents(ID3D11Buffer buffer)
     {
         uint length = (uint)Stride * Count;
         BufferDescription description = new() { ByteWidth = length, Usage = Usage.Staging, CpuAccessFlags = CpuAccessFlags.Read };
-        if (!HResult.Check(_device.Device.CreateBuffer(description, out ID3D11Buffer? created), "CreateBuffer(vertex buffer read back)"))
+        if (!HResult.Check(_device.Device.CreateBuffer(description, out ID3D11Buffer? created), "CreateBuffer(vertex buffer read back)") || created == null)
         {
             return null;
         }
-        using ID3D11Buffer readBack = created!;
-        _device.Context.CopyResource(readBack, _buffer!);
+        using ID3D11Buffer readBack = created;
+        _device.Context.CopyResource(readBack, buffer);
         byte[] result = new byte[length];
         if (!HResult.Check(_device.Context.Read(readBack, 0, (int)length, 1, result), "Map(vertex buffer read back)"))
         {
@@ -198,7 +200,7 @@ internal sealed class GeometryBuffer : IDisposable
         return result;
     }
 
-    private void Write<T>(ReadOnlySpan<T> elements, int bytes) where T : unmanaged
+    private void Write<T>(ID3D11Buffer buffer, ReadOnlySpan<T> elements, int bytes) where T : unmanaged
     {
         uint offset = _lockStart * (uint)Stride;
         if (bytes == 0)
@@ -207,11 +209,11 @@ internal sealed class GeometryBuffer : IDisposable
         }
         if (IsDynamic)
         {
-            HResult.Check(_device.Context.Write(_buffer!, _lockDiscards ? MapType.WriteDiscard : MapType.WriteNoOverwrite, offset, elements),
+            HResult.Check(_device.Context.Write(buffer, _lockDiscards ? MapType.WriteDiscard : MapType.WriteNoOverwrite, offset, elements),
                 IsIndexBuffer ? "Map(index buffer)" : "Map(vertex buffer)");
             return;
         }
-        _device.Context.UpdateBuffer(_buffer!, offset, elements);
+        _device.Context.UpdateBuffer(buffer, offset, elements);
     }
 
     public void Release()

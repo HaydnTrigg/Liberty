@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Client.Common;
 
 public class ObjectHandle
@@ -45,12 +46,12 @@ public class ObjectHandle
         {
             var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
 
-            if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
             {
                 LoadMaterials(file, materials);
 
                 int archetype = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-                result = Archetype.Load(fileSystem, ref archetype);
+                result = Archetype.Load(Require(fileSystem), ref archetype);
                 if (result)
                 {
                     Create(archetype);
@@ -124,19 +125,19 @@ public class ObjectHandle
 
     public void UpdateInstance()
     {
-        EngineHost.Engine.UpdateInstance(Instance, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
+        EngineHost.Engine.UpdateInstance(Instance, 0.0f);
     }
 
     public float GetBoundingSphere(ref Vector center)
     {
         float radius = 0.0f;
-        EngineHost.Engine.GetInstanceBoundingSphere(Instance, global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(Instance, out radius, out center);
         center = EngineHost.Engine.GetTransform(Instance) * center;
         return radius;
     }
 
-    public void DrawInstance(global::Liberty.Engine.Cameras.IRenderCamera? camera, global::Liberty.Rendering.Meshes.RenderFlags flags)
+    public void DrawInstance(global::Liberty.Engine.Cameras.IRenderCamera camera, bool skipCulling = false)
     {
-        RenderHost.Renderer.RenderInstance(camera!, Instance, 1.0f, flags, null, null);
+        RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { SkipCulling = skipCulling }, null, null);
     }
 }

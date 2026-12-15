@@ -7,7 +7,7 @@ public class EmpathyRate
         return Rate < other.Rate;
     }
 
-    public uint Group;
+    public ReputationGroupId Group;
 
     public float Rate;
 }

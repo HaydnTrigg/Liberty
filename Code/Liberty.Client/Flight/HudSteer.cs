@@ -74,7 +74,7 @@ public class HudSteer : IHudItem
             transform.Orientation.Scale(along * 0.5f + 0.1f);
             Arrow.SetTransform(transform);
             Arrow.UpdateInstance();
-            ((ObjectHandle)Arrow).DrawInstance(WindowManager.Camera, 0);
+            ((ObjectHandle)Arrow).DrawInstance(WindowManager.Camera);
         }
         WindowManager.EndDraw();
     }

@@ -1,15 +1,16 @@
+using System;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Common;
 
 public class ThrustManager
 {
-    public ThrustManager()
+    public ThrustManager(PilotState pilot)
     {
-        Pilot = null;
+        Pilot = pilot;
     }
 
-    public PilotState? Pilot;
+    public PilotState Pilot { get; }
 
     public float MaxThrottle;
 
@@ -25,15 +26,14 @@ public class ThrustManager
 
     public bool AutoAvoidance;
 
-    public void Initialize(PilotState? pilot)
+    public void Initialize()
     {
-        if (pilot.Ship.Get() == null)
+        if (Pilot.Ship.Get() == null)
         {
             return;
         }
-        Pilot = pilot;
         AutoLevel = true;
-        AutoAvoidance = !Pilot.Ship.Get().IsPlayer();
+        AutoAvoidance = !Pilot.RequiredShip.IsPlayer();
         EngineOn = false;
         CruiseOn = false;
         MaxThrottle = 5.0f;
@@ -45,14 +45,14 @@ public class ThrustManager
     {
         CruiseAllowed = Pilot.Manager.PathfindManager.IsClear();
         bool cruise = false;
-        Pilot.Ship.Get().IsCruiseActive(ref cruise);
+        Pilot.RequiredShip.IsCruiseActive(ref cruise);
         if (cruise && !CruiseAllowed)
         {
             EngageCruise(false);
         }
     }
 
-    public bool SetThrottle(float throttle, int type)
+    public bool SetThrottle(float throttle, ThrottleType type)
     {
         if (Pilot.Ship.Get() == null)
         {
@@ -60,15 +60,15 @@ public class ThrustManager
         }
 
         float value = MaxThrottle < throttle ? MaxThrottle : throttle;
-        if (!CruiseAllowed && type == CruiseThrottle)
+        if (!CruiseAllowed && type == ThrottleType.Cruise)
         {
-            type = EngineThrottle;
+            type = ThrottleType.Engine;
         }
 
-        SpaceObject? ship = Pilot.Ship.Get();
+        SpaceObject ship = Pilot.RequiredShip;
         switch (type)
         {
-            case EngineThrottle:
+            case ThrottleType.Engine:
             {
                 value = 1.0f < value ? 1.0f : (value < -1.0f ? -1.0f : value);
                 SetEngine(true);
@@ -77,7 +77,7 @@ public class ThrustManager
                 ship.IsCruiseActive(ref cruise, ref charging);
                 if (cruise || CruiseOn)
                 {
-                    ship.ToggleCruise(false, false, -1);
+                    ship.ToggleCruise(false, false, ClientId.Local);
                     CruiseOn = false;
                 }
                 SetEngine(true);
@@ -85,7 +85,7 @@ public class ThrustManager
                 break;
             }
 
-            case CruiseThrottle:
+            case ThrottleType.Cruise:
             {
                 float limited = CruiseThrottleLimit < value ? CruiseThrottleLimit : value;
                 value = limited < 0.0f ? 0.0f : limited;
@@ -104,7 +104,7 @@ public class ThrustManager
                     ship.IsCruiseActive(ref active, ref activeCharging);
                     if (!active || !CruiseOn)
                     {
-                        ship.ToggleCruise(true, false, -1);
+                        ship.ToggleCruise(true, false, ClientId.Local);
                         CruiseOn = true;
                     }
                 }
@@ -120,9 +120,9 @@ public class ThrustManager
 
     public void SetAxisThrottle(in Vector throttle)
     {
-        if (Pilot.Ship.Get() != null && Pilot.Ship.Get().GetAxisThrottle(ref AxisThrottle) == 0 && !throttle.Equal(AxisThrottle, 0.001f))
+        if (Pilot.Ship.Get() != null && Pilot.RequiredShip.GetAxisThrottle(ref AxisThrottle) == ObjectResult.Ok && !throttle.Equal(AxisThrottle, 0.001f))
         {
-            Pilot.Ship.Get().SetAxisThrottle(throttle);
+            Pilot.RequiredShip.SetAxisThrottle(throttle);
             AxisThrottle = throttle;
         }
     }
@@ -135,11 +135,11 @@ public class ThrustManager
         {
             clampedNudge = TurnHelper.Normalized(clampedNudge);
         }
-        Vector shipFrameNudge = Matrix3.TransposeMultiply(TurnHelper.GetOrientation(Pilot.Ship.Get()), clampedNudge);
+        Vector shipFrameNudge = Matrix3.TransposeMultiply(TurnHelper.GetOrientation(Pilot.RequiredShip), clampedNudge);
         Vector current = default;
-        if (Pilot.Ship.Get().GetNudgeVector(ref current) == 0 && !shipFrameNudge.Equal(current, 0.001f))
+        if (Pilot.RequiredShip.GetNudgeVector(ref current) == ObjectResult.Ok && !shipFrameNudge.Equal(current, 0.001f))
         {
-            Pilot.Ship.Get().SetNudgeVector(shipFrameNudge);
+            Pilot.RequiredShip.SetNudgeVector(shipFrameNudge);
         }
     }
 
@@ -147,7 +147,7 @@ public class ThrustManager
     {
         Vector ramped = nudge;
         Vector current = default;
-        Pilot.Ship.Get().GetNudgeVector(ref current);
+        Pilot.RequiredShip.GetNudgeVector(ref current);
         current = Pilot.OwnShip.GetOrientation() * current;
         Vector nudgeDirection = TurnHelper.Normalized(ramped);
         Vector currentDirection = TurnHelper.Normalized(current);
@@ -167,9 +167,9 @@ public class ThrustManager
     {
         SetEngine(true);
         StrafeDirection current = default;
-        if (Pilot.Ship.Get().GetStrafeDirection(ref current) == 0 && current != direction)
+        if (Pilot.RequiredShip.GetStrafeDirection(ref current) == ObjectResult.Ok && current != direction)
         {
-            Pilot.Ship.Get().SetStrafeDirection(direction);
+            Pilot.RequiredShip.SetStrafeDirection(direction);
         }
     }
 
@@ -180,10 +180,10 @@ public class ThrustManager
             SetEngine(true);
             bool active = false;
             bool charging = false;
-            Pilot.Ship.Get().IsCruiseActive(ref active, ref charging);
+            Pilot.RequiredShip.IsCruiseActive(ref active, ref charging);
             if (active != engage || CruiseOn != engage)
             {
-                Pilot.Ship.Get().ToggleCruise(engage, false, -1);
+                Pilot.RequiredShip.ToggleCruise(engage, false, ClientId.Local);
                 CruiseOn = engage;
             }
         }
@@ -193,7 +193,7 @@ public class ThrustManager
     {
         bool cruise = false;
         bool charging = false;
-        Pilot.Ship.Get().IsCruiseActive(ref cruise, ref charging);
+        Pilot.RequiredShip.IsCruiseActive(ref cruise, ref charging);
         if (!cruise || charging)
         {
             if (engage)
@@ -201,10 +201,10 @@ public class ThrustManager
                 SetEngine(true);
             }
             bool active = false;
-            Pilot.Ship.Get().AreThrustersActive(ref active);
+            Pilot.RequiredShip.AreThrustersActive(ref active);
             if (active != engage)
             {
-                Pilot.Ship.Get().ToggleThrusters(engage, -1);
+                Pilot.RequiredShip.ToggleThrusters(engage, ClientId.Local);
             }
         }
     }
@@ -218,14 +218,14 @@ public class ThrustManager
         if (Pilot.OwnShip.IsPlayer() || EngineOn != running)
         {
             ushort engine = SubObjectIds.None;
-            Pilot.Ship.Get().FindEquipment(new global::System.Span<ushort>(ref engine), 1, EquipType.Engine);
+            Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref engine), 1, EquipType.Engine);
             if (engine != SubObjectIds.None)
             {
                 EquipStatus status = new EquipStatus();
-                Pilot.Ship.Get().GetEquipmentStatus(status, engine);
+                Pilot.RequiredShip.GetEquipmentStatus(status, engine);
                 if (!status.Destroyed && running != status.Active)
                 {
-                    Pilot.Ship.Get().ToggleItem(engine, running, -1);
+                    Pilot.RequiredShip.ToggleItem(engine, running, ClientId.Local);
                 }
             }
             EngineOn = running;
@@ -245,8 +245,8 @@ public class ThrustManager
         }
         if (Pilot.OwnShip.IsPlayer())
         {
-            int behavior = Pilot.Manager.CurrentBehavior;
-            if (behavior == BehaviorTypes.Formation || behavior == BehaviorTypes.Dock)
+            BehaviorType behavior = Pilot.Manager.CurrentBehavior;
+            if (behavior == BehaviorType.Formation || behavior == BehaviorType.Dock)
             {
                 return true;
             }
@@ -263,10 +263,6 @@ public class ThrustManager
     {
         AutoAvoidance = autoAvoidance;
     }
-
-    public const int EngineThrottle = 0;
-
-    public const int CruiseThrottle = 2;
 
     internal const float CruiseThrottleLimit = 1.2f;
 

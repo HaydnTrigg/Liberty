@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
@@ -7,14 +8,14 @@ namespace Liberty.Client.Flight;
 
 public class HudCore : WindowControl, IHudItem, Event.IHandler
 {
-    public StaticControl? HullBar;
-    public StaticControl? ShieldBar;
-    public StaticControl? PowerBar;
-    public TextControl? VelocityText;
-    public TextControl? ThrustText;
+    public StaticControl HullBar;
+    public StaticControl ShieldBar;
+    public StaticControl PowerBar;
+    public TextControl VelocityText;
+    public TextControl ThrustText;
     public int ShownSpeed;
     public int ShownThrustPercent;
-    public StaticControl? NumberBoxes;
+    public StaticControl NumberBoxes;
 
     public HudItemState ItemState { get; } = new();
 
@@ -28,21 +29,23 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
     internal const uint PowerBarColor = 0xFFA7A15E;
     internal const uint ShieldBarColor = 0xFF3E3DB5;
     internal const uint HullBarColor = 0xFF782A33;
-    internal const uint IdsHullGauge = 1136;
-    internal const uint IdsShieldGauge = 1137;
-    internal const uint IdsPowerGauge = 1010;
-    internal const uint IdsVelocityHigh = 1318;
+    internal const StringId IdsHullGauge = (StringId)1136;
+    internal const StringId IdsShieldGauge = (StringId)1137;
+    internal const StringId IdsPowerGauge = (StringId)1010;
+    internal const StringId IdsVelocityHigh = (StringId)1318;
 
     public HudCore()
     {
-        Setup(null, 0);
+        Setup(null, null);
         Name = "HUD_Core";
         Type = "HUD_Core";
         ShownSpeed = -999;
         ShownThrustPercent = -1;
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    [MemberNotNull(nameof(HullBar), nameof(ShieldBar), nameof(PowerBar), nameof(VelocityText), nameof(ThrustText),
+        nameof(NumberBoxes))]
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         Vector none = new Vector(0.0f, 0.0f, 0.0f);
         Vector barSize = new Vector(0.085f, 0.0055f, 0.0f);
@@ -52,26 +55,26 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
             null, none, false, false, false, true, false, false, 0);
         HullBar = CreateStatic("HealthBar", "Interface\\hud\\HUD_hullgauge.3db", new Vector(0.005f, -0.376f, -1.0f), null,
             barSize, false, false, false, true, false, false, 0);
-        HullBar!.SetToolTip((int)IdsHullGauge);
+        HullBar.SetToolTip(IdsHullGauge);
         ShieldBar = CreateStatic("ShieldBar", "Interface\\hud\\HUD_shieldgauge.3db", new Vector(0.005f, -0.366f, -1.0f),
             null, barSize, false, false, false, true, false, false, 0);
-        ShieldBar!.SetToolTip((int)IdsShieldGauge);
+        ShieldBar.SetToolTip(IdsShieldGauge);
         PowerBar = CreateStatic("PowerBar", "Interface\\hud\\HUD_energygauge.3db", new Vector(0.005f, -0.355f, -1.0f), null,
             barSize, false, false, false, true, false, false, 0);
-        PowerBar!.SetToolTip((int)IdsPowerGauge);
-        VelocityText = CreateText("VelocityText", "Normal", new Vector(0.108f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0,
-            1, 0, true);
-        ThrustText = CreateText("ThrustText", "Normal", new Vector(-0.16f, 0.008f, 0.0f), null, 0.056f, 0.03f, 0, 1,
-            0, true);
+        PowerBar.SetToolTip(IdsPowerGauge);
+        VelocityText = CreateText("VelocityText", "Normal", new Vector(0.108f, 0.008f, 0.0f), null, 0.056f, 0.03f, StringId.None,
+            TextAlignment.Center, StringId.None, true);
+        ThrustText = CreateText("ThrustText", "Normal", new Vector(-0.16f, 0.008f, 0.0f), null, 0.056f, 0.03f, StringId.None, TextAlignment.Center,
+            StringId.None, true);
         Size = new Vector(0.1f, 0.02f, 0.0f);
         MouseAreaOffset = new Vector(0.005f, 0.0f, 0.0f);
         ((Event.IHandler)this).Add(UserCommand.MinimizeHud);
         SetOffset(new Vector(0.005f, -0.365f, -1.0f));
         MoveTo(Transform.Translation);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         if (NeuroNet.IsUnavailable())
             return false;
@@ -104,7 +107,7 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
         float halfBarLength = (float)(barLength * 0.5);
 
         QuadCache.SetGroup(new QuadGroup("core_bars"));
-        QuadCache.Batch? batch = QuadCache.GetBatch(QuadCache.DefaultImage, 0, false);
+        QuadCache.Batch batch = QuadCache.GetBatch(QuadCache.DefaultImage, QuadBlend.None, false);
         QuadRect rectangle = new QuadRect();
         rectangle.X0 = (float)(DisplayManager.ScreenWidth / 2 - halfBarLength + segmentSpacing * 0.5);
         rectangle.Y0 = (float)(DisplayManager.ScreenHeight * (y / 768.0));
@@ -115,7 +118,7 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
             rectangle.X1 = end;
         for (int segmentIndex = 0; segmentIndex < 16; segmentIndex++)
         {
-            batch!.AddQuad(rectangle, QuadCache.DefaultImage.Uv, color);
+            batch.AddQuad(rectangle, QuadCache.DefaultImage.Uv, color);
             rectangle.X0 += segmentSpacing;
             if (rectangle.X0 > end)
                 break;
@@ -124,7 +127,7 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
                 rectangle.X1 = end;
         }
 
-        using ScopedRenderState depthFunction = new ScopedRenderState(RenderHost.Pipeline, global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
+        using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
         QuadCache.Flush(RenderHost.Pipeline, QuadCache.CurrentGroupKey);
     }
 
@@ -135,7 +138,7 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
         if (Space.IsLoading() || !ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud) || !Mouse.IsEnabled() ||
             Space.GetPlayer() == null || Letterbox.IsOn())
             return;
-        NumberBoxes!.Draw();
+        NumberBoxes.Draw();
         DrawModel();
 
         ClientGameObject? player = Space.GetPlayer();
@@ -184,11 +187,11 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
         {
             ShownSpeed = value;
             if (value > 999)
-                VelocityText!.ReplaceTextIds(IdsVelocityHigh);
+                VelocityText.ReplaceTextIds(IdsVelocityHigh);
             else
             {
                 buffer = value.ToString(CultureInfo.InvariantCulture);
-                VelocityText!.SetTextAscii(buffer);
+                VelocityText.SetTextAscii(buffer);
             }
         }
 
@@ -197,12 +200,12 @@ public class HudCore : WindowControl, IHudItem, Event.IHandler
         {
             ShownThrustPercent = value;
             Rgba color = value < 25 ? InterfaceColors.Red : InterfaceColors.LightBlue;
-            ThrustText!.SetCustomColor(color, true);
+            ThrustText.SetCustomColor(color, true);
             buffer = $"{value}%";
             ThrustText.SetTextAscii(buffer);
         }
 
-        VelocityText!.Draw();
-        ThrustText!.Draw();
+        VelocityText.Draw();
+        ThrustText.Draw();
     }
 }

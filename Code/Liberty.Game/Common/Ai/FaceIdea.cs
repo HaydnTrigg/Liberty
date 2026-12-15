@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class FaceIdea : BaseIdea
@@ -10,7 +12,7 @@ public class FaceIdea : BaseIdea
     public float Tolerance;
     public float MaxThrottle;
     public float EaseAngle;
-    public int FaceMode;
+    public FaceMode FaceMode;
     public float RemainingAngle;
     public bool HasUpDirection;
     public Vector UpDirection;
@@ -22,50 +24,35 @@ public class FaceIdea : BaseIdea
 
     public void Delete() => Destruct();
 
-    public FaceIdea()
+    public FaceIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         Target.Set(null);
         Direction = new Vector(0.0f, 0.0f, 0.0f);
         Orientation = default;
         Tolerance = MathConstants.Pi / 32;
-        EaseAngle = 0.61f;
-        FaceMode = 0;
+        FaceMode = FaceMode.None;
         MaxThrottle = 1.0f;
         RemainingAngle = MathConstants.Pi;
+        float speed = TurnHelper.GetTurnSpeed(owner, 1.0f, 0.0f);
+        EaseAngle = TurnHelper.GetAngularDistanceTraveled(owner, 0.0f, 0.0f, speed, TurnTimeLimit);
+        HasUpDirection = false;
     }
 
-    public override bool Initialize(SpaceObject? ship, PilotState? pilotState, BehaviorManager? manager)
+    public override IdeaStatus Update(float deltaTime)
     {
-        bool succeeded = base.Initialize(ship, pilotState, manager);
-        if (succeeded)
-        {
-            float speed = TurnHelper.GetTurnSpeed(ship, 1.0f, 0.0f);
-            EaseAngle = TurnHelper.GetAngularDistanceTraveled(Owner, 0.0f, 0.0f, speed, TurnTimeLimit);
-            HasUpDirection = false;
-        }
-        return succeeded;
-    }
-
-    public override int Update(float deltaTime)
-    {
-        if (Owner == null)
-        {
-            return 3;
-        }
-
         PathfindManager.Goal avoid = Manager.PathfindManager.SteeringGoal;
         Vector throttle = new Vector(0.0f, 0.0f, 0.0f);
         Matrix3 targetOrientation = new Matrix3();
         switch (FaceMode)
         {
-            case 0:
-                return 3;
+            case FaceMode.None:
+                return IdeaStatus.Failed;
 
-            case 1:
+            case FaceMode.Object:
             {
                 if (Target.Get() == null)
                 {
-                    return 2;
+                    return IdeaStatus.Blocked;
                 }
                 Vector toTarget = TurnHelper.GetCenter(Target.Get()) - Pilot.OwnShip.GetCenter();
                 if (Pilot.Thrust.GetLevelStatus())
@@ -81,7 +68,7 @@ public class FaceIdea : BaseIdea
                 break;
             }
 
-            case 2:
+            case FaceMode.Point:
             {
                 Vector toPosition = Position - Pilot.OwnShip.GetCenter();
                 if (Pilot.Thrust.GetLevelStatus())
@@ -97,7 +84,7 @@ public class FaceIdea : BaseIdea
                 break;
             }
 
-            case 3:
+            case FaceMode.Direction:
                 if (Pilot.Thrust.GetLevelStatus())
                 {
                     targetOrientation = TurnHelper.GetLevelOrientation(Pilot.OwnShip.GetOrientation(), Direction,
@@ -110,11 +97,11 @@ public class FaceIdea : BaseIdea
                 }
                 break;
 
-            case 4:
+            case FaceMode.Orientation:
                 targetOrientation = Orientation;
                 break;
 
-            case 5:
+            case FaceMode.Turn:
                 targetOrientation = Pilot.OwnShip.GetOrientation();
                 if (Pilot.OwnShip.IsPlayer() && !(Manager.GetCameraLevelStatus() && Pilot.Thrust.GetLevelStatus()))
                 {
@@ -127,10 +114,10 @@ public class FaceIdea : BaseIdea
                     TurnHelper.AddRoll(Pilot.OwnShip, Manager.GetShipUpDirection(), ref targetOrientation, ref throttle, false);
                 }
                 Pilot.Thrust.SetAxisThrottle(throttle);
-                return 0;
+                return IdeaStatus.Running;
         }
 
-        if ((avoid.Flags & 2) != 0)
+        if (avoid.Mode == SteeringMode.Point)
         {
             Vector toAvoidPoint = avoid.Point - Pilot.OwnShip.GetCenter();
             if (Pilot.Thrust.GetLevelStatus())
@@ -155,11 +142,11 @@ public class FaceIdea : BaseIdea
             TurnHelper.AddRoll(Pilot.OwnShip, Manager.GetShipUpDirection(), ref targetOrientation, ref throttle, true);
         }
 
-        if (Target.Get() != null && TurnHelper.GetCurrentSpeed(Target.Get()) > 1.0)
+        if (Target.Get() is { } target && TurnHelper.GetCurrentSpeed(target) > 1.0)
         {
             ref readonly Vector center = ref Pilot.OwnShip.GetCenter();
-            Vector targetDirection = TurnHelper.Normalized(TurnHelper.GetCenter(Target.Get()) - center);
-            Vector ahead = TurnHelper.Normalized(TurnHelper.GetCenter(Target.Get()) + Target.Get().GetVelocity() - center);
+            Vector targetDirection = TurnHelper.Normalized(TurnHelper.GetCenter(target) - center);
+            Vector ahead = TurnHelper.Normalized(TurnHelper.GetCenter(target) + target.GetVelocity() - center);
             float targetAngularSpeed = (float)global::System.Math.Acos(TurnHelper.ClampedDot(targetDirection, ahead));
             throttle = TurnHelper.GetTurnThrottle(Owner, throttle, targetOrientation, targetAngularSpeed, 0.35f, true);
         }
@@ -179,7 +166,7 @@ public class FaceIdea : BaseIdea
         }
         HasUpDirection = false;
         Pilot.Thrust.SetAxisThrottle(throttle);
-        return RemainingAngle < Tolerance ? 1 : 0;
+        return RemainingAngle < Tolerance ? IdeaStatus.Done : IdeaStatus.Running;
     }
 
     public override void Stop()
@@ -191,37 +178,37 @@ public class FaceIdea : BaseIdea
     {
         if (target != null)
         {
-            FaceMode = 1;
+            FaceMode = FaceMode.Object;
             Target.Set(target);
         }
         else
         {
-            FaceMode = 0;
+            FaceMode = FaceMode.None;
             Target.Set(null);
         }
     }
 
     public void FacePosition(in Vector position)
     {
-        FaceMode = 2;
+        FaceMode = FaceMode.Point;
         Position = position;
     }
 
     public void FaceDirection(in Vector direction)
     {
-        FaceMode = 3;
+        FaceMode = FaceMode.Direction;
         Direction = direction;
     }
 
     public void FaceOrientation(in Matrix3 orientation)
     {
-        FaceMode = 4;
+        FaceMode = FaceMode.Orientation;
         Orientation = orientation;
     }
 
     public void Turn(in Vector turnThrottle)
     {
-        FaceMode = 5;
+        FaceMode = FaceMode.Turn;
         TurnThrottle = turnThrottle;
     }
 

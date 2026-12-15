@@ -6,9 +6,9 @@ public interface IEngineServices
 {
     Transform GetTransform(nint instance);
 
-    void GetBoundingSphere(nint instance, EngineFlags flags, out float radius, out Vector center);
+    void GetBoundingSphere(nint instance, out float radius, out Vector center, bool recurse = true);
 
-    void SetBoundingSphere(nint instance, EngineFlags flags, float radius, Vector center);
+    void SetBoundingSphere(nint instance, float radius, Vector center, bool recurse = true);
 
     nint GetArchetype(nint instance);
 
@@ -16,7 +16,7 @@ public interface IEngineServices
 
     nint GetParent(nint instance);
 
-    nint GetChildNext(nint parent, EngineFlags flags, nint previous);
+    nint GetChildNext(nint parent, nint previous, bool recurse = true);
 
-    object? GetUserObject(nint instance);
+    IInstanceUserObject? GetUserObject(nint instance);
 }

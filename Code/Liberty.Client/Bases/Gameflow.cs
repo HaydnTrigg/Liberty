@@ -6,9 +6,9 @@ namespace Liberty.Client.Bases;
 
 public class Gameflow : GameEnvironment
 {
-    public override int GetKind()
+    public override GameEnvironmentKind GetKind()
     {
-        return 1;
+        return GameEnvironmentKind.Base;
     }
 
     public bool EnterPending = false;
@@ -44,7 +44,7 @@ public class Gameflow : GameEnvironment
         EnterPending = false;
     }
 
-    public override int Update(float deltaTime)
+    public override GameState Update(float deltaTime)
     {
         if (EnterPending)
         {
@@ -53,16 +53,16 @@ public class Gameflow : GameEnvironment
             NeuroNet.Create(true);
             LoadingProgress.Refresh();
 
-            uint @base = Player.GetBase();
-            uint location = Player.GetLocation();
-            if (!GameMode.IsSinglePlayer() && location != 0)
+            BaseId @base = Player.GetBase();
+            RoomId location = Player.GetLocation();
+            if (!GameMode.IsSinglePlayer() && location != RoomId.None)
             {
                 GameLog.Error(
                     $"Invalid non-empty location {location} in multiplayer");
-                location = 0;
+                location = RoomId.None;
             }
 
-            if (!NicknameId.IsNull(@base))
+            if (@base.IsValid)
             {
                 BaseSupport.EnterBase(@base, location, SkipArrival);
             }
@@ -93,7 +93,7 @@ public class Gameflow : GameEnvironment
         }
 
         LoadingScreen.Start();
-        return 0;
+        return GameState.None;
     }
 
     public override void RefreshView(uint width, uint height)
@@ -103,7 +103,7 @@ public class Gameflow : GameEnvironment
 
     internal static Gameflow s_instance = new();
 
-    public static GameEnvironment? Get()
+    public static GameEnvironment Get()
     {
         return s_instance;
     }

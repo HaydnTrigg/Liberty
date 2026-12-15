@@ -145,7 +145,9 @@ public static class TurnHelper
 
         float angle = 2.0f * global::System.MathF.Acos(global::System.Math.Clamp(rotation.W, -1.0f, 1.0f));
 
-        Vector axis = new Vector(global::System.MathF.Asin(rotation.X), global::System.MathF.Asin(rotation.Y), global::System.MathF.Asin(rotation.Z));
+        Vector axis = new Vector(global::System.MathF.Asin(global::System.Math.Clamp(rotation.X, -1.0f, 1.0f)),
+            global::System.MathF.Asin(global::System.Math.Clamp(rotation.Y, -1.0f, 1.0f)),
+            global::System.MathF.Asin(global::System.Math.Clamp(rotation.Z, -1.0f, 1.0f)));
         float lengthSquared = axis.MagnitudeSquared();
         if (lengthSquared > 1e-5f)
         {
@@ -288,9 +290,9 @@ public static class TurnHelper
         return GetOrientation(orientation, direction, null);
     }
 
-    public static void AddRoll(ShipInfo? ship, in Vector upDirection, ref Matrix3 target, ref Vector throttle, bool check)
+    public static void AddRoll(ShipInfo ship, in Vector upDirection, ref Matrix3 target, ref Vector throttle, bool check)
     {
-        if ((ship.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) == 0)
+        if (!ship.GetObjectType().IsFighterOrFreighter)
         {
             return;
         }
@@ -394,10 +396,10 @@ public static class TurnHelper
         throttle = Rotate(ship.GetOrientation(), turn.X, turn.Y, turn.Z);
     }
 
-    public static bool IsWithin(ShipInfo? ship, ShipInfo? other, float distance)
+    public static bool IsWithin(ShipInfo ship, ShipInfo other, float distance)
     {
         float separation;
-        if ((ship.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) != 0 && (other.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) != 0)
+        if (ship.GetObjectType().IsFighterOrFreighter && other.GetObjectType().IsFighterOrFreighter)
         {
             float otherRadius = other.GetRadius();
             ref readonly Vector otherCenter = ref other.GetCenter();
@@ -410,12 +412,12 @@ public static class TurnHelper
         return separation <= distance;
     }
 
-    public static bool IsReachable(ShipInfo? ship, SpaceObject? target, float range)
+    public static bool IsReachable(ShipInfo ship, SpaceObject target, float range)
     {
         return GetDistance(ship, target) <= range;
     }
 
-    public static float GetBoxDistance(ShipInfo? ship, SpaceObject? target)
+    public static float GetBoxDistance(ShipInfo ship, SpaceObject target)
     {
         ship.UpdateBox();
         ref readonly Transform transform = ref ship.GetTransform();
@@ -458,11 +460,11 @@ public static class TurnHelper
         corners[7] = transform.RotateTranslate(new Vector(highCorner.X, highCorner.Y, highCorner.Z));
     }
 
-    public static float GetDistance(ShipInfo? ship, SpaceObject? target)
+    public static float GetDistance(ShipInfo ship, SpaceObject target)
     {
         ObjectType type = ObjectType.None;
         target.QueryObjectType(ref type);
-        if (((ship.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) != 0 && (type & (ObjectType.Fighter | ObjectType.Freighter)) != 0) || (type & (ObjectType.Moon | ObjectType.Planet | ObjectType.Sun | ObjectType.Waypoint)) != 0)
+        if ((ship.GetObjectType().IsFighterOrFreighter && type.IsFighterOrFreighter) || type is ObjectType.Moon or ObjectType.Planet or ObjectType.Sun or ObjectType.Waypoint)
         {
             float radius = 0.0f;
             Vector center = default;
@@ -472,9 +474,9 @@ public static class TurnHelper
         return GetBoxDistance(ship, target);
     }
 
-    public static float GetDistance(ShipInfo? ship, ShipInfo? other)
+    public static float GetDistance(ShipInfo ship, ShipInfo other)
     {
-        if ((ship.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) != 0 && (other.GetObjectType() & (ObjectType.Fighter | ObjectType.Freighter)) != 0)
+        if (ship.GetObjectType().IsFighterOrFreighter && other.GetObjectType().IsFighterOrFreighter)
         {
             float otherRadius = other.GetRadius();
             ref readonly Vector otherCenter = ref other.GetCenter();
@@ -483,7 +485,7 @@ public static class TurnHelper
         return GetBoxDistance(ship, other.GetShip());
     }
 
-    public static float GetClearance(ShipInfo? ship, in Vector position)
+    public static float GetClearance(ShipInfo ship, in Vector position)
     {
         return (ship.GetCenter() - position).Magnitude() - ship.GetRadius();
     }
@@ -493,7 +495,7 @@ public static class TurnHelper
         return (first - second).Magnitude();
     }
 
-    public static bool IsClosing(ShipInfo? ship, ShipInfo? other, float cosine)
+    public static bool IsClosing(ShipInfo ship, ShipInfo other, float cosine)
     {
         Vector otherHeading = other.GetHeading();
         Vector shipHeading = ship.GetHeading();
@@ -504,7 +506,7 @@ public static class TurnHelper
         return headingCosine > 0.0f && ClampedDot(toShip, other.GetHeading()) < cosine;
     }
 
-    public static bool IsFacing(ShipInfo? ship, SpaceObject? other, float cosine)
+    public static bool IsFacing(ShipInfo ship, SpaceObject? other, float cosine)
     {
         Vector otherHeading = GetHeading(other);
         Vector shipHeading = ship.GetHeading();
@@ -521,7 +523,7 @@ public static class TurnHelper
         return ClampedDot(toPosition, GetHeading(gameObject)) < cosine;
     }
 
-    public static Vector GetAwayDirection(ShipInfo? ship, SpaceObject? obstacle)
+    public static Vector GetAwayDirection(ShipInfo ship, SpaceObject? obstacle)
     {
         Vector result = new Vector(0.0f, 0.0f, 0.0f);
         if (obstacle == null)
@@ -552,11 +554,15 @@ public static class TurnHelper
             localCenter.Normalize();
         }
         result = new Vector(-localCenter.X, -localCenter.Y, 0.0f);
+        if (result.MagnitudeSquared() == 0.0f)
+        {
+            result.X = 1.0f;
+        }
         result.Normalize();
         return ship.Ship.GetTransform().Rotate(result);
     }
 
-    public static float GetTimeToAccelerate(SpaceObject? ship, float throttle, float startSpeed, float endSpeed, int thrustType)
+    public static float GetTimeToAccelerate(SpaceObject? ship, float throttle, float startSpeed, float endSpeed, MotionEstimate.ThrustEquipType thrustType)
     {
         if (ship == null)
         {
@@ -578,10 +584,10 @@ public static class TurnHelper
         {
             startSpeed = 0.0f;
         }
-        return ship.GetTimeToAccelerate(throttle, startSpeed, endSpeed, (MotionEstimate.ThrustEquipType)thrustType);
+        return ship.GetTimeToAccelerate(throttle, startSpeed, endSpeed, thrustType);
     }
 
-    public static float GetDistanceTraveled(SpaceObject? ship, float throttle, float speed, float time, int thrustType)
+    public static float GetDistanceTraveled(SpaceObject? ship, float throttle, float speed, float time, MotionEstimate.ThrustEquipType thrustType)
     {
         if (ship == null || time < 0.0f)
         {
@@ -591,7 +597,7 @@ public static class TurnHelper
         {
             speed = 0.0f;
         }
-        return ship.GetDistanceTraveled(throttle, speed, time, (MotionEstimate.ThrustEquipType)thrustType);
+        return ship.GetDistanceTraveled(throttle, speed, time, thrustType);
     }
 
     public static float GetAngularDistanceTraveled(SpaceObject? ship, float throttleX, float throttleY, float speed, float time)
@@ -607,14 +613,13 @@ public static class TurnHelper
         return ship.GetAngularDistanceTraveled(throttleX, throttleY, speed, time);
     }
 
-    public static float GetAccelerationDistance(SpaceObject? ship, float speed, int thrustType)
+    public static float GetAccelerationDistance(SpaceObject? ship, float speed, MotionEstimate.ThrustEquipType thrustType)
     {
         if (ship == null)
         {
             return 0.0f;
         }
-        MotionEstimate.ThrustEquipType thrust = (MotionEstimate.ThrustEquipType)thrustType;
-        float topSpeed = ship.GetSpeed(1.0f, thrust) - 1.0f;
+        float topSpeed = ship.GetSpeed(1.0f, thrustType) - 1.0f;
         float maxSpeed = topSpeed < 0.0f ? 0.0f : topSpeed;
         if (maxSpeed < speed)
         {
@@ -625,7 +630,7 @@ public static class TurnHelper
             speed = 0.0f;
         }
         float time = GetTimeToAccelerate(ship, 1.0f, speed, maxSpeed, thrustType);
-        return ship.GetDistanceTraveled(1.0f, speed, time, thrust);
+        return ship.GetDistanceTraveled(1.0f, speed, time, thrustType);
     }
 
     public static float GetStopDistance(SpaceObject? ship, float speed)
@@ -637,13 +642,13 @@ public static class TurnHelper
         return ship.GetDistanceTraveled(0.0f, speed, CoastTime, MotionEstimate.ThrustEquipType.Normal);
     }
 
-    public static float GetSpeed(SpaceObject? ship, float throttle, int thrustType)
+    public static float GetSpeed(SpaceObject? ship, float throttle, MotionEstimate.ThrustEquipType thrustType)
     {
         if (ship == null)
         {
             return 0.0f;
         }
-        return ship.GetSpeed(throttle, (MotionEstimate.ThrustEquipType)thrustType);
+        return ship.GetSpeed(throttle, thrustType);
     }
 
     public static float GetTurnSpeed(SpaceObject? ship, float throttleX, float throttleY)
@@ -655,13 +660,13 @@ public static class TurnHelper
         return ship.GetAngularSpeedXY(throttleX, throttleY);
     }
 
-    public static float GetProjectedThrottle(SpaceObject? ship, float speed, int thrustType)
+    public static float GetProjectedThrottle(SpaceObject? ship, float speed, MotionEstimate.ThrustEquipType thrustType)
     {
         if (ship == null)
         {
             return 0.0f;
         }
-        return ship.GetProjectedThrottle(speed, (MotionEstimate.ThrustEquipType)thrustType);
+        return ship.GetProjectedThrottle(speed, thrustType);
     }
 
     public static float GetProjectedTurnThrottle(SpaceObject? ship, float speed)
@@ -682,7 +687,7 @@ public static class TurnHelper
         return ship.GetInitialSpeedToCoastDistance(distance, true);
     }
 
-    public static float GetApproachThrottle(SpaceObject? ship, in Vector position, float turnSpeed, float speed)
+    public static float GetApproachThrottle(SpaceObject ship, in Vector position, float turnSpeed, float speed)
     {
         float result = 1.0f;
         float radius = 0.0f;
@@ -725,7 +730,7 @@ public static class TurnHelper
         return result;
     }
 
-    public static float GetRadius(SpaceObject? gameObject)
+    public static float GetRadius(SpaceObject gameObject)
     {
         float radius = 1.0f;
         Vector center = default;
@@ -735,7 +740,7 @@ public static class TurnHelper
         return range < radius ? radius : range;
     }
 
-    public static float GetRadius(ShipInfo? ship)
+    public static float GetRadius(ShipInfo ship)
     {
         float radius = ship.GetRadius();
         float range = 0.0f;
@@ -749,7 +754,7 @@ public static class TurnHelper
         {
             float radius = 0.0f;
             Vector center = default;
-            if (gameObject.GetPhysicalRadius(ref radius, ref center) == 0)
+            if (gameObject.GetPhysicalRadius(ref radius, ref center) == ObjectResult.Ok)
             {
                 return center;
             }
@@ -775,7 +780,7 @@ public static class TurnHelper
         return 0.0f;
     }
 
-    public static ref readonly Matrix3 GetOrientation(SpaceObject? gameObject)
+    public static ref readonly Matrix3 GetOrientation(SpaceObject gameObject)
     {
         return ref gameObject.GetOrientation();
     }
@@ -783,11 +788,11 @@ public static class TurnHelper
     public static ObjectType GetObjectType(SpaceObject? gameObject)
     {
         ObjectType type = ObjectType.None;
-        if (gameObject != null && gameObject.QueryObjectType(ref type) == 0)
+        if (gameObject != null && gameObject.QueryObjectType(ref type) == ObjectResult.Ok)
         {
             return type;
         }
-        return 0;
+        return ObjectType.None;
     }
 
     public static void Clamp(ref float value, float minimum, float maximum)
@@ -796,7 +801,7 @@ public static class TurnHelper
         value = maximum < atLeast ? maximum : atLeast;
     }
 
-    public static void GetInputTurnThrottle(BehaviorManager? manager, in Vector direction, ref Vector turn)
+    public static void GetInputTurnThrottle(BehaviorManager manager, in Vector direction, ref Vector turn)
     {
         turn.X = -direction.Y;
         turn.Y = -direction.X;
@@ -861,7 +866,7 @@ public static class TurnHelper
         return ratio;
     }
 
-    internal static float GetSurfaceDistance(ShipInfo? ship, in Vector center, float radius)
+    internal static float GetSurfaceDistance(ShipInfo ship, in Vector center, float radius)
     {
         float distanceSquared = (ship.GetCenter() - center).MagnitudeSquared();
         float gap = FastMath.InverseSquareRoot(distanceSquared) * distanceSquared - (ship.GetRadius() + radius);

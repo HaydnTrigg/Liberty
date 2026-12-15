@@ -3,13 +3,13 @@ using Liberty.Game.Content.Directives;
 
 namespace Liberty.Game.Content;
 
-public class DirectiveList : List<NpcDirective?>
+public class DirectiveList : List<NpcDirective>
 {
     public DirectiveList()
     {
     }
 
-    public DirectiveList(IEnumerable<NpcDirective?> directives)
+    public DirectiveList(IEnumerable<NpcDirective> directives)
         : base(directives)
     {
     }

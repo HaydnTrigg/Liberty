@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsTalkCargo : GcsLine
 {
-    public GcsTalkCargo(SystemInfo? system, uint sender, uint receiver, uint good) : base(system, sender, receiver)
+    public GcsTalkCargo(SystemInfo system, ObjectId sender, ObjectId receiver, GoodId good) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.Fidget))
         {

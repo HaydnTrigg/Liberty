@@ -10,7 +10,7 @@ public class ClientRequestModifyItemPacket : Packet
 
     public ClientRequestModifyItemPacket()
     {
-        SetType(ClientPacketType.RequestModifyItem);
+        SetType(PacketType.RequestModifyItem);
     }
 
     public void SetHardpoint(string hardpoint)
@@ -18,7 +18,7 @@ public class ClientRequestModifyItemPacket : Packet
         Hardpoint = AnsiText(hardpoint);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
@@ -34,7 +34,7 @@ public class ClientRequestModifyItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint hardpointLength = 0;

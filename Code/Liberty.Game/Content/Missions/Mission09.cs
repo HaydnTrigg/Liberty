@@ -8,6 +8,6 @@ public class Mission09 : MissionBase
 
     public Mission09(uint id, Controllers.CreateParameters? parameters) : base(id, parameters)
     {
-        StoryMissions.StartStoryMission(this, new StoryMissionInfo { StoryState = 29, SaveTextId = 32900, ScriptFile = "Missions\\M09\\m09.ini" });
+        StoryMissions.StartStoryMission(this, new StoryMissionInfo { StoryState = StoryState.Mission09Accepted, SaveTextId = (StringId)32900, ScriptFile = "Missions\\M09\\m09.ini" });
     }
 }

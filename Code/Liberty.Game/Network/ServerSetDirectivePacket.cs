@@ -1,3 +1,5 @@
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Network;
 
 public class ServerSetDirectivePacket : Packet
@@ -6,28 +8,28 @@ public class ServerSetDirectivePacket : Packet
 
     public ServerSetDirectivePacket()
     {
-        SetType(ServerPacketType.SetDirective);
+        SetType(PacketType.SetDirective);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Directive.Kind) ||
+            !WriteUInt32((uint)Directive.Kind) ||
             !WriteBool(Directive.DockUseIndex) ||
             !WriteSingle(Directive.DelayTime) ||
-            !WriteUInt32(Directive.DockTarget) ||
-            !WriteUInt32(Directive.DockDirectionRing) ||
+            !WriteId(Directive.DockTarget) ||
+            !WriteId(Directive.DockDirectionRing) ||
             !WriteInt32(Directive.DockIndex) ||
-            !WriteUInt32(Directive.PaceObject) ||
+            !WriteId(Directive.PaceObject) ||
             !WriteSingle(Directive.PaceNearDistance) ||
             !WriteSingle(Directive.PaceFarDistance) ||
-            !WriteUInt32(Directive.FollowTarget) ||
+            !WriteId(Directive.FollowTarget) ||
             !WriteSingle(Directive.FollowDistance) ||
             !WriteVector(Directive.FollowOffset) ||
             !WriteSingle(Directive.FollowMaxRange) ||
-            !WriteUInt32(Directive.GotoType) ||
+            !WriteUInt32((uint)Directive.GotoType) ||
             !WriteVector(Directive.GotoPosition) ||
-            !WriteUInt32(Directive.GotoTarget) ||
+            !WriteId(Directive.GotoTarget) ||
             !WriteVector(Directive.GotoSpline0) ||
             !WriteVector(Directive.GotoSpline1) ||
             !WriteVector(Directive.GotoSpline2) ||
@@ -44,25 +46,27 @@ public class ServerSetDirectivePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Directive.Kind) ||
+        uint kind = 0;
+        uint gotoType = 0;
+        if (!ReadUInt32(ref kind) ||
             !ReadBool(ref Directive.DockUseIndex) ||
             !ReadSingle(ref Directive.DelayTime) ||
-            !ReadUInt32(ref Directive.DockTarget) ||
-            !ReadUInt32(ref Directive.DockDirectionRing) ||
+            !ReadId(ref Directive.DockTarget) ||
+            !ReadId(ref Directive.DockDirectionRing) ||
             !ReadInt32(ref Directive.DockIndex) ||
-            !ReadUInt32(ref Directive.PaceObject) ||
+            !ReadId(ref Directive.PaceObject) ||
             !ReadSingle(ref Directive.PaceNearDistance) ||
             !ReadSingle(ref Directive.PaceFarDistance) ||
-            !ReadUInt32(ref Directive.FollowTarget) ||
+            !ReadId(ref Directive.FollowTarget) ||
             !ReadSingle(ref Directive.FollowDistance) ||
             !ReadVector(ref Directive.FollowOffset) ||
             !ReadSingle(ref Directive.FollowMaxRange) ||
-            !ReadUInt32(ref Directive.GotoType) ||
+            !ReadUInt32(ref gotoType) ||
             !ReadVector(ref Directive.GotoPosition) ||
-            !ReadUInt32(ref Directive.GotoTarget) ||
+            !ReadId(ref Directive.GotoTarget) ||
             !ReadVector(ref Directive.GotoSpline0) ||
             !ReadVector(ref Directive.GotoSpline1) ||
             !ReadVector(ref Directive.GotoSpline2) ||
@@ -76,6 +80,8 @@ public class ServerSetDirectivePacket : Packet
         {
             return Cursor.Error;
         }
+        Directive.Kind = (DirectiveKind)kind;
+        Directive.GotoType = (GotoType)gotoType;
         return EndRead(ref read);
     }
 }

@@ -6,7 +6,7 @@ namespace Liberty.Physics.Collisions;
 
 internal class ObjectPairWatcher : Collision, ICollisionDelegator
 {
-	private readonly ObjectPairSynapse[] _synapses = { new ObjectPairSynapse(), new ObjectPairSynapse() };
+	private readonly ObjectPairSynapse[] _synapses = new ObjectPairSynapse[2];
 	private readonly IndexedVectorList<Collision> _minDistances = new IndexedVectorList<Collision>();
 
 	protected ObjectPairSynapse GetSynapse(int synapseIndex) { return _synapses[synapseIndex]; }
@@ -34,8 +34,8 @@ internal class ObjectPairWatcher : Collision, ICollisionDelegator
 	public ObjectPairWatcher(ICollisionDelegator delegator, RealObject firstObject, RealObject secondObject) : base(delegator)
 	{
 		_minDistances = new IndexedVectorList<Collision>(8);
-		GetSynapse(0).InitializeObjectPairSynapse(this, firstObject);
-		GetSynapse(1).InitializeObjectPairSynapse(this, secondObject);
+		_synapses[0] = new ObjectPairSynapse(this, firstObject);
+		_synapses[1] = new ObjectPairSynapse(this, secondObject);
 		HullLimitExceededEvent();
 	}
 
@@ -63,7 +63,7 @@ internal class ObjectPairWatcher : Collision, ICollisionDelegator
 		objectsOut[1] = GetSynapse(1)._realObject;
 	}
 
-	public override void GetLedges(Span<CompactLedge> ledgesOut)
+	public override void GetLedges(Span<CompactLedge?> ledgesOut)
 	{
 		ledgesOut[0] = null;
 		ledgesOut[1] = null;

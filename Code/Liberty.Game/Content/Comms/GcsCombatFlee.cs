@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatFlee : GcsLine
 {
-    public GcsCombatFlee(SystemInfo? system, uint sender, uint receiver, int reason) : base(system, sender, receiver)
+    public GcsCombatFlee(SystemInfo system, ObjectId sender, ObjectId receiver, ShipAi.IContentCallback.FleeReason reason) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatLevel2))
         {

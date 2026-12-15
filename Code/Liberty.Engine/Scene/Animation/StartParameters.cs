@@ -6,7 +6,7 @@ public sealed class StartParameters
 {
     public float StartTime;
 
-    public AnimationFlags Flags;
+    public AnimationOptions Options;
 
     public float TimeScale = 1.0f;
 

@@ -2,7 +2,7 @@ namespace Liberty.Client.Flight;
 
 public class EngineTrailEffect : ParticleEffect
 {
-    public EngineTrailEffect() : base(0)
+    public EngineTrailEffect() : base(EffectType.None)
     {
         Strength = 1.0f;
     }
@@ -21,7 +21,7 @@ public class EngineTrailEffect : ParticleEffect
         return radius;
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         float fade = Lod;
         Shown = base.UpdateVisibility(seconds, camera);

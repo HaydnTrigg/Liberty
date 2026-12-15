@@ -67,14 +67,14 @@ internal sealed class IKEvent() : TypedEvent<ThornIKEvent>(ThornEventType.StartI
         EventData.TransitionDuration = 1.0f;
         EventData.EndEffector = null;
         EventData.TargetPart = null;
-        EventData.TargetType = ThornTarget.Root;
+        EventData.TargetType = ThornTargetType.Root;
     }
 
     private void Aim(CompoundEntity entity, ScriptEntity targetEntity, out Vector position, out Matrix3 orientation)
     {
         if (entity.CompoundControl != null)
         {
-            entity.CompoundControl.GetPartTransform(ThornTarget.Part, EventData.EndEffector, ref EventData.EndEffectorTransform);
+            entity.CompoundControl.GetPartTransform(ThornTargetType.Part, EventData.EndEffector, ref EventData.EndEffectorTransform);
             if (Scene != null)
             {
                 EventData.EndEffectorTransform = Scene.Transform.Inverse() * EventData.EndEffectorTransform;
@@ -87,8 +87,8 @@ internal sealed class IKEvent() : TypedEvent<ThornIKEvent>(ThornEventType.StartI
 
         position = target.Translation;
         orientation = Matrix3.Identity;
-        ThornUtilities.ComputeOrientation(ref orientation, target.Translation - EventData.EndEffectorTransform.Translation, (uint)EventData.FrontAxis,
-            (uint)EventData.UpAxis, Scene);
+        ThornUtilities.ComputeOrientation(ref orientation, target.Translation - EventData.EndEffectorTransform.Translation, EventData.FrontAxis,
+            EventData.UpAxis, Scene);
 
         if (Scene != null)
         {

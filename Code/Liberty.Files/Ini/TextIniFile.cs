@@ -148,17 +148,17 @@ internal sealed class TextIniFile : IniFile
     {
         state[..StateSize].Clear();
         BinaryPrimitives.WriteInt32LittleEndian(state, Position);
-        WriteText(state[4..], _header);
-        WriteText(state[(4 + TextSize)..], _name);
-        WriteText(state[(4 + 2 * TextSize)..], _value);
+        WriteText(state[sizeof(int)..], _header);
+        WriteText(state[(sizeof(int) + TextSize)..], _name);
+        WriteText(state[(sizeof(int) + 2 * TextSize)..], _value);
     }
 
     public override void SetState(ReadOnlySpan<byte> state)
     {
         Seek(BinaryPrimitives.ReadInt32LittleEndian(state));
-        _header.Set(Numbers.ZeroTerminated(state.Slice(4, TextSize)));
-        _name.Set(Numbers.ZeroTerminated(state.Slice(4 + TextSize, TextSize)));
-        _value.Set(Numbers.ZeroTerminated(state.Slice(4 + 2 * TextSize, TextSize)));
+        _header.Set(Numbers.ZeroTerminated(state.Slice(sizeof(int), TextSize)));
+        _name.Set(Numbers.ZeroTerminated(state.Slice(sizeof(int) + TextSize, TextSize)));
+        _value.Set(Numbers.ZeroTerminated(state.Slice(sizeof(int) + 2 * TextSize, TextSize)));
     }
 
     private static void WriteText(Span<byte> state, TextBuffer text)

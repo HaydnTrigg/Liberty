@@ -4,22 +4,24 @@ namespace Liberty.Game.Common;
 
 public class RoomData
 {
-    public RoomCameraInfo? GetCameraInfo()
+    public const int MaxAnimationScripts = 32;
+
+    public RoomCameraInfo GetCameraInfo()
     {
         return Camera;
     }
 
-    public uint BaseId;
+    public BaseId BaseId;
 
-    public uint RoomId;
+    public RoomId RoomId;
 
     public bool Loaded;
     public string? Nickname;
     public string? IniFile;
 
-    public string?[] AnimationScripts = new string?[32];
+    public string?[] AnimationScripts = new string?[MaxAnimationScripts];
 
-    public bool[] AnimationLoops = new bool[32];
+    public bool[] AnimationLoops = new bool[MaxAnimationScripts];
 
     public int AnimationScriptCount;
     public string? GoodscartScript;
@@ -70,12 +72,12 @@ public class RoomData
 
     public void Clear()
     {
-        BaseId = 0;
-        RoomId = 0;
+        BaseId = BaseId.None;
+        RoomId = RoomId.None;
         Nickname = null;
         IniFile = null;
         Loaded = false;
-        for (int scriptIndex = 0; scriptIndex < 32; scriptIndex++)
+        for (int scriptIndex = 0; scriptIndex < MaxAnimationScripts; scriptIndex++)
         {
             AnimationScripts[scriptIndex] = null;
             AnimationLoops[scriptIndex] = false;
@@ -131,7 +133,7 @@ public class RoomData
         Clear();
     }
 
-    public void Initialize(uint baseId, uint roomId, string? nickname, string? iniFile)
+    public void Initialize(BaseId baseId, RoomId roomId, string? nickname, string? iniFile)
     {
         BaseId = baseId;
         RoomId = roomId;
@@ -181,7 +183,7 @@ public class RoomData
         int count = player.EntityCount;
         for (int entityIndex = 0; entityIndex < count; entityIndex++)
         {
-            global::Liberty.Engine.Thorn.ThornEntity? entity = player.GetEntityData(entityIndex);
+            global::Liberty.Engine.Thorn.ThornEntity entity = ThornScripts.RequireEntity(player, entityIndex);
             Csys csys = new Csys();
             csys.Initialize(entity.Position, entity.Orientation);
             string? name = entity.Label;
@@ -199,7 +201,7 @@ public class RoomData
                             break;
                         }
 
-                        int category = PetalInterfaceDatabase.GetCategory(categoryName);
+                        PetalCategory category = PetalInterfaceDatabase.GetCategory(categoryName);
                         string? loadout = ThornScripts.GetUserString(engine, entityIndex, "loadout");
                         if (loadout == null)
                         {
@@ -212,8 +214,8 @@ public class RoomData
                             priority = NicknameId.Create(priorityName);
                         }
                         bool runningLights = ThornScripts.GetUserString(engine, entityIndex, "running_lights") != null;
-                        AddSetScriptProp(entity.TemplateName, name, category, csys, (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitAmbient) != 0,
-                            (entity.Flags & global::Liberty.Engine.Thorn.ThornEntityFlags.LitDynamic) != 0, fog, hardpoint || category == 0, entity.LightGroup, entity.SortGroup,
+                        AddSetScriptProp(entity.TemplateName, name, category, csys, entity.LitAmbient,
+                            entity.LitDynamic, fog, hardpoint || category == PetalCategory.Room, entity.LightGroup, entity.SortGroup,
                             ThornScripts.GetRenderType(entity), loadout, priority, runningLights);
                     }
                     break;
@@ -222,7 +224,7 @@ public class RoomData
                     {
                         global::Liberty.Engine.Thorn.ThornCameraProperties properties = ((global::Liberty.Engine.Thorn.ThornCameraEntity)entity).Properties;
                         AddSetScriptCamera(csys, name, in properties);
-                        AddSetScriptSetpoint(csys, name);
+                        AddSetScriptSetpoint(csys, ThornScripts.RequireLabel(entity));
                     }
                     break;
 
@@ -236,7 +238,7 @@ public class RoomData
                         else if (string.Equals(entity.Label, "LtGlareSource", StringComparison.OrdinalIgnoreCase))
                         {
                             HasGlareSource = true;
-                            if (properties.D3DLight.Type == global::Liberty.Engine.Thorn.D3DLightType.Directional)
+                            if (properties.D3DLight.Type == global::Liberty.Platform.LightType.Directional)
                             {
                                 Vector direction = csys.Orientation * properties.Direction;
                                 float scale = 1.0f / (float)global::System.Math.Sqrt(direction.X * direction.X +
@@ -261,7 +263,7 @@ public class RoomData
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Marker:
-                    AddSetScriptSetpoint(csys, name);
+                    AddSetScriptSetpoint(csys, ThornScripts.RequireLabel(entity));
                     break;
 
                 case global::Liberty.Engine.Thorn.ThornEntityType.Scene:
@@ -287,19 +289,19 @@ public class RoomData
                 CharacterPlacementInfo? place = Placements.Add();
                 HeapStrings.Copy(ref place.Name, setpoint.Name);
                 place.Csys.CopyFrom(setpoint.Csys);
-                place.Occupancy = (uint)setpoint.Properties.Occupancy;
+                place.Occupancy = setpoint.Properties.Occupancy;
                 place.Posture = setpoint.Properties.Posture;
             }
         }
     }
 
-    private void ReadAmbientScript(IniFileReader? ini)
+    private void ReadAmbientScript(IniFileReader ini)
     {
         string[] values = new string[4];
         int count = 0;
         for (; count < 4 && !ini.IsValueEmpty((uint)count); count++)
         {
-            values[count] = ini.GetValueString((uint)count)!;
+            values[count] = ini.GetValueString((uint)count);
         }
 
         int first = count >= 1 && string.Equals(values[0], "all", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -314,19 +316,19 @@ public class RoomData
         string script = values[first + 1];
         string? priorityName = count == 3 ? values[first + 2] : null;
 
-        uint type;
+        AmbientScriptType type;
         if (string.Equals(kind, "ambient", StringComparison.OrdinalIgnoreCase))
         {
-            type = AmbientScriptInfo.Ambient;
+            type = AmbientScriptType.Ambient;
         }
         else if (string.Equals(kind, "traffic", StringComparison.OrdinalIgnoreCase))
         {
-            type = AmbientScriptInfo.Traffic;
+            type = AmbientScriptType.Traffic;
             GameLog.Warning($"traffic ambient is obsolete in room .ini {ini.GetFileName()}");
         }
         else if (string.Equals(kind, "once", StringComparison.OrdinalIgnoreCase))
         {
-            type = AmbientScriptInfo.Once;
+            type = AmbientScriptType.OneShot;
         }
         else
         {
@@ -346,7 +348,7 @@ public class RoomData
         ambient.Priority = priority;
     }
 
-    private void ReadRoomInfoBlock(IniFileReader? ini)
+    private void ReadRoomInfoBlock(IniFileReader ini)
     {
         while (ini.ReadValue())
         {
@@ -360,7 +362,7 @@ public class RoomData
             }
             else if (ini.IsValue("animation") || ini.IsValue("animation_oneshot"))
             {
-                if (AnimationScriptCount < 32)
+                if (AnimationScriptCount < MaxAnimationScripts)
                 {
                     HeapStrings.Copy(ref AnimationScripts[AnimationScriptCount], ini.GetValueString());
                     AnimationLoops[AnimationScriptCount] = ini.IsValue("animation");
@@ -420,7 +422,7 @@ public class RoomData
         }
     }
 
-    private void ReadSoundBlock(IniFileReader? ini)
+    private void ReadSoundBlock(IniFileReader ini)
     {
         while (ini.ReadValue())
         {
@@ -446,7 +448,7 @@ public class RoomData
         light.LightGroup = lightGroup;
     }
 
-    private void AddSetScriptProp(string? templateName, string? name, int category, Csys csys, bool litAmbient, bool litDynamic, bool fog, bool hardpoint, byte lightGroup, sbyte sortGroup, uint renderType, string? loadout, uint priority, bool runningLights)
+    private void AddSetScriptProp(string? templateName, string? name, PetalCategory category, Csys csys, bool litAmbient, bool litDynamic, bool fog, bool hardpoint, byte lightGroup, sbyte sortGroup, ThornRenderType renderType, string? loadout, uint priority, bool runningLights)
     {
         RoomPropInfo? prop = Props.Add();
         HeapStrings.Copy(ref prop.TemplateName, templateName);
@@ -475,7 +477,7 @@ public class RoomData
         camera.FarPlane = properties.FarPlane;
     }
 
-    private void AddSetScriptSetpoint(Csys csys, string? name)
+    private void AddSetScriptSetpoint(Csys csys, string name)
     {
         SetpointInfo? setpoint = Setpoints.Add();
         HeapStrings.Copy(ref setpoint.Name, name);
@@ -483,7 +485,7 @@ public class RoomData
         setpoint.Properties.ExtractFromName(name);
     }
 
-    private void ReadCameraBlock(IniFileReader? ini)
+    private void ReadCameraBlock(IniFileReader ini)
     {
         while (ini.ReadValue())
         {
@@ -573,7 +575,7 @@ public class RoomData
         return found;
     }
 
-    public RoomCameraInfo? FindCameraGeneric(string? name, string? script)
+    public RoomCameraInfo? FindCameraGeneric(string name, string? script)
     {
         string generic = "";
         MakeSetpointNameGeneric(name, ref generic);
@@ -612,7 +614,7 @@ public class RoomData
         return found;
     }
 
-    public SetpointInfo? FindSetpointGeneric(string? name, string? script)
+    public SetpointInfo? FindSetpointGeneric(string name, string? script)
     {
         string generic = "";
         MakeSetpointNameGeneric(name, ref generic);
@@ -621,7 +623,7 @@ public class RoomData
         for (int setpointIndex = 0; setpointIndex < Setpoints.Count(); setpointIndex++)
         {
             string setpointGeneric = "";
-            MakeSetpointNameGeneric(Setpoints[setpointIndex].Name, ref setpointGeneric);
+            MakeSetpointNameGeneric(Setpoints[setpointIndex].Name ?? throw new InvalidOperationException("The setpoint has no name."), ref setpointGeneric);
             if (string.Equals(generic, setpointGeneric, StringComparison.OrdinalIgnoreCase))
             {
                 found = Setpoints[setpointIndex];
@@ -647,7 +649,7 @@ public class RoomData
         return found;
     }
 
-    private void ApplySetpoint(string? name, ref string? setpointName, Csys? csys, string? script)
+    private void ApplySetpoint(string? name, ref string? setpointName, Csys csys, string? script)
     {
         SetpointInfo? setpoint = FindSetpoint(name, script);
         if (setpoint == null)
@@ -661,7 +663,7 @@ public class RoomData
         csys.CopyFrom(setpoint.Csys);
     }
 
-    private static void MakeSetpointNameGeneric(string? name, ref string generic)
+    private static void MakeSetpointNameGeneric(string name, ref string generic)
     {
         int first = name.IndexOf('/');
         if (first != -1)
@@ -677,7 +679,7 @@ public class RoomData
         generic = "";
     }
 
-    private void ReadCharacterPlacementBlock(IniFileReader? ini)
+    private void ReadCharacterPlacementBlock(IniFileReader ini)
     {
         string? name = null;
         string? startScript = null;
@@ -721,7 +723,7 @@ public class RoomData
         HeapStrings.Free(ref startScript);
     }
 
-    private void ReadPlayerShipPlacementBlock(IniFileReader? ini)
+    private void ReadPlayerShipPlacementBlock(IniFileReader ini)
     {
         ShipPlacementInfo? place = ShipPlacements.Add();
         place.Player = true;
@@ -743,7 +745,7 @@ public class RoomData
         }
     }
 
-    private void ReadForSaleShipPlacementBlock(IniFileReader? ini)
+    private void ReadForSaleShipPlacementBlock(IniFileReader ini)
     {
         ShipPlacementInfo? place = ShipPlacements.Add();
         place.Player = false;
@@ -757,7 +759,23 @@ public class RoomData
         }
     }
 
-    private void ReadHotspotBlock(IniFileReader? ini)
+    private static readonly Archetype.NameValue<HotspotBehavior>[] s_hotspotBehaviors =
+    [
+        new() { Name = "ExitDoor", Value = HotspotBehavior.ExitDoor },
+        new() { Name = "NewsVendor", Value = HotspotBehavior.NewsVendor },
+        new() { Name = "MissionVendor", Value = HotspotBehavior.MissionVendor },
+        new() { Name = "Launch", Value = HotspotBehavior.Launch },
+        new() { Name = "StartDealer", Value = HotspotBehavior.StartDealer },
+        new() { Name = "StartShipDealer", Value = HotspotBehavior.StartShipDealer },
+        new() { Name = "FrontDesk", Value = HotspotBehavior.FrontDesk },
+        new() { Name = "StartEquipDealer", Value = HotspotBehavior.StartEquipDealer },
+        new() { Name = "MoveRight", Value = HotspotBehavior.MoveRight },
+        new() { Name = "MoveLeft", Value = HotspotBehavior.MoveLeft },
+        new() { Name = "VirtualRoom", Value = HotspotBehavior.VirtualRoom },
+        new() { Name = "Repair", Value = HotspotBehavior.Repair },
+    ];
+
+    private void ReadHotspotBlock(IniFileReader ini)
     {
         RoomButtonInfo? hotspot = Hotspots.Add();
         while (ini.ReadValue())
@@ -768,7 +786,7 @@ public class RoomData
             }
             else if (ini.IsValue("behavior"))
             {
-                hotspot.Behavior = (int)TextConversions.SelectOption(ini.GetValueString()!, HotspotBehavior.s_names);
+                hotspot.Behavior = TextConversions.SelectOption(ini.GetValueString(), s_hotspotBehaviors, HotspotBehavior.None);
             }
             else if (ini.IsValue("zoom_in"))
             {
@@ -809,7 +827,7 @@ public class RoomData
         }
     }
 
-    private void ReadFlashLightSetBlock(IniFileReader? ini)
+    private void ReadFlashLightSetBlock(IniFileReader ini)
     {
         FlashLightSetInfo? set = FlashlightSets.Add();
         set.Kind = FlashLightSetInfo.AtPoints;
@@ -839,7 +857,7 @@ public class RoomData
             {
                 set.EndPause = ini.GetValueFloat(0);
             }
-            else if ((ini.IsValue("hardpoint") || ini.IsValue("setpoint")) && set.PointCount == 64)
+            else if ((ini.IsValue("hardpoint") || ini.IsValue("setpoint")) && set.PointCount == FlashLightSetInfo.MaxPoints)
             {
                 GameLog.Warning($"more than 64 points in a [FlashlightSet] in {ini.GetFileName()}");
             }
@@ -856,7 +874,7 @@ public class RoomData
         }
     }
 
-    private void ReadFlashLightLineBlock(IniFileReader? ini)
+    private void ReadFlashLightLineBlock(IniFileReader ini)
     {
         FlashLightSetInfo? set = FlashlightSets.Add();
         set.Kind = FlashLightSetInfo.AlongLine;
@@ -886,7 +904,7 @@ public class RoomData
             {
                 set.EndPause = ini.GetValueFloat(0);
             }
-            else if ((ini.IsValue("hardpoint") || ini.IsValue("setpoint")) && set.PointCount == 64)
+            else if ((ini.IsValue("hardpoint") || ini.IsValue("setpoint")) && set.PointCount == FlashLightSetInfo.MaxPoints)
             {
                 GameLog.Warning($"more than 64 points in a [FlashlightLine] in {ini.GetFileName()}");
             }
@@ -911,14 +929,14 @@ public class RoomData
             GameLog.Warning($"a [FlashlightLine] in {ini.GetFileName()} needs two points and numlights of 2 or more");
             set.LineLights = 0;
         }
-        else if (set.LineLights > 64)
+        else if (set.LineLights > FlashLightSetInfo.MaxLineLights)
         {
             GameLog.Warning($"more than 64 lights in a [FlashlightLine] in {ini.GetFileName()}");
-            set.LineLights = 64;
+            set.LineLights = FlashLightSetInfo.MaxLineLights;
         }
     }
 
-    private void FixupFlashLightList(HardpointSummary? summary)
+    private void FixupFlashLightList(HardpointSummary summary)
     {
         for (int setIndex = 0; setIndex < FlashlightSets.Count(); setIndex++)
         {

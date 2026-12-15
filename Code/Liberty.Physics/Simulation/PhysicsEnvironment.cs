@@ -125,27 +125,12 @@ internal class PhysicsEnvironment
 
 	internal PhysicsEnvironment(EnvironmentManager manager, ApplicationEnvironment applicationEnvironment)
 	{
-		_standardGravityController = null;
-		_timeManager = null;
-		_simulationUnitsManager = null;
-		_clusterManager = null;
-		_minDistanceManager = null;
-		_octreeManager = null;
-		_collisionFilter = null;
-		_rangeManager = null;
-		_anomalyManager = null;
-		_anomalyLimits = null;
-		_staticObject = null;
-		_controllerManager = null;
-		_cacheObjectManager = null;
-		_materialManager = null;
 		_deltaPsiTime = 0.0f;
 		_inverseDeltaPsiTime = 0.0f;
 		_gravity = default;
 		_gravityLength = 0.0f;
 		_collisionListeners = new VectorList<ICollisionListener>();
 		_coreReviveList = new VectorList<Core>();
-		_environmentManager = null;
 		_currentTime = default;
 		_nextSerialNumber = 0;
 		_timeOfNextPsi = default;
@@ -164,11 +149,7 @@ internal class PhysicsEnvironment
 		{
 			_materialManager = new MaterialManager();
 
-			_collisionFilter = applicationEnvironment.CollisionFilter;
-			if (_collisionFilter == null)
-			{
-				_collisionFilter = new CollisionGroupFilter();
-			}
+			_collisionFilter = applicationEnvironment.CollisionFilter ?? new CollisionGroupFilter();
 
 			_anomalyManager = new AnomalyManager();
 			_anomalyLimits = new AnomalyLimits();
@@ -242,30 +223,20 @@ internal class PhysicsEnvironment
 		}
 
 		_staticObject.DeleteSilently();
-		_staticObject = null;
-		_clusterManager.Delete(); _clusterManager = null;
+		_clusterManager.Delete();
 
-		_standardGravityController = null;
-		_controllerManager = null;
-		_timeManager.Delete(); _timeManager = null;
-		_simulationUnitsManager = null;
-		_minDistanceManager.Delete(); _minDistanceManager = null;
-		_octreeManager = null;
+		_timeManager.Delete();
+		_minDistanceManager.Delete();
 
 		_collisionFilter.EnvironmentWillBeDeleted();
-		_collisionFilter = null;
 
 		_anomalyManager.EnvironmentWillBeDeleted();
-		_anomalyManager = null;
 
 		_anomalyLimits.EnvironmentWillBeDeleted();
-		_anomalyLimits = null;
 
 		_materialManager.EnvironmentWillBeDeleted();
-		_materialManager = null;
 
 		_rangeManager.EnvironmentWillBeDeleted();
-		_rangeManager = null;
 
 		for (int rootIndex = CollisionDelegatorRoots.Count() - 1; rootIndex >= 0; rootIndex--)
 		{
@@ -274,7 +245,7 @@ internal class PhysicsEnvironment
 		}
 		CollisionDelegatorRoots.Clear();
 
-		_cacheObjectManager.Delete(); _cacheObjectManager = null;
+		_cacheObjectManager.Delete();
 
 		_environmentManager.Environments.Remove(this);
 	}

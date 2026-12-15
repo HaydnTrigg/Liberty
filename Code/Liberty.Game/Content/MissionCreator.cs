@@ -2,15 +2,15 @@ namespace Liberty.Game.Content;
 
 public abstract class MissionCreator : IReferenceCounted
 {
-    public abstract int Create(in MissionParameters parameters, ref Controllers.CreateParameters? createParameters);
+    public abstract MissionCreationResult Create(in MissionParameters parameters, ref Controllers.CreateParameters? createParameters);
 
-    public abstract bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, uint player);
+    public abstract bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, ClientId player);
 
     public abstract void DestroyParameters();
 
     public abstract void Describe(Controllers.CreateParameters? parameters, MissionVendorOfferDescription description);
 
-    public abstract bool Accept(FormattedText text, ref int reason);
+    public abstract bool Accept(FormattedText text);
 
     public int ReferenceCount { get; set; } = 1;
 

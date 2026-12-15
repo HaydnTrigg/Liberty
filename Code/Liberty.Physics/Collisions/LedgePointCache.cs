@@ -1,26 +1,25 @@
+using System;
 using Liberty.Physics.Simulation;
 
 namespace Liberty.Physics.Collisions;
 
 internal class LedgePointCache
 {
-	internal CompactLedge _compactLedge;
+	internal readonly CompactLedge _compactLedge;
 
-	public ObjectCache CacheObject;
-	public RealObject OwnerObject;
+	public readonly ObjectCache CacheObject;
+	public readonly RealObject OwnerObject;
 
-	public RealSynapse Synapse;
+	private RealSynapse? _synapse;
+	public RealSynapse Synapse
+	{
+		get => _synapse ?? throw new InvalidOperationException("The cache works for no synapse.");
+		set => _synapse = value;
+	}
 
 	public CompactLedge GetCompactLedge() { return _compactLedge; }
 	public ObjectCache GetObjectCache() { return this.CacheObject; }
 	public Core GetCore() { return this.OwnerObject.GetCore(); }
-
-	public void Initialize(RealObject realObject, CompactLedge ledge)
-	{
-		_compactLedge = ledge;
-		CacheObject = realObject.GetCacheObject();
-		OwnerObject = realObject;
-	}
 
 	public void RemoveReference()
 	{
@@ -29,8 +28,8 @@ internal class LedgePointCache
 
 	public LedgePointCache(RealObject realObject, CompactLedge ledge)
 	{
-		this.Initialize(realObject, ledge);
+		_compactLedge = ledge;
+		CacheObject = realObject.GetCacheObject();
+		OwnerObject = realObject;
 	}
-
-	public LedgePointCache() { }
 }

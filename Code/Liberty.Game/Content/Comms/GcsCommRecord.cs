@@ -2,7 +2,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCommRecord
 {
-    public GcsCommRecord(uint system, uint sender, uint receiver, uint line, float duration)
+    public GcsCommRecord(SystemId system, ObjectId sender, ObjectId receiver, uint line, float duration)
     {
         this.System = system;
         this.Sender = sender;
@@ -12,9 +12,9 @@ public class GcsCommRecord
         Duration = duration;
     }
 
-    public uint System;
-    public uint Sender;
-    public uint Receiver;
+    public SystemId System;
+    public ObjectId Sender;
+    public ObjectId Receiver;
 
     public uint Line;
 

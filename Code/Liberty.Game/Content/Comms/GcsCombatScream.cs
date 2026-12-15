@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatScream : GcsLine
 {
-    public GcsCombatScream(SystemInfo? system, uint sender, uint receiver) : base(system, sender, receiver)
+    public GcsCombatScream(SystemInfo system, ObjectId sender, ObjectId receiver) : base(system, sender, receiver)
     {
         if (!GcsLine.UseCombatVoice(this))
         {

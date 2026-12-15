@@ -5,10 +5,10 @@ namespace Liberty.Physics.Simulation;
 
 internal class RealObjectFastStatic : PhysicsObject
 {
-	internal PhantomController _controllerPhantom;
-	internal RealSynapse _exactSynapses;
-	internal RealSynapse _invalidSynapses;
-	internal FrictionSynapse _frictionSynapses;
+	internal PhantomController? _controllerPhantom;
+	internal RealSynapse? _exactSynapses;
+	internal RealSynapse? _invalidSynapses;
+	internal FrictionSynapse? _frictionSynapses;
 	internal FloatQuaternion? _rotationCoreFromObject;
 	internal FloatPoint _shiftCoreFromObject;
 

@@ -2,19 +2,19 @@ namespace Liberty.Game.Network;
 
 public class ClientRequestUseItemPacket : Packet
 {
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
     public ushort Id = 0;
     public ushort Count = 0;
 
     public ClientRequestUseItemPacket()
     {
-        SetType(ClientPacketType.RequestUseItem);
+        SetType(PacketType.RequestUseItem);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Ship) ||
+            !WriteId(Ship) ||
             !WriteUInt16(Id) ||
             !WriteUInt16(Count))
         {
@@ -23,10 +23,10 @@ public class ClientRequestUseItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Ship) ||
+        if (!ReadId(ref Ship) ||
             !ReadUInt16(ref Id) ||
             !ReadUInt16(ref Count))
         {

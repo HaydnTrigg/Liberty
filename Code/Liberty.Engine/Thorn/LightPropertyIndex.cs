@@ -2,7 +2,7 @@ namespace Liberty.Engine.Thorn;
 
 public enum LightPropertyIndex
 {
-    Color = 0,
+    Color,
 
     Direction,
 

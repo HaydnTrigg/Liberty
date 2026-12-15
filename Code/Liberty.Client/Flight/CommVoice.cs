@@ -91,7 +91,7 @@ public class CommVoice
         options.VolumeDecibels = Volume + DuckingLevel;
         if (Sound.Play(line.Sound, options, ref line.Source, false))
         {
-            line.Source!.Type = SoundTypes.Voice;
+            line.Source.Type = SoundClass.Voice;
             line.Source.SetVolume(Volume + DuckingLevel);
         }
         else
@@ -144,9 +144,9 @@ public class CommVoice
         if (!Space.IsScriptCameraSet() && Panned)
         {
             global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
-            if (SenderObject.Get() != null && camera != null)
+            if (SenderObject.Get() is { } speaker && camera != null)
             {
-                Vector offset = SenderObject.Get()!.GetPosition() - camera.Position;
+                Vector offset = speaker.GetPosition() - camera.Position;
                 Matrix3 orientation = camera.Orientation;
                 float x = Vector.Dot(offset, orientation.GetI());
                 float y = -Vector.Dot(offset, orientation.GetJ());
@@ -181,25 +181,25 @@ public class CommVoice
         }
     }
 
-    public void Play(RadioMessage message, bool playStatic, bool duck, bool pan, ref uint sender, ref uint receiver, ref uint lastLine)
+    public void Play(RadioMessage message, bool playStatic, bool duck, bool pan, ref ObjectId sender, ref ObjectId receiver, ref uint lastLine)
     {
-        sender = 0;
-        receiver = 0;
+        sender = ObjectId.None;
+        receiver = ObjectId.None;
         lastLine = 0;
         Volume = message.Volume;
         Panned = pan;
         VoiceProfile? profile = VoiceProfile.Find(message.Voice);
         ClearLines();
 
-        global::System.Span<int> order = stackalloc int[16];
+        global::System.Span<int> order = stackalloc int[RadioMessage.MaxLines];
         int orderCount = 0;
-        if (message.Type != 0)
+        if (message.Type != StringId.None)
         {
             string text = "";
             if (ResourceStrings.Load(message.Type, ref text, 256) != 0)
             {
                 int cursor = 0;
-                while (orderCount < 16)
+                while (orderCount < RadioMessage.MaxLines)
                 {
                     while (cursor < text.Length && text[cursor] is ' ' or '\t' or ',')
                     {
@@ -219,7 +219,7 @@ public class CommVoice
             }
             else
             {
-                GameLog.Error($"Error loading resource string {message.Type}");
+                GameLog.Error($"Error loading resource string {message.Type:d}");
             }
         }
         else
@@ -253,11 +253,12 @@ public class CommVoice
                 continue;
             }
             uint id = message.Lines[index];
-            ArchetypeClient.SoundArchetype? sound = profile!.FindLine(id);
+            VoiceProfile voice = profile ?? throw new InvalidOperationException("The message's voice profile is unknown.");
+            ArchetypeClient.SoundArchetype? sound = voice.FindLine(id);
             if (sound == null)
             {
                 GameLog.Warning(
-                    $"invalid MSG id ({id}) for voice profile ({profile.GetName()})");
+                    $"invalid MSG id ({id}) for voice profile ({voice.GetName()})");
                 continue;
             }
             CommLine line = new CommLine();
@@ -276,9 +277,9 @@ public class CommVoice
         sender = message.Sender;
         receiver = message.Receiver;
         lastLine = lastLineId;
-        if (message.Sender != 0)
+        if (message.Sender != ObjectId.None)
         {
-            SenderObject.CopyFrom(EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, (int)ObjectKind.Any)));
+            SenderObject.CopyFrom(EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, ObjectKind.Any)));
             WaitsForSender = true;
         }
         else
@@ -300,7 +301,7 @@ public class CommVoice
             ArchetypeClient.SoundArchetype? sound = ArchetypeClient.IniSound.Find(new IdString("comm_static_1"));
             if (Sound.Play(sound, null, ref StaticSource, false))
             {
-                StaticSource!.Type = SoundTypes.Voice;
+                StaticSource.Type = SoundClass.Voice;
             }
         }
     }

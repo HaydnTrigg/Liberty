@@ -10,7 +10,7 @@ public class SetVibeAction : TriggerAction
 
     public float Max;
 
-    public SetVibeAction(MissionBase? mission) : base(mission)
+    public SetVibeAction(MissionBase mission) : base(mission)
     {
         FirstObject = "";
         SecondObject = "";
@@ -33,10 +33,10 @@ public class SetVibeAction : TriggerAction
 
     public override void Execute()
     {
-        uint firstObjectId = Mission!.FindObjectId(FirstObject);
-        uint secondObjectId = Mission.FindObjectId(SecondObject);
+        ObjectId firstObjectId = Mission.FindObjectId(FirstObject);
+        ObjectId secondObjectId = Mission.FindObjectId(SecondObject);
 
-        if (!NicknameId.IsNull(firstObjectId) && !NicknameId.IsNull(secondObjectId))
+        if (firstObjectId.IsValid && secondObjectId.IsValid)
         {
             Mission.SetVibe(firstObjectId, secondObjectId, Min, Max);
         }

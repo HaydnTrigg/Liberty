@@ -6,10 +6,10 @@ public class CommonRequestBestPathPacket : Packet
 
     public CommonRequestBestPathPacket()
     {
-        SetType(CommonPacketType.RequestBestPath);
+        SetType(PacketType.RequestBestPath);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)Path.Waypoints.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -25,8 +25,8 @@ public class CommonRequestBestPathPacket : Packet
             if (!WriteSingle(waypoint.Position.X) ||
                 !WriteSingle(waypoint.Position.Y) ||
                 !WriteSingle(waypoint.Position.Z) ||
-                !WriteUInt32(waypoint.Object) ||
-                !WriteUInt32(waypoint.System))
+                !WriteId(waypoint.Object) ||
+                !WriteId(waypoint.System))
             {
                 return PacketResult.WriteFailed;
             }
@@ -34,7 +34,7 @@ public class CommonRequestBestPathPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -61,8 +61,8 @@ public class CommonRequestBestPathPacket : Packet
             if (!ReadSingle(ref waypoint.Position.X) ||
                 !ReadSingle(ref waypoint.Position.Y) ||
                 !ReadSingle(ref waypoint.Position.Z) ||
-                !ReadUInt32(ref waypoint.Object) ||
-                !ReadUInt32(ref waypoint.System))
+                !ReadId(ref waypoint.Object) ||
+                !ReadId(ref waypoint.System))
             {
                 return Cursor.Error;
             }

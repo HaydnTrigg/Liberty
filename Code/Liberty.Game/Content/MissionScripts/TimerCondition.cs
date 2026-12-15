@@ -13,7 +13,7 @@ public class TimerCondition : TriggerCondition
 
     public bool RunOnBase;
 
-    public TimerCondition(MissionBase? mission) : base(mission)
+    public TimerCondition(MissionBase mission) : base(mission)
     {
         RunOnBase = true;
     }
@@ -48,22 +48,22 @@ public class TimerCondition : TriggerCondition
         Elapsed = 0.0f;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (ContentPlayer.Find(Mission.OwnerClient) != null && (Mission.OwnerPlayer.Ship != null || RunOnBase))
+        if (ContentPlayer.Find(Mission.OwnerClient) != null && (Mission.RequiredOwnerPlayer.Ship != null || RunOnBase))
         {
-            if (data != null)
+            if (message is HeartbeatMessage heartbeat)
             {
-                Elapsed += (float)data;
+                Elapsed += heartbeat.Seconds;
             }
             return Elapsed >= Duration;
         }
         return false;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_Timer = {Elapsed:F6}"));
+        file.WriteLine(Invariant($"Cnd_Timer = {Elapsed:F6}"));
     }
 
     public override void Load(IniFileReader ini)

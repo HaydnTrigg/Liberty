@@ -132,7 +132,7 @@ public class CommView
         return false;
     }
 
-    public void Layout(EngineCamera? camera)
+    public void Layout(EngineCamera camera)
     {
         float along = Progress * 2.5f;
         if (along < 0.0f)
@@ -171,7 +171,7 @@ public class CommView
 
         Vector topLeft = default;
         Vector bottomRight = default;
-        camera!.VectorToScreen(ref topLeft, Corners[0].Translation);
+        camera.VectorToScreen(ref topLeft, Corners[0].Translation);
         camera.VectorToScreen(ref bottomRight, Corners[3].Translation);
         StaticRect.Left = FloatToInt(topLeft.X);
         StaticRect.Top = FloatToInt(topLeft.Y);
@@ -190,7 +190,7 @@ public class CommView
             for (int cornerIndex = 0; cornerIndex < 4; cornerIndex++)
             {
                 CornerModel.SetTransform(Corners[cornerIndex]);
-                ((ObjectHandle)CornerModel).DrawInstance(WindowManager.Camera, global::Liberty.Rendering.Meshes.RenderFlags.DontCullFrustum);
+                ((ObjectHandle)CornerModel).DrawInstance(WindowManager.Camera, skipCulling: true);
             }
         }
     }

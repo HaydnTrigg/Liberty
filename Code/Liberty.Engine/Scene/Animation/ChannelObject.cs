@@ -8,25 +8,21 @@ public class ChannelObject
 {
     public const int AnimationComplete = 1;
 
-    internal const uint IncludeStart = 1;
-
-    internal const uint IncludeEnd = 2;
-
     private readonly IVirtualChannel? _control;
     private Target _target;
     private int _root = SceneEngine.InvalidIndex;
 
     private protected float PlaybackHead;
 
-    private protected readonly SceneEngine? Engine;
+    private protected readonly SceneEngine Engine;
 
-    internal ChannelObject(SceneEngine? engine, ChannelArchetype? archetype)
+    internal ChannelObject(SceneEngine engine, ChannelArchetype archetype)
     {
         Engine = engine;
         Archetype = archetype;
     }
 
-    internal ChannelObject(SceneEngine? engine, IVirtualChannel control)
+    internal ChannelObject(SceneEngine engine, IVirtualChannel control)
     {
         Engine = engine;
         _control = control;
@@ -34,9 +30,11 @@ public class ChannelObject
 
     public int Id { get; internal set; }
 
-    internal AnimationFlags Flags { get; private set; }
+    internal AnimationOptions Options { get; private set; }
 
     internal ChannelArchetype? Archetype { get; }
+
+    private protected ChannelArchetype RequiredArchetype => Archetype ?? throw new InvalidOperationException("A virtual channel has no frames.");
 
     internal float TimeScale { get; private set; } = 1.0f;
 
@@ -56,9 +54,9 @@ public class ChannelObject
 
     internal bool IsBackwards => TimeScale < 0.0;
 
-    internal virtual uint DataType => ChannelArchetype.Event;
+    internal virtual ChannelDataType DataType => ChannelDataType.Event;
 
-    internal float Duration => Archetype!.Duration;
+    internal float Duration => RequiredArchetype.Duration;
 
     internal virtual Span<float> Result => [];
 
@@ -76,9 +74,9 @@ public class ChannelObject
             return true;
         }
 
-        uint dataType = Archetype!.DataType;
+        ChannelDataType dataType = RequiredArchetype.DataType;
 
-        if (_target.Type == TargetType.Joint && Engine != null)
+        if (_target.Type == TargetType.Joint)
         {
             int dataSize = 0;
             if (Engine.GetJointInfo(_target.Instance) is JointInfo info)
@@ -89,7 +87,7 @@ public class ChannelObject
         }
         if (_target.Type == TargetType.Event)
         {
-            return dataType == ChannelArchetype.Event;
+            return dataType == ChannelDataType.Event;
         }
         return ChannelArchetype.GetFrameSize(dataType) == 16 + 12;
     }
@@ -120,7 +118,7 @@ public class ChannelObject
 
     internal virtual void StartWithoutErrorCheck(StartParameters parameters)
     {
-        Flags = parameters.Flags;
+        Options = parameters.Options;
         TimeScale = parameters.TimeScale;
         Weight = parameters.Weight;
         TranslationScale = parameters.TranslationScale;
@@ -153,7 +151,7 @@ public class ChannelObject
     {
         IsSuspended = true;
 
-        if (Archetype != null && Archetype.DataType != ChannelArchetype.Event)
+        if (Archetype != null && Archetype.DataType != ChannelDataType.Event)
         {
             float time = PlaybackHead;
 
@@ -169,10 +167,10 @@ public class ChannelObject
         }
     }
 
-    private int DealWithEvents(float startTime, float endTime, uint include, Span<AnimationEvent> events, ref uint count)
+    private int DealWithEvents(float startTime, float endTime, bool includeStart, bool includeEnd, Span<AnimationEvent> events, ref uint count)
     {
         int result = 0;
-        ChannelArchetype archetype = Archetype!;
+        ChannelArchetype archetype = RequiredArchetype;
         float duration = archetype.Duration;
         uint length = (uint)events.Length;
 
@@ -184,7 +182,7 @@ public class ChannelObject
 
             uint additional = 0;
 
-            if ((include & IncludeStart) != 0)
+            if (includeStart)
             {
                 archetype.GetEventsAtTime(startTime, events, out additional);
                 count = Math.Min(count + additional, length);
@@ -197,29 +195,29 @@ public class ChannelObject
                 archetype.GetEvents(startTime, localEnd, events[(int)count..], out additional);
                 count = Math.Min(count + additional, length);
 
-                if ((include & IncludeEnd) != 0)
+                if (includeEnd)
                 {
                     archetype.GetEventsAtTime(localEnd, events[(int)count..], out additional);
                     count = Math.Min(count + additional, length);
                 }
             }
 
-            if ((Flags & AnimationFlags.Loop) != 0)
+            if (Options.Loop)
             {
                 additional = 0;
 
                 if (IsBackwards)
                 {
-                    DealWithEvents(duration, duration + endTime, IncludeEnd | IncludeStart, events[(int)count..], ref additional);
+                    DealWithEvents(duration, duration + endTime, includeStart: true, includeEnd: true, events[(int)count..], ref additional);
                 }
                 else
                 {
-                    DealWithEvents(0.0f, endTime - duration, IncludeStart | IncludeEnd, events[(int)count..], ref additional);
+                    DealWithEvents(0.0f, endTime - duration, includeStart: true, includeEnd: true, events[(int)count..], ref additional);
                 }
 
                 count = Math.Min(count + additional, length);
             }
-            else if ((Flags & AnimationFlags.Oscillate) != 0)
+            else if (Options.Oscillate)
             {
                 startTime = IsBackwards ? 0.0f : duration;
                 endTime = startTime - endTime;
@@ -227,7 +225,7 @@ public class ChannelObject
                 TimeScale = -TimeScale;
 
                 additional = 0;
-                DealWithEvents(startTime, endTime, IncludeEnd, events[(int)count..], ref additional);
+                DealWithEvents(startTime, endTime, includeStart: false, includeEnd: true, events[(int)count..], ref additional);
                 count = Math.Min(count + additional, length);
             }
             else
@@ -242,7 +240,7 @@ public class ChannelObject
         {
             uint additional;
 
-            if ((include & IncludeStart) != 0)
+            if (includeStart)
             {
                 archetype.GetEventsAtTime(startTime, events, out additional);
                 count = Math.Min(count + additional, length);
@@ -253,7 +251,7 @@ public class ChannelObject
                 archetype.GetEvents(startTime, endTime, events[(int)count..], out additional);
                 count = Math.Min(count + additional, length);
 
-                if ((include & IncludeEnd) != 0)
+                if (includeEnd)
                 {
                     archetype.GetEventsAtTime(endTime, events[(int)count..], out additional);
                     count = Math.Min(count + additional, length);
@@ -283,13 +281,13 @@ public class ChannelObject
             return _control.Update(Result, this, _target, PlaybackHead);
         }
 
-        ChannelArchetype archetype = Archetype!;
-        if (archetype.DataType == ChannelArchetype.Event)
+        ChannelArchetype archetype = RequiredArchetype;
+        if (archetype.DataType == ChannelDataType.Event)
         {
             Span<AnimationEvent> events = new AnimationEvent[EventBufferSize];
 
             uint count = 0;
-            result = DealWithEvents(previous, PlaybackHead, IncludeStart | IncludeEnd, events, ref count);
+            result = DealWithEvents(previous, PlaybackHead, includeStart: true, includeEnd: true, events, ref count);
 
             if (count != 0 && _target.EventHandler != null)
             {
@@ -312,7 +310,7 @@ public class ChannelObject
 
             float remainder = Math.Abs(fromEnd) - wholeDurationsPassed * duration;
 
-            if ((Flags & AnimationFlags.Loop) != 0)
+            if (Options.Loop)
             {
                 Transform loopTransform = default;
 
@@ -334,7 +332,7 @@ public class ChannelObject
                     StartTime = IsBackwards ? duration : 0,
                     TimeScale = TimeScale,
                     Weight = Weight,
-                    Flags = Flags,
+                    Options = Options,
                     TranslationScale = TranslationScale,
                 };
                 if (_target.Type == TargetType.Object)
@@ -349,13 +347,13 @@ public class ChannelObject
                     PlaybackHead = IsBackwards ? duration - remainder : remainder;
                 }
             }
-            else if ((Flags & AnimationFlags.Oscillate) != 0)
+            else if (Options.Oscillate)
             {
                 StartParameters parameters = new()
                 {
                     TimeScale = (wholeDurationsPassed & 1) != 0 ? TimeScale : -TimeScale,
                     Weight = Weight,
-                    Flags = Flags,
+                    Options = Options,
                     TranslationScale = TranslationScale,
                 };
                 parameters.StartTime = parameters.TimeScale < 0 ? duration - remainder : remainder;

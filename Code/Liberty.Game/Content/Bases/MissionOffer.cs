@@ -1,6 +1,6 @@
 namespace Liberty.Game.Content.Bases;
 
-public class MissionOffer : MissionCreateInfo, IReferenceCounted
+public class MissionOffer : MissionCreateInfo, IReferenceCounted, IOfferContent
 {
     public int ReferenceCount { get; set; } = 1;
 

@@ -14,9 +14,9 @@ internal class OctreeHash : ValueHash
 		return (OctreeNode)RemoveWithHashIndex(node, (uint)NodeToIndex(node));
 	}
 
-	public OctreeNode FindNode(OctreeNode node)
+	public OctreeNode? FindNode(OctreeNode node)
 	{
-		return (OctreeNode)FindElement(node, (uint)NodeToIndex(node));
+		return (OctreeNode?)FindElement(node, (uint)NodeToIndex(node));
 	}
 
 	public OctreeHash(int createSize) : base(createSize) {; }

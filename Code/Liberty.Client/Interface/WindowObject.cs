@@ -42,14 +42,14 @@ public class WindowObject : Window3D
             return;
 
         base.Draw();
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, global::Liberty.Graphics.D3D8Values.CompareAlways);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, 1u);
-        Object.Draw(WindowManager.Camera, false, 1.0f, 0);
+        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
+        RenderHost.Pipeline.SetZWriteEnable(true);
+        Object.Draw(WindowManager.Camera, false, 1.0f);
     }
 
     public void Create(Window3D? parent, string? file, string? materials)
     {
         if (Object.Load(file, materials, false))
-            Setup(parent, 0);
+            Setup(parent, null);
     }
 }

@@ -4,14 +4,13 @@ public class MineLaunch
 {
     public MineLaunch()
     {
-        OwnerId = 0;
+        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
-        Mine = null;
     }
 
-    public uint OwnerId;
+    public ObjectId OwnerId;
     public ushort LauncherId;
-    public Archetype.Mine? Mine;
+    public required Archetype.Mine Mine;
     public Vector Position;
     public Matrix3 Orientation;
     public Vector Velocity;

@@ -2,5 +2,5 @@ namespace Liberty.Physics.CompactBuilder;
 
 internal class LedgePolygonSoupTemplate
 {
-	public TriangleTemplate[] Triangles;
+	public required TriangleTemplate[] Triangles;
 }

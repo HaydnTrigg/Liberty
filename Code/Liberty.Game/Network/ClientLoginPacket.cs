@@ -6,10 +6,10 @@ public class ClientLoginPacket : Packet
 
     public ClientLoginPacket()
     {
-        SetType(ClientPacketType.Login);
+        SetType(PacketType.Login);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         char[] account = Data.Account.ToCharArray();
         for (int characterIndex = 0; characterIndex < account.Length; characterIndex++)
@@ -31,7 +31,7 @@ public class ClientLoginPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         Data = new LoginRequest();

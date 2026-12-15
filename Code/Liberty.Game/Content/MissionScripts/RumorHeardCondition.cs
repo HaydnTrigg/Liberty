@@ -4,29 +4,27 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class RumorHeardCondition : TriggerCondition
 {
-    public RumorHeardCondition(MissionBase? mission) : base(mission)
+    public RumorHeardCondition(MissionBase mission) : base(mission)
     {
-        Location = 0;
+        Location = RoomId.None;
     }
 
-    public uint Location;
+    public RoomId Location;
 
     public string Fixture { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
     public override void Read(IniFileReader ini)
     {
         string fixture = Fixture;
-        uint roomBase = 0;
+        BaseId roomBase = BaseId.None;
 
         TriggerCondition.ReadCharacterPlace(ini, ref fixture, ref roomBase, ref Location);
         Fixture = fixture;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        RumorHeardMessage? rumor = (RumorHeardMessage?)data;
-
-        return data != null && Mission.OwnerClient == rumor.Client && Location == Mission.RoomId &&
+        return message is RumorHeardMessage rumor && Mission.OwnerClient == rumor.Client && Location == Mission.RoomId &&
             string.Equals(Fixture, rumor.Fixture, StringComparison.OrdinalIgnoreCase);
     }
 }

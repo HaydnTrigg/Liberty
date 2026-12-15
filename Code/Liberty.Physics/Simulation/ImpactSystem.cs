@@ -6,12 +6,18 @@ namespace Liberty.Physics.Simulation;
 
 internal class ImpactSystem
 {
-	private PhysicsEnvironment _environment;
+	private readonly PhysicsEnvironment _environment;
 	private int _sumOfPushes;
 	private VectorList<Core> _pushedCores = new VectorList<Core>();
 	private VectorList<Core> _knownCores = new VectorList<Core>();
 	private VectorList<FrictionCorePair> _corePairs = new VectorList<FrictionCorePair>();
-	private FrictionSystem _associatedFrictionSystem;
+	private readonly FrictionSystem _associatedFrictionSystem;
+
+	public ImpactSystem(PhysicsEnvironment environment, FrictionSystem frictionSystem)
+	{
+		_environment = environment;
+		_associatedFrictionSystem = frictionSystem;
+	}
 
 	private void AddKnownCoreToImpactSystem(Core newCore)
 	{
@@ -21,17 +27,17 @@ internal class ImpactSystem
 	private void AddPushedCoreToImpactSystem(Core newCore)
 	{
 		_pushedCores.Add(newCore);
-		newCore.OldSyncInfo.WasPushedDuringImpactSystem = true;
+		newCore.RequiredOldSyncInfo.WasPushedDuringImpactSystem = true;
 	}
 
 	private bool CoreWasAlreadyPushedInSystem(Core testCore)
 	{
-		return testCore.OldSyncInfo.WasPushedDuringImpactSystem;
+		return testCore.RequiredOldSyncInfo.WasPushedDuringImpactSystem;
 	}
 
 	private bool CoreIsAlreadyKnownToSystem(Core testCore)
 	{
-		object syncInfo = testCore.OldSyncInfo;
+		object? syncInfo = testCore.OldSyncInfo;
 		return (syncInfo != null);
 	}
 
@@ -45,7 +51,7 @@ internal class ImpactSystem
 			if (startContact != contactPoint)
 			{
 				contactPoint.RecalculateFrictionValues();
-				LongTermImpactSolver info = contactPoint._contactInfo;
+				LongTermImpactSolver info = contactPoint.GetContactInfo();
 				contactPoint.ReadMaterialsForContactSituation(info);
 				if (info.FrictionIsBroken)
 				{
@@ -55,14 +61,12 @@ internal class ImpactSystem
 		}
 	}
 
-	public void InitializeAndSolveImpactSystem(MinDistance minDistance, FrictionSystem frictionSystem, FrictionCorePair startPair, ContactPoint startContact)
+	public void InitializeAndSolveImpactSystem(MinDistance minDistance, FrictionCorePair startPair, ContactPoint startContact)
 	{
-		Core firstStartCore = startContact.GetSynapse(0).GetObject().GetCore();
-		Core secondStartCore = startContact.GetSynapse(1).GetObject().GetCore();
+		Core? firstStartCore = startContact.GetSynapse(0).GetObject().GetCore();
+		Core? secondStartCore = startContact.GetSynapse(1).GetObject().GetCore();
 
 		_sumOfPushes = 0;
-		_associatedFrictionSystem = frictionSystem;
-		_environment = startPair.Cores[0].Environment;
 
 		Core firstCore, secondCore;
 
@@ -117,7 +121,7 @@ internal class ImpactSystem
 		}
 	}
 
-	private void AddPushedCoreWithPairsExcept(Core newCore, FrictionCorePair excludedPair)
+	private void AddPushedCoreWithPairsExcept(Core newCore, FrictionCorePair? excludedPair)
 	{
 		AddPushedCoreToImpactSystem(newCore);
 
@@ -155,8 +159,8 @@ internal class ImpactSystem
 
 	private bool TestLoopAllPairs()
 	{
-		ContactPoint worstImpactContact = null;
-		FrictionCorePair associatedPair = null;
+		ContactPoint? worstImpactContact = null;
+		FrictionCorePair? associatedPair = null;
 		float smallestDistance = MinDistanceSettings.Instance.MinimumFrictionDistance;
 		for (int pairIndex = _corePairs.Count() - 1; pairIndex >= 0; pairIndex--)
 		{
@@ -171,13 +175,13 @@ internal class ImpactSystem
 			for (int contactIndex = corePair._contactPoints.Count() - 1; contactIndex >= 0; contactIndex--)
 			{
 				ContactPoint contactPoint = corePair._contactPoints.ElementAt(contactIndex);
-				if (!contactPoint._contactInfo.CollisionTimeIsValid)
+				if (!contactPoint.GetContactInfo().CollisionTimeIsValid)
 				{
 					contactPoint.CalculateCollisionDistance();
 				}
-				if (contactPoint._contactInfo.Impact.DistanceReachedInTime < smallestDistance)
+				if (contactPoint.GetContactInfo().Impact.DistanceReachedInTime < smallestDistance)
 				{
-					smallestDistance = contactPoint._contactInfo.Impact.DistanceReachedInTime;
+					smallestDistance = contactPoint.GetContactInfo().Impact.DistanceReachedInTime;
 					worstImpactContact = contactPoint;
 					associatedPair = corePair;
 				}
@@ -186,10 +190,10 @@ internal class ImpactSystem
 
 		if (worstImpactContact != null)
 		{
-			Core core;
+			Core? core;
 			for (int coreIndex = 1; coreIndex >= 0; coreIndex--)
 			{
-				core = worstImpactContact._contactInfo.ContactCores[coreIndex];
+				core = worstImpactContact.GetContactInfo().ContactCores[coreIndex];
 				if (core != null)
 				{
 					if (!CoreIsAlreadyKnownToSystem(core))
@@ -200,10 +204,10 @@ internal class ImpactSystem
 				}
 			}
 
-			Core[] impactingCores = new Core[2];
-			worstImpactContact._contactInfo.ImpactsWhileSystem++;
+			Core?[] impactingCores = new Core?[2];
+			worstImpactContact.GetContactInfo().ImpactsWhileSystem++;
 
-			worstImpactContact._contactInfo.DoImpactLongTerm(impactingCores, worstImpactContact._contactInfo.Impact.RescueSpeedAddon, worstImpactContact);
+			worstImpactContact.GetContactInfo().DoImpactLongTerm(impactingCores, worstImpactContact.GetContactInfo().Impact.RescueSpeedAddon, worstImpactContact);
 
 			{
 				for (int coreIndex = 1; coreIndex >= 0; coreIndex--)
@@ -233,11 +237,11 @@ internal class ImpactSystem
 
 	private void InvalidateImpactContacts(Core core)
 	{
-		FrictionInfoForCore frictionInfo = core.GetFrictionInfo(_associatedFrictionSystem);
+		FrictionInfoForCore frictionInfo = core.RequireFrictionInfo(_associatedFrictionSystem);
 		for (int contactIndex = frictionInfo.FrictionSprings.Count() - 1; contactIndex >= 0; contactIndex--)
 		{
 			ContactPoint contactPoint = frictionInfo.FrictionSprings.ElementAt(contactIndex);
-			contactPoint._contactInfo.CollisionTimeIsValid = false;
+			contactPoint.GetContactInfo().CollisionTimeIsValid = false;
 		}
 	}
 

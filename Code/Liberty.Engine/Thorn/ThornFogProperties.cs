@@ -1,3 +1,5 @@
+using Liberty.Files;
+
 namespace Liberty.Engine.Thorn;
 
 public struct ThornFogProperties
@@ -8,7 +10,7 @@ public struct ThornFogProperties
 
     public LightRgb FogColor;
 
-    public uint FogMode;
+    public FogMode FogMode;
 
     public float FogStart;
 

@@ -4,6 +4,8 @@ namespace Liberty.Video;
 
 public sealed class MovieFrame
 {
+    internal const int BytesPerPixel = 4;
+
     internal MovieFrame(int width, int height)
     {
         Width = width;
@@ -17,7 +19,7 @@ public sealed class MovieFrame
 
     public int Height { get; }
 
-    public int Stride => Width * 4;
+    public int Stride => Width * BytesPerPixel;
 
     public double Time { get; internal set; }
 }

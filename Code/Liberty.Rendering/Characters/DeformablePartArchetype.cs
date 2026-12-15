@@ -546,7 +546,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
     internal override void Render(IRenderCamera camera, DeformablePart part)
     {
         IDeformableGraphics? graphics = Component.Graphics;
-        SkeletonInstance skeleton = part.Skeleton!;
+        SkeletonInstance skeleton = part.Skeleton;
         Transform root = skeleton.Bones[0].Transform;
         Transform worldToView = camera.InverseTransform;
 

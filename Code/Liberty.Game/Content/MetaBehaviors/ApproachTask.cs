@@ -8,7 +8,7 @@ public class ApproachTask : BehaviorTask
 {
     public ApproachTask(NpcShip? owner, in Vector position, float radius) : base(owner)
     {
-        State = 0;
+        State = ApproachState.Start;
         this.Position = position;
         this.Radius = radius;
     }
@@ -20,12 +20,12 @@ public class ApproachTask : BehaviorTask
         Radius = other.Radius;
     }
 
-    public int GetStatus()
+    public BehaviorTaskStatus GetStatus()
     {
-        return State == 4 ? 3 : 1;
+        return State == ApproachState.Done ? BehaviorTaskStatus.Done : BehaviorTaskStatus.Running;
     }
 
-    public int State;
+    public ApproachState State;
     public Vector Position;
     public float Radius;
 
@@ -34,76 +34,76 @@ public class ApproachTask : BehaviorTask
         return new ApproachTask(this);
     }
 
-    public override BehaviorTask? CloneTask()
+    public override BehaviorTask CloneTask()
     {
         return Clone();
     }
 
-    public override int Update(DirectiveList directives)
+    public override BehaviorTaskStatus Update(DirectiveList directives)
     {
         for (;;)
         {
             switch (State)
             {
-                case 0:
-                    RoutePlanning.PlanRoute(Owner.GetSystem(), Owner.GetPosition(), Position, directives, Radius);
+                case ApproachState.Start:
+                    RoutePlanning.PlanRoute(RequiredOwner.RequiredSystem, RequiredOwner.GetPosition(), Position, directives, Radius);
                     if (directives.Count == 0)
                     {
-                        State = 4;
+                        State = ApproachState.Done;
                     }
                     else
                     {
-                        State = directives[0].GetDirectiveType() == NpcDirectiveType.Dock ? 2 : 1;
+                        State = directives[0].GetDirectiveType() == NpcDirectiveType.Dock ? ApproachState.Docking : ApproachState.Flying;
                     }
                     break;
 
-                case 1:
+                case ApproachState.Flying:
                 {
                     Vector from = default;
-                    NpcDirective? current = Owner.GetCurrent();
+                    NpcDirective current = RequiredOwner.RequiredCurrent;
                     if (current.GetDirectiveType() == NpcDirectiveType.GotoPosition)
                     {
                         from = ((NpcGotoDirective)current).Operation.Position;
                     }
                     else
                     {
-                        from = Owner.GetPosition();
+                        from = RequiredOwner.GetPosition();
                     }
 
-                    RoutePlanning.PlanRoute(Owner.GetSystem(), from, Position, directives, Radius);
+                    RoutePlanning.PlanRoute(RequiredOwner.RequiredSystem, from, Position, directives, Radius);
                     if (directives.Count == 0)
                     {
-                        State = 4;
+                        State = ApproachState.Done;
                     }
                     else
                     {
                         switch (directives[0].GetDirectiveType())
                         {
                             case NpcDirectiveType.GotoPosition:
-                                State = 1;
+                                State = ApproachState.Flying;
                                 break;
 
                             case NpcDirectiveType.Dock:
-                                State = 2;
+                                State = ApproachState.Docking;
                                 break;
                         }
                     }
                     break;
                 }
 
-                case 2:
-                    State = 3;
+                case ApproachState.Docking:
+                    State = ApproachState.Regrouping;
                     continue;
 
-                case 3:
+                case ApproachState.Regrouping:
                     if (WaitForFollowers(directives))
                     {
                         break;
                     }
-                    State = 1;
+                    State = ApproachState.Flying;
                     continue;
 
-                case 4:
+                case ApproachState.Done:
                     break;
 
                 default:
@@ -116,13 +116,13 @@ public class ApproachTask : BehaviorTask
 
     public bool WaitForFollowers(DirectiveList directives)
     {
-        List<NpcDirectives?> group = NpcGroups.CollectFollowers(Owner.Leader);
+        List<NpcDirectives> group = NpcGroups.CollectFollowers(RequiredOwner.Leader);
 
-        foreach (NpcDirectives? ship in group)
+        foreach (NpcDirectives ship in group)
         {
-            if (ship.GetId() != Owner.GetId() && ship.InTradeLane())
+            if (ship.GetId() != RequiredOwner.GetId() && ship.InTradeLane())
             {
-                NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, 1);
+                NpcDirective.CreateWithPriority(NpcDirectiveType.Delay, out NpcDelayDirective delay, ShipAi.DirectivePriority.MayFight);
                 delay.SetDelay(1.0f);
                 directives.Add(delay);
                 return true;

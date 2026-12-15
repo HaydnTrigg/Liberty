@@ -1,3 +1,7 @@
+using System;
+using Liberty.Game.Server;
+using Liberty.Game.Server.Space;
+
 namespace Liberty.Game.Common.Ai;
 
 public class DockBehavior : Behavior, IRequestCallback
@@ -8,9 +12,9 @@ public class DockBehavior : Behavior, IRequestCallback
         public Matrix3 Orientation;
     }
 
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (Target.Get() != null && Target.Get().GetId() == id)
+        if (Target.Get() is SpaceObject target && target.GetId() == id)
         {
             Target.Set(null);
         }
@@ -25,22 +29,23 @@ public class DockBehavior : Behavior, IRequestCallback
 
     public override bool AllowSteering()
     {
-        if (DockState == 6 || DockState == 7 || DockState == 8 || DockState == 10)
+        if (DockState == DockStep.EntryHardpoint || DockState == DockStep.Approach || DockState == DockStep.Spline || DockState == DockStep.InLane)
         {
             return false;
         }
         return true;
     }
 
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
-    public SplineMoveIdea Spline = new();
-    public AfterburnerIdea Afterburner = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
+    public readonly SplineMoveIdea Spline;
+    public readonly AfterburnerIdea Afterburner;
     public GotoBehavior? Goto;
     public ShipAi.DockDirective Directive = new();
-    public int DockState;
+    public DockStep DockState;
     public Watcher<SpaceObject> Target = new();
-    public ObjectType DockFlags;
+    public ObjectType DockTargetType;
+    private bool TargetsGateOrLane => DockTargetType is ObjectType.JumpGate or ObjectType.TradelaneRing;
     public bool PortFromDirective;
     public float ApproachDistance;
     public float RetryTimer;
@@ -64,6 +69,10 @@ public class DockBehavior : Behavior, IRequestCallback
     public PaceKeeper Pace = new();
     public float MaxSpeed;
 
+    private SpaceObject RequiredTarget => Target.Get() ?? throw new InvalidOperationException("The dock target is gone.");
+
+    private GotoBehavior RequiredGoto => Goto ?? throw new InvalidOperationException("The dock behavior is not flying to its target.");
+
     protected override void Destruct()
     {
         Pace.Delete();
@@ -74,11 +83,30 @@ public class DockBehavior : Behavior, IRequestCallback
         base.Destruct();
     }
 
-    public DockBehavior() : base()
+    public DockBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        DockState = 0;
-        DockFlags = 0;
+        DockState = DockStep.Inactive;
+        DockTargetType = ObjectType.None;
         RingDisabled = false;
+        Docked = false;
+        Move = new(owner, pilot, manager);
+        Move.SetEngineMode(MoveEngine.Main);
+        Afterburner = new(owner, pilot, manager);
+        Face = new(owner, pilot, manager);
+        Spline = new(owner, pilot, manager);
+        FormationOffset = default;
+        Directed = false;
+        Vector mount = default;
+        if (Owner.GetHardpoint("hpmount", ref mount) == ObjectResult.Ok)
+        {
+            ref readonly Matrix3 orientation = ref Pilot.OwnShip.GetOrientation();
+            Vector relative = mount - Pilot.OwnShip.GetCenter();
+            MountOffset = Matrix3.TransposeMultiply(orientation, relative);
+        }
+        else
+        {
+            MountOffset = new Vector(0.0f, 0.0f, 0.0f);
+        }
     }
 
     public override SpaceObject? GetDockTarget()
@@ -86,40 +114,11 @@ public class DockBehavior : Behavior, IRequestCallback
         return Target.Get();
     }
 
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool succeeded = base.Initialize(ship, manager, pilotState);
-        if (succeeded)
-        {
-            Docked = false;
-            RingDisabled = false;
-            Move.Initialize(Owner, Pilot, manager);
-            Move.SetEngineMode(0);
-            Afterburner.Initialize(Owner, Pilot, manager);
-            Face.Initialize(Owner, Pilot, manager);
-            Spline.Initialize(Owner, Pilot, manager);
-            FormationOffset = default;
-            Directed = false;
-            Vector mount = default;
-            if (Owner.GetHardpoint("hpmount", ref mount) == 0)
-            {
-                ref readonly Matrix3 orientation = ref Pilot.OwnShip.GetOrientation();
-                Vector relative = mount - Pilot.OwnShip.GetCenter();
-                MountOffset = Matrix3.TransposeMultiply(orientation, relative);
-            }
-            else
-            {
-                MountOffset = new Vector(0.0f, 0.0f, 0.0f);
-            }
-        }
-        return succeeded;
-    }
-
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         CopyDirective(Directive, (ShipAi.DockDirective)directive);
-        DockState = 0;
-        DockFlags = 0;
+        DockState = DockStep.Inactive;
+        DockTargetType = ObjectType.None;
         Target.Set(Pilot.Surroundings.Find(Directive.Target));
         if (Target.Get() != null)
         {
@@ -127,7 +126,7 @@ public class DockBehavior : Behavior, IRequestCallback
             {
                 Target.Set(parent);
             }
-            DockFlags = TurnHelper.GetObjectType(Target.Get());
+            DockTargetType = TurnHelper.GetObjectType(Target.Get());
             NextRing = Pilot.Surroundings.Find(Directive.DirectionRing);
             PortFromDirective = Directive.UseIndex;
             PortRadius = -1.0f;
@@ -158,32 +157,32 @@ public class DockBehavior : Behavior, IRequestCallback
         return Directed;
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        return Directed ? 1 : 2;
+        return Directed ? EvaluateResult.Allowed : EvaluateResult.Refused;
     }
 
-    protected bool CanDockWith(SpaceObject? candidate)
+    protected bool CanDockWith(SpaceObject candidate)
     {
         ObjectType type = ObjectType.None;
         candidate.QueryObjectType(ref type);
-        if ((type & DockableTypes) != 0)
+        if (type.IsDockable)
         {
-            if ((type & (ObjectType.JumpHole | ObjectType.TradelaneRing | ObjectType.JumpGate)) != 0)
+            if (type is ObjectType.JumpHole or ObjectType.TradelaneRing or ObjectType.JumpGate)
             {
                 return true;
             }
-            if ((type & (ObjectType.DockingRing | ObjectType.Station)) == 0)
+            if (type is not (ObjectType.DockingRing or ObjectType.Station))
             {
                 return false;
             }
             return candidate.HasDockHardpoints();
         }
-        if ((type & (ObjectType.Moon | ObjectType.Planet)) != 0)
+        if (type is ObjectType.Moon or ObjectType.Planet)
         {
-            uint baseId = 0;
+            BaseId baseId = BaseId.None;
             candidate.GetBase(ref baseId);
-            if (baseId != 0 && Pilot.Surroundings.GetDockParent(candidate) != null)
+            if (baseId != BaseId.None && Pilot.Surroundings.GetDockParent(candidate) != null)
             {
                 return true;
             }
@@ -191,11 +190,11 @@ public class DockBehavior : Behavior, IRequestCallback
         return false;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
         if (Docked)
         {
-            return 1;
+            return EvaluateResult.Allowed;
         }
 
         SpaceObject? currentTarget = null;
@@ -204,10 +203,10 @@ public class DockBehavior : Behavior, IRequestCallback
         {
             if (IsAlive(currentTarget) && currentTarget.GetVelocity().MagnitudeSquared() < TargetSpeedLimitSquared)
             {
-                return 1;
+                return EvaluateResult.Allowed;
             }
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
     public override void Activate()
@@ -219,58 +218,58 @@ public class DockBehavior : Behavior, IRequestCallback
         base.Activate();
         if (Target.Get() == null)
         {
-            SetDockState(13);
+            SetDockState(DockStep.Failed);
             return;
         }
 
         DockIndex = -1;
         StraightIn = false;
-        SetAvoidance(true, 3);
-        if ((DockFlags & ObjectType.TradelaneRing) != 0)
+        SetAvoidance(true);
+        if (DockTargetType == ObjectType.TradelaneRing)
         {
             ReadOnlySpaceObject? start = NextRing;
             Owner.GetLaneStart(Target.Get(), ref start, ref ApproachPoint.Position, ref DockDirection);
             NextRing = (SpaceObject?)start;
             ApproachPoint.Orientation = OrientationMatrices.LookYUp(DockDirection);
-            Move.SetTargetObject(Target.Get().GetId());
+            Move.SetTargetObject(RequiredTarget.GetId());
         }
-        else if ((DockFlags & ObjectType.JumpGate) != 0)
+        else if (DockTargetType == ObjectType.JumpGate)
         {
             DockIndex = 0;
             GetDockPoints();
         }
 
         if (Owner.IsPlayer() &&
-            !((Target.Get().GetPosition() - Owner.GetPosition()).MagnitudeSquared() < PlayerDockRangeSquared))
+            !((RequiredTarget.GetPosition() - Owner.GetPosition()).MagnitudeSquared() < PlayerDockRangeSquared))
         {
-            Owner.RequestDockCancel(0);
-            SetDockState(13);
+            Owner.RequestDockCancel(DockCancelReason.TooFar);
+            SetDockState(DockStep.Failed);
         }
         else
         {
-            SetDockState(1);
+            SetDockState(DockStep.Goto);
         }
         Move.SetApproach(new Vector(0.0f, 0.0f, 0.0f));
         Move.SetThrustAngle(MathConstants.Pi);
         MaxSpeed = DefaultSpeedLimit;
     }
 
-    protected uint GetTargetId()
+    protected ObjectId GetTargetId()
     {
-        return Target.Get() != null ? Target.Get().GetId() : 0;
+        return Target.Get() is SpaceObject target ? target.GetId() : ObjectId.None;
     }
 
     protected void ReleasePort()
     {
         Terminal = TerminalType.None;
         PortFromDirective = false;
-        uint id = GetTargetId();
-        Owner.RequestCancel(0, id, 0);
+        ObjectId id = GetTargetId();
+        Owner.RequestCancel(ShipRequest.Dock, id);
     }
 
     public override void Deactivate()
     {
-        if (DockState != 0)
+        if (DockState != DockStep.Inactive)
         {
             Manager.LockManeuvers(false);
             if (Goto != null)
@@ -279,22 +278,22 @@ public class DockBehavior : Behavior, IRequestCallback
                 Goto.Finish();
                 Goto = null;
             }
-            if ((DockFlags & ObjectType.TradelaneRing) != 0)
+            if (DockTargetType == ObjectType.TradelaneRing)
             {
-                Move.SetArrivalStyle(2);
+                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                 if (Docked && !LeftLane)
                 {
-                    Ship.Cast(Owner.GetCommonObject()).RequestExitTradelane();
+                    Owner.RequireCommonObject<Ship>().RequestExitTradelane();
                 }
                 if (Requested)
                 {
-                    uint id = GetTargetId();
-                    Owner.RequestCancel(2, id, 0);
+                    ObjectId id = GetTargetId();
+                    Owner.RequestCancel(ShipRequest.Lane, id);
                 }
             }
             else
             {
-                Move.SetArrivalStyle(Pilot.OwnShip.IsPlayer() && DockState == 1 ? 2 : 0);
+                Move.SetArrivalStyle(Pilot.OwnShip.IsPlayer() && DockState == DockStep.Goto ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
                 if (!Finished)
                 {
                     ReleasePort();
@@ -305,10 +304,10 @@ public class DockBehavior : Behavior, IRequestCallback
             Afterburner.Stop();
             Face.Stop();
             Move.Stop();
-            SetAvoidance(true, 3);
+            SetAvoidance(true);
             Pilot.Weapons.EnableShield(true);
             base.Deactivate();
-            DockState = 0;
+            DockState = DockStep.Inactive;
         }
         else if (PortFromDirective)
         {
@@ -316,25 +315,25 @@ public class DockBehavior : Behavior, IRequestCallback
         }
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (Finished)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
-        if (Owner == null || Target.Get() == null)
+        if (Target.Get() == null)
         {
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
 
-        if (Owner.IsPlayer() && (DockFlags & ObjectType.TradelaneRing) != 0)
+        if (Owner.IsPlayer() && DockTargetType == ObjectType.TradelaneRing)
         {
-            if (!IsAlive(Target.Get()))
+            if (!IsAlive(RequiredTarget))
             {
                 if (!RingDisabled)
                 {
                     RingDisabled = true;
-                    Owner.RequestDockCancel(1);
+                    Owner.RequestDockCancel(DockCancelReason.LaneDisrupted);
                 }
             }
             else
@@ -342,24 +341,24 @@ public class DockBehavior : Behavior, IRequestCallback
                 RingDisabled = false;
             }
         }
-        if (Target.Get().GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
+        if (RequiredTarget.GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
         {
             Face.Stop();
-            Move.SetArrivalStyle(0);
+            Move.SetArrivalStyle(ArrivalStyle.Brake);
             Move.Stop();
-            return Result = 1;
+            return Result = BehaviorStatus.Running;
         }
-        Pace.Update(Pilot, Target.Get().GetPosition());
-        Pace.ReportPaceEvents(Pilot, Manager, Target.Get().GetPosition());
+        Pace.Update(Pilot, RequiredTarget.GetPosition());
+        Pace.ReportPaceEvents(Pilot, Manager, RequiredTarget.GetPosition());
         return UpdateDocking();
     }
 
-    protected void SetDockState(int newState)
+    protected void SetDockState(DockStep newState)
     {
-        if (newState != 1 && DockState == 1)
+        if (newState != DockStep.Goto && DockState == DockStep.Goto)
         {
-            Goto.Deactivate();
-            Goto.Finish();
+            RequiredGoto.Deactivate();
+            RequiredGoto.Finish();
             Goto = null;
             Pilot.Thrust.EngageCruise(false);
             Afterburner.Stop();
@@ -369,76 +368,76 @@ public class DockBehavior : Behavior, IRequestCallback
 
         switch (newState)
         {
-            case 1:
-                Goto = (GotoBehavior?)Manager.Behaviors[2];
+            case DockStep.Goto:
+                Goto = Manager.Goto;
                 DirectApproach(this);
                 Goto.Activate();
                 Goto.WaitForFacing = false;
                 break;
 
-            case 2:
-                SetAvoidance(true, 3);
-                if ((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0)
+            case DockStep.EntryPoint:
+                SetAvoidance(true);
+                if (TargetsGateOrLane)
                 {
                     Vector fromApproach = Pilot.OwnShip.GetCenter() - ApproachPoint.Position;
-                    Vector side = Target.Get().GetOrientation().GetI() * TurnHelper.GetRadius(Target.Get()) * 2.0f / 3.0f;
+                    Vector side = RequiredTarget.GetOrientation().GetI() * TurnHelper.GetRadius(RequiredTarget) * 2.0f / 3.0f;
                     if (Vector.Dot(fromApproach, side) <= 0.0f)
                     {
                         side = -side;
                     }
-                    side += Target.Get().GetOrientation().GetJ() * GameRandom.NextSingle(-EntryHeightWander, EntryHeightWander);
+                    side += RequiredTarget.GetOrientation().GetJ() * GameRandom.NextSingle(-EntryHeightWander, EntryHeightWander);
                     EntryPoint.Position = DockDirection * (EntryDistance - CorridorApproachDistance) + ApproachPoint.Position + side;
-                    if ((DockFlags & ObjectType.TradelaneRing) != 0)
+                    if (DockTargetType == ObjectType.TradelaneRing)
                     {
-                        ApproachDistance = TurnHelper.GetRadius(Target.Get()) * 0.5f;
+                        ApproachDistance = TurnHelper.GetRadius(RequiredTarget) * 0.5f;
                     }
-                    else if ((DockFlags & ObjectType.JumpGate) != 0)
+                    else if (DockTargetType == ObjectType.JumpGate)
                     {
-                        ApproachDistance = TurnHelper.GetRadius(Target.Get()) * (1.0f / 3.0f);
+                        ApproachDistance = TurnHelper.GetRadius(RequiredTarget) * (1.0f / 3.0f);
                     }
                 }
-                Move.SetEngineMode(0);
+                Move.SetEngineMode(MoveEngine.Main);
                 Move.SetArriveDistance(EntryDistance);
                 Move.SetTargetPosition(EntryPoint.Position);
                 Face.FacePosition(EntryPoint.Position);
-                Move.SetArrivalStyle(0);
+                Move.SetArrivalStyle(ArrivalStyle.Brake);
                 break;
 
-            case 4:
-                Move.SetArrivalStyle(0);
+            case DockStep.AwaitingAnswer:
+                Move.SetArrivalStyle(ArrivalStyle.Brake);
                 Move.Stop();
                 Face.Stop();
                 break;
 
-            case 6:
-                if ((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0)
+            case DockStep.EntryHardpoint:
+                if (TargetsGateOrLane)
                 {
                     Face.SetTolerance(MathConstants.Pi / 8.0f);
                     Face.FacePosition(ApproachPoint.Position);
                     Move.SetTargetPosition(ApproachPoint.Position);
                     Move.SetArriveDistance(10.0f);
-                    Move.SetArrivalStyle(2);
+                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                     MaxSpeed = 10.0f;
                 }
-                else if ((DockFlags & ObjectType.JumpHole) == 0)
+                else if (DockTargetType != ObjectType.JumpHole)
                 {
                     Face.FaceOrientation(EntryPoint.Orientation);
                     Move.SetTargetPosition(EntryPoint.Position);
                     Move.SetArriveDistance(EnterArriveDistance);
-                    Move.SetEngineMode(1);
+                    Move.SetEngineMode(MoveEngine.Nudge);
                     MaxSpeed = DockSpeed;
                     Move.SetApproach(MountOffset);
                 }
                 break;
 
-            case 7:
-                SetAvoidance(false, 3);
-                Move.SetArrivalStyle(2);
+            case DockStep.Approach:
+                SetAvoidance(false);
+                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                 Move.SetApproach(MountOffset);
                 if (StraightIn)
                 {
                     Face.FacePosition(DockPosition);
-                    Move.SetEngineMode(0);
+                    Move.SetEngineMode(MoveEngine.Main);
                     Move.SetTargetPosition(DockPosition);
                     Move.SetArriveDistance(DockArriveDistance);
                 }
@@ -447,50 +446,50 @@ public class DockBehavior : Behavior, IRequestCallback
                     Face.FaceOrientation(ApproachPoint.Orientation);
                     Move.SetTargetPosition(ApproachPoint.Position);
                     Move.SetArriveDistance(ApproachArriveDistance);
-                    Move.SetEngineMode(1);
+                    Move.SetEngineMode(MoveEngine.Nudge);
                     MaxSpeed = DockSpeed;
                 }
                 break;
 
-            case 8:
+            case DockStep.Spline:
                 StartSpline();
-                SetAvoidance(false, 3);
-                Spline.SetEndArrivalStyle(2);
+                SetAvoidance(false);
+                Spline.SetEndArrivalStyle(ArrivalStyle.KeepMoving);
                 break;
 
-            case 9:
-                SetAvoidance(false, 3);
+            case DockStep.Docking:
+                SetAvoidance(false);
                 Move.SetTargetPosition(DockPosition);
                 Move.SetApproach(MountOffset);
                 Move.SetArriveDistance((float)(PortRadius * 0.6));
-                if ((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0)
+                if (TargetsGateOrLane)
                 {
                     Face.FaceDirection(DockDirection);
-                    Move.SetArrivalStyle(2);
+                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                 }
-                else if ((DockFlags & ObjectType.JumpHole) != 0)
+                else if (DockTargetType == ObjectType.JumpHole)
                 {
-                    Move.SetEngineMode(0);
+                    Move.SetEngineMode(MoveEngine.Main);
                     Move.SetEngineKillOnTurn(false);
                     Move.SetThrustAngle(MathConstants.Pi / 9.0f);
-                    Move.SetArrivalStyle(2);
+                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                     Face.FacePosition(DockPosition);
                 }
                 else
                 {
                     Manager.LockManeuvers(true);
-                    Move.SetArrivalStyle(0);
+                    Move.SetArrivalStyle(ArrivalStyle.Brake);
                     if (StraightIn)
                     {
                         Face.FacePosition(DockPosition);
-                        Move.SetEngineMode(0);
+                        Move.SetEngineMode(MoveEngine.Main);
                     }
                     else
                     {
                         Face.FaceOrientation(DockOrientation);
-                        Move.SetEngineMode(1);
+                        Move.SetEngineMode(MoveEngine.Nudge);
                         MaxSpeed = DockSpeed;
-                        if ((DockFlags & ObjectType.DockingRing) == 0)
+                        if (DockTargetType != ObjectType.DockingRing)
                         {
                             Pilot.Weapons.EnableShield(false);
                         }
@@ -498,22 +497,22 @@ public class DockBehavior : Behavior, IRequestCallback
                 }
                 break;
 
-            case 11:
+            case DockStep.Retry:
                 RetryTimer = 0.0f;
                 break;
 
-            case 13:
+            case DockStep.Failed:
                 Finished = true;
                 Deactivate();
                 Directed = false;
-                Manager.SetBehaviorResult(7);
+                Manager.SetBehaviorResult(BehaviorType.Dock);
                 break;
 
-            case 12:
+            case DockStep.Done:
                 Finished = true;
                 Deactivate();
                 Directed = false;
-                Manager.SetBehaviorResult(7);
+                Manager.SetBehaviorResult(BehaviorType.Dock);
                 break;
         }
     }
@@ -537,23 +536,23 @@ public class DockBehavior : Behavior, IRequestCallback
         float range = (float)(GotoRange * 1.05);
         switch (DockState)
         {
-            case 8:
+            case DockStep.Spline:
                 if (!Requested && !PortFromDirective)
                 {
                     return false;
                 }
-                return TurnHelper.IsReachable(Pilot.OwnShip, Target.Get(), range);
+                return TurnHelper.IsReachable(Pilot.OwnShip, RequiredTarget, range);
 
-            case 3:
-            case 6:
-                if ((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0 && !InCorridor())
+            case DockStep.Request:
+            case DockStep.EntryHardpoint:
+                if (TargetsGateOrLane && !InCorridor())
                 {
                     return false;
                 }
-                return TurnHelper.IsReachable(Pilot.OwnShip, Target.Get(), range);
+                return TurnHelper.IsReachable(Pilot.OwnShip, RequiredTarget, range);
 
-            case 2:
-                return TurnHelper.IsReachable(Pilot.OwnShip, Target.Get(), range);
+            case DockStep.EntryPoint:
+                return TurnHelper.IsReachable(Pilot.OwnShip, RequiredTarget, range);
         }
         return true;
     }
@@ -570,7 +569,7 @@ public class DockBehavior : Behavior, IRequestCallback
         }
         if (Pace.PacedObject.Get() != null)
         {
-            float paceSpeed = Pace.GetSpeed(Owner, Pilot, 1, 1.0f);
+            float paceSpeed = Pace.GetSpeed(Owner, Pilot, MotionEstimate.ThrustEquipType.Normal, 1.0f);
             speed = paceSpeed < speed ? paceSpeed : speed;
         }
         Move.SetSpeedLimit(speed);
@@ -578,19 +577,19 @@ public class DockBehavior : Behavior, IRequestCallback
         Spline.SetSpeedLimit(speed);
     }
 
-    protected int UpdateDocking()
+    protected BehaviorStatus UpdateDocking()
     {
-        int status = 1;
+        BehaviorStatus status = BehaviorStatus.Running;
         UpdateSpeed();
-        if (DockState == 1)
+        if (DockState == DockStep.Goto)
         {
-            Goto.SetDeltaTime(DeltaTime);
-            if (Goto.Update() == 2)
+            RequiredGoto.SetDeltaTime(DeltaTime);
+            if (RequiredGoto.Update() == BehaviorStatus.Finished)
             {
-                SetDockState((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0 ? 2 : 3);
+                SetDockState(TargetsGateOrLane ? DockStep.EntryPoint : DockStep.Request);
             }
         }
-        else if ((DockState == 12 || IsAlive(Target.Get())) && (Pace.PacedObject.Get() == null || (Pace.Zone & 2) != 0))
+        else if ((DockState == DockStep.Done || IsAlive(RequiredTarget)) && (Pace.PacedObject.Get() == null || Pace.Zone.Near))
         {
             if (!IsTargetReachable())
             {
@@ -601,73 +600,73 @@ public class DockBehavior : Behavior, IRequestCallback
             {
                 switch (DockState)
                 {
-                    case 2:
+                    case DockStep.EntryPoint:
                     {
-                        if (NextRing == null && !Owner.IsPlayer() && (DockFlags & ObjectType.TradelaneRing) != 0)
+                        if (NextRing == null && !Owner.IsPlayer() && DockTargetType == ObjectType.TradelaneRing)
                         {
-                            SetDockState(12);
+                            SetDockState(DockStep.Done);
                             break;
                         }
-                        bool ready = (DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0 && InCorridor();
+                        bool ready = TargetsGateOrLane && InCorridor();
                         if (!ready)
                         {
                             Face.Update(DeltaTime);
-                            ready = Move.Update(DeltaTime) == 1;
+                            ready = Move.Update(DeltaTime) == IdeaStatus.Done;
                         }
                         if (ready)
                         {
-                            SetDockState((DockFlags & (ObjectType.JumpHole | ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0 ? 3 : 6);
+                            SetDockState(DockTargetType is ObjectType.JumpHole or ObjectType.JumpGate or ObjectType.TradelaneRing ? DockStep.Request : DockStep.EntryHardpoint);
                         }
                         break;
                     }
 
-                    case 3:
+                    case DockStep.Request:
                     {
-                        int requestType = 0;
-                        uint ringId = 0;
-                        if ((DockFlags & ObjectType.TradelaneRing) != 0)
+                        ShipRequest requestType = ShipRequest.Dock;
+                        ObjectId ringId = ObjectId.None;
+                        if (DockTargetType == ObjectType.TradelaneRing)
                         {
                             DockPosition = ApproachPoint.Position;
-                            ringId = NextRing.GetId();
-                            requestType = 2;
+                            ringId = (NextRing ?? throw new InvalidOperationException("The trade lane has no next ring.")).GetId();
+                            requestType = ShipRequest.Lane;
                         }
                         if (!PortFromDirective)
                         {
-                            SetDockState(4);
+                            SetDockState(DockStep.AwaitingAnswer);
                             Requested = true;
-                            Owner.RequestEvent((uint)requestType, Target.Get().GetId(), ringId, false, this);
+                            Owner.RequestEvent(requestType, RequiredTarget.GetId(), ringId, false, this);
                             break;
                         }
-                        SetDockState(6);
+                        SetDockState(DockStep.EntryHardpoint);
                         break;
                     }
 
-                    case 6:
+                    case DockStep.EntryHardpoint:
                     {
-                        if ((DockFlags & ObjectType.JumpHole) == 0)
+                        if (DockTargetType != ObjectType.JumpHole)
                         {
-                            int moved = Move.Update(DeltaTime);
-                            int faced = Face.Update(DeltaTime);
-                            if ((DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0 && faced == 1)
+                            IdeaStatus moved = Move.Update(DeltaTime);
+                            IdeaStatus faced = Face.Update(DeltaTime);
+                            if (TargetsGateOrLane && faced == IdeaStatus.Done)
                             {
-                                SetDockState(8);
+                                SetDockState(DockStep.Spline);
                                 break;
                             }
-                            if (moved == 1)
+                            if (moved == IdeaStatus.Done)
                             {
-                                SetDockState(StraightIn ? 9 : 7);
+                                SetDockState(StraightIn ? DockStep.Docking : DockStep.Approach);
                             }
                             break;
                         }
-                        SetDockState(9);
+                        SetDockState(DockStep.Docking);
                         break;
                     }
 
-                    case 8:
-                        if (Spline.Update(DeltaTime) == 1)
+                    case DockStep.Spline:
+                        if (Spline.Update(DeltaTime) == IdeaStatus.Done)
                         {
                             Spline.Stop();
-                            SetDockState(9);
+                            SetDockState(DockStep.Docking);
                             break;
                         }
                         if (Spline.GetRemainingTurnAngle() >= MathConstants.Pi / 16.0f)
@@ -676,48 +675,48 @@ public class DockBehavior : Behavior, IRequestCallback
                         }
                         break;
 
-                    case 7:
+                    case DockStep.Approach:
                         Face.Update(DeltaTime);
-                        if (Move.Update(DeltaTime) == 1)
+                        if (Move.Update(DeltaTime) == IdeaStatus.Done)
                         {
-                            SetDockState(9);
+                            SetDockState(DockStep.Docking);
                         }
-                        status = 0;
+                        status = BehaviorStatus.Committed;
                         break;
 
-                    case 10:
-                        status = 0;
+                    case DockStep.InLane:
+                        status = BehaviorStatus.Committed;
                         break;
 
-                    case 9:
+                    case DockStep.Docking:
                     {
-                        status = 0;
+                        status = BehaviorStatus.Committed;
                         Face.Update(DeltaTime);
-                        int moved = Move.Update(DeltaTime);
-                        if ((DockFlags & ObjectType.TradelaneRing) != 0)
+                        IdeaStatus moved = Move.Update(DeltaTime);
+                        if (DockTargetType == ObjectType.TradelaneRing)
                         {
-                            if (moved != 1 && !TurnHelper.IsClear(DockDirection * -25.0f + DockPosition, Owner, 0))
+                            if (moved != IdeaStatus.Done && !TurnHelper.IsClear(DockDirection * -25.0f + DockPosition, Owner, 0))
                             {
                                 break;
                             }
                             Move.Stop();
                             Face.Stop();
-                            Owner.SetTarget(null, SubObjectIds.None, -1);
-                            if (Owner.GoTradelane(Target.Get(), NextRing, false) == 0)
+                            Owner.SetTarget(null, SubObjectIds.None, ClientId.Local);
+                            if (Owner.GoTradelane(Target.Get(), NextRing, false) == ObjectResult.Ok)
                             {
-                                Manager.NotifyFollowers(Owner, 0, 0.0f);
-                                Move.SetArrivalStyle(2);
-                                SetDockState(10);
+                                Manager.NotifyFollowers(Owner, FollowerOrder.Regroup, 0.0f);
+                                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                                SetDockState(DockStep.InLane);
                                 Docked = true;
                                 Requested = true;
                             }
                             else
                             {
-                                SetDockState(13);
+                                SetDockState(DockStep.Failed);
                             }
                             break;
                         }
-                        if (moved != 1)
+                        if (moved != IdeaStatus.Done)
                         {
                             break;
                         }
@@ -725,17 +724,17 @@ public class DockBehavior : Behavior, IRequestCallback
                         {
                             Move.Stop();
                             Face.Stop();
-                            Owner.SetTarget(null, SubObjectIds.None, -1);
-                            SetDockState(12);
+                            Owner.SetTarget(null, SubObjectIds.None, ClientId.Local);
+                            SetDockState(DockStep.Done);
                         }
                         else
                         {
-                            SetDockState(11);
+                            SetDockState(DockStep.Retry);
                         }
                         break;
                     }
 
-                    case 11:
+                    case DockStep.Retry:
                     {
                         RetryTimer += DeltaTime;
                         float delay = !GameMode.IsSinglePlayer() && Owner.IsPlayer() ? 10.0f : 3.0f;
@@ -747,19 +746,19 @@ public class DockBehavior : Behavior, IRequestCallback
                         break;
                     }
 
-                    case 12:
-                    case 13:
-                        status = 2;
+                    case DockStep.Done:
+                    case DockStep.Failed:
+                        status = BehaviorStatus.Finished;
                         break;
                 }
             }
         }
         else
         {
-            Move.SetArrivalStyle(0);
+            Move.SetArrivalStyle(ArrivalStyle.Brake);
             Move.Stop();
             Face.Stop();
-            status = 1;
+            status = BehaviorStatus.Running;
         }
         return Result = status;
     }
@@ -777,7 +776,7 @@ public class DockBehavior : Behavior, IRequestCallback
         }
 
         Transform dockHardpoint = Transform.Identity, approachHardpoint = Transform.Identity, enterHardpoint = Transform.Identity;
-        Target.Get().GetDockHardpoints(DockIndex, ref Terminal, ref dockHardpoint, ref approachHardpoint, ref enterHardpoint, ref PortRadius);
+        RequiredTarget.GetDockHardpoints(DockIndex, ref Terminal, ref dockHardpoint, ref approachHardpoint, ref enterHardpoint, ref PortRadius);
         DockPosition = dockHardpoint.Translation;
         DockOrientation = dockHardpoint.Orientation;
         ApproachPoint.Position = approachHardpoint.Translation;
@@ -785,7 +784,7 @@ public class DockBehavior : Behavior, IRequestCallback
         EntryPoint.Position = enterHardpoint.Translation;
         EntryPoint.Orientation = enterHardpoint.Orientation;
         StraightIn = false;
-        if ((DockFlags & (ObjectType.Capital | ObjectType.Station)) == 0)
+        if (DockTargetType is not (ObjectType.Capital or ObjectType.Station))
         {
             Vector inbound = ApproachPoint.Position - EntryPoint.Position;
             Vector outbound = DockPosition - ApproachPoint.Position;
@@ -800,28 +799,28 @@ public class DockBehavior : Behavior, IRequestCallback
                 }
             }
         }
-        if ((DockFlags & ObjectType.JumpGate) != 0)
+        if (DockTargetType == ObjectType.JumpGate)
         {
             DockDirection = TurnHelper.Normalized(DockPosition - ApproachPoint.Position);
         }
     }
 
-    public virtual bool Response(uint type, uint result, uint parameter)
+    public virtual bool DockResponse(ShipRequest type, DockHostResponse result, int port)
     {
         bool keep = false;
-        if (type == 0)
+        if (type == ShipRequest.Dock)
         {
-            if (result != 3)
+            if (result != DockHostResponse.DockInUse)
             {
-                DockIndex = (int)parameter;
-                if (Target.Get() != null && parameter != unchecked((uint)-1))
+                DockIndex = port;
+                if (Target.Get() != null && port != -1)
                 {
                     GetDockPoints();
-                    SetDockState((DockFlags & (ObjectType.JumpHole | ObjectType.JumpGate)) != 0 ? 6 : 2);
+                    SetDockState(DockTargetType is ObjectType.JumpHole or ObjectType.JumpGate ? DockStep.EntryHardpoint : DockStep.EntryPoint);
                 }
                 else
                 {
-                    SetDockState(13);
+                    SetDockState(DockStep.Failed);
                     Requested = false;
                 }
             }
@@ -830,24 +829,24 @@ public class DockBehavior : Behavior, IRequestCallback
                 keep = true;
             }
         }
-        else if (type == 2)
+        else if (type == ShipRequest.Lane)
         {
-            if (result == 4)
+            if (result == DockHostResponse.ProceedDock)
             {
-                if (parameter != unchecked((uint)-1))
+                if (port != -1)
                 {
                     PortRadius = 16.0f;
-                    SetDockState(6);
+                    SetDockState(DockStep.EntryHardpoint);
                 }
                 else
                 {
-                    SetDockState(13);
+                    SetDockState(DockStep.Failed);
                     Requested = false;
                 }
             }
-            else if (result == 1)
+            else if (result == DockHostResponse.AccessDenied)
             {
-                SetDockState(13);
+                SetDockState(DockStep.Failed);
                 Requested = false;
             }
         }
@@ -856,22 +855,17 @@ public class DockBehavior : Behavior, IRequestCallback
 
     public override void Notify(BehaviorEvent @event)
     {
-        if (@event.Type == 4)
+        if (@event is TradelaneEvent laneEvent)
         {
-            TradelaneEvent laneEvent = (TradelaneEvent)@event.Data;
-            if (!laneEvent.Enter && Owner.GetId() == laneEvent.Ship && Target.Get() != null && Target.Get().GetId() == laneEvent.EntryRing)
+            if (!laneEvent.Enter && Owner.GetId() == laneEvent.Ship && Target.Get() is SpaceObject target && target.GetId() == laneEvent.EntryRing)
             {
                 LeftLane = true;
-                SetDockState(12);
+                SetDockState(DockStep.Done);
             }
         }
-        else if (@event.Type == 3)
+        else if (@event is ObjectGoneEvent gone && gone.Ship == Pilot.OwnShip.GetId())
         {
-            ObjectGoneEvent? goneEvent = (ObjectGoneEvent?)@event.Data;
-            if (goneEvent != null && goneEvent.Ship == Pilot.OwnShip.GetId())
-            {
-                SetDockState(12);
-            }
+            SetDockState(DockStep.Done);
         }
     }
 
@@ -965,7 +959,7 @@ public class DockBehavior : Behavior, IRequestCallback
 
     internal const float DockArriveDistance = 25.0f;
 
-    internal static bool IsAlive(SpaceObject? gameObject)
+    internal static bool IsAlive(SpaceObject gameObject)
     {
         float hitPoints = 1.0f;
         gameObject.GetStatus(ref hitPoints);
@@ -987,16 +981,16 @@ public class DockBehavior : Behavior, IRequestCallback
         gotoDirective.PaceObject = dock.Pace.GetObjectId();
         gotoDirective.PaceNearDistance = dock.Pace.GetNearDistance(false);
         gotoDirective.PaceFarDistance = dock.Pace.GetFarDistance(false);
-        if ((dock.DockFlags & (ObjectType.JumpGate | ObjectType.TradelaneRing)) != 0)
+        if (dock.TargetsGateOrLane)
         {
-            gotoDirective.GotoType = 1;
+            gotoDirective.GotoType = GotoType.Position;
             gotoDirective.Position = dock.ApproachPoint.Position;
         }
         else
         {
-            gotoDirective.GotoType = 0;
-            gotoDirective.Target = dock.Target.Get().GetId();
+            gotoDirective.GotoType = GotoType.Object;
+            gotoDirective.Target = dock.RequiredTarget.GetId();
         }
-        dock.Goto.SetDirective(gotoDirective);
+        dock.RequiredGoto.SetDirective(gotoDirective);
     }
 }

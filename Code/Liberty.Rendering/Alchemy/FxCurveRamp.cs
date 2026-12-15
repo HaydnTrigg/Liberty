@@ -8,7 +8,7 @@ internal abstract class FxCurveRamp<TCurve> where TCurve : class
 
     protected readonly List<Key> Keys = [];
 
-    public uint Easing { get; set; } = FxEasing.Smooth;
+    public FxEasing Easing { get; set; } = FxEasing.Smooth;
 
     public int KeyCount => Keys.Count;
 

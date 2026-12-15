@@ -3,29 +3,29 @@ namespace Liberty.Game.Network;
 public class ServerRequestCreateShipResponsePacket : Packet
 {
     public bool Response = false;
-    public uint Ship = 0;
+    public ObjectId Ship = ObjectId.None;
 
     public ServerRequestCreateShipResponsePacket()
     {
-        SetType(ServerPacketType.RequestCreateShipResponse);
+        SetType(PacketType.RequestCreateShipResponse);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteBool(Response) ||
-            !WriteUInt32(Ship))
+            !WriteId(Ship))
         {
             return PacketResult.WriteFailed;
         }
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadBool(ref Response) ||
-            !ReadUInt32(ref Ship))
+            !ReadId(ref Ship))
         {
             return Cursor.Error;
         }

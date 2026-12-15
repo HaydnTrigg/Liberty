@@ -24,36 +24,34 @@ internal class LoadedUniverse
         SolarReputations.Clear();
     }
 
-    public SortedDictionary<uint, LoadedStarSystem> Systems = [];
-    public SortedDictionary<uint, LoadedBase> Bases = [];
+    public SortedDictionary<SystemId, LoadedStarSystem> Systems = [];
+    public SortedDictionary<BaseId, LoadedBase> Bases = [];
     public SortedDictionary<uint, LoadedZone> Zones = [];
-    public Dictionary<uint, uint> Gates = [];
+    public Dictionary<ObjectId, SystemId> Gates = [];
 
-    internal const uint IdMask = 0x3FFFFFFF;
-
-    internal static int GetConnectionType(in IdString archetype)
+    internal static GateKind GetConnectionType(in IdString archetype)
     {
         Archetype.Solar? solar = Archetype.GetSolarByName(archetype);
         if (solar == null)
         {
-            return 0;
+            return GateKind.None;
         }
-        if ((solar.Type & ObjectType.JumpGate) != 0)
+        if (solar.Type == ObjectType.JumpGate)
         {
-            return 1;
+            return GateKind.JumpGate;
         }
-        if ((solar.Type & ObjectType.JumpHole) != 0)
+        if (solar.Type == ObjectType.JumpHole)
         {
-            return 2;
+            return GateKind.JumpHole;
         }
-        if ((solar.Type & ObjectType.AirlockGate) != 0)
+        if (solar.Type == ObjectType.AirlockGate)
         {
-            return 3;
+            return GateKind.AirlockGate;
         }
-        return 0;
+        return GateKind.None;
     }
 
-    public int Create(string? file)
+    public int Create(string file)
     {
         Clear();
 
@@ -106,15 +104,15 @@ internal class LoadedUniverse
             }
             else if (ini.IsValue("strid_name"))
             {
-                system.IdsName = (uint)ini.GetValueInt(0);
+                system.IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("ids_info"))
             {
-                system.IdsInfo = (uint)ini.GetValueInt(0);
+                system.IdsInfo = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("visit"))
             {
-                system.Visit = (VisitFlags)(byte)ini.GetValueInt(0);
+                system.Visit = (VisitState)ini.GetValueInt(0);
             }
             else if (ini.IsValue("NavMapScale"))
             {
@@ -137,7 +135,7 @@ internal class LoadedUniverse
             }
         }
 
-        if ((system.Id.Id & IdMask) != 0)
+        if (system.GetId().IsValid)
         {
             if (!Systems.TryAdd(system.GetId(), system))
             {
@@ -155,7 +153,7 @@ internal class LoadedUniverse
         }
     }
 
-    public void ReadSystemFile(LoadedStarSystem system, string? path)
+    public void ReadSystemFile(LoadedStarSystem system, string path)
     {
         IniFileReader ini = new();
         if (!ini.Open(path))
@@ -169,8 +167,9 @@ internal class LoadedUniverse
         {
             if (ini.IsHeader("Zone"))
             {
-                Universe.StarSystem.ZoneEntry entry = new();
-                ini.GetState(entry.State);
+
+                IniFileReader.State entryState = new();
+                ini.GetState(entryState);
 
                 LoadedZone zone = new();
                 zone.System = system.Id;
@@ -181,8 +180,7 @@ internal class LoadedUniverse
                     if (Zones.TryAdd(zone.Id.Id, zone))
                     {
                         kept = true;
-                        entry.Zone = zone;
-                        system.Zones.Add(entry);
+                        system.Zones.Add(new() { State = entryState, Zone = zone });
                     }
                 }
                 if (!kept)
@@ -203,18 +201,18 @@ internal class LoadedUniverse
             else if (ini.IsHeader("Object"))
             {
                 Vector position = new(-0.1f, -0.1f, -0.1f);
-                VisitFlags visit = VisitFlags.None;
+                VisitState visit = default;
                 bool gate = false;
                 IdString archetype = new();
-                uint @object = 0;
-                uint destination = 0;
-                uint @base = 0;
-                uint idsName = 0;
+                ObjectId @object = ObjectId.None;
+                SystemId destination = SystemId.None;
+                BaseId @base = BaseId.None;
+                StringId idsName = StringId.None;
                 while (ini.ReadValue())
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        @object = NicknameId.Create(ini.GetIndexedValue(0));
+                        @object = ObjectId.FromNickname(ini.GetIndexedValue(0));
                     }
                     else if (ini.IsValue("base"))
                     {
@@ -222,7 +220,7 @@ internal class LoadedUniverse
                     }
                     else if (ini.IsValue("ids_name"))
                     {
-                        idsName = (uint)ini.GetValueInt(0);
+                        idsName = (StringId)ini.GetValueInt(0);
                     }
                     else if (ini.IsValue("archetype"))
                     {
@@ -237,11 +235,11 @@ internal class LoadedUniverse
                     }
                     else if (ini.IsValue("visit"))
                     {
-                        visit = (VisitFlags)(byte)ini.GetValueInt(0);
+                        visit = (VisitState)ini.GetValueInt(0);
                     }
                     else if (ini.IsValue("goto"))
                     {
-                        destination = NicknameId.Create(ini.GetIndexedValue(0));
+                        destination = SystemId.FromNickname(ini.GetIndexedValue(0));
                         gate = true;
                         Gates.TryAdd(@object, destination);
                     }
@@ -252,14 +250,14 @@ internal class LoadedUniverse
                     Universe.StarSystem.Connection connection = new();
                     connection.Type = GetConnectionType(archetype);
                     connection.DestinationSystem = destination;
-                    connection.GateNickname.Id = @object;
+                    connection.GateNickname.Id = @object.Value;
                     connection.Gate = @object;
                     connection.Position = position;
                     connection.Visit = visit;
                     system.Connections.Add(connection);
                 }
 
-                if (@base != 0)
+                if (@base != BaseId.None)
                 {
                     Universe.Base? universeBase = GetBase(@base);
                     if (universeBase != null && idsName == universeBase.GetName())
@@ -275,10 +273,10 @@ internal class LoadedUniverse
     public class ReadBaseIdValue
     {
         public string? Name;
-        public ReadBaseMember Member;
+        public required ReadBaseMember Member;
     }
 
-    public delegate ref uint ReadBaseMember(LoadedBase @base);
+    public delegate ref ArchetypeId ReadBaseMember(LoadedBase @base);
 
     private static ReadBaseIdValue[] s_readBaseIdValues =
     [
@@ -312,7 +310,7 @@ internal class LoadedUniverse
             }
             else if (ini.IsValue("strid_name"))
             {
-                @base.IdsName = (uint)ini.GetValueInt(0);
+                @base.IdsName = (StringId)ini.GetValueInt(0);
             }
             else if (ini.IsValue("file"))
             {
@@ -336,14 +334,14 @@ internal class LoadedUniverse
                 {
                     if (ini.IsValue(value.Name))
                     {
-                        value.Member(@base) = NicknameId.Create(ini.GetValueString());
+                        value.Member(@base) = ArchetypeId.FromNickname(ini.GetValueString());
                         break;
                     }
                 }
             }
         }
 
-        if ((@base.Id.Id & IdMask) != 0)
+        if (@base.GetId().IsValid)
         {
             if (!Bases.TryAdd(@base.GetId(), @base))
             {
@@ -356,9 +354,9 @@ internal class LoadedUniverse
         }
     }
 
-    public Universe.StarSystem? GetSystem(uint id)
+    public Universe.StarSystem? GetSystem(SystemId id)
     {
-        if ((id & IdMask) == 0)
+        if (!id.IsValid)
         {
             return null;
         }
@@ -370,20 +368,20 @@ internal class LoadedUniverse
         return system;
     }
 
-    public uint GetSystemId(string? name)
+    public SystemId GetSystemId(string? name)
     {
-        uint id = NicknameId.Create(name);
+        SystemId id = SystemId.FromNickname(name);
         if (!Systems.ContainsKey(id))
         {
             GameLog.Warning($"GetSystemId({name}) failed.");
-            return 0;
+            return SystemId.None;
         }
         return id;
     }
 
-    public Universe.Base? GetBase(uint id)
+    public Universe.Base? GetBase(BaseId id)
     {
-        if ((id & IdMask) == 0)
+        if (!id.IsValid)
         {
             return null;
         }
@@ -395,13 +393,13 @@ internal class LoadedUniverse
         return @base;
     }
 
-    public uint GetBaseId(string? name)
+    public BaseId GetBaseId(string? name)
     {
-        uint id = NicknameId.Create(name);
+        BaseId id = BaseId.FromNickname(name);
         if (!Bases.ContainsKey(id))
         {
             GameLog.Warning($"GetBaseId({name}) failed.");
-            return 0;
+            return BaseId.None;
         }
         return id;
     }

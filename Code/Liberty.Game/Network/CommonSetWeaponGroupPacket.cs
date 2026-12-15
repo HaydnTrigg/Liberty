@@ -6,10 +6,10 @@ public class CommonSetWeaponGroupPacket : Packet
 
     public CommonSetWeaponGroupPacket()
     {
-        SetType(CommonPacketType.SetWeaponGroup);
+        SetType(PacketType.SetWeaponGroup);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint size = (uint)Groups.Length;
         if (!BeginWrite(buffer, maxSize) ||
@@ -21,7 +21,7 @@ public class CommonSetWeaponGroupPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;

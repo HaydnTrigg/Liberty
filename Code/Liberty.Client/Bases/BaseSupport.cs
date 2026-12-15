@@ -23,7 +23,7 @@ public static class BaseSupport
         Hotspot.ReportLeaks();
     }
 
-    public static void EnterBase(uint @base, uint location, bool skipArrival)
+    public static void EnterBase(BaseId @base, RoomId location, bool skipArrival)
     {
         LoadingScreen.Show();
         LocationController.Instance.Reset();
@@ -33,9 +33,9 @@ public static class BaseSupport
         Player.SetLocation(location);
         MissionBriefing.SetBase(@base);
         LightBulb.LoadTextures();
-        ArchetypeClient.IniSound.LoadClasses(SoundClasses.Gameflow);
+        ArchetypeClient.IniSound.LoadPersistent(SoundPersistence.Gameflow);
         LoadingProgress.Refresh();
-        Sound.SetViewMode(BaseViewMode);
+        Sound.SetViewMode(SoundViewMode.CutScene);
         LoadingProgress.Refresh();
         ScreenFade.SetAlpha(1.0f);
         ScreenFade.Fade(0.0f, (float)(1.0 / ScreenFade.Duration));
@@ -53,7 +53,7 @@ public static class BaseSupport
         LocationController.Instance.BaseEntered = true;
         LoadingProgress.Refresh();
 
-        if (location == 0)
+        if (location == RoomId.None)
         {
             LocationController.Instance.EnterBaseAtStart(@base);
         }
@@ -87,14 +87,14 @@ public static class BaseSupport
         DeformableModel.ReleaseShared();
         CharacterScripts.ResetScripts();
         Sound.Shutdown();
-        ArchetypeClient.IniSound.ReleaseClasses(SoundClasses.Gameflow);
+        ArchetypeClient.IniSound.ReleasePersistent(SoundPersistence.Gameflow);
         LightBulb.ReleaseTextures();
         ArchetypeCache.Instance.Release();
-        Player.SetBase(0);
-        Player.SetLocation(0);
+        Player.SetBase(BaseId.None);
+        Player.SetLocation(RoomId.None);
     }
 
-    public static int Frame()
+    public static GameState Frame()
     {
         double elapsed = FrameTiming.GetDelta();
         if ((uint)FrameTiming.GetFrameCount() <= s_frozenUntilFrame)
@@ -116,10 +116,10 @@ public static class BaseSupport
         {
             OpenGl.SetViewportToCamera(null);
             OpenGl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth);
+            OpenGl.Clear(color: true, depth: true);
             LocationController.Instance.DrawCurrentRoom();
-            OpenGl.Clear(global::Liberty.Graphics.ClearFlags.Depth);
-            OpenGl.DepthFunction(global::Liberty.Graphics.D3D8Values.CompareLessEqual);
+            OpenGl.Clear(color: false, depth: true);
+            OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
             WindowManager.Draw();
             if (!FrameTiming.IsSuspended())
             {
@@ -129,22 +129,22 @@ public static class BaseSupport
             DisplayManager.SwapBuffers();
         }
         LoadingScreen.Start();
-        Sound.SetViewMode(BaseViewMode);
+        Sound.SetViewMode(SoundViewMode.CutScene);
         Sound.UpdateAll(LocationController.GetCamera(), (float)elapsed);
 
-        int result = 0;
+        GameState result = GameState.None;
         if (s_spaceflightRequested)
         {
-            result = SupportResult.Spaceflight;
+            result = GameState.Briefing;
         }
         else if (s_exitRequested)
         {
-            result = SupportResult.Exit;
+            result = GameState.Quit;
         }
         if (s_launchRequested)
         {
             s_launchRequested = false;
-            result = SupportResult.Launch;
+            result = GameState.Launch;
         }
         return result;
     }
@@ -185,10 +185,10 @@ public static class BaseSupport
         float seconds = (float)elapsed;
         LocationController.Instance.Update(seconds);
 
-        for (LinkedListNode<SupportObject?>? node = SupportObject.All()!.First; node != null; node = node.Next)
+        for (LinkedListNode<SupportObject>? node = SupportObject.All().First; node != null; node = node.Next)
         {
-            SupportObject? @object = node.Value;
-            if (!@object!.SkipUpdate)
+            SupportObject @object = node.Value;
+            if (!@object.SkipUpdate)
             {
                 @object.Update(elapsed);
             }
@@ -209,7 +209,6 @@ public static class BaseSupport
         }
     }
 
-    internal const int BaseViewMode = 3;
     internal static bool s_exitRequested = false;
     internal static bool s_spaceflightRequested = false;
     internal static bool s_launchRequested = false;

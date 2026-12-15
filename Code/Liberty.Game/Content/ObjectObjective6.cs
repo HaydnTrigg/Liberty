@@ -8,12 +8,12 @@ public class ObjectObjective6 : ObjectObjective
     {
     }
 
-    public override int GetObjectiveType()
+    public override MissionObjectiveType GetObjectiveType()
     {
-        return 6;
+        return MissionObjectiveType.Object6;
     }
 
-    public override MissionObjective? CloneObjective()
+    public override MissionObjective CloneObjective()
     {
         return Clone();
     }

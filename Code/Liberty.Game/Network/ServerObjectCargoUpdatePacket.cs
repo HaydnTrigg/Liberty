@@ -2,8 +2,8 @@ namespace Liberty.Game.Network;
 
 public class ServerObjectCargoUpdatePacket : Packet
 {
-    public uint Object = 0;
-    public uint ArchetypeId = 0;
+    public ObjectId Object = ObjectId.None;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
     public ushort Id = 0;
     public ushort Count = 1;
     public float Status = 1.0f;
@@ -11,14 +11,14 @@ public class ServerObjectCargoUpdatePacket : Packet
 
     public ServerObjectCargoUpdatePacket()
     {
-        SetType(ServerPacketType.ObjectCargoUpdate);
+        SetType(PacketType.ObjectCargoUpdate);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(Object) ||
-            !WriteUInt32(ArchetypeId) ||
+            !WriteId(Object) ||
+            !WriteId(ArchetypeId) ||
             !WriteUInt16(Id) ||
             !WriteUInt16(Count) ||
             !WriteSingle(Status) ||
@@ -29,11 +29,11 @@ public class ServerObjectCargoUpdatePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref Object) ||
-            !ReadUInt32(ref ArchetypeId) ||
+        if (!ReadId(ref Object) ||
+            !ReadId(ref ArchetypeId) ||
             !ReadUInt16(ref Id) ||
             !ReadUInt16(ref Count) ||
             !ReadSingle(ref Status) ||

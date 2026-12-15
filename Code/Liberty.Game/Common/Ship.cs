@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
+using Liberty.Game.Common.Notifications;
+using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Common;
 
@@ -68,9 +70,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         GunStatsDirty = true;
     }
 
-    public Archetype.Ship? ShipArchetype()
+    public Archetype.Ship ShipArchetype()
     {
-        return (Archetype.Ship?)archetype;
+        return (Archetype.Ship)GetArchetype();
     }
 
     public const float JettisonClearanceTime = 4.0f;
@@ -81,7 +83,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     public new static Ship? Cast(GameObject? @object)
     {
-        return @object != null && ((int)@object.ObjectClass & (int)GameObject.Class.Ship) == (int)GameObject.Class.Ship ? (Ship)@object : null;
+        return @object as Ship;
     }
 
     public new static Ship? Cast(ICommonObjectLink? @base)
@@ -107,9 +109,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
     public ushort SubTarget;
 
     public ContinualAnimHandle BayAnimation = new();
-    public Steering Steering = new();
-    public NudgeEngine NudgeEngine = new();
-    public StrafeEngine StrafeEngine = new();
+    public Steering Steering;
+    public NudgeEngine NudgeEngine;
+    public StrafeEngine StrafeEngine;
     public float Throttle;
     public float ThrustPower;
     public float MaxThrustPower;
@@ -148,9 +150,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         GunStatsDirty = true;
         FormationOffset = default;
         FollowOffset = default;
-        Steering.SetOwner(this);
-        NudgeEngine.SetOwner(this);
-        StrafeEngine.SetOwner(this);
+        Steering = new(this);
+        NudgeEngine = new(this);
+        StrafeEngine = new(this);
     }
 
     protected override void Destruct()
@@ -181,16 +183,16 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         base.Destruct();
     }
 
-    protected override Equip? AllocEquip(ushort id, Archetype.Equipment? equipmentArchetype, bool temporary)
+    protected override Equip? AllocEquip(ushort id, Archetype.Equipment equipmentArchetype, bool temporary)
     {
         switch (equipmentArchetype.GetClassType())
         {
             case Archetype.ClassType.Engine:
-                return new EngineEquip(this, id, (Archetype.Engine?)equipmentArchetype, temporary);
+                return new EngineEquip(this, id, (Archetype.Engine)equipmentArchetype, temporary);
             case Archetype.ClassType.Thruster:
-                return new ThrusterEquip(this, id, (Archetype.Thruster?)equipmentArchetype, temporary);
+                return new ThrusterEquip(this, id, (Archetype.Thruster)equipmentArchetype, temporary);
             case Archetype.ClassType.Tractor:
-                return new TractorEquip(this, id, (Archetype.Tractor?)equipmentArchetype, temporary);
+                return new TractorEquip(this, id, (Archetype.Tractor)equipmentArchetype, temporary);
             default:
                 return base.AllocEquip(id, equipmentArchetype, temporary);
         }
@@ -226,15 +228,15 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         base.FlushAnimations();
     }
 
-    public override int Update(float delta, UpdateFlags flags)
+    public override int Update(float delta, UpdateLevel level)
     {
-        if ((flags & UpdateFlags.NoActions) == 0)
+        if (level != UpdateLevel.Dumb)
         {
             Actions.Update(delta);
         }
         UpdateZones();
-        base.Update(delta, flags);
-        if ((flags & UpdateFlags.NoDynamics) == 0)
+        base.Update(delta, level);
+        if (level != UpdateLevel.Dumb)
         {
             PhysicsSystem.Wakeup(this);
             float linear = GetLinearDrag() / GetMass();
@@ -263,15 +265,15 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         AtmosphereSolar = null;
         if (ObjectDatabase != null && PhysicsSystem.GetCollisionState(this))
         {
-            SpatialPartition? spatial = ObjectDatabase.GetSpatial(AtmosphereObjectTypes);
+            SpatialPartition<SpaceObject>? spatial = ObjectDatabase.GetSpatial(ObjectTypeSet.Solars);
             if (spatial != null)
             {
-                SpatialPartition.QueryResult found = new SpatialPartition.QueryResult();
+                SpatialPartition<SpaceObject>.QueryResult found = new SpatialPartition<SpaceObject>.QueryResult();
                 if (spatial.Query(new Geometry.Sphere(GetPosition(), AtmosphereSearchRadius), found) > 0)
                 {
                     for (uint resultIndex = 0; resultIndex < found.Count; resultIndex++)
                     {
-                        Solar? solar = Solar.Cast(ObjectOf((SpaceObject?)found[resultIndex]));
+                        Solar? solar = Solar.Cast(ObjectOf(found.Require(resultIndex)));
                         if (solar != null && solar.GetAtmosphereImmersion(GetPosition()) > 0.0f)
                         {
                             AtmosphereSolar = solar;
@@ -282,7 +284,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
             }
         }
 
-        if (Target.Get() != null && !Target.Get().IsTargetable())
+        if (Target.Get() is { } target && !target.IsTargetable())
         {
             SetTarget(null);
             SubTarget = SubObjectIds.None;
@@ -292,11 +294,11 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     public void VerifyTarget()
     {
-        if (Target.Get() == null)
+        if (Target.Get() is not { } target)
         {
             SubTarget = SubObjectIds.None;
         }
-        else if (SubTarget != SubObjectIds.None && !Hierarchy.IsDescendant(Target.Get().GetIndex(), GetRenderableSubtarget()))
+        else if (SubTarget != SubObjectIds.None && !Hierarchy.IsDescendant(target.GetIndex(), GetRenderableSubtarget()))
         {
             SubTarget = SubObjectIds.None;
         }
@@ -315,7 +317,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         {
             Vector targetVelocity = targetObject.GetVelocity();
             Vector targetPosition = default;
-            if (targetObject.GetSubObjectCenterOfMass(SubTarget, ref targetPosition) != 0)
+            if (targetObject.GetSubObjectCenterOfMass(SubTarget, ref targetPosition) != ObjectResult.Ok)
             {
                 targetPosition = targetObject.GetCenterOfMass();
             }
@@ -439,9 +441,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         }
     }
 
-    public override uint GetName()
+    public override StringId GetName()
     {
-        return archetype.IdsName;
+        return GetArchetype().IdsName;
     }
 
     public Vector GetNudgeVector()
@@ -500,16 +502,16 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         }
     }
 
-    public uint GetTradelaneEntranceRing()
+    public ObjectId GetTradelaneEntranceRing()
     {
         LaneAction? lane = (LaneAction?)Actions.Find("LaneAction");
-        return lane != null ? lane.GetEntranceRing() : 0;
+        return lane != null ? lane.GetEntranceRing() : ObjectId.None;
     }
 
-    public uint GetTradelaneExitRing()
+    public ObjectId GetTradelaneExitRing()
     {
         LaneAction? lane = (LaneAction?)Actions.Find("LaneAction");
-        return lane != null ? lane.GetExitRing() : 0;
+        return lane != null ? lane.GetExitRing() : ObjectId.None;
     }
 
     public void RequestExitTradelane()
@@ -532,24 +534,21 @@ public class Ship : EquippedObject, PhysicsSystem.IController
                 TradelaneEvent laneEvent = new TradelaneEvent();
                 laneEvent.Instant = false;
                 laneEvent.Ship = Id;
-                laneEvent.EntryRing = 0;
-                laneEvent.NextRing = 0;
+                laneEvent.EntryRing = ObjectId.None;
+                laneEvent.NextRing = ObjectId.None;
                 laneEvent.ExitLane = true;
                 laneEvent.Enter = false;
                 GameLog.Warning("RequestExitTradelane");
-                BehaviorEvent @event = new BehaviorEvent();
-                @event.Type = TradelaneEventType;
-                @event.Data = laneEvent;
-                behavior.Receive(@event);
+                behavior.Receive(laneEvent);
             }
         }
     }
 
-    public int GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, SpaceObject? self, bool instant)
+    public ObjectResult GoTradelane(ReadOnlySpaceObject entrance, ReadOnlySpaceObject exit, SpaceObject? self, bool instant)
     {
         UsingTradelane = true;
         Actions.Add(new LaneAction(entrance, exit, self, instant));
-        return 0;
+        return ObjectResult.Ok;
     }
 
     public bool IsLaunching()
@@ -562,7 +561,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return Actions.Find("JumpIn") != null;
     }
 
-    public bool IsEnemy(ReadOnlySpaceObject? @object)
+    public bool IsEnemy(ReadOnlySpaceObject @object)
     {
         EquippedObject? equippedObject = EquippedObject.Cast(@object.GetCommonObject());
         if (equippedObject == null)
@@ -570,7 +569,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
             return false;
         }
         float attitude = default;
-        return Reputation.Vibe.AttitudeTowards(equippedObject.GetVibe(), GetVibe(), ref attitude) == 0 &&
+        return Reputation.Vibe.AttitudeTowards(equippedObject.GetVibe(), GetVibe(), ref attitude) &&
             attitude <= Reputation.HostileReputation;
     }
 
@@ -579,9 +578,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         SpaceObject? best = null;
         float bestDistance = 1.0e9f;
         float currentDistance = -1.0f;
-        if (Target.Get() != null && IsEnemy(Target.Get()))
+        if (Target.Get() is { } target && IsEnemy(target))
         {
-            currentDistance = (Target.Get().GetPosition() - GetPosition()).Magnitude();
+            currentDistance = (target.GetPosition() - GetPosition()).Magnitude();
         }
 
         ScannerEquip? scanner = ScannerOf(EquipManager);
@@ -629,9 +628,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         SpaceObject? best = null;
         float bestDistance = -1.0f;
         float currentDistance = 1.0e9f;
-        if (Target.Get() != null && IsEnemy(Target.Get()))
+        if (Target.Get() is { } target && IsEnemy(target))
         {
-            currentDistance = (Target.Get().GetPosition() - GetPosition()).Magnitude();
+            currentDistance = (target.GetPosition() - GetPosition()).Magnitude();
         }
 
         ScannerEquip? scanner = ScannerOf(EquipManager);
@@ -686,11 +685,11 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     public int GetRenderableSubtarget()
     {
-        if (Target.Get() == null || SubTarget == SubObjectIds.None)
+        if (Target.Get() is not { } target || SubTarget == SubObjectIds.None)
         {
             return -1;
         }
-        EquippedObject? @object = EquippedObject.Cast(ObjectOf(Target.Get()));
+        EquippedObject? @object = EquippedObject.Cast(ObjectOf(target));
         return @object != null ? @object.SubObjectIdToInstance(SubTarget) : -1;
     }
 
@@ -705,9 +704,9 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         {
             return;
         }
-        if (Target.Get() != null)
+        if (Target.Get() is { } oldTarget)
         {
-            Ship? ship = ShipOf(Target.Get());
+            Ship? ship = ShipOf(oldTarget);
             if (ship != null)
             {
                 ship.NotifySetTarget(this, false);
@@ -737,10 +736,10 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return count;
     }
 
-    public void NotifySetTarget(Ship? ship, bool targeting)
+    public void NotifySetTarget(Ship ship, bool targeting)
     {
-        uint shipId = ship.Id;
-        if ((ship.Type & TargetingShipTypes) == 0)
+        ObjectId shipId = ship.Id;
+        if (!ship.Type.IsFighterOrFreighter)
         {
             return;
         }
@@ -760,7 +759,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         {
             foreach (var watcher in TargetedBy)
             {
-                if (watcher.Get() != null && watcher.Get().Id == shipId)
+                if (watcher.Get() is { } watched && watched.Id == shipId)
                 {
                     watcher.CopyFrom((Ship?)null);
                 }
@@ -768,14 +767,14 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         }
     }
 
-    public uint GetGroupName()
+    public StringId GetGroupName()
     {
-        uint affiliation = default;
-        if (Reputation.Vibe.GetAffiliation(GetVibe(), ref affiliation, false) == 0)
+        ReputationGroupId affiliation = default;
+        if (Reputation.Vibe.GetAffiliation(GetVibe(), ref affiliation, false))
         {
             return Reputation.GetName(affiliation);
         }
-        return 0;
+        return StringId.None;
     }
 
     public virtual void Initialize(Ship.CreateParameters parms)
@@ -786,7 +785,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         Universe.Base? universeBase = Universe.GetBase(Base);
         if (universeBase != null)
         {
-            universeBase.SetSystem(ObjectDatabase.GetSystem().GetId());
+            universeBase.SetSystem(RequiredObjectDatabase.RequiredSystem.GetId());
         }
         EnableControllers();
 
@@ -800,7 +799,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         GunEquip? gun;
         while ((gun = GunEquip.Cast(EquipManager.Traverse(guns))) != null)
         {
-            if (!gun.ProjectileArchetype().RequiresAmmo)
+            if (!gun.RequiredProjectile.RequiresAmmo)
             {
                 gun.Activate(true);
             }
@@ -810,7 +809,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         Equip? plant;
         while ((plant = EquipManager.Traverse(powers)) != null)
         {
-            MaxThrustPower += plant.IsDestroyed() ? 0.0f : ((Archetype.Power?)plant.GetArchetype()).ThrustCapacity;
+            MaxThrustPower += plant.IsDestroyed() ? 0.0f : ((Archetype.Power)plant.GetArchetype()).ThrustCapacity;
         }
         ThrustPower = MaxThrustPower;
         Steering.Activate(true);
@@ -818,7 +817,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         Base = parms.Base;
         InitializeDockingPoints(parms.Base);
         Reputation.Vibe.SetRank(Vibe, parms.Rank);
-        Player = OwnerPlayer != 0;
+        Player = OwnerPlayer != ClientId.None;
     }
 
     public override void InitializePhysics(in Vector velocity, in Vector angularVelocity)
@@ -828,7 +827,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         parms.Unmovable = false;
         parms.Mass = ShipArchetype().Mass;
         parms.AnimTechnique = GameObject.AnimAttached;
-        parms.System = ObjectDatabase.GetSystem().GetId();
+        parms.System = RequiredObjectDatabase.RequiredSystem.GetId();
         parms.CollisionState = false;
         if (ShipArchetype().HasRotationInertia)
         {
@@ -847,7 +846,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         }
     }
 
-    public void Launch(SpaceObject? self, EquippedObject? from, int index)
+    public void Launch(SpaceObject? self, EquippedObject from, int index)
     {
         Launch action = new Launch(self, from, index);
         Actions.Add(action);
@@ -866,14 +865,14 @@ public class Ship : EquippedObject, PhysicsSystem.IController
             if (BayAnimation.Handle != -1)
             {
                 BayState = BayState.Opening;
-                EngineHost.Animation.ScriptStart(BayAnimation.Handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Forward);
+                EngineHost.Animation.ScriptStart(BayAnimation.Handle);
                 AnimationDatabase.Add(BayAnimation.Handle);
                 float time = EngineHost.Animation.GetCurrentTime(BayAnimation.Handle);
                 result = EngineHost.Animation.GetDuration(BayAnimation.Handle) - time;
                 if (Notifier != null)
                 {
                     bool open = true;
-                    Notify(INotify.Event.BayDoors, open);
+                    Notify(new BayDoorsNotification(open));
                 }
                 EquipTraverser traverser = new EquipTraverser(EquipType.Shield);
                 Equip? shield;
@@ -901,12 +900,12 @@ public class Ship : EquippedObject, PhysicsSystem.IController
             if (BayAnimation.Handle != -1)
             {
                 BayState = BayState.Closing;
-                EngineHost.Animation.ScriptStart(BayAnimation.Handle, global::Liberty.Engine.Scene.Animation.AnimationFlags.Backwards);
+                EngineHost.Animation.ScriptStart(BayAnimation.Handle, new() { Backwards = true });
                 AnimationDatabase.Add(BayAnimation.Handle);
                 if (Notifier != null)
                 {
                     bool open = false;
-                    Notify(INotify.Event.BayDoors, open);
+                    Notify(new BayDoorsNotification(open));
                 }
                 EquipTraverser traverser = new EquipTraverser(EquipType.Shield);
                 Equip? shield;
@@ -963,15 +962,15 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return CapacityRemaining(EquipManager, ShipArchetype().ShieldBatteryLimit, Archetype.ClassType.ShieldBattery);
     }
 
-    public int GetAmmoCapacityRemaining(Archetype.Equipment? equipment)
+    public int GetAmmoCapacityRemaining(Archetype.Equipment equipment)
     {
         return GetAmmoCapacityRemaining(equipment.GetId());
     }
 
-    public int GetAmmoCapacityRemaining(uint archetypeId)
+    public int GetAmmoCapacityRemaining(ArchetypeId archetypeId)
     {
         int limit = GameConstants.MaxPlayerAmmo;
-        if (archetypeId == 0)
+        if (archetypeId == ArchetypeId.None)
         {
             return -1;
         }
@@ -979,7 +978,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         Equip? equip;
         while ((equip = EquipManager.Traverse(traverser)) != null)
         {
-            if (equip.GetArchetype().Nickname.Id == archetypeId)
+            if (equip.GetArchetype().GetId() == archetypeId)
             {
                 Archetype.ClassType type = equip.GetArchetype().GetClassType();
                 if (type != Archetype.ClassType.Munition && type != Archetype.ClassType.Mine && type != Archetype.ClassType.CounterMeasure)
@@ -993,7 +992,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return limit;
     }
 
-    public int GetSpaceForCargoType(Archetype.Equipment? equipment)
+    public int GetSpaceForCargoType(Archetype.Equipment equipment)
     {
         int space = 0x7FFFFFFF;
         float volume = equipment.Volume;
@@ -1128,7 +1127,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         {
             float thrust = 0.0f;
             float drag = 0.0f;
-            CollectForceComponents(0.0f, engine ? MotionEstimate.ThrustEquipType.Normal : (MotionEstimate.ThrustEquipType)0, ref thrust, ref drag);
+            CollectForceComponents(0.0f, engine ? MotionEstimate.ThrustEquipType.Normal : MotionEstimate.ThrustEquipType.None, ref thrust, ref drag);
             return GetInitialSpeedToCoastDistance(distance, mass, drag);
         }
         return 0.0f;
@@ -1390,7 +1389,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     public void AddFormationFollower(SpaceObject? follower)
     {
-        if (FormationLeader.Get() == null || FormationLeader.Get().GetId() != Id)
+        if (FormationLeader.Get() is not { } leader || leader.GetId() != Id)
         {
             return;
         }
@@ -1441,32 +1440,32 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return (int)count;
     }
 
-    public void LeavingSystemUpdate(ref uint objectId)
+    public void LeavingSystemUpdate(ref ObjectId objectId)
     {
         foreach (var follower in FormationFollowers)
         {
-            if (follower.Get() != null && follower.Get().GetId() == objectId)
+            if (follower.Get() is { } followed && followed.GetId() == objectId)
             {
                 follower.CopyFrom((SpaceObject?)null);
             }
         }
         foreach (var follower in Followers)
         {
-            if (follower.Get() != null && follower.Get().GetId() == objectId)
+            if (follower.Get() is { } followed && followed.GetId() == objectId)
             {
                 follower.CopyFrom((SpaceObject?)null);
             }
         }
         foreach (var enemy in TargetedBy)
         {
-            if (enemy.Get() != null && enemy.Get().Id == objectId)
+            if (enemy.Get() is { } watched && watched.Id == objectId)
             {
                 enemy.CopyFrom((Ship?)null);
             }
         }
     }
 
-    public void AddFollowFollower(SpaceObject? follower)
+    public void AddFollowFollower(SpaceObject follower)
     {
         if (follower.GetId() == Id)
         {
@@ -1518,7 +1517,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         int index = 1;
         foreach (var follower in Followers)
         {
-            if (follower.Get() != null && follower.Get().GetId() == leader.GetId())
+            if (follower.Get() is { } followed && followed.GetId() == leader.GetId())
             {
                 float rank = (float)((index - 1) / FollowersPerRank + 1);
                 Vector place = new Vector(FollowerSideSpacing * rank, 0.0f * rank, rank * FollowerBackSpacing);
@@ -1539,10 +1538,6 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     internal const float MaxMotionTime = 1000.0f;
 
-    internal const ObjectType TargetingShipTypes = ObjectType.Fighter | ObjectType.Freighter;
-
-    internal const ObjectType AtmosphereObjectTypes = ObjectType.Solars;
-
     internal const float AtmosphereSearchRadius = 14000.0f;
 
     private const int FollowersPerRank = 4;
@@ -1551,14 +1546,12 @@ public class Ship : EquippedObject, PhysicsSystem.IController
 
     private const float FollowerBackSpacing = 20.0f;
 
-    internal const int TradelaneEventType = 4;
-
-    internal static Ship? ShipOf(SpaceObject? @object)
+    internal static Ship? ShipOf(SpaceObject @object)
     {
         return Ship.Cast(@object.GetCommonObject());
     }
 
-    internal static GameObject? ObjectOf(SpaceObject? @object)
+    internal static GameObject? ObjectOf(SpaceObject @object)
     {
         return @object.GetCommonObject();
     }
@@ -1587,16 +1580,16 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         return limit;
     }
 
-    internal static Watcher<SpaceObject>? FollowerSlot(List<Watcher<SpaceObject>> watchers, SpaceObject? follower, ref bool present)
+    internal static Watcher<SpaceObject>? FollowerSlot(List<Watcher<SpaceObject>> watchers, SpaceObject follower, ref bool present)
     {
         present = false;
         foreach (var watcher in watchers)
         {
-            if (watcher.Get() == null)
+            if (watcher.Get() is not { } watched)
             {
                 return watcher;
             }
-            if (watcher.Get().GetId() == follower.GetId())
+            if (watched.GetId() == follower.GetId())
             {
                 present = true;
                 return watcher;
@@ -1611,7 +1604,7 @@ public class Ship : EquippedObject, PhysicsSystem.IController
         {
             foreach (var watcher in watchers)
             {
-                if (watcher.Get() != null && watcher.Get().GetId() == follower.GetId())
+                if (watcher.Get() is { } watched && watched.GetId() == follower.GetId())
                 {
                     watcher.CopyFrom((SpaceObject?)null);
                     return;

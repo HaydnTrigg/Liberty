@@ -2,9 +2,9 @@ namespace Liberty.Game.Network;
 
 public class ServerCreateCountermeasurePacket : Packet
 {
-    public uint ArchetypeId = 0;
-    public uint Id = 0;
-    public uint OwnerId = 0;
+    public ArchetypeId ArchetypeId = ArchetypeId.None;
+    public ObjectId Id = ObjectId.None;
+    public ObjectId OwnerId = ObjectId.None;
     public ushort LauncherId = 0;
     public PacketQuaternion Orientation = new();
     public PacketVector Position;
@@ -14,15 +14,15 @@ public class ServerCreateCountermeasurePacket : Packet
     public ServerCreateCountermeasurePacket()
     {
         LauncherId = SubObjectIds.None;
-        SetType(ServerPacketType.CreateCountermeasure);
+        SetType(PacketType.CreateCountermeasure);
     }
 
-    public override int Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
-            !WriteUInt32(ArchetypeId) ||
-            !WriteUInt32(Id) ||
-            !WriteUInt32(OwnerId) ||
+            !WriteId(ArchetypeId) ||
+            !WriteId(Id) ||
+            !WriteId(OwnerId) ||
             !WriteUInt16(LauncherId) ||
             !WriteQuaternion(Orientation) ||
             !WriteVector(Position) ||
@@ -34,12 +34,12 @@ public class ServerCreateCountermeasurePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override int Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
-        if (!ReadUInt32(ref ArchetypeId) ||
-            !ReadUInt32(ref Id) ||
-            !ReadUInt32(ref OwnerId) ||
+        if (!ReadId(ref ArchetypeId) ||
+            !ReadId(ref Id) ||
+            !ReadId(ref OwnerId) ||
             !ReadUInt16(ref LauncherId) ||
             !ReadQuaternion(ref Orientation) ||
             !ReadVector(ref Position) ||

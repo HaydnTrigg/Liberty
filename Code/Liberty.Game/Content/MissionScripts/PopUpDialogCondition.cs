@@ -4,12 +4,12 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class PopUpDialogCondition : TriggerCondition
 {
-    public PopUpDialogCondition(MissionBase? mission) : base(mission)
+    public PopUpDialogCondition(MissionBase mission) : base(mission)
     {
-        Button = 0;
+        Button = DialogButton.None;
     }
 
-    public int Button;
+    public DialogButton Button;
 
     public override void Read(IniFileReader ini)
     {
@@ -17,24 +17,24 @@ public class PopUpDialogCondition : TriggerCondition
 
         if (string.Equals(name, "YES", StringComparison.OrdinalIgnoreCase))
         {
-            Button = 1;
+            Button = DialogButton.Yes;
         }
         else if (string.Equals(name, "NO", StringComparison.OrdinalIgnoreCase))
         {
-            Button = 2;
+            Button = DialogButton.No;
         }
         else if (string.Equals(name, "LATER", StringComparison.OrdinalIgnoreCase))
         {
-            Button = 4;
+            Button = DialogButton.Later;
         }
         else if (string.Equals(name, "CLOSE", StringComparison.OrdinalIgnoreCase))
         {
-            Button = 8;
+            Button = DialogButton.Close;
         }
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return data != null && (((PopUpDialogMessage)data).Button & (uint)Button) != 0;
+        return message is PopUpDialogMessage popUp && Button != DialogButton.None && popUp.Button == Button;
     }
 }

@@ -19,9 +19,9 @@ public class OwnerVector<T> where T : class, new()
         return Items.Count;
     }
 
-    public T? this[int index] { get => Items[index]; }
+    public T this[int index] { get => Items[index]; }
 
-    public List<T?> Items = [];
+    public List<T> Items = [];
 
     public void Destroy()
     {
@@ -54,12 +54,11 @@ public class OwnerVector<T> where T : class, new()
                     item.Delete();
                     break;
             }
-            Items[(int)itemIndex] = null;
         }
         Items.Clear();
     }
 
-    public T? Add()
+    public T Add()
     {
         T item = new T();
         Items.Add(item);

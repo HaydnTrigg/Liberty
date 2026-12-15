@@ -10,7 +10,7 @@ public class BasePop : ContentObject
     public const string Name = "BasePop";
 
     public uint Id;
-    public Dictionary<uint, List<Character>> Characters = new();
+    public Dictionary<ClientId, List<Character>> Characters = new();
 
     public BasePop(uint id)
     {
@@ -24,21 +24,19 @@ public class BasePop : ContentObject
         ContentModule.Current._basePop = this;
     }
 
-    public override void HandleMessage(int message, object? data)
+    public override void HandleMessage(ControllerMessage message)
     {
-        ControllerArguments? arguments = data as ControllerArguments;
-
         switch (message)
         {
-            case (int)ControllerMessage.LocationExit:
+            case LocationExitMessage arguments:
             {
                 if (Characters.TryGetValue(arguments.Client, out List<Character>? released))
                 {
-                    ContentPlayer? player = ContentPlayer.Find(arguments.Client);
-                    BaseInfo? @base = player.GetBase();
-                    foreach (Character? character in released)
+                    ContentPlayer player = ContentPlayer.Require(arguments.Client);
+                    BaseInfo @base = player.RequiredBase;
+                    foreach (Character character in released)
                     {
-                        character.SetBehavior(unchecked((uint)-1));
+                        character.SetBehavior(Character.NoBehavior);
 
                         Offer offer = new Offer();
                         character.SetOffer(offer);
@@ -50,7 +48,7 @@ public class BasePop : ContentObject
             }
             break;
 
-            case (int)ControllerMessage.LocationEnter:
+            case LocationEnterMessage arguments:
             {
                 ContentPlayer? player = ContentPlayer.Find(arguments.Client);
                 if (player == null)
@@ -64,11 +62,11 @@ public class BasePop : ContentObject
                 }
 
                 List<int> placements = new();
-                BaseSupport.GetNpcPlacements(arguments.Id, placements);
-                FreePlacements(placements, @base, player, arguments.Id);
+                BaseSupport.GetNpcPlacements(arguments.Location, placements);
+                FreePlacements(placements, @base, player, arguments.Location);
 
                 List<Character> characters = new();
-                Populate(placements, player, @base, arguments.Id, characters);
+                Populate(placements, player, @base, arguments.Location, characters);
                 if (characters.Count != 0)
                 {
                     Characters.TryAdd(arguments.Client, characters);
@@ -78,12 +76,12 @@ public class BasePop : ContentObject
         }
     }
 
-    public static bool HasCharacters(uint client)
+    public static bool HasCharacters(ClientId client)
     {
         return ContentModule.Current._basePop?.Characters.ContainsKey(client) == true;
     }
 
-    private static Character? CreateCharacter(ContentPlayer? player, BaseInfo? @base, uint location, int placement, NpcRecord npc)
+    private static Character CreateCharacter(ContentPlayer player, BaseInfo @base, RoomId location, int placement, NpcRecord npc)
     {
         CharacterInfo info = new();
         info.IndividualName = npc.IndividualName;
@@ -96,7 +94,7 @@ public class BasePop : ContentObject
         info.Nickname = npc.Nickname;
         info.Fixture = npc.Nickname.GetString();
 
-        Character? character = @base.AddCharacter(info);
+        Character character = @base.AddCharacter(info);
 
         Offer offer = new();
         npc.MakeOffer(offer, player);
@@ -107,7 +105,7 @@ public class BasePop : ContentObject
         return character;
     }
 
-    private static void Populate(List<int> placements, ContentPlayer? player, BaseInfo? @base, uint location, List<Character> characters)
+    private static void Populate(List<int> placements, ContentPlayer player, BaseInfo @base, RoomId location, List<Character> characters)
     {
         int count = 0;
         RoomInfo? room = @base.FindRoom(location);
@@ -176,7 +174,7 @@ public class BasePop : ContentObject
         MissionBoard.UnloadPendingSystems();
     }
 
-    private static void FreePlacements(List<int> placements, BaseInfo? @base, ContentPlayer? player, uint location)
+    private static void FreePlacements(List<int> placements, BaseInfo @base, ContentPlayer player, RoomId location)
     {
         RoomInfo? room = @base.FindRoom(location);
         if (room == null)

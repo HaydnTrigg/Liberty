@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Bases;
@@ -12,6 +13,8 @@ public class ScriptEventSound
     public bool Loop = false;
 
     public bool Spatial = false;
+
+    public ArchetypeClient.SoundArchetype RequiredArchetype => Archetype ?? throw new InvalidOperationException("The event has no sound archetype.");
 
     public void CopyFrom(ScriptEventSound other)
     {

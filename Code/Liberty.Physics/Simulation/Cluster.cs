@@ -2,7 +2,7 @@ namespace Liberty.Physics.Simulation;
 
 internal class Cluster : PhysicsObject
 {
-	internal PhysicsObject _firstChild;
+	internal PhysicsObject? _firstChild;
 
 	internal Cluster(PhysicsEnvironment environment) : base(environment)
 	{

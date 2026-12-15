@@ -54,7 +54,7 @@ public class ThornMarkerReference : ThornComponent
 
     public ThornComponent? ReferencedEntity;
 
-    public ThornMarkerReference(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornMarkerReference(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         ReferencedEntity = null;
     }

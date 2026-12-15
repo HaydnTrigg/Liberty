@@ -9,6 +9,13 @@ public sealed class UtfArchive
     private const uint Signature = 'U' | ('T' << 8) | ('F' << 16) | (' ' << 24);
     private const uint Version = 0x101;
     private const int HeaderSize = 56;
+    private const int VersionField = 4;
+    private const int DirectoryOffsetField = 8;
+    private const int DirectorySizeField = 12;
+    private const int NamesOffsetField = 24;
+    private const int NamesSizeField = 28;
+    private const int DataStartField = 36;
+    private const uint RootNameOffset = 1;
 
     private readonly IFileSource _source;
     private readonly byte[] _directory;
@@ -30,19 +37,19 @@ public sealed class UtfArchive
         Span<byte> header = new byte[HeaderSize];
         if (source.ReadAt(0, header) != HeaderSize ||
             BinaryPrimitives.ReadUInt32LittleEndian(header) != Signature ||
-            BinaryPrimitives.ReadUInt32LittleEndian(header[4..]) != Version)
+            BinaryPrimitives.ReadUInt32LittleEndian(header[VersionField..]) != Version)
         {
             return null;
         }
-        uint directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
-        uint directorySize = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
-        uint namesOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[24..]);
-        uint namesSize = BinaryPrimitives.ReadUInt32LittleEndian(header[28..]);
-        uint dataStart = BinaryPrimitives.ReadUInt32LittleEndian(header[36..]);
+        uint directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[DirectoryOffsetField..]);
+        uint directorySize = BinaryPrimitives.ReadUInt32LittleEndian(header[DirectorySizeField..]);
+        uint namesOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[NamesOffsetField..]);
+        uint namesSize = BinaryPrimitives.ReadUInt32LittleEndian(header[NamesSizeField..]);
+        uint dataStart = BinaryPrimitives.ReadUInt32LittleEndian(header[DataStartField..]);
 
         byte[] directory = new byte[directorySize];
         if (source.ReadAt(directoryOffset, directory) != directory.Length || directory.Length < UtfEntry.RecordSize ||
-            BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(4)) != 1)
+            BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(UtfEntry.NameOffsetField)) != RootNameOffset)
         {
             return null;
         }

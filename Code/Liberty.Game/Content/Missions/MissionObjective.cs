@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
@@ -17,13 +18,13 @@ public abstract class MissionObjective
 
     public abstract void Read(IniFileReader ini);
 
-    public abstract void Write(TextWriter? file);
+    public abstract void Write(TextWriter file);
 
     public abstract bool UpdateText();
 
-    public abstract int GetObjectiveType();
+    public abstract MissionObjectiveType GetObjectiveType();
 
-    public abstract MissionObjective? CloneObjective();
+    public abstract MissionObjective CloneObjective();
 
     protected void CopyFrom(MissionObjective other)
     {
@@ -36,16 +37,16 @@ public abstract class MissionObjective
         Objective.CopyFrom(other.Objective);
     }
 
-    public void SetState(int type)
+    public void SetState(ObjectiveState state)
     {
-        Objective.State = (uint)type;
+        Objective.State = state;
     }
 
     public bool Hidden;
 
     public IdString Id = new();
 
-    public uint TextId;
+    public StringId TextId;
 
     public int Index;
 
@@ -53,16 +54,20 @@ public abstract class MissionObjective
 
     public ContentPlayer? Player;
 
+    protected Mission RequiredMission => Mission ?? throw new InvalidOperationException("The objective has no mission.");
+
+    protected ContentPlayer RequiredPlayer => Player ?? throw new InvalidOperationException("The objective has no player.");
+
     public Player.MissionObjective Objective = new();
 
     public MissionObjective(Mission? mission)
     {
         Hidden = false;
-        TextId = 0;
+        TextId = StringId.None;
         Index = -1;
         this.Mission = mission;
         Player = null;
-        Objective.State = 4;
+        Objective.State = new() { Kind = ObjectiveKind.Inactive };
         if (mission != null)
         {
             Player = mission.OwnerPlayer;
@@ -84,32 +89,32 @@ public abstract class MissionObjective
         return objectives;
     }
 
-    public static bool Create(int type, Mission? mission, ref MissionObjective? objective)
+    public static bool Create(MissionObjectiveType type, Mission? mission, [NotNullWhen(true)] ref MissionObjective? objective)
     {
         switch (type)
         {
-        case 1:
+        case MissionObjectiveType.Base:
             objective = new BaseObjective(mission);
             break;
-        case 2:
+        case MissionObjectiveType.NavMarker:
             objective = new NavMarkerObjective(mission);
             break;
-        case 3:
+        case MissionObjectiveType.Ids:
             objective = new IdsObjective(mission);
             break;
-        case 4:
+        case MissionObjectiveType.ReputationInstance:
             objective = new ReputationInstanceObjective(mission);
             break;
-        case 5:
+        case MissionObjectiveType.Object:
             objective = new ObjectObjective(mission);
             break;
-        case 6:
+        case MissionObjectiveType.Object6:
             objective = new ObjectObjective6(mission);
             break;
-        case 7:
+        case MissionObjectiveType.Text:
             objective = new TextObjective(mission);
             break;
-        case 8:
+        case MissionObjectiveType.Number:
             objective = new NumberObjective(mission);
             break;
         }
@@ -121,7 +126,7 @@ public abstract class MissionObjective
         IdString id = new();
         bool hidden = false;
         MissionObjective? objective = null;
-        int state = 4;
+        ObjectiveState state = new() { Kind = ObjectiveKind.Inactive };
 
         while (ini.ReadValue())
         {
@@ -136,36 +141,36 @@ public abstract class MissionObjective
             else if (ini.IsValue("type"))
             {
                 string value = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
-                int type = 0;
+                MissionObjectiveType type = MissionObjectiveType.None;
 
                 if (StartsLikeNumber(value))
                 {
-                    type = ini.GetValueInt(0);
+                    type = (MissionObjectiveType)ini.GetValueInt(0);
                 }
                 else if (string.Equals(ini.GetValueString(0), "navmarker", StringComparison.OrdinalIgnoreCase))
                 {
-                    type = 2;
+                    type = MissionObjectiveType.NavMarker;
                 }
                 else if (string.Equals(ini.GetValueString(0), "base", StringComparison.OrdinalIgnoreCase))
                 {
-                    type = 1;
+                    type = MissionObjectiveType.Base;
                 }
                 else if (string.Equals(ini.GetValueString(0), "ids", StringComparison.OrdinalIgnoreCase))
                 {
-                    type = 3;
+                    type = MissionObjectiveType.Ids;
                 }
                 else if (string.Equals(ini.GetValueString(0), "rep_inst", StringComparison.OrdinalIgnoreCase))
                 {
-                    type = 4;
+                    type = MissionObjectiveType.ReputationInstance;
                 }
 
-                if (type != 0)
+                if (type != MissionObjectiveType.None)
                 {
                     objective?.Delete();
                     objective = null;
                     if (Create(type, mission, ref objective))
                     {
-                        objective!.Read(ini);
+                        objective.Read(ini);
                     }
                 }
             }
@@ -174,11 +179,11 @@ public abstract class MissionObjective
                 string value = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
                 if (StartsLikeNumber(value))
                 {
-                    state = ini.GetValueInt(0);
+                    state = ObjectiveState.FromNumber((uint)ini.GetValueInt(0));
                 }
                 else
                 {
-                    state = 10;
+                    state = new() { Kind = ObjectiveKind.Step };
                     if (string.Equals("ACTIVE", ini.GetValueString(0), StringComparison.OrdinalIgnoreCase))
                     {
                         hidden = false;
@@ -204,50 +209,50 @@ public abstract class MissionObjective
         }
     }
 
-    public static void WriteAll(TextWriter? file, ObjectiveList objectives)
+    public static void WriteAll(TextWriter file, ObjectiveList objectives)
     {
-        foreach (MissionObjective? objective in objectives)
+        foreach (MissionObjective objective in objectives)
         {
-            file!.WriteLine("[NNObjective]");
-            file!.WriteLine(Invariant($"nickname = {objective!.Id.Id}"));
-            file!.Write(Invariant($"type = {objective.GetObjectiveType()}, "));
+            file.WriteLine("[NNObjective]");
+            file.WriteLine(Invariant($"nickname = {objective.Id.Id}"));
+            file.Write(Invariant($"type = {(int)objective.GetObjectiveType()}, "));
             objective.Write(file);
-            file!.WriteLine();
-            file!.WriteLine(Invariant($"state = {(int)objective.Objective.State}"));
-            file!.WriteLine(Invariant($"hidden = {(objective.Hidden ? 1 : 0)}"));
-            file!.WriteLine();
+            file.WriteLine();
+            file.WriteLine(Invariant($"state = {objective.Objective.State.ToNumber()}"));
+            file.WriteLine(Invariant($"hidden = {(objective.Hidden ? 1 : 0)}"));
+            file.WriteLine();
         }
     }
 
-    public static bool StartsLikeNumber(string? text)
+    public static bool StartsLikeNumber(string text)
     {
         return !string.IsNullOrEmpty(text) && (char.IsAsciiDigit(text[0]) || text[0] == '-');
     }
 
-    internal static void ReadNavMarker(IniFileReader ini, FormattedText.NavigationMarker marker, ref uint ids)
+    internal static void ReadNavMarker(IniFileReader ini, FormattedText.NavigationMarker marker, ref StringId ids)
     {
         string value = NameLimits.Cut(ini.GetValueString(1), NameLimits.LongName);
         if (StartsLikeNumber(value))
         {
-            marker.System = (uint)ini.GetValueInt(1);
+            marker.System = new SystemId((uint)ini.GetValueInt(1));
         }
         else
         {
             GameApi.GetSystemId(ref marker.System, value);
         }
-        ids = (uint)ini.GetValueInt(2);
-        marker.IdsName = (uint)ini.GetValueInt(3);
+        ids = (StringId)ini.GetValueInt(2);
+        marker.IdsName = (StringId)ini.GetValueInt(3);
         float z = (float)ini.GetValueNumber(6);
         float y = (float)ini.GetValueNumber(5);
         float x = (float)ini.GetValueNumber(4);
         marker.Position = new Vector(x, y, z);
     }
 
-    internal static void WriteNavMarker(TextWriter? file, FormattedText.NavigationMarker marker, uint ids)
+    internal static void WriteNavMarker(TextWriter file, FormattedText.NavigationMarker marker, StringId ids)
     {
-        file!.Write(Invariant($"{marker.System}, "));
-        file!.Write(Invariant($"{(int)ids}, "));
-        file!.Write(Invariant($"{(int)marker.IdsName}, "));
-        file!.Write(Invariant($"{marker.Position.X:F6}, {marker.Position.Y:F6}, {marker.Position.Z:F6}"));
+        file.Write(Invariant($"{marker.System}, "));
+        file.Write(Invariant($"{(int)ids}, "));
+        file.Write(Invariant($"{(int)marker.IdsName}, "));
+        file.Write(Invariant($"{marker.Position.X:F6}, {marker.Position.Y:F6}, {marker.Position.Z:F6}"));
     }
 }

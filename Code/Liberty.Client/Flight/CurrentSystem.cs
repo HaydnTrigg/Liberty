@@ -14,7 +14,7 @@ public static class CurrentSystem
         }
     }
 
-    public static void OnShipDamaged(ClientGameObject? ship, DamageList? damage)
+    public static void OnShipDamaged(ClientGameObject ship, DamageList damage)
     {
         ClientGameObject? player = Space.GetPlayer();
         if (player == null)
@@ -22,10 +22,10 @@ public static class CurrentSystem
             return;
         }
 
-        uint id = player.GetId();
-        uint inflictor = damage!.GetInflictorId();
+        ObjectId id = player.GetId();
+        ObjectId inflictor = damage.GetInflictorId();
         bool battle = false;
-        if (ship!.GetId() == id && IsHostile(ObjectDatabase.FindById(inflictor, (int)ObjectKind.Any)))
+        if (ship.GetId() == id && IsHostile(ObjectDatabase.FindById(inflictor, ObjectKind.Any)))
         {
             battle = true;
         }
@@ -39,7 +39,7 @@ public static class CurrentSystem
         }
     }
 
-    public static void OnPlayerFired(uint ship)
+    public static void OnPlayerFired(ObjectId ship)
     {
         ClientGameObject? player = Space.GetPlayer();
         if (player == null || ship != player.GetId())
@@ -47,7 +47,7 @@ public static class CurrentSystem
             return;
         }
 
-        Ship? commonShip = Ship.Cast(ObjectDatabase.FindById(ship, (int)ObjectKind.Any));
+        Ship? commonShip = Ship.Cast(ObjectDatabase.FindById(ship, ObjectKind.Any));
         if (commonShip == null)
         {
             return;
@@ -116,7 +116,7 @@ public static class CurrentSystem
         s_collisionDelayEnd = FrameTiming.GetTotalTime() + seconds;
     }
 
-    public static void Load(uint system)
+    public static void Load(SystemId system)
     {
         LoadingProgress.Refresh();
 
@@ -138,7 +138,7 @@ public static class CurrentSystem
         s_musicLoop = true;
         s_musicFadeTime = -1.0f;
 
-        s_musicCategory = (int)MusicCategory.Space;
+        s_musicCategory = MusicCategory.Space;
         s_currentMusic = 0;
         s_crossfading = false;
         s_crossfadeTime = 0.0f;
@@ -249,13 +249,13 @@ public static class CurrentSystem
             {
                 foreach (INebula? nebula in s_nebulae)
                 {
-                    nebula!.Update(camera, delta);
+                    nebula.Update(camera, delta);
                 }
             }
 
             foreach (IPlanetRing? ring in PlanetaryRings.GetRings())
             {
-                ring!.Update(camera, delta);
+                ring.Update(camera, delta);
             }
         }
 
@@ -265,13 +265,13 @@ public static class CurrentSystem
             {
                 CommonAsteroids.Update(ObjectDatabase.Instance, delta);
             }
-            AsteroidFields.Update(camera, delta);
+            AsteroidFields.Update(Require(camera), delta);
         }
 
         Sound.Source? music = null;
         if (Sound.GetMusic(ref music))
         {
-            if (music!.IsFinished())
+            if (music.IsFinished())
             {
                 ClearMusicOverride();
             }
@@ -300,12 +300,12 @@ public static class CurrentSystem
             }
         }
 
-        bool battle = s_musicCategory == (int)MusicCategory.Battle;
+        bool battle = s_musicCategory == MusicCategory.Battle;
         bool triggered = s_battleTrigger;
         s_battleTrigger = false;
 
         ClientGameObject? player = Space.GetPlayer();
-        bool jumping = player != null && ((ClientShip)player).JumpState != 0;
+        bool jumping = player != null && ((ClientShip)player).JumpState != JumpState.None;
 
         if (battle && triggered)
         {
@@ -341,22 +341,22 @@ public static class CurrentSystem
             s_timeSinceScannerCheck = 0.0f;
         }
 
-        int category;
+        MusicCategory category;
         if (triggered)
         {
-            category = (int)MusicCategory.Battle;
+            category = MusicCategory.Battle;
         }
         else if (s_hostileOnScanner)
         {
-            category = (int)MusicCategory.Danger;
+            category = MusicCategory.Danger;
         }
         else
         {
-            category = jumping ? (int)MusicCategory.None : (int)MusicCategory.Space;
+            category = jumping ? MusicCategory.None : MusicCategory.Space;
         }
         if (specialMusic != 0)
         {
-            category = (int)MusicCategory.Special;
+            category = MusicCategory.Special;
         }
 
         if (category != s_musicCategory)
@@ -369,16 +369,16 @@ public static class CurrentSystem
         uint id = 0;
         switch (s_musicCategory)
         {
-            case (int)MusicCategory.Space:
+            case MusicCategory.Space:
                 id = spaceMusic;
                 break;
-            case (int)MusicCategory.Danger:
+            case MusicCategory.Danger:
                 id = dangerMusic;
                 break;
-            case (int)MusicCategory.Battle:
+            case MusicCategory.Battle:
                 id = battleMusic;
                 break;
-            case (int)MusicCategory.Special:
+            case MusicCategory.Special:
                 id = specialMusic;
                 break;
             default:
@@ -434,7 +434,7 @@ public static class CurrentSystem
 
             foreach (INebula? nebula in s_nebulae)
             {
-                float value = nebula!.GetImmersion(position);
+                float value = nebula.GetImmersion(position);
                 if (value > 0.0f)
                 {
                     immersion = value;
@@ -466,7 +466,7 @@ public static class CurrentSystem
 
     public static void LightObject(in Vector position, float radius, global::Liberty.Engine.Cameras.IRenderCamera? camera, INebula? nebula, float immersion, bool includeEffectLights)
     {
-        OpenGl.Disable(OpenGl.Fog);
+        OpenGl.Disable(GlCapability.Fog);
 
         if (!ClientConfig.IsOptionOn(ConfigOption.Lighting))
         {
@@ -502,9 +502,9 @@ public static class CurrentSystem
         EngineLight.UpdateAll(lights, (uint)count, camera, position);
     }
 
-    public static uint GetId()
+    public static SystemId GetId()
     {
-        return s_system != null ? s_system.GetId() : 0;
+        return s_system != null ? s_system.GetId() : SystemId.None;
     }
 
     public static Universe.StarSystem? GetSystem()
@@ -514,16 +514,16 @@ public static class CurrentSystem
 
     public enum MusicCategory
     {
-        Space = 0,
-        Danger = 1,
-        Battle = 2,
-        Special = 3,
-        None = 4,
+        Space,
+        Danger,
+        Battle,
+        Special,
+        None,
     }
 
     internal const float ScannerCheckInterval = 2.0f;
     internal const float ScannerCheckDue = 1000.0f;
-    internal const int StarSphereNameTextId = 1403;
+    internal const StringId StarSphereNameTextId = (StringId)1403;
     internal const int MaxObjectLights = 128;
 
     public class VoiceLine
@@ -549,7 +549,7 @@ public static class CurrentSystem
     internal static uint s_overrideSpecial;
     internal static float s_musicFadeTime;
     internal static bool s_musicLoop;
-    internal static int s_musicCategory = (int)MusicCategory.Space;
+    internal static MusicCategory s_musicCategory = MusicCategory.Space;
     internal static uint s_currentMusic = 0;
     internal static bool s_crossfading = false;
     internal static float s_crossfadeTime = 0.0f;
@@ -597,8 +597,8 @@ public static class CurrentSystem
 
             case Archetype.ClassType.Solar:
             {
-                uint id = Archetype.GetSolarId(new IdString(name));
-                if (NicknameId.IsNull(id))
+                ArchetypeId id = Archetype.GetSolarId(new IdString(name));
+                if (!id.IsValid)
                 {
                     GameLog.Error($"unknown Solar archetype ({name})");
                     break;
@@ -609,8 +609,8 @@ public static class CurrentSystem
 
             case Archetype.ClassType.Asteroid:
             {
-                uint id = Archetype.GetAsteroidId(new IdString(name));
-                if (NicknameId.IsNull(id))
+                ArchetypeId id = Archetype.GetAsteroidId(new IdString(name));
+                if (!id.IsValid)
                 {
                     GameLog.Error($"unknown Asteroid archetype ({name})");
                     break;
@@ -628,12 +628,12 @@ public static class CurrentSystem
             return;
         }
 
-        ((ArchetypeClient.Root)archetype.ClientObject!).InitMaterials(false);
+        ((ArchetypeClient.Root)archetype.RequiredClientObject).InitMaterials(false);
         archetype.AddReference();
         s_solarArchetypes.Add(archetype);
     }
 
-    internal static void PreloadSolars(string? file)
+    internal static void PreloadSolars(string file)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -741,8 +741,8 @@ public static class CurrentSystem
 
         SimpleObject? simpleA = SimpleObject.Cast(objectA);
         SimpleObject? simpleB = SimpleObject.Cast(objectB);
-        uint ownerA = simpleA != null ? simpleA.OwnerPlayer : 0;
-        uint ownerB = simpleB != null ? simpleB.OwnerPlayer : 0;
+        ClientId ownerA = simpleA != null ? simpleA.OwnerPlayer : ClientId.None;
+        ClientId ownerB = simpleB != null ? simpleB.OwnerPlayer : ClientId.None;
         if (ownerA == Player.ClientId || ownerB == Player.ClientId)
         {
             return FrameTiming.GetTotalTime() > s_collisionDelayEnd;
@@ -784,7 +784,7 @@ public static class CurrentSystem
 
     internal static bool IsHostile(ClientGameObject? @object)
     {
-        return NeuroNet.GetAttitude(Space.GetPlayer(), @object) == -1;
+        return NeuroNet.GetStanding(Space.GetPlayer(), @object) == Standing.Hostile;
     }
 
     internal static bool HostileOnScanner()
@@ -814,9 +814,9 @@ public static class CurrentSystem
 
     public class SwitchArchetypeEnumerator : Archetype.IArchetypeEnumerator
     {
-        public virtual bool Enumerate(Archetype.Root? archetype)
+        public virtual bool Enumerate(Archetype.Root archetype)
         {
-            if (archetype!.GetReferenceCount() > 0)
+            if (archetype.GetReferenceCount() > 0)
             {
                 archetype.AddReference();
                 s_switchArchetypes.Add(archetype);
@@ -827,7 +827,7 @@ public static class CurrentSystem
 
     internal static Universe.StarSystem? s_system;
 
-    internal static void LoadFile(string? file)
+    internal static void LoadFile(string file)
     {
         ObjectDatabase.ReleaseSpatialIndex();
         CameraDistances.ResetFarDistance();
@@ -938,7 +938,7 @@ public static class CurrentSystem
             {
                 if (!asteroidsLoaded)
                 {
-                    CommonAsteroids.Load(s_system != null ? s_system.GetId() : 0);
+                    CommonAsteroids.Load(s_system != null ? s_system.GetId() : SystemId.None);
                     asteroidsLoaded = true;
                 }
 

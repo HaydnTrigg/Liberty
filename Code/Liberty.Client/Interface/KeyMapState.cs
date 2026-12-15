@@ -30,7 +30,7 @@ public class KeyMapState
     public void Zero()
     {
         Key = 0;
-        Modifiers = KeyModifiers.None;
+        Modifiers = default;
         Message = 0;
         MessageParameter = 0;
         Down = false;

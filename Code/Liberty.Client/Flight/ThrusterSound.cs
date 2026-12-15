@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -38,7 +39,7 @@ public class ThrusterSound : Sound.Source
         }
     }
 
-    public ClientShip? Ship;
+    public ClientShip Ship;
 
     public Vector Position;
 
@@ -48,7 +49,7 @@ public class ThrusterSound : Sound.Source
 
     public ArchetypeClient.SoundArchetype? ExteriorSound;
 
-    public ThrusterSound(ClientShip? ship) : base(true)
+    public ThrusterSound(ClientShip ship) : base(true)
     {
         this.Ship = ship;
         Position = new Vector(0.0f, 0.0f, 0.0f);
@@ -62,7 +63,7 @@ public class ThrusterSound : Sound.Source
             ExteriorSound.AddRef();
         }
 
-        if (this.Ship!.OwnerPlayer() == Player.ClientId)
+        if (this.Ship.OwnerPlayer() == Player.ClientId)
         {
             InteriorSound = ArchetypeClient.IniSound.Find(ThrusterConstants.InteriorSoundName);
             if (InteriorSound != null)
@@ -97,10 +98,10 @@ public class ThrusterSound : Sound.Source
         Vector sum = new Vector(0.0f, 0.0f, 0.0f);
         float force = 0.0f;
         int count = 0;
-        foreach (ClientEquip? clientEquip in Ship!.ClientEquipment)
+        foreach (ClientEquip clientEquip in Ship.ClientEquipment)
         {
-            Equip? equipment = clientEquip!.Equipment;
-            if (equipment!.GetType() == EquipType.Thruster && equipment.IsFunctioning() && ((ThrusterEquip)equipment).CouldThrust())
+            Equip equipment = clientEquip.RequiredEquipment;
+            if (equipment.GetType() == EquipType.Thruster && equipment.IsFunctioning() && ((ThrusterEquip)equipment).CouldThrust())
             {
                 ThrusterEquip thruster = (ThrusterEquip)equipment;
                 float thrust = thruster.GetThrust();
@@ -158,7 +159,7 @@ public class ThrusterSound : Sound.Source
 
     public override bool GetVelocity(out Vector velocity)
     {
-        velocity = Ship!.GetVelocity();
+        velocity = Ship.GetVelocity();
         return true;
     }
 
@@ -171,7 +172,7 @@ public class ThrusterSound : Sound.Source
 
     public override bool GetConeOrientation(out Vector orientation)
     {
-        orientation = Ship!.GetOrientation().GetK();
+        orientation = Ship.GetOrientation().GetK();
         return true;
     }
 

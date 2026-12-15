@@ -6,21 +6,21 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class SetVibeOfferBaseHackAction : TriggerAction
 {
-    public uint Base;
+    public ObjectId Base;
 
-    public SetVibeOfferBaseHackAction(MissionBase? mission) : base(mission)
+    public SetVibeOfferBaseHackAction(MissionBase mission) : base(mission)
     {
-        Base = 0;
+        Base = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Base = GameApi.GetNicknameId(ini.GetValueString(0));
+        Base = ObjectId.FromNickname(ini.GetValueString(0));
     }
 
     public override void Execute()
     {
-        if (Mission!.OwnerPlayer != null && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.OwnerPlayer.Ship != null)
+        if (Mission.OwnerPlayer != null && ContentPlayer.Find(Mission.OwnerClient) != null && Mission.RequiredOwnerPlayer.Ship != null)
         {
             int baseReputation = -1;
             int playerReputation = -1;

@@ -9,7 +9,6 @@ public enum PipelineState : uint
     ViewSpaceLights,
     ClearColor,
     ClearZDepth,
-    ClearStencil,
     BrokenMod2X,
     BrokenFlip,
     Count,

@@ -6,7 +6,6 @@ internal static class NumericLimits
 	public const float FloatResolution = 1e-6f;
 	public const float FloatMax = 1e20f;
 
-	public const float Pi = 3.14159265358979323846f;
 	public const float DoubleMax = FloatMax;
 	public const float DoubleResolution = FloatResolution;
 	public const float DoubleEpsilon = FloatEpsilon;

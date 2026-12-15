@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace Liberty.Game.Content.Missions;
 
-public class ObjectiveList : List<MissionObjective?>
+public class ObjectiveList : List<MissionObjective>
 {
     protected virtual void Destruct()
     {
@@ -14,15 +14,15 @@ public class ObjectiveList : List<MissionObjective?>
     public void CopyFrom(ObjectiveList other)
     {
         DeleteAll();
-        foreach (MissionObjective? objective in other)
+        foreach (MissionObjective objective in other)
         {
-            Add(objective!.CloneObjective());
+            Add(objective.CloneObjective());
         }
     }
 
     public void DeleteAll()
     {
-        foreach (MissionObjective? objective in this)
+        foreach (MissionObjective objective in this)
         {
             objective?.Delete();
         }
@@ -40,15 +40,15 @@ public class ObjectiveList : List<MissionObjective?>
 
     public void InsertClones(int where, ObjectiveList other, Mission? mission)
     {
-        foreach (MissionObjective? objective in other)
+        foreach (MissionObjective objective in other)
         {
-            MissionObjective? clone = objective!.CloneObjective();
-            clone!.Mission = mission;
+            MissionObjective clone = objective.CloneObjective();
+            clone.Mission = mission;
             Insert(where++, clone);
         }
     }
 
-    public MissionObjective? Create(int type, Mission? mission)
+    public MissionObjective? Create(MissionObjectiveType type, Mission? mission)
     {
         MissionObjective? objective = null;
         MissionObjective.Create(type, mission, ref objective);
@@ -68,9 +68,9 @@ public class ObjectiveList : List<MissionObjective?>
         }
     }
 
-    public int FrontType()
+    public MissionObjectiveType FrontType()
     {
-        return Count > 0 ? this[0]!.GetObjectiveType() : 0;
+        return Count > 0 ? this[0].GetObjectiveType() : MissionObjectiveType.None;
     }
 
     public MissionObjective? Front()

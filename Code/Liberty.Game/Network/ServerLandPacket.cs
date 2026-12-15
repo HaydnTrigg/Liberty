@@ -4,6 +4,6 @@ public class ServerLandPacket : ValueTripletPacket
 {
     public ServerLandPacket()
     {
-        SetType(ServerPacketType.Land);
+        SetType(PacketType.Land);
     }
 }

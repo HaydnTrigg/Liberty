@@ -6,10 +6,7 @@ internal class EnvironmentManager
 {
 	public VectorList<PhysicsEnvironment> Environments = new VectorList<PhysicsEnvironment>();
 
-	private EnvironmentManager()
-	{
-		Environments.Elements = null;
-	}
+	private EnvironmentManager() { }
 
 	public PhysicsEnvironment CreateEnvironment(ApplicationEnvironment applicationEnvironment)
 	{

@@ -2,7 +2,7 @@ namespace Liberty.Network;
 
 internal enum GoodbyeReason : byte
 {
-    Kicked = 1,
+    Kicked,
 
-    Leaving = 2,
+    Leaving,
 }

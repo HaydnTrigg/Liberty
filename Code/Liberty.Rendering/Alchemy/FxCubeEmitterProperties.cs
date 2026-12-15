@@ -12,13 +12,13 @@ internal sealed class FxCubeEmitterProperties : FxEmitterProperties
 
     public readonly FxAnimatedSingleRamp MaxSpread = FxAnimatedSingleRamp.Constant(15.0f);
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key switch
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.CubeEmitterWidth => Width,
-        FxPropertyKeys.CubeEmitterHeight => Height,
-        FxPropertyKeys.CubeEmitterDepth => Depth,
-        FxPropertyKeys.CubeEmitterMinSpread => MinSpread,
-        FxPropertyKeys.CubeEmitterMaxSpread => MaxSpread,
+        FxPropertyKey.CubeEmitterWidth => Width,
+        FxPropertyKey.CubeEmitterHeight => Height,
+        FxPropertyKey.CubeEmitterDepth => Depth,
+        FxPropertyKey.CubeEmitterMinSpread => MinSpread,
+        FxPropertyKey.CubeEmitterMaxSpread => MaxSpread,
         _ => base.GetAnimatedSingleRamp(key),
     };
 }

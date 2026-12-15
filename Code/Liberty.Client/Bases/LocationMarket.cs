@@ -5,19 +5,19 @@ namespace Liberty.Client.Bases;
 
 public class LocationMarket
 {
-    public SortedDictionary<uint, LocationMarketGood> Goods = [];
+    public SortedDictionary<GoodId, LocationMarketGood> Goods = [];
 
-    public LocationMarketGood? FindGood(uint good)
+    public LocationMarketGood? FindGood(GoodId good)
     {
         return Goods.GetValueOrDefault(good);
     }
 
     public void Init(float variance, BaseData? @base)
     {
-        foreach (GoodInfo? definition in GoodList.Get()!.Goods)
+        foreach (GoodInfo definition in GoodList.Get().Goods)
         {
             LocationMarketGood good = new();
-            MarketGoodInfo? entry = GetMarketGood(@base, definition!.GoodId);
+            MarketGoodInfo? entry = GetMarketGood(@base, definition.GoodId);
             if (entry != null)
             {
                 good.Entry.CopyFrom(entry);
@@ -47,7 +47,7 @@ public class LocationMarket
         }
     }
 
-    public int FindGoods(List<LocationMarketGood> list, int category)
+    public int FindGoods(List<LocationMarketGood> list, GoodType category)
     {
         int count = 0;
         foreach (LocationMarketGood good in Goods.Values)
@@ -61,7 +61,7 @@ public class LocationMarket
         return count;
     }
 
-    public float GetPrice(uint good)
+    public float GetPrice(GoodId good)
     {
         LocationMarketGood? entry = FindGood(good);
         if (entry == null)
@@ -80,7 +80,7 @@ public class LocationMarket
         return price;
     }
 
-    public TransactionType? GetTransactionType(uint good)
+    public TransactionType? GetTransactionType(GoodId good)
     {
         LocationMarketGood? entry = FindGood(good);
         if (entry == null)
@@ -90,7 +90,7 @@ public class LocationMarket
         return entry.Entry.Transaction;
     }
 
-    public float GetRequiredLevel(uint good)
+    public float GetRequiredLevel(GoodId good)
     {
         LocationMarketGood? entry = FindGood(good);
         if (entry == null)
@@ -100,7 +100,7 @@ public class LocationMarket
         return entry.Entry.RequiredLevel;
     }
 
-    public float GetRequiredReputation(uint good)
+    public float GetRequiredReputation(GoodId good)
     {
         LocationMarketGood? entry = FindGood(good);
         if (entry == null)
@@ -114,13 +114,13 @@ public class LocationMarket
 
     internal const int UnlimitedCount = 0x7F000000;
 
-    internal static MarketGoodInfo? GetMarketGood(BaseData? @base, uint good)
+    internal static MarketGoodInfo? GetMarketGood(BaseData? @base, GoodId good)
     {
-        BaseData? baseData = @base != null ? @base : LocationController.Instance.GetCurrentBaseData();
-        return baseData!.Market.GetValueOrDefault(good);
+        BaseData baseData = @base != null ? @base : LocationController.Instance.RequiredCurrentBaseData;
+        return baseData.Market.GetValueOrDefault(good);
     }
 
-    internal static bool IsCategory(uint good, int category)
+    internal static bool IsCategory(GoodId good, GoodType category)
     {
         GoodInfo? definition = GoodList.FindById(good);
         return definition != null && definition.Type == category;

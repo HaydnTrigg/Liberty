@@ -9,12 +9,12 @@ public static class WireSphere
         DrawLines(s_points, segments, rings);
     }
 
-    internal static Vector[] s_points = new Vector[1024];
+    internal static Vector[] s_points = new Vector[MaxPoints];
 
     internal static void ComputePoints(global::System.Span<Vector> points, float radius, int segments, int rings)
     {
-        global::System.Span<float> cosines = stackalloc float[256];
-        global::System.Span<float> sines = stackalloc float[256];
+        global::System.Span<float> cosines = stackalloc float[MaxSegments];
+        global::System.Span<float> sines = stackalloc float[MaxSegments];
 
         float ringStep = MathConstants.Pi / (rings - 1);
         float segmentStep = (float)((2.0 * MathConstants.Pi) / segments);
@@ -46,12 +46,12 @@ public static class WireSphere
 
     internal static void DrawLines(global::System.ReadOnlySpan<Vector> points, int segments, int rings)
     {
-        OpenGl.Disable(OpenGl.Texture2D);
+        OpenGl.Disable(GlCapability.Texture2D);
 
         int pointIndex = segments;
         for (int ring = 1; ring < rings - 1; ring++)
         {
-            OpenGl.Begin(OpenGl.LineLoop);
+            OpenGl.Begin(PrimitiveMode.LineLoop);
             for (int segment = 0; segment < segments; segment++)
             {
                 OpenGl.Vertex3fv(points[pointIndex]);
@@ -63,7 +63,7 @@ public static class WireSphere
         for (int segment = 0; segment < segments; segment++)
         {
             pointIndex = segment;
-            OpenGl.Begin(OpenGl.LineStrip);
+            OpenGl.Begin(PrimitiveMode.LineStrip);
             for (int ring = 0; ring < rings; ring++)
             {
                 OpenGl.Vertex3fv(points[pointIndex]);
@@ -72,4 +72,8 @@ public static class WireSphere
             OpenGl.End();
         }
     }
+
+    private const int MaxPoints = 1024;
+
+    private const int MaxSegments = 256;
 }

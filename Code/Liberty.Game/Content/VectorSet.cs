@@ -2,10 +2,10 @@ namespace Liberty.Game.Content;
 
 public static class VectorSet
 {
-    public static VectorSet<uint> Intersection(VectorSet<uint> first, VectorSet<uint> second)
+    public static VectorSet<T> Intersection<T>(VectorSet<T> first, VectorSet<T> second)
     {
-        VectorSet<uint> result = new();
-        foreach (uint value in first)
+        VectorSet<T> result = new();
+        foreach (T value in first)
         {
             if (second.Contains(value))
             {

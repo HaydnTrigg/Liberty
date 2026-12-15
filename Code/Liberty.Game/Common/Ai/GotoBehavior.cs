@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class GotoBehavior : Behavior
@@ -7,9 +9,9 @@ public class GotoBehavior : Behavior
         return true;
     }
 
-    public override void ObjectDestroyed(uint id)
+    public override void ObjectDestroyed(ObjectId id)
     {
-        if (Target.Get() != null && Target.Get().GetId() == id)
+        if (Target.Get() is SpaceObject target && target.GetId() == id)
         {
             Target.Set(null);
         }
@@ -22,16 +24,16 @@ public class GotoBehavior : Behavior
         }
     }
 
-    public MoveIdea Move = new();
-    public FaceIdea Face = new();
-    public SplineMoveIdea Spline = new();
+    public readonly MoveIdea Move;
+    public readonly FaceIdea Face;
+    public readonly SplineMoveIdea Spline;
     public Vector TurnInput;
     public float PlayerThrottle;
     public bool PlayerCruise;
     public bool EngineEngaged;
     public bool Turning;
     public bool BrakeReverse;
-    public int GotoMode;
+    public GotoType GotoMode;
     public Vector Destination;
     public Vector TargetPosition;
     public Watcher<SpaceObject> Target = new();
@@ -58,7 +60,7 @@ public class GotoBehavior : Behavior
         base.Destruct();
     }
 
-    public GotoBehavior() : base()
+    public GotoBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         EngineEngaged = true;
         Turning = false;
@@ -66,7 +68,7 @@ public class GotoBehavior : Behavior
         PlayerCruise = false;
         PlayerThrottle = 0.0f;
         BrakeReverse = false;
-        GotoMode = 3;
+        GotoMode = GotoType.None;
         TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
         Target.Set(null);
         KeepMoving = false;
@@ -77,32 +79,23 @@ public class GotoBehavior : Behavior
         DirectiveThrottle = 1.0f;
         FirstUpdate = true;
         WaitForFacing = true;
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool succeeded = base.Initialize(ship, manager, pilotState);
-        if (succeeded)
-        {
-            Move.Initialize(Owner, Pilot, manager);
-            Face.Initialize(Owner, Pilot, manager);
-            Spline.Initialize(Owner, Pilot, manager);
-        }
-        return succeeded;
+        Move = new(owner, pilot, manager);
+        Face = new(owner, pilot, manager);
+        Spline = new(owner, pilot, manager);
     }
 
     public override void Activate()
     {
         base.Activate();
-        int error = Owner.IsCruiseActive(ref CruiseEngaged);
-        Move.SetEngineMode(CruiseEngaged && error == 0 ? 2 : 0);
+        ObjectResult error = Owner.IsCruiseActive(ref CruiseEngaged);
+        Move.SetEngineMode(CruiseEngaged && error == ObjectResult.Ok ? MoveEngine.Cruise : MoveEngine.Main);
         FirstUpdate = true;
         WaitForFacing = true;
         Move.SetThrustAngle(MathConstants.Pi);
         PlayerThrottle = DirectiveThrottle;
         Turning = false;
         BrakeReverse = false;
-        SetAvoidance(true, 3);
+        SetAvoidance(true);
         if (Pilot.OwnShip.IsPlayer())
         {
             UpdateCruise(true);
@@ -112,78 +105,78 @@ public class GotoBehavior : Behavior
     public override void Deactivate()
     {
         Face.Stop();
-        if (Pilot.OwnShip.IsPlayer() && GotoMode == 0)
+        if (Pilot.OwnShip.IsPlayer() && GotoMode == GotoType.Object)
         {
-            Move.SetArrivalStyle(2);
+            Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
         }
         Move.Stop();
-        Pilot.Thrust.SetStrafeDirection((StrafeDirection)0);
+        Pilot.Thrust.SetStrafeDirection(StrafeDirection.None);
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
         if (!Directed)
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
         SpaceObject? currentTarget = null;
         Owner.GetTarget(ref currentTarget);
         if (currentTarget == null)
         {
-            return 1;
+            return EvaluateResult.Allowed;
         }
 
         bool usingLane = false;
         Owner.IsUsingTradelane(ref usingLane);
         if (usingLane)
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
         currentTarget.IsUsingTradelane(ref usingLane);
         if (usingLane)
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
 
         ObjectType type = ObjectType.None;
-        if (currentTarget.QueryObjectType(ref type) == 0 && (type & ObjectType.Ships) != 0)
+        if (currentTarget.QueryObjectType(ref type) == ObjectResult.Ok && type.IsShip)
         {
-            int behavior = currentTarget.GetBehaviorId();
-            if (behavior == BehaviorTypes.Guide || behavior == BehaviorTypes.Follow || behavior == BehaviorTypes.Launch)
+            BehaviorType behavior = currentTarget.GetBehaviorId();
+            if (behavior == BehaviorType.Guide || behavior == BehaviorType.Follow || behavior == BehaviorType.Launch)
             {
-                return 2;
+                return EvaluateResult.Refused;
             }
         }
-        if ((type & ObjectType.Loot) != 0)
+        if (type == ObjectType.Loot)
         {
-            return 1;
+            return EvaluateResult.Allowed;
         }
         if (currentTarget.GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
         {
-            return 2;
+            return EvaluateResult.Refused;
         }
-        return 1;
+        return EvaluateResult.Allowed;
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
         if (Finished)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
-        if (Owner == null || !Directed)
+        if (!Directed)
         {
-            return Result = 3;
+            return Result = BehaviorStatus.Failed;
         }
 
         bool cruising = false;
-        int status = 3;
+        BehaviorStatus status = BehaviorStatus.Failed;
         Owner.IsCruiseActive(ref cruising);
         Destination = Pilot.OwnShip.GetCenter();
         float throttle = DirectiveThrottle;
@@ -195,32 +188,32 @@ public class GotoBehavior : Behavior
 
         switch (GotoMode)
         {
-            case 0:
-                if (Target.Get() == null)
+            case GotoType.Object:
+                if (Target.Get() is not { } target)
                 {
                     if (Pilot.OwnShip.IsPlayer())
                     {
-                        Owner.RequestDockCancel(3);
+                        Owner.RequestDockCancel(DockCancelReason.TargetLost);
                     }
                     CruiseEngaged = false;
                     Finished = true;
                     Deactivate();
                     Directed = false;
-                    Manager.SetBehaviorResult(2);
-                    return Result = 3;
+                    Manager.SetBehaviorResult(BehaviorType.Goto);
+                    return Result = BehaviorStatus.Failed;
                 }
-                if (Pilot.OwnShip.IsPlayer() && Target.Get().GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
+                if (Pilot.OwnShip.IsPlayer() && target.GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
                 {
-                    Owner.RequestDockCancel(2);
+                    Owner.RequestDockCancel(DockCancelReason.TargetTooFast);
                     CruiseEngaged = false;
                     Finished = true;
                     Deactivate();
                     Directed = false;
-                    Manager.SetBehaviorResult(2);
-                    return Result = 3;
+                    Manager.SetBehaviorResult(BehaviorType.Goto);
+                    return Result = BehaviorStatus.Failed;
                 }
-                Destination = TurnHelper.GetCenter(Target.Get());
-                distance = TurnHelper.GetDistance(Pilot.OwnShip, Target.Get());
+                Destination = TurnHelper.GetCenter(target);
+                distance = TurnHelper.GetDistance(Pilot.OwnShip, target);
                 if (Turning)
                 {
                     Vector heading = -Pilot.OwnShip.GetOrientation().GetK();
@@ -233,18 +226,18 @@ public class GotoBehavior : Behavior
                         Finished = true;
                         Deactivate();
                         Directed = false;
-                        Manager.SetBehaviorResult(2);
-                        return Result = 2;
+                        Manager.SetBehaviorResult(BehaviorType.Goto);
+                        return Result = BehaviorStatus.Finished;
                     }
                 }
                 else
                 {
-                    Move.SetTarget(Target.Get());
-                    Face.FaceObject(Target.Get());
+                    Move.SetTarget(target);
+                    Face.FaceObject(target);
                 }
                 break;
 
-            case 1:
+            case GotoType.Position:
                 distance = TurnHelper.GetClearance(Pilot.OwnShip, TargetPosition);
                 if (Turning)
                 {
@@ -259,7 +252,7 @@ public class GotoBehavior : Behavior
                     {
                         Face.FacePosition(ahead);
                     }
-                    Move.SetArrivalStyle(2);
+                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
                     Move.SetDirection(heading);
                     KeepMoving = true;
                     if (distance < ArriveDistance)
@@ -268,8 +261,8 @@ public class GotoBehavior : Behavior
                         Finished = true;
                         Deactivate();
                         Directed = false;
-                        Manager.SetBehaviorResult(2);
-                        return Result = 2;
+                        Manager.SetBehaviorResult(BehaviorType.Goto);
+                        return Result = BehaviorStatus.Finished;
                     }
                 }
                 else
@@ -280,17 +273,17 @@ public class GotoBehavior : Behavior
                 Destination = TargetPosition;
                 break;
 
-            case 3:
-                status = 3;
+            case GotoType.None:
+                status = BehaviorStatus.Failed;
                 break;
         }
 
         Pace.Update(Pilot, Destination);
         Pace.ReportPaceEvents(Pilot, Manager, Destination);
 
-        if (GotoMode == 1 || GotoMode == 0)
+        if (GotoMode == GotoType.Position || GotoMode == GotoType.Object)
         {
-            Move.SetArrivalStyle(KeepMoving ? 2 : 0);
+            Move.SetArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
             if (FirstUpdate)
             {
                 FarTarget = distance > CruiseDistance;
@@ -298,7 +291,7 @@ public class GotoBehavior : Behavior
             }
 
             bool useCruise = Pilot.OwnShip.IsPlayer() ? PlayerCruise && FarTarget : FarTarget;
-            if (useCruise && Manager.PathfindManager != null)
+            if (useCruise)
             {
                 useCruise = Manager.PathfindManager.IsClear();
             }
@@ -332,10 +325,7 @@ public class GotoBehavior : Behavior
             }
 
             bool paceCruise = false;
-            if (Pace.PacedObject.Get() != null)
-            {
-                Pace.PacedObject.Get().IsCruiseActive(ref paceCruise);
-            }
+            Pace.PacedObject.Get()?.IsCruiseActive(ref paceCruise);
             if (!ForceCruise && Pace.PacedObject.Get() != null && !paceCruise && !Pilot.Formation.IsFollower(Pace.GetObjectId()))
             {
                 useCruise = false;
@@ -345,40 +335,40 @@ public class GotoBehavior : Behavior
             {
                 if (useCruise)
                 {
-                    Move.SetEngineMode(2);
+                    Move.SetEngineMode(MoveEngine.Cruise);
                     CruiseEngaged = true;
                 }
                 else
                 {
                     Move.SetArriveDistance(ArriveDistance);
-                    Move.SetEngineMode(0);
+                    Move.SetEngineMode(MoveEngine.Main);
                     CruiseEngaged = false;
                 }
             }
 
             if (Pace.PacedObject.Get() != null)
             {
-                float speed = Pace.GetSpeed(Owner, Pilot, CruiseEngaged ? 4 : 1, DirectiveThrottle);
+                float speed = Pace.GetSpeed(Owner, Pilot, CruiseEngaged ? MotionEstimate.ThrustEquipType.Cruise : MotionEstimate.ThrustEquipType.Normal, DirectiveThrottle);
                 if (CruiseEngaged && paceCruise)
                 {
-                    if (TurnHelper.GetSpeed(Owner, throttle, 4) > speed)
+                    if (TurnHelper.GetSpeed(Owner, throttle, MotionEstimate.ThrustEquipType.Cruise) > speed)
                     {
-                        throttle = TurnHelper.GetProjectedThrottle(Owner, speed, 4);
+                        throttle = TurnHelper.GetProjectedThrottle(Owner, speed, MotionEstimate.ThrustEquipType.Cruise);
                     }
                 }
-                else if (TurnHelper.GetSpeed(Owner, throttle, 1) > speed)
+                else if (TurnHelper.GetSpeed(Owner, throttle, MotionEstimate.ThrustEquipType.Normal) > speed)
                 {
-                    throttle = TurnHelper.GetProjectedThrottle(Owner, speed, 1);
+                    throttle = TurnHelper.GetProjectedThrottle(Owner, speed, MotionEstimate.ThrustEquipType.Normal);
                 }
             }
 
-            int faceResult = Face.Update(DeltaTime);
-            int moveResult = 0;
+            IdeaStatus faceResult = Face.Update(DeltaTime);
+            IdeaStatus moveResult = IdeaStatus.Running;
             if (Pilot.OwnShip.IsPlayer())
             {
                 if (BrakeReverse)
                 {
-                    Pilot.Thrust.SetThrottle(-1.0f, ThrustManager.EngineThrottle);
+                    Pilot.Thrust.SetThrottle(-1.0f, ThrottleType.Engine);
                 }
                 else if (EngineEngaged)
                 {
@@ -398,42 +388,42 @@ public class GotoBehavior : Behavior
 
             switch (moveResult)
             {
-                case 0:
-                    status = 1;
+                case IdeaStatus.Running:
+                    status = BehaviorStatus.Running;
                     break;
 
-                case 1:
+                case IdeaStatus.Done:
                 {
-                    bool faceDone = faceResult == 1 || !WaitForFacing;
+                    bool faceDone = faceResult == IdeaStatus.Done || !WaitForFacing;
                     if (Owner.IsPlayer() && !useCruise && !faceDone)
                     {
-                        status = 1;
+                        status = BehaviorStatus.Running;
                     }
-                    else if (Pace.PacedObject.Get() != null && (Pace.Zone & 2) == 0 && !KeepMoving)
+                    else if (Pace.PacedObject.Get() != null && !Pace.Zone.Near && !KeepMoving)
                     {
-                        status = 1;
+                        status = BehaviorStatus.Running;
                     }
                     else
                     {
-                        status = 2;
+                        status = BehaviorStatus.Finished;
                     }
                     break;
                 }
 
-                case 2:
-                case 3:
-                    status = 3;
+                case IdeaStatus.Blocked:
+                case IdeaStatus.Failed:
+                    status = BehaviorStatus.Failed;
                     break;
             }
         }
-        else if (GotoMode == 2)
+        else if (GotoMode == GotoType.Spline)
         {
             Destination = Path.Points[2];
             Spline.SetThrottle(throttle);
             if (Pace.PacedObject.Get() != null)
             {
-                float speed = Pace.GetSpeed(Owner, Pilot, 1, DirectiveThrottle);
-                if (TurnHelper.GetSpeed(Owner, throttle, 1) > speed)
+                float speed = Pace.GetSpeed(Owner, Pilot, MotionEstimate.ThrustEquipType.Normal, DirectiveThrottle);
+                if (TurnHelper.GetSpeed(Owner, throttle, MotionEstimate.ThrustEquipType.Normal) > speed)
                 {
                     Spline.SetSpeedLimit(speed);
                 }
@@ -441,32 +431,32 @@ public class GotoBehavior : Behavior
 
             switch (Spline.Update(DeltaTime))
             {
-                case 0:
-                    status = 1;
+                case IdeaStatus.Running:
+                    status = BehaviorStatus.Running;
                     break;
 
-                case 1:
-                    status = Pace.PacedObject.Get() != null && (Pace.Zone & 2) == 0 && !KeepMoving ? 1 : 2;
+                case IdeaStatus.Done:
+                    status = Pace.PacedObject.Get() != null && !Pace.Zone.Near && !KeepMoving ? BehaviorStatus.Running : BehaviorStatus.Finished;
                     break;
 
                 default:
-                    status = 3;
+                    status = BehaviorStatus.Failed;
                     break;
             }
         }
 
-        if (status == 2 || status == 3)
+        if (status == BehaviorStatus.Finished || status == BehaviorStatus.Failed)
         {
             CruiseEngaged = false;
             Finished = true;
             Deactivate();
             Directed = false;
-            Manager.SetBehaviorResult(2);
+            Manager.SetBehaviorResult(BehaviorType.Goto);
         }
         return Result = status;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         ShipAi.GotoDirective gotoDirective = (ShipAi.GotoDirective)directive;
 
@@ -475,20 +465,20 @@ public class GotoBehavior : Behavior
         GotoMode = gotoDirective.GotoType;
         switch (GotoMode)
         {
-            case 0:
+            case GotoType.Object:
                 Target.Set(Pilot.Surroundings.Find(gotoDirective.Target));
                 Move.SetArriveDistance(ArriveDistance);
                 Move.SetTarget(Target.Get());
                 Face.FaceObject(Target.Get());
                 break;
 
-            case 1:
+            case GotoType.Position:
                 TargetPosition = gotoDirective.Position;
                 Move.SetTargetPosition(TargetPosition);
                 Face.FacePosition(TargetPosition);
                 break;
 
-            case 2:
+            case GotoType.Spline:
                 Path.Points[0] = gotoDirective.Spline.Points[2];
                 Path.Points[1] = gotoDirective.Spline.Points[0];
                 Path.Points[2] = gotoDirective.Spline.Points[1];
@@ -511,12 +501,12 @@ public class GotoBehavior : Behavior
         }
         else
         {
-            DirectiveThrottle = TurnHelper.GetProjectedThrottle(Owner, gotoDirective.Thrust, 1);
+            DirectiveThrottle = TurnHelper.GetProjectedThrottle(Owner, gotoDirective.Thrust, MotionEstimate.ThrustEquipType.Normal);
         }
         KeepMoving = gotoDirective.KeepMoving;
-        Move.SetArrivalStyle(KeepMoving ? 2 : 0);
-        Spline.SetEndArrivalStyle(KeepMoving ? 2 : 0);
-        SetAvoidance(!gotoDirective.NoAvoidance, 3);
+        Move.SetArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
+        Spline.SetEndArrivalStyle(KeepMoving ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
+        SetAvoidance(!gotoDirective.NoAvoidance);
         ForceCruise = gotoDirective.ForceCruise;
         NoCruise = gotoDirective.NoCruise;
 
@@ -524,7 +514,7 @@ public class GotoBehavior : Behavior
         float farDistance = 0.0f;
         float nearDistance = 0.0f;
         float ratio = 0.0f;
-        if (gotoDirective.PaceObject != 0)
+        if (gotoDirective.PaceObject != ObjectId.None)
         {
             escort = Pilot.Surroundings.Find(gotoDirective.PaceObject);
             nearDistance = gotoDirective.PaceNearDistance;
@@ -545,7 +535,7 @@ public class GotoBehavior : Behavior
 
     public override void UpdateDirection(in Vector direction)
     {
-        if (GotoMode == 1 || (GotoMode == 0 && direction.MagnitudeSquared() > 0.0f))
+        if (GotoMode == GotoType.Position || (GotoMode == GotoType.Object && direction.MagnitudeSquared() > 0.0f))
         {
             Turning = true;
             TurnHelper.GetInputTurnThrottle(Manager, direction, ref TurnInput);

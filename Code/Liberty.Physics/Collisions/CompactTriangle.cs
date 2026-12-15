@@ -44,5 +44,4 @@ internal sealed class CompactTriangle
 		return _ledge;
 	}
 
-	public CompactTriangle GetNextTriangle() { return _ledge.GetTriangle(_triangleIndex + 1); }
 }

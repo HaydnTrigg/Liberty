@@ -9,7 +9,7 @@ public class ThornCameraReference : ThornComponent
 
     public ThornComponent? ReferencedEntity;
 
-    public ThornCameraReference(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornCameraReference(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         ReferencedEntity = null;
     }

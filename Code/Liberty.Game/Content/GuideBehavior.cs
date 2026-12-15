@@ -4,9 +4,9 @@ namespace Liberty.Game.Content;
 
 public abstract class GuideBehavior : MetaBehavior
 {
-    public GuideBehavior(MetaBehaviorDefinition? definition) : base(definition)
+    public GuideBehavior(MetaBehaviorDefinition definition) : base(definition)
     {
-        Line = definition!.Line;
+        Line = definition.Line;
     }
 
     protected GuideBehavior(GuideBehavior other) : base(other)

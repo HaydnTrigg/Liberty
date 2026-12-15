@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Systems;
 
@@ -12,6 +13,8 @@ public class NpcObjectInfo
     public string Nickname { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
     public SystemInfo? System;
+
+    public SystemInfo RequiredSystem => System ?? throw new InvalidOperationException("The object has no system.");
 
     public int HitPoints;
 

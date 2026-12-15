@@ -9,7 +9,7 @@ public class MissionShip
     {
         Jumper = false;
         OriginalJumpFlag = false;
-        ObjectListPriority = 0;
+        ObjectListPriority = ShipAi.DirectivePriority.HoldFire;
         RandomName = false;
         HitPoints = -1;
         InitialHitPoints = -1;
@@ -34,7 +34,7 @@ public class MissionShip
 
     public bool OriginalJumpFlag;
 
-    public int ObjectListPriority;
+    public ShipAi.DirectivePriority ObjectListPriority;
 
     public bool RandomName;
 

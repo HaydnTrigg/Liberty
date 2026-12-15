@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 
 namespace Liberty.Physics.Utility;
@@ -5,13 +6,15 @@ namespace Liberty.Physics.Utility;
 internal class MinHash
 {
 	internal uint _bucketCount;
-	private MinHashElement[] _minimumTree;
-	internal MinHashElement[] _buckets;
+	private MinHashElement?[] _minimumTree;
+	internal MinHashElement?[] _buckets;
 
 	public int ElementCount;
 
-	public object FindMinElement() { if (_minimumTree[1] == null) return null; else return _minimumTree[1].Element; }
-	public float FindMinValue() { return _minimumTree[1].Value; }
+	public object? FindMinElement() { return _minimumTree[1]?.Element; }
+	private MinHashElement Minimum => _minimumTree[1] ?? throw new InvalidOperationException("The hash is empty.");
+
+	public float FindMinValue() { return Minimum.Value; }
 
 	private static int s_sortCounter = 1;
 
@@ -27,8 +30,8 @@ internal class MinHash
 	{
 		_bucketCount = (uint)size;
 
-		_buckets = new MinHashElement[_bucketCount];
-		_minimumTree = new MinHashElement[_bucketCount * 2];
+		_buckets = new MinHashElement?[_bucketCount];
+		_minimumTree = new MinHashElement?[_bucketCount * 2];
 		ElementCount = 0;
 	}
 
@@ -41,7 +44,7 @@ internal class MinHash
 		for (height = _bucketCount >> 1; height > 0; height >>= 1)
 		{
 			index = index >> 1;
-			if (_minimumTree[index] != null && value >= _minimumTree[index].Value)
+			if (_minimumTree[index] is { } minimum && value >= minimum.Value)
 			{
 				break;
 			}
@@ -52,12 +55,10 @@ internal class MinHash
 	private void UpdateTreeForRemovedMinimum(MinHashElement element, int index)
 	{
 		{
-			MinHashElement newMinimum = _buckets[index];
-			MinHashElement candidate;
-			candidate = newMinimum;
-			if (candidate != null)
+			MinHashElement? newMinimum = _buckets[index];
+			if (newMinimum != null)
 			{
-				for (candidate = candidate.Next; candidate != null; candidate = candidate.Next)
+				for (MinHashElement? candidate = newMinimum.Next; candidate != null; candidate = candidate.Next)
 				{
 					if (candidate.Value < newMinimum.Value ||
 						(candidate.Value == newMinimum.Value && candidate.SortIndex < newMinimum.SortIndex))
@@ -79,24 +80,24 @@ internal class MinHash
 				break;
 			}
 			int leftChild = index * 2;
-			if (_minimumTree[leftChild] == null)
+			MinHashElement? left = _minimumTree[leftChild], right = _minimumTree[leftChild + 1];
+			if (left == null)
 			{
-				_minimumTree[index] = _minimumTree[leftChild + 1];
+				_minimumTree[index] = right;
 			}
-			else if (_minimumTree[leftChild + 1] == null)
+			else if (right == null)
 			{
-				_minimumTree[index] = _minimumTree[leftChild];
+				_minimumTree[index] = left;
 			}
 			else
 			{
-				if (_minimumTree[leftChild].Value < _minimumTree[leftChild + 1].Value ||
-					(_minimumTree[leftChild].Value == _minimumTree[leftChild + 1].Value && _minimumTree[leftChild].SortIndex < _minimumTree[leftChild + 1].SortIndex))
+				if (left.Value < right.Value || (left.Value == right.Value && left.SortIndex < right.SortIndex))
 				{
-					_minimumTree[index] = _minimumTree[leftChild];
+					_minimumTree[index] = left;
 				}
 				else
 				{
-					_minimumTree[index] = _minimumTree[leftChild + 1];
+					_minimumTree[index] = right;
 				}
 			}
 		}
@@ -105,14 +106,13 @@ internal class MinHash
 	public void Add(object element, float value)
 	{
 		int bucketIndex = BucketIndex(element);
-		MinHashElement newElement = new MinHashElement();
+		MinHashElement newElement = new MinHashElement { Element = element };
 		newElement.SortIndex = s_sortCounter++;
-		newElement.Element = element;
 		newElement.Next = _buckets[bucketIndex];
 		_buckets[bucketIndex] = newElement;
 		newElement.Value = value;
 		ElementCount++;
-		if (_minimumTree[_bucketCount + bucketIndex] == null || value < _minimumTree[_bucketCount + bucketIndex].Value)
+		if (_minimumTree[_bucketCount + bucketIndex] is not { } bucketMinimum || value < bucketMinimum.Value)
 		{
 			this.UpdateTreeForNewMinimum(newElement, bucketIndex);
 		}
@@ -121,7 +121,7 @@ internal class MinHash
 	public void Remove(object element)
 	{
 		int bucketIndex = BucketIndex(element);
-		MinHashElement current, previous;
+		MinHashElement? current, previous;
 		previous = null;
 		for (current = _buckets[bucketIndex]; current != null; current = current.Next)
 		{
@@ -149,7 +149,7 @@ internal class MinHash
 
 	public void RemoveMin()
 	{
-		object minimum = this.FindMinElement();
+		object? minimum = this.FindMinElement();
 		if (minimum != null)
 		{
 			this.Remove(minimum);

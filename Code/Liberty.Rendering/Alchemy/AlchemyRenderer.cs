@@ -9,11 +9,11 @@ namespace Liberty.Rendering.Alchemy;
 
 public sealed class AlchemyRenderer
 {
-    private const uint ReadFlag = 1;
+    private const int QueueCount = 4;
 
-    private readonly FxAppearance?[] _queueHeads = new FxAppearance?[4];
-    private readonly FxAppearance?[] _queueTails = new FxAppearance?[4];
-    private readonly uint[] _savedStates = new uint[6];
+    private readonly FxAppearance?[] _queueHeads = new FxAppearance?[QueueCount];
+    private readonly FxAppearance?[] _queueTails = new FxAppearance?[QueueCount];
+    private readonly StateValue[] _savedStates = new StateValue[6];
     private Transform _parentTransform = Transform.Identity;
     private bool _drawing;
     private readonly Func<TextureLibrary?> _textureSource;
@@ -32,9 +32,9 @@ public sealed class AlchemyRenderer
         DustPool = new FxPool<DustParticle>(options.DustPool);
         BeamPool = new FxPool<BeamParticle>(options.BeamPool);
         MaxVertices = Math.Max(Math.Max(Math.Max(4 * options.BasicPool, 4 * options.RectPool), Math.Max(4 * options.PerpPool, 4 * options.OrientedPool)),
-            Math.Max(4 * options.DustPool, 5 * options.BeamPool));
+            Math.Max(4 * options.DustPool, FLBeamAppearance.VerticesPerParticle * options.BeamPool));
         MaxIndices = Math.Max(Math.Max(Math.Max(6 * options.BasicPool, 6 * options.RectPool), Math.Max(6 * options.PerpPool, 6 * options.OrientedPool)),
-            Math.Max(6 * options.DustPool, 24 * options.BeamPool));
+            Math.Max(6 * options.DustPool, FLBeamAppearance.IndicesPerParticle * options.BeamPool));
         BasicBatch = new FxDrawBatch(this);
         RectBatch = new FxDrawBatch(this);
         PerpBatch = new FxDrawBatch(this);
@@ -42,17 +42,22 @@ public sealed class AlchemyRenderer
         DustBatch = new FxDrawBatch(this);
         BeamBatch = new FxDrawBatch(this);
         Nodes = new FxNodeLibrary(this);
+        Runtime = new FxRuntime(Nodes, new FxEffectLibrary(this));
         Root = CreateNode();
         Root._lifeSpan = float.MaxValue;
     }
 
     public FxNodeLibrary Nodes { get; }
 
-    public FxRuntime Runtime { get; } = new();
+    public FxRuntime Runtime { get; }
 
     public FxNode Root { get; }
 
-    public IFxCamera? Camera { get; private set; }
+    public IFxCamera Camera
+    {
+        get => field ?? throw new InvalidOperationException("Nothing is being drawn.");
+        private set;
+    }
 
     public bool Batching { get; set; }
 
@@ -110,7 +115,7 @@ public sealed class AlchemyRenderer
             VertexBuffer = 0;
         }
         VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1;
-        if (Pipeline.CreateVertexBuffer(format, (uint)MaxVertices, ReadFlag, out uint buffer) < 0)
+        if (Pipeline.CreateVertexBuffer(format, (uint)MaxVertices, dynamic: true, out uint buffer) < 0)
         {
             Log.Error("Alchemy unable to create Vertex Buffer.  Effects will not work");
             ReleaseVertexBuffer();
@@ -143,19 +148,14 @@ public sealed class AlchemyRenderer
         {
             return node._nextSibling;
         }
-        FxNode? next = null;
-        FxNode ancestor = node._parent!;
-        do
+        for (FxNode? ancestor = node._parent; ancestor != null && ancestor != root; ancestor = ancestor._parent)
         {
-            if (ancestor == root)
+            if (ancestor._nextSibling != null)
             {
-                break;
+                return ancestor._nextSibling;
             }
-            next = ancestor._nextSibling;
-            ancestor = ancestor._parent!;
         }
-        while (next == null);
-        return next;
+        return null;
     }
 
     private void UpdateTransformChain(FxNode? first)
@@ -190,7 +190,7 @@ public sealed class AlchemyRenderer
         {
             FxNode? next = node._nextSibling;
             node.Update(seconds);
-            if ((node._flags & FxNodeFlags.Expired) != 0)
+            if (node._expired)
             {
                 Retire(node);
             }
@@ -206,7 +206,7 @@ public sealed class AlchemyRenderer
     {
         root ??= Root;
         root.Update(seconds);
-        if ((root._flags & FxNodeFlags.Expired) != 0)
+        if (root._expired)
         {
             Retire(root);
             return;
@@ -302,7 +302,7 @@ public sealed class AlchemyRenderer
 
     private void RetireOne(FxNode node)
     {
-        node.SetFlags(node._flags | FxNodeFlags.Detached);
+        node.Detach();
         RemoveNode(node);
     }
 
@@ -378,31 +378,31 @@ public sealed class AlchemyRenderer
 
     private void SetDefaultRenderState()
     {
-        Pipeline.SetRenderState(RenderState.Lighting, 0);
-        Pipeline.SetRenderState(RenderState.ZWriteEnable, 0);
-        Pipeline.SetRenderState(RenderState.AlphaBlendEnable, 1);
-        Pipeline.SetRenderState(RenderState.CullMode, D3D8Values.CullNone);
-        Pipeline.SetStageState(0, StageState.ColorOperation, (uint)TextureOperation.Modulate);
-        Pipeline.SetStageState(0, StageState.ColorArgument1, D3D8Values.ArgumentTexture);
-        Pipeline.SetStageState(0, StageState.ColorArgument2, D3D8Values.ArgumentDiffuse);
-        Pipeline.SetStageState(0, StageState.AlphaOperation, (uint)TextureOperation.Modulate);
-        Pipeline.SetStageState(0, StageState.AlphaArgument1, D3D8Values.ArgumentTexture);
-        Pipeline.SetStageState(0, StageState.AlphaArgument2, D3D8Values.ArgumentDiffuse);
-        Pipeline.SetStageState(0, StageState.TextureCoordinateIndex, 0);
-        Pipeline.SetStageState(0, StageState.AddressU, D3D8Values.AddressClamp);
-        Pipeline.SetStageState(0, StageState.AddressV, D3D8Values.AddressClamp);
-        Pipeline.SetStageState(1, StageState.ColorOperation, (uint)TextureOperation.Disable);
-        Pipeline.SetStageState(1, StageState.AlphaOperation, (uint)TextureOperation.Disable);
+        Pipeline.SetLighting(false);
+        Pipeline.SetZWriteEnable(false);
+        Pipeline.SetAlphaBlendEnable(true);
+        Pipeline.SetCullMode(CullMode.None);
+        Pipeline.SetColorOperation(0, TextureOperation.Modulate);
+        Pipeline.SetColorArgument1(0, TextureArgument.Texture);
+        Pipeline.SetColorArgument2(0, TextureArgument.Diffuse);
+        Pipeline.SetAlphaOperation(0, TextureOperation.Modulate);
+        Pipeline.SetAlphaArgument1(0, TextureArgument.Texture);
+        Pipeline.SetAlphaArgument2(0, TextureArgument.Diffuse);
+        Pipeline.SetTextureCoordinateIndex(0, 0);
+        Pipeline.SetTextureAddressU(0, TextureAddress.Clamp);
+        Pipeline.SetTextureAddressV(0, TextureAddress.Clamp);
+        Pipeline.SetColorOperation(1, TextureOperation.Disable);
+        Pipeline.SetAlphaOperation(1, TextureOperation.Disable);
         Pipeline.SetTexture(1, 0);
     }
 
-    internal void AddToBatch(int queue, FxAppearance appearance)
+    internal void AddToBatch(FxBatchQueue queue, FxAppearance appearance)
     {
-        FxAppearance? tail = _queueTails[queue];
-        _queueTails[queue] = appearance;
+        FxAppearance? tail = _queueTails[(int)queue];
+        _queueTails[(int)queue] = appearance;
         if (tail == null)
         {
-            _queueHeads[queue] = appearance;
+            _queueHeads[(int)queue] = appearance;
         }
         else
         {

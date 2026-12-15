@@ -2,15 +2,15 @@ namespace Liberty.Physics.Controllers;
 
 internal enum ControllerPriority
 {
-	StaticFriction = 0,
+	StaticFriction,
 
-	Motion = 500,
+	Motion,
 
-	DynamicFriction = 600,
+	DynamicFriction,
 
-	Gravity = 1000,
+	Gravity,
 
-	Actuator = 1500,
+	Actuator,
 
-	EnergyFriction = 2000,
+	EnergyFriction,
 }

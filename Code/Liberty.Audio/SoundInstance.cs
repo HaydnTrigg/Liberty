@@ -43,8 +43,8 @@ internal sealed class SoundInstance : IDisposable
     public int Volume;
     public int Pan;
     public bool HeadRelative;
-    public uint ConeInsideAngle = 360;
-    public uint ConeOutsideAngle = 360;
+    public uint ConeInsideAngle = Positional.FullConeAngle;
+    public uint ConeOutsideAngle = Positional.FullConeAngle;
     public Vector3 ConeOrientation = Vector3.UnitZ;
     public int ConeOutsideVolume;
     public Vector3 Velocity;

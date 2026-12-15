@@ -31,12 +31,12 @@ internal sealed class SoundEntity : ScriptEntity
     public void SetProperties(in ThornAudioProperties properties)
     {
         Properties = properties;
-        SoundControl?.SetProperties(Properties, AudioProperties.All);
+        SoundControl?.SetProperties(Properties, PropertySet<AudioPropertyIndex>.All);
     }
 
     public ThornAudioProperties GetProperties()
     {
-        SoundControl?.GetProperties(ref Properties, AudioProperties.All);
+        SoundControl?.GetProperties(ref Properties, PropertySet<AudioPropertyIndex>.All);
         return Properties;
     }
 
@@ -49,7 +49,7 @@ internal sealed class SoundEntity : ScriptEntity
         }
     }
 
-    public override void Bind(object component)
+    public override void Bind(IThornComponent component)
     {
         SoundControl = Query<ISoundControl>(component);
         GeoControl = Query<IGeoTransformControl>(component);

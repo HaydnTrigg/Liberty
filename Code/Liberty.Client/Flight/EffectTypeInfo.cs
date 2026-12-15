@@ -5,7 +5,7 @@ public class EffectTypeInfo
     public string? Nickname;
     public float Priority;
     public float GenericPriority;
-    public int LodType;
+    public EffectLodType LodType;
     public float Radius;
     public bool ExistOffscreen;
     public bool UpdateOffscreen;

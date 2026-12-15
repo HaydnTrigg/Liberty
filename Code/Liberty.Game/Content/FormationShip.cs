@@ -1,3 +1,4 @@
+using System;
 namespace Liberty.Game.Content;
 
 public class FormationShip

@@ -11,17 +11,17 @@ public class RoutePlanner
         End = destination;
     }
 
-    public bool StartRoutes(SystemInfo? system)
+    public bool StartRoutes(SystemInfo system)
     {
-        List<TradeLane> lanes = system!.GetTradeLanes();
+        List<TradeLane> lanes = system.GetTradeLanes();
 
         foreach (TradeLane lane in lanes)
         {
             GuideWaypoint leg = new();
 
-            leg.Kind = 0;
-            leg.StartRing = lane.Rings.Count != 0 ? lane.Rings[0].Ring : 0;
-            leg.EndRing = lane.Rings.Count != 0 ? lane.Rings[^1].Ring : 0;
+            leg.Kind = GuideWaypointKind.TradeLane;
+            leg.StartRing = lane.Rings.Count != 0 ? lane.Rings[0].Ring : ObjectId.None;
+            leg.EndRing = lane.Rings.Count != 0 ? lane.Rings[^1].Ring : ObjectId.None;
             leg.Start = lane.Start;
             leg.End = lane.End;
             Legs.Add(leg);
@@ -81,7 +81,7 @@ public class RoutePlanner
         return true;
     }
 
-    public void PickRoute(SystemInfo? system, TradeLaneRing ring)
+    public void PickRoute(SystemInfo system, TradeLaneRing ring)
     {
         float best = -1.0f;
 
@@ -103,7 +103,7 @@ public class RoutePlanner
         }
     }
 
-    public bool GetLaneEnd(SystemInfo? system, TradeLaneRing ring, in Vector position, TradeLaneRing laneEnd)
+    public bool GetLaneEnd(SystemInfo system, TradeLaneRing ring, in Vector position, TradeLaneRing laneEnd)
     {
         TradeLaneRings lane = new();
 
@@ -111,7 +111,7 @@ public class RoutePlanner
         if (lane.Count == 0)
         {
             laneEnd.Position = new Vector(0.0f, 0.0f, 0.0f);
-            laneEnd.Ring = 0;
+            laneEnd.Ring = ObjectId.None;
             return false;
         }
 
@@ -131,7 +131,7 @@ public class RoutePlanner
         return true;
     }
 
-    public float GetCost(SystemInfo? system, List<GuideWaypoint> route)
+    public float GetCost(SystemInfo system, List<GuideWaypoint> route)
     {
         float cost = 0.0f;
 
@@ -151,7 +151,7 @@ public class RoutePlanner
                 }
             }
 
-            if (waypoint.Kind == 1)
+            if (waypoint.Kind == GuideWaypointKind.StraightFlight)
             {
                 cost += (waypoint.Start - waypoint.End).Magnitude() / RoutePlanning.CruiseSpeed;
             }
@@ -198,7 +198,7 @@ public class RoutePlanner
         }
     }
 
-    public void RemoveLane(uint ring)
+    public void RemoveLane(ObjectId ring)
     {
         int index = Legs.FindIndex(leg => leg.EndRing == ring);
         if (index >= 0)

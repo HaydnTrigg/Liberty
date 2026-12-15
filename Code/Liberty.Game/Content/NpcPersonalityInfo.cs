@@ -6,7 +6,7 @@ public class NpcPersonalityInfo : NpcObjectInfo, ICommReferrable
     {
         StateGraph = -1;
         HasPersonality = false;
-        ReputationGroup = unchecked((uint)-1);
+        ReputationGroup = ReputationGroupId.None;
     }
 
     public int StateGraph;
@@ -15,7 +15,7 @@ public class NpcPersonalityInfo : NpcObjectInfo, ICommReferrable
 
     public bool HasPersonality;
 
-    public uint ReputationGroup;
+    public ReputationGroupId ReputationGroup;
 
     public CommReferrableState CommReferrableState { get; } = new();
 }

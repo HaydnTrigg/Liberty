@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Directives;
 using Liberty.Game.Content.Docking;
@@ -49,19 +50,21 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
 
     public bool BeingScanned;
 
-    public uint LaneEntryRing;
+    public ObjectId LaneEntryRing;
 
-    public uint LaneEndRing;
+    public ObjectId LaneEndRing;
 
     public List<uint> Members = new();
 
-    public uint ShipArchetype;
+    public ArchetypeId ShipArchetype;
 
-    public List<(uint Ship, float Value)> Threats = new();
+    public List<(ObjectId Ship, float Value)> Threats = new();
 
     public uint FormationPosition;
 
     public Formation? Formation;
+
+    public Formation RequiredFormation => Formation ?? throw new InvalidOperationException("The ship is in no formation.");
 
     public int Leader;
 
@@ -81,18 +84,18 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         base.Destruct();
     }
 
-    public static bool IsFollower(NpcDirectives? npc)
+    public static bool IsFollower(NpcDirectives npc)
     {
-        return npc!.FormationPosition != 0 && npc.Leader != -1;
+        return npc.FormationPosition != 0 && npc.Leader != -1;
     }
 
-    public NpcDirectives(NpcDirectivesInfo? info) : base(info)
+    public NpcDirectives(NpcDirectivesInfo info) : base(info)
     {
         InCombat = false;
         BeingScanned = false;
-        LaneEntryRing = 0;
-        LaneEndRing = 0;
-        Members = new List<uint>(info!.GetMembers());
+        LaneEntryRing = ObjectId.None;
+        LaneEndRing = ObjectId.None;
+        Members = new List<uint>(info.GetMembers());
         ShipArchetype = info.GetShipArchetype();
         FormationPosition = info.GetFormationPosition();
         Formation = info.GetFormation();
@@ -115,9 +118,9 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         return occupied;
     }
 
-    public void AddThreat(uint ship, float value)
+    public void AddThreat(ObjectId ship, float value)
     {
-        if (NicknameId.IsNull(ship))
+        if (!ship.IsValid)
         {
             return;
         }
@@ -133,12 +136,12 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         Threats.Add((ship, value));
     }
 
-    public void GetTopThreats(ref uint player, ref uint any)
+    public void GetTopThreats(ref ObjectId player, ref ObjectId any)
     {
-        (uint Ship, float Value) bestAny = (0, 0.0f);
-        (uint Ship, float Value) bestPlayer = (0, 0.0f);
+        (ObjectId Ship, float Value) bestAny = (ObjectId.None, 0.0f);
+        (ObjectId Ship, float Value) bestPlayer = (ObjectId.None, 0.0f);
 
-        foreach ((uint Ship, float Value) threat in Threats)
+        foreach ((ObjectId Ship, float Value) threat in Threats)
         {
             if (ContentPlayer.FindByShip(threat.Ship) != null && threat.Value >= bestPlayer.Value)
             {
@@ -177,7 +180,7 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         return false;
     }
 
-    public NpcDirectives? GetLeader()
+    public NpcDirectives GetLeader()
     {
         if (FormationPosition != 0 && Leader != -1)
         {
@@ -193,7 +196,7 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         Formation = formation;
     }
 
-    public void SetLaneRings(uint entryRing, uint endRing)
+    public void SetLaneRings(ObjectId entryRing, ObjectId endRing)
     {
         LaneEntryRing = entryRing;
         LaneEndRing = endRing;
@@ -201,10 +204,10 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
 
     public bool InTradeLane()
     {
-        return LaneEntryRing != 0;
+        return LaneEntryRing != ObjectId.None;
     }
 
-    public void GetLaneRings(ref uint entryRing, ref uint endRing)
+    public void GetLaneRings(ref ObjectId entryRing, ref ObjectId endRing)
     {
         entryRing = LaneEntryRing;
         endRing = LaneEndRing;
@@ -217,7 +220,7 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         ResetDirectives();
     }
 
-    public void AddDirective(NpcDirective? directive)
+    public void AddDirective(NpcDirective directive)
     {
         Directives.Add(directive);
     }
@@ -244,7 +247,7 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         CancelDirectives();
         Directives.CopyFrom(other.Directives);
 
-        if (Directives.Count != 0 && Directives[0]!.GetDirectiveType() == NpcDirectiveType.Dock && Directives[0] is NpcDockDirective dock)
+        if (Directives.Count != 0 && Directives[0].GetDirectiveType() == NpcDirectiveType.Dock && Directives[0] is NpcDockDirective dock)
         {
             uint index = 0;
             if (DockRequests.FindDockReservation(Id, ref dock.Operation.Target, ref index))
@@ -306,9 +309,11 @@ public class NpcDirectives : ControlledObject, ShipAi.IDirectiveCallback
         return Current;
     }
 
-    public bool SubmitDirective(ShipAi.Operation? operation)
+    public NpcDirective RequiredCurrent => GetCurrent() ?? throw new InvalidOperationException("The ship has started no directive.");
+
+    public bool SubmitDirective(ShipAi.Operation operation)
     {
-        return (int)ShipAi.SubmitDirective(Id, operation) == 1;
+        return ShipAi.SubmitDirective(Id, operation) == ShipAi.OperationResult.Accepted;
     }
 
     public ShipAi.DirectivePriority GetPriority()

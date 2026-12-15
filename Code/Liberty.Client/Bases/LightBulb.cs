@@ -34,7 +34,7 @@ public class LightBulb
         int library = ModelLoader.LoadTextureLibrary("fx\\efx.txm");
         uint name = 0;
         name = global::Liberty.Engine.Components.DacomCrc.Compute("bulb");
-        if (RenderHost.Textures!.GetTextureIdByCrc(name, true, out uint bulbId) == global::Liberty.Graphics.GraphicsResult.Ok)
+        if (RenderHost.Textures.GetTextureIdByCrc(name, true, out uint bulbId) == global::Liberty.Graphics.GraphicsResult.Ok)
         {
             s_bulbTexture = bulbId;
         }
@@ -50,59 +50,59 @@ public class LightBulb
     {
         if (s_bulbTexture != 0)
         {
-            RenderHost.Textures!.ReleaseTexture(s_bulbTexture);
+            RenderHost.Textures.ReleaseTexture(s_bulbTexture);
             s_bulbTexture = 0;
         }
         if (s_shineTexture != 0)
         {
-            RenderHost.Textures!.ReleaseTexture(s_shineTexture);
+            RenderHost.Textures.ReleaseTexture(s_shineTexture);
             s_shineTexture = 0;
         }
     }
 
-    public static void DrawAll(global::System.Span<LightBulb?> bulbs, int count, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void DrawAll(global::System.ReadOnlySpan<LightBulb> bulbs, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
-        if (!ClientConfig.IsOptionOn(ConfigOption.Effects) || !ClientConfig.IsOptionOn(ConfigOption.FlashLights) || count == 0)
+        if (!ClientConfig.IsOptionOn(ConfigOption.Effects) || !ClientConfig.IsOptionOn(ConfigOption.FlashLights) || bulbs.Length == 0)
         {
             return;
         }
 
         OpenGl.SetViewportToCamera(camera);
         OpenGl.SetCamera(camera);
-        OpenGl.Disable(OpenGl.CullFace);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.One, OpenGl.One);
-        OpenGl.DepthMask(0);
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthFunction(global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        OpenGl.Disable(OpenGl.Fog);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+        OpenGl.DepthMask(false);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        OpenGl.Disable(GlCapability.Fog);
 
         global::Liberty.Graphics.Textures.TextureFrame shine;
-        RenderHost.Textures!.GetFrame(s_shineTexture, 0, out shine);
+        RenderHost.Textures.GetFrame(s_shineTexture, 0, out shine);
         OpenGl.BindTexture(shine.Texture);
-        OpenGl.Begin(OpenGl.Quads);
-        for (int bulbIndex = 0; bulbIndex < count; bulbIndex++)
+        OpenGl.Begin(PrimitiveMode.Quads);
+        for (int bulbIndex = 0; bulbIndex < bulbs.Length; bulbIndex++)
         {
-            bulbs[bulbIndex]!.DrawShine(camera);
+            bulbs[bulbIndex].DrawShine(camera);
         }
         OpenGl.End();
 
         global::Liberty.Graphics.Textures.TextureFrame bulb;
         RenderHost.Textures.GetFrame(s_bulbTexture, 0, out bulb);
         OpenGl.BindTexture(bulb.Texture);
-        OpenGl.Begin(OpenGl.Quads);
-        for (int bulbIndex = 0; bulbIndex < count; bulbIndex++)
+        OpenGl.Begin(PrimitiveMode.Quads);
+        for (int bulbIndex = 0; bulbIndex < bulbs.Length; bulbIndex++)
         {
-            bulbs[bulbIndex]!.DrawBulb(camera);
+            bulbs[bulbIndex].DrawBulb(camera);
         }
         OpenGl.End();
 
-        OpenGl.DepthFunction(global::Liberty.Graphics.D3D8Values.CompareLess);
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthMask(1);
-        OpenGl.Enable(OpenGl.CullFace);
-        OpenGl.Enable(OpenGl.Blend);
-        OpenGl.BlendFunction(OpenGl.SourceAlpha, OpenGl.OneMinusSourceAlpha);
+        OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.Less);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
+        OpenGl.Enable(GlCapability.CullFace);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
     }
 
     internal static uint s_bulbTexture = 0;
@@ -144,9 +144,9 @@ public class LightBulb
         }
     }
 
-    public LightBulb(ArchetypeClient.Light? archetype)
+    public LightBulb(ArchetypeClient.Light archetype)
     {
-        Color = archetype!.Color;
+        Color = archetype.Color;
         MinColor = archetype.MinColor;
         Rate = 0.0f;
         BulbSize = archetype.BulbSize;
@@ -200,14 +200,14 @@ public class LightBulb
         BulbColor = MinColor + (Color - MinColor) * phase;
     }
 
-    public float GetFlareAlpha(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public float GetFlareAlpha(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (ConeMin <= ConeMax)
         {
             return 1.0f;
         }
 
-        Vector direction = Transform.Translation - camera!.Position;
+        Vector direction = Transform.Translation - camera.Position;
         NormalizeByDoubleRoot(ref direction);
         float cosine = Vector.Dot(direction, Transform.Orientation.GetK());
         if (cosine < ConeMax)
@@ -229,7 +229,7 @@ public class LightBulb
         direction.Z *= inverseMagnitude;
     }
 
-    public void DrawShine(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void DrawShine(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (GlowColor.X == 0.0 && GlowColor.Y == 0.0 && GlowColor.Z == 0.0)
         {
@@ -238,11 +238,11 @@ public class LightBulb
 
         Vector glow = GlowColor * GetFlareAlpha(camera);
         OpenGl.Color3f(glow.X, glow.Y, glow.Z);
-        Matrix3 orientation = camera!.Orientation;
+        Matrix3 orientation = camera.Orientation;
         DrawBillboard(Transform.Translation, orientation.GetI() * GlowSize, orientation.GetJ() * GlowSize);
     }
 
-    public void DrawBulb(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void DrawBulb(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (BulbColor.X == 0.0 && BulbColor.Y == 0.0 && BulbColor.Z == 0.0)
         {
@@ -250,7 +250,7 @@ public class LightBulb
         }
 
         OpenGl.Color3f(BulbColor.X, BulbColor.Y, BulbColor.Z);
-        Matrix3 orientation = camera!.Orientation;
+        Matrix3 orientation = camera.Orientation;
         DrawBillboard(Transform.Translation, orientation.GetI() * BulbSize, orientation.GetJ() * BulbSize);
     }
 }

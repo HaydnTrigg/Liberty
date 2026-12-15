@@ -3,9 +3,15 @@ using Liberty.Graphics;
 
 namespace Liberty.Rendering.Alchemy;
 
-internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair blend, FxAppearanceFlags flags) : FxAppearanceProperties
+internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair blend) : FxAppearanceProperties
 {
-    public FxAppearanceFlags Flags = flags;
+    protected const uint DefaultColor = 0xCCCCCC;
+
+    public bool UseCommonTextureFrame;
+
+    public bool FlipTextureU;
+
+    public bool FlipTextureV;
 
     public uint TextureCrc;
 
@@ -19,32 +25,36 @@ internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair 
 
     public readonly FxAnimatedSingleRamp CommonTextureFrame = FxAnimatedSingleRamp.Constant(0.0f);
 
-    public static FxBlendPair AlphaBlend => new(D3D8Values.BlendSourceAlpha, D3D8Values.BlendInverseSourceAlpha);
+    public static FxBlendPair AlphaBlend => new(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
 
-    protected abstract FxAppearanceFlags FlagOf(uint key);
-
-    public override void SetBool(uint key, bool value)
+    public override void SetBool(FxPropertyKey key, bool value)
     {
-        FxAppearanceFlags bit = FlagOf(key);
-        if (bit == 0)
+        switch (key)
         {
-            return;
+            case FxPropertyKey.BasicAppearanceUseCommonTextureFrame:
+                UseCommonTextureFrame = value;
+                break;
+            case FxPropertyKey.BasicAppearanceFlipTextureU:
+                FlipTextureU = value;
+                break;
+            case FxPropertyKey.BasicAppearanceFlipTextureV:
+                FlipTextureV = value;
+                break;
         }
-        Flags = value ? Flags | bit : Flags & ~bit;
     }
 
-    public override void SetBlend(uint key, FxBlendPair value)
+    public override void SetBlend(FxPropertyKey key, FxBlendPair value)
     {
-        if (key != FxPropertyKeys.BasicAppearanceBlendInfo)
+        if (key != FxPropertyKey.BasicAppearanceBlendInfo)
         {
             return;
         }
         Blend = value;
     }
 
-    public override bool SetString(uint key, string? value)
+    public override bool SetString(FxPropertyKey key, string? value)
     {
-        if (key != FxPropertyKeys.BasicAppearanceTextureName)
+        if (key != FxPropertyKey.BasicAppearanceTextureName)
         {
             return base.SetString(key, value);
         }
@@ -52,14 +62,14 @@ internal abstract class FxTexturedProperties(FxRampColorRamp color, FxBlendPair 
         return true;
     }
 
-    public override FxRampColorRamp? GetRampColorRamp(uint key) => key == FxPropertyKeys.BasicAppearanceColor ? Color : null;
+    public override FxRampColorRamp? GetRampColorRamp(FxPropertyKey key) => key == FxPropertyKey.BasicAppearanceColor ? Color : null;
 
-    public override FxRampSingleRamp? GetRampSingleRamp(uint key) => key switch
+    public override FxRampSingleRamp? GetRampSingleRamp(FxPropertyKey key) => key switch
     {
-        FxPropertyKeys.BasicAppearanceAlpha => Alpha,
-        FxPropertyKeys.BasicAppearanceTextureFrame => ParticleTextureFrame,
+        FxPropertyKey.BasicAppearanceAlpha => Alpha,
+        FxPropertyKey.BasicAppearanceTextureFrame => ParticleTextureFrame,
         _ => base.GetRampSingleRamp(key),
     };
 
-    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(uint key) => key == FxPropertyKeys.BasicAppearanceCommonTextureFrame ? CommonTextureFrame : null;
+    public override FxAnimatedSingleRamp? GetAnimatedSingleRamp(FxPropertyKey key) => key == FxPropertyKey.BasicAppearanceCommonTextureFrame ? CommonTextureFrame : null;
 }

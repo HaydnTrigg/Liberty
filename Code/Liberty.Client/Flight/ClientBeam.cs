@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -5,7 +6,7 @@ namespace Liberty.Client.Flight;
 
 public class ClientBeam : ClientMunition
 {
-    public ClientBeam() : base((uint)ObjectKind.Beam)
+    public ClientBeam() : base(ObjectKind.Beam)
     {
         HitEffect = null;
     }
@@ -15,9 +16,9 @@ public class ClientBeam : ClientMunition
         return ObjectType.Bullet;
     }
 
-    public Beam? CommonBeam()
+    public Beam CommonBeam()
     {
-        return Beam.Cast(this);
+        return Beam.Cast(this) ?? throw new InvalidOperationException("The client object is linked to no beam.");
     }
 
     public EffectInstance Trail = new();
@@ -37,27 +38,27 @@ public class ClientBeam : ClientMunition
         base.Destruct();
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Beam, archetype);
-        Beam.Cast(((ICommonObjectLink)this).GetCommonObject())!.Open(archetype);
+        ((Beam)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         return false;
     }
 
     public void Start(in Vector velocity, bool isPlayerShot)
     {
-        ArchetypeClient.Munition? clientMunition = (ArchetypeClient.Munition?)Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.archetype!.ClientObject;
+        ArchetypeClient.Munition? clientMunition = (ArchetypeClient.Munition?)((Projectile)RequiredCommonObject).GetArchetype().ClientObject;
         if (clientMunition != null)
         {
             Matrix3 orientation;
             if (isPlayerShot)
             {
                 Matrix3 look = OrientationMatrices.Look(velocity);
-                orientation = Beam.Cast(((ICommonObjectLink)this).GetCommonObject())!.GetOrientation().Transpose() * look;
+                orientation = ((Beam)RequiredCommonObject).GetOrientation().Transpose() * look;
             }
             else
             {
@@ -70,7 +71,7 @@ public class ClientBeam : ClientMunition
             {
                 if (effectArchetype.BeamEffect != null && effectArchetype.BeamEffect.Nickname.Value.Length != 0)
                 {
-                    HitEffect = new BeamEffect(0);
+                    HitEffect = new BeamEffect(EffectType.None);
                     HitEffect.PlayerShot = isPlayerShot;
                     Trail.Effect = HitEffect;
                     Trail.Effect.AddReference();
@@ -80,7 +81,7 @@ public class ClientBeam : ClientMunition
                 {
                     if (Trail.Effect.StartEffect(effectArchetype))
                     {
-                        HitEffect!.SetSpeed(Beam.Cast(((ICommonObjectLink)this).GetCommonObject())!.GetVelocity().Magnitude());
+                        Require(HitEffect).SetSpeed(((Beam)RequiredCommonObject).GetVelocity().Magnitude());
                     }
                     else
                     {
@@ -97,23 +98,23 @@ public class ClientBeam : ClientMunition
     public override void Update(float deltaTime)
     {
         base.Update(deltaTime);
-        Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.Update(deltaTime, UpdateFlags.Default);
-        if (!IsFused() && !Projectile.Cast(((ICommonObjectLink)this).GetCommonObject())!.IsAlive())
+        ((Projectile)RequiredCommonObject).Update(deltaTime, UpdateLevel.Full);
+        if (!IsFused() && !((Projectile)RequiredCommonObject).IsAlive())
         {
             SetVanished(true);
         }
     }
 
-    public override void Collide(CollisionContact collision, ClientGameObject? other, ushort otherSubObject)
+    public override void Collide(CollisionContact collision, ClientGameObject other, ushort otherSubObject)
     {
         if (IsFused())
         {
             return;
         }
 
-        other!.HitByMunition(collision, otherSubObject, this);
+        other.HitByMunition(collision, otherSubObject, this);
         HitObject(other, otherSubObject);
-        Beam.Cast(((ICommonObjectLink)this).GetCommonObject())!.SetVelocity(new Vector(0.0f, 0.0f, 0.0f));
+        ((Beam)RequiredCommonObject).SetVelocity(new Vector(0.0f, 0.0f, 0.0f));
         if (HitEffect != null)
         {
             HitEffect.SetHit(true);
@@ -128,10 +129,10 @@ public class ClientBeam : ClientMunition
     {
     }
 
-    public override void HitObject(ClientGameObject? other, ushort otherSubObject)
+    public override void HitObject(ClientGameObject other, ushort otherSubObject)
     {
-        Projectile? projectile = Projectile.Cast(((ICommonObjectLink)this).GetCommonObject());
-        if (GameMode.IsSinglePlayer() || projectile!.Owner == Player.ShipId)
+        Projectile projectile = (Projectile)RequiredCommonObject;
+        if (GameMode.IsSinglePlayer() || projectile.Owner == Player.ShipId)
         {
             ReportHit(projectile, other, otherSubObject);
         }

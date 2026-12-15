@@ -1,72 +1,72 @@
 namespace Liberty.Game.Content;
 
-public static class ScriptSegment
+public enum ScriptSegment
 {
-    public const int Fidget = 0;
-    public const int A01aG = 1;
-    public const int A02aG = 2;
-    public const int A02cG = 3;
-    public const int A02dG = 4;
-    public const int A02eB = 5;
-    public const int A03aG = 6;
-    public const int A04aG = 7;
-    public const int C01aR = 8;
-    public const int D01aN = 9;
-    public const int D01bG = 10;
-    public const int D01cG = 11;
-    public const int D01dG = 12;
-    public const int D01fG = 13;
-    public const int D01fGm = 14;
-    public const int D01hG = 15;
-    public const int D01kG = 16;
-    public const int D01kGm = 17;
-    public const int D02aP = 18;
-    public const int D02aPm = 19;
-    public const int D02bP = 20;
-    public const int D02dP = 21;
-    public const int D02eP = 22;
-    public const int D03aN = 23;
-    public const int D04aG = 24;
-    public const int D04bB = 25;
-    public const int D05aP = 26;
-    public const int D05bP = 27;
-    public const int D06aG = 28;
-    public const int D07aG = 29;
-    public const int D07bG = 30;
-    public const int F01aB = 31;
-    public const int F01bB = 32;
-    public const int F01dG = 33;
-    public const int F01eG = 34;
-    public const int F01fG = 35;
-    public const int F01jG = 36;
-    public const int F02aP = 37;
-    public const int F03aR = 38;
-    public const int F03bR = 39;
-    public const int F03cR = 40;
-    public const int F03dR = 41;
-    public const int F04aG = 42;
-    public const int F04dG = 43;
-    public const int F04fG = 44;
-    public const int F04gP = 45;
-    public const int F05aG = 46;
-    public const int F05bG = 47;
-    public const int F05cG = 48;
-    public const int F06aP = 49;
-    public const int F07aP = 50;
-    public const int F07bP = 51;
-    public const int F07cP = 52;
-    public const int F08dR = 53;
-    public const int F08bR = 54;
-    public const int F08cR = 55;
-    public const int F09bP = 56;
-    public const int F10aR = 57;
-    public const int F10bR = 58;
-    public const int F10bRm = 59;
-    public const int W01cG = 60;
-    public const int W01bB = 61;
-    public const int W02aF = 62;
-    public const int W03bB = 63;
-    public const int W04bP = 64;
-    public const int W04cP = 65;
-    public const int Count = 66;
+    Fidget,
+    A01aG,
+    A02aG,
+    A02cG,
+    A02dG,
+    A02eB,
+    A03aG,
+    A04aG,
+    C01aR,
+    D01aN,
+    D01bG,
+    D01cG,
+    D01dG,
+    D01fG,
+    D01fGm,
+    D01hG,
+    D01kG,
+    D01kGm,
+    D02aP,
+    D02aPm,
+    D02bP,
+    D02dP,
+    D02eP,
+    D03aN,
+    D04aG,
+    D04bB,
+    D05aP,
+    D05bP,
+    D06aG,
+    D07aG,
+    D07bG,
+    F01aB,
+    F01bB,
+    F01dG,
+    F01eG,
+    F01fG,
+    F01jG,
+    F02aP,
+    F03aR,
+    F03bR,
+    F03cR,
+    F03dR,
+    F04aG,
+    F04dG,
+    F04fG,
+    F04gP,
+    F05aG,
+    F05bG,
+    F05cG,
+    F06aP,
+    F07aP,
+    F07bP,
+    F07cP,
+    F08dR,
+    F08bR,
+    F08cR,
+    F09bP,
+    F10aR,
+    F10bR,
+    F10bRm,
+    W01cG,
+    W01bB,
+    W02aF,
+    W03bB,
+    W04bP,
+    W04cP,
+    Count,
 }

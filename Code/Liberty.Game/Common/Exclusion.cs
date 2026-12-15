@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -6,25 +7,26 @@ public static class Exclusion
 {
     public enum ExcludeObjectType
     {
-        ClientAsteroids = 0,
-        Asteroids = 1,
-        Billboards = 2,
-        DynamicAsteroids = 3,
-        Nebula = 4,
+        ClientAsteroids,
+        Asteroids,
+        Billboards,
+        DynamicAsteroids,
+        Nebula,
     }
 
     public class AsteroidExclusionZone
     {
-        public Universe.Zone? Zone;
+        public readonly Universe.Zone Zone;
+
         public float Distance;
         public bool ExcludeBillboards;
         public bool ExcludeDynamicAsteroids;
         public float EmptyCubeFrequency;
         public float BillboardCount;
 
-        public AsteroidExclusionZone()
+        public AsteroidExclusionZone(Universe.Zone zone)
         {
-            Zone = null;
+            Zone = zone;
             Distance = 10000000.0f;
             ExcludeBillboards = false;
             ExcludeDynamicAsteroids = false;
@@ -40,22 +42,17 @@ public static class Exclusion
 
         public void UpdateDistance(in Vector position)
         {
-            if (Zone == null)
-            {
-                return;
-            }
-
             Vector offset = position - Zone.GetPosition();
             float length;
             float edge;
-            switch ((int)Zone.GetShape())
+            switch (Zone.GetShape())
             {
-                case ZoneSphere:
+                case ZoneShape.Sphere:
                     length = offset.Magnitude();
                     edge = Zone.GetRadius();
                     break;
 
-                case ZoneEllipsoid:
+                case ZoneShape.Ellipsoid:
                     length = offset.Magnitude();
                     offset /= length;
                     edge = Zone.GetEdgeDistance(offset);
@@ -76,16 +73,11 @@ public static class Exclusion
                 Distance *= Distance;
             }
         }
-
-        public void SetZone(Universe.Zone? newZone)
-        {
-            Zone = newZone;
-        }
     }
 
     public abstract class ExclusionZoneManager
     {
-        public abstract void PushBack(Universe.Zone? zone, Universe.Zone? fieldZone);
+        public abstract void PushBack(Universe.Zone zone, Universe.Zone fieldZone);
 
         public abstract bool IsExcluded(in Vector position, Exclusion.ExcludeObjectType type, ref float density);
 
@@ -131,14 +123,12 @@ public static class Exclusion
 
         public void Delete() => Destruct();
 
-        public override void PushBack(Universe.Zone? zone, Universe.Zone? fieldZone)
+        public override void PushBack(Universe.Zone zone, Universe.Zone? fieldZone)
         {
-            Exclusion.AsteroidExclusionZone exclusion = new();
-            Zones.Add(exclusion);
-            exclusion.SetZone(zone);
+            Zones.Add(new Exclusion.AsteroidExclusionZone(zone));
         }
 
-        public Exclusion.AsteroidExclusionZone? Back()
+        public Exclusion.AsteroidExclusionZone Back()
         {
             return Zones[^1];
         }
@@ -163,7 +153,7 @@ public static class Exclusion
         {
             foreach (Exclusion.AsteroidExclusionZone? zone in Zones)
             {
-                zone!.UpdateDistance(viewpoint);
+                zone.UpdateDistance(viewpoint);
             }
             Zones.SortAsVisualCpp(Nearer);
         }
@@ -180,7 +170,7 @@ public static class Exclusion
                 {
                     break;
                 }
-                excluded = zone.Zone!.GetImmersion(position) != 0.0f;
+                excluded = zone.Zone.GetImmersion(position) != 0.0f;
                 if (excluded && zone.EmptyCubeFrequency >= 0.0f)
                 {
                     density = zone.EmptyCubeFrequency;
@@ -196,7 +186,7 @@ public static class Exclusion
 
             foreach (Exclusion.AsteroidExclusionZone? zone in Zones)
             {
-                if (zone!.Zone!.GetImmersion(position) != 0.0f)
+                if (zone.Zone.GetImmersion(position) != 0.0f)
                 {
                     if (zone.EmptyCubeFrequency < 0.0f)
                     {
@@ -214,9 +204,9 @@ public static class Exclusion
 
             foreach (Exclusion.AsteroidExclusionZone? zone in Zones)
             {
-                if (zone!.ExcludeBillboards)
+                if (zone.ExcludeBillboards)
                 {
-                    if (zone.Zone!.GetImmersion(position) != 0.0f)
+                    if (zone.Zone.GetImmersion(position) != 0.0f)
                     {
                         return true;
                     }
@@ -224,7 +214,7 @@ public static class Exclusion
                 else
                 {
                     float billboards = zone.BillboardCount;
-                    if (!found && billboards > 0.0f && zone.Zone!.GetImmersion(position) != 0.0f)
+                    if (!found && billboards > 0.0f && zone.Zone.GetImmersion(position) != 0.0f)
                     {
                         found = true;
                         count = billboards;
@@ -247,7 +237,7 @@ public static class Exclusion
                 }
                 if (zone.ExcludeDynamicAsteroids)
                 {
-                    excluded = zone.Zone!.GetImmersion(position) != 0.0f;
+                    excluded = zone.Zone.GetImmersion(position) != 0.0f;
                 }
             }
             return excluded;
@@ -259,7 +249,7 @@ public static class Exclusion
 
             foreach (Exclusion.AsteroidExclusionZone? zone in Zones)
             {
-                int count = FloatToInt(zone!.BillboardCount);
+                int count = FloatToInt(zone.BillboardCount);
                 if (count > 0.0f && count > largestCount)
                 {
                     largestCount = count;
@@ -274,7 +264,7 @@ public static class Exclusion
 
             foreach (Exclusion.AsteroidExclusionZone? zone in Zones)
             {
-                int count = FloatToInt(zone!.BillboardCount);
+                int count = FloatToInt(zone.BillboardCount);
                 if (count > 0.0f)
                 {
                     zone.BillboardCount = count * scale;
@@ -290,14 +280,15 @@ public static class Exclusion
             return ZoneShellName;
         }
 
-        public Universe.Zone? Zone;
+        public readonly Universe.Zone Zone;
+
         public float Distance;
         public float FogFar;
         public IdString ZoneShellName = new();
 
-        public NebulaExclusionZone()
+        public NebulaExclusionZone(Universe.Zone zone)
         {
-            Zone = null;
+            Zone = zone;
             Distance = 10000000.0f;
             FogFar = -1.0f;
             ZoneShellName.Clear();
@@ -311,33 +302,28 @@ public static class Exclusion
 
         public void UpdateDistance(in Vector position)
         {
-            if (Zone != null)
+            Distance = (position - Zone.GetPosition()).Magnitude() - Zone.GetRadius();
+            if (Distance < 0.0f)
             {
-                Distance = (position - Zone.GetPosition()).Magnitude() - Zone.GetRadius();
-                if (Distance < 0.0f)
-                {
-                    Distance = 0.0f;
-                }
-                else
-                {
-                    Distance *= Distance;
-                }
+                Distance = 0.0f;
+            }
+            else
+            {
+                Distance *= Distance;
             }
         }
 
-        public bool SetZone(Universe.Zone? newZone, Universe.Zone? nebulaZone)
+        public bool CheckInside(Universe.Zone nebulaZone)
         {
-            Zone = newZone;
-
-            if ((int)newZone!.GetShape() != ZoneSphere)
+            if (Zone.GetShape() != ZoneShape.Sphere)
             {
-                GameLog.Error($"DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n {newZone.GetId()} is not a sphere zone");
+                GameLog.Error($"DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n {Zone.GetId()} is not a sphere zone");
             }
 
-            float immersion = nebulaZone!.GetImmersion(Zone!.GetPosition());
+            float immersion = nebulaZone.GetImmersion(Zone.GetPosition());
             if (!(immersion >= 1.0f))
             {
-                GameLog.Error($"DATA ERROR: nebula exclusion zone ({newZone.GetId()}) is not fully inside nebula zone ({nebulaZone.GetId()})");
+                GameLog.Error($"DATA ERROR: nebula exclusion zone ({Zone.GetId()}) is not fully inside nebula zone ({nebulaZone.GetId()})");
             }
             return immersion > 0.0f;
         }
@@ -367,17 +353,17 @@ public static class Exclusion
 
         public void Delete() => Destruct();
 
-        public Exclusion.NebulaExclusionZone? Back()
+        public Exclusion.NebulaExclusionZone Back()
         {
             return Zones[^1];
         }
 
-        public override void PushBack(Universe.Zone? zone, Universe.Zone? nebulaZone)
+        public override void PushBack(Universe.Zone zone, Universe.Zone nebulaZone)
         {
-            Zones.Add(new Exclusion.NebulaExclusionZone());
+            Zones.Add(new Exclusion.NebulaExclusionZone(zone));
 
-            bool inside = Back()!.SetZone(zone, nebulaZone);
-            if (zone!.GetEdgeFraction() <= 0.0f)
+            bool inside = Back().CheckInside(nebulaZone);
+            if (zone.GetEdgeFraction() <= 0.0f)
             {
                 GameLog.Error($"DATA ERROR: edge fraction must be added to exclusion zone {zone.GetId()} inorder for transitions to work");
             }
@@ -396,7 +382,7 @@ public static class Exclusion
 
             foreach (Exclusion.NebulaExclusionZone? zone in Zones)
             {
-                if (zone!.Zone!.GetImmersion(position) != 0.0f)
+                if (zone.Zone.GetImmersion(position) != 0.0f)
                 {
                     return true;
                 }
@@ -408,7 +394,7 @@ public static class Exclusion
         {
             foreach (Exclusion.NebulaExclusionZone? zone in Zones)
             {
-                zone!.UpdateDistance(viewpoint);
+                zone.UpdateDistance(viewpoint);
             }
             Zones.SortAsVisualCpp(Nearer);
         }
@@ -419,12 +405,12 @@ public static class Exclusion
             immersion = 0.0f;
             foreach (Exclusion.NebulaExclusionZone? zone in Zones)
             {
-                if (checkDistance && zone!.Distance > 10.0f)
+                if (checkDistance && zone.Distance > 10.0f)
                 {
                     break;
                 }
 
-                float value = zone!.Zone!.GetImmersion(position);
+                float value = zone.Zone.GetImmersion(position);
                 if (value > 1e-5f)
                 {
                     found = zone;
@@ -435,10 +421,6 @@ public static class Exclusion
             return false;
         }
     }
-
-    internal const int ZoneSphere = 1;
-
-    internal const int ZoneEllipsoid = 2;
 
     internal static bool Nearer(Exclusion.AsteroidExclusionZone zone, Exclusion.AsteroidExclusionZone other)
     {

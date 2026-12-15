@@ -9,36 +9,36 @@ public class MetaBehaviorParameters : MetaBehaviorInfo
 {
     public MetaBehaviorRoute Route = new();
     public uint[]? Zone;
-    public uint Good;
-    public uint WantedGood;
-    public uint Home;
-    public uint Destination;
+    public GoodId Good;
+    public GoodId WantedGood;
+    public ObjectId Home;
+    public ObjectId Destination;
     public BaseInfo? HomeBase;
     public BaseInfo? DestinationBase;
 
     public MetaBehaviorParameters() : base(MetaBehaviorType.None, null)
     {
         Zone = null;
-        Good = 0;
-        WantedGood = 0;
-        Home = 0;
-        Destination = 0;
+        Good = GoodId.None;
+        WantedGood = GoodId.None;
+        Home = ObjectId.None;
+        Destination = ObjectId.None;
         HomeBase = null;
         DestinationBase = null;
     }
 
-    public MetaBehaviorParameters(int type, NpcShip? owner) : base(type, owner)
+    public MetaBehaviorParameters(MetaBehaviorType type, NpcShip? owner) : base(type, owner)
     {
         Zone = null;
-        Good = 0;
-        WantedGood = 0;
-        Home = 0;
-        Destination = 0;
+        Good = GoodId.None;
+        WantedGood = GoodId.None;
+        Home = ObjectId.None;
+        Destination = ObjectId.None;
         HomeBase = null;
         DestinationBase = null;
     }
 
-    public void SetRoute(uint home, uint destination, int reputation)
+    public void SetRoute(ObjectId home, ObjectId destination, int reputation)
     {
         this.Home = home;
         this.Destination = destination;
@@ -46,7 +46,7 @@ public class MetaBehaviorParameters : MetaBehaviorInfo
         DestinationBase = FindBase(destination, reputation);
     }
 
-    public void GetRoute(ref uint home, ref uint destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
+    public void GetRoute(ref ObjectId home, ref ObjectId destination, ref BaseInfo? homeBase, ref BaseInfo? destinationBase)
     {
         home = this.Home;
         destination = this.Destination;
@@ -54,24 +54,25 @@ public class MetaBehaviorParameters : MetaBehaviorInfo
         destinationBase = this.DestinationBase;
     }
 
-    public BaseInfo? FindBase(uint objectId, int reputation)
+    public BaseInfo? FindBase(ObjectId objectId, int reputation)
     {
-        uint @base = 0;
+        BaseId @base = BaseId.None;
         ObjectType type = ObjectType.None;
 
         SpaceObjects.GetType(objectId, ref type);
-        if ((type & ObjectType.JumpGate) != 0)
+        if (type == ObjectType.JumpGate)
         {
-            uint system = 0;
-            uint gate = 0;
+            SystemId system = SystemId.None;
+            ObjectId gate = ObjectId.None;
             SpaceObjects.GetJumpTarget(objectId, ref system, ref gate);
 
-            global::System.Span<uint> ids = stackalloc uint[20];
+            const int MaxBases = 20;
+            global::System.Span<BaseId> ids = stackalloc BaseId[MaxBases];
             uint count = 0;
-            GameApi.GetBases(system, ids, 20, ref count);
+            GameApi.GetBases(system, ids, MaxBases, ref count);
 
-            List<uint> candidates = new(ids.Slice(0, (int)count).ToArray());
-            while (candidates.Count > 0 && @base == 0)
+            List<BaseId> candidates = new(ids.Slice(0, (int)count).ToArray());
+            while (candidates.Count > 0 && @base == BaseId.None)
             {
                 int pick = GameRandom.Next(candidates.Count);
                 if (DockPoints.BaseHasFaction(reputation, candidates[pick]))

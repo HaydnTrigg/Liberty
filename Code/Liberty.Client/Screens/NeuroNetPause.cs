@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -9,9 +10,9 @@ public class NeuroNetPause : WindowControl, Event.IHandler
 {
     public int FindButton(WindowControl? button)
     {
-        for (int buttonIndex = 0; buttonIndex < 5; buttonIndex++)
+        for (int buttonIndex = 0; buttonIndex < Controls.Buttons.Length; buttonIndex++)
         {
-            if (button == Buttons[buttonIndex])
+            if (button == Controls.Buttons[buttonIndex])
             {
                 return buttonIndex;
             }
@@ -21,18 +22,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
 
     public bool MouseShownBeforePause;
     public bool DestroyPending;
-    public TextControl? Title;
-    public WireButtonControl?[] Buttons = new WireButtonControl?[5];
-    public TextControl?[] ButtonTexts = new TextControl?[5];
-    public int[] ButtonActions = new int[5];
-
-    public const int ActionResume = 1;
-    public const int ActionSave = 2;
-    public const int ActionLoad = 3;
-    public const int ActionOptions = 4;
-    public const int ActionQuit = 5;
-    public const int ActionSelectCharacter = 6;
-    public const int ActionLeaveServer = 7;
+    public PauseAction[] ButtonActions = new PauseAction[ButtonCount];
 
     public NeuroNetPause()
     {
@@ -46,150 +36,120 @@ public class NeuroNetPause : WindowControl, Event.IHandler
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    private ControlSet Controls { get => field ?? throw new InvalidOperationException("The pause menu has no controls."); set; }
+
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         NeuroNet.CloseWindow();
         NavBar.ResumePendingEntry(true);
         Rollover.HideWindow();
         Mouse.SetCursor("arrow", false);
 
-        Vector zero = new Vector(0.0f, 0.0f, 0.0f);
-        CreateStatic("Pause_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f), null,
-            zero, false, false, false, true, true, false, 0);
-        CreateStatic("PauseFrame", "Interface\\NeuroNet\\Options\\escapewindow2.cmp", new Vector(0.0f, 0.009000003f, -1.0f),
-            null, zero, false, false, false, true, true, false, 0);
-        Title = CreateText("PauseTitle", "PageHeader", new Vector(-1.4901161e-8f, 0.22000001f, -1.0f), null, 0.35f, 0.03f,
-            0, 1, 0, false);
-
         int buttonCount;
         if (GameMode.IsSinglePlayer())
         {
-            if (ScriptSequenceController.Instance.AllSkippable() && LocationController.Instance.CurrentBase != 0)
+            if (ScriptSequenceController.Instance.AllSkippable() && LocationController.Instance.CurrentBase != BaseId.None)
             {
-                ButtonActions[1] = ActionSave;
-                ButtonActions[2] = ActionLoad;
-                ButtonActions[3] = ActionOptions;
-                ButtonActions[4] = ActionQuit;
-                buttonCount = 5;
+                ButtonActions[1] = PauseAction.Save;
+                ButtonActions[2] = PauseAction.Load;
+                ButtonActions[3] = PauseAction.Options;
+                ButtonActions[4] = PauseAction.Quit;
+                buttonCount = ButtonCount;
             }
             else
             {
-                ButtonActions[1] = ActionLoad;
-                ButtonActions[2] = ActionOptions;
-                ButtonActions[3] = ActionQuit;
+                ButtonActions[1] = PauseAction.Load;
+                ButtonActions[2] = PauseAction.Options;
+                ButtonActions[3] = PauseAction.Quit;
                 buttonCount = 4;
             }
         }
         else
         {
-            ButtonActions[1] = ActionSelectCharacter;
-            ButtonActions[2] = ActionLeaveServer;
-            ButtonActions[3] = ActionOptions;
-            ButtonActions[4] = ActionQuit;
-            buttonCount = 5;
+            ButtonActions[1] = PauseAction.SelectCharacter;
+            ButtonActions[2] = PauseAction.LeaveServer;
+            ButtonActions[3] = PauseAction.Options;
+            ButtonActions[4] = PauseAction.Quit;
+            buttonCount = ButtonCount;
         }
-        ButtonActions[0] = ActionResume;
+        ButtonActions[0] = PauseAction.Resume;
 
-        Vector firstRowPosition = new Vector(0.0f, 0.149f, 0.0f);
-        float rowSpacing = 0.0825f;
-        if (buttonCount == 4)
-        {
-            firstRowPosition.Y = 0.12837501f;
-            rowSpacing = 0.096250005f;
-        }
+        Controls = new ControlSet(this, buttonCount);
 
-        string name;
-        for (int buttonIndex = 0; buttonIndex < buttonCount; buttonIndex++)
-        {
-            Vector position = firstRowPosition - new Vector(0.0f, buttonIndex * rowSpacing, 0.0f);
-            name = $"PauseButtonBox{buttonIndex}";
-            Buttons[buttonIndex] = CreateButton(name, null, new Vector(0.0f, position.Y, -1.0f), new Vector(0.175f, 0.028f, 0.0f), false,
-                0, 0, 0);
-            if (buttonIndex == buttonCount - 1)
-            {
-                Buttons[buttonIndex]!.Flush = true;
-            }
-            name = $"PauseButtonText{buttonIndex}";
-            ButtonTexts[buttonIndex] = CreateText(name, "ButtonText", new Vector(1.0244548e-8f, position.Y + 0.005f, -1.0f), null,
-                0.27f, 0.03f, 0, 1, 0, false);
-        }
-        for (int buttonIndex = buttonCount; buttonIndex < 5; buttonIndex++)
-        {
-            Buttons[buttonIndex] = null;
-            ButtonTexts[buttonIndex] = null;
-        }
-
-        Title!.ReplaceTextIds((uint)(GameMode.IsSinglePlayer() ? 0x71C : 0x724));
+        Controls.Title.ReplaceTextIds(GameMode.IsSinglePlayer() ? IdsGamePaused : IdsGameMenu);
 
         for (int buttonIndex = 0; buttonIndex < buttonCount; buttonIndex++)
         {
-            uint textIds;
-            uint toolTipIds;
+            StringId textIds;
+            StringId toolTipIds;
             switch (ButtonActions[buttonIndex])
             {
-                case ActionResume:
-                    textIds = 0x71D;
-                    toolTipIds = 0x33A;
+                case PauseAction.Resume:
+                    textIds = IdsResumeGame;
+                    toolTipIds = IdsResumeGameTip;
                     break;
-                case ActionSave:
-                    textIds = 0x71E;
-                    toolTipIds = 0x33B;
+                case PauseAction.Save:
+                    textIds = IdsSaveGame;
+                    toolTipIds = IdsSaveGameTip;
                     break;
-                case ActionLoad:
-                    textIds = 0x71F;
-                    toolTipIds = 0x33C;
+                case PauseAction.Load:
+                    textIds = IdsLoadGame;
+                    toolTipIds = IdsLoadGameTip;
                     break;
-                case ActionOptions:
-                    textIds = 0x720;
-                    toolTipIds = 0x33D;
+                case PauseAction.Options:
+                    textIds = IdsOptions;
+                    toolTipIds = IdsOptionsTip;
                     break;
-                case ActionQuit:
-                    textIds = 0x721;
-                    toolTipIds = 0x33E;
+                case PauseAction.Quit:
+                    textIds = IdsQuitButton;
+                    toolTipIds = IdsQuitButtonTip;
                     break;
-                case ActionSelectCharacter:
-                    textIds = 0x752;
-                    toolTipIds = 0x33F;
+                case PauseAction.SelectCharacter:
+                    textIds = IdsSelectCharacter;
+                    toolTipIds = IdsSelectCharacterTip;
                     break;
-                case ActionLeaveServer:
-                    textIds = 0x725;
-                    toolTipIds = 0x340;
+                case PauseAction.LeaveServer:
+                    textIds = IdsSelectServer;
+                    toolTipIds = IdsSelectServerTip;
                     break;
                 default:
                     continue;
             }
-            ButtonTexts[buttonIndex]!.ReplaceTextIds(textIds);
-            Buttons[buttonIndex]!.SetToolTip((int)toolTipIds);
+            Controls.ButtonTexts[buttonIndex].ReplaceTextIds(textIds);
+            Controls.Buttons[buttonIndex].SetToolTip(toolTipIds);
         }
 
         ZOrder = 100;
-        Layer = 6;
+        Layer = GeneralDialogs.DialogLayer;
         MouseShownBeforePause = Suspend();
         KeyMap.PushHandler(this);
         ((Event.IHandler)this).Add(UserCommand.Enter);
         ((Event.IHandler)this).Add(UserCommand.Cancel);
         ((Event.IHandler)this).Add(UserCommand.Pause);
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
-    public virtual bool Handle(int @event)
+    public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {
             case UserCommand.Cancel:
             case UserCommand.Enter:
             case UserCommand.Pause:
-                PerformAction(ActionResume);
+                PerformAction(PauseAction.Resume);
                 return true;
         }
         return false;
     }
 
-    public override bool HandleCommand(int message, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
-        if (message == ControlNotification.ConfirmAnswered)
+        if (command == WindowCommand.ConfirmAccepted)
         {
-            HandleMessage(ControlNotification.ConfirmAnswered, sender, value);
+            KeyMap.SendEvent(UserCommand.ExitGame, false);
+            Resume(MouseShownBeforePause);
+            ReleaseMouse();
+            DestroyPending = true;
         }
         return false;
     }
@@ -219,19 +179,10 @@ public class NeuroNetPause : WindowControl, Event.IHandler
         MoveTo(Transform.Translation);
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         switch (message)
         {
-            case ControlNotification.ConfirmAnswered:
-                if (value == 1)
-                {
-                    KeyMap.SendEvent(UserCommand.ExitGame, false);
-                    Resume(MouseShownBeforePause);
-                    ReleaseMouse();
-                    DestroyPending = true;
-                }
-                break;
             case ControlNotification.Clicked:
             {
                 int buttonIndex = FindButton(sender);
@@ -245,32 +196,32 @@ public class NeuroNetPause : WindowControl, Event.IHandler
         return false;
     }
 
-    public void PerformAction(int action)
+    public void PerformAction(PauseAction action)
     {
         string text = "";
 
         switch (action)
         {
-            case ActionResume:
+            case PauseAction.Resume:
                 Close();
                 break;
-            case ActionSave:
+            case PauseAction.Save:
                 FrameTiming.Suspend(true);
                 Close();
-                NeuroNetLoadSave.Open(NeuroNetLoadSave.ModeSave);
+                NeuroNetLoadSave.Open(LoadSaveMode.Save);
                 FrameTiming.Suspend(false);
                 break;
-            case ActionLoad:
+            case PauseAction.Load:
                 FrameTiming.Suspend(true);
                 Close();
-                NeuroNetLoadSave.Open(NeuroNetLoadSave.ModeLoad);
+                NeuroNetLoadSave.Open(LoadSaveMode.Load);
                 FrameTiming.Suspend(false);
                 break;
-            case ActionOptions:
+            case PauseAction.Options:
             {
                 FrameTiming.Suspend(true);
                 Close();
-                Window3D? window = WindowManager.CreateWindow("NN_Preferences", "NN_Preferences", null, 0);
+                Window3D? window = WindowManager.CreateWindow("NN_Preferences", "NN_Preferences", null, new PreferencesSetup(InGame: true));
                 if (window != null)
                 {
                     ((WindowControl)window).CaptureMouse();
@@ -278,17 +229,17 @@ public class NeuroNetPause : WindowControl, Event.IHandler
                 FrameTiming.Suspend(false);
                 break;
             }
-            case ActionQuit:
+            case PauseAction.Quit:
                 ResourceStrings.Load(ResourceStrings.IdsQuitToMainMenu, ref text, 1024);
                 NeuroNetLoadSave.Confirm(this, text, null);
                 break;
-            case ActionSelectCharacter:
-                Intro.SetReturnMode(Intro.ReturnCharacters);
+            case PauseAction.SelectCharacter:
+                Intro.SetReturnMode(IntroReturnMode.Characters);
                 KeyMap.SendEvent(UserCommand.ExitGame, false);
                 Close();
                 break;
-            case ActionLeaveServer:
-                Intro.SetReturnMode(Intro.ReturnServerList);
+            case PauseAction.LeaveServer:
+                Intro.SetReturnMode(IntroReturnMode.ServerList);
                 ResourceStrings.Load(IdsConfirmLeaveServer, ref text, 1024);
                 NeuroNetLoadSave.Confirm(this, text, null);
                 break;
@@ -340,5 +291,69 @@ public class NeuroNetPause : WindowControl, Event.IHandler
         }
     }
 
-    internal const uint IdsConfirmLeaveServer = 0x76B;
+    internal const StringId IdsConfirmLeaveServer = (StringId)0x76B;
+
+    internal const int ButtonCount = 5;
+
+    internal const StringId IdsResumeGame = (StringId)0x71D;
+    internal const StringId IdsResumeGameTip = (StringId)0x33A;
+    internal const StringId IdsSaveGame = (StringId)0x71E;
+    internal const StringId IdsSaveGameTip = (StringId)0x33B;
+    internal const StringId IdsLoadGame = (StringId)0x71F;
+    internal const StringId IdsLoadGameTip = (StringId)0x33C;
+    internal const StringId IdsOptions = (StringId)0x720;
+    internal const StringId IdsOptionsTip = (StringId)0x33D;
+    internal const StringId IdsQuitButton = (StringId)0x721;
+    internal const StringId IdsQuitButtonTip = (StringId)0x33E;
+    internal const StringId IdsSelectCharacter = (StringId)0x752;
+    internal const StringId IdsSelectCharacterTip = (StringId)0x33F;
+    internal const StringId IdsSelectServer = (StringId)0x725;
+    internal const StringId IdsSelectServerTip = (StringId)0x340;
+
+    internal const StringId IdsGamePaused = (StringId)0x71C;
+    internal const StringId IdsGameMenu = (StringId)0x724;
+
+    private sealed class ControlSet
+    {
+        public readonly TextControl Title;
+        public readonly WireButtonControl[] Buttons;
+        public readonly TextControl[] ButtonTexts;
+
+        public ControlSet(NeuroNetPause window, int buttonCount)
+        {
+            Buttons = new WireButtonControl[buttonCount];
+            ButtonTexts = new TextControl[buttonCount];
+            Vector zero = new Vector(0.0f, 0.0f, 0.0f);
+            window.CreateStatic("Pause_BlackPlane", "Interface\\NeuroNet\\MISC_bigblackplane.3db", new Vector(0.0f, 0.0f, -1.0f), null,
+                zero, false, false, false, true, true, false, 0);
+            window.CreateStatic("PauseFrame", "Interface\\NeuroNet\\Options\\escapewindow2.cmp", new Vector(0.0f, 0.009000003f, -1.0f),
+                null, zero, false, false, false, true, true, false, 0);
+            Title = window.CreateText("PauseTitle", "PageHeader", new Vector(-1.4901161e-8f, 0.22000001f, -1.0f), null, 0.35f, 0.03f,
+                StringId.None, TextAlignment.Center, StringId.None, false);
+
+            Vector firstRowPosition = new Vector(0.0f, 0.149f, 0.0f);
+            float rowSpacing = 0.0825f;
+            if (buttonCount == 4)
+            {
+                firstRowPosition.Y = 0.12837501f;
+                rowSpacing = 0.096250005f;
+            }
+
+            string name;
+            for (int buttonIndex = 0; buttonIndex < buttonCount; buttonIndex++)
+            {
+                Vector position = firstRowPosition - new Vector(0.0f, buttonIndex * rowSpacing, 0.0f);
+                name = $"PauseButtonBox{buttonIndex}";
+                Buttons[buttonIndex] = window.CreateButton(name, null, new Vector(0.0f, position.Y, -1.0f), new Vector(0.175f, 0.028f, 0.0f), false,
+                    StringId.None, UserCommand.None);
+                if (buttonIndex == buttonCount - 1)
+                {
+                    Buttons[buttonIndex].Flush = true;
+                }
+                name = $"PauseButtonText{buttonIndex}";
+                ButtonTexts[buttonIndex] = window.CreateText(name, "ButtonText", new Vector(1.0244548e-8f, position.Y + 0.005f, -1.0f), null,
+                    0.27f, 0.03f, StringId.None, TextAlignment.Center, StringId.None, false);
+            }
+        }
+    }
 }

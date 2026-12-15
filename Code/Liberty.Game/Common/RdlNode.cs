@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Common;
 
 public abstract class RdlNode
@@ -18,7 +20,7 @@ public abstract class RdlNode
 
     public abstract void GetElementPosition(int element, TextRenderContext context, ref int position);
 
-    public abstract bool SplitAtSize(TextRenderContext context, int size, uint flags, ref RdlNode? first, ref RdlNode? second);
+    public abstract bool SplitAtSize(TextRenderContext context, int size, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second);
 
     public abstract RdlNode? Clone();
 
@@ -62,25 +64,23 @@ public abstract class RdlNode
         return null;
     }
 
-    internal const uint SplitAnywhere = 1;
-
-    internal static bool SplitText(string? text, int length, TextRenderContext context, int width, uint flags, ref RdlNode? first, ref RdlNode? second)
+    internal static bool SplitText(string text, int length, TextRenderContext context, int width, bool splitAnywhere, [NotNullWhen(true)] ref RdlNode? first, [NotNullWhen(true)] ref RdlNode? second)
     {
         int fit = 0;
         context.GetTextFit(text, width, ref fit, length);
         if (fit < length)
         {
-            if ((flags & SplitAnywhere) == 0)
+            if (!splitAnywhere)
             {
-                while (fit > 0 && !char.IsWhiteSpace(text![fit - 1]))
+                while (fit > 0 && !char.IsWhiteSpace(text[fit - 1]))
                 {
                     fit--;
                 }
             }
             if (fit != 0)
             {
-                first = new TextNode(text!, fit);
-                second = new TextNode(text!.Substring(fit), length - fit);
+                first = new TextNode(text, fit);
+                second = new TextNode(text.Substring(fit), length - fit);
                 return true;
             }
         }

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Screens;
 using Liberty.Client.Common;
+using Liberty.Client.Flight;
 using Liberty.Client.Interface;
 
 namespace Liberty.Client.Bases;
@@ -20,28 +22,28 @@ public class CharacterObject : SupportObject
 
     public int PlaceIndex;
 
-    public int[] DrawnLods = new int[4];
+    public int[] DrawnLods = new int[DeformableModel.PartCount];
 
-    public int[] Accessories = new int[8];
-    public HardpointSummary[] AccessoryHardpoints = Arrays.New<HardpointSummary>(8);
+    public int[] Accessories = new int[MaxAccessories];
+    public HardpointSummary[] AccessoryHardpoints = Arrays.New<HardpointSummary>(MaxAccessories);
     public int AccessoryCount;
-    public CharacterHotspot? Hotspot;
+    public CharacterHotspot Hotspot;
 
     public bool Hover;
 
     public string? Name;
 
-    public int Vendor;
+    public CharacterVendor Vendor;
 
     public HardpointSummary Hardpoints = new();
 
-    public CharacterPart[] Parts = Arrays.New<CharacterPart>(5);
+    public CharacterPart[] Parts = Arrays.New<CharacterPart>(MaxFoundParts);
 
     public ScriptSequence? Sequence;
     public string? ScriptName;
     public bool Started;
 
-    public int ScriptedState;
+    public ScriptedState ScriptedState;
 
     public int Motions;
 
@@ -70,7 +72,7 @@ public class CharacterObject : SupportObject
         return costume.Head != 0 || costume.Body != 0 || costume.LeftHand != 0 || costume.RightHand != 0 || costume.AccessoryCount > 0;
     }
 
-    public static CharacterObject? Create(CharacterProperties properties, CharacterPlacementInfo? place, int index, RoomObject? room, bool unplaced, Csys csys)
+    public static CharacterObject Create(CharacterProperties properties, CharacterPlacementInfo? place, int index, RoomObject? room, bool unplaced, Csys csys)
     {
         CharacterObjectDescription description = new();
         description.Properties.CopyFrom(properties);
@@ -86,13 +88,9 @@ public class CharacterObject : SupportObject
         return Csys.Multiply(frame, viewpoint.GetInverse());
     }
 
-    public static void StartBehavior(CharacterObject? character, RoomObject? room, CharacterPlacementInfo? place, uint behaviorId, ScriptSequenceCallback? callback)
+    public static void StartBehavior(CharacterObject character, RoomObject room, CharacterPlacementInfo? place, uint behaviorId, ScriptSequenceCallback? callback)
     {
-        uint roomId = 0;
-        if (room != null)
-        {
-            roomId = room.Room;
-        }
+        RoomId roomId = room.Room;
         string? name = null;
         if (place != null)
         {
@@ -105,11 +103,7 @@ public class CharacterObject : SupportObject
         {
             return;
         }
-        ScriptSequence? sequence = ScriptSequenceController.Instance.Create(room, false);
-        if (sequence == null)
-        {
-            return;
-        }
+        ScriptSequence sequence = ScriptSequenceController.Instance.Create(room, false);
 
         Csys csys = new();
         csys.SetIdentity();
@@ -120,20 +114,20 @@ public class CharacterObject : SupportObject
                 sequence.AddScript(behavior.ScriptLines[scriptIndex], behavior.ScriptLineTypes[scriptIndex], csys, null);
             }
         }
-        sequence.SetOffer(behavior.OfferType, behavior.User, (uint)behavior.ResponseType, behavior.OfferText, behavior.OfferInformation);
+        sequence.SetOffer(behavior.OfferKind, behavior.User, behavior.ResponseType, behavior.OfferText, behavior.OfferInformation);
 
-        int binding;
+        ScriptBinding binding;
         if (behavior.BindCharacter)
         {
-            binding = BindCharacter;
+            binding = ScriptBinding.FirstCharacter;
             sequence.Bindings.Add(character, null);
         }
         else
         {
-            binding = BindActors;
+            binding = ScriptBinding.ByName;
             for (int actorIndex = 0; actorIndex < behavior.CharacterCount; actorIndex++)
             {
-                sequence.Bindings.Add(room!.FindCharacter(behavior.Characters[actorIndex]), behavior.Fixtures[actorIndex]);
+                sequence.Bindings.Add(room.FindCharacter(behavior.Characters[actorIndex]), behavior.Fixtures[actorIndex]);
             }
         }
 
@@ -149,26 +143,14 @@ public class CharacterObject : SupportObject
         sequence.Skippable = behavior.Skippable;
         sequence.Rtc = behavior.Rtc;
 
-        int vendor = character != null ? character.Vendor : -1;
-        sequence.SetTransition(vendor == VendorTrader || vendor == VendorShipDealer || vendor == VendorEquipmentDealer);
+        CharacterVendor vendor = character.Vendor;
+        sequence.SetTransition(vendor == CharacterVendor.Trader || vendor == CharacterVendor.ShipDealer || vendor == CharacterVendor.EquipmentDealer);
         sequence.Start();
     }
 
-    internal const int BindCharacter = 1;
-
-    internal const int BindActors = 2;
+    public const int MaxFoundParts = 5;
 
     public const int MaxAccessories = 8;
-
-    public const int VendorNone = 0;
-
-    public const int VendorBartender = 1;
-
-    public const int VendorTrader = 2;
-
-    public const int VendorShipDealer = 3;
-
-    public const int VendorEquipmentDealer = 4;
 
     internal static string s_lineBuffer = "";
 
@@ -187,12 +169,11 @@ public class CharacterObject : SupportObject
         character.OpenVendorWindow();
     }
 
-    internal static string?[] s_behaviorCursors = new string?[] { "talk_blowoff", "talk_bribe", "talk_rumor", "talk_mission", "talk_info", "talk_story" };
+    internal static string[] s_behaviorCursors = new string[] { "talk_blowoff", "talk_bribe", "talk_rumor", "talk_mission", "talk_info", "talk_story" };
 
     public CharacterObject(RoomObject? room, CharacterObjectDescription description) : base(room)
     {
-        Hotspot = null;
-        Vendor = VendorNone;
+        Vendor = CharacterVendor.None;
         Place = null;
         for (int partIndex = 0; partIndex < DrawnLods.Length; partIndex++)
         {
@@ -210,7 +191,7 @@ public class CharacterObject : SupportObject
         Sequence = null;
         ScriptName = null;
         Started = false;
-        ScriptedState = 0;
+        ScriptedState = ScriptedState.Own;
         Motions = 0;
         Aims = 0;
         Dirty = false;
@@ -220,7 +201,7 @@ public class CharacterObject : SupportObject
 
     protected override void Destruct()
     {
-        if (ScriptedState == 1)
+        if (ScriptedState == ScriptedState.Taken)
         {
             GameLog.Error("Character is being destroyed while still scripted, GAME IS ABOUT TO CRASH!!!");
         }
@@ -246,8 +227,7 @@ public class CharacterObject : SupportObject
         {
             Model.Release();
         }
-        Hotspot?.Delete();
-        Hotspot = null;
+        Hotspot.Delete();
 
         for (int partIndex = Parts.Length - 1; partIndex >= 0; partIndex--)
         {
@@ -282,51 +262,52 @@ public class CharacterObject : SupportObject
         StopScript();
         HeapStrings.Copy(ref ScriptName, script);
         Sequence = CreateSequence(script, placeEntities);
-        if (ScriptedState == 0 && Sequence != null)
+        if (ScriptedState == ScriptedState.Own && Sequence != null)
         {
             Sequence.Start();
             Started = true;
         }
     }
 
+    [MemberNotNull(nameof(Hotspot))]
     public void Init(CharacterObjectDescription description)
     {
         LoadingProgress.Refresh();
         Properties.CopyFrom(description.Properties);
         Place = description.Place;
         PlaceIndex = description.Index;
-        UsesSharedModel = Properties.Occupancy == 1;
+        UsesSharedModel = Properties.Occupancy == Occupancy.Player;
 
-        Vendor = VendorNone;
+        Vendor = CharacterVendor.None;
         if (Place != null)
         {
             SetpointProperties setpoint = new SetpointProperties();
-            setpoint.ExtractFromName(Place.Name);
+            setpoint.ExtractFromName(Place.RequiredName);
             string role = setpoint.Role;
             if (string.Equals(role, "bartender", StringComparison.OrdinalIgnoreCase))
             {
-                Vendor = VendorBartender;
+                Vendor = CharacterVendor.Bartender;
             }
             else if (string.Equals(role, "trader", StringComparison.OrdinalIgnoreCase))
             {
-                Vendor = VendorTrader;
+                Vendor = CharacterVendor.Trader;
             }
             else if (string.Equals(role, "shipdealer", StringComparison.OrdinalIgnoreCase))
             {
-                Vendor = VendorShipDealer;
+                Vendor = CharacterVendor.ShipDealer;
             }
             else if (string.Equals(role, "equipment", StringComparison.OrdinalIgnoreCase))
             {
-                Vendor = VendorEquipmentDealer;
+                Vendor = CharacterVendor.EquipmentDealer;
             }
         }
 
-        CostumeDescriptions? costumes = CostumeDescriptions.Get();
+        CostumeDescriptions costumes = CostumeDescriptions.Required;
         Bodypart?[] parts = new Bodypart?[DeformableModel.PartCount];
-        parts[0] = costumes.FindBodypart(0, Properties.Costume.Body);
-        parts[1] = costumes.FindBodypart(1, Properties.Costume.Head);
-        parts[2] = costumes.FindBodypart(2, Properties.Costume.LeftHand);
-        parts[3] = costumes.FindBodypart(3, Properties.Costume.RightHand);
+        parts[(int)CostumePart.Body] = costumes.FindBodypart(CostumePart.Body, Properties.Costume.Body);
+        parts[(int)CostumePart.Head] = costumes.FindBodypart(CostumePart.Head, Properties.Costume.Head);
+        parts[(int)CostumePart.LeftHand] = costumes.FindBodypart(CostumePart.LeftHand, Properties.Costume.LeftHand);
+        parts[(int)CostumePart.RightHand] = costumes.FindBodypart(CostumePart.RightHand, Properties.Costume.RightHand);
         AccessoryDescription?[] accessoryList = new AccessoryDescription?[MaxAccessories];
         for (int accessoryIndex = 0; accessoryIndex < Properties.Costume.AccessoryCount; accessoryIndex++)
         {
@@ -389,13 +370,12 @@ public class CharacterObject : SupportObject
         AccessoryCount = Properties.Costume.AccessoryCount;
         LoadingProgress.Refresh();
 
-        Hotspot = new CharacterHotspot();
-        Hotspot.Target = this;
+        Hotspot = new CharacterHotspot { Target = this };
         Hotspot.SetOwner(this);
         UpdateHotspot();
 
         Name = null;
-        if (Properties.IndividualName != 0)
+        if (Properties.IndividualName != StringId.None)
         {
             ResourceStrings.LoadCopy(ref Name, Properties.IndividualName);
         }
@@ -415,7 +395,7 @@ public class CharacterObject : SupportObject
         {
             Sequence.Advance(start);
         }
-        SetRenderType(0);
+        SetRenderType(ThornRenderType.Model);
         SetLightGroup(0);
         SetSortGroup(0);
     }
@@ -441,9 +421,9 @@ public class CharacterObject : SupportObject
             return;
         }
 
-        if (ScriptedState == 2)
+        if (ScriptedState == ScriptedState.Released)
         {
-            ScriptedState = 0;
+            ScriptedState = ScriptedState.Own;
             ResumeScript();
             SkipUpdate = true;
         }
@@ -461,7 +441,7 @@ public class CharacterObject : SupportObject
         if (Motions != 0 || Aims != 0 || Dirty)
         {
             EngineHost.Animation.UpdateInstance(GetInstance(), (float)deltaTime);
-            EngineHost.Engine.UpdateInstance(GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, (float)deltaTime);
+            EngineHost.Engine.UpdateInstance(GetInstance(), (float)deltaTime);
         }
 
         if (WindowManager.GetMouseOver() != null)
@@ -485,7 +465,7 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public void UpdateLods(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void UpdateLods(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         float distance = 1.0f;
         int root = GetInstance();
@@ -503,7 +483,7 @@ public class CharacterObject : SupportObject
                 continue;
             }
 
-            float adjustedDistance = Model.Tables[partIndex].AdjustDistance(distance, fov);
+            float adjustedDistance = Require(Model.Tables[partIndex]).AdjustDistance(distance, fov);
             int lod = -1;
             for (int lodIndex = 0; lodIndex < Model.Lods[partIndex]; lodIndex++)
             {
@@ -514,7 +494,7 @@ public class CharacterObject : SupportObject
                 }
             }
 
-            if (lod != -1 && RtcSlider.IsEnabled("low_character_lod") && Model.Tables[partIndex].GetSwitchDistance(100.0f) < adjustedDistance)
+            if (lod != -1 && RtcSlider.IsEnabled("low_character_lod") && Require(Model.Tables[partIndex]).GetSwitchDistance(100.0f) < adjustedDistance)
             {
                 if (lod + 1 < Model.Lods[partIndex])
                 {
@@ -537,19 +517,19 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Objects) || !ClientConfig.IsOptionOn(ConfigOption.Characters) || ClientConfig.IsOptionOn(ConfigOption.LikePetal))
         {
             return;
         }
 
-        global::Liberty.Engine.Cameras.IRenderCamera? roomCamera = OwnerRoom.GetCamera();
+        global::Liberty.Engine.Cameras.IRenderCamera roomCamera = RequiredOwnerRoom.RequiredCamera;
         Hotspot.UpdateRect(roomCamera);
         float radius = 0;
         Vector center = default;
         GetDeformable()?.GetBoundingSphere(out radius, out center);
-        if (!EngineCamera.IsSphereVisible(roomCamera, center, radius) || camera == null)
+        if (!EngineCamera.IsSphereVisible(roomCamera, center, radius))
         {
             return;
         }
@@ -560,9 +540,9 @@ public class CharacterObject : SupportObject
             UpdateLods(camera);
             float deltaTime = (float)FrameTiming.GetDelta();
             GetDeformable()?.Deform(DrawnLods, deltaTime);
-            OwnerRoom.DrawShadow(root, GetFloorHeight(), true);
-            OwnerRoom.LightObject(this);
-            GetDeformable()?.Render(camera, null, 0);
+            RequiredOwnerRoom.DrawShadow(root, GetFloorHeight(), true);
+            RequiredOwnerRoom.LightObject(this);
+            GetDeformable()?.Render(camera, null);
         }
     }
 
@@ -593,12 +573,7 @@ public class CharacterObject : SupportObject
             return null;
         }
 
-        ScriptSequence? created = ScriptSequenceController.Instance.Create(OwnerRoom, false);
-        if (created == null)
-        {
-            GameLog.Warning("Cannot allocate thorn script");
-            return null;
-        }
+        ScriptSequence created = ScriptSequenceController.Instance.Create(RequiredOwnerRoom, false);
 
         global::Liberty.Engine.Thorn.ThornPlayer? engine = ThornScripts.Load(script);
         Csys scriptCsys = ThornScripts.GetActorCsys(engine, null);
@@ -610,9 +585,9 @@ public class CharacterObject : SupportObject
             placeName = Place.Name;
             frame.CopyFrom(RelativeCsys(scriptCsys, Place.Csys));
         }
-        created.AddScript(script, 0, frame, engine);
+        created.AddScript(script, SequenceScriptType.Next, frame, engine);
         created.Bindings.Add(this, null);
-        created.SetBindingMethod(1);
+        created.SetBindingMethod(ScriptBinding.FirstCharacter);
         created.SetKeepScript(true);
         created.SetLooping(true);
         created.UseLetterbox(false);
@@ -633,7 +608,7 @@ public class CharacterObject : SupportObject
         if (!keepScript)
         {
             StopScript();
-            ScriptedState = 1;
+            ScriptedState = ScriptedState.Taken;
         }
         SkipUpdate = true;
     }
@@ -649,7 +624,7 @@ public class CharacterObject : SupportObject
         }
         else
         {
-            ScriptedState = 2;
+            ScriptedState = ScriptedState.Released;
         }
     }
 
@@ -661,7 +636,7 @@ public class CharacterObject : SupportObject
     public int FindPart(string? name)
     {
         int slot = -1;
-        for (int cacheIndex = 0; cacheIndex < 5; cacheIndex++)
+        for (int cacheIndex = 0; cacheIndex < MaxFoundParts; cacheIndex++)
         {
             if (Parts[cacheIndex].Used && Parts[cacheIndex].Name != null && string.Equals(Parts[cacheIndex].Name, name, StringComparison.OrdinalIgnoreCase) && Parts[cacheIndex].Instance != -1)
             {
@@ -720,14 +695,14 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public string? GetLine(string? line)
+    public string GetLine(string? line)
     {
-        int gender = CostumeDescriptions.Get().GetCostumeGender(Properties.Costume);
-        if (gender == 1)
+        Gender gender = CostumeDescriptions.Required.GetCostumeGender(Properties.Costume);
+        if (gender == Gender.Male)
         {
             s_lineBuffer = "gcs_ml_";
         }
-        else if (gender == 2)
+        else if (gender == Gender.Female)
         {
             s_lineBuffer = "gcs_fm_";
         }
@@ -740,7 +715,7 @@ public class CharacterObject : SupportObject
         if (string.Equals(line, BaseNameLine, StringComparison.OrdinalIgnoreCase))
         {
             s_lineBuffer += "W02aF_";
-            s_lineBuffer += Universe.GetBase(OwnerRoom.Base).GetNickname();
+            s_lineBuffer += RequiredOwnerRoom.UniverseBase.GetNickname();
             int length = s_lineBuffer.Length;
             int suffix = "_base".Length;
             if (length > suffix && string.Equals(s_lineBuffer.Substring(length - suffix), "_base", StringComparison.OrdinalIgnoreCase))
@@ -752,12 +727,12 @@ public class CharacterObject : SupportObject
 
         if (string.Equals(line, BaseRunByLine, StringComparison.OrdinalIgnoreCase))
         {
-            string? runBy = Universe.GetBase(OwnerRoom.Base).GetBaseRunBy();
+            string runBy = RequiredOwnerRoom.UniverseBase.GetBaseRunBy();
             s_lineBuffer += runBy;
             if (runBy.Length == 0)
             {
                 GameLog.Error(
-                    $"No BGCS_base_run_by specified for base {Universe.GetBase(OwnerRoom.Base).GetNickname()}, cannot resolve voice profile message {line}");
+                    $"No BGCS_base_run_by specified for base {RequiredOwnerRoom.UniverseBase.GetNickname()}, cannot resolve voice profile message {line}");
             }
             return s_lineBuffer;
         }
@@ -774,9 +749,8 @@ public class CharacterObject : SupportObject
         if (prefix != null)
         {
             s_lineBuffer += prefix;
-            uint faction = (uint)Properties.Affiliation;
             string nickname = "";
-            Reputation.GetNickname(ref nickname, faction);
+            Reputation.GetNickname(ref nickname, Properties.Affiliation);
             s_lineBuffer += nickname;
             return s_lineBuffer;
         }
@@ -787,7 +761,7 @@ public class CharacterObject : SupportObject
 
     public void UpdateHotspot()
     {
-        Hotspot.Enabled = Properties.Behavior != -1 || Vendor != VendorNone;
+        Hotspot.Enabled = Properties.Behavior != -1 || Vendor != CharacterVendor.None;
     }
 
     public override void OnHotspotEnter()
@@ -799,31 +773,31 @@ public class CharacterObject : SupportObject
 
         Hover = true;
         string cursor = "talk_blowoff";
-        if (Vendor == VendorTrader)
+        if (Vendor == CharacterVendor.Trader)
         {
             cursor = "talk_commodity_dealer";
         }
-        else if (Vendor == VendorShipDealer)
+        else if (Vendor == CharacterVendor.ShipDealer)
         {
             cursor = "talk_ship_dealer";
         }
-        else if (Vendor == VendorEquipmentDealer)
+        else if (Vendor == CharacterVendor.EquipmentDealer)
         {
             cursor = "talk_equip_dealer";
         }
 
         if (Properties.Behavior != -1)
         {
-            ScriptBehavior? behavior = LocationController.Instance.GetScriptBehaviors(OwnerRoom.Room).Find((uint)Properties.Behavior);
+            ScriptBehavior? behavior = LocationController.Instance.RequireRoomState(RequiredOwnerRoom.Room).Behaviors.Find((uint)Properties.Behavior);
             if (behavior != null)
             {
                 if (!behavior.Skippable)
                 {
                     cursor = "talk_story";
                 }
-                else if (behavior.OfferType >= 0 && behavior.OfferType < s_behaviorCursors.Length)
+                else if ((uint)behavior.OfferKind < s_behaviorCursors.Length)
                 {
-                    cursor = s_behaviorCursors[behavior.OfferType];
+                    cursor = s_behaviorCursors[(int)behavior.OfferKind];
                 }
             }
         }
@@ -844,14 +818,14 @@ public class CharacterObject : SupportObject
     {
         switch (Vendor)
         {
-            case VendorTrader:
-                NavBar.SelectEntryOfKind(HotspotBehavior.StartDealer);
+            case CharacterVendor.Trader:
+                NavBar.SelectEntryOfBehavior(HotspotBehavior.StartDealer);
                 break;
-            case VendorShipDealer:
-                NavBar.SelectEntryOfKind(HotspotBehavior.StartShipDealer);
+            case CharacterVendor.ShipDealer:
+                NavBar.SelectEntryOfBehavior(HotspotBehavior.StartShipDealer);
                 break;
-            case VendorEquipmentDealer:
-                NavBar.SelectEntryOfKind(HotspotBehavior.StartEquipDealer);
+            case CharacterVendor.EquipmentDealer:
+                NavBar.SelectEntryOfBehavior(HotspotBehavior.StartEquipDealer);
                 break;
         }
     }
@@ -865,26 +839,26 @@ public class CharacterObject : SupportObject
 
         OnHotspotLeave();
 
-        uint faction = (uint)Properties.Affiliation;
-        if (faction != uint.MaxValue)
+        ReputationGroupId faction = Properties.Affiliation;
+        if (faction != ReputationGroupId.None)
         {
-            VisitFlags state = VisitFlags.None;
-            Player.GetVisitedState(faction, ref state);
-            if ((state & VisitFlags.Seen) == 0)
+            VisitState state = default;
+            Player.GetVisitedState(faction.Value, ref state);
+            if (!state.HasFlag(VisitState.Seen))
             {
-                state |= VisitFlags.Seen | VisitFlags.Faction;
-                Player.SetVisitedState(faction, state, true);
+                state |= VisitState.Seen | VisitState.Faction;
+                Player.SetVisitedState(faction.Value, state, true);
             }
         }
 
-        if (NavBar.OpenDealerFor(this, Vendor) || ScriptedState != 0)
+        if (NavBar.OpenDealerFor(this, Vendor) || ScriptedState != ScriptedState.Own)
         {
             return;
         }
 
         if (Properties.Behavior != -1)
         {
-            StartBehavior(this, OwnerRoom, Place, (uint)Properties.Behavior, aborted => OnBehaviorEnded(this, aborted));
+            StartBehavior(this, RequiredOwnerRoom, Place, (uint)Properties.Behavior, aborted => OnBehaviorEnded(this, aborted));
             ClientMain.Server.SelectGameflowObject(Properties.GetKey(), Player.ClientId);
         }
         else

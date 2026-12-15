@@ -2,25 +2,18 @@ using System;
 using System.Collections.Generic;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
-using Liberty.Client.Interface;
 using Liberty.Client.Flight;
+using Liberty.Client.Interface;
+using Liberty.Game.Common;
+using Liberty.Game.Server;
+using Liberty.Game.Content.MissionScripts;
 
 namespace Liberty.Client.Screens;
 
 public class NeuroNetStoryStar : WindowControl
 {
-    public const uint StoryMessageFailed = 0;
-    public const uint StoryMessageSucceeded = 1;
-    public const uint StoryMessageFailure = 2;
-    public const uint StoryMessageSuccess = 3;
-    public const uint StoryMessageShipLost = 5;
-    public const uint StoryMessageObjective = 7;
-    public const uint StoryMessageHistory = 8;
-    public const uint StoryMessageObjectiveHistory = 9;
-    public const uint StoryMessageStart = 10;
-
     private WindowControl? _closeButton;
-    private RichTextWindow? _text;
+    private RichTextWindow TextView { get => field ?? throw new InvalidOperationException("The log window has no text."); set; }
     private int _shownEntryCount;
     private WindowControl? _reloadButton;
     private WindowControl? _loadButton;
@@ -28,10 +21,7 @@ public class NeuroNetStoryStar : WindowControl
     private WindowControl? _respawnButton;
     private WindowControl? _newPlayerButton;
     private WindowControl? _newServerButton;
-    private WindowControl? _missionButton;
-    private TextControl? _missionText;
-    private WindowControl? _logButton;
-    private TextControl? _logText;
+    private ViewTabs? _tabs;
     private bool _showingMissions;
     private bool _mouseShown;
     private int _missionScroll;
@@ -42,7 +32,6 @@ public class NeuroNetStoryStar : WindowControl
     public NeuroNetStoryStar()
     {
         _closeButton = null;
-        _text = null;
         _shownEntryCount = 0;
         _reloadButton = null;
         _loadButton = null;
@@ -50,10 +39,7 @@ public class NeuroNetStoryStar : WindowControl
         _respawnButton = null;
         _newPlayerButton = null;
         _newServerButton = null;
-        _missionButton = null;
-        _missionText = null;
-        _logButton = null;
-        _logText = null;
+        _tabs = null;
         _showingMissions = true;
         _mouseShown = false;
         _missionScroll = 0;
@@ -76,17 +62,17 @@ public class NeuroNetStoryStar : WindowControl
         base.Destruct();
     }
 
-    public override bool Setup(Window3D? parent, object? argument)
+    public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
         NavBar.ResumePendingEntry(true);
         SetModel("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
         Size.Set(Object);
-        bool died = NeuroNetMainButton.Opened!.IsStoryPending();
+        bool died = NeuroNetMainButton.Required.IsStoryPending();
         if (!died)
         {
             _closeButton = CreateButtonControl("StoryStarCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
                 "ui_select_item", null, new Vector(0.405f, 0.239f, 0.0f), null, new Vector(0.018f, 0.018f, 0.0f), false,
-                false, (int)ResourceStrings.IdsClose, 0, 0);
+                false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
         }
         else
         {
@@ -95,9 +81,9 @@ public class NeuroNetStoryStar : WindowControl
             _suspended = true;
         }
 
-        CreateText("StoryStarTitle", "PageHeader", new Vector(-0.42f, 0.251f, 0.0f), null, 0.851f, 0.03f, GameMode.IsSinglePlayer() ? IdsTitleSinglePlayer : IdsTitle, 1, 0, true);
+        CreateText("StoryStarTitle", "PageHeader", new Vector(-0.42f, 0.251f, 0.0f), null, 0.851f, 0.03f, GameMode.IsSinglePlayer() ? IdsTitleSinglePlayer : IdsTitle, TextAlignment.Center, StringId.None, true);
         float height = died && !GameMode.IsSinglePlayer() ? 0.309f : 0.368f;
-        _text = CreateRichText("StoryStarHistoryText", 0.77f, height, new Vector(-0.39f, 0.2f, 0.0f), true);
+        TextView = CreateRichText("StoryStarHistoryText", 0.77f, height, new Vector(-0.39f, 0.2f, 0.0f), true);
         _missionScroll = 0;
         _logScroll = 0;
         _pendingScroll = -1;
@@ -109,53 +95,47 @@ public class NeuroNetStoryStar : WindowControl
             if (GameMode.IsSinglePlayer())
             {
                 _reloadButton = CreateButton("LoadAutosaveButton", "ui_select_item", new Vector(-0.278f, -0.21f, 0.0f),
-                    buttonSize, false, IdsTipLoadAutosave, 0, 0);
+                    buttonSize, false, IdsTipLoadAutosave, UserCommand.None);
                 _loadButton = CreateButton("LoadSavegameButton", "ui_select_item", new Vector(0.274f, -0.21f, 0.0f),
-                    buttonSize, false, IdsTipLoadGame, 0, 0);
+                    buttonSize, false, IdsTipLoadGame, UserCommand.None);
             }
             _quitButton = CreateButton("MainMenuButton", "ui_select_item", new Vector(-0.001f, -0.21f, 0.0f), buttonSize,
-                false, IdsTipMainMenu, 0, 0);
+                false, IdsTipMainMenu, UserCommand.None);
             if (!GameMode.IsSinglePlayer())
             {
                 _respawnButton = CreateButton("RespawnButtonButton", "ui_select_item", new Vector(-0.278f, -0.148f, 0.0f),
-                    buttonSize, false, IdsTipRespawn, 0, 0);
+                    buttonSize, false, IdsTipRespawn, UserCommand.None);
                 _newPlayerButton = CreateButton("NewPlayerButtonButton", "ui_select_item", new Vector(-0.001f, -0.148f, 0.0f),
-                    buttonSize, false, IdsTipNewPlayer, 0, 0);
+                    buttonSize, false, IdsTipNewPlayer, UserCommand.None);
                 _newServerButton = CreateButton("NewServerButtonButton", "ui_select_item", new Vector(0.274f, -0.148f, 0.0f),
-                    buttonSize, false, IdsTipNewServer, 0, 0);
+                    buttonSize, false, IdsTipNewServer, UserCommand.None);
             }
 
             if (GameMode.IsSinglePlayer())
             {
                 CreateText("LoadAutosaveText", "ButtonText", new Vector(-0.409f, -0.19f, 0.0f), null, 0.262f,
-                    0.03f, IdsLoadAutosave, 1, 0, true);
+                    0.03f, IdsLoadAutosave, TextAlignment.Center, StringId.None, true);
                 CreateText("LoadSavegameText", "ButtonText", new Vector(0.143f, -0.19f, 0.0f), null, 0.262f,
-                    0.03f, IdsLoadGame, 1, 0, true);
+                    0.03f, IdsLoadGame, TextAlignment.Center, StringId.None, true);
             }
             CreateText("MainMenuText", "ButtonText", new Vector(-0.13f, -0.19f, 0.0f), null, 0.262f, 0.03f,
-                IdsMainMenu, 1, 0, true);
+                IdsMainMenu, TextAlignment.Center, StringId.None, true);
             if (!GameMode.IsSinglePlayer())
             {
                 CreateText("RespawnTextText", "ButtonText", new Vector(-0.409f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, IdsRespawn, 1, 0, true);
+                    0.262f, 0.03f, IdsRespawn, TextAlignment.Center, StringId.None, true);
                 CreateText("NewPlayerTextText", "ButtonText", new Vector(-0.13f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, IdsNewPlayer, 1, 0, true);
+                    0.262f, 0.03f, IdsNewPlayer, TextAlignment.Center, StringId.None, true);
                 CreateText("NewServerTextText", "ButtonText", new Vector(0.143f, -0.128f, 0.0f), null,
-                    0.262f, 0.03f, IdsNewServer, 1, 0, true);
+                    0.262f, 0.03f, IdsNewServer, TextAlignment.Center, StringId.None, true);
             }
         }
         else if (GameMode.IsSinglePlayer())
         {
-            _missionButton = CreateButton("MissionButton", "ui_select_item", new Vector(-0.203f, -0.21f, 0.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, IdsTipMission, 0, 0);
-            _missionText = CreateText("MissionText", "ButtonText", new Vector(-0.334f, -0.188f, 0.0f), null, 0.266f, 0.03f,
-                IdsMission, 1, 0, true);
-            _logButton = CreateButton("LogButton", "ui_select_item", new Vector(0.201f, -0.21f, 0.0f),
-                new Vector(0.133f, 0.026f, 0.0f), false, IdsTipLog, 0, 0);
-            _logText = CreateText("LogText", "ButtonText", new Vector(0.068f, -0.188f, 0.0f), null, 0.268f, 0.03f, IdsLog, 1, 0, true);
+            _tabs = new ViewTabs(this);
         }
 
-        if (Player.MissionObjectivesById.Count == 0 && !NeuroNetMainButton.Opened.IsStoryPending() && GameMode.IsSinglePlayer())
+        if (Player.MissionObjectivesById.Count == 0 && !NeuroNetMainButton.Required.IsStoryPending() && GameMode.IsSinglePlayer())
         {
             _showingMissions = false;
             Select(false);
@@ -167,14 +147,14 @@ public class NeuroNetStoryStar : WindowControl
 
         SetOffset(new Vector(0.0f, 0.0f, 0.0f));
         Hide();
-        return base.Setup(parent, argument);
+        return base.Setup(parent, setup);
     }
 
     private void Select(bool missions)
     {
         int horizontalScroll = 0;
         int verticalScroll = 0;
-        _text!.GetScroll(ref horizontalScroll, ref verticalScroll);
+        TextView.GetScroll(ref horizontalScroll, ref verticalScroll);
         if (_showingMissions)
         {
             _missionScroll = verticalScroll;
@@ -185,21 +165,21 @@ public class NeuroNetStoryStar : WindowControl
         }
         _showingMissions = missions;
         _pendingScroll = missions ? _missionScroll : _logScroll;
-        if (_missionButton != null && _logButton != null)
+        if (_tabs is { } tabs)
         {
-            _missionButton.SetSelected(missions);
-            _missionText!.SetSelected(missions);
-            _logButton.SetSelected(!missions);
-            _logText!.SetSelected(!missions);
+            tabs.MissionButton.SetSelected(missions);
+            tabs.MissionText.SetSelected(missions);
+            tabs.LogButton.SetSelected(!missions);
+            tabs.LogText.SetSelected(!missions);
         }
         UpdateLog();
     }
 
     private void UpdateLog()
     {
-        _text!.Clear();
+        TextView.Clear();
         RenderDisplayList list = new RenderDisplayList();
-        list.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Text)));
+        list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
         List<FormattedText> log = MissionLog();
         _shownEntryCount = log.Count;
         if (_shownEntryCount == 0)
@@ -249,7 +229,7 @@ public class NeuroNetStoryStar : WindowControl
                             }
                         }
                     }
-                    list.Nodes.Add(new RdlEntry(new StyleNode(isCurrentObjective ? RichTextStyle.Highlight : RichTextStyle.Text)));
+                    list.Nodes.Add(new RdlEntry(new StyleNode(isCurrentObjective ? TextStyle.Highlight : TextStyle.Text)));
                 }
                 else
                 {
@@ -268,15 +248,15 @@ public class NeuroNetStoryStar : WindowControl
                 bool isDeathMessage = entry.StringId == ResourceStrings.IdsYouAreDead;
                 if (isDeathMessage)
                 {
-                    list.Nodes.Add(new RdlEntry(new StyleNode(RichTextStyle.Highlight)));
+                    list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Highlight)));
                 }
 
                 if (fullText.IndexOf(':') < 0 && !isDeathMessage)
                 {
-                    uint heading = IdsHeadingPersonal;
+                    StringId heading = IdsHeadingPersonal;
                     if (_showingMissions)
                     {
-                        bool first = NeuroNetMainButton.Opened!.IsStoryPending() && !notFirst;
+                        bool first = NeuroNetMainButton.Required.IsStoryPending() && !notFirst;
                         heading = first ? IdsHeadingFailure : IdsHeadingObjective;
                     }
                     string headed = "";
@@ -291,11 +271,11 @@ public class NeuroNetStoryStar : WindowControl
                 notFirst = true;
             }
         }
-        _text.Append(list);
+        TextView.Append(list);
         list.Delete();
     }
 
-    public override bool HandleCommand(int command, WindowControl? sender, int value)
+    public override bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
     {
         if (command == WindowCommand.Show)
         {
@@ -317,7 +297,7 @@ public class NeuroNetStoryStar : WindowControl
         return false;
     }
 
-    public override bool HandleMessage(uint message, WindowControl? sender, int value)
+    public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
         if (message != ControlNotification.Clicked)
         {
@@ -340,13 +320,13 @@ public class NeuroNetStoryStar : WindowControl
             return true;
         }
 
-        if (isSender(_missionButton))
+        if (isSender(_tabs?.MissionButton))
         {
             Select(true);
             return true;
         }
 
-        if (isSender(_logButton))
+        if (isSender(_tabs?.LogButton))
         {
             Select(false);
             return true;
@@ -362,7 +342,7 @@ public class NeuroNetStoryStar : WindowControl
         if (isSender(_loadButton))
         {
             closeWindow();
-            NeuroNetLoadSave.Open(NeuroNetLoadSave.ModeStoryLoad);
+            NeuroNetLoadSave.Open(LoadSaveMode.StoryLoad);
             return true;
         }
 
@@ -377,7 +357,7 @@ public class NeuroNetStoryStar : WindowControl
         {
             closeWindow();
             NeuroNet.KeepStoryObjectives = true;
-            Intro.SetReturnMode(Intro.ReturnRespawn);
+            Intro.SetReturnMode(IntroReturnMode.Respawn);
             KeyMap.SendEvent(UserCommand.ExitGame, false);
             return true;
         }
@@ -385,7 +365,7 @@ public class NeuroNetStoryStar : WindowControl
         if (isSender(_newPlayerButton))
         {
             closeWindow();
-            Intro.SetReturnMode(Intro.ReturnCharacters);
+            Intro.SetReturnMode(IntroReturnMode.Characters);
             KeyMap.SendEvent(UserCommand.ExitGame, false);
             return true;
         }
@@ -394,7 +374,7 @@ public class NeuroNetStoryStar : WindowControl
         {
             closeWindow();
             ListServer.Disconnect();
-            Intro.SetReturnMode(Intro.ReturnServerList);
+            Intro.SetReturnMode(IntroReturnMode.ServerList);
             KeyMap.SendEvent(UserCommand.ExitGame, false);
             return true;
         }
@@ -406,19 +386,19 @@ public class NeuroNetStoryStar : WindowControl
     {
         if (!GameMode.IsSinglePlayer())
         {
-            Intro.SetReturnMode(Intro.ReturnRespawn);
+            Intro.SetReturnMode(IntroReturnMode.Respawn);
             KeyMap.SendEvent(UserCommand.ExitGame, false);
             return;
         }
 
         CharacterId id = new CharacterId();
-        if (LoginManager.Instance.RequestCharacters() == 1)
+        if (LoginManager.Instance.RequestCharacters() == WaitResult.Received)
         {
             int count = LoginManager.Instance.GetCharacterCount();
             for (int characterIndex = 0; characterIndex < count; characterIndex++)
             {
-                CharacterSet.CharacterInfo? character = LoginManager.Instance.GetCharacter(characterIndex);
-                if (character!.IsAutoSave)
+                CharacterSet.CharacterInfo character = LoginManager.Instance.RequireCharacter(characterIndex);
+                if (character.IsAutoSave)
                 {
                     id = character.Id;
                     break;
@@ -437,7 +417,7 @@ public class NeuroNetStoryStar : WindowControl
         }
 
         GameLog.Error("Failed to find character to reload");
-        NeuroNetLoadSave.Open(NeuroNetLoadSave.ModeStoryLoad);
+        NeuroNetLoadSave.Open(LoadSaveMode.StoryLoad);
     }
 
     public override void Draw()
@@ -445,7 +425,7 @@ public class NeuroNetStoryStar : WindowControl
         base.Draw();
         if (_pendingScroll >= 0)
         {
-            _text!.SetScroll(0, _pendingScroll);
+            TextView.SetScroll(0, _pendingScroll);
             _pendingScroll = -1;
         }
     }
@@ -493,44 +473,44 @@ public class NeuroNetStoryStar : WindowControl
         }
     }
 
-    public static void SetMissionMessage(FormattedText message, uint kind)
+    public static void SetMissionMessage(FormattedText message, MissionMessageType kind)
     {
         switch (kind)
         {
-            case StoryMessageStart:
+            case MissionMessageType.Start:
                 CutMissionLog();
                 return;
 
-            case StoryMessageFailed:
-            case StoryMessageSucceeded:
-            case StoryMessageFailure:
-            case StoryMessageSuccess:
+            case MissionMessageType.Failed:
+            case MissionMessageType.Succeeded:
+            case MissionMessageType.Failure:
+            case MissionMessageType.Success:
                 {
                     FormattedText text = new FormattedText();
                     switch (kind)
                     {
-                        case StoryMessageFailed:
-                            text.BeginMadLib(message.StringId == FormattedStringIds.IdsSpace ? IdsResultFailure : message.StringId);
+                        case MissionMessageType.Failed:
+                            text.BeginMadLib(message.StringId == FormattedStringIds.IdsSpace ? MissionBase.IdsMissionFailed : message.StringId);
                             break;
 
-                        case StoryMessageSucceeded:
-                            text.BeginMadLib(message.StringId == FormattedStringIds.IdsSpace ? IdsResultSuccess : message.StringId);
+                        case MissionMessageType.Succeeded:
+                            text.BeginMadLib(message.StringId == FormattedStringIds.IdsSpace ? MissionBase.IdsMissionSucceeded : message.StringId);
                             break;
 
-                        case StoryMessageFailure:
+                        case MissionMessageType.Failure:
                             ClearObjectives();
                             break;
 
-                        case StoryMessageSuccess:
+                        case MissionMessageType.Success:
                             ClearObjectives();
-                            text.BeginMadLib(IdsResultSuccess);
+                            text.BeginMadLib(MissionBase.IdsMissionSucceeded);
                             break;
                     }
 
-                    if (text.StringId != 0)
+                    if (text.StringId != StringId.None)
                     {
                         QueueObjective(text);
-                        if (kind == StoryMessageFailure || kind == StoryMessageSuccess)
+                        if (kind == MissionMessageType.Failure || kind == MissionMessageType.Success)
                         {
                             LogObjective(message);
                         }
@@ -544,30 +524,30 @@ public class NeuroNetStoryStar : WindowControl
                 }
                 break;
 
-            case StoryMessageShipLost:
+            case MissionMessageType.ShipLost:
                 LogObjective(message);
                 break;
 
             default:
-                if (kind == StoryMessageObjective || kind == StoryMessageObjectiveHistory)
+                if (kind == MissionMessageType.Objective || kind == MissionMessageType.ObjectiveHistory)
                 {
                     QueueObjective(message);
                 }
-                if (kind == StoryMessageHistory || kind == StoryMessageObjectiveHistory)
+                if (kind == MissionMessageType.History || kind == MissionMessageType.ObjectiveHistory)
                 {
                     LogObjective(message);
                 }
                 return;
         }
 
-        if (kind != StoryMessageFailed && kind != StoryMessageShipLost)
+        if (kind != MissionMessageType.Failed && kind != MissionMessageType.ShipLost)
         {
             return;
         }
 
         if (!GameMode.IsSinglePlayer() && WindowManager.HasCapture())
         {
-            NeuroNetMainButton.Opened!.SetStoryPending(true);
+            NeuroNetMainButton.Required.SetStoryPending(true);
             Mouse.SetEnabled(true);
             return;
         }
@@ -579,9 +559,9 @@ public class NeuroNetStoryStar : WindowControl
         {
             WindowManager.SetParent(s_openWindow, null);
             WindowManager.Destroy(s_openWindow);
-            NeuroNetMainButton.Opened!.Close();
+            NeuroNetMainButton.Required.Close();
         }
-        NeuroNetMainButton.Opened!.SetStoryPending(true);
+        NeuroNetMainButton.Required.SetStoryPending(true);
         WindowManager.NeuroNetDialogOpen = false;
         KeyMap.SendEvent(UserCommand.StoryStar, false);
         WindowManager.NeuroNetDialogOpen = true;
@@ -638,7 +618,7 @@ public class NeuroNetStoryStar : WindowControl
             FormattedText queued = text.Clone();
             objectives.Insert(0, queued);
             ResolveText(queued);
-            InterfaceSound.PlayOrRestart(InterfaceSound.GainLevel);
+            InterfaceSound.PlayOrRestart(InterfaceSoundId.GainLevel);
         }
 
         MissionObjectiveWindow? window = (MissionObjectiveWindow?)
@@ -666,50 +646,47 @@ public class NeuroNetStoryStar : WindowControl
             MissionObjective? objective = Player.GetObjective(objectiveIndex);
             if (objective != null)
             {
-                if ((objective.State & Player.ObjectiveQueueResetFlag) != 0)
+                if (objective.State.QueueReset)
                 {
                     ClearObjectives();
                 }
-                if ((objective.State & Player.ObjectiveLoggedFlag) != 0)
+                if (objective.State.Logged)
                 {
                     LogObjective(objective.Text);
                 }
-                if ((objective.State & Player.ObjectiveQueuedFlag) != 0)
+                if (objective.State.Queued)
                 {
                     QueueObjective(objective.Text);
                 }
-                objective.State &= Player.ObjectiveStateMask;
+                objective.State = new() { Kind = objective.State.Kind };
             }
         }
     }
 
-    internal const uint IdsResultFailure = 0x412;
-    internal const uint IdsResultSuccess = 0x4CF;
-    internal const uint IdsAwaitingObjective = 0x549C;
-    internal const uint IdsLevelUp = 0x3D3;
-    internal const uint IdsGameSaved = 0x762;
-    internal const uint IdsNoMissionInformation = 0x40F;
-    internal const uint IdsHeadingFailure = 0x3DB;
-    internal const uint IdsHeadingObjective = 0x626;
-    internal const uint IdsHeadingPersonal = 0x63C;
-    internal const int IdsTitleSinglePlayer = 0x610;
-    internal const int IdsTitle = 0x62F;
-    internal const int IdsTipLoadAutosave = 0x320;
-    internal const int IdsTipLoadGame = 0x321;
-    internal const int IdsTipMainMenu = 0x322;
-    internal const int IdsTipMission = 0x323;
-    internal const int IdsTipLog = 0x324;
-    internal const int IdsTipRespawn = 0x5D0;
-    internal const int IdsTipNewPlayer = 0x5D1;
-    internal const int IdsTipNewServer = 0x5D2;
-    internal const int IdsLoadAutosave = 0x652;
-    internal const int IdsLoadGame = 0x653;
-    internal const int IdsMainMenu = 0x655;
-    internal const int IdsRespawn = 0x751;
-    internal const int IdsNewPlayer = 0x5CE;
-    internal const int IdsNewServer = 0x5CF;
-    internal const int IdsMission = 0x628;
-    internal const int IdsLog = 0x629;
+    internal const StringId IdsAwaitingObjective = (StringId)0x549C;
+    internal const StringId IdsLevelUp = (StringId)0x3D3;
+    internal const StringId IdsNoMissionInformation = (StringId)0x40F;
+    internal const StringId IdsHeadingFailure = (StringId)0x3DB;
+    internal const StringId IdsHeadingObjective = (StringId)0x626;
+    internal const StringId IdsHeadingPersonal = (StringId)0x63C;
+    internal const StringId IdsTitleSinglePlayer = (StringId)0x610;
+    internal const StringId IdsTitle = (StringId)0x62F;
+    internal const StringId IdsTipLoadAutosave = (StringId)0x320;
+    internal const StringId IdsTipLoadGame = (StringId)0x321;
+    internal const StringId IdsTipMainMenu = (StringId)0x322;
+    internal const StringId IdsTipMission = (StringId)0x323;
+    internal const StringId IdsTipLog = (StringId)0x324;
+    internal const StringId IdsTipRespawn = (StringId)0x5D0;
+    internal const StringId IdsTipNewPlayer = (StringId)0x5D1;
+    internal const StringId IdsTipNewServer = (StringId)0x5D2;
+    internal const StringId IdsLoadAutosave = (StringId)0x652;
+    internal const StringId IdsLoadGame = (StringId)0x653;
+    internal const StringId IdsMainMenu = (StringId)0x655;
+    internal const StringId IdsRespawn = (StringId)0x751;
+    internal const StringId IdsNewPlayer = (StringId)0x5CE;
+    internal const StringId IdsNewServer = (StringId)0x5CF;
+    internal const StringId IdsMission = (StringId)0x628;
+    internal const StringId IdsLog = (StringId)0x629;
     internal static readonly Vector s_starOnBar = new(0.40800002f, 0.459f, -1.25f);
     internal static readonly Vector s_starInCorner = new(0.0f, 0.29f, -1.25f);
     internal static List<FormattedText>? s_missionLog;
@@ -741,82 +718,70 @@ public class NeuroNetStoryStar : WindowControl
     internal static float s_quietTime = 0.0f;
     internal static uint s_newRank = 0;
 
-    internal static uint ValueOf(FormattedText.Argument? formatValue)
-    {
-        return formatValue!.Value is uint bits ? bits : 0;
-    }
-
-    internal static void SetValue(FormattedText.Argument? formatValue, uint value)
-    {
-        formatValue!.Value = value;
-    }
-
     internal static void ResolveText(FormattedText text)
     {
         for (FormattedText.Argument? formatValue = text.Arguments; formatValue != null; formatValue = formatValue.Next)
         {
             switch (formatValue.Type)
             {
-                case 'S':
+                case FormattedArgumentType.System:
                     {
-                        Universe.StarSystem? system = Universe.GetSystem(ValueOf(formatValue));
-                        SetValue(formatValue, system != null ? system.GetName() : 0);
+                        Universe.StarSystem? system = Universe.GetSystem(new SystemId(formatValue.Number));
+                        formatValue.StringId = system != null ? system.GetName() : StringId.None;
                     }
                     break;
 
-                case 'B':
+                case FormattedArgumentType.Base:
                     {
-                        Universe.Base? @base = Universe.GetBase(ValueOf(formatValue));
-                        SetValue(formatValue, @base != null ? @base.GetName() : 0);
+                        Universe.Base? @base = Universe.GetBase(new BaseId(formatValue.Number));
+                        formatValue.StringId = @base != null ? @base.GetName() : StringId.None;
                     }
                     break;
 
-                case 'G':
+                case FormattedArgumentType.Good:
                     {
-                        GoodInfo? good = GoodList.FindById(ValueOf(formatValue));
-                        SetValue(formatValue, good != null ? (uint)good.IdsName : 0);
+                        GoodInfo? good = GoodList.FindById(new GoodId(formatValue.Number));
+                        formatValue.StringId = good != null ? good.IdsName : StringId.None;
                     }
                     break;
 
-                case 'N':
-                    if (formatValue.Value != null)
+                case FormattedArgumentType.NavigationMarker:
+                    if (formatValue.Marker != null)
                     {
-                        FormattedText.NavigationMarker marker = (FormattedText.NavigationMarker)formatValue.Value;
-                        uint name = marker.IdsName;
-                        SetValue(formatValue, name);
-                        formatValue.Type = 'M';
+                        formatValue.StringId = formatValue.Marker.IdsName;
+                        formatValue.Type = FormattedArgumentType.NavigationMarkerName;
                     }
                     break;
 
-                case 'R':
+                case FormattedArgumentType.ReputationInstance:
                     {
-                        int reputationId = (int)ValueOf(formatValue);
+                        int reputationId = (int)formatValue.Number;
                         FormattedText first = new FormattedText();
                         FormattedText last = new FormattedText();
                         string? name = null;
-                        SetValue(formatValue, Reputation.Vibe.GetName(reputationId, first, last, ref name) != 0 ? first.StringId : 0);
+                        formatValue.StringId = !Reputation.Vibe.GetName(reputationId, first, last, ref name) ? first.StringId : StringId.None;
                     }
                     break;
 
-                case 'F':
+                case FormattedArgumentType.ReputationGroup:
                     {
-                        uint name = Reputation.GetName(ValueOf(formatValue));
-                        SetValue(formatValue, name == unchecked((uint)-1) ? 0 : name);
+                        StringId name = Reputation.GetName(new ReputationGroupId(formatValue.Number));
+                        formatValue.StringId = name == StringId.Invalid ? StringId.None : name;
                     }
                     break;
 
-                case 'Z':
+                case FormattedArgumentType.Zone:
                     {
-                        Universe.Zone? zone = Universe.GetZone(ValueOf(formatValue));
+                        Universe.Zone? zone = Universe.GetZone(formatValue.Number);
                         if (zone != null)
                         {
-                            SetValue(formatValue, zone.GetName());
+                            formatValue.StringId = zone.GetName();
                         }
                     }
                     break;
 
-                case '!':
-                    ResolveText((FormattedText)formatValue.Value!);
+                case FormattedArgumentType.Text:
+                    ResolveText(formatValue.RequiredText);
                     break;
             }
         }
@@ -826,7 +791,7 @@ public class NeuroNetStoryStar : WindowControl
     {
         int start = position;
         int end = position + size;
-        if (text.StringId == 0)
+        if (text.StringId == StringId.None)
         {
             chars[position] = '\0';
             return 0;
@@ -880,46 +845,46 @@ public class NeuroNetStoryStar : WindowControl
                 }
             }
 
-            FormattedText.Argument? formatValue = text.FindArgument(argumentIndex, character);
+            FormattedText.Argument? formatValue = text.FindArgument(argumentIndex, (FormattedArgumentType)character);
             if (formatValue == null)
             {
                 continue;
             }
 
-            uint value = ValueOf(formatValue);
-            switch (character)
+            uint value = formatValue.Number;
+            switch ((FormattedArgumentType)character)
             {
-                case 'M':
-                    if (includeMarkerNames && value != FormattedStringIds.IdsNone)
+                case FormattedArgumentType.NavigationMarkerName:
+                    if (includeMarkerNames && formatValue.StringId != FormattedStringIds.IdsNone)
                     {
-                        ResourceStrings.Append(chars, ref position, end, value);
+                        ResourceStrings.Append(chars, ref position, end, formatValue.StringId);
                     }
                     break;
 
-                case 's':
-                case 'S':
-                case 'B':
-                case 'G':
-                case 'R':
-                    if (value != FormattedStringIds.IdsNone)
+                case FormattedArgumentType.String:
+                case FormattedArgumentType.System:
+                case FormattedArgumentType.Base:
+                case FormattedArgumentType.Good:
+                case FormattedArgumentType.ReputationInstance:
+                    if (formatValue.StringId != FormattedStringIds.IdsNone)
                     {
-                        ResourceStrings.Append(chars, ref position, end, value);
+                        ResourceStrings.Append(chars, ref position, end, formatValue.StringId);
                     }
                     break;
 
-                case 'F':
+                case FormattedArgumentType.ReputationGroup:
                     if (variant < 0)
                     {
-                        ResourceStrings.Append(chars, ref position, end, value);
+                        ResourceStrings.Append(chars, ref position, end, formatValue.StringId);
                     }
                     else
                     {
                         ResourceStrings.Append(chars, ref position, end,
-                            FormattedStringIds.FactionCount * (uint)variant + value - FormattedStringIds.IdsFactionFirst + FormattedStringIds.IdsFactionVariants);
+                            FormattedStringIds.IdsFactionVariants + FormattedStringIds.FactionCount * (uint)variant + (formatValue.StringId - FormattedStringIds.IdsFactionFirst));
                     }
                     break;
 
-                case 'd':
+                case FormattedArgumentType.Int:
                     {
                         string number = "";
                         NeuroNetInventory.FormatNumber(ref number, (int)value, FormattedStringIds.IdsNumberPrefix);
@@ -933,40 +898,40 @@ public class NeuroNetStoryStar : WindowControl
                     }
                     break;
 
-                case 'Z':
+                case FormattedArgumentType.Zone:
                     if (value >= FormattedStringIds.MapGridCells)
                     {
                         if (variant < 0)
                         {
-                            ResourceStrings.Append(chars, ref position, end, value);
+                            ResourceStrings.Append(chars, ref position, end, formatValue.StringId);
                         }
                         else
                         {
-                            ResourceStrings.Append(chars, ref position, end, 200 * (uint)variant + value - FormattedStringIds.IdsZoneFirst + FormattedStringIds.IdsZoneVariants);
+                            ResourceStrings.Append(chars, ref position, end, FormattedStringIds.IdsZoneVariants + 200 * (uint)variant + (formatValue.StringId - FormattedStringIds.IdsZoneFirst));
                         }
                     }
                     else
                     {
-                        uint row = ((value >> 3) & 7) + FormattedStringIds.IdsGridLetters;
-                        uint column = (value & 7) + FormattedStringIds.IdsGridDigits;
-                        ResourceStrings.Append(chars, ref position, end, variant < 0 ? FormattedStringIds.IdsSector : 200 * (uint)variant + FormattedStringIds.IdsSectorVariants);
+                        StringId row = FormattedStringIds.IdsGridLetters + ((value >> 3) & 7);
+                        StringId column = FormattedStringIds.IdsDigits + (value & 7);
+                        ResourceStrings.Append(chars, ref position, end, variant < 0 ? FormattedStringIds.IdsSector : FormattedStringIds.IdsSectorVariants + 200 * (uint)variant);
                         ResourceStrings.Append(chars, ref position, end, FormattedStringIds.IdsSpace);
                         ResourceStrings.Append(chars, ref position, end, column);
                         ResourceStrings.Append(chars, ref position, end, row);
                     }
                     break;
 
-                case 'I':
+                case FormattedArgumentType.Installation:
                     ResourceStrings.Append(chars, ref position, end,
                         FormattedStringIds.DescriptionCount * (uint)(variant > 0 ? variant : 0) + value + FormattedStringIds.IdsInstallations);
                     break;
 
-                case 'L':
+                case FormattedArgumentType.Loot:
                     ResourceStrings.Append(chars, ref position, end, FormattedStringIds.DescriptionCount * (uint)(variant > 0 ? variant : 0) + value + FormattedStringIds.IdsLoot);
                     break;
 
-                case '!':
-                    position += FormatText((FormattedText)formatValue.Value!, chars, position, end - position,
+                case FormattedArgumentType.Text:
+                    position += FormatText(formatValue.RequiredText, chars, position, end - position,
                         includeMarkerNames);
                     break;
             }
@@ -1001,10 +966,10 @@ public class NeuroNetStoryStar : WindowControl
         MissionLogData log = new MissionLogData();
         if (entry != null)
         {
-            log.Type = 1;
+            log.Change = MissionLogChange.Prepend;
             log.Entries.Add(entry.Clone());
         }
-        ClientMain.Server!.SetMissionLog(Player.ClientId, log);
+        ClientMain.Server.SetMissionLog(Player.ClientId, log);
     }
 
     internal static void QueueObjective(FormattedText next)
@@ -1101,5 +1066,24 @@ public class NeuroNetStoryStar : WindowControl
         }
         objectives.Clear();
         s_objectiveShownQueued = false;
+    }
+
+    private sealed class ViewTabs
+    {
+        public readonly WireButtonControl MissionButton;
+        public readonly TextControl MissionText;
+        public readonly WireButtonControl LogButton;
+        public readonly TextControl LogText;
+
+        public ViewTabs(NeuroNetStoryStar window)
+        {
+            MissionButton = window.CreateButton("MissionButton", "ui_select_item", new Vector(-0.203f, -0.21f, 0.0f),
+                new Vector(0.133f, 0.026f, 0.0f), false, IdsTipMission, UserCommand.None);
+            MissionText = window.CreateText("MissionText", "ButtonText", new Vector(-0.334f, -0.188f, 0.0f), null, 0.266f, 0.03f,
+                IdsMission, TextAlignment.Center, StringId.None, true);
+            LogButton = window.CreateButton("LogButton", "ui_select_item", new Vector(0.201f, -0.21f, 0.0f),
+                new Vector(0.133f, 0.026f, 0.0f), false, IdsTipLog, UserCommand.None);
+            LogText = window.CreateText("LogText", "ButtonText", new Vector(0.068f, -0.188f, 0.0f), null, 0.268f, 0.03f, IdsLog, TextAlignment.Center, StringId.None, true);
+        }
     }
 }

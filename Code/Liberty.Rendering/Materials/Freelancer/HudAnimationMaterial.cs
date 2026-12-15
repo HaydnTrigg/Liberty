@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Components;
+using Liberty.Files;
 using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Freelancer;
@@ -11,8 +12,6 @@ public sealed class HudAnimationMaterial : StandardMaterial
     private bool _animate;
 
     public override string TypeName => "HUDAnimMaterial";
-
-    public override MaterialFlags Flags => (AlphaBlend ? MaterialFlags.Translucent : 0) | MaterialFlags.OpacityPass;
 
     public override bool Update(float seconds)
     {
@@ -35,7 +34,7 @@ public sealed class HudAnimationMaterial : StandardMaterial
         Span<float> transform = new float[16];
         if (_animation != null && _animation.GetTransform(transform))
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformCount2);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
             Pipeline.SetTextureTransform(0, transform);
         }
         return true;
@@ -49,18 +48,18 @@ public sealed class HudAnimationMaterial : StandardMaterial
         }
         if (_animation != null)
         {
-            Pipeline.SetStageState(0, StageState.TextureTransformFlags, D3D8Values.TextureTransformDisable);
+            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
         }
         return base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, uint primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, MaterialRenderFlags flags)
+    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        if (!_animate || (flags & MaterialRenderFlags.Prebound) == 0)
+        if (!_animate || !options.Prebound)
         {
             return true;
         }
-        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, flags) >= GraphicsResult.Ok;
+        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
     }
 
     public override void Dispose()
@@ -72,7 +71,7 @@ public sealed class HudAnimationMaterial : StandardMaterial
 
     private void RefreshAnimation()
     {
-        if (Services.Library.GetGlobalOption(MaterialLibrary.HudAnimationOption, out uint enabled))
+        if (Services.Library.GetGlobalOption(GlobalMaterialOption.HudAnimation, out uint enabled))
         {
             _animate = enabled >= 1;
         }

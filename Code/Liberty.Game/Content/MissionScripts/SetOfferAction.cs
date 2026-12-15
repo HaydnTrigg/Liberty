@@ -4,16 +4,16 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class SetOfferAction : TriggerAction
 {
-    public uint Text;
+    public StringId Text;
 
-    public SetOfferAction(MissionBase? mission) : base(mission)
+    public SetOfferAction(MissionBase mission) : base(mission)
     {
-        Text = 0;
+        Text = StringId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Text = (uint)ini.GetValueInt(0);
+        Text = (StringId)ini.GetValueInt(0);
     }
 
     public override void Execute()
@@ -21,7 +21,7 @@ public class SetOfferAction : TriggerAction
         FormattedText offer = Mission.MissionOffer;
         offer.Clear();
         offer.BeginMadLib(Text);
-        if (offer.StringId != 1 && offer.StringId != 0)
+        if (offer.StringId != FormattedStringIds.IdsSpace && offer.StringId != StringId.None)
         {
             Player.DisplayMissionMessage(Mission.OwnerClient, offer, MissionMessageType.History, true);
         }

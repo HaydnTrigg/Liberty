@@ -4,7 +4,7 @@ namespace Liberty.Client.Bases;
 
 public static class RoomCamera
 {
-    public static BaseCamera? Create(Csys frame, ScreenRectangle rect, float fov, float znear, float zfar)
+    public static BaseCamera Create(Csys frame, ScreenRectangle rect, float fov, float znear, float zfar)
     {
         global::Liberty.Engine.Cameras.ViewPane pane = ScreenRectangle.ToViewPane(rect);
         BaseCamera camera = new BaseCamera(pane);
@@ -18,7 +18,7 @@ public static class RoomCamera
         return camera;
     }
 
-    public static BaseCamera? CreateDefault()
+    public static BaseCamera CreateDefault()
     {
         Csys frame = new();
         frame.SetIdentity();
@@ -30,34 +30,34 @@ public static class RoomCamera
         camera?.Delete();
     }
 
-    public static void SetPosition(BaseCamera? camera, in Vector position)
+    public static void SetPosition(BaseCamera camera, in Vector position)
     {
-        camera!.SetPosition(position);
+        camera.SetPosition(position);
     }
 
-    public static void SetOrientation(BaseCamera? camera, in Matrix3 orientation)
+    public static void SetOrientation(BaseCamera camera, in Matrix3 orientation)
     {
-        camera!.SetOrientation(orientation);
+        camera.SetOrientation(orientation);
     }
 
-    public static void SetTransform(BaseCamera? camera, in Transform transform)
+    public static void SetTransform(BaseCamera camera, in Transform transform)
     {
-        camera!.SetTransform(transform);
+        camera.SetTransform(transform);
     }
 
-    public static void SetFov(BaseCamera? camera, float fov)
+    public static void SetFov(BaseCamera camera, float fov)
     {
-        global::Liberty.Engine.Cameras.ViewPane pane = camera!.GetPane()!.Value;
+        global::Liberty.Engine.Cameras.ViewPane pane = camera.GetPane();
         camera.SetFov(fov, pane.Right - pane.Left + 1, pane.Bottom - pane.Top + 1);
     }
 
-    public static void SetZNear(BaseCamera? camera, float znear)
+    public static void SetZNear(BaseCamera camera, float znear)
     {
-        camera!.SetZnear(znear);
+        camera.SetZnear(znear);
     }
 
-    public static void SetZFar(BaseCamera? camera, float zfar)
+    public static void SetZFar(BaseCamera camera, float zfar)
     {
-        camera!.SetZfar(zfar);
+        camera.SetZfar(zfar);
     }
 }

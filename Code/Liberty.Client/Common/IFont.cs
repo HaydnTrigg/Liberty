@@ -2,7 +2,7 @@ namespace Liberty.Client.Common;
 
 public interface IFont
 {
-    string? GetNickname();
+    string GetNickname();
 
     float GetFixedHeight();
 
@@ -16,7 +16,7 @@ public interface IFont
 
     TextSize GetSize(string? text, int length);
 
-    int CountFit(uint width, string? text, int length);
+    int CountFit(uint width, string text, int length);
 
-    void GetWidths(string? text, int length, global::System.Span<int> widths);
+    void GetWidths(string text, int length, global::System.Span<int> widths);
 }

@@ -6,13 +6,13 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class ProjectileHitCondition : TriggerCondition
 {
-    public ProjectileHitCondition(MissionBase? mission) : base(mission)
+    public ProjectileHitCondition(MissionBase mission) : base(mission)
     {
         Target = "";
         Source = "";
         RequiredHits = 1;
-        TargetId = 0;
-        SourceId = 0;
+        TargetId = ObjectId.None;
+        SourceId = ObjectId.None;
         HitCount = 0;
     }
 
@@ -22,9 +22,9 @@ public class ProjectileHitCondition : TriggerCondition
 
     public int RequiredHits;
 
-    public uint TargetId;
+    public ObjectId TargetId;
 
-    public uint SourceId;
+    public ObjectId SourceId;
 
     public int HitCount;
 
@@ -48,30 +48,28 @@ public class ProjectileHitCondition : TriggerCondition
         HitCount = 0;
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        if (data == null)
+        if (message is not DamageMessage hit)
         {
             return false;
         }
 
-        DamageMessage hit = (DamageMessage)data;
-
-        if (NicknameId.IsNull(TargetId))
+        if (!TargetId.IsValid)
         {
             TargetId = Mission.FindObjectId(Target);
         }
-        if (Source.Length != 0 && NicknameId.IsNull(SourceId))
+        if (Source.Length != 0 && !SourceId.IsValid)
         {
             SourceId = Mission.FindObjectId(Source);
         }
 
-        return !NicknameId.IsNull(TargetId) && hit.Object == TargetId && TriggerCondition.Matches(hit.Inflictor, SourceId) && ++HitCount >= RequiredHits;
+        return TargetId.IsValid && hit.Object == TargetId && TriggerCondition.Matches(hit.Inflictor, SourceId) && ++HitCount >= RequiredHits;
     }
 
-    public override void Save(TextWriter? file)
+    public override void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"Cnd_ProjHit = {HitCount}"));
+        file.WriteLine(Invariant($"Cnd_ProjHit = {HitCount}"));
     }
 
     public override void Load(IniFileReader ini)

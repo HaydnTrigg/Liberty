@@ -1,22 +1,25 @@
+using System;
+using Liberty.Game.Common.Notifications;
+
 namespace Liberty.Client.Flight;
 
 public class ClientEquip : INotify
 {
     public Equip? Equipment;
-    public ClientGameObject? Owner;
+    public readonly ClientGameObject Owner;
     public Archetype.Explosion? SeparationExplosion;
 
-    public ClientEquip(Equip? equipment, ClientGameObject? owner)
+    public ClientEquip(Equip equipment, ClientGameObject owner)
     {
         this.Equipment = equipment;
         this.Owner = owner;
         SeparationExplosion = null;
 
-        equipment!.ConnectClientEquip(this);
+        equipment.ConnectClientEquip(this);
         AttachedEquip? attached = AttachedEquip.Cast(equipment);
-        if (attached != null && !attached.AttachedEquipmentArchetype()!.SeparationExplosion.IsEmpty())
+        if (attached != null && !attached.AttachedEquipmentArchetype().SeparationExplosion.IsEmpty())
         {
-            SeparationExplosion = Archetype.GetExplosion(attached.AttachedEquipmentArchetype()!.SeparationExplosion);
+            SeparationExplosion = Archetype.GetExplosion(attached.AttachedEquipmentArchetype().SeparationExplosion);
             if (SeparationExplosion != null)
             {
                 ExplosionResources.AddReference(SeparationExplosion);
@@ -38,11 +41,11 @@ public class ClientEquip : INotify
 
     public void Delete() => Destruct();
 
-    public virtual void Notify(INotify.Event @event, object? data)
+    public virtual void Notify(Notification notification)
     {
-        if (@event == INotify.Event.EquipDisconnecting)
+        if (notification is EquipDisconnectingNotification)
         {
-            Equipment!.NotifyDisconnecting(this);
+            RequiredEquipment.NotifyDisconnecting(this);
             Equipment = null;
         }
     }
@@ -54,6 +57,8 @@ public class ClientEquip : INotify
 
     public bool OwnerIsLivingPlayer()
     {
-        return Owner == Space.GetPlayer() && !Owner!.IsVanished() && Ship.Cast(Owner)!.GetHitPoints() > 0.0f;
+        return Owner == Space.GetPlayer() && !Owner.IsVanished() && ((Ship)Owner.RequiredCommonObject).GetHitPoints() > 0.0f;
     }
+
+    public Equip RequiredEquipment => Equipment ?? throw new InvalidOperationException("The equipment is disconnected.");
 }

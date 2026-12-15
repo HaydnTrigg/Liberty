@@ -1,3 +1,6 @@
+using Liberty.Game.Common.Ai;
+using Liberty.Game.Server;
+
 namespace Liberty.Game.Common;
 
 public class BehaviorStateGraph
@@ -12,7 +15,7 @@ public class BehaviorStateGraph
     }
 
     public int Id;
-    public int Escort;
+    public StateGraphs.GraphType Kind;
     public string Name = "";
-    public float[][] Weights = Arrays.Jagged<float>(21, 21);
+    public float[][] Weights = Arrays.Jagged<float>(BehaviorTypes.Count, BehaviorTypes.Count);
 }

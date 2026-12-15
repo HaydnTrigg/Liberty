@@ -2,10 +2,10 @@ namespace Liberty.Client.Common;
 
 public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVertex
 {
-    public uint Type;
+    public global::Liberty.Files.PrimitiveType Type;
     public TVertex[]? VertexBuffer;
     public uint CurrentVertex;
-    public global::Liberty.Graphics.VertexFormat FvfVertexFlags;
+    public global::Liberty.Platform.VertexFormat FvfVertexFlags;
     public ushort[]? IndexBuffer;
     public uint CurrentIndex;
 
@@ -25,7 +25,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
 
     public PrimitiveBuilder(global::Liberty.Graphics.RenderPipeline? pipeline = null, uint blockSize = 128)
     {
-        Type = global::Liberty.Graphics.D3D8Values.PrimitivePointList;
+        Type = global::Liberty.Files.PrimitiveType.PointList;
         VertexBuffer = null;
         CurrentVertex = 0;
         FvfVertexFlags = TVertex.FvfVertexTypeFlags;
@@ -116,31 +116,31 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         switch (mode)
         {
             case PrimitiveMode.Points:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitivePointList;
+                Type = global::Liberty.Files.PrimitiveType.PointList;
                 break;
             case PrimitiveMode.Lines:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveLineList;
+                Type = global::Liberty.Files.PrimitiveType.LineList;
                 break;
             case PrimitiveMode.LineLoop:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip;
+                Type = global::Liberty.Files.PrimitiveType.LineStrip;
                 InsertAtEnd = true;
                 break;
             case PrimitiveMode.LineStrip:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveLineStrip;
+                Type = global::Liberty.Files.PrimitiveType.LineStrip;
                 break;
             case PrimitiveMode.Triangles:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList;
+                Type = global::Liberty.Files.PrimitiveType.TriangleList;
                 break;
             case PrimitiveMode.TriangleStrip:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveTriangleStrip;
+                Type = global::Liberty.Files.PrimitiveType.TriangleStrip;
                 break;
             case PrimitiveMode.Polygon:
             case PrimitiveMode.TriangleFan:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveTriangleFan;
+                Type = global::Liberty.Files.PrimitiveType.TriangleFan;
                 break;
             case PrimitiveMode.QuadStrip:
             case PrimitiveMode.Quads:
-                Type = global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList;
+                Type = global::Liberty.Files.PrimitiveType.TriangleList;
                 QuadMode = true;
                 break;
             default:
@@ -178,6 +178,10 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
         LastV = v;
     }
 
+    private TVertex[] RequiredVertexBuffer => VertexBuffer ?? throw new System.InvalidOperationException("The builder has no vertex buffer.");
+
+    private ushort[] RequiredIndexBuffer => IndexBuffer ?? throw new System.InvalidOperationException("The builder has no index buffer.");
+
     protected ref TVertex NextVertex()
     {
         if (QuadMode)
@@ -186,12 +190,12 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
             {
                 CurrentVertex += 2;
                 VerifyBuffer();
-                VertexBuffer![CurrentVertex - 2] = VertexBuffer[CurrentVertex - 5];
-                VertexBuffer[CurrentVertex - 1] = VertexBuffer[CurrentVertex - 3];
+                RequiredVertexBuffer[CurrentVertex - 2] = RequiredVertexBuffer[CurrentVertex - 5];
+                RequiredVertexBuffer[CurrentVertex - 1] = RequiredVertexBuffer[CurrentVertex - 3];
             }
             QuadVertexCount++;
         }
-        return ref VertexBuffer![CurrentVertex];
+        return ref RequiredVertexBuffer[CurrentVertex];
     }
 
     public ushort Vertex3f(float x, float y, float z)
@@ -217,27 +221,27 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
     public void IndexTriangle(uint first, uint second, uint third)
     {
         VerifyIndexBuffer(3);
-        IndexBuffer![CurrentIndex++] = (ushort)first;
-        IndexBuffer[CurrentIndex++] = (ushort)second;
-        IndexBuffer[CurrentIndex++] = (ushort)third;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)first;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)second;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)third;
     }
 
     public void IndexQuad(uint first, uint second, uint third, uint fourth)
     {
         VerifyIndexBuffer(6);
-        IndexBuffer![CurrentIndex++] = (ushort)first;
-        IndexBuffer[CurrentIndex++] = (ushort)second;
-        IndexBuffer[CurrentIndex++] = (ushort)third;
-        IndexBuffer[CurrentIndex++] = (ushort)first;
-        IndexBuffer[CurrentIndex++] = (ushort)third;
-        IndexBuffer[CurrentIndex++] = (ushort)fourth;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)first;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)second;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)third;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)first;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)third;
+        RequiredIndexBuffer[CurrentIndex++] = (ushort)fourth;
     }
 
     public void EndIndexed()
     {
         if (RenderPipeline != null)
         {
-            RenderPipeline.DrawIndexed<TVertex>(global::Liberty.Graphics.D3D8Values.PrimitiveTriangleList, FvfVertexFlags, VertexBuffer, CurrentVertex, IndexBuffer, CurrentIndex);
+            RenderPipeline.DrawIndexed<TVertex>(global::Liberty.Files.PrimitiveType.TriangleList, FvfVertexFlags, VertexBuffer, CurrentVertex, IndexBuffer, CurrentIndex);
         }
     }
 
@@ -250,7 +254,7 @@ public class PrimitiveBuilder<TVertex> where TVertex : unmanaged, IPrimitiveVert
 
         if (InsertAtEnd)
         {
-            VertexBuffer![CurrentVertex] = VertexBuffer[0];
+            RequiredVertexBuffer[CurrentVertex] = RequiredVertexBuffer[0];
             CurrentVertex++;
         }
 

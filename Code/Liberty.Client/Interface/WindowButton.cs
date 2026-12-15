@@ -100,7 +100,7 @@ public class WindowButton : WindowObject
 
         if (Visible)
         {
-            Object.Draw(WindowManager.Camera, false, 1.0f, 0);
+            Object.Draw(WindowManager.Camera, false, 1.0f);
         }
         if (Child != null)
             DrawOwn();
@@ -113,7 +113,7 @@ public class WindowButton : WindowObject
 
         float radius;
         Vector center;
-        EngineHost.Engine.GetInstanceBoundingSphere(@object.GetInstance(), global::Liberty.Engine.Scene.EngineFlags.None, out radius, out center);
+        EngineHost.Engine.GetInstanceBoundingSphere(@object.GetInstance(), out radius, out center);
         center += EngineHost.Engine.GetPosition(@object.GetInstance());
 
         return ScreenProjection.GetBoundingRectangle(WindowManager.Camera, center, radius, ref bounds);

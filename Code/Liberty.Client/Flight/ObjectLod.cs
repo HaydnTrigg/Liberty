@@ -1,3 +1,5 @@
+using Liberty.Engine.Cameras;
+
 namespace Liberty.Client.Flight;
 
 public class ObjectLod
@@ -6,14 +8,14 @@ public class ObjectLod
     {
     }
 
-    public ObjectLod(ushort visibility, short level)
+    public ObjectLod(Visibility visibility, LodLevel level)
     {
         this.Visibility = visibility;
         this.Level = level;
     }
 
-    public ushort Visibility;
-    public short Level;
+    public Visibility Visibility;
+    public LodLevel Level;
 
     public ObjectLod Clone()
     {

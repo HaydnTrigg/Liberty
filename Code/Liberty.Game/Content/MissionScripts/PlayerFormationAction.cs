@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
 
@@ -9,7 +10,9 @@ public class PlayerFormationAction : TriggerAction
 
     public Formation? Formation;
 
-    public PlayerFormationAction(MissionBase? mission) : base(mission)
+    private Formation RequiredFormation => Formation ?? throw new InvalidOperationException("The action has no formation.");
+
+    public PlayerFormationAction(MissionBase mission) : base(mission)
     {
         Ship = "";
     }
@@ -24,7 +27,7 @@ public class PlayerFormationAction : TriggerAction
     {
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            NpcGroups.FormShips([Mission.OwnerPlayer.GetShip(), Mission.FindShip(Ship)], Formation, false);
+            NpcGroups.FormShips([Mission.OwnerShip, Mission.RequireShip(Ship)], RequiredFormation, false);
         }
     }
 }

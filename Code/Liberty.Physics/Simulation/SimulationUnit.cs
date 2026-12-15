@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
 
@@ -11,8 +12,8 @@ internal class SimulationUnit
 	public bool HasFastObjects;
 	public bool JustSlowedDown;
 
-	public SimulationUnit PreviousUnit;
-	public SimulationUnit NextUnit;
+	public SimulationUnit? PreviousUnit;
+	public SimulationUnit? NextUnit;
 
 	public CoreList2 Cores = new CoreList2();
 	public VectorList<SimulationUnitControllerCoreList> ControllerCores = new VectorList<SimulationUnitControllerCoreList>();
@@ -29,7 +30,7 @@ internal class SimulationUnit
 		}
 	}
 
-	public MovementType GetUnitMovementType() { return (MovementType)_movementType; }
+	public MovementType GetUnitMovementType() { return _movementType; }
 	public void SetUnitMovementType(MovementType movementType) { _movementType = movementType; }
 
 	public void CalculateRedundants()
@@ -79,15 +80,14 @@ internal class SimulationUnit
 
 	public void AddController(IController newController)
 	{
-		SimulationUnitControllerCoreList controllerCoreList = new SimulationUnitControllerCoreList();
-		controllerCoreList.Controller = newController;
+		SimulationUnitControllerCoreList controllerCoreList = new SimulationUnitControllerCoreList { Controller = newController };
 		ControllerCores.Add(controllerCoreList);
 	}
 
 	public void Split(Core splitRoot)
 	{
 		Core core;
-		Core nextSplitRoot = null;
+		Core? nextSplitRoot = null;
 		bool nextSplitNecessary = false;
 		SimulationUnit newUnit = new SimulationUnit();
 		newUnit._movementType = MovementType.Moving;
@@ -126,13 +126,14 @@ internal class SimulationUnit
 		newUnit.CalculateRedundants();
 		if (nextSplitNecessary)
 		{
+			Debug.Assert(nextSplitRoot != null);
 			this.Split(nextSplitRoot);
 		}
 	}
 
 	public void PerformTestAndSplit()
 	{
-		Core splitRoot = FindSecondSystemRoot();
+		Core? splitRoot = FindSecondSystemRoot();
 		if (splitRoot != null)
 		{
 			this.ClearRedundants();
@@ -141,7 +142,7 @@ internal class SimulationUnit
 		}
 	}
 
-	public Core FindSecondSystemRoot()
+	public Core? FindSecondSystemRoot()
 	{
 		Core core;
 		for (int coreIndex = Cores.Count() - 1; coreIndex >= 0; coreIndex--)
@@ -196,7 +197,7 @@ internal class SimulationUnit
 
 	public void AbsorbCores(SimulationUnit secondUnit)
 	{
-		PhysicsEnvironment environment = null;
+		PhysicsEnvironment? environment = null;
 		int coreIndex;
 		for (coreIndex = 0; coreIndex < secondUnit.Cores.Count(); coreIndex++)
 		{
@@ -206,6 +207,7 @@ internal class SimulationUnit
 			core.SimulationUnitOfCore = this;
 		}
 
+		Debug.Assert(environment != null);
 		environment.GetSimulationUnitsManager().RemoveUnitFromManager(secondUnit);
 	}
 
@@ -398,15 +400,15 @@ internal class SimulationUnit
 
 	public bool CalculateMovementState(PhysicsEnvironment environment)
 	{
-		MovementType unitMovementState = MovementType.Calm;
+		bool allCalm = true;
 		PhysicsTime currentTime = environment.GetCurrentTime();
 		for (int coreIndex = Cores.Count() - 1; coreIndex >= 0; coreIndex--)
 		{
 			Core core = Cores.ElementAt(coreIndex);
 			core.MovementState = core.CalculateMovementState(currentTime);
-			unitMovementState = (MovementType)((int)unitMovementState & (int)core.MovementState);
+			allCalm &= core.MovementState == MovementType.Calm;
 		}
-		if (unitMovementState == MovementType.Calm)
+		if (allCalm)
 		{
 			for (int coreIndex = Cores.Count() - 1; coreIndex >= 0; coreIndex--)
 			{

@@ -9,7 +9,7 @@ public class ThornPlayerEngineSound : ThornComponent
 
     public float Attenuation;
 
-    public ThornPlayerEngineSound(Csys csys, ThornScript? script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
+    public ThornPlayerEngineSound(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
     {
         Attenuation = 0;
     }
@@ -52,17 +52,17 @@ public class ThornPlayerEngineSound : ThornComponent
         }
     }
 
-    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void SetProperties(global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation))
         {
             SetAttenuation(properties.Attenuation);
         }
     }
 
-    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.AudioProperties propertyMask)
+    public override void GetProperties(ref global::Liberty.Engine.Thorn.ThornAudioProperties properties, global::Liberty.Engine.Thorn.PropertySet<global::Liberty.Engine.Thorn.AudioPropertyIndex> propertyMask)
     {
-        if ((propertyMask & global::Liberty.Engine.Thorn.AudioProperties.Attenuation) != 0)
+        if (propertyMask.Contains(global::Liberty.Engine.Thorn.AudioPropertyIndex.Attenuation))
         {
             properties.Attenuation = Attenuation;
         }

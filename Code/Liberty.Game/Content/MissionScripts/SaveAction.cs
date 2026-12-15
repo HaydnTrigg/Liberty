@@ -6,11 +6,11 @@ public class SaveAction : TriggerAction
 {
     public IdString SavePoint = new();
 
-    public uint Text;
+    public StringId Text;
 
-    public SaveAction(MissionBase? mission) : base(mission)
+    public SaveAction(MissionBase mission) : base(mission)
     {
-        Text = 1;
+        Text = FormattedStringIds.IdsSpace;
     }
 
     public override void Read(IniFileReader ini)
@@ -18,7 +18,7 @@ public class SaveAction : TriggerAction
         SavePoint.Id = NicknameId.Create(ini.GetValueString(0));
         if (!ini.IsValueEmpty(1))
         {
-            Text = (uint)ini.GetValueInt(1);
+            Text = (StringId)ini.GetValueInt(1);
         }
     }
 
@@ -33,5 +33,5 @@ public class SaveAction : TriggerAction
         GameApi.Save(Mission.OwnerClient, Text);
     }
 
-    internal const uint IdsGameSaved = 0x762;
+    public const StringId IdsGameSaved = (StringId)0x762;
 }

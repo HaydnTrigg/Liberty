@@ -22,7 +22,7 @@ public static class SpaceDust
         s_systemCountHigh = 0;
     }
 
-    public static void Update(Universe.StarSystem? system, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void Update(Universe.StarSystem? system, global::Liberty.Engine.Cameras.IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Background))
         {
@@ -122,7 +122,7 @@ public static class SpaceDust
 
     internal static void Create(ref Effect? effect, in CacheString name)
     {
-        effect = new ParticleEffect(0);
+        effect = new ParticleEffect(EffectType.None);
         EffectArchetype? archetype = EffectArchetype.Find(NicknameId.Create(name.Value));
         if (archetype != null)
         {
@@ -144,7 +144,7 @@ public static class SpaceDust
         }
     }
 
-    internal static void Show(Effect? effect, in Transform world, float strength)
+    internal static void Show(Effect effect, in Transform world, float strength)
     {
         effect.Transform = world;
         effect.SetStrength(strength);
@@ -160,11 +160,13 @@ public static class SpaceDust
         s_fadingCount = 0;
     }
 
+    internal const StringId DustNameTextId = (StringId)1402;
+
     public class SpaceDustDetailOption : PerformanceOptions.CallbackClass
     {
         public SpaceDustDetailOption() : base("space_dust_detail")
         {
-            NameTextId = 1402;
+            NameTextId = DustNameTextId;
         }
 
         public override void Apply(float setting)

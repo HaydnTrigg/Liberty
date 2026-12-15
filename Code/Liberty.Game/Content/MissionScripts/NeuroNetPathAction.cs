@@ -11,22 +11,22 @@ public class NeuroNetPathAction : TriggerAction
 
     public string Object { get; set => field = NameLimits.Cut(value, NameLimits.Nickname); } = "";
 
-    public uint System;
+    public SystemId System;
 
-    public int PathIds;
+    public StringId PathIds;
 
-    public int ArrivalIds;
+    public StringId ArrivalIds;
 
-    public NeuroNetPathAction(MissionBase? mission) : base(mission)
+    public NeuroNetPathAction(MissionBase mission) : base(mission)
     {
         Position = new Vector(0.0f, 0.0f, 0.0f);
-        System = 0;
+        System = SystemId.None;
     }
 
     public override void Read(IniFileReader ini)
     {
-        PathIds = ini.GetValueInt(0);
-        ArrivalIds = ini.GetValueInt(1);
+        PathIds = (StringId)ini.GetValueInt(0);
+        ArrivalIds = (StringId)ini.GetValueInt(1);
 
         if (!ini.IsValueEmpty(4))
         {
@@ -61,7 +61,7 @@ public class NeuroNetPathAction : TriggerAction
             return;
         }
 
-        SystemInfo? playerSystem = Mission.OwnerPlayer.GetSystem();
+        SystemInfo? playerSystem = Mission.RequiredOwnerPlayer.GetSystem();
         if (playerSystem == null)
         {
             return;
@@ -70,15 +70,14 @@ public class NeuroNetPathAction : TriggerAction
         MissionNavPath path = Mission.NavPath;
         path.Reset();
         path.TargetPosition = Position;
-        path.Owner = Mission;
         path.PathIds = PathIds;
         path.ArrivalIds = ArrivalIds;
-        path.TargetSystem = !NicknameId.IsNull(System) ? System : playerSystem.GetId();
+        path.TargetSystem = System.IsValid ? System : playerSystem.GetId();
         if (Object.Length != 0)
         {
             path.TargetName = Object;
         }
-        path.PathState = 1;
+        path.PathState = MissionNavPathState.Loaded;
         path.Active = true;
     }
 }

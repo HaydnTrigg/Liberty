@@ -8,9 +8,9 @@ internal class GreatMatrixManyZero
 	public float MatrixEpsilon;
 	public int Columns;
 	public int AlignedRowLength;
-	public float[] MatrixValues;
-	public float[] DesiredVector;
-	public float[] ResultVector;
+	public float[] MatrixValues = [];
+	public float[] DesiredVector = [];
+	public float[] ResultVector = [];
 
 	public void CalculateAlignedRowLength()
 	{
@@ -157,9 +157,6 @@ internal class GreatMatrixManyZero
 	public GreatMatrixManyZero()
 	{
 		MatrixEpsilon = 1.0f / 10E8f;
-		MatrixValues = null;
-		DesiredVector = null;
-		ResultVector = null;
 		Columns = 0;
 	}
 

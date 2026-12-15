@@ -10,15 +10,16 @@ public sealed class EngineInstance
     private float _boundingSphereRadius = DirtyRadius;
     private Vector _boundingSphereCenter;
 
-    internal EngineInstance(int id, EngineArchetype archetype)
+    internal EngineInstance(int id, EngineArchetype archetype, IInstanceHandler handler)
     {
         Id = id;
         Archetype = archetype;
+        Handler = handler;
     }
 
     public int Id { get; }
 
-    public IInstanceHandler? Handler { get; internal set; }
+    public IInstanceHandler Handler { get; internal set; }
 
     public EngineArchetype Archetype { get; }
 
@@ -38,7 +39,7 @@ public sealed class EngineInstance
 
     public nint UserData { get; set; }
 
-    public object? UserObject { get; set; }
+    public IInstanceUserObject? UserObject { get; set; }
 
     public InstanceJoint Joint { get; } = new();
 
@@ -93,7 +94,7 @@ public sealed class EngineInstance
     {
         if (dontRecurse)
         {
-            Handler!.SetCenteredRadius(Id, radius, center);
+            Handler.SetCenteredRadius(Id, radius, center);
         }
         else
         {
@@ -104,7 +105,7 @@ public sealed class EngineInstance
         SetDirtyBoundingSphere(dontRecurse);
     }
 
-    internal void GetCenteredRadius(out float radius, out Vector center) => Handler!.GetCenteredRadius(Id, out radius, out center);
+    internal void GetCenteredRadius(out float radius, out Vector center) => Handler.GetCenteredRadius(Id, out radius, out center);
 
     internal void SetDirtyBoundingSphere(bool dirtySelfAlso)
     {
@@ -132,7 +133,7 @@ public sealed class EngineInstance
             return;
         }
 
-        Transform rootTransform = Handler!.GetTransform(Id);
+        Transform rootTransform = Handler.GetTransform(Id);
 
         GetCenteredRadius(out float rootRadius, out Vector rootCenter);
 
@@ -147,7 +148,7 @@ public sealed class EngineInstance
 
         for (EngineInstance? child = FirstChild; child != null; child = child.Next)
         {
-            Transform childTransform = child.Handler!.GetTransform(child.Id);
+            Transform childTransform = child.Handler.GetTransform(child.Id);
 
             child.GetBoundingSphere(true, out float childRadius, out Vector childCenter);
 
@@ -174,7 +175,7 @@ public sealed class EngineInstance
 
         for (EngineInstance? child = FirstChild; child != null; child = child.Next)
         {
-            Transform childTransform = child.Handler!.GetTransform(child.Id);
+            Transform childTransform = child.Handler.GetTransform(child.Id);
 
             child.GetBoundingSphere(true, out float childRadius, out Vector childCenter);
 
@@ -198,9 +199,9 @@ public sealed class EngineInstance
         {
             bool changed = Joint.GetTransform(ref _jointTransform, false);
 
-            Transform parentTransform = Parent.Handler!.GetTransform(Parent.Id);
+            Transform parentTransform = Parent.Handler.GetTransform(Parent.Id);
 
-            Handler!.SetTransform(Id, parentTransform * _jointTransform);
+            Handler.SetTransform(Id, parentTransform * _jointTransform);
 
             if (changed)
             {
@@ -218,7 +219,7 @@ public sealed class EngineInstance
     {
         for (EngineInstance? child = instance.FirstChild; child != null; child = child.Next)
         {
-            if (child.Handler!.JointChanged(child.Id))
+            if (child.Handler.JointChanged(child.Id))
             {
                 JointsChangedBelow(child);
             }

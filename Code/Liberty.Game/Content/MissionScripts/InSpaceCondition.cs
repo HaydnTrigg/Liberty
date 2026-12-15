@@ -4,7 +4,7 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class InSpaceCondition : TriggerCondition
 {
-    public InSpaceCondition(MissionBase? mission) : base(mission)
+    public InSpaceCondition(MissionBase mission) : base(mission)
     {
         InSpace = true;
     }
@@ -16,8 +16,8 @@ public class InSpaceCondition : TriggerCondition
         InSpace = ini.GetValueBool(0);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return ContentPlayer.Find(Mission.OwnerClient) != null && (Mission.OwnerPlayer.Ship != null) == InSpace;
+        return ContentPlayer.Find(Mission.OwnerClient) != null && (Mission.RequiredOwnerPlayer.Ship != null) == InSpace;
     }
 }

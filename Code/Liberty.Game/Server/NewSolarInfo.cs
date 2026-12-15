@@ -4,12 +4,12 @@ public class NewSolarInfo
 {
     public NewSolarInfo()
     {
-        Visit = VisitFlags.Seen;
-        FlaggedClient = 0;
+        Visit = VisitState.Seen;
+        FlaggedClient = ClientId.None;
     }
 
     public SolarCreateInfo Info = new();
-    public VisitFlags Visit;
+    public VisitState Visit;
     public IdString Nickname = new();
-    public uint FlaggedClient;
+    public ClientId FlaggedClient;
 }

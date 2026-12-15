@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Common;
 
 namespace Liberty.Client.Flight;
@@ -17,7 +18,7 @@ public class ClientTradeLaneEquip : ClientEquip
 
         public override void Update(float delta)
         {
-            float angle = Ring.Angle * MathConstants.DegreesToRadians;
+            float angle = Require(Ring).Angle * MathConstants.DegreesToRadians;
             EngineHost.Engine.SetJointState(GetInstance(), new global::System.ReadOnlySpan<float>(in angle));
         }
     }
@@ -32,30 +33,33 @@ public class ClientTradeLaneEquip : ClientEquip
 
     public int DisableCount;
 
-    public ClientTradeLaneEquip(Equip? equipment, ClientGameObject? owner) : base(equipment, owner)
+    private ArchetypeClient.TradeLane LaneArchetype =>
+        TradeLane.GetLaneArchetype(RequiredEquipment);
+
+    public ClientTradeLaneEquip(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
         Angle = 0.0f;
         Speed = 0.0f;
         DisableCount = 0;
         Left.Instance = -1;
         Right.Instance = -1;
-        Speed = TradeLane.GetLaneArchetype(this.Equipment).SpinMax;
+        Speed = LaneArchetype.SpinMax;
         FindRings();
         CreateEffects();
-        TradeLane.GetLaneArchetype(this.Equipment).LoadEffects();
+        LaneArchetype.LoadEffects();
     }
 
     protected override void Destruct()
     {
-        TradeLane.GetLaneArchetype(Equipment).UnloadEffects();
+        LaneArchetype.UnloadEffects();
         base.Destruct();
     }
 
     public void FindRings()
     {
-        int root = Equipment.GetOwner().GetIndex();
-        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.EngineFlags.None, child))
+        int root = RequiredEquipment.GetOwner().GetIndex();
+        for (int child = EngineHost.Engine.GetInstanceChildNext(root, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex);
+            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex; child = EngineHost.Engine.GetInstanceChildNext(root, child))
         {
             string? name = EngineHost.Engine.GetInstancePartName(child).Name;
             if (name == null)
@@ -93,7 +97,7 @@ public class ClientTradeLaneEquip : ClientEquip
     {
         ClientGameObject? @object = Owner;
         int index = @object.GetIndex();
-        ArchetypeClient.TradeLane? archetype = TradeLane.GetLaneArchetype(Equipment);
+        ArchetypeClient.TradeLane archetype = LaneArchetype;
 
         int part = 0;
         global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
@@ -127,7 +131,7 @@ public class ClientTradeLaneEquip : ClientEquip
             return true;
         }
 
-        ArchetypeClient.TradeLane? archetype = TradeLane.GetLaneArchetype(Equipment);
+        ArchetypeClient.TradeLane archetype = LaneArchetype;
         if (DisableCount == 0)
         {
             Speed += delta * archetype.SpinAcceleration;

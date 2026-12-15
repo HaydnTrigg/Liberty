@@ -4,6 +4,8 @@ namespace Liberty.Engine.Mathematics;
 
 public struct Vector : IEquatable<Vector>
 {
+    public const int FloatCount = 3;
+
     public float X;
 
     public float Y;

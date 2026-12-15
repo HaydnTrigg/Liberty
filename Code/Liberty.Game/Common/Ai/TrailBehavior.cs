@@ -2,12 +2,12 @@ namespace Liberty.Game.Common.Ai;
 
 public class TrailBehavior : Behavior
 {
-    public MatchThrottleIdea Match = new();
-    public FaceIdea Face = new();
-    public MoveIdea Move = new();
-    public AfterburnerIdea Afterburner = new();
+    public readonly MatchThrottleIdea Match;
+    public readonly FaceIdea Face;
+    public readonly MoveIdea Move;
+    public readonly AfterburnerIdea Afterburner;
     public Watcher<SpaceObject> Target = new();
-    public uint TargetId;
+    public ObjectId TargetId;
     public bool HasDirective;
     public float TrailOffset;
     public float TrailDistance;
@@ -36,7 +36,7 @@ public class TrailBehavior : Behavior
         base.Destruct();
     }
 
-    public TrailBehavior() : base()
+    public TrailBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
         TrailOffset = 0.0f;
         TrailDistance = 50.0f;
@@ -47,39 +47,30 @@ public class TrailBehavior : Behavior
         BreakRollThrottle = 0.0f;
         BreakAfterburner = false;
         MaxTurnThrottle = 1.0f;
-        TargetId = 0;
+        TargetId = ObjectId.None;
         LockConeCosine = (float)global::System.Math.Cos(MathConstants.Pi / 6.0);
         Target.Set(null);
         WasLocked = false;
         Facing = false;
         CatchUpDistance = 1500.0f;
-    }
-
-    public override bool Initialize(SpaceObject? ship, BehaviorManager? manager, PilotState? pilotState)
-    {
-        bool initialized = base.Initialize(ship, manager, pilotState);
-        if (initialized)
+        HasDirective = false;
+        Face = new(owner, pilot, manager);
+        Match = new(owner, pilot, manager);
+        Match.SetThrustAngle(MathConstants.Pi);
+        Match.SetCatchUpDistance(CatchUpDistance);
+        if (!Owner.IsPlayer())
         {
-            HasDirective = false;
-            Face.Initialize(Owner, Pilot, manager);
-            Match.Initialize(Owner, Pilot, manager);
-            Match.SetThrustAngle(MathConstants.Pi);
-            Match.SetCatchUpDistance(CatchUpDistance);
-            if (!Owner.IsPlayer())
-            {
-                Match.SetUseAfterburner(true);
-            }
-            Move.Initialize(Owner, Pilot, manager);
-            Move.SetEngineMode(1);
-            Afterburner.Initialize(Owner, Pilot, manager);
+            Match.SetUseAfterburner(true);
         }
-        return initialized;
+        Move = new(owner, pilot, manager);
+        Move.SetEngineMode(MoveEngine.Nudge);
+        Afterburner = new(owner, pilot, manager);
     }
 
     public override void Activate()
     {
         base.Activate();
-        SetAvoidance(true, 3);
+        SetAvoidance(true);
         SpaceObject? target = Pilot.Targets.GetTarget();
         if (target == null)
         {
@@ -103,8 +94,8 @@ public class TrailBehavior : Behavior
         }
         else
         {
-            Move.SetTargetObject(0);
-            TargetId = 0;
+            Move.SetTargetObject(ObjectId.None);
+            TargetId = ObjectId.None;
         }
         ShipAi.Personality.TrailUse trail = Pilot.Personality.Trail;
         LockConeCosine = (float)global::System.Math.Cos(trail.TrailLockConeAngle);
@@ -130,9 +121,9 @@ public class TrailBehavior : Behavior
         base.Deactivate();
     }
 
-    public override int Evaluate()
+    public override EvaluateResult Evaluate()
     {
-        int status = 2;
+        EvaluateResult status = EvaluateResult.Refused;
         if (!Pilot.Formation.IsFollowing())
         {
             SpaceObject? target = Pilot.Targets.GetTarget();
@@ -140,28 +131,28 @@ public class TrailBehavior : Behavior
             {
                 ObjectType type = ObjectType.None;
                 target.QueryObjectType(ref type);
-                if ((type & (ObjectType.Cruiser | ObjectType.Transport | ObjectType.Capital)) != 0)
+                if (type is ObjectType.Cruiser or ObjectType.Transport or ObjectType.Capital)
                 {
                     return status;
                 }
-                if ((Pilot.OwnShip.GetObjectType() & ObjectType.Ships) != 0)
+                if (Pilot.OwnShip.GetObjectType().IsShip)
                 {
-                    status = 1;
+                    status = EvaluateResult.Allowed;
                 }
                 if (TurnHelper.GetAngle(target, Owner) < MathConstants.Pi / 2)
                 {
-                    return 2;
+                    return EvaluateResult.Refused;
                 }
             }
             if (HasDirective)
             {
-                status = 1;
+                status = EvaluateResult.Allowed;
             }
         }
         return status;
     }
 
-    public override int EvaluateForPlayer()
+    public override EvaluateResult EvaluateForPlayer()
     {
         if (PlayerTrailAvailable)
         {
@@ -174,15 +165,15 @@ public class TrailBehavior : Behavior
                 if (!inLane && CanTrail(target))
                 {
                     ObjectType flags = TurnHelper.GetObjectType(target);
-                    if ((flags & ObjectType.Ships) != 0 && (flags & DockableTypes) == 0)
+                    if (flags.IsShip && !flags.IsDockable)
                     {
                         Pilot.Targets.SetTarget(target, SubObjectIds.None);
-                        return 1;
+                        return EvaluateResult.Allowed;
                     }
                 }
             }
         }
-        return 2;
+        return EvaluateResult.Refused;
     }
 
     public override void FrameUpdate()
@@ -193,15 +184,11 @@ public class TrailBehavior : Behavior
         }
     }
 
-    public override int Update()
+    public override BehaviorStatus Update()
     {
-        if (Owner == null)
-        {
-            return Result = 3;
-        }
         if (Pilot.Surroundings.EvadeBreakActive())
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
         SpaceObject? target = null;
@@ -215,13 +202,13 @@ public class TrailBehavior : Behavior
             target = Pilot.Targets.GetTarget();
             if (!Pilot.OwnShip.IsPlayer() && target != null && TurnHelper.GetCurrentSpeed(Pilot.Targets.GetTarget()) < 20.0f)
             {
-                return Result = 3;
+                return Result = BehaviorStatus.Failed;
             }
             fromTargets = true;
         }
         if (target == null)
         {
-            return Result = 2;
+            return Result = BehaviorStatus.Finished;
         }
 
         Match.SetTargetObject(target.GetId());
@@ -245,7 +232,7 @@ public class TrailBehavior : Behavior
                     WasLocked = false;
                     Face.Turn(new Vector(0.0f, 0.0f, BreakRollThrottle));
                     Face.Update(DeltaTime);
-                    return Result = 1;
+                    return Result = BehaviorStatus.Running;
                 }
                 LockTimer += DeltaTime;
             }
@@ -263,12 +250,12 @@ public class TrailBehavior : Behavior
                     Afterburner.Update(DeltaTime);
                 }
                 Face.Update(DeltaTime);
-                Move.SetEngineMode(0);
+                Move.SetEngineMode(MoveEngine.Main);
                 Move.SetThrottle(1.0f);
                 Move.SetDirection(Pilot.OwnShip.GetOrientation());
                 Move.SetThrustAngle(MathConstants.Pi);
                 Move.Update(DeltaTime);
-                return Result = 0;
+                return Result = BehaviorStatus.Committed;
             }
 
             Afterburner.Stop();
@@ -308,7 +295,7 @@ public class TrailBehavior : Behavior
         }
         else
         {
-            Move.SetEngineMode(0);
+            Move.SetEngineMode(MoveEngine.Main);
             Move.SetThrottle(1.0f);
             Move.SetTarget(target);
             Move.SetThrustAngle(MathConstants.Pi);
@@ -321,10 +308,10 @@ public class TrailBehavior : Behavior
             Face.SetUpDirection(new Vector(0.0f, 0.0f, 1.0f));
         }
         Face.Update(DeltaTime);
-        return Result = 1;
+        return Result = BehaviorStatus.Running;
     }
 
-    public override bool SetDirective(ShipAi.Operation? directive)
+    public override bool SetDirective(ShipAi.Operation directive)
     {
         if (directive != null)
         {
@@ -362,15 +349,15 @@ public class TrailBehavior : Behavior
             return false;
         }
         ObjectType type = ObjectType.None;
-        if (target.QueryObjectType(ref type) != 0)
+        if (target.QueryObjectType(ref type) != ObjectResult.Ok)
         {
             return false;
         }
-        if ((type & ObjectType.Ships) == 0 || (type & ObjectType.Capital) != 0)
+        if (!type.IsShip || type == ObjectType.Capital)
         {
             return false;
         }
-        int behavior = target.GetBehaviorId();
-        return behavior != BehaviorTypes.Guide && behavior != BehaviorTypes.Follow && behavior != BehaviorTypes.Launch;
+        BehaviorType behavior = target.GetBehaviorId();
+        return behavior != BehaviorType.Guide && behavior != BehaviorType.Follow && behavior != BehaviorType.Launch;
     }
 }

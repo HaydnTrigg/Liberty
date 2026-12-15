@@ -7,7 +7,6 @@ public class BodyPartDescription : global::Liberty.Rendering.Characters.DeformPa
         MeshCount = 0;
         Meshes = [];
         FileName = null;
-        Flags = 0;
         DynamicLodCount = uint.MaxValue;
     }
 
@@ -16,7 +15,8 @@ public class BodyPartDescription : global::Liberty.Rendering.Characters.DeformPa
         MeshCount = other.MeshCount;
         Meshes = other.Meshes;
         FileName = other.FileName;
-        Flags = other.Flags;
+        SkipFirstLod = other.SkipFirstLod;
+        SkipHighLods = other.SkipHighLods;
         DynamicLodCount = other.DynamicLodCount;
     }
 }

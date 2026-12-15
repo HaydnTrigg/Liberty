@@ -9,18 +9,18 @@ public class EngineSource : Sound.Source3D
         base.PlayFrom(Sound, 0);
     }
 
-    public ArchetypeClient.SoundArchetype? Sound;
+    public ArchetypeClient.SoundArchetype Sound;
 
-    public EngineSource(ArchetypeClient.SoundArchetype? sound)
+    public EngineSource(ArchetypeClient.SoundArchetype sound)
     {
         this.Sound = sound;
-        sound!.AddRef();
+        sound.AddRef();
     }
 
     protected override void Destruct()
     {
         base.Stop();
-        Sound!.Release();
+        Sound.Release();
         base.Destruct();
     }
 

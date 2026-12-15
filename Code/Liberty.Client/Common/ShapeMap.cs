@@ -66,7 +66,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
 
     public static ShapeMap Effects = new();
 
-    internal static uint FindTexture(string? name)
+    internal static uint FindTexture(string name)
     {
         uint id = 0;
         if (LibraryTexture.GetTextureId(name, ref id) != global::Liberty.Graphics.GraphicsResult.Ok)
@@ -75,12 +75,12 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         }
         else
         {
-            RenderHost.Textures!.ReleaseTexture(id);
+            RenderHost.Textures.ReleaseTexture(id);
         }
         return id;
     }
 
-    internal static bool OpenFile(IniFileReader ini, string? file, global::Liberty.Files.FileSystems.FileSystem? folder)
+    internal static bool OpenFile(IniFileReader ini, string file, global::Liberty.Files.FileSystems.FileSystem? folder)
     {
         string path;
         if (folder != null)
@@ -103,13 +103,13 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
         Clear();
     }
 
-    public void Load(string? file, global::Liberty.Files.FileSystems.FileSystem? folder)
+    public void Load(string file, global::Liberty.Files.FileSystems.FileSystem? folder)
     {
         IniFileReader ini = new();
         List<uint> libraries = [];
 
         uint oldLodMin = 0;
-        oldLodMin = RenderHost.Textures!.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
+        oldLodMin = RenderHost.Textures.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
         RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, 0);
 
         if (OpenFile(ini, file, folder))
@@ -141,7 +141,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                                 try
                                 {
                                     global::Liberty.Files.FileSystems.OpenDescription description = new(lastTextureFile);
-                                    if (global::Liberty.Files.FileSystems.DataFolder.Files!.CreateInstance(description, out textureFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                                    if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out textureFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
                                     {
                                         uint library;
                                         RenderHost.Textures.LoadLibrary(textureFile, out library);
@@ -180,7 +180,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                             }
 
                             string name = ini.GetValueString(0);
-                            Shape found = this[name!];
+                            Shape found = this[name];
                             if (found.Texture == 0)
                             {
                                 found.SetTexture(texture);
@@ -201,11 +201,11 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                                 GameLog.Error("\nshape definition never followed texture");
                             }
 
-                            string? name = ini.GetValueString(0);
+                            string name = ini.GetValueString(0);
                             uint id = FindTexture(name);
                             if (id != 0)
                             {
-                                Shape found = this[name!];
+                                Shape found = this[name];
                                 if (found.Texture == 0)
                                 {
                                     found.SetTexture(id);
@@ -323,7 +323,7 @@ public class ShapeMap : IEnumerable<KeyValuePair<string, Shape>>
                     }
                     else
                     {
-                        Shape found = this[name!];
+                        Shape found = this[name];
                         if (found.Texture != 0)
                         {
                             GameLog.Error($"\nshape name ({name}) already found");

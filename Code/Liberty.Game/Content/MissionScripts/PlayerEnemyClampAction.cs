@@ -8,7 +8,7 @@ public class PlayerEnemyClampAction : TriggerAction
 
     public int MaxEnemies;
 
-    public PlayerEnemyClampAction(MissionBase? mission) : base(mission)
+    public PlayerEnemyClampAction(MissionBase mission) : base(mission)
     {
         MinEnemies = 2;
         MaxEnemies = 2;
@@ -22,9 +22,9 @@ public class PlayerEnemyClampAction : TriggerAction
 
     public override void Execute()
     {
-        if (ContentPlayer.Find(Mission.OwnerClient) != null && !NicknameId.IsNull(Mission.OwnerPlayer.GetShipId()))
+        if (ContentPlayer.Find(Mission.OwnerClient) != null && Mission.RequiredOwnerPlayer.GetShipId().IsValid)
         {
-            ShipAi.SetPlayerEnemyClamp(Mission.OwnerPlayer.Ship.GetId(), MinEnemies, MaxEnemies);
+            ShipAi.SetPlayerEnemyClamp(Mission.OwnerShip.GetId(), MinEnemies, MaxEnemies);
         }
     }
 }

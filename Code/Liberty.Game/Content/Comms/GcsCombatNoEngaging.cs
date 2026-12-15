@@ -1,10 +1,12 @@
+using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Systems;
+using Liberty.Game.Server;
 
 namespace Liberty.Game.Content.Comms;
 
 public class GcsCombatNoEngaging : GcsLine
 {
-    public GcsCombatNoEngaging(SystemInfo? system, uint sender, uint receiver, int reason) : base(system, sender, receiver)
+    public GcsCombatNoEngaging(SystemInfo system, ObjectId sender, ObjectId receiver, CombatState reason) : base(system, sender, receiver)
     {
         if (!GcsLineParts.UseSenderVoice(this, VoiceFlags.CombatLevel2))
         {
@@ -14,7 +16,7 @@ public class GcsCombatNoEngaging : GcsLine
         GcsLine.DrawSingleVariant();
         GcsLineParts.BeginLine(this, 2);
         AddLine(GcsLineParts.GetLineVariant("gcs_combat_noengaging", "+", Voice));
-        Lines.Add(GameApi.GetNicknameId(reason == 2 ? "gcs_combat_noengagereason_tootough_01-" :
+        Lines.Add(GameApi.GetNicknameId(reason == CombatState.TooHostile ? "gcs_combat_noengagereason_tootough_01-" :
             "gcs_combat_noengagereason_toofar_01-"));
     }
 }

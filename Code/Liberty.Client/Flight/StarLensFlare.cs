@@ -21,7 +21,7 @@ public class StarLensFlare
 
     public void Delete() => Destruct();
 
-    public int Load(string? file, string? nickname)
+    public SectionLoadResult Load(string file, string? nickname)
     {
         return StarEffects.ReadSection(file, "lens_flare", nickname, (IniFileReader ini) =>
         {
@@ -51,7 +51,7 @@ public class StarLensFlare
         });
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera, StarEffects.Star? star, float alpha)
+    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, StarEffects.Star star, float alpha)
     {
         if (Shape == null)
         {
@@ -88,7 +88,7 @@ public class StarLensFlare
         }
 
         OpenGl.BindTexture(Shape.GetPipelineHandle(0));
-        OpenGl.Begin(OpenGl.Quads);
+        OpenGl.Begin(PrimitiveMode.Quads);
         foreach (StarFlareBead? bead in Beads)
         {
             OpenGl.Color4f(bead.R, bead.G, bead.B, fade * bead.A);

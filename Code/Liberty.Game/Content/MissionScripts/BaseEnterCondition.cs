@@ -2,20 +2,20 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class BaseEnterCondition : TriggerCondition
 {
-    public BaseEnterCondition(MissionBase? mission) : base(mission)
+    public BaseEnterCondition(MissionBase mission) : base(mission)
     {
-        Base = 0;
+        Base = BaseId.None;
     }
 
-    public uint Base;
+    public BaseId Base;
 
     public override void Read(IniFileReader ini)
     {
         TriggerCondition.ReadBase(ini, ref Base);
     }
 
-    public override bool Test(int @event, object? data)
+    public override bool Test(ControllerMessage? message)
     {
-        return TriggerCondition.MatchesData(data, Base);
+        return message is BaseEnterMessage enter && TriggerCondition.Matches(enter.Base, Base);
     }
 }

@@ -109,7 +109,7 @@ public sealed class VMeshLibrary(RenderPipeline pipeline)
             Log.Error("couldnt load vmesh persistant data; bad version?");
             return null;
         }
-        if ((data.Flags & VMeshData.GroupIndices) == 0)
+        if (!data.HasGroupIndices)
         {
             Log.Warning($"mesh in old format: {name}");
             return null;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Liberty.Game.Content.Players;
@@ -11,28 +12,18 @@ namespace Liberty.Game.Content.Missions;
 
 public class MissionNavPath
 {
-    internal const int PathLoaded = 1;
-
-    internal const int PathNew = 2;
-
-    internal const int PathSent = 3;
-
-    internal const int PathWaiting = 4;
-
-    internal const int PathArrived = 5;
-
-    public MissionNavPath()
+    public MissionNavPath(Mission owner)
     {
+        Owner = owner;
         TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
-        TargetId = 0;
+        TargetId = ObjectId.None;
         TargetRadius = 0;
-        PathIds = 1;
-        ArrivalIds = 1;
-        TargetSystem = 0;
+        PathIds = FormattedStringIds.IdsSpace;
+        ArrivalIds = FormattedStringIds.IdsSpace;
+        TargetSystem = SystemId.None;
         Active = false;
-        PathState = 0;
+        PathState = MissionNavPathState.None;
         TimerId = 0;
-        Owner = null;
         HasArrived = false;
     }
 
@@ -46,7 +37,7 @@ public class MissionNavPath
 
     public Vector TargetPosition;
 
-    public uint TargetId;
+    public ObjectId TargetId;
 
     public float TargetRadius;
 
@@ -54,19 +45,19 @@ public class MissionNavPath
 
     public List<GuideWaypoint> Legs = new();
 
-    public int PathIds;
+    public StringId PathIds;
 
-    public int ArrivalIds;
+    public StringId ArrivalIds;
 
-    public uint TargetSystem;
+    public SystemId TargetSystem;
 
     public bool Active;
 
-    public int PathState;
+    public MissionNavPathState PathState;
 
     public uint TimerId;
 
-    public Mission? Owner;
+    public readonly Mission Owner;
 
     public bool HasArrived;
 
@@ -77,7 +68,7 @@ public class MissionNavPath
 
     public void Delete() => Destruct();
 
-    public void HandleMessage(int message, object? data)
+    public void HandleMessage(ControllerMessage message)
     {
         if (!Active)
         {
@@ -87,64 +78,62 @@ public class MissionNavPath
         void StartTimer()
         {
             TimerId = ContentModule.NextTimerId();
-            Controllers.TimerExpired timer = new(TimerId);
-            GameApi.SetTimer(Owner!.Id, timer, Interval);
+            GameApi.SetTimer(Owner.Id, new TimerExpiredMessage { Id = TimerId }, Interval);
         }
 
         switch (message)
         {
-        case (int)ControllerMessage.Heartbeat:
-            if (PathState == PathLoaded)
+        case HeartbeatMessage:
+            if (PathState == MissionNavPathState.Loaded)
             {
                 StartTimer();
-                PathState = PathNew;
+                PathState = MissionNavPathState.New;
             }
             break;
 
-        case (int)ControllerMessage.TradelaneEnter:
-            if (PathState == PathSent && ContentPlayer.Find(Owner!.OwnerClient) != null)
+        case TradelaneEnterMessage lane:
+            if (PathState == MissionNavPathState.Sent && ContentPlayer.Find(Owner.OwnerClient) != null)
             {
-                uint ship = ((TradelaneMessage)data!).Ship;
-                if (ship == Owner.OwnerPlayer!.GetShipId() && !NicknameId.IsNull(ship))
+                ObjectId ship = lane.Ship;
+                if (ship == Owner.RequiredOwnerPlayer.GetShipId() && ship.IsValid)
                 {
-                    PathState = PathWaiting;
+                    PathState = MissionNavPathState.Waiting;
                     SendPathObjectives(true, false);
                 }
             }
             break;
 
-        case (int)ControllerMessage.BaseExit:
+        case BaseExitMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
-            if (PathState == PathSent && Owner!.OwnerClient == arguments.Client && !NicknameId.IsNull(Owner.OwnerClient))
+            if (PathState == MissionNavPathState.Sent && Owner.OwnerClient == arguments.Client && Owner.OwnerClient != ClientId.None)
             {
-                PathState = PathWaiting;
+                PathState = MissionNavPathState.Waiting;
             }
             break;
         }
 
-        case (int)ControllerMessage.TradelaneLeave:
-            if (PathState == PathWaiting && ContentPlayer.Find(Owner!.OwnerClient) != null)
+        case TradelaneLeaveMessage lane:
+            if (PathState == MissionNavPathState.Waiting && ContentPlayer.Find(Owner.OwnerClient) != null)
             {
-                uint ship = ((TradelaneMessage)data!).Ship;
-                if (ship == Owner.OwnerPlayer!.GetShipId() && !NicknameId.IsNull(ship))
+                ObjectId ship = lane.Ship;
+                if (ship == Owner.RequiredOwnerPlayer.GetShipId() && ship.IsValid)
                 {
                     StartTimer();
-                    PathState = PathSent;
+                    PathState = MissionNavPathState.Sent;
                 }
             }
             break;
 
-        case (int)ControllerMessage.PlayerLaunched:
-            if (Owner!.OwnerClient == ((PlayerLaunchedMessage)data!).Client &&
-                !NicknameId.IsNull(Owner.OwnerClient))
+        case PlayerLaunchedMessage launched:
+            if (Owner.OwnerClient == launched.Client &&
+                Owner.OwnerClient != ClientId.None)
             {
-                if (PathState == PathWaiting)
+                if (PathState == MissionNavPathState.Waiting)
                 {
                     StartTimer();
-                    PathState = PathSent;
+                    PathState = MissionNavPathState.Sent;
                 }
-                if (Owner.OwnerPlayer!.GetSystemId() == TargetSystem)
+                if (Owner.RequiredOwnerPlayer.GetSystemId() == TargetSystem)
                 {
                     TargetId = Owner.FindObjectId(TargetName);
                 }
@@ -155,27 +144,26 @@ public class MissionNavPath
             }
             break;
 
-        case (int)ControllerMessage.PlayerShipDestroyed:
-            if (Owner!.OwnerClient == ((ShipDestroyedMessage)data!).Client &&
-                !NicknameId.IsNull(Owner.OwnerClient))
+        case ShipDestroyedMessage destroyed:
+            if (Owner.OwnerClient == destroyed.Client &&
+                Owner.OwnerClient != ClientId.None)
             {
-                TargetId = 0;
+                TargetId = ObjectId.None;
             }
             break;
 
-        case (int)ControllerMessage.SystemExit:
+        case SystemExitMessage:
             ClearPath();
             SendPathObjectives(false, false);
             break;
 
-        case (int)ControllerMessage.SystemEnter:
+        case SystemEnterMessage enter:
         {
-            SystemEnterMessage enter = (SystemEnterMessage)data!;
-            if (Owner!.OwnerClient == enter.Client && ContentPlayer.Find(Owner.OwnerClient) != null)
+            if (Owner.OwnerClient == enter.Client && ContentPlayer.Find(Owner.OwnerClient) != null)
             {
                 if (enter.System != TargetSystem)
                 {
-                    TargetId = 0;
+                    TargetId = ObjectId.None;
                     break;
                 }
                 if (TargetName.Length != 0)
@@ -190,8 +178,8 @@ public class MissionNavPath
             break;
         }
 
-        case (int)ControllerMessage.TimerExpired:
-            if (((Controllers.TimerExpired)data!).Id == TimerId && PathState != PathWaiting)
+        case TimerExpiredMessage expired:
+            if (expired.Id == TimerId && PathState != MissionNavPathState.Waiting)
             {
                 PlanPath();
                 SendPathObjectives(false, false);
@@ -199,10 +187,9 @@ public class MissionNavPath
             }
             break;
 
-        case ContentMessage.MissionStarted:
+        case MissionStartedMessage arguments:
         {
-            ControllerArguments arguments = (ControllerArguments)data!;
-            if (arguments.Client == Owner!.OwnerClient && (arguments.Id == Owner.Id || NicknameId.IsNull(arguments.Id)))
+            if (arguments.Client == Owner.OwnerClient && (arguments.Mission == Owner.Id || NicknameId.IsNull(arguments.Mission)))
             {
                 PlanPath();
                 SendPathObjectives(false, false);
@@ -213,15 +200,15 @@ public class MissionNavPath
         }
     }
 
-    public void Save(TextWriter? file)
+    public void Save(TextWriter file)
     {
-        file!.WriteLine(Invariant($"nnpath = {(uint)PathIds}, {(uint)ArrivalIds}, {TargetPosition.X:F6}, {TargetPosition.Y:F6}, {TargetPosition.Z:F6}, {TargetName}, {TargetSystem}"));
+        file.WriteLine(Invariant($"nnpath = {(uint)PathIds}, {(uint)ArrivalIds}, {TargetPosition.X:F6}, {TargetPosition.Y:F6}, {TargetPosition.Z:F6}, {TargetName}, {TargetSystem}"));
     }
 
-    public void LoadPath(IniFileReader ini, Mission? mission)
+    public void LoadPath(IniFileReader ini)
     {
-        PathIds = ini.GetValueInt(0);
-        ArrivalIds = ini.GetValueInt(1);
+        PathIds = (StringId)ini.GetValueInt(0);
+        ArrivalIds = (StringId)ini.GetValueInt(1);
         float z = ini.GetValueFloat(4);
         float y = ini.GetValueFloat(3);
         float x = ini.GetValueFloat(2);
@@ -230,36 +217,35 @@ public class MissionNavPath
         {
             TargetName = ini.GetValueString(5);
         }
-        TargetSystem = (uint)ini.GetValueInt(6);
-        PathState = PathLoaded;
+        TargetSystem = new SystemId((uint)ini.GetValueInt(6));
+        PathState = MissionNavPathState.Loaded;
         Active = true;
-        Owner = mission;
     }
 
     public void PlanPath()
     {
-        if (ContentPlayer.Find(Owner!.OwnerClient) == null)
+        if (ContentPlayer.Find(Owner.OwnerClient) == null)
         {
             return;
         }
 
-        SystemInfo? system = Owner.OwnerPlayer!.GetSystem();
+        SystemInfo? system = Owner.RequiredOwnerPlayer.GetSystem();
         if (system == null)
         {
             return;
         }
 
-        uint target = 0;
+        ObjectId target = ObjectId.None;
         Vector position = default;
 
         if (system.GetId() == TargetSystem)
         {
-            if (Owner.OwnerPlayer.Ship != null && TargetName.Length != 0)
+            if (Owner.RequiredOwnerPlayer.Ship != null && TargetName.Length != 0)
             {
-                if (NicknameId.IsNull(TargetId))
+                if (!TargetId.IsValid)
                 {
                     TargetId = Owner.FindObjectId(TargetName);
-                    if (!NicknameId.IsNull(TargetId))
+                    if (TargetId.IsValid)
                     {
                         Vector center = default;
                         SpaceObjects.GetRadius(TargetId, ref TargetRadius, ref center);
@@ -274,25 +260,25 @@ public class MissionNavPath
         }
         else
         {
-            target = SystemPaths.GetNextJump(system.GetId(), TargetSystem, 1);
-            if (NicknameId.IsNull(target))
+            target = SystemPaths.GetNextJump(system.GetId(), TargetSystem, ConnectionType.JumpGate);
+            if (!target.IsValid)
             {
-                target = SystemPaths.GetNextJump(system.GetId(), TargetSystem, 0);
+                target = SystemPaths.GetNextJump(system.GetId(), TargetSystem, ConnectionType.Any);
             }
             SystemPaths.GetJumpPosition(system.GetId(), target, ref position);
         }
 
         ClearPath();
-        RoutePlanning.PlanWaypoints(system, Owner.OwnerPlayer.GetPosition(), position, Legs, TargetRadius + TargetMargin);
+        RoutePlanning.PlanWaypoints(system, Owner.RequiredOwnerPlayer.GetPosition(), position, Legs, TargetRadius + TargetMargin);
 
-        int ids = PathIds;
+        StringId ids = PathIds;
         if (Legs.Count <= 1 && system.GetId() == TargetSystem)
         {
             ids = ArrivalIds;
             if (!HasArrived)
             {
                 HasArrived = true;
-                PathState = PathArrived;
+                PathState = MissionNavPathState.Arrived;
             }
         }
 
@@ -313,34 +299,34 @@ public class MissionNavPath
 
         for (int index = skipFirst ? 1 : 0; index < Objectives.Count; index++)
         {
-            MissionObjective objective = Objectives[index]!;
+            MissionObjective objective = Objectives[index];
             if (!objective.UpdateText())
             {
                 continue;
             }
 
-            int state;
-            if (PathState == PathNew || PathState == PathArrived)
+            ObjectiveState state;
+            if (PathState == MissionNavPathState.New || PathState == MissionNavPathState.Arrived)
             {
                 state = shown == 0 ? NavPathState.NewPath : NavPathState.Next;
-                PathState = PathSent;
+                PathState = MissionNavPathState.Sent;
             }
             else if (arrived)
             {
                 state = shown == 0 ? NavPathState.Arrived : NavPathState.Next;
-                PathState = PathSent;
+                PathState = MissionNavPathState.Sent;
             }
             else
             {
                 state = shown == 0 ? NavPathState.Current : NavPathState.Next;
             }
-            objective.Objective.State = (uint)state;
+            objective.Objective.State = state;
 
             objectives[shown].CopyFrom(objective.Objective);
             shown++;
         }
 
-        Player.SetMissionObjectives(Owner!.OwnerClient, Owner.Id, objectives, (uint)count, Owner.MissionTitle,
+        Player.SetMissionObjectives(Owner.OwnerClient, Owner.Id, objectives, (uint)count, Owner.MissionTitle,
             Owner.MissionType, Owner.MissionOffer);
     }
 
@@ -348,17 +334,16 @@ public class MissionNavPath
     {
         Active = false;
         ClearPath();
-        TargetId = 0;
+        TargetId = ObjectId.None;
         TargetName = "";
         TargetRadius = 0.0f;
-        PathIds = 1;
-        ArrivalIds = 1;
+        PathIds = FormattedStringIds.IdsSpace;
+        ArrivalIds = FormattedStringIds.IdsSpace;
         TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
-        TargetSystem = 0;
-        PathState = 0;
+        TargetSystem = SystemId.None;
+        PathState = MissionNavPathState.None;
         HasArrived = false;
         TimerId = 0;
-        Owner = null;
     }
 
     internal const float Interval = 1.0f;

@@ -5,42 +5,38 @@ namespace Liberty.Game.Content.MissionScripts;
 
 public class PopUpDialogAction : TriggerAction
 {
-    private const uint YesNoButtons = 3;
-    private const uint YesNoLaterButtons = 7;
-    private const uint CloseButton = 8;
+    public StringId Title;
 
-    public uint Title;
+    public StringId Message;
 
-    public uint Message;
+    public DialogButtons Buttons;
 
-    public uint Buttons;
-
-    public PopUpDialogAction(MissionBase? mission) : base(mission)
+    public PopUpDialogAction(MissionBase mission) : base(mission)
     {
-        Title = 1;
-        Message = 1;
-        Buttons = 0;
+        Title = FormattedStringIds.IdsSpace;
+        Message = FormattedStringIds.IdsSpace;
+        Buttons = default;
     }
 
     public override void Read(IniFileReader ini)
     {
-        Title = (uint)ini.GetValueInt(0);
-        Message = (uint)ini.GetValueInt(1);
+        Title = (StringId)ini.GetValueInt(0);
+        Message = (StringId)ini.GetValueInt(1);
 
         if (!ini.IsValueEmpty(2))
         {
-            string? kind = ini.GetValueString(2);
+            string kind = ini.GetValueString(2);
             if (string.Equals(kind, "YES_NO", StringComparison.OrdinalIgnoreCase))
             {
-                Buttons = YesNoButtons;
+                Buttons = new() { Yes = true, No = true };
             }
             else if (string.Equals(kind, "YES_NO_LATER", StringComparison.OrdinalIgnoreCase))
             {
-                Buttons = YesNoLaterButtons;
+                Buttons = new() { Yes = true, No = true, Later = true };
             }
             else if (string.Equals(kind, "CLOSE", StringComparison.OrdinalIgnoreCase))
             {
-                Buttons = CloseButton;
+                Buttons = new() { Close = true };
             }
         }
     }

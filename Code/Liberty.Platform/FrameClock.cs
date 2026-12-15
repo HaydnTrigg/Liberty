@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading;
 using Liberty.Platform.Interop;
 
@@ -11,8 +12,17 @@ public static class FrameClock
         Kernel32.TimerAllAccess);
     private static long s_frameStart = Stopwatch.GetTimestamp();
 
+    public static double FixedFrameSeconds { get; } =
+        double.TryParse(Settings.GetValue("Game", "FixedFrameRate"), NumberStyles.Float, CultureInfo.InvariantCulture, out double rate) && rate > 0
+            ? 1.0 / rate
+            : 0.0;
+
     public static double WaitFrame(double minimumSeconds)
     {
+        if (FixedFrameSeconds > 0)
+        {
+            return FixedFrameSeconds;
+        }
         for (;;)
         {
             double remaining = minimumSeconds - Stopwatch.GetElapsedTime(s_frameStart).TotalSeconds;
@@ -35,7 +45,7 @@ public static class FrameClock
             Thread.Sleep(1);
             return;
         }
-        long relativeDueTimeIn100Nanoseconds = -Math.Max(1, (long)(seconds * 10_000_000));
+        long relativeDueTimeIn100Nanoseconds = -Math.Max(1, (long)(seconds * TimeSpan.TicksPerSecond));
         if (!Kernel32.SetWaitableTimer(s_timer, relativeDueTimeIn100Nanoseconds, 0, 0, 0, false))
         {
             Thread.Sleep(1);

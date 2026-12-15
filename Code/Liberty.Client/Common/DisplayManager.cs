@@ -1,5 +1,6 @@
 using System.IO;
 using Liberty.Client.Interface;
+using Liberty.Client.Screens;
 
 namespace Liberty.Client.Common;
 
@@ -148,7 +149,7 @@ public static class DisplayManager
     public static bool BeginScene()
     {
         s_sceneBegun = false;
-        if (!IsDrawn())
+        if (!IsDrawn() || !FrameTiming.BeginRender())
         {
             return s_sceneBegun;
         }
@@ -163,7 +164,7 @@ public static class DisplayManager
             global::System.Threading.Thread.Sleep(1000);
             if (CreateBuffers(ClientMain.MainWindow, ClientConfig.Current.Display, ClientConfig.Current.Display))
             {
-                RenderHost.Pipeline.Clear(global::Liberty.Graphics.ClearFlags.Color | global::Liberty.Graphics.ClearFlags.Depth, null);
+                RenderHost.Pipeline.Clear(clearColor: true, clearDepth: true);
                 if (RenderHost.Pipeline.Present() >= global::Liberty.Graphics.GraphicsResult.Ok)
                 {
                     s_sceneBegun = RenderHost.Pipeline.BeginScene() >= global::Liberty.Graphics.GraphicsResult.Ok;
@@ -173,8 +174,8 @@ public static class DisplayManager
 
         if (s_sceneBegun)
         {
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.DitherEnable, ClientConfig.Current.Display.ColorBpp == 16 && s_dither ? 1u : 0u);
-            RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MipFilter, (uint)s_mipFilter);
+            RenderHost.Pipeline.SetDitherEnable(ClientConfig.Current.Display.ColorBpp == 16 && s_dither);
+            RenderHost.Pipeline.SetMipFilter(0, s_mipFilter);
         }
 
         return s_sceneBegun;
@@ -185,12 +186,12 @@ public static class DisplayManager
         RenderHost.Batcher.Flush(true);
         RenderHost.Pipeline.EndScene();
 
-        OpenGl.Disable(OpenGl.Fog);
-        OpenGl.DepthMask(1);
-        OpenGl.Disable(OpenGl.Blend);
-        OpenGl.Enable(OpenGl.DepthTest);
-        OpenGl.DepthFunction(global::Liberty.Graphics.D3D8Values.CompareLessEqual);
-        OpenGl.Enable(OpenGl.CullFace);
+        OpenGl.Disable(GlCapability.Fog);
+        OpenGl.DepthMask(true);
+        OpenGl.Disable(GlCapability.Blend);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        OpenGl.Enable(GlCapability.CullFace);
     }
 
     public static void SwapBuffers()
@@ -231,7 +232,7 @@ public static class DisplayManager
 
     internal static bool s_dither = true;
 
-    internal static int s_mipFilter = (int)global::Liberty.Graphics.D3D8Values.FilterPoint;
+    internal static global::Liberty.Graphics.TextureFilter s_mipFilter = global::Liberty.Graphics.TextureFilter.Point;
 
     internal static bool s_deviceReady = true;
 
@@ -250,7 +251,7 @@ public static class DisplayManager
     {
         if (RenderHost.Started)
         {
-            RenderHost.Pipeline.SetGammaFunction(7u, s_gamma, 0.0f, 1.0f, 0.0f);
+            RenderHost.Pipeline.SetGammaFunction(s_gamma, 0.0f, 1.0f, 0.0f);
         }
     }
 
@@ -258,7 +259,7 @@ public static class DisplayManager
     {
         public GammaCallback() : base("gamma_ramp")
         {
-            NameTextId = 1332;
+            NameTextId = NeuroNetPreferences.IdsOptionGamma;
         }
 
         public override void Apply(float value)
@@ -275,7 +276,7 @@ public static class DisplayManager
     {
         public DitherControlCallback() : base("DitherControl")
         {
-            NameTextId = 1663;
+            NameTextId = NeuroNetPreferences.IdsOptionDither;
         }
 
         public override void Apply(float value)
@@ -292,7 +293,7 @@ public static class DisplayManager
 
         public override void Apply(float value)
         {
-            s_mipFilter = (int)global::Liberty.Graphics.D3D8Values.FilterPoint;
+            s_mipFilter = global::Liberty.Graphics.TextureFilter.Point;
         }
     }
 
@@ -301,7 +302,7 @@ public static class DisplayManager
         DisplayManager.ScreenWidth = (int)width;
         DisplayManager.ScreenHeight = (int)height;
         s_windowFullscreen = fullscreen;
-        global::Liberty.Platform.GameWindow.Main!.SetMode(fullscreen, (int)width, (int)height, s_shuttingDown);
+        Require(global::Liberty.Platform.GameWindow.Main).SetMode(fullscreen, (int)width, (int)height, s_shuttingDown);
     }
 
     internal static bool CreateBuffers(nint window, DisplayMode requested, DisplayMode result)

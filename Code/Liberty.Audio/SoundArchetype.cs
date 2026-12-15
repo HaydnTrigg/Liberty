@@ -39,45 +39,29 @@ public sealed class SoundArchetype
 
     public bool IsPan { get; private init; }
 
-    public bool HasFrequencyControl => (Options & ArchetypeOptions.FrequencyControl) != 0;
+    public bool HasFrequencyControl => Options.HasFrequencyControl;
 
     public bool MutesAtMaxDistance { get; private init; }
 
-    public bool HasLoopRegion { get; private init; }
-
-    public uint LoopStart { get; private init; }
-
-    public uint LoopEnd { get; private init; }
-
     public float BaseAttenuation { get; set => field = Math.Clamp(value, -100.0f, 0.0f); }
 
-    internal static SoundArchetype? Create(Decoding.DecodedSound sound, uint loopStart, uint loopEnd, ArchetypeOptions options,
-        bool threeDByDefault)
+    internal static SoundArchetype? Create(Decoding.DecodedSound sound, ArchetypeOptions options, bool threeDByDefault)
     {
         int channels = sound.Channels;
         int bits = sound.BitsPerSample;
         int length = sound.Samples.Length;
-        if (channels is not (1 or 2) || bits is not (8 or 16) || sound.SamplesPerSecond < MinFrequency || length < MinBytes || length > MaxBytes)
+        if (channels is not (1 or SourcePcm.MaxChannels) || bits is not (8 or SourcePcm.SampleBits) || sound.SamplesPerSecond < MinFrequency || length < MinBytes || length > MaxBytes)
         {
             return null;
         }
         int frameBytes = channels * bits / 8;
         int sampleCount = length / frameBytes;
 
-        if ((options & ArchetypeOptions.ThreeD) != 0 && (options & ArchetypeOptions.Pan) != 0)
+        if (options.Is3D && options.IsPan)
         {
             Platform.Log.Warning("SoundMgr:Archetype requested 3D and Pan controls, disabling pan.");
-            options &= ~ArchetypeOptions.Pan;
         }
-        bool is3D = threeDByDefault;
-        if ((options & ArchetypeOptions.ThreeD) != 0)
-        {
-            is3D = true;
-        }
-        else if ((options & ArchetypeOptions.Pan) != 0)
-        {
-            is3D = false;
-        }
+        bool is3D = options.Is3D || (threeDByDefault && !options.IsPan);
 
         byte[] samples = GC.AllocateUninitializedArray<byte>(sampleCount * frameBytes, pinned: true);
         sound.Samples.AsSpan(0, samples.Length).CopyTo(samples);
@@ -85,26 +69,7 @@ public sealed class SoundArchetype
         {
             Is3D = is3D,
             IsPan = !is3D,
-            MutesAtMaxDistance = (options & ArchetypeOptions.MuteAtMaxDistance) != 0 && is3D,
-            HasLoopRegion = (options & ArchetypeOptions.LoopRegion) != 0 && (loopStart != 0 || loopEnd < sampleCount),
-            LoopStart = loopStart,
-            LoopEnd = loopEnd,
+            MutesAtMaxDistance = options.MutesAtMaxDistance && is3D,
         };
-    }
-
-    public (uint Start, uint End) LoopRegion
-    {
-        get
-        {
-            if (HasLoopRegion)
-            {
-                uint end = Math.Min(LoopEnd, (uint)SampleCount);
-                if (LoopStart < end)
-                {
-                    return (LoopStart, end);
-                }
-            }
-            return (0, (uint)SampleCount);
-        }
     }
 }

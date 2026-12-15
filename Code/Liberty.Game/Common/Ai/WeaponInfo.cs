@@ -15,7 +15,7 @@ public class WeaponInfo
 
     public void Update(float deltaTime)
     {
-        if (Kind != 0)
+        if (Kind != WeaponKind.Gun)
         {
             Ready = true;
             Timer += deltaTime;
@@ -44,7 +44,7 @@ public class WeaponInfo
     public bool AutoTurret;
     public bool Seeker;
     public bool Ready;
-    public int Kind;
+    public WeaponKind Kind;
     public float Interval;
     public float Burst;
     public float Cycle;

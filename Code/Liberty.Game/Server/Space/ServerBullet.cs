@@ -19,15 +19,15 @@ public class ServerBullet : ServerMunition
         return ObjectType.Bullet;
     }
 
-    public override void CreateCommonObject(Archetype.Root? archetype)
+    public override void CreateCommonObject(Archetype.Root archetype)
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Beam);
-        archetype.CreateInstance(Link.CommonObject);
-        EngineHost.Engine.UpdateInstance(Link.CommonObject.Index, global::Liberty.Engine.Scene.EngineFlags.None, 0.0f);
-        Link.CommonObject.Open(archetype);
+        archetype.CreateInstance(CommonSimpleObject());
+        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Open(archetype);
     }
 
-    public override void LinkCommonObject(uint id)
+    public override void LinkCommonObject(ObjectId id)
     {
     }
 
@@ -38,11 +38,11 @@ public class ServerBullet : ServerMunition
             return false;
         }
 
-        Beam? beam = ObjectCast.To<Beam>(Link.CommonObject);
-        beam.Update(delta, UpdateFlags.Default);
+        Beam beam = (Beam)CommonSimpleObject();
+        beam.Update(delta, UpdateLevel.Full);
         if (!beam.IsAlive())
         {
-            ObjectDestroyed(DestroyType.Vanish, 0);
+            ObjectDestroyed(DestroyType.Vanish, ObjectId.None);
         }
         return !IsDead();
     }
@@ -50,11 +50,11 @@ public class ServerBullet : ServerMunition
     public override void ProcessCollision(ObjectCollision collision)
     {
         MunitionCollisionInfo collisionInfo = new MunitionCollisionInfo();
-        collisionInfo.Munition = Link.CommonObject.GetArchetype().GetId();
-        collisionInfo.Attacker = ObjectCast.To<Beam>(Link.CommonObject).GetOwner();
+        collisionInfo.Munition = CommonSimpleObject().GetArchetype().GetId();
+        collisionInfo.Attacker = ((Beam)CommonSimpleObject()).GetOwner();
         collisionInfo.Target = collision.Other.GetId();
         collisionInfo.TargetSubObject = collision.OtherSubObject;
-        StarSystem.MunitionCollision(collisionInfo);
+        RequiredSystem.MunitionCollision(collisionInfo);
         ObjectDestroyed(DestroyType.Fuse, collision.Other.GetId());
     }
 }

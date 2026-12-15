@@ -9,7 +9,7 @@ public class RelocateShipAction : TriggerAction
 
     public Transform Transform = Transform.Identity;
 
-    public RelocateShipAction(MissionBase? mission) : base(mission)
+    public RelocateShipAction(MissionBase mission) : base(mission)
     {
         Ship = "";
     }
@@ -26,15 +26,15 @@ public class RelocateShipAction : TriggerAction
 
     public override void Execute()
     {
-        uint id = Mission.FindObjectId(Ship);
-        if (NicknameId.IsNull(id))
+        ObjectId id = Mission.FindObjectId(Ship);
+        if (!id.IsValid)
         {
             return;
         }
 
         if (ContentPlayer.Find(Mission.OwnerClient) != null)
         {
-            uint system = Mission.OwnerPlayer.GetSystem().GetId();
+            SystemId system = Mission.OwnerSystem.GetId();
             NpcGroups.RelocateShip(id, system, Transform.Translation, Transform.Orientation);
         }
     }

@@ -6,7 +6,7 @@ namespace Liberty.Game.Content;
 
 public class SystemZoneReader : StarSystems.ZoneEnumerator
 {
-    public SystemZoneReader(SystemInfo? system, bool readPopulation, List<SystemZone>? zones, List<SystemPathLabel>? pathLabels)
+    public SystemZoneReader(SystemInfo system, bool readPopulation, List<SystemZone> zones, List<SystemPathLabel> pathLabels)
     {
         this.System = system;
         this.ReadPopulation = readPopulation;
@@ -14,9 +14,9 @@ public class SystemZoneReader : StarSystems.ZoneEnumerator
         this.PathLabels = pathLabels;
     }
 
-    public SystemInfo? System;
+    public SystemInfo System;
     public bool ReadPopulation;
-    public List<SystemZone>? Zones;
+    public List<SystemZone> Zones;
     public List<SystemPathLabel>? PathLabels;
 
     public override void Zone(uint id, IniFileReader ini)
@@ -26,7 +26,7 @@ public class SystemZoneReader : StarSystems.ZoneEnumerator
 
         if (zone.Read(ini, pathLabel, ReadPopulation))
         {
-            Zones!.Add(zone);
+            Zones.Add(zone);
             if (PathLabels != null && pathLabel.Zone != 0)
             {
                 PathLabels.Add(pathLabel);

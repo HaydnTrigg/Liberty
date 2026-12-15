@@ -1,7 +1,7 @@
 namespace Liberty.Game.Common;
 
-public class MessageHandlerState
+public class MessageHandlerState(MessageRouter router)
 {
-    internal MessageRouter? _router;
+    internal readonly MessageRouter _router = router;
     internal uint _id;
 }

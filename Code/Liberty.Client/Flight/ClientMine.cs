@@ -2,17 +2,17 @@ namespace Liberty.Client.Flight;
 
 public class ClientMine : ClientProjectile
 {
-    public ClientMine() : base((uint)ObjectKind.Mine)
+    public ClientMine() : base(ObjectKind.Mine)
     {
     }
 
-    public override void MakeCommonObject(Archetype.Root? archetype)
+    public override void MakeCommonObject(Archetype.Root archetype)
     {
         CreateCommonObject(GameObject.Class.Mine, archetype);
-        Mine.Cast(((ICommonObjectLink)this).GetCommonObject())!.Open(archetype);
+        ((Mine)RequiredCommonObject).Open(archetype);
     }
 
-    public override bool FindCommonObject(uint id)
+    public override bool FindCommonObject(ObjectId id)
     {
         ((ICommonObjectLink)this).SetCommonObject(GameObject.Find(id, GameObject.Class.Mine));
         return ((ICommonObjectLink)this).GetCommonObject() != null;

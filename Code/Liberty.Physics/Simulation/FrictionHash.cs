@@ -14,7 +14,7 @@ internal class FrictionHash : ValueHashStore<FrictionInfoForCore>
 		return Remove(frictionInfo.OwnerSystem);
 	}
 
-	public FrictionInfoForCore FindFrictionInfo(FrictionSystem frictionSystem)
+	public FrictionInfoForCore? FindFrictionInfo(FrictionSystem frictionSystem)
 	{
 		return Find(frictionSystem);
 	}
