@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -56,9 +57,9 @@ public class NpcFollowPlayerDirective : NpcDirective
         return result;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Formation = Formation.Find(NicknameId.Create(ini.GetValueString(0)));
+        Formation = Formation.Find(NicknameId.Create(ini.GetString(0)));
         if (Formation == null)
         {
             return;
@@ -72,9 +73,9 @@ public class NpcFollowPlayerDirective : NpcDirective
 
         for (int valueIndex = 1; valueIndex <= count + 1; valueIndex++)
         {
-            if (!ini.IsValueEmpty((uint)valueIndex))
+            if (!ini.IsEmpty((uint)valueIndex))
             {
-                Members.Add(NameLimits.Cut(ini.GetValueString((uint)valueIndex), NameLimits.Nickname));
+                Members.Add(NameLimits.Cut(ini.GetString((uint)valueIndex), NameLimits.Nickname));
             }
         }
     }

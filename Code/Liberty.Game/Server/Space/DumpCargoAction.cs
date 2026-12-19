@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class DumpCargoAction : ServerFuseAction
@@ -11,13 +13,13 @@ public class DumpCargoAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (!ReadFuseActionValue(ini) && ini.IsValue("origin_hardpoint"))
             {
-                OriginHardpoint = new CacheString(ini.GetValueString(0));
+                OriginHardpoint = new CacheString(ini.GetString(0));
             }
         }
         return true;

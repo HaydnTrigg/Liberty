@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -173,7 +174,7 @@ public static class AsteroidFields
 
         public void Load(string? file)
         {
-            IniFileReader ini = new IniFileReader();
+            IniReader ini = new IniReader();
             string path = DataFolder.Path(file);
             if (!ini.Open(path))
             {
@@ -193,11 +194,11 @@ public static class AsteroidFields
                 {
                     if (ini.IsValue("file"))
                     {
-                        fieldFile = ini.GetValueString();
+                        fieldFile = ini.Value;
                     }
                     else if (ini.IsValue("zone"))
                     {
-                        zoneName = ini.GetValueString();
+                        zoneName = ini.Value;
                     }
                 }
 
@@ -347,7 +348,7 @@ public static class AsteroidFields
 
         public void Load(string? file)
         {
-            IniFileReader ini = new IniFileReader();
+            IniReader ini = new IniReader();
             string path = DataFolder.Path(file);
             if (!ini.Open(path))
             {
@@ -356,8 +357,8 @@ public static class AsteroidFields
 
             int fillDistance = 0;
             int emptyCubeFrequency = 0;
-            IniFileReader.State state = new IniFileReader.State();
-            ini.GetState(state);
+            IniPosition state = IniPosition.Start;
+            state = ini.Position;
             while (ini.ReadHeader())
             {
                 if (!ini.IsHeader("Field"))
@@ -369,20 +370,20 @@ public static class AsteroidFields
                 {
                     if (ini.IsValue("cube_size"))
                     {
-                        CubeSize = FloatToInt(ini.GetValueFloat(0));
+                        CubeSize = FloatToInt(ini.GetFloat(0));
                     }
                     else if (ini.IsValue("fill_dist"))
                     {
-                        fillDistance = FloatToInt(ini.GetValueFloat(0));
+                        fillDistance = FloatToInt(ini.GetFloat(0));
                     }
                     else if (ini.IsValue("empty_cube_frequency"))
                     {
-                        emptyCubeFrequency = FloatToInt(ini.GetValueFloat(0));
+                        emptyCubeFrequency = FloatToInt(ini.GetFloat(0));
                     }
                 }
             }
 
-            ini.SetState(state);
+            ini.Position = state;
             CommonField.Load(ini, CubeSize);
             CommonField.FillDistance = fillDistance;
             CommonField.EmptyFrequency = (float)emptyCubeFrequency;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,13 +14,13 @@ public class PlayerCanDockAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        CanDock = ini.GetValueBool(0);
+        CanDock = ini.GetBool(0);
 
-        for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
         {
-            Exceptions.Add(ObjectId.FromNickname(ini.GetValueString(valueIndex)));
+            Exceptions.Add(ObjectId.FromNickname(ini.GetString(valueIndex)));
         }
     }
 

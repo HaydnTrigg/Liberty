@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -67,7 +68,7 @@ public class BaseData
         }
     }
 
-    private void ReadBaseBlock(IniFileReader ini)
+    private void ReadBaseBlock(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -76,15 +77,15 @@ public class BaseData
             }
             else if (ini.IsValue("start_room"))
             {
-                StartLocation = MakeLocationId(BaseId, ini.GetValueString());
+                StartLocation = MakeLocationId(BaseId, ini.Value);
             }
             else if (ini.IsValue("price_variance"))
             {
-                PriceVariance = ini.GetValueFloat(0);
+                PriceVariance = ini.GetFloat(0);
             }
             else if (ini.IsValue("ship_repair_cost"))
             {
-                ShipRepairCost = ini.GetValueFloat(0);
+                ShipRepairCost = ini.GetFloat(0);
             }
             else
             {
@@ -98,7 +99,7 @@ public class BaseData
         }
     }
 
-    private void ReadRoomBlock(IniFileReader ini)
+    private void ReadRoomBlock(IniReader ini)
     {
         RoomData room = new RoomData();
         RoomDataList.Add(room);
@@ -109,15 +110,15 @@ public class BaseData
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (ini.IsValue("file"))
             {
-                file = ini.GetValueString();
+                file = ini.Value;
             }
             else
             {
-                Log.Error($"Invalid ini data in file {ini.GetName()}");
+                Log.Error($"Invalid ini data in file {ini.FileName}");
             }
         }
 
@@ -127,7 +128,7 @@ public class BaseData
         }
         else
         {
-            Log.Error($"Invalid [Room] entry in ini file {ini.GetName()}, nickname or file is missing");
+            Log.Error($"Invalid [Room] entry in ini file {ini.FileName}, nickname or file is missing");
         }
     }
 
@@ -137,7 +138,7 @@ public class BaseData
 
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             Log.Error($"Cannot open base .ini file {path}");

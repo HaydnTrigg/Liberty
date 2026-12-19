@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -30,30 +31,30 @@ public class NpcDockDirective : NpcDirective
         Operation.DirectionRing = directionRing;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Operation.Target = ObjectId.FromNickname(ini.GetValueString(0));
+        Operation.Target = ObjectId.FromNickname(ini.GetString(0));
 
-        if (ini.IsValueEmpty(1))
+        if (ini.IsEmpty(1))
         {
             Operation.DirectionRing = ObjectId.None;
             return;
         }
 
-        if (string.Equals(ini.GetValueString(1), "NONE", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(1), "NONE", StringComparison.OrdinalIgnoreCase))
         {
             Operation.DirectionRing = ObjectId.None;
         }
         else
         {
-            Operation.DirectionRing = ObjectId.FromNickname(ini.GetValueString(1));
+            Operation.DirectionRing = ObjectId.FromNickname(ini.GetString(1));
         }
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            PaceName = ini.GetValueString(2);
-            Operation.PaceNearDistance = (float)ini.GetValueInt(3);
-            Operation.PaceFarDistance = (float)ini.GetValueInt(4);
+            PaceName = ini.GetString(2);
+            Operation.PaceNearDistance = (float)ini.GetInt(3);
+            Operation.PaceFarDistance = (float)ini.GetInt(4);
         }
     }
 }

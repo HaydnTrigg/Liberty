@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,16 +11,16 @@ public class SetInitialPlayerPositionAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        float z = ini.GetValueFloat(2);
-        float y = ini.GetValueFloat(1);
-        float x = ini.GetValueFloat(0);
+        float z = ini.GetFloat(2);
+        float y = ini.GetFloat(1);
+        float x = ini.GetFloat(0);
         Transform.Translation = new Vector(x, y, z);
-        float orientationZ = ini.GetValueFloat(6);
-        float orientationY = ini.GetValueFloat(5);
-        float orientationX = ini.GetValueFloat(4);
-        float orientationW = ini.GetValueFloat(3);
+        float orientationZ = ini.GetFloat(6);
+        float orientationY = ini.GetFloat(5);
+        float orientationX = ini.GetFloat(4);
+        float orientationW = ini.GetFloat(3);
         Transform.Orientation = new Matrix3(new Quaternion(orientationW, orientationX, orientationY, orientationZ));
     }
 

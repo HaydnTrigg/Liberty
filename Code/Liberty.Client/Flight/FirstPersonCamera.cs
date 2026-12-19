@@ -6,6 +6,7 @@ using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -41,7 +42,7 @@ public class FirstPersonCamera : HudCamera
 
     public void Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         string mesh = "";
         string materials = "";
         if (!ini.Open(file))
@@ -56,11 +57,11 @@ public class FirstPersonCamera : HudCamera
                 {
                     if (ini.IsValue("mesh"))
                     {
-                        mesh = ini.GetValueString() ?? "";
+                        mesh = ini.Value ?? "";
                     }
                     else if (ini.IsValue("material_library"))
                     {
-                        materials = ini.GetValueString() ?? "";
+                        materials = ini.Value ?? "";
                     }
                 }
             }

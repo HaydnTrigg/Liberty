@@ -1,6 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Engine.Cameras;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -12,7 +13,7 @@ public class RearViewCamera : HudCamera
 
     public void Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             Log.Warning($"rearview camera file not found '{file}'");
@@ -29,9 +30,9 @@ public class RearViewCamera : HudCamera
                 {
                     if (ini.IsValue("view_position"))
                     {
-                        float z = ini.GetValueFloat(2);
-                        float y = ini.GetValueFloat(1);
-                        float x = ini.GetValueFloat(0);
+                        float z = ini.GetFloat(2);
+                        float y = ini.GetFloat(1);
+                        float x = ini.GetFloat(0);
                         Offset = new Vector(x, y, z);
                     }
                 }

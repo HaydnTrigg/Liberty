@@ -1,5 +1,6 @@
 using System;
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -78,46 +79,46 @@ internal class LoadedZone : Universe.Zone
 
     private static readonly IniFields<LoadedZone> s_fields = new()
     {
-        ["nickname"] = (zone, ini) => zone.Id = new IdString(ini.GetValueString()),
-        ["name"] = (zone, ini) => zone.Id = new IdString(ini.GetValueString()),
+        ["nickname"] = (zone, ini) => zone.Id = new IdString(ini.Value),
+        ["name"] = (zone, ini) => zone.Id = new IdString(ini.Value),
         ["pos"] = (zone, ini) =>
         {
-            zone.Transform.Translation.X = ini.GetValueFloat(0);
-            zone.Transform.Translation.Y = ini.GetValueFloat(1);
-            zone.Transform.Translation.Z = ini.GetValueFloat(2);
+            zone.Transform.Translation.X = ini.GetFloat(0);
+            zone.Transform.Translation.Y = ini.GetFloat(1);
+            zone.Transform.Translation.Z = ini.GetFloat(2);
         },
         ["rotate"] = (zone, ini) =>
         {
-            float angleZ = ini.GetValueFloat(2);
-            float angleY = ini.GetValueFloat(1);
-            float angleX = ini.GetValueFloat(0);
+            float angleZ = ini.GetFloat(2);
+            float angleY = ini.GetFloat(1);
+            float angleX = ini.GetFloat(0);
             Vector angles = new(angleX, angleY, angleZ);
             zone.Transform.Orientation = OrientationMatrices.FromEulerAngles(angles);
         },
-        ["shape"] = (zone, ini) => zone.Shape = ParseZoneShape(ini.GetValueString(0)),
+        ["shape"] = (zone, ini) => zone.Shape = ParseZoneShape(ini.GetString(0)),
         ["size"] = (zone, ini) =>
         {
-            float x = ini.GetValueFloat(0);
-            float y = !ini.IsValueEmpty(1) ? ini.GetValueFloat(1) : 0.0f;
-            float z = !ini.IsValueEmpty(2) ? ini.GetValueFloat(2) : 0.0f;
+            float x = ini.GetFloat(0);
+            float y = !ini.IsEmpty(1) ? ini.GetFloat(1) : 0.0f;
+            float z = !ini.IsEmpty(2) ? ini.GetFloat(2) : 0.0f;
             zone.Size = new Vector(x, y, z);
         },
-        ["mesh"] = (zone, ini) => Archetype.Load(ini.GetValueString(), out zone.Mesh),
+        ["mesh"] = (zone, ini) => Archetype.Load(ini.Value, out zone.Mesh),
         ["edge_fraction"] = (zone, ini) =>
         {
-            float fraction = ini.GetValueFloat(0);
+            float fraction = ini.GetFloat(0);
             zone.EdgeFraction = fraction < 0.0 ? 0.0f : fraction < 1.0 ? fraction : 1.0f;
         },
-        ["property_flags"] = (zone, ini) => zone.Properties |= (ZoneProperties)(uint)ini.GetValueInt(0),
+        ["property_flags"] = (zone, ini) => zone.Properties |= (ZoneProperties)(uint)ini.GetInt(0),
         ["property_fog_color"] = (zone, ini) =>
         {
-            zone.FogColor.X = (float)(ini.GetValueFloat(0) * (1.0 / 255.0));
-            zone.FogColor.Y = (float)(ini.GetValueFloat(1) * (1.0 / 255.0));
-            zone.FogColor.Z = (float)(ini.GetValueFloat(2) * (1.0 / 255.0));
+            zone.FogColor.X = (float)(ini.GetFloat(0) * (1.0 / 255.0));
+            zone.FogColor.Y = (float)(ini.GetFloat(1) * (1.0 / 255.0));
+            zone.FogColor.Z = (float)(ini.GetFloat(2) * (1.0 / 255.0));
         },
         ["drag_modifier"] = (zone, ini) =>
         {
-            float drag = ini.GetValueFloat(0);
+            float drag = ini.GetFloat(0);
             if (drag < 1.0f)
             {
                 Log.Error($"drag modifier should be >= 1.0  in zone ({zone.Id.GetString()}) in file ({ini.FileName})");
@@ -130,7 +131,7 @@ internal class LoadedZone : Universe.Zone
         },
         ["damage"] = (zone, ini) =>
         {
-            zone.Damage = ini.GetValueFloat(0);
+            zone.Damage = ini.GetFloat(0);
             if (zone.Damage > 0.0f)
             {
                 zone.Properties |= ZoneProperties.Damage;
@@ -138,7 +139,7 @@ internal class LoadedZone : Universe.Zone
         },
         ["interference"] = (zone, ini) =>
         {
-            zone.Interference = ini.GetValueFloat(0);
+            zone.Interference = ini.GetFloat(0);
             if (zone.Interference != 0.0f)
             {
                 zone.Properties |= ZoneProperties.Interference;
@@ -146,27 +147,27 @@ internal class LoadedZone : Universe.Zone
         },
         ["music"] = (zone, ini) =>
         {
-            zone.Music = new IdString(ini.GetValueString());
+            zone.Music = new IdString(ini.Value);
             zone.Properties |= ZoneProperties.Music;
         },
         ["spacedust"] = (zone, ini) =>
         {
-            zone.Spacedust = new CacheString(ini.GetValueString());
+            zone.Spacedust = new CacheString(ini.Value);
             zone.Properties |= ZoneProperties.Spacedust;
         },
-        ["spacedust_maxparticles"] = (zone, ini) => zone.SpacedustMaxParticles = ini.GetValueInt(0),
+        ["spacedust_maxparticles"] = (zone, ini) => zone.SpacedustMaxParticles = ini.GetInt(0),
         ["faction"] = (zone, ini) =>
         {
-            ReputationGroupId faction = ReputationGroupId.FromNickname(ini.GetValueString(0));
-            zone.Population.Add((faction, ini.GetValueFloat(1)));
+            ReputationGroupId faction = ReputationGroupId.FromNickname(ini.GetString(0));
+            zone.Population.Add((faction, ini.GetFloat(1)));
         },
         ["path_label"] = (zone, ini) => zone.PathLabel = true,
-        ["visit"] = (zone, ini) => zone.SetVisit((VisitState)ini.GetValueInt(0)),
-        ["ids_name"] = (zone, ini) => zone.IdsName = (StringId)ini.GetValueInt(0),
-        ["ids_info"] = (zone, ini) => zone.IdsInfo = (StringId)ini.GetValueInt(0),
+        ["visit"] = (zone, ini) => zone.SetVisit((VisitState)ini.GetInt(0)),
+        ["ids_name"] = (zone, ini) => zone.IdsName = (StringId)ini.GetInt(0),
+        ["ids_info"] = (zone, ini) => zone.IdsInfo = (StringId)ini.GetInt(0),
     };
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         Properties = ZoneProperties.None;
         while (ini.ReadValue())

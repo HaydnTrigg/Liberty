@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Client.Flight;
 
 public class ClientIgniteFuseAction : ClientFuseAction
@@ -14,13 +16,13 @@ public class ClientIgniteFuseAction : ClientFuseAction
     protected IdString Fuse = new();
     protected bool Loaded;
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (!ReadFuseActionValue(ini) && ini.IsValue("fuse"))
             {
-                Fuse = new IdString(ini.GetValueString());
+                Fuse = new IdString(ini.Value);
             }
         }
         return true;

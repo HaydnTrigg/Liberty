@@ -8,6 +8,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Screens;
 using Liberty.Rendering.Materials;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client;
 
@@ -286,7 +287,7 @@ public static class PerformanceOptions
         bool upToDate = false;
         int count = 0;
         int read = 0;
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return false;
@@ -300,11 +301,7 @@ public static class PerformanceOptions
                 {
                     if (ini.IsValue("version"))
                     {
-                        upToDate = ini.GetValueFloat(0) >= PerfVersion;
-                    }
-                    else if (ini.IsValue("SkipMachineWarnings"))
-                    {
-                        ClientConfig.Current.SkipMachineWarnings = ini.GetValueBool(0);
+                        upToDate = ini.GetFloat(0) >= PerfVersion;
                     }
                 }
             }
@@ -314,7 +311,7 @@ public static class PerformanceOptions
                 {
                     if (ini.IsValue("count"))
                     {
-                        count = FloatToInt(ini.GetValueFloat(0));
+                        count = FloatToInt(ini.GetFloat(0));
                     }
                 }
             }
@@ -326,9 +323,9 @@ public static class PerformanceOptions
                 }
                 while (ini.ReadValue() && upToDate)
                 {
-                    if (FindCallback(ini.GetValueName()) is { } callback)
+                    if (FindCallback(ini.Name) is { } callback)
                     {
-                        float value = ini.GetValueFloat(0);
+                        float value = ini.GetFloat(0);
                         read++;
                         if (value >= 0.0)
                         {
@@ -347,16 +344,16 @@ public static class PerformanceOptions
                 {
                     if (ini.IsValue("size"))
                     {
-                        display.Width = (uint)ini.GetValueInt(0);
-                        display.Height = (uint)ini.GetValueInt(1);
+                        display.Width = (uint)ini.GetInt(0);
+                        display.Height = (uint)ini.GetInt(1);
                     }
                     else if (ini.IsValue("color_bpp"))
                     {
-                        display.ColorBpp = ini.GetValueInt(0);
+                        display.ColorBpp = ini.GetInt(0);
                     }
                     else if (ini.IsValue("depth_bpp"))
                     {
-                        display.DepthBpp = ini.GetValueInt(0);
+                        display.DepthBpp = ini.GetInt(0);
                     }
                 }
             }
@@ -377,8 +374,7 @@ public static class PerformanceOptions
     {
         List<PerformanceOptions.CallbackClass> list = s_callbacks;
         StringBuilder text = new();
-        text.Append(CultureInfo.InvariantCulture, $"[PerfVersion]\r\nversion={PerfVersion}\r\n");
-        text.Append(CultureInfo.InvariantCulture, $"SkipMachineWarnings={(ClientConfig.Current.SkipMachineWarnings ? "TRUE" : "FALSE")}\r\n\r\n");
+        text.Append(CultureInfo.InvariantCulture, $"[PerfVersion]\r\nversion={PerfVersion}\r\n\r\n");
         text.Append(CultureInfo.InvariantCulture, $"[PerfCount]\r\ncount={list.Count}\r\n\r\n");
         text.Append("[PerfOptions]\r\n");
         foreach (PerformanceOptions.CallbackClass callback in list)

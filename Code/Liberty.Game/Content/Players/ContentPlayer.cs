@@ -11,6 +11,7 @@ using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Players;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Players;
 
@@ -487,13 +488,13 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         Stats.Save(file);
     }
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
         VisitedNpcs.Clear();
         Known.Clear();
 
-        IniFileReader.State state = new();
-        ini.GetState(state);
+        IniPosition state = IniPosition.Start;
+        state = ini.Position;
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("mPlayer"))
@@ -502,38 +503,38 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                 {
                     if (ini.IsValue("locked_gate"))
                     {
-                        GateLocks.LockGate(Client, new ObjectId((uint)ini.GetValueInt(0)));
+                        GateLocks.LockGate(Client, new ObjectId((uint)ini.GetInt(0)));
                     }
                     else if (ini.IsValue("vnpc"))
                     {
-                        int npcState = ini.GetValueInt(3);
-                        int npcCount = ini.GetValueInt(2);
-                        uint npc = (uint)ini.GetValueInt(1);
-                        BaseId npcBase = new BaseId((uint)ini.GetValueInt(0));
+                        int npcState = ini.GetInt(3);
+                        int npcCount = ini.GetInt(2);
+                        uint npc = (uint)ini.GetInt(1);
+                        BaseId npcBase = new BaseId((uint)ini.GetInt(0));
                         VisitedNpcs.Add(new VisitedNpc(npcBase, npc, npcCount, (VisitedMissionState)npcState));
                     }
                     else if (ini.IsValue("can_dock"))
                     {
-                        CanDock = ini.GetValueBool(0);
+                        CanDock = ini.GetBool(0);
                     }
                     else if (ini.IsValue("dock_exception"))
                     {
-                        DockExceptions.Add(new ObjectId((uint)ini.GetValueInt(0)));
+                        DockExceptions.Add(new ObjectId((uint)ini.GetInt(0)));
                     }
                     else if (ini.IsValue("can_tl"))
                     {
-                        CanUseTradeLanes = ini.GetValueBool(0);
+                        CanUseTradeLanes = ini.GetBool(0);
                     }
                     else if (ini.IsValue("tlr_exception"))
                     {
-                        ObjectId last = new ObjectId((uint)ini.GetValueInt(1));
-                        ObjectId first = new ObjectId((uint)ini.GetValueInt(0));
+                        ObjectId last = new ObjectId((uint)ini.GetInt(1));
+                        ObjectId first = new ObjectId((uint)ini.GetInt(0));
                         TradeLaneExceptions.Add(new TradeLaneException(first, last));
                     }
                     else if (ini.IsValue("rumor"))
                     {
-                        uint value = (uint)ini.GetValueInt(1);
-                        StringId id = (StringId)ini.GetValueInt(0);
+                        uint value = (uint)ini.GetInt(1);
+                        StringId id = (StringId)ini.GetInt(0);
                         Known.Add(new PlayerKnowledge(id, value));
                     }
                     else
@@ -549,10 +550,10 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
         }
 
         UpdateRank();
-        ini.SetState(state);
+        ini.Position = state;
     }
 
-    public void LoadMission(IniFileReader ini)
+    public void LoadMission(IniReader ini)
     {
         do
         {
@@ -561,7 +562,7 @@ public class ContentPlayer : ReputationInstance, IReferenceCounted
                 continue;
             }
 
-            string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.MissionName);
+            string name = NameLimits.Cut(ini.GetString(0), NameLimits.MissionName);
 
             MissionCreateInfo info = new();
             MissionBoard.CreateMissionCreator(info);

@@ -2,6 +2,7 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -22,21 +23,21 @@ public class NebulaLightning
     public readonly int[] States = new int[BoltCount];
     public bool Active;
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
         Stop();
         while (ini.ReadValue())
         {
             if (ini.IsValue("gap"))
             {
-                Gap = ini.GetValueFloat(0);
+                Gap = ini.GetFloat(0);
             }
             else if (ini.IsValue("color"))
             {
                 Vector rgb = default;
-                rgb.X = ini.GetValueFloat(0);
-                rgb.Y = ini.GetValueFloat(1);
-                rgb.Z = ini.GetValueFloat(2);
+                rgb.X = ini.GetFloat(0);
+                rgb.Y = ini.GetFloat(1);
+                rgb.Z = ini.GetFloat(2);
                 Color = rgb / 255.0f;
             }
         }

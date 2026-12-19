@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Client.Screens;
 
 public class PreferenceOption
@@ -39,20 +41,20 @@ public class PreferenceOption
         NameOnly = other.NameOnly;
     }
 
-    public void Read(IniFileReader ini, bool apply)
+    public void Read(IniReader ini, bool apply)
     {
         int count = (int)ini.ParameterCount;
-        Ids = (StringId)ini.GetValueInt(0);
+        Ids = (StringId)ini.GetInt(0);
         if (count > 1)
         {
-            ToolTipIds = (StringId)ini.GetValueInt(1);
-            DefaultPercent = ini.GetValueInt(2);
-            IsSlider = ini.GetValueBool(3);
-            GrayInGame = ini.GetValueBool(4);
+            ToolTipIds = (StringId)ini.GetInt(1);
+            DefaultPercent = ini.GetInt(2);
+            IsSlider = ini.GetBool(3);
+            GrayInGame = ini.GetBool(4);
             if (count > 5)
             {
-                DetailFrom = ini.GetValueInt(5);
-                DetailTo = ini.GetValueInt(6);
+                DetailFrom = ini.GetInt(5);
+                DetailTo = ini.GetInt(6);
             }
         }
         else

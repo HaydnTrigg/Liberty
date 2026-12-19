@@ -1,4 +1,5 @@
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -17,7 +18,7 @@ public class ImpulseAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -28,25 +29,25 @@ public class ImpulseAction : ServerFuseAction
 
             if (ini.IsValue("hardpoint"))
             {
-                Hardpoint = new CacheString(ini.GetValueString());
+                Hardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("force"))
             {
-                Force = ini.GetValueFloat(0);
+                Force = ini.GetFloat(0);
             }
             else if (ini.IsValue("radius"))
             {
-                Radius = ini.GetValueFloat(0);
+                Radius = ini.GetFloat(0);
             }
             else if (ini.IsValue("damage"))
             {
-                Damage = ini.GetValueFloat(0);
+                Damage = ini.GetFloat(0);
             }
             else if (ini.IsValue("pos_offset"))
             {
-                float z = ini.GetValueFloat(2);
-                float y = ini.GetValueFloat(1);
-                float x = ini.GetValueFloat(0);
+                float z = ini.GetFloat(2);
+                float y = ini.GetFloat(1);
+                float x = ini.GetFloat(0);
                 PositionOffset = new Vector(x, y, z);
             }
         }

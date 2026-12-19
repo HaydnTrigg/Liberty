@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,17 +20,17 @@ public class InvulnerableAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Invulnerable = ini.GetValueBool(1);
-        if (!ini.IsValueEmpty(2))
+        Object = ini.GetString(0);
+        Invulnerable = ini.GetBool(1);
+        if (!ini.IsEmpty(2))
         {
-            AllowPlayerDamage = ini.GetValueBool(2);
+            AllowPlayerDamage = ini.GetBool(2);
         }
-        if (!ini.IsValueEmpty(3))
+        if (!ini.IsEmpty(3))
         {
-            MaxHitPointLoss = ini.GetValueFloat(3);
+            MaxHitPointLoss = ini.GetFloat(3);
         }
     }
 

@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Client.Flight;
 
 public class ClientFuse : Fuse
@@ -16,7 +18,7 @@ public class ClientFuse : Fuse
     {
     }
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
         if (!ReadFuseValues(ini))
         {

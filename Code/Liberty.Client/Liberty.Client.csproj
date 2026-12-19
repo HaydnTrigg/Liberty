@@ -10,6 +10,7 @@
     <ProjectReference Include="..\Liberty.Audio\Liberty.Audio.csproj" />
     <ProjectReference Include="..\Liberty.Video\Liberty.Video.csproj" />
     <ProjectReference Include="..\Liberty.Engine\Liberty.Engine.csproj" />
+    <ProjectReference Include="..\Liberty.Thorn\Liberty.Thorn.csproj" />
     <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
     <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
     <ProjectReference Include="..\Liberty.Network\Liberty.Network.csproj" />

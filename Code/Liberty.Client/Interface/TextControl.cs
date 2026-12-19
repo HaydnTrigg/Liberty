@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -135,7 +136,7 @@ public class TextControl : WindowControl
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
-        IniFileReader? ini = ((IniWindowSetup?)setup)?.Reader;
+        IniReader? ini = ((IniWindowSetup?)setup)?.Reader;
 
         SetupOwn(parent);
 
@@ -145,7 +146,7 @@ public class TextControl : WindowControl
             {
                 if (ini.IsValue("font"))
                 {
-                    SetFont(ini.GetValueString());
+                    SetFont(ini.Value);
                 }
                 else if (ini.IsValue("offset"))
                 {
@@ -153,27 +154,27 @@ public class TextControl : WindowControl
                 }
                 else if (ini.IsValue("hardpoint"))
                 {
-                    GetParentHardpoint(ini.GetValueString(), ref HardpointTransform);
+                    GetParentHardpoint(ini.Value, ref HardpointTransform);
                 }
                 else if (ini.IsValue("width"))
                 {
-                    Width = (float)ini.GetValueNumber(0);
+                    Width = (float)ini.GetNumber(0);
                 }
                 else if (ini.IsValue("height"))
                 {
-                    Height = (float)ini.GetValueNumber(0);
+                    Height = (float)ini.GetNumber(0);
                 }
                 else if (ini.IsValue("stringID"))
                 {
-                    SetTextIds((StringId)DoubleToLong(ini.GetValueNumber(0)));
+                    SetTextIds((StringId)DoubleToLong(ini.GetNumber(0)));
                 }
                 else if (ini.IsValue("justification"))
                 {
-                    Justification = (TextAlignment)DoubleToInt(ini.GetValueNumber(0));
+                    Justification = (TextAlignment)DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("tooltip"))
                 {
-                    ToolTipIds = (StringId)DoubleToInt(ini.GetValueNumber(0));
+                    ToolTipIds = (StringId)DoubleToInt(ini.GetNumber(0));
                 }
             }
         }

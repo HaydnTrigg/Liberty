@@ -178,7 +178,7 @@ public class GameSupport : ContentObject
 
             case LoadGameMessage load:
             {
-                IniFileReader ini = load.Ini;
+                IniReader ini = load.Ini;
                 BaseInfo.LoadAll();
                 ini.Reset();
                 GateLocks.Load(ini);

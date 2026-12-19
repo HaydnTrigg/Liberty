@@ -5,6 +5,7 @@ using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -58,12 +59,12 @@ public class DestroyMissionCreator : MissionCreator
         return result;
     }
 
-    public override bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, ClientId player)
+    public override bool Load(IniReader ini, ref Controllers.CreateParameters? parameters, ClientId player)
     {
         bool loaded = false;
-        IniFileReader.State position = new();
+        IniPosition position = IniPosition.Start;
 
-        ini.GetState(position);
+        position = ini.Position;
         ini.Reset();
 
         NewInfo();
@@ -81,7 +82,7 @@ public class DestroyMissionCreator : MissionCreator
             }
         }
 
-        ini.SetState(position);
+        ini.Position = position;
         parameters = _info.Object;
         return loaded;
     }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -16,7 +17,7 @@ public class Dialog
     public SortedDictionary<string, List<DialogLine>> Lines = new(StringComparer.Ordinal);
     public SystemInfo? System;
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         uint previousVoice = 0;
 
@@ -25,10 +26,10 @@ public class Dialog
             if (ini.IsValue("line"))
             {
                 DialogLine line = new();
-                line.Speaker = ini.GetValueString(0) ?? "";
-                line.Listener = ini.GetValueString(1) ?? "";
+                line.Speaker = ini.GetString(0) ?? "";
+                line.Listener = ini.GetString(1) ?? "";
                 line.Comm.Id = previousVoice;
-                line.Comm.Voice = GameApi.GetNicknameId(ini.GetValueString(2));
+                line.Comm.Voice = GameApi.GetNicknameId(ini.GetString(2));
                 line.First = NicknameId.IsNull(previousVoice);
 
                 if (!Lines.TryGetValue(line.Speaker, out List<DialogLine>? speakerLines))
@@ -43,7 +44,7 @@ public class Dialog
             else if (ini.IsValue("system"))
             {
                 SystemId id = SystemId.None;
-                GameApi.GetSystemId(ref id, ini.GetValueString(0));
+                GameApi.GetSystemId(ref id, ini.GetString(0));
                 System = SystemInfo.Get(id);
             }
         }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Screens;
 
@@ -199,7 +200,7 @@ public static class KnowledgeMap
         {
             string path = DataFolder.Path("interface\\KnowledgeMap.ini");
 
-            IniFileReader ini = new();
+            IniReader ini = new();
             if (!ini.Open(path))
             {
                 return;
@@ -219,13 +220,13 @@ public static class KnowledgeMap
                         continue;
                     }
 
-                    StringId stringId = (StringId)FloatToInt(ini.GetValueFloat(0));
+                    StringId stringId = (StringId)FloatToInt(ini.GetFloat(0));
                     KnowledgeEntry entry = new();
-                    entry.Id = NicknameId.Create(ini.GetValueString(1));
-                    entry.Visit = (VisitState)FloatToInt(ini.GetValueFloat(2));
+                    entry.Id = NicknameId.Create(ini.GetString(1));
+                    entry.Visit = (VisitState)FloatToInt(ini.GetFloat(2));
                     if (entry.Visit.HasFlag(VisitState.Faction))
                     {
-                        string name = ini.GetValueString(1) ?? "";
+                        string name = ini.GetString(1) ?? "";
                         entry.Id = Reputation.GetId(name.Length > ReputationNameLength ? name[..ReputationNameLength] : name).Value;
                     }
 

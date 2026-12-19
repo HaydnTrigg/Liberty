@@ -21,7 +21,7 @@ public sealed class DedicatedServer
     private const int InitialLoad = 33;
     private const int FrameBuckets = 10000;
     private const int MessageOfTheDayMaxCharacters = 5120;
-    private const string MessageOfTheDayFile = "motd.dat";
+    private const string MessageOfTheDayFile = "motd.txt";
     private const string IniName = "Liberty.ini";
     private const string LocalIniPrefix = "SrvLocal-";
     private const string IniHeaderGame = "Liberty";
@@ -134,7 +134,7 @@ public sealed class DedicatedServer
     private int Serve()
     {
         Log.Write(LogSeverity.Trace1, $"LibertyServer {ServerVersion.Text}");
-        Platform.Platform.SetTitle("LibertyServer");
+        Platform.Host.SetTitle("LibertyServer");
         Log.Write(LogSeverity.Trace1, "Loading initial data...");
 
         string folder = Path.GetDirectoryName(Environment.ProcessPath) ?? "";
@@ -189,7 +189,7 @@ public sealed class DedicatedServer
 
     private static void LoadIni(string path)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -202,7 +202,7 @@ public sealed class DedicatedServer
                 {
                     if (ini.IsValue("Data path"))
                     {
-                        DataFolder.Open(ini.GetValueString());
+                        DataFolder.Open(ini.Value);
                     }
                 }
             }
@@ -321,23 +321,25 @@ public sealed class DedicatedServer
         }
     }
 
-    private void UpdateConsoleTitle() => Platform.Platform.SetTitle(
+    private void UpdateConsoleTitle() => Platform.Host.SetTitle(
         $"LibertyServer - {_config.Name} - Players: {ServerModule.Current.Players.ActiveCount}/{_config.MaxPlayers} - Load: {_loadSamples.Sum() / LoadSamples} msec");
 
     private static void LoadMessageOfTheDay()
     {
-        byte[] bytes = new byte[MessageOfTheDayMaxCharacters * sizeof(char)];
+        string text;
         try
         {
-            using FileStream file = new(ServerModule.Current.Players.MakeLocalUserPath(MessageOfTheDayFile), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+            text = File.ReadAllText(ServerModule.Current.Players.MakeLocalUserPath(MessageOfTheDayFile));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return;
         }
 
-        string text = FixedField.Text(Text.FromUtf16(bytes), MessageOfTheDayMaxCharacters);
+        if (text.Length > MessageOfTheDayMaxCharacters)
+        {
+            text = text[..MessageOfTheDayMaxCharacters];
+        }
         ServerModule.Current.Players.SetMessageOfTheDay(ref text);
     }
 

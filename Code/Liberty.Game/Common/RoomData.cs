@@ -1,8 +1,9 @@
 using System;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Files;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -294,13 +295,13 @@ public class RoomData
         }
     }
 
-    private void ReadAmbientScript(IniFileReader ini)
+    private void ReadAmbientScript(IniReader ini)
     {
         string[] values = new string[4];
         int count = 0;
-        for (; count < 4 && !ini.IsValueEmpty((uint)count); count++)
+        for (; count < 4 && !ini.IsEmpty((uint)count); count++)
         {
-            values[count] = ini.GetValueString((uint)count);
+            values[count] = ini.GetString((uint)count);
         }
 
         int first = count >= 1 && string.Equals(values[0], "all", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -349,13 +350,13 @@ public class RoomData
 
     private static readonly IniFields<RoomData> s_roomInfoFields = new()
     {
-        ["set_script"] = (room, ini) => room.ReadSetScript(ini.GetValueString()),
+        ["set_script"] = (room, ini) => room.ReadSetScript(ini.Value),
         ["mesh"] = (room, ini) => Log.Warning($"mesh is obsolete in {ini.FileName}, use the setscript to specify the room mesh"),
         ["animation"] = (room, ini) =>
         {
             if (room.AnimationScriptCount < MaxAnimationScripts)
             {
-                room.AnimationScripts[room.AnimationScriptCount] = ini.GetValueString();
+                room.AnimationScripts[room.AnimationScriptCount] = ini.Value;
                 room.AnimationLoops[room.AnimationScriptCount] = ini.IsValue("animation");
                 room.AnimationScriptCount++;
             }
@@ -368,7 +369,7 @@ public class RoomData
         {
             if (room.AnimationScriptCount < MaxAnimationScripts)
             {
-                room.AnimationScripts[room.AnimationScriptCount] = ini.GetValueString();
+                room.AnimationScripts[room.AnimationScriptCount] = ini.Value;
                 room.AnimationLoops[room.AnimationScriptCount] = ini.IsValue("animation");
                 room.AnimationScriptCount++;
             }
@@ -382,11 +383,11 @@ public class RoomData
         ["mission_vendor_type"] = (room, ini) => Log.Warning($"mission_vendor_type is obsolete in {ini.FileName}"),
         ["goodscart_script"] = (room, ini) =>
         {
-            room.GoodscartScript = ini.GetValueString();
+            room.GoodscartScript = ini.Value;
             room.GoodscartPriority = 0;
-            if (!ini.IsValueEmpty(1))
+            if (!ini.IsEmpty(1))
             {
-                string? priorityName = ini.GetValueString(1);
+                string? priorityName = ini.GetString(1);
                 room.GoodscartPriority = NicknameId.Create(priorityName);
             }
         },
@@ -398,7 +399,7 @@ public class RoomData
         ["scene"] = (room, ini) => room.ReadAmbientScript(ini),
     };
 
-    private void ReadRoomInfoBlock(IniFileReader ini)
+    private void ReadRoomInfoBlock(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -406,19 +407,19 @@ public class RoomData
         }
     }
 
-    private void ReadSoundBlock(IniFileReader ini)
+    private void ReadSoundBlock(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("music"))
             {
-                Music.CopyFrom(ini.GetValueString(0));
-                MusicLooped = ini.IsValueEmpty(1) || !string.Equals(ini.GetValueString(1), "oneshot", StringComparison.OrdinalIgnoreCase);
+                Music.CopyFrom(ini.GetString(0));
+                MusicLooped = ini.IsEmpty(1) || !string.Equals(ini.GetString(1), "oneshot", StringComparison.OrdinalIgnoreCase);
             }
             else if (ini.IsValue("ambient"))
             {
-                AmbientSound.CopyFrom(ini.GetValueString(0));
-                AmbientSoundLooped = ini.IsValueEmpty(1) || !string.Equals(ini.GetValueString(1), "oneshot", StringComparison.OrdinalIgnoreCase);
+                AmbientSound.CopyFrom(ini.GetString(0));
+                AmbientSoundLooped = ini.IsEmpty(1) || !string.Equals(ini.GetString(1), "oneshot", StringComparison.OrdinalIgnoreCase);
             }
         }
     }
@@ -469,13 +470,13 @@ public class RoomData
         setpoint.Properties.ExtractFromName(name);
     }
 
-    private void ReadCameraBlock(IniFileReader ini)
+    private void ReadCameraBlock(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("name"))
             {
-                CameraName = ini.GetValueString();
+                CameraName = ini.Value;
             }
             else if (ini.IsValue("index"))
             {
@@ -663,7 +664,7 @@ public class RoomData
         generic = "";
     }
 
-    private void ReadCharacterPlacementBlock(IniFileReader ini)
+    private void ReadCharacterPlacementBlock(IniReader ini)
     {
         string? name = null;
         string? startScript = null;
@@ -671,11 +672,11 @@ public class RoomData
         {
             if (ini.IsValue("name"))
             {
-                name = ini.GetValueString();
+                name = ini.Value;
             }
             else if (ini.IsValue("start_script"))
             {
-                startScript = ini.GetValueString();
+                startScript = ini.Value;
             }
             else if (ini.IsValue("zoom_in"))
             {
@@ -707,7 +708,7 @@ public class RoomData
         startScript = null;
     }
 
-    private void ReadPlayerShipPlacementBlock(IniFileReader ini)
+    private void ReadPlayerShipPlacementBlock(IniReader ini)
     {
         ShipPlacementInfo? place = ShipPlacements.Add();
         place.Player = true;
@@ -716,20 +717,20 @@ public class RoomData
         {
             if (ini.IsValue("name"))
             {
-                ApplySetpoint(ini.GetValueString(), ref place.SetpointName, place.Csys, ini.FileName);
+                ApplySetpoint(ini.Value, ref place.SetpointName, place.Csys, ini.FileName);
             }
             else if (ini.IsValue("landing_script"))
             {
-                place.LandingScript = ini.GetValueString();
+                place.LandingScript = ini.Value;
             }
             else if (ini.IsValue("launching_script"))
             {
-                place.LaunchingScript = ini.GetValueString();
+                place.LaunchingScript = ini.Value;
             }
         }
     }
 
-    private void ReadForSaleShipPlacementBlock(IniFileReader ini)
+    private void ReadForSaleShipPlacementBlock(IniReader ini)
     {
         ShipPlacementInfo? place = ShipPlacements.Add();
         place.Player = false;
@@ -738,7 +739,7 @@ public class RoomData
         {
             if (ini.IsValue("name"))
             {
-                ApplySetpoint(ini.GetValueString(), ref place.SetpointName, place.Csys, ini.FileName);
+                ApplySetpoint(ini.Value, ref place.SetpointName, place.Csys, ini.FileName);
             }
         }
     }
@@ -761,17 +762,17 @@ public class RoomData
 
     private static readonly IniFields<RoomButtonInfo> s_hotspotFields = new()
     {
-        ["name"] = (hotspot, ini) => hotspot.Name = ini.GetValueString(),
-        ["behavior"] = (hotspot, ini) => hotspot.Behavior = TextConversions.SelectOption(ini.GetValueString(), s_hotspotBehaviors, HotspotBehavior.None),
-        ["zoom_in"] = (hotspot, ini) => Log.Error($"zoom_in is obsolete in ini file {ini.GetName()}"),
-        ["zoom_out"] = (hotspot, ini) => Log.Error($"zoom_out is obsolete in ini file {ini.GetName()}"),
-        ["room_switch"] = (hotspot, ini) => hotspot.RoomSwitch = ini.GetValueString(),
-        ["virtual_room"] = (hotspot, ini) => hotspot.VirtualRoom = ini.GetValueString(),
-        ["set_virtual_room"] = (hotspot, ini) => hotspot.SetVirtualRoom = ini.GetValueString(),
-        ["state_read"] = (hotspot, ini) => hotspot.StateRead |= (uint)FloatToInt(ini.GetValueFloat(0)),
+        ["name"] = (hotspot, ini) => hotspot.Name = ini.Value,
+        ["behavior"] = (hotspot, ini) => hotspot.Behavior = TextConversions.SelectOption(ini.Value, s_hotspotBehaviors, HotspotBehavior.None),
+        ["zoom_in"] = (hotspot, ini) => Log.Error($"zoom_in is obsolete in ini file {ini.FileName}"),
+        ["zoom_out"] = (hotspot, ini) => Log.Error($"zoom_out is obsolete in ini file {ini.FileName}"),
+        ["room_switch"] = (hotspot, ini) => hotspot.RoomSwitch = ini.Value,
+        ["virtual_room"] = (hotspot, ini) => hotspot.VirtualRoom = ini.Value,
+        ["set_virtual_room"] = (hotspot, ini) => hotspot.SetVirtualRoom = ini.Value,
+        ["state_read"] = (hotspot, ini) => hotspot.StateRead |= (uint)FloatToInt(ini.GetFloat(0)),
     };
 
-    private void ReadHotspotBlock(IniFileReader ini)
+    private void ReadHotspotBlock(IniReader ini)
     {
         RoomButtonInfo? hotspot = Hotspots.Add();
         while (ini.ReadValue())
@@ -783,7 +784,7 @@ public class RoomData
                     ref string? transition = ref hotspot.StateTransitions[transitionIndex];
                     if (transition == null)
                     {
-                        transition = ini.GetValueString();
+                        transition = ini.Value;
                         break;
                     }
                 }
@@ -799,23 +800,23 @@ public class RoomData
     {
         ["color"] = (set, ini) => set.Color = ini.GetVector(),
         ["icolor"] = (set, ini) => set.Color = ini.GetVector() / 255.0f,
-        ["scale"] = (set, ini) => set.Scale = ini.GetValueFloat(0),
-        ["gap"] = (set, ini) => set.Gap = ini.GetValueFloat(0),
-        ["blink"] = (set, ini) => set.Blink = ini.GetValueFloat(0),
-        ["endpause"] = (set, ini) => set.EndPause = ini.GetValueFloat(0),
+        ["scale"] = (set, ini) => set.Scale = ini.GetFloat(0),
+        ["gap"] = (set, ini) => set.Gap = ini.GetFloat(0),
+        ["blink"] = (set, ini) => set.Blink = ini.GetFloat(0),
+        ["endpause"] = (set, ini) => set.EndPause = ini.GetFloat(0),
         ["hardpoint"] = (set, ini) =>
         {
-            set.Hardpoints[set.PointCount] = ini.GetValueString();
+            set.Hardpoints[set.PointCount] = ini.Value;
             set.PointCount++;
         },
         ["setpoint"] = (set, ini) =>
         {
-            set.Setpoints[set.PointCount] = ini.GetValueString();
+            set.Setpoints[set.PointCount] = ini.Value;
             set.PointCount++;
         },
     };
 
-    private void ReadFlashLightSetBlock(IniFileReader ini)
+    private void ReadFlashLightSetBlock(IniReader ini)
     {
         FlashLightSetInfo? set = FlashlightSets.Add();
         set.Kind = FlashLightSetInfo.AtPoints;
@@ -834,10 +835,10 @@ public class RoomData
 
     private static readonly IniFields<FlashLightSetInfo> s_flashLightLineFields = new(s_flashLightSetFields)
     {
-        ["numlights"] = (set, ini) => set.LineLights = FloatToInt(ini.GetValueFloat(0)),
+        ["numlights"] = (set, ini) => set.LineLights = FloatToInt(ini.GetFloat(0)),
     };
 
-    private void ReadFlashLightLineBlock(IniFileReader ini)
+    private void ReadFlashLightLineBlock(IniReader ini)
     {
         FlashLightSetInfo? set = FlashlightSets.Add();
         set.Kind = FlashLightSetInfo.AlongLine;
@@ -885,7 +886,7 @@ public class RoomData
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             return;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.MetaBehaviors;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Encounters;
 
@@ -64,7 +65,7 @@ public class EncounterFormation
         Longevity = other.Longevity;
     }
 
-    public EncounterFormation(IniFileReader ini)
+    public EncounterFormation(IniReader ini)
     {
         Reroll = RerollFrequency.Every;
         Feeling = FormationFeeling.Any;
@@ -78,12 +79,12 @@ public class EncounterFormation
         Read(ini);
     }
 
-    public void ReadFeeling(IniFileReader ini)
+    public void ReadFeeling(IniReader ini)
     {
         TargetFormationIndex = -1;
         if (ini.IsValue("group_reroll_frequency"))
         {
-            string? value = ini.GetValueString(0);
+            string? value = ini.GetString(0);
             if (value == null)
             {
                 Reroll = RerollFrequency.Every;
@@ -105,7 +106,7 @@ public class EncounterFormation
         {
             HasFeelingToFormation = true;
 
-            string? value = ini.GetValueString(0);
+            string? value = ini.GetString(0);
             if (value == null)
             {
                 value = "";
@@ -127,32 +128,32 @@ public class EncounterFormation
                 Feeling = FormationFeeling.Any;
             }
             Reroll = RerollFrequency.Every;
-            TargetFormationIndex = ini.GetValueInt(1);
+            TargetFormationIndex = ini.GetInt(1);
         }
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("ship_by_class"))
             {
                 FormationShip ship = new();
-                ship.MinCount = ini.GetValueInt(0);
-                ship.MaxCount = ini.GetValueInt(1);
-                ship.Classes.AddUnique(NicknameId.Create(ini.GetValueString(2)));
-                if (!ini.IsValueEmpty(3))
+                ship.MinCount = ini.GetInt(0);
+                ship.MaxCount = ini.GetInt(1);
+                ship.Classes.AddUnique(NicknameId.Create(ini.GetString(2)));
+                if (!ini.IsEmpty(3))
                 {
-                    ship.Difficulty = ini.GetValueInt(3);
+                    ship.Difficulty = ini.GetInt(3);
                 }
                 Ships.Add(ship);
             }
             else if (ini.IsValue("ship_by_npc_arch"))
             {
                 FormationShip ship = new();
-                ship.MinCount = ini.GetValueInt(0);
-                ship.MaxCount = ini.GetValueInt(1);
-                ship.NpcShipArchetype = ini.GetValueString(2);
+                ship.MinCount = ini.GetInt(0);
+                ship.MaxCount = ini.GetInt(1);
+                ship.NpcShipArchetype = ini.GetString(2);
                 Ships.Add(ship);
             }
             else if (ini.IsValue("make_class"))
@@ -160,9 +161,9 @@ public class EncounterFormation
                 if (Ships.Count != 0)
                 {
                     FormationShip ship = Ships[^1];
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        ship.MakeClass.AddUnique(NicknameId.Create(ini.GetValueString(valueIndex)));
+                        ship.MakeClass.AddUnique(NicknameId.Create(ini.GetString(valueIndex)));
                     }
                 }
             }
@@ -173,26 +174,26 @@ public class EncounterFormation
             {
                 if (Ships.Count != 0)
                 {
-                    Ships[^1].Pilot = ini.GetValueString();
+                    Ships[^1].Pilot = ini.Value;
                 }
             }
             else if (ini.IsValue("formation"))
             {
                 if (Formation.IsEmpty() && FormationByClass.IsEmpty())
                 {
-                    Formation = ini.GetValueString();
+                    Formation = ini.Value;
                 }
             }
             else if (ini.IsValue("formation_by_class"))
             {
                 if (FormationByClass.IsEmpty() && Formation.IsEmpty())
                 {
-                    FormationByClass = ini.GetValueString();
+                    FormationByClass = ini.Value;
                 }
             }
             else if (ini.IsValue("behavior"))
             {
-                Behavior = MetaBehavior.GetTypeByName(ini.GetValueString());
+                Behavior = MetaBehavior.GetTypeByName(ini.Value);
             }
             else if (ini.IsValue("arrival"))
             {
@@ -200,11 +201,11 @@ public class EncounterFormation
             }
             else if (ini.IsValue("longevity"))
             {
-                Longevity = ini.GetValueInt(0);
+                Longevity = ini.GetInt(0);
             }
             else if (ini.IsValue("allow_simultaneous_creation"))
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 if (value == null)
                 {
                     value = "";
@@ -220,18 +221,18 @@ public class EncounterFormation
             }
             else if (ini.IsValue("zone_creation_distance"))
             {
-                CreationDistance = ini.GetValueInt(0);
+                CreationDistance = ini.GetInt(0);
             }
             else if (ini.IsValue("times_to_create"))
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 if (value != null && string.CompareOrdinal(value, "infinite") == 0)
                 {
                     TimesToCreate = -1;
                 }
                 else
                 {
-                    TimesToCreate = ini.GetValueInt(0);
+                    TimesToCreate = ini.GetInt(0);
                 }
             }
             else if ((ini.IsValue("feeling_to_local") || ini.IsValue("feeling_to_group") ||
@@ -242,13 +243,13 @@ public class EncounterFormation
         }
     }
 
-    public void ReadArrival(IniFileReader ini)
+    public void ReadArrival(IniReader ini)
     {
         Arrival.Clear();
 
-        for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
         {
-            string value = ini.GetValueString(valueIndex);
+            string value = ini.GetString(valueIndex);
             bool enabled = !value.StartsWith('-');
             ArrivalMethod[] named = (enabled ? value : value.Substring(1)).ToLowerInvariant() switch
             {

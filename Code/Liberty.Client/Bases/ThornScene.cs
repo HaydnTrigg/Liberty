@@ -1,7 +1,7 @@
 using Liberty.Client.Audio;
 using Liberty.Client.Common;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Platform;
 
 namespace Liberty.Client.Bases;

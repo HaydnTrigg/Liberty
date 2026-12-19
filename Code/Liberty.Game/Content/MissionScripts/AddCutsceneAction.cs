@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class AddCutsceneAction : TriggerAction
         Repeatable = false;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        File = ini.GetValueString(0);
-        if (!ini.IsValueEmpty(1) && string.Equals(ini.GetValueString(1), "repeatable", StringComparison.OrdinalIgnoreCase))
+        File = ini.GetString(0);
+        if (!ini.IsEmpty(1) && string.Equals(ini.GetString(1), "repeatable", StringComparison.OrdinalIgnoreCase))
         {
             Repeatable = true;
         }

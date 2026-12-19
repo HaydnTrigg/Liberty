@@ -4,6 +4,7 @@ using Liberty.Client.Network;
 using Liberty.Client.Screens;
 using Liberty.Game.Server;
 using Liberty.Network;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client;
 
@@ -48,7 +49,7 @@ public static class ListServer
         startup.AllowPvp = true;
         startup.MultipleCharacters = true;
         startup.IniPath = iniFile;
-        startup.Port = Protocol.DefaultServerPort;
+        startup.Port = Protocol.DefaultPort;
         return ClientMain.Server.Startup(startup);
     }
 
@@ -112,7 +113,7 @@ public static class ListServer
     {
         Guid guid = default;
         bool hasGuid = false;
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         ini.Open(file);
         while (ini.ReadHeader())
         {
@@ -123,12 +124,12 @@ public static class ListServer
                     if (ini.IsValue("local_server"))
                     {
                         string dll = s_localServerDll;
-                        TextConversions.CopyTruncated(ref dll, LocalServerDllSize, ini.GetValueString());
+                        TextConversions.CopyTruncated(ref dll, LocalServerDllSize, ini.Value);
                         s_localServerDll = dll;
                     }
                     else if (ini.IsValue("AppGUID"))
                     {
-                        IniText.ParseGuid(ini.GetValueString(), ref guid);
+                        IniText.ParseGuid(ini.Value, ref guid);
                         hasGuid = true;
                     }
                 }
@@ -139,11 +140,11 @@ public static class ListServer
                 {
                     if (ini.IsValue("name"))
                     {
-                        LoginManager.Instance.AccountName = ini.GetValueWstring();
+                        LoginManager.Instance.AccountName = ini.Value;
                     }
                     else if (ini.IsValue("char"))
                     {
-                        LoginManager.Instance.SetCharacterName(ini.GetValueWstring());
+                        LoginManager.Instance.SetCharacterName(ini.Value);
                     }
                 }
             }

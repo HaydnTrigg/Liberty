@@ -16,7 +16,6 @@ public sealed class PhysicsWorld : IDisposable
 	private PhysicsEnvironment Environment => _environment ?? throw new InvalidOperationException("The world was destroyed.");
 	private readonly IPhysicsWorldUser _user;
 	private readonly double _minTimeBetweenCollisions;
-	private readonly CollisionGroupFilter _groupFilter = new();
 	internal static readonly RayHit[] s_rayHits = new RayHit[RaySolver.MaxRayHits];
 	private static readonly RaySolverMinHash s_raySolver = new(s_rayHits);
 
@@ -59,12 +58,11 @@ public sealed class PhysicsWorld : IDisposable
 
 	internal bool CheckObjectsForCollisionDetection(RealObject firstObject, RealObject secondObject)
 	{
-		bool groupsCollide = _groupFilter.CheckObjectsForCollisionDetection(firstObject, secondObject);
-		if (groupsCollide)
+		if (firstObject.Group != CollisionGroup.None && firstObject.Group == secondObject.Group)
 		{
-			return _user.CanCollide(firstObject.ClientData, secondObject.ClientData);
+			return false;
 		}
-		return groupsCollide;
+		return _user.CanCollide(firstObject.ClientData, secondObject.ClientData);
 	}
 
 	internal void EnvironmentWillBeDeleted() => _environment = null;
@@ -124,7 +122,7 @@ public sealed class PhysicsWorld : IDisposable
 		return CollectRayHits(solver.ResultMinHash, hits);
 	}
 
-	public bool BeamHit(in Vector start, in Vector direction, float length, string group, out PhysicsBeamHit hit)
+	public bool BeamHit(in Vector start, in Vector direction, float length, CollisionGroup group, out PhysicsBeamHit hit)
 	{
 		hit = default;
 
@@ -140,7 +138,7 @@ public sealed class PhysicsWorld : IDisposable
 		while ((rayHit = (RayHit?)hits.FindMinElement()) != null)
 		{
 			RealObject hitObject = rayHit.HitRealObject;
-			if ((hitObject.NoCollisionGroupIdentifier.Length == 0 || group.Length == 0 || hitObject.NoCollisionGroupIdentifier != group)
+			if ((group == CollisionGroup.None || hitObject.Group != group)
 				&& hitObject.ClientData != null)
 			{
 				float distance = hits.FindMinValue();

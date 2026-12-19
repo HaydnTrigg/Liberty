@@ -160,7 +160,7 @@ public static class BaseSupport
         if (LocationController.GetCamera() is { } camera)
         {
             Letterbox.Refresh();
-            Letterbox.Update(camera, 0.0f);
+            Letterbox.Update(camera);
         }
     }
 
@@ -189,7 +189,7 @@ public static class BaseSupport
             }
         }
 
-        Letterbox.Update(LocationController.GetCamera(), seconds);
+        Letterbox.Update(LocationController.GetCamera());
         ScreenFade.Update(seconds);
         HotspotMouse.Update();
 

@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -15,16 +16,16 @@ public class DestroyAction : TriggerAction
         Type = DestroyType.Fuse;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        if (!ini.IsValueEmpty(1))
+        Object = ini.GetString(0);
+        if (!ini.IsEmpty(1))
         {
-            if (string.Equals(ini.GetValueString(1), "EXPLODE", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ini.GetString(1), "EXPLODE", StringComparison.OrdinalIgnoreCase))
             {
                 Type = DestroyType.Fuse;
             }
-            else if (string.Equals(ini.GetValueString(1), "SILENT", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(1), "SILENT", StringComparison.OrdinalIgnoreCase))
             {
                 Type = DestroyType.Vanish;
             }

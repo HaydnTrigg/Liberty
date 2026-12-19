@@ -27,12 +27,12 @@ public class Key
         Modifiers = other.Modifiers;
     }
 
-    public bool Read(IniFileReader reader)
+    public bool Read(IniReader reader)
     {
         Code = VirtualKey.None;
         Modifiers = default;
 
-        string? value = reader.GetValueString(0);
+        string? value = reader.GetString(0);
         if (value.StartsWith('"'))
         {
             Code = value.Length > 1 ? (VirtualKey)(sbyte)value[1] : VirtualKey.None;
@@ -52,9 +52,9 @@ public class Key
             Code = code;
         }
 
-        for (int valueIndex = 1; !reader.IsValueEmpty((uint)valueIndex); valueIndex++)
+        for (int valueIndex = 1; !reader.IsEmpty((uint)valueIndex); valueIndex++)
         {
-            value = reader.GetValueString((uint)valueIndex);
+            value = reader.GetString((uint)valueIndex);
             if (value.Length == 0)
             {
                 break;

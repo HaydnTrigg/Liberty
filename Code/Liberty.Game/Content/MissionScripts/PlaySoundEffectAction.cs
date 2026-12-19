@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class PlaySoundEffectAction : TriggerAction
@@ -8,9 +10,9 @@ public class PlaySoundEffectAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Sound = GameApi.GetNicknameId(ini.GetValueString(0));
+        Sound = GameApi.GetNicknameId(ini.GetString(0));
     }
 
     public override void Execute()

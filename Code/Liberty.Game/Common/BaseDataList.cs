@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -52,7 +53,7 @@ public class BaseDataList
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             Log.Error($"Cannot open market .ini file {path}");
@@ -72,7 +73,7 @@ public class BaseDataList
             {
                 if (ini.IsValue("base"))
                 {
-                    string? name = ini.GetValueString();
+                    string? name = ini.Value;
                     BaseId id = Universe.GetBaseId(name);
                     if (id == BaseId.None)
                     {
@@ -85,7 +86,7 @@ public class BaseDataList
                 }
                 else if (ini.IsValue("MarketGood"))
                 {
-                    GoodInfo? good = GoodList.FindByNickname(ini.GetValueString(0));
+                    GoodInfo? good = GoodList.FindByNickname(ini.GetString(0));
                     GoodId goodId = good != null ? good.GoodId : GoodId.None;
 
                     int minimum = 0;
@@ -94,29 +95,29 @@ public class BaseDataList
                     float priceScale = 1.0f;
                     float requiredLevel = 0.0f;
                     float requiredReputation = -1.0f;
-                    if (!ini.IsValueEmpty(1))
+                    if (!ini.IsEmpty(1))
                     {
-                        requiredLevel = ini.GetValueFloat(1);
+                        requiredLevel = ini.GetFloat(1);
                     }
-                    if (!ini.IsValueEmpty(2))
+                    if (!ini.IsEmpty(2))
                     {
-                        requiredReputation = ini.GetValueFloat(2);
+                        requiredReputation = ini.GetFloat(2);
                     }
-                    if (!ini.IsValueEmpty(3))
+                    if (!ini.IsEmpty(3))
                     {
-                        minimum = ini.GetValueInt(3);
+                        minimum = ini.GetInt(3);
                     }
-                    if (!ini.IsValueEmpty(4))
+                    if (!ini.IsEmpty(4))
                     {
-                        stock = ini.GetValueInt(4);
+                        stock = ini.GetInt(4);
                     }
-                    if (!ini.IsValueEmpty(5))
+                    if (!ini.IsEmpty(5))
                     {
-                        transactionType = (TransactionType)ini.GetValueInt(5);
+                        transactionType = (TransactionType)ini.GetInt(5);
                     }
-                    if (!ini.IsValueEmpty(6))
+                    if (!ini.IsEmpty(6))
                     {
-                        priceScale = ini.GetValueFloat(6);
+                        priceScale = ini.GetFloat(6);
                     }
 
                     if (goodId != GoodId.None && @base != null)
@@ -126,8 +127,8 @@ public class BaseDataList
                 }
                 else
                 {
-                    string? value = ini.GetValueString();
-                    string? name = ini.GetValueName();
+                    string? value = ini.Value;
+                    string? name = ini.Name;
                     string? header = ini.Header;
                     Log.Warning($"Unknown ini data: [{header}]  {name} = {value} in market .ini file - ignoring");
                 }

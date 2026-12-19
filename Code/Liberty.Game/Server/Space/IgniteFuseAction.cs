@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class IgniteFuseAction : ServerFuseAction
@@ -12,7 +14,7 @@ public class IgniteFuseAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -23,11 +25,11 @@ public class IgniteFuseAction : ServerFuseAction
 
             if (ini.IsValue("fuse"))
             {
-                Fuse.Id = NicknameId.Create(ini.GetValueString());
+                Fuse.Id = NicknameId.Create(ini.Value);
             }
             else if (ini.IsValue("fuse_t"))
             {
-                FuseStartTime = ini.GetValueFloat(0);
+                FuseStartTime = ini.GetFloat(0);
             }
         }
         return true;

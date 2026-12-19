@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,10 +14,10 @@ public class SetLifetimeAction : TriggerAction
         Lifetime = 1.0f;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        Lifetime = ini.GetValueFloat(1);
+        Ship = ini.GetString(0);
+        Lifetime = ini.GetFloat(1);
     }
 
     public override void Execute()

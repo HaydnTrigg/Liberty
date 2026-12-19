@@ -1,5 +1,6 @@
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -35,9 +36,9 @@ public class NpcWaitForPlayerManeuverDirective : NpcDirective
         return npc.SubmitDirective(Operation);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Maneuver = ini.GetValueString(0);
+        Maneuver = ini.GetString(0);
         Operation.Maneuver = Maneuver;
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,10 +14,10 @@ public class AdjustHealthAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Label.Id = NicknameId.Create(ini.GetValueString(0));
-        Amount = ini.GetValueFloat(1);
+        Label.Id = NicknameId.Create(ini.GetString(0));
+        Amount = ini.GetFloat(1);
     }
 
     public override void Execute()

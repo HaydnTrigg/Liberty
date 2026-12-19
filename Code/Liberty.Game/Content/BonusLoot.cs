@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -33,7 +34,7 @@ public class BonusLoot
         return ContentModule.Current._bonusLootChance;
     }
 
-    public static void Read(IniFileReader ini)
+    public static void Read(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -43,7 +44,7 @@ public class BonusLoot
                 {
                     if (ini.IsValue("BonusLootDropChance"))
                     {
-                        float chance = ini.GetValueFloat(0);
+                        float chance = ini.GetFloat(0);
                         if (chance > 0.0f && !(chance < 1.0f))
                         {
                             ContentModule.Current._bonusLootChance = 1.0f;
@@ -73,7 +74,7 @@ public class BonusLoot
 
     private static ReputationGroupId AnyGroup => ReputationGroupId.None;
 
-    private static void ReadBlock(IniFileReader ini)
+    private static void ReadBlock(IniReader ini)
     {
         BonusLoot loot = new();
         float weight = 0.0f;
@@ -83,37 +84,37 @@ public class BonusLoot
         {
             if (ini.IsValue("archetype"))
             {
-                GameApi.GetEquipmentId(ref loot.Archetype, ini.GetValueString(0));
+                GameApi.GetEquipmentId(ref loot.Archetype, ini.GetString(0));
             }
             else if (ini.IsValue("num_to_drop"))
             {
-                loot.MinCount = ini.GetValueInt(0);
-                loot.MaxCount = ini.IsValueEmpty(1) ? loot.MinCount : ini.GetValueInt(1);
+                loot.MinCount = ini.GetInt(0);
+                loot.MaxCount = ini.IsEmpty(1) ? loot.MinCount : ini.GetInt(1);
             }
             else if (ini.IsValue("faction"))
             {
-                if (string.Equals(ini.GetValueString(0), "all", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(ini.GetString(0), "all", StringComparison.OrdinalIgnoreCase))
                 {
                     groups.AddUnique(AnyGroup);
                 }
                 else
                 {
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
                         ReputationGroupId group = default;
-                        Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
+                        Reputations.GetReputationGroup(ref group, ini.GetString(valueIndex));
                         groups.AddUnique(group);
                     }
                 }
             }
             else if (ini.IsValue("difficulty_range"))
             {
-                loot.MinDifficulty = ini.GetValueFloat(0);
-                loot.MaxDifficulty = ini.GetValueFloat(1);
+                loot.MinDifficulty = ini.GetFloat(0);
+                loot.MaxDifficulty = ini.GetFloat(1);
             }
             else if (ini.IsValue("weight"))
             {
-                weight = (float)ini.GetValueInt(0);
+                weight = (float)ini.GetInt(0);
             }
         }
 

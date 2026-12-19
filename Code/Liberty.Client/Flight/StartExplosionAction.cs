@@ -1,4 +1,5 @@
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -22,7 +23,7 @@ public class StartExplosionAction : ClientFuseAction
     protected Vector PositionOffset;
     protected Archetype.Explosion? LoadedExplosion;
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -32,11 +33,11 @@ public class StartExplosionAction : ClientFuseAction
             }
             if (ini.IsValue("explosion"))
             {
-                Explosion = new IdString(ini.GetValueString());
+                Explosion = new IdString(ini.Value);
             }
             else if (ini.IsValue("hardpoint"))
             {
-                Hardpoint = new CacheString(ini.GetValueString());
+                Hardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("pos_offset"))
             {

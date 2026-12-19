@@ -2,6 +2,7 @@ using System;
 using Liberty.Game.Content.Missions;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -18,7 +19,7 @@ public abstract class TriggerAction
 
     public void Delete() => Destruct();
 
-    public abstract void Read(IniFileReader ini);
+    public abstract void Read(IniReader ini);
 
     public abstract void Execute();
 
@@ -35,21 +36,21 @@ public abstract class TriggerAction
 
     internal const float CommDelayPlayer = 1.0f;
 
-    internal static void ReadCommCostume(IniFileReader ini, uint index, ref Costume costume)
+    internal static void ReadCommCostume(IniReader ini, uint index, ref Costume costume)
     {
-        if (!string.Equals(ini.GetValueString(index), "NO_HEAD", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(ini.GetString(index), "NO_HEAD", StringComparison.OrdinalIgnoreCase))
         {
-            costume.Head = (uint)Gameflow.GetBodyPart(ini.GetValueString(index), CostumePart.Head);
+            costume.Head = (uint)Gameflow.GetBodyPart(ini.GetString(index), CostumePart.Head);
         }
         else
         {
             costume.Head = 0;
         }
-        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetValueString(index + 1), CostumePart.Body);
+        costume.Body = (uint)Gameflow.GetBodyPart(ini.GetString(index + 1), CostumePart.Body);
 
-        for (uint valueIndex = index + 2; !ini.IsValueEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
+        for (uint valueIndex = index + 2; !ini.IsEmpty(valueIndex) && costume.AccessoryCount < Costume.MaxAccessories; valueIndex++)
         {
-            costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetValueString(valueIndex)));
+            costume.AddAccessory((uint)Gameflow.GetAccessory(ini.GetString(valueIndex)));
         }
     }
 
@@ -96,33 +97,33 @@ public abstract class TriggerAction
 
     internal const string NoObjectives = "no_ol";
 
-    internal static bool ReadOrientation(IniFileReader ini, uint index, ref Transform transform)
+    internal static bool ReadOrientation(IniReader ini, uint index, ref Transform transform)
     {
-        if (ini.IsValueEmpty(index))
+        if (ini.IsEmpty(index))
         {
             return false;
         }
 
-        float z = ini.GetValueFloat(index + 3);
-        float y = ini.GetValueFloat(index + 2);
-        float x = ini.GetValueFloat(index + 1);
-        float w = ini.GetValueFloat(index);
+        float z = ini.GetFloat(index + 3);
+        float y = ini.GetFloat(index + 2);
+        float x = ini.GetFloat(index + 1);
+        float w = ini.GetFloat(index);
         Quaternion orientation = new(w, x, y, z);
         orientation.Normalize();
         transform.Orientation = new Matrix3(orientation);
         return true;
     }
 
-    internal static bool ReadPlacement(IniFileReader ini, uint index, ref Transform transform, ref bool hasOrientation)
+    internal static bool ReadPlacement(IniReader ini, uint index, ref Transform transform, ref bool hasOrientation)
     {
-        if (ini.IsValueEmpty(index))
+        if (ini.IsEmpty(index))
         {
             return false;
         }
 
-        float z = ini.GetValueFloat(index + 2);
-        float y = ini.GetValueFloat(index + 1);
-        float x = ini.GetValueFloat(index);
+        float z = ini.GetFloat(index + 2);
+        float y = ini.GetFloat(index + 1);
+        float x = ini.GetFloat(index);
         transform.Translation = new Vector(x, y, z);
         if (ReadOrientation(ini, index + 3, ref transform))
         {
@@ -153,13 +154,13 @@ public abstract class TriggerAction
         return "";
     }
 
-    public static float ReadReputationValue(IniFileReader ini, uint index, MissionBase mission)
+    public static float ReadReputationValue(IniReader ini, uint index, MissionBase mission)
     {
-        if (MissionObjective.StartsLikeNumber(ini.GetValueString(index)))
+        if (MissionObjective.StartsLikeNumber(ini.GetString(index)))
         {
-            return ini.GetValueFloat(index);
+            return ini.GetFloat(index);
         }
-        return mission.GetReputationValue(NameLimits.Cut(ini.GetValueString(index), NameLimits.LongName));
+        return mission.GetReputationValue(NameLimits.Cut(ini.GetString(index), NameLimits.LongName));
     }
 
     internal static void AddSolarReputation(Mission mission, ObjectId objectId)

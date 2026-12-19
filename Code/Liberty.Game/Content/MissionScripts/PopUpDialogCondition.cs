@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class PopUpDialogCondition : TriggerCondition
 
     public DialogButton Button;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.LongName);
+        string name = NameLimits.Cut(ini.GetString(0), NameLimits.LongName);
 
         if (string.Equals(name, "YES", StringComparison.OrdinalIgnoreCase))
         {

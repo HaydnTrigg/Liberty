@@ -5,6 +5,7 @@ using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering;
 using Liberty.Rendering.Materials;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -88,7 +89,7 @@ public class AsteroidBillboards
         return (dot + CornerWrap) / (CornerWrap + 1.0f);
     }
 
-    public void Load(IniFileReader ini, ShapeMap shapes)
+    public void Load(IniReader ini, ShapeMap shapes)
     {
         FadePercent = 0.3f;
         Loaded = true;
@@ -96,16 +97,16 @@ public class AsteroidBillboards
         {
             if (ini.IsValue("shape"))
             {
-                Shape = shapes.FindShape(ini.GetValueString());
+                Shape = shapes.FindShape(ini.Value);
             }
             else if (ini.IsValue("count"))
             {
-                FullDensityCount = DoubleToInt(ini.GetValueNumber(0));
+                FullDensityCount = DoubleToInt(ini.GetNumber(0));
             }
             else if (ini.IsValue("size"))
             {
-                MinSize = (float)ini.GetValueNumber(0);
-                MaxSize = (float)ini.GetValueNumber(1);
+                MinSize = (float)ini.GetNumber(0);
+                MaxSize = (float)ini.GetNumber(1);
                 if (MaxSize < MinSize)
                 {
                     (MinSize, MaxSize) = (MaxSize, MinSize);
@@ -113,16 +114,16 @@ public class AsteroidBillboards
             }
             else if (ini.IsValue("start_dist"))
             {
-                StartDistance = (float)ini.GetValueNumber(0);
+                StartDistance = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("fade_dist_percent"))
             {
-                float value = (float)ini.GetValueNumber(0);
+                float value = (float)ini.GetNumber(0);
                 FadePercent = 1.0f < value ? 1.0f : value < 0.0f ? 0.0f : value;
             }
             else if (ini.IsValue("ambient_intensity"))
             {
-                AmbientIntensity = (float)ini.GetValueNumber(0);
+                AmbientIntensity = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("color_shift"))
             {

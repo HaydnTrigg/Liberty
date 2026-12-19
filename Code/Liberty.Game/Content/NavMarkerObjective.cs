@@ -1,5 +1,6 @@
 using System.IO;
 using Liberty.Game.Content.Missions;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -34,7 +35,7 @@ public class NavMarkerObjective : MissionObjective
         Marker.CopyFrom(other.Marker);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         MissionObjective.ReadNavMarker(ini, Marker, ref TextId);
     }

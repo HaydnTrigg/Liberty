@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -180,11 +181,11 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
         return start;
     }
 
-    public override void Read(RandomEncounterParameters parameters, IniFileReader ini)
+    public override void Read(RandomEncounterParameters parameters, IniReader ini)
     {
         TradeLaneAttackParameters tradeLaneAttack = (TradeLaneAttackParameters)parameters;
-        IniFileReader.State state = new();
-        ini.GetState(state);
+        IniPosition state = IniPosition.Start;
+        state = ini.Position;
 
         if (ini.IsHeader("RandomEncounter") || ini.IsHeader("MsnRandEnc"))
         {
@@ -192,64 +193,64 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
             {
                 if (ini.IsValue("target_tradelane_name"))
                 {
-                    tradeLaneAttack.TargetRing = ObjectId.FromNickname(ini.GetValueString(0));
+                    tradeLaneAttack.TargetRing = ObjectId.FromNickname(ini.GetString(0));
                 }
                 else if (ini.IsValue("target_tradelane"))
                 {
-                    tradeLaneAttack.TargetRing = new ObjectId((uint)ini.GetValueInt(0));
+                    tradeLaneAttack.TargetRing = new ObjectId((uint)ini.GetInt(0));
                 }
                 else if (ini.IsValue("target_ship_name"))
                 {
-                    parameters.TargetName = ini.GetValueString(0);
+                    parameters.TargetName = ini.GetString(0);
                 }
                 else if (ini.IsValue("attacker_rep_name"))
                 {
-                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetValueString(0));
+                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetString(0));
                 }
                 else if (ini.IsValue("attacker_rep"))
                 {
-                    parameters.Faction = new ReputationGroupId((uint)ini.GetValueInt(0));
+                    parameters.Faction = new ReputationGroupId((uint)ini.GetInt(0));
                 }
                 else if (ini.IsValue("pilot"))
                 {
-                    parameters.Pilot = ini.GetValueString(0);
+                    parameters.Pilot = ini.GetString(0);
                 }
                 else if (ini.IsValue("pilot_id"))
                 {
-                    parameters.Pilot.Id = (uint)ini.GetValueInt(0);
+                    parameters.Pilot.Id = (uint)ini.GetInt(0);
                 }
                 else if (ini.IsValue("tl_attack_chance"))
                 {
-                    tradeLaneAttack.AttackChanceReadIn = ini.GetValueInt(0);
-                    tradeLaneAttack.AttackChance = ini.GetValueInt(0);
+                    tradeLaneAttack.AttackChanceReadIn = ini.GetInt(0);
+                    tradeLaneAttack.AttackChance = ini.GetInt(0);
                 }
                 else if (ini.IsValue("tl_attack_chance_read_in"))
                 {
-                    tradeLaneAttack.AttackChanceReadIn = ini.GetValueInt(0);
+                    tradeLaneAttack.AttackChanceReadIn = ini.GetInt(0);
                 }
                 else if (ini.IsValue("formation") || ini.IsValue("saved_formation"))
                 {
                     RandomEncounterParameters.ShipGroup group = new();
                     if (ini.IsValue("formation"))
                     {
-                        group.Name = ini.GetValueString(0);
-                        group.Formation = Formation.Find(NicknameId.Create(ini.GetValueString(0)));
+                        group.Name = ini.GetString(0);
+                        group.Formation = Formation.Find(NicknameId.Create(ini.GetString(0)));
                     }
                     else
                     {
-                        group.Name.Id = (uint)ini.GetValueInt(0);
-                        group.Formation = Formation.Find((uint)ini.GetValueInt(0));
+                        group.Name.Id = (uint)ini.GetInt(0);
+                        group.Formation = Formation.Find((uint)ini.GetInt(0));
                     }
-                    group.Weight = ini.GetValueFloat(1);
-                    group.MinShips = ini.GetValueInt(2);
-                    group.MaxShips = ini.GetValueInt(3);
+                    group.Weight = ini.GetFloat(1);
+                    group.MinShips = ini.GetInt(2);
+                    group.MaxShips = ini.GetInt(3);
 
-                    for (uint valueIndex = 4; !ini.IsValueEmpty(valueIndex); valueIndex += 2)
+                    for (uint valueIndex = 4; !ini.IsEmpty(valueIndex); valueIndex += 2)
                     {
-                        VectorSet<uint>? shipClass = ShipClasses.Find(NicknameId.Create(ini.GetValueString(valueIndex)));
-                        if (shipClass != null && shipClass.Count != 0 && !ini.IsValueEmpty(valueIndex + 1))
+                        VectorSet<uint>? shipClass = ShipClasses.Find(NicknameId.Create(ini.GetString(valueIndex)));
+                        if (shipClass != null && shipClass.Count != 0 && !ini.IsEmpty(valueIndex + 1))
                         {
-                            float weight = ini.GetValueFloat(valueIndex + 1);
+                            float weight = ini.GetFloat(valueIndex + 1);
                             group.Choices.Add((new VectorSet<uint>(shipClass), weight));
                         }
                     }
@@ -258,30 +259,30 @@ public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("orientation"))
                 {
-                    parameters.SpawnAngle = ini.GetValueFloat(0) * MathConstants.DegreesToRadians;
-                    if (!ini.IsValueEmpty(1))
+                    parameters.SpawnAngle = ini.GetFloat(0) * MathConstants.DegreesToRadians;
+                    if (!ini.IsEmpty(1))
                     {
-                        parameters.SpawnDistance = ini.GetValueFloat(1);
+                        parameters.SpawnDistance = ini.GetFloat(1);
                     }
                 }
                 else if (ini.IsValue("radius"))
                 {
-                    parameters.EmptyRadius = FloatToInt(ini.GetValueFloat(0));
+                    parameters.EmptyRadius = FloatToInt(ini.GetFloat(0));
                 }
                 else if (ini.IsValue("label"))
                 {
-                    parameters.Labels.Add(NicknameId.Create(ini.GetValueString(0)));
+                    parameters.Labels.Add(NicknameId.Create(ini.GetString(0)));
                 }
                 else if (ini.IsValue("num_forms"))
                 {
-                    parameters.MinEncounters = ini.GetValueInt(0);
-                    parameters.MaxEncounters = ini.GetValueInt(1);
+                    parameters.MinEncounters = ini.GetInt(0);
+                    parameters.MaxEncounters = ini.GetInt(1);
                     parameters.Encounters = (int)GameRandom.Range(parameters.MinEncounters, parameters.MaxEncounters);
                 }
             }
         }
 
-        ini.SetState(state);
+        ini.Position = state;
     }
 
     public override void Reset(RandomEncounterParameters parameters)

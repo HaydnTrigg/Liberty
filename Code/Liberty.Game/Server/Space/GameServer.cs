@@ -7,6 +7,7 @@ using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Players;
 using Liberty.Platform;
 using static Liberty.Game.Server.ServerChat;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -318,21 +319,21 @@ public class GameServer : IServer, IChatServer
         Controllers.SendToAll(new SaveGameMessage { File = save.File });
     }
 
-    public static void LoadGameTime(IniFileReader ini)
+    public static void LoadGameTime(IniReader ini)
     {
-        IniFileReader.State state = new();
-        ini.GetState(state);
+        IniPosition state = IniPosition.Start;
+        state = ini.Position;
         double seconds = 0.0;
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("Time"))
             {
                 ini.ReadValue();
-                seconds = ini.GetValueFloat(0);
+                seconds = ini.GetFloat(0);
                 break;
             }
         }
-        ini.SetState(state);
+        ini.Position = state;
 
         ServerModule.Current._startTime = seconds;
         ServerModule.Current._gameClock.Start();
@@ -347,7 +348,7 @@ public class GameServer : IServer, IChatServer
 
     internal static void ReadInitialWorld(string iniFile)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(iniFile))
         {
             return;
@@ -364,7 +365,7 @@ public class GameServer : IServer, IChatServer
             {
                 if (ini.IsValue("initial_world"))
                 {
-                    ServerModule.Current._initialWorld = ini.GetValueString();
+                    ServerModule.Current._initialWorld = ini.Value;
                     found = true;
                 }
             }
@@ -375,7 +376,7 @@ public class GameServer : IServer, IChatServer
     {
         string path = PlayerFiles.MakePath(DataFolder.Root, ServerModule.Current._initialWorld, null);
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         ini.Open(path);
         LoadGameTime(ini);
     }

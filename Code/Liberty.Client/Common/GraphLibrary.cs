@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -25,7 +26,7 @@ public static class GraphLibrary
     {
         Graph.Point[] points = new Graph.Point[MaxPoints];
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             ReportError(file, "Error: unable to open IGraph file");
@@ -44,7 +45,7 @@ public static class GraphLibrary
             {
                 if (ini.IsValue("nickname"))
                 {
-                    nickname = ini.GetValueText() ?? "";
+                    nickname = ini.Value ?? "";
                     continue;
                 }
 
@@ -53,10 +54,10 @@ public static class GraphLibrary
                     continue;
                 }
 
-                Graph.ElementType type = ParseElementType(ini.GetValueText());
+                Graph.ElementType type = ParseElementType(ini.Value);
                 if (type == Graph.ElementType.None)
                 {
-                    ReportError(ini.GetValueText(), "Error: invalid IGraph type");
+                    ReportError(ini.Value, "Error: invalid IGraph type");
                     continue;
                 }
 
@@ -71,21 +72,21 @@ public static class GraphLibrary
                             continue;
                         }
 
-                        points[count].Input = ini.GetValueFloat(0);
+                        points[count].Input = ini.GetFloat(0);
                         if (type == Graph.ElementType.Float)
                         {
-                            points[count].Value = ini.GetValueFloat(1);
+                            points[count].Value = ini.GetFloat(1);
                         }
                         else
                         {
-                            points[count].Packed = unchecked((uint)(long)ini.GetValueNumber(1));
+                            points[count].Packed = unchecked((uint)(long)ini.GetNumber(1));
                         }
 
                         count++;
                     }
                     else
                     {
-                        ReportError(ini.GetLine(), "Error: unknown IGraph parameter");
+                        ReportError(ini.Line, "Error: unknown IGraph parameter");
                     }
                 }
 

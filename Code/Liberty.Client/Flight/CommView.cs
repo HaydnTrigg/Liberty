@@ -1,6 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -83,34 +84,34 @@ public class CommView
     public readonly Object3D CornerModel = new();
     public readonly Transform[] Corners = Arrays.Filled(4, Transform.Identity);
 
-    public bool Read(IniFileReader ini)
+    public bool Read(IniReader ini)
     {
         if (ini.IsValue("corner"))
         {
-            CornerModel.Load(ini.GetValueString(), null, false);
+            CornerModel.Load(ini.Value, null, false);
             CornerModel.SetColor(InterfaceColors.LightBlue);
             return true;
         }
         if (ini.IsValue("btn_pos"))
         {
-            float z = ini.GetValueFloat(2);
-            float y = ini.GetValueFloat(1);
-            float x = ini.GetValueFloat(0);
+            float z = ini.GetFloat(2);
+            float y = ini.GetFloat(1);
+            float x = ini.GetFloat(0);
             ButtonPosition = new Vector(x, y, z);
             return true;
         }
         if (ini.IsValue("win_pos"))
         {
-            float z = ini.GetValueFloat(2);
-            float y = ini.GetValueFloat(1);
-            float x = ini.GetValueFloat(0);
+            float z = ini.GetFloat(2);
+            float y = ini.GetFloat(1);
+            float x = ini.GetFloat(0);
             WindowPosition = new Vector(x, y, z);
             return true;
         }
         if (ini.IsValue("win_size"))
         {
-            WindowWidth = ini.GetValueFloat(0);
-            WindowHeight = ini.GetValueFloat(1);
+            WindowWidth = ini.GetFloat(0);
+            WindowHeight = ini.GetFloat(1);
             return true;
         }
         if (ini.IsValue("fly_time"))
@@ -119,7 +120,7 @@ public class CommView
         }
         if (ini.IsValue("static"))
         {
-            ShowStatic = ini.GetValueFloat(0) != 0.0f;
+            ShowStatic = ini.GetFloat(0) != 0.0f;
             return true;
         }
         return false;

@@ -43,7 +43,7 @@ public sealed class PhysicsPhantom : IDisposable
 
 	public void Attach(PhysicsBody body, float distance) => ObjectAttacher.AttachObject(body._realObject, _realObject, distance);
 
-	public void Detach(string? group) => ObjectAttacher.DetachObject(_realObject, new RealObjectTemplate(group, unmovable: true));
+	public void Detach(CollisionGroup group) => ObjectAttacher.DetachObject(_realObject, new RealObjectTemplate(group, unmovable: true));
 
 	public Vector Position
 	{

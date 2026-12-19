@@ -3,6 +3,7 @@ using Liberty.Client.Common;
 using Liberty.Engine.Scene;
 using Liberty.Platform;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -106,12 +107,12 @@ public class GameLight : EngineLight
         }
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
-            string? value = ini.GetValueString();
-            string? name = ini.GetValueName();
+            string? value = ini.Value;
+            string? name = ini.Name;
             base.ReadValue(name, value);
         }
         Enable();

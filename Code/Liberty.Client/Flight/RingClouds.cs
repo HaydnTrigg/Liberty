@@ -4,6 +4,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -69,7 +70,7 @@ public class RingClouds
 
     public virtual void Delete() => Unload();
 
-    public void Load(IniFileReader ini, ShapeMap shapes)
+    public void Load(IniReader ini, ShapeMap shapes)
     {
         Unload();
         DisableLightningFlash = false;
@@ -99,11 +100,11 @@ public class RingClouds
         {
             if (ini.IsValue("puff_count"))
             {
-                PuffCount = DoubleToInt(ini.GetValueNumber(0));
+                PuffCount = DoubleToInt(ini.GetNumber(0));
             }
             else if (ini.IsValue("puff_radius"))
             {
-                PuffRadius = (float)ini.GetValueNumber(0);
+                PuffRadius = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("puff_colora") || ini.IsValue("puff_colorb"))
             {
@@ -121,10 +122,10 @@ public class RingClouds
             {
                 if (ShapeCount < Shape.MaxPuffShapes)
                 {
-                    Shape? shape = shapes.FindShape(ini.GetValueString());
+                    Shape? shape = shapes.FindShape(ini.Value);
                     if (shape == null)
                     {
-                        Log.Error($"Texture Shape ({ini.GetValueString()}) not found for [Clouds] in file ({ini.GetName()})");
+                        Log.Error($"Texture Shape ({ini.Value}) not found for [Clouds] in file ({ini.FileName})");
                     }
                     PuffShapes[ShapeCount] = shape;
                     ShapeCount++;
@@ -134,7 +135,7 @@ public class RingClouds
             {
                 for (int shapeIndex = 0; shapeIndex < ShapeCount; shapeIndex++)
                 {
-                    ShapeWeights[shapeIndex] = (float)ini.GetValueNumber((uint)shapeIndex);
+                    ShapeWeights[shapeIndex] = (float)ini.GetNumber((uint)shapeIndex);
                 }
             }
             else if (ini.IsValue("puff_opacity"))
@@ -142,17 +143,17 @@ public class RingClouds
             }
             else if (ini.IsValue("puff_max_alpha"))
             {
-                PuffMaxAlpha = (float)ini.GetValueNumber(0);
+                PuffMaxAlpha = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("puff_drift"))
             {
-                PuffDrift = (float)ini.GetValueNumber(0);
+                PuffDrift = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("lightning_shape"))
             {
                 for (int shapeIndex = 0; shapeIndex < 4; shapeIndex++)
                 {
-                    shapes.FindShape(ini.GetValueString((uint)shapeIndex));
+                    shapes.FindShape(ini.GetString((uint)shapeIndex));
                 }
             }
             else if (ini.IsValue("lightning_color"))
@@ -161,28 +162,28 @@ public class RingClouds
             }
             else if (ini.IsValue("lightning_gap"))
             {
-                LightningGap = (float)ini.GetValueNumber(0);
+                LightningGap = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("lightning_duration"))
             {
-                LightningDuration = (float)ini.GetValueNumber(0);
+                LightningDuration = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("llight_range"))
             {
-                LightRange = (float)ini.GetValueNumber(0);
+                LightRange = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("lightning_intensity"))
             {
-                LightningIntensity = (float)ini.GetValueNumber(0);
+                LightningIntensity = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("max_distance"))
             {
-                MaxDistance = (float)ini.GetValueNumber(0);
+                MaxDistance = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("near_fade_distance"))
             {
-                NearFadeDistances[0] = (float)ini.GetValueNumber(0);
-                NearFadeDistances[1] = (float)ini.GetValueNumber(1);
+                NearFadeDistances[0] = (float)ini.GetNumber(0);
+                NearFadeDistances[1] = (float)ini.GetNumber(1);
                 if (NearFadeDistances[1] < NearFadeDistances[0])
                 {
                     Log.Warning("near_fade_distances are flipped");
@@ -191,7 +192,7 @@ public class RingClouds
             }
             else if (ini.IsValue("disable_lightning_flash"))
             {
-                DisableLightningFlash = DoubleToInt(ini.GetValueNumber(0)) != 0;
+                DisableLightningFlash = DoubleToInt(ini.GetNumber(0)) != 0;
             }
         }
         Loaded = true;

@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -12,7 +13,7 @@ public class RumorHeardCondition : TriggerCondition
 
     public string Fixture { get; set => field = NameLimits.Cut(value, NameLimits.ShortName); } = "";
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         string fixture = Fixture;
         BaseId roomBase = BaseId.None;

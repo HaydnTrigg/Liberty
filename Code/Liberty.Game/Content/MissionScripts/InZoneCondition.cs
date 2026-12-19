@@ -2,6 +2,7 @@ using System;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -20,26 +21,26 @@ public class InZoneCondition : TriggerCondition
 
     public ObjectId ObjectId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Inside = ini.GetValueBool(0);
-        Object = ini.GetValueString(1);
+        Inside = ini.GetBool(0);
+        Object = ini.GetString(1);
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            if (string.Equals(ini.GetValueString(2), "OBJECT_ZONE", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ini.GetString(2), "OBJECT_ZONE", StringComparison.OrdinalIgnoreCase))
             {
                 ZoneType = ZoneProperties.Density;
             }
-            else if (string.Equals(ini.GetValueString(2), "EXCLUSION_ZONE", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(2), "EXCLUSION_ZONE", StringComparison.OrdinalIgnoreCase))
             {
                 ZoneType = ZoneProperties.Exclusion;
             }
-            else if (string.Equals(ini.GetValueString(2), "NEBULA_ZONE", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(2), "NEBULA_ZONE", StringComparison.OrdinalIgnoreCase))
             {
                 ZoneType = ZoneProperties.Nebula;
             }
-            else if (string.Equals(ini.GetValueString(2), "DUST_ZONE", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(2), "DUST_ZONE", StringComparison.OrdinalIgnoreCase))
             {
                 ZoneType = ZoneProperties.Spacedust;
             }

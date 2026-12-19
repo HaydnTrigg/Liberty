@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Bases;
 
@@ -25,7 +26,7 @@ public static class GenericScripts
 
     public static void Load(string? file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ContentData.OpenIni(file, ini))
         {
             return;
@@ -46,19 +47,19 @@ public static class GenericScripts
             {
                 if (ini.IsValue("set_gender"))
                 {
-                    gender = !string.Equals(ini.GetValueString(), "male", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    gender = !string.Equals(ini.Value, "male", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                 }
                 else if (ini.IsValue("set_posture"))
                 {
-                    posture = !string.Equals(ini.GetValueString(), "stand", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    posture = !string.Equals(ini.Value, "stand", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                 }
                 else if (ini.IsValue("set_segment"))
                 {
-                    segment = FindScriptSegment(ini.GetValueString());
+                    segment = FindScriptSegment(ini.Value);
                 }
                 else if (ini.IsValue("script") && gender < GenderCount && posture < PostureCount && segment < ScriptSegment.Count)
                 {
-                    ContentModule.Current._genericScripts[(int)segment][gender][posture].Add(ini.GetValueString());
+                    ContentModule.Current._genericScripts[(int)segment][gender][posture].Add(ini.Value);
                 }
             }
         }
@@ -87,7 +88,7 @@ public static class GenericScripts
         SortedDictionary<uint, List<string>> gcsExclusions = ContentModule.Current._gcsExclusions;
         gcsExclusions.Clear();
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ContentData.OpenIni(file, ini))
         {
             return;
@@ -106,7 +107,7 @@ public static class GenericScripts
                 if (ini.IsValue("voice"))
                 {
                     uint voice = 0;
-                    GameApi.GetVoiceId(ref voice, ini.GetValueString());
+                    GameApi.GetVoiceId(ref voice, ini.Value);
                     if (!gcsExclusions.TryGetValue(voice, out exclusions))
                     {
                         exclusions = new List<string>();
@@ -115,7 +116,7 @@ public static class GenericScripts
                 }
                 else if (ini.IsValue("script") && exclusions != null)
                 {
-                    exclusions.Add(ini.GetValueString());
+                    exclusions.Add(ini.Value);
                 }
             }
         }

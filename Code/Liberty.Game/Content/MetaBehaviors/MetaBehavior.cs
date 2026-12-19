@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MetaBehaviors;
 
@@ -154,23 +155,23 @@ public abstract class MetaBehavior : IReferenceCounted
         }
     }
 
-    public static void ReadDefinitions(IniFileReader ini, List<MetaBehaviorDefinition> definitions, ref IdString nickname)
+    public static void ReadDefinitions(IniReader ini, List<MetaBehaviorDefinition> definitions, ref IdString nickname)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (!ini.IsValue("system"))
             {
                 MetaBehaviorDefinition definition;
-                if (string.Equals(ini.GetValueName(), "MB_GOTOGUIDE", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(ini.Name, "MB_GOTOGUIDE", StringComparison.OrdinalIgnoreCase))
                 {
                     definition = new GotoGuideDefinition();
                     definition.Type = MetaBehaviorType.GotoGuide;
                 }
-                else if (string.Equals(ini.GetValueName(), "MB_DOCKGUIDE", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(ini.Name, "MB_DOCKGUIDE", StringComparison.OrdinalIgnoreCase))
                 {
                     definition = new DockGuideDefinition();
                     definition.Type = MetaBehaviorType.DockGuide;

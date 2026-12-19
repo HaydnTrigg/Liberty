@@ -172,11 +172,11 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
         return true;
     }
 
-    public override void Read(RandomEncounterParameters parameters, IniFileReader ini)
+    public override void Read(RandomEncounterParameters parameters, IniReader ini)
     {
         SpaceAttackParameters spaceAttack = (SpaceAttackParameters)parameters;
-        IniFileReader.State state = new();
-        ini.GetState(state);
+        IniPosition state = IniPosition.Start;
+        state = ini.Position;
 
         if (ini.IsHeader("RandomEncounter") || ini.IsHeader("MsnRandEnc"))
         {
@@ -184,27 +184,27 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
             {
                 if (ini.IsValue("label"))
                 {
-                    parameters.Labels.Add(NicknameId.Create(ini.GetValueString(0)));
+                    parameters.Labels.Add(NicknameId.Create(ini.GetString(0)));
                 }
                 else if (ini.IsValue("activation_type"))
                 {
-                    string type = ini.GetValueString(0);
+                    string type = ini.GetString(0);
                     if (string.Equals(type, "location", StringComparison.OrdinalIgnoreCase))
                     {
                         if (spaceAttack.Activation == AttackActivation.None)
                         {
-                            spaceAttack.Location.X = (float)ini.GetValueNumber(1);
-                            spaceAttack.Location.Y = (float)ini.GetValueNumber(2);
-                            spaceAttack.Location.Z = (float)ini.GetValueNumber(3);
-                            double radius = ini.GetValueNumber(4);
+                            spaceAttack.Location.X = (float)ini.GetNumber(1);
+                            spaceAttack.Location.Y = (float)ini.GetNumber(2);
+                            spaceAttack.Location.Z = (float)ini.GetNumber(3);
+                            double radius = ini.GetNumber(4);
                             spaceAttack.LocationRadiusSquared = Numbers.TruncateToInt(radius * radius);
                             spaceAttack.Activation = AttackActivation.Location;
                         }
                     }
                     else if (string.Equals(type, "time", StringComparison.OrdinalIgnoreCase) && spaceAttack.Activation == AttackActivation.None)
                     {
-                        spaceAttack.TimeMin = (float)ini.GetValueNumber(1);
-                        spaceAttack.TimeMax = (float)ini.GetValueNumber(2);
+                        spaceAttack.TimeMin = (float)ini.GetNumber(1);
+                        spaceAttack.TimeMax = (float)ini.GetNumber(2);
                         spaceAttack.Time = (float)(
                             GameRandom.Range(FloatToInt(spaceAttack.TimeMin), FloatToInt(spaceAttack.TimeMax)));
                         spaceAttack.Activation = AttackActivation.Time;
@@ -212,24 +212,24 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 }
                 else if (ini.IsValue("target_ship_name"))
                 {
-                    parameters.TargetName = ini.GetValueString(0);
+                    parameters.TargetName = ini.GetString(0);
                 }
                 else if (ini.IsValue("formation"))
                 {
                     RandomEncounterParameters.ShipGroup group = new();
-                    group.Name = ini.GetValueString(0);
-                    group.Formation = Formation.Find(NicknameId.Create(ini.GetValueString(0)));
-                    group.Weight = (float)ini.GetValueNumber(1);
-                    group.MinShips = ini.GetValueInt(2);
-                    group.MaxShips = ini.GetValueInt(3);
+                    group.Name = ini.GetString(0);
+                    group.Formation = Formation.Find(NicknameId.Create(ini.GetString(0)));
+                    group.Weight = (float)ini.GetNumber(1);
+                    group.MinShips = ini.GetInt(2);
+                    group.MaxShips = ini.GetInt(3);
 
-                    for (uint valueIndex = 4; !ini.IsValueEmpty(valueIndex); valueIndex += 2)
+                    for (uint valueIndex = 4; !ini.IsEmpty(valueIndex); valueIndex += 2)
                     {
-                        string name = NameLimits.Cut(ini.GetValueString(valueIndex), NameLimits.LongName);
+                        string name = NameLimits.Cut(ini.GetString(valueIndex), NameLimits.LongName);
                         VectorSet<uint>? shipClass = ShipClasses.Find(NicknameId.Create(name));
                         if (shipClass != null && shipClass.Count != 0)
                         {
-                            float weight = (float)ini.GetValueNumber(valueIndex + 1);
+                            float weight = (float)ini.GetNumber(valueIndex + 1);
                             group.Choices.Add((new VectorSet<uint>(shipClass), weight));
                         }
                     }
@@ -239,54 +239,54 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 else if (ini.IsValue("formation_position"))
                 {
                     Vector position = default;
-                    position.X = (float)ini.GetValueNumber(0);
-                    position.Y = (float)ini.GetValueNumber(1);
-                    position.Z = (float)ini.GetValueNumber(2);
+                    position.X = (float)ini.GetNumber(0);
+                    position.Y = (float)ini.GetNumber(1);
+                    position.Z = (float)ini.GetNumber(2);
                     parameters.Spawns.Add((position, 1.0f));
                 }
                 else if (ini.IsValue("orientation"))
                 {
-                    parameters.SpawnAngle = (float)ini.GetValueNumber(0) * MathConstants.DegreesToRadians;
-                    if (!ini.IsValueEmpty(1))
+                    parameters.SpawnAngle = (float)ini.GetNumber(0) * MathConstants.DegreesToRadians;
+                    if (!ini.IsEmpty(1))
                     {
-                        parameters.SpawnDistance = (float)ini.GetValueNumber(1);
+                        parameters.SpawnDistance = (float)ini.GetNumber(1);
                     }
                 }
                 else if (ini.IsValue("radius"))
                 {
-                    parameters.EmptyRadius = DoubleToInt(ini.GetValueNumber(0));
+                    parameters.EmptyRadius = DoubleToInt(ini.GetNumber(0));
                 }
                 else if (ini.IsValue("attacker_rep_name"))
                 {
-                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetValueString(0));
+                    Reputations.GetReputationGroup(ref parameters.Faction, ini.GetString(0));
                 }
                 else if (ini.IsValue("attacker_rep"))
                 {
-                    parameters.Faction = new ReputationGroupId((uint)ini.GetValueInt(0));
+                    parameters.Faction = new ReputationGroupId((uint)ini.GetInt(0));
                 }
                 else if (ini.IsValue("pilot"))
                 {
-                    parameters.Pilot = ini.GetValueString(0);
+                    parameters.Pilot = ini.GetString(0);
                 }
                 else if (ini.IsValue("pilot_id"))
                 {
-                    parameters.Pilot.Id = (uint)ini.GetValueInt(0);
+                    parameters.Pilot.Id = (uint)ini.GetInt(0);
                 }
                 else if (ini.IsValue("num_forms"))
                 {
-                    parameters.MinEncounters = ini.GetValueInt(0);
-                    parameters.MaxEncounters = ini.GetValueInt(1);
+                    parameters.MinEncounters = ini.GetInt(0);
+                    parameters.MaxEncounters = ini.GetInt(1);
                     parameters.Encounters = (int)GameRandom.Range(parameters.MinEncounters, parameters.MaxEncounters);
                 }
                 else if (ini.IsValue("arrival_obj"))
                 {
-                    string value = ini.GetValueString(0);
-                    parameters.LaunchObject = new ObjectId(Numbers.ParseInt(value) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetValueInt(0));
+                    string value = ini.GetString(0);
+                    parameters.LaunchObject = new ObjectId(Numbers.ParseInt(value) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetInt(0));
                 }
             }
         }
 
-        ini.SetState(state);
+        ini.Position = state;
     }
 
     public override void Reset(RandomEncounterParameters parameters)

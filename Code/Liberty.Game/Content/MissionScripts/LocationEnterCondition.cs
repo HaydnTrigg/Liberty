@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class LocationEnterCondition : TriggerCondition
@@ -10,7 +12,7 @@ public class LocationEnterCondition : TriggerCondition
 
     public BaseId Base;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         TriggerCondition.ReadRoom(ini, ref Base, ref Location);
     }

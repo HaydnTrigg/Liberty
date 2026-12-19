@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class LockManeuversAction : TriggerAction
@@ -8,9 +10,9 @@ public class LockManeuversAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Lock = ini.GetValueBool(0);
+        Lock = ini.GetBool(0);
     }
 
     public override void Execute()

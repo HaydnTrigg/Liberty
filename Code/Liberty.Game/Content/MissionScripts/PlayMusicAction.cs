@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -12,9 +13,9 @@ public class PlayMusicAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (ini.IsValueEmpty(0) || string.Equals(ini.GetValueString(0), "no_params", StringComparison.OrdinalIgnoreCase))
+        if (ini.IsEmpty(0) || string.Equals(ini.GetString(0), "no_params", StringComparison.OrdinalIgnoreCase))
         {
             Cancel = true;
             return;
@@ -36,19 +37,19 @@ public class PlayMusicAction : TriggerAction
         }
         for (uint valueIndex = 0; valueIndex < 4; valueIndex++)
         {
-            if (!ini.IsValueEmpty(valueIndex) && !string.Equals(ini.GetValueString(valueIndex), "none", StringComparison.OrdinalIgnoreCase))
+            if (!ini.IsEmpty(valueIndex) && !string.Equals(ini.GetString(valueIndex), "none", StringComparison.OrdinalIgnoreCase))
             {
-                Tracks(valueIndex) = GameApi.GetNicknameId(ini.GetValueString(valueIndex));
+                Tracks(valueIndex) = GameApi.GetNicknameId(ini.GetString(valueIndex));
             }
         }
 
-        if (!ini.IsValueEmpty(4) && !string.Equals(ini.GetValueString(4), "none", StringComparison.OrdinalIgnoreCase))
+        if (!ini.IsEmpty(4) && !string.Equals(ini.GetString(4), "none", StringComparison.OrdinalIgnoreCase))
         {
-            Music.CrossFadeDuration = ini.GetValueFloat(4);
+            Music.CrossFadeDuration = ini.GetFloat(4);
         }
-        if (!ini.IsValueEmpty(5) && !string.Equals(ini.GetValueString(5), "none", StringComparison.OrdinalIgnoreCase))
+        if (!ini.IsEmpty(5) && !string.Equals(ini.GetString(5), "none", StringComparison.OrdinalIgnoreCase))
         {
-            Music.PlayOnce = ini.GetValueBool(5);
+            Music.PlayOnce = ini.GetBool(5);
         }
     }
 

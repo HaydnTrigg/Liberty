@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcFollowObjectDirective : NpcDirective
@@ -24,25 +26,25 @@ public class NpcFollowObjectDirective : NpcDirective
         return npc.SubmitDirective(Operation);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         Report = FormattedStringIds.IdsSpace;
-        TargetName = ini.GetValueString(0);
-        Operation.Distance = (float)ini.GetValueInt(1);
+        TargetName = ini.GetString(0);
+        Operation.Distance = (float)ini.GetInt(1);
         if (Operation.Distance == -1.0f)
         {
             Operation.Distance = NpcDirective.DefaultFollowDistance;
         }
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            Operation.Offset.X = (float)ini.GetValueInt(2);
-            Operation.Offset.Y = (float)ini.GetValueInt(3);
-            Operation.Offset.Z = (float)ini.GetValueInt(4);
+            Operation.Offset.X = (float)ini.GetInt(2);
+            Operation.Offset.Y = (float)ini.GetInt(3);
+            Operation.Offset.Z = (float)ini.GetInt(4);
         }
-        if (!ini.IsValueEmpty(5))
+        if (!ini.IsEmpty(5))
         {
-            Operation.MaxRange = (float)ini.GetValueInt(5);
+            Operation.MaxRange = (float)ini.GetInt(5);
         }
     }
 }

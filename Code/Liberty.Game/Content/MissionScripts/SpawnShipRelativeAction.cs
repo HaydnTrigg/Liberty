@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -25,13 +26,13 @@ public class SpawnShipRelativeAction : TriggerAction
         Angle = -1.0f;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Name = ini.GetValueString(0);
-        Objectives.Id = NicknameId.Create(ini.GetValueString(1));
-        RelativeObject = ini.GetValueString(2);
+        Name = ini.GetString(0);
+        Objectives.Id = NicknameId.Create(ini.GetString(1));
+        RelativeObject = ini.GetString(2);
 
-        string kind = ini.GetValueString(3);
+        string kind = ini.GetString(3);
         if (string.Equals(kind, "DIRECTIONAL", StringComparison.OrdinalIgnoreCase))
         {
             Mode = RelativePlacement.Directional;
@@ -45,17 +46,17 @@ public class SpawnShipRelativeAction : TriggerAction
             Mode = RelativePlacement.Relative;
         }
 
-        float z = ini.GetValueFloat(6);
-        float y = ini.GetValueFloat(5);
-        float x = ini.GetValueFloat(4);
+        float z = ini.GetFloat(6);
+        float y = ini.GetFloat(5);
+        float x = ini.GetFloat(4);
         Offset.Translation = new Vector(x, y, z);
-        if (!ini.IsValueEmpty(7))
+        if (!ini.IsEmpty(7))
         {
-            Angle = ini.GetValueFloat(7);
-            if (!ini.IsValueEmpty(8))
+            Angle = ini.GetFloat(7);
+            if (!ini.IsEmpty(8))
             {
                 HasName = true;
-                ShipName = ini.GetValueString(8);
+                ShipName = ini.GetString(8);
             }
         }
     }

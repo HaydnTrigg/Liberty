@@ -5,6 +5,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -82,7 +83,7 @@ public class GateTunnel
 
     public static void LoadAll(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return;
@@ -196,15 +197,15 @@ public class GateTunnel
 
     internal static int SpansKept() => SpansAhead + SpansExtra + SpansBehind + 1;
 
-    internal static Vector ReadColor(IniFileReader ini)
+    internal static Vector ReadColor(IniReader ini)
     {
-        float z = ini.GetValueInt(2) * (1.0f / 255.0f);
-        float y = ini.GetValueInt(1) * (1.0f / 255.0f);
-        float x = ini.GetValueInt(0) * (1.0f / 255.0f);
+        float z = ini.GetInt(2) * (1.0f / 255.0f);
+        float y = ini.GetInt(1) * (1.0f / 255.0f);
+        float x = ini.GetInt(0) * (1.0f / 255.0f);
         return new Vector(x, y, z);
     }
 
-    internal static void ReadLayer(IniFileReader ini, GateTunnelLayer layer)
+    internal static void ReadLayer(IniReader ini, GateTunnelLayer layer)
     {
         layer.Color = new Vector(0.5f, 0.5f, 0.5f);
         layer.NearAlpha = 1.0f;
@@ -224,119 +225,119 @@ public class GateTunnel
             }
             else if (ini.IsValue("near_alpha"))
             {
-                layer.NearAlpha = ini.GetValueFloat(0);
+                layer.NearAlpha = ini.GetFloat(0);
             }
             else if (ini.IsValue("far_alpha"))
             {
-                layer.FarAlpha = ini.GetValueFloat(0);
+                layer.FarAlpha = ini.GetFloat(0);
             }
             else if (ini.IsValue("radius_factor"))
             {
-                layer.RadiusFactor = ini.GetValueFloat(0);
+                layer.RadiusFactor = ini.GetFloat(0);
             }
             else if (ini.IsValue("u_offset"))
             {
-                layer.UOffset = ini.GetValueFloat(0);
+                layer.UOffset = ini.GetFloat(0);
             }
             else if (ini.IsValue("v_offset"))
             {
-                layer.VOffset = ini.GetValueFloat(0);
+                layer.VOffset = ini.GetFloat(0);
             }
             else if (ini.IsValue("du"))
             {
-                layer.USpeed = ini.GetValueFloat(0);
+                layer.USpeed = ini.GetFloat(0);
             }
             else if (ini.IsValue("dv"))
             {
-                layer.VSpeed = ini.GetValueFloat(0);
+                layer.VSpeed = ini.GetFloat(0);
             }
             else if (ini.IsValue("v_scale"))
             {
-                layer.VScale = ini.GetValueFloat(0);
+                layer.VScale = ini.GetFloat(0);
             }
             else if (ini.IsValue("texture"))
             {
-                if (ShapeMap.Effects.FindShape(ini.GetValueString()) is { } shape)
+                if (ShapeMap.Effects.FindShape(ini.Value) is { } shape)
                 {
                     layer.Set(shape.Texture);
                 }
                 else
                 {
-                    Log.Warning($"Couldn't find Effect shape {ini.GetValueString()} for the Gate Tunnel");
+                    Log.Warning($"Couldn't find Effect shape {ini.Value} for the Gate Tunnel");
                 }
             }
         }
     }
 
-    internal static void Read(IniFileReader ini, GateTunnel tunnel)
+    internal static void Read(IniReader ini, GateTunnel tunnel)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                tunnel.Nickname = new IdString(ini.GetValueString());
+                tunnel.Nickname = new IdString(ini.Value);
             }
             else if (ini.IsValue("write_depth_buffer"))
             {
-                tunnel.WriteDepthBuffer = ini.GetValueFloat(0) != 0.0f;
+                tunnel.WriteDepthBuffer = ini.GetFloat(0) != 0.0f;
             }
             else if (ini.IsValue("num_spline_control_points"))
             {
-                int requestedCount = FloatToInt(ini.GetValueFloat(0));
+                int requestedCount = FloatToInt(ini.GetFloat(0));
                 int minimumCount = SpansKept() + 1;
                 tunnel.ControlPointCount = minimumCount < requestedCount ? requestedCount : minimumCount;
             }
             else if (ini.IsValue("x_range"))
             {
-                tunnel.XRange = ini.GetValueFloat(0);
+                tunnel.XRange = ini.GetFloat(0);
             }
             else if (ini.IsValue("y_range"))
             {
-                tunnel.YRange = ini.GetValueFloat(0);
+                tunnel.YRange = ini.GetFloat(0);
             }
             else if (ini.IsValue("z_range"))
             {
-                tunnel.ZRange = ini.GetValueFloat(0);
+                tunnel.ZRange = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_radius"))
             {
-                tunnel.MinRadius = ini.GetValueFloat(0);
+                tunnel.MinRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_radius"))
             {
-                tunnel.MaxRadius = ini.GetValueFloat(0);
+                tunnel.MaxRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("far_radius_factor"))
             {
-                tunnel.FarRadiusFactor = ini.GetValueFloat(0);
+                tunnel.FarRadiusFactor = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_speed"))
             {
-                tunnel.MinSpeed = ini.GetValueFloat(0);
+                tunnel.MinSpeed = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_speed"))
             {
-                tunnel.MaxSpeed = ini.GetValueFloat(0);
+                tunnel.MaxSpeed = ini.GetFloat(0);
             }
             else if (ini.IsValue("time_to_max_speed"))
             {
-                tunnel.TimeToMaxSpeed = ini.GetValueFloat(0);
+                tunnel.TimeToMaxSpeed = ini.GetFloat(0);
             }
             else if (ini.IsValue("num_t_steps"))
             {
-                tunnel.LengthSteps = ini.GetValueFloat(0);
+                tunnel.LengthSteps = ini.GetFloat(0);
             }
             else if (ini.IsValue("num_s_steps"))
             {
-                tunnel.RingSteps = ini.GetValueFloat(0);
+                tunnel.RingSteps = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_rotation"))
             {
-                tunnel.MinRotation = ini.GetValueFloat(0);
+                tunnel.MinRotation = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_rotation"))
             {
-                tunnel.MaxRotation = ini.GetValueFloat(0);
+                tunnel.MaxRotation = ini.GetFloat(0);
             }
             else if (ini.IsValue("min_rgb"))
             {

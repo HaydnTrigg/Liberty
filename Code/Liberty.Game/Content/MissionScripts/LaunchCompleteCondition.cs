@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class LaunchCompleteCondition : TriggerCondition
@@ -14,12 +16,12 @@ public class LaunchCompleteCondition : TriggerCondition
 
     public ObjectId ShipId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        if (!ini.IsValueEmpty(1))
+        Ship = ini.GetString(0);
+        if (!ini.IsEmpty(1))
         {
-            From = ini.GetValueString(1);
+            From = ini.GetString(1);
             FromId = ObjectId.FromNickname(From);
         }
     }

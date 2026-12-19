@@ -36,7 +36,6 @@ public sealed class MoviePlayer : IDisposable
     private MoviePlayer(string path)
     {
         _path = path;
-        GameWindow.Main?.KeyDown += OnKeyDown;
         try
         {
             MediaFoundation.Startup();
@@ -112,7 +111,6 @@ public sealed class MoviePlayer : IDisposable
 
     public void Dispose()
     {
-        GameWindow.Main?.KeyDown -= OnKeyDown;
         _reader?.Dispose();
         if (_mediaFoundationStarted)
         {
@@ -147,13 +145,7 @@ public sealed class MoviePlayer : IDisposable
         return _stopwatchBase + _stopwatch.Elapsed;
     }
 
-    private void OnKeyDown(VirtualKey key)
-    {
-        if (key is VirtualKey.Escape or VirtualKey.Shift)
-        {
-            _skipped = true;
-        }
-    }
+    public void Skip() => _skipped = true;
 
     private static bool SetFormat(SourceReader reader, ReaderStream stream, Guid majorType, Guid subtype)
     {

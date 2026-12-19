@@ -1,12 +1,11 @@
 using Liberty.Physics.Utility;
 using Liberty.Physics.World;
-using System.Diagnostics;
 
 namespace Liberty.Physics.Simulation;
 
 internal sealed class RealObjectTemplate
 {
-	public string NoCollisionGroupIdentifier = "";
+	public CollisionGroup Group;
 	public bool PhysicallyUnmovable;
 	public Material? DefaultMaterial;
 	public float Mass = 1.0f;
@@ -24,10 +23,7 @@ internal sealed class RealObjectTemplate
 
 	public RealObjectTemplate(in PhysicsBodyParameters parameters)
 	{
-		if (!string.IsNullOrEmpty(parameters.Group))
-		{
-			SetNoCollisionGroupIdentifier(parameters.Group);
-		}
+		Group = parameters.Group;
 		DefaultMaterial = PhysicsWorld.s_material;
 		Mass = parameters.Mass;
 		SpeedDampFactor = parameters.LinearDamping;
@@ -41,25 +37,10 @@ internal sealed class RealObjectTemplate
 		}
 	}
 
-	public RealObjectTemplate(string? group, bool unmovable)
+	public RealObjectTemplate(CollisionGroup group, bool unmovable)
 	{
-		SetNoCollisionGroupIdentifier(group);
+		Group = group;
 		PhysicallyUnmovable = unmovable;
 		DefaultMaterial = PhysicsWorld.s_material;
-	}
-
-	private void SetNoCollisionGroupIdentifier(string? identifier)
-	{
-		if (identifier == null)
-		{
-			NoCollisionGroupIdentifier = "";
-			return;
-		}
-		if (identifier.Length > RealObject.NoCollisionGroupStringLength)
-		{
-			throw new UnreachableException();
-		}
-		int terminatorIndex = identifier.IndexOf('\0');
-		NoCollisionGroupIdentifier = terminatorIndex >= 0 ? identifier[..terminatorIndex] : identifier;
 	}
 }

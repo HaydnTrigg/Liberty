@@ -46,32 +46,32 @@ public class DestroyMissionInfo : RandomMissionInfo
         file.WriteLine();
     }
 
-    public override void ReadValue(IniFileReader ini)
+    public override void ReadValue(IniReader ini)
     {
         base.ReadValue(ini);
 
         if (ini.IsValue("enemy_group"))
         {
-            EnemyGroup = new ReputationGroupId((uint)ini.GetValueInt(0));
+            EnemyGroup = new ReputationGroupId((uint)ini.GetInt(0));
         }
         else if (ini.IsValue("dest_sys"))
         {
-            System = new SystemId((uint)ini.GetValueInt(0));
+            System = new SystemId((uint)ini.GetInt(0));
         }
         else if (ini.IsValue("objective_pos"))
         {
-            ObjectivePosition.X = ini.GetValueFloat(0);
-            ObjectivePosition.Y = ini.GetValueFloat(1);
-            ObjectivePosition.Z = ini.GetValueFloat(2);
+            ObjectivePosition.X = ini.GetFloat(0);
+            ObjectivePosition.Y = ini.GetFloat(1);
+            ObjectivePosition.Z = ini.GetFloat(2);
         }
         else if (ini.IsValue("objective_zone"))
         {
-            ObjectiveZone = (uint)ini.GetValueInt(0);
+            ObjectiveZone = (uint)ini.GetInt(0);
             ContentModule.Current._objectiveZones.AddUnique(ObjectiveZone);
         }
         else if (ini.IsValue("random_seed"))
         {
-            RandomSeed = ini.GetValueInt(0);
+            RandomSeed = ini.GetInt(0);
         }
     }
 }

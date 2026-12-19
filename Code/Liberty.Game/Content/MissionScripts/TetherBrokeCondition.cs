@@ -1,5 +1,6 @@
 using System.IO;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -40,22 +41,22 @@ public class TetherBrokeCondition : TriggerCondition
 
     public float LastTestTime;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
-        OtherShip = ini.GetValueString(1);
+        Ship = ini.GetString(0);
+        OtherShip = ini.GetString(1);
 
-        DistanceSquared = ini.GetValueFloat(2);
+        DistanceSquared = ini.GetFloat(2);
         if (DistanceSquared > 0.0f)
         {
             DistanceSquared = DistanceSquared * DistanceSquared;
         }
 
-        Duration = ini.GetValueFloat(3);
+        Duration = ini.GetFloat(3);
 
-        if (!ini.IsValueEmpty(4))
+        if (!ini.IsEmpty(4))
         {
-            InnerDistanceSquared = ini.GetValueFloat(4);
+            InnerDistanceSquared = ini.GetFloat(4);
             if (!(InnerDistanceSquared < 0.0f))
             {
                 InnerDistanceSquared = InnerDistanceSquared * InnerDistanceSquared;
@@ -126,14 +127,14 @@ public class TetherBrokeCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_TetherBroke = {TimeApart:F6}, {LastDistanceSquared:F6}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_TetherBroke"))
             {
-                TimeApart = ini.GetValueFloat(0);
-                LastDistanceSquared = ini.GetValueFloat(1);
+                TimeApart = ini.GetFloat(0);
+                LastDistanceSquared = ini.GetFloat(1);
             }
         }
     }

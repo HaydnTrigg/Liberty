@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -38,7 +39,7 @@ public static class ShipClasses
         }
     }
 
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -53,11 +54,11 @@ public static class ShipClasses
             {
                 if (ini.IsValue("nickname"))
                 {
-                    nickname.Id = NicknameId.Create(ini.GetValueString());
+                    nickname.Id = NicknameId.Create(ini.Value);
                 }
                 else if (ini.IsValue("member"))
                 {
-                    uint member = NicknameId.Create(ini.GetValueString());
+                    uint member = NicknameId.Create(ini.Value);
                     VectorSet<uint>? memberClass = Find(member);
                     if (memberClass != null)
                     {
@@ -73,7 +74,7 @@ public static class ShipClasses
         }
     }
 
-    public static void LoadProperties(IniFileReader ini)
+    public static void LoadProperties(IniReader ini)
     {
         if (ContentModule.Current._shipPropertiesRead)
         {
@@ -93,11 +94,11 @@ public static class ShipClasses
             {
                 if (ini.IsValue("nickname"))
                 {
-                    GameApi.GetShipId(ref archetype, ini.GetValueString());
+                    GameApi.GetShipId(ref archetype, ini.Value);
                 }
                 else if (ini.IsValue("mission_property"))
                 {
-                    string property = ini.GetValueString();
+                    string property = ini.Value;
                     if (string.Equals(property, "can_use_berths", StringComparison.OrdinalIgnoreCase))
                     {
                         classes.AddUnique(ShipClasses.CanUseBerths);

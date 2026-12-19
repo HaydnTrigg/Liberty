@@ -1,5 +1,6 @@
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -23,13 +24,13 @@ public class HealthDecreasedCondition : TriggerCondition
 
     public ObjectId AttackerId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        RelativeHealth = ini.GetValueFloat(1);
-        if (!ini.IsValueEmpty(2))
+        Object = ini.GetString(0);
+        RelativeHealth = ini.GetFloat(1);
+        if (!ini.IsEmpty(2))
         {
-            Attacker = ini.GetValueString(2);
+            Attacker = ini.GetString(2);
         }
     }
 

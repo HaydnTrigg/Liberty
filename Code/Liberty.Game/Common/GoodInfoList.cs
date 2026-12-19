@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -25,17 +26,17 @@ public class GoodInfoList
     {
         ["free_ammo"] = (good, ini) =>
         {
-            good.FreeAmmoArchetype = Archetype.GetEquipmentId(new IdString(ini.GetValueString(0)));
-            good.FreeAmmoCount = ini.GetValueInt(1);
+            good.FreeAmmoArchetype = Archetype.GetEquipmentId(new IdString(ini.GetString(0)));
+            good.FreeAmmoCount = ini.GetInt(1);
         },
-        ["ids_name"] = (good, ini) => good.IdsName = (StringId)ini.GetValueInt(0),
-        ["name"] = (good, ini) => good.IdsName = (StringId)ini.GetValueInt(0),
-        ["ids_info"] = (good, ini) => good.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["info_desc"] = (good, ini) => good.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["ship"] = (good, ini) => good.ShipArchetypeId = Archetype.GetShipId(new IdString(ini.GetValueString())),
+        ["ids_name"] = (good, ini) => good.IdsName = (StringId)ini.GetInt(0),
+        ["name"] = (good, ini) => good.IdsName = (StringId)ini.GetInt(0),
+        ["ids_info"] = (good, ini) => good.IdsInfo = (StringId)ini.GetInt(0),
+        ["info_desc"] = (good, ini) => good.IdsInfo = (StringId)ini.GetInt(0),
+        ["ship"] = (good, ini) => good.ShipArchetypeId = Archetype.GetShipId(new IdString(ini.Value)),
         ["price"] = (good, ini) =>
         {
-            good.Price = (float)ini.GetValueInt(0);
+            good.Price = (float)ini.GetInt(0);
             if (good.GoodBuyPrice == 0.0f)
             {
                 good.GoodBuyPrice = good.Price * 0.95f;
@@ -53,41 +54,41 @@ public class GoodInfoList
                 good.BadSellPrice = good.Price * 0.95f;
             }
         },
-        ["good_buy_price"] = (good, ini) => good.GoodBuyPrice = ini.GetValueFloat(0) * good.Price,
-        ["bad_buy_price"] = (good, ini) => good.BadBuyPrice = ini.GetValueFloat(0) * good.Price,
-        ["good_sell_price"] = (good, ini) => good.GoodSellPrice = ini.GetValueFloat(0) * good.Price,
-        ["bad_sell_price"] = (good, ini) => good.BadSellPrice = ini.GetValueFloat(0) * good.Price,
-        ["shop_archetype"] = (good, ini) => good.ShopArchetype = new UniqueCacheString(ini.GetValueString()),
-        ["material_library"] = (good, ini) => good.MaterialLibrary = new UniqueCacheString(ini.GetValueString()),
-        ["item_icon"] = (good, ini) => good.ItemIcon = new UniqueCacheString(ini.GetValueString()),
-        ["HP_child"] = (good, ini) => good.ChildHardpoint = new CacheString(ini.GetValueString()),
-        ["attachment_archetype"] = (good, ini) => good.AttachmentArchetype = new UniqueCacheString(ini.GetValueString()),
+        ["good_buy_price"] = (good, ini) => good.GoodBuyPrice = ini.GetFloat(0) * good.Price,
+        ["bad_buy_price"] = (good, ini) => good.BadBuyPrice = ini.GetFloat(0) * good.Price,
+        ["good_sell_price"] = (good, ini) => good.GoodSellPrice = ini.GetFloat(0) * good.Price,
+        ["bad_sell_price"] = (good, ini) => good.BadSellPrice = ini.GetFloat(0) * good.Price,
+        ["shop_archetype"] = (good, ini) => good.ShopArchetype = new UniqueCacheString(ini.Value),
+        ["material_library"] = (good, ini) => good.MaterialLibrary = new UniqueCacheString(ini.Value),
+        ["item_icon"] = (good, ini) => good.ItemIcon = new UniqueCacheString(ini.Value),
+        ["HP_child"] = (good, ini) => good.ChildHardpoint = new CacheString(ini.Value),
+        ["attachment_archetype"] = (good, ini) => good.AttachmentArchetype = new UniqueCacheString(ini.Value),
         ["hull"] = (good, ini) =>
         {
-            GoodInfo? hull = GoodList.FindByNickname(ini.GetValueString());
+            GoodInfo? hull = GoodList.FindByNickname(ini.Value);
             if (hull != null)
             {
                 good.HullGoodId = hull.GoodId;
             }
             else
             {
-                Log.Warning($"unknown hull = {ini.GetValueString()}");
+                Log.Warning($"unknown hull = {ini.Value}");
             }
         },
         ["addon"] = (good, ini) =>
         {
-            IdString archetype = new IdString(ini.GetValueString(0));
-            CacheString hardpoint = new CacheString(ini.GetValueString(1));
-            int count = ini.GetValueInt(2);
+            IdString archetype = new IdString(ini.GetString(0));
+            CacheString hardpoint = new CacheString(ini.GetString(1));
+            int count = ini.GetInt(2);
             if (count <= 0)
             {
                 count = 1;
             }
 
             string slot = "";
-            if (!ini.IsValueEmpty(3))
+            if (!ini.IsEmpty(3))
             {
-                slot = ini.GetValueString(3);
+                slot = ini.GetString(3);
             }
 
             EquipmentItem addon;
@@ -120,10 +121,10 @@ public class GoodInfoList
                 addon.SetHardpoint(hardpoint);
             }
         },
-        ["combinable"] = (good, ini) => good.MultiCount = ini.GetValueBool(0),
+        ["combinable"] = (good, ini) => good.MultiCount = ini.GetBool(0),
     };
 
-    private void ReadGoodBlock(IniFileReader ini, GoodInfo good)
+    private void ReadGoodBlock(IniReader ini, GoodInfo good)
     {
         ArchetypeId equipment = ArchetypeId.None;
 
@@ -131,7 +132,7 @@ public class GoodInfoList
         {
             if (ini.IsValue("nickname"))
             {
-                GoodId id = GoodId.FromNickname(ini.GetValueString());
+                GoodId id = GoodId.FromNickname(ini.Value);
                 if (FindById(id) != null)
                 {
                     return;
@@ -140,11 +141,11 @@ public class GoodInfoList
             }
             else if (ini.IsValue("equipment"))
             {
-                equipment = Archetype.GetEquipmentId(new IdString(ini.GetValueString()));
+                equipment = Archetype.GetEquipmentId(new IdString(ini.Value));
             }
             else if (ini.IsValue("category"))
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 bool found = false;
                 foreach (GoodCategory category in s_goodCategories)
                 {
@@ -157,7 +158,7 @@ public class GoodInfoList
                 }
                 if (!found)
                 {
-                    Log.Error($"unknown value: category = {ini.GetValueString()}");
+                    Log.Error($"unknown value: category = {ini.Value}");
                 }
             }
             else if (!s_goodFields.Read(ini, good))
@@ -215,7 +216,7 @@ public class GoodInfoList
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (ini.Open(path))
         {
             while (ini.ReadHeader())

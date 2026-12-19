@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -17,14 +18,14 @@ public class PopUpDialogAction : TriggerAction
         Message = FormattedStringIds.IdsSpace;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Title = (StringId)ini.GetValueInt(0);
-        Message = (StringId)ini.GetValueInt(1);
+        Title = (StringId)ini.GetInt(0);
+        Message = (StringId)ini.GetInt(1);
 
-        if (!ini.IsValueEmpty(2))
+        if (!ini.IsEmpty(2))
         {
-            string kind = ini.GetValueString(2);
+            string kind = ini.GetString(2);
             if (string.Equals(kind, "YES_NO", StringComparison.OrdinalIgnoreCase))
             {
                 Buttons = new() { Yes = true, No = true };

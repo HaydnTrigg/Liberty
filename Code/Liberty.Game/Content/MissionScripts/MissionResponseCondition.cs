@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -11,13 +12,13 @@ public class MissionResponseCondition : TriggerCondition
 
     public bool ExpectsAccept;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (string.Equals(ini.GetValueString(0), "accept", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(0), "accept", StringComparison.OrdinalIgnoreCase))
         {
             ExpectsAccept = true;
         }
-        else if (string.Equals(ini.GetValueString(0), "reject", StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals(ini.GetString(0), "reject", StringComparison.OrdinalIgnoreCase))
         {
             ExpectsAccept = false;
         }

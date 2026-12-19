@@ -8,7 +8,7 @@ public struct PhysicsBodyParameters
 	public float LinearDamping;
 	public Vector AngularDamping;
 	public bool Unmovable;
-	public string Group;
+	public CollisionGroup Group;
 	public bool HasInertia;
 	public Vector Inertia;
 	public bool MassCenterAtOrigin;

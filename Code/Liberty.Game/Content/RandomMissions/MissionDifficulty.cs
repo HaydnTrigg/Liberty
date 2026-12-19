@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -8,7 +9,7 @@ public static class MissionDifficulty
 {
     public const float None = 0.0f;
 
-    public static void LoadRankDifficulties(IniFileReader ini)
+    public static void LoadRankDifficulties(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -22,8 +23,8 @@ public static class MissionDifficulty
                 if (ini.IsValue("rank_diff"))
                 {
                     StoryState state = StoryState.Base0Rank;
-                    StoryStates.Find(ini.GetValueString(0), ref state);
-                    ContentModule.Current._rankDifficulties.Add(new RankDifficulty(state, Difficulty.Clamp(ini.GetValueFloat(1))));
+                    StoryStates.Find(ini.GetString(0), ref state);
+                    ContentModule.Current._rankDifficulties.Add(new RankDifficulty(state, Difficulty.Clamp(ini.GetFloat(1))));
                 }
             }
         }

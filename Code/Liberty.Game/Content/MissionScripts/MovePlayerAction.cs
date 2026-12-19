@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class MovePlayerAction : TriggerAction
@@ -10,12 +12,12 @@ public class MovePlayerAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Position.X = ini.GetValueFloat(0);
-        Position.Y = ini.GetValueFloat(1);
-        Position.Z = ini.GetValueFloat(2);
-        RangeSquared = ini.GetValueFloat(3) * ini.GetValueFloat(3);
+        Position.X = ini.GetFloat(0);
+        Position.Y = ini.GetFloat(1);
+        Position.Z = ini.GetFloat(2);
+        RangeSquared = ini.GetFloat(3) * ini.GetFloat(3);
     }
 
     public override void Execute()

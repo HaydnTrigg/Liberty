@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -31,11 +32,11 @@ public class VignetteNodeData
 
     public VignetteZoneTypes ZoneTypes;
 
-    public void ReadValue(IniFileReader ini)
+    public void ReadValue(IniReader ini)
     {
         if (ini.IsValue("weight"))
         {
-            Weight = ini.GetValueFloat(0);
+            Weight = ini.GetFloat(0);
         }
         else if (ini.IsValue("offer_text"))
         {
@@ -76,9 +77,9 @@ public class VignetteNodeData
         else if (ini.IsValue("allowable_zone_types"))
         {
             ZoneTypes = VignetteZoneTypes.None;
-            for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
             {
-                string? type = ini.GetValueString(valueIndex);
+                string? type = ini.GetString(valueIndex);
                 if (string.Equals(type, "open", StringComparison.OrdinalIgnoreCase))
                 {
                     ZoneTypes |= VignetteZoneTypes.Open;

@@ -6,6 +6,7 @@ using Liberty.Audio;
 using Liberty.Client.Audio;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -645,7 +646,7 @@ public static class Sound
 
     public static void ReadConfig(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return;
@@ -662,68 +663,68 @@ public static class Sound
             {
                 if (ini.IsValue("COCKPIT_ATTENUATION"))
                 {
-                    Sound.s_cockpitAttenuation = ini.GetValueFloat(0);
+                    Sound.s_cockpitAttenuation = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_rtc_down_by"))
                 {
-                    Sound.s_duckingRtcDownBy = ini.GetValueFloat(0);
+                    Sound.s_duckingRtcDownBy = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_rtc_down_time"))
                 {
-                    Sound.s_duckingRtcDownTime = ini.GetValueFloat(0);
+                    Sound.s_duckingRtcDownTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_spaceflight_down_by"))
                 {
-                    Sound.s_duckingSpaceflightDownBy = ini.GetValueFloat(0);
+                    Sound.s_duckingSpaceflightDownBy = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_spaceflight_down_time"))
                 {
-                    Sound.s_duckingSpaceflightDownTime = ini.GetValueFloat(0);
+                    Sound.s_duckingSpaceflightDownTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_spaceflight_up_time"))
                 {
-                    Sound.s_duckingSpaceflightUpTime = ini.GetValueFloat(0);
+                    Sound.s_duckingSpaceflightUpTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_comm_down_by"))
                 {
-                    DuckingCommDownBy = ini.GetValueFloat(0);
+                    DuckingCommDownBy = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_comm_down_time"))
                 {
-                    DuckingCommDownTime = ini.GetValueFloat(0);
+                    DuckingCommDownTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ducking_comm_up_time"))
                 {
-                    DuckingCommUpTime = ini.GetValueFloat(0);
+                    DuckingCommUpTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("music_fade_time"))
                 {
-                    Sound.s_musicFadeTime = ini.GetValueFloat(0);
+                    Sound.s_musicFadeTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("cross_fade_silence"))
                 {
-                    Sound.s_crossFadeSilence = ini.GetValueFloat(0);
+                    Sound.s_crossFadeSilence = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("spaceflight_dialogue_pan_range"))
                 {
-                    SpaceflightDialoguePanRange = ini.GetValueFloat(0);
+                    SpaceflightDialoguePanRange = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("spaceflight_dialogue_pan_factor"))
                 {
-                    SpaceflightDialoguePanFactor = ini.GetValueFloat(0);
+                    SpaceflightDialoguePanFactor = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("ear_doppler_factor"))
                 {
                     if (ClientSoundManager.IsAvailable)
                     {
-                        ClientSoundManager.Current.SetEarDopplerFactor(ini.GetValueFloat(0));
+                        ClientSoundManager.Current.SetEarDopplerFactor(ini.GetFloat(0));
                     }
                 }
                 else if (ini.IsValue("ear_rolloff_factor"))
                 {
                     if (ClientSoundManager.IsAvailable)
                     {
-                        ClientSoundManager.Current.SetEarRolloffFactor(ini.GetValueFloat(0));
+                        ClientSoundManager.Current.SetEarRolloffFactor(ini.GetFloat(0));
                     }
                 }
             }

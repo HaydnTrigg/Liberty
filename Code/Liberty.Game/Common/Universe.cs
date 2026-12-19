@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -68,7 +69,7 @@ public static class Universe
     {
         public class ZoneEntry
         {
-            public IniFileReader.State State = new();
+            public IniPosition State = IniPosition.Start;
             public required Universe.Zone Zone;
         }
 

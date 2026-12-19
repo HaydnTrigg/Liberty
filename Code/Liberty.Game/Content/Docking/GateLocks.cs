@@ -5,6 +5,7 @@ using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Docking;
 
@@ -195,7 +196,7 @@ public static class GateLocks
         }
     }
 
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -207,13 +208,13 @@ public static class GateLocks
             {
                 if (ini.IsValue("locked_gate"))
                 {
-                    ObjectId gate = new ObjectId((uint)ini.GetValueInt(0));
+                    ObjectId gate = new ObjectId((uint)ini.GetInt(0));
 
                     GateLocks.LockGate(ClientId.All, gate);
                 }
                 else if (ini.IsValue("npc_locked_gate"))
                 {
-                    ObjectId gate = new ObjectId((uint)ini.GetValueInt(0));
+                    ObjectId gate = new ObjectId((uint)ini.GetInt(0));
 
                     GateLocks.LockGateForNpcs(gate);
                 }

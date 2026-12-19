@@ -2,6 +2,7 @@ using System;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -22,13 +23,13 @@ public class PlayerManeuverCondition : TriggerCondition
 
     public ObjectId TargetId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Maneuver = BehaviorTypes.GetBehaviorId(ini.GetValueString(0));
+        Maneuver = BehaviorTypes.GetBehaviorId(ini.GetString(0));
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            Target = ini.GetValueString(1);
+            Target = ini.GetString(1);
             if (Target.IndexOf("inverse", StringComparison.Ordinal) >= 0)
             {
                 Inverse = true;

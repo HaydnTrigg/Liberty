@@ -13,6 +13,7 @@ using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -368,7 +369,7 @@ public class MissionBase : Mission
         }
     }
 
-    public override void ReadIni(IniFileReader ini)
+    public override void ReadIni(IniReader ini)
     {
         base.ReadIni(ini);
         ini.Reset();
@@ -383,7 +384,7 @@ public class MissionBase : Mission
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        nickname.Id = NicknameId.Create(ini.GetValueString());
+                        nickname.Id = NicknameId.Create(ini.Value);
                         if (!Triggers.ContainsKey(nickname.Id))
                         {
                             MissionTrigger trigger = new(this, nickname);
@@ -395,10 +396,6 @@ public class MissionBase : Mission
                                 StartTriggers.TryAdd(nickname.Id, nickname.Id);
                             }
                         }
-                    }
-                    else if (ini.IsValue("State"))
-                    {
-                        ParseState(ini.GetValueString(0));
                     }
                 }
             }
@@ -414,9 +411,9 @@ public class MissionBase : Mission
             {
                 do
                 {
-                    if (ini.IsValue("line") && string.Equals(ini.GetValueString(1), PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
+                    if (ini.IsValue("line") && string.Equals(ini.GetString(1), PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
                     {
-                        string speaker = NameLimits.Cut(ini.GetValueString(0), NameLimits.Nickname);
+                        string speaker = NameLimits.Cut(ini.GetString(0), NameLimits.Nickname);
                         if (FindCostume(speaker) is Costume costume)
                         {
                             PlayerCostumes.AddUnique(costume);
@@ -481,7 +478,7 @@ public class MissionBase : Mission
         }
     }
 
-    public new void Load(IniFileReader ini)
+    public new void Load(IniReader ini)
     {
         bool triggersRead = false;
         bool rtcsRead = false;
@@ -505,8 +502,8 @@ public class MissionBase : Mission
 
                         MissionRtc rtc = new();
 
-                        rtc.File = NameLimits.Cut(ini.GetValueString(0), NameLimits.FileName);
-                        rtc.Repeatable = ini.GetValueBool(1);
+                        rtc.File = NameLimits.Cut(ini.GetString(0), NameLimits.FileName);
+                        rtc.Repeatable = ini.GetBool(1);
                         Rtcs.Add(rtc);
                         rtcsRead = true;
                     }
@@ -514,18 +511,18 @@ public class MissionBase : Mission
                     {
                         MissionAmbientScene script = new();
 
-                        script.Script = NameLimits.Cut(ini.GetValueString(0), NameLimits.FileName);
-                        script.Room = new RoomId((uint)ini.GetValueInt(1));
-                        script.Base = new BaseId((uint)ini.GetValueInt(2));
+                        script.Script = NameLimits.Cut(ini.GetString(0), NameLimits.FileName);
+                        script.Room = new RoomId((uint)ini.GetInt(1));
+                        script.Base = new BaseId((uint)ini.GetInt(2));
                         AmbientScenes.Add(script);
                     }
                     else if (ini.IsValue("friendly_fire_excused"))
                     {
-                        FriendlyFireExcused.Add(NameLimits.Cut(ini.GetValueString(0), NameLimits.Nickname));
+                        FriendlyFireExcused.Add(NameLimits.Cut(ini.GetString(0), NameLimits.Nickname));
                     }
                     else if (ini.IsValue("mission_accepted"))
                     {
-                        if (ini.GetValueBool(0) == true && ContentPlayer.Find(OwnerClient) != null)
+                        if (ini.GetBool(0) == true && ContentPlayer.Find(OwnerClient) != null)
                         {
                             IdString npc = new();
 
@@ -538,38 +535,38 @@ public class MissionBase : Mission
                     }
                     else if (ini.IsValue("att_clamp"))
                     {
-                        ContentModule.Current._attackClamp = ini.GetValueBool(0);
+                        ContentModule.Current._attackClamp = ini.GetBool(0);
                     }
                     else if (ini.IsValue("tradelane_attacks"))
                     {
-                        SpacePop.SetTradelaneAttacks(ini.GetValueBool(0));
+                        SpacePop.SetTradelaneAttacks(ini.GetBool(0));
                     }
                     else if (ini.IsValue("scan_clamp"))
                     {
-                        ContentModule.Current._scanClamp = ini.GetValueBool(0);
+                        ContentModule.Current._scanClamp = ini.GetBool(0);
                     }
                     else if (ini.IsValue("gcs_clamp"))
                     {
-                        GcsSettings.SetDisabled(ini.GetValueBool(0));
+                        GcsSettings.SetDisabled(ini.GetBool(0));
                     }
                     else if (ini.IsValue("random_pop"))
                     {
-                        SpacePop.SetRandomPopulation(ini.GetValueBool(0));
+                        SpacePop.SetRandomPopulation(ini.GetBool(0));
                     }
                     else if (ini.IsValue("hostile_clamp"))
                     {
-                        SpacePop.SetHostileClamp(ini.GetValueBool(0));
+                        SpacePop.SetHostileClamp(ini.GetBool(0));
                     }
                     else if (ini.IsValue("msn_offer"))
                     {
-                        if (ini.GetValueInt(0) != 0)
+                        if (ini.GetInt(0) != 0)
                         {
                             SetMadLib(MissionOffer, ini);
                         }
                     }
                     else if (ini.IsValue("msn_title"))
                     {
-                        if (ini.GetValueInt(0) != 0)
+                        if (ini.GetInt(0) != 0)
                         {
                             SetMadLib(MissionTitle, ini);
                         }
@@ -597,7 +594,7 @@ public class MissionBase : Mission
                         PendingTriggers.Clear();
                     }
 
-                    uint triggerId = (uint)ini.GetValueInt(0);
+                    uint triggerId = (uint)ini.GetInt(0);
 
                     StartTriggers.TryAdd(triggerId, triggerId);
 
@@ -624,11 +621,11 @@ public class MissionBase : Mission
         }
     }
 
-    internal static void SetMadLib(FormattedText text, IniFileReader ini)
+    internal static void SetMadLib(FormattedText text, IniReader ini)
     {
         text.Destroy();
         text.Zero();
-        text.BeginMadLib((StringId)ini.GetValueInt(0));
+        text.BeginMadLib((StringId)ini.GetInt(0));
     }
 
     public float GetReputationValue(string name)
@@ -1018,12 +1015,12 @@ public class MissionBase : Mission
             }
             else if (loadData.Client == OwnerClient)
             {
-                IniFileReader.State state = new();
+                IniPosition state = IniPosition.Start;
 
-                loadData.Ini.GetState(state);
+                state = loadData.Ini.Position;
                 loadData.Ini.Reset();
                 Load(loadData.Ini);
-                loadData.Ini.SetState(state);
+                loadData.Ini.Position = state;
             }
 
             if (ContentPlayer.Find(OwnerClient) != null)

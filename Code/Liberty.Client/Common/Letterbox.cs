@@ -19,18 +19,18 @@ public static class Letterbox
         s_paneCamera = null;
     }
 
-    public static void Update(BaseCameraImpl? camera, float seconds)
+    public static void Update(BaseCameraImpl? camera)
     {
-        if (Advance(camera, seconds))
+        if (Advance(camera))
         {
             ScreenRectangle rect = VisibleRect();
             camera.SetView(ScreenRectangle.ToViewPane(rect), camera.FovX, rect.GetWidth(), rect.GetHeight());
         }
     }
 
-    public static void Update(EngineCamera? camera, float seconds)
+    public static void Update(EngineCamera? camera)
     {
-        if (Advance(camera, seconds))
+        if (Advance(camera))
         {
             camera.SetPane(ScreenRectangle.ToViewPane(VisibleRect()));
         }
@@ -44,6 +44,7 @@ public static class Letterbox
     public static float Target { get; internal set; }
     public static float Amount { get; internal set; }
     internal static bool s_moving;
+    internal static bool s_changed;
     internal static IRenderCamera? s_paneCamera;
 
     internal static bool Step(float seconds)
@@ -87,15 +88,17 @@ public static class Letterbox
         return new ScreenRectangle(0, barHeight, DisplayManager.ScreenWidth, DisplayManager.ScreenHeight - 2 * barHeight);
     }
 
-    internal static bool Advance([NotNullWhen(true)] IRenderCamera? camera, float seconds)
+    public static void Tick(float seconds) => s_changed |= Step(seconds);
+
+    internal static bool Advance([NotNullWhen(true)] IRenderCamera? camera)
     {
-        bool changed = Step(seconds);
         if (camera == null)
         {
             return false;
         }
-        bool cameraChanged = s_paneCamera != camera;
+        bool changed = s_changed || s_paneCamera != camera;
+        s_changed = false;
         s_paneCamera = camera;
-        return changed || cameraChanged;
+        return changed;
     }
 }

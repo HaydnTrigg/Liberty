@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -19,7 +20,7 @@ public class SystemZoneReader : StarSystems.ZoneEnumerator
     public List<SystemZone> Zones;
     public List<SystemPathLabel>? PathLabels;
 
-    public override void Zone(uint id, IniFileReader ini)
+    public override void Zone(uint id, IniReader ini)
     {
         SystemZone zone = new(id, System);
         SystemPathLabel pathLabel = new();

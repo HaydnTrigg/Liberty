@@ -7,6 +7,7 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.RandomMissions;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Encounters;
 
@@ -540,7 +541,7 @@ public class Encounter
         Difficulty = -1;
     }
 
-    public Encounter(IniFileReader ini, SystemId system)
+    public Encounter(IniReader ini, SystemId system)
     {
         this.System = system;
         LastUpdateTime = -1.0f;
@@ -571,7 +572,7 @@ public class Encounter
         }
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -599,7 +600,7 @@ public class Encounter
         }
     }
 
-    public void ReadCreation(IniFileReader ini)
+    public void ReadCreation(IniReader ini)
     {
         List<EncounterFormationReference> formations = new();
         EncounterFormationReference entry = default;
@@ -612,7 +613,7 @@ public class Encounter
                 continue;
             }
 
-            string text = ini.GetValueString(0);
+            string text = ini.GetString(0);
             int length = text.Length;
             int characterIndex = 0;
 
@@ -657,11 +658,11 @@ public class Encounter
                 }
             }
 
-            float weight = (float)ini.GetValueInt(1);
+            float weight = (float)ini.GetInt(1);
             Permutations.Add((new List<EncounterFormationReference>(formations), weight));
-            if (!ini.IsValueEmpty(2))
+            if (!ini.IsEmpty(2))
             {
-                Period = (float)ini.GetValueInt(2);
+                Period = (float)ini.GetInt(2);
             }
         }
     }

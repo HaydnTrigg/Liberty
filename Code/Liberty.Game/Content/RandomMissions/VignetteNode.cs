@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Content.Encounters;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -38,23 +39,23 @@ public class VignetteNode
 
     public VignetteNodeData Data = new();
 
-    public bool ReadValue(IniFileReader ini)
+    public bool ReadValue(IniReader ini)
     {
         if (ini.IsValue("node_id"))
         {
-            Id = (uint)ini.GetValueInt(0);
+            Id = (uint)ini.GetInt(0);
         }
         else if (ini.IsValue("child_node"))
         {
-            Children.Add((uint)ini.GetValueInt(0));
+            Children.Add((uint)ini.GetInt(0));
         }
         else if (ini.IsValue("implemented"))
         {
-            Implemented = ini.GetValueBool(0);
+            Implemented = ini.GetBool(0);
         }
         else if (ini.IsValue("nickname") || ini.IsValue("documentation"))
         {
-            Nickname = ini.GetValueString();
+            Nickname = ini.Value;
         }
         else
         {
@@ -63,7 +64,7 @@ public class VignetteNode
         return true;
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -90,19 +91,19 @@ public class VignetteNode
         return module._allReputationGroups.Groups;
     }
 
-    internal static void ReadVignetteGroups(IniFileReader ini, VectorSet<ReputationGroupId> groups)
+    internal static void ReadVignetteGroups(IniReader ini, VectorSet<ReputationGroupId> groups)
     {
-        if (string.Equals(ini.GetValueString(0), "all", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(0), "all", StringComparison.OrdinalIgnoreCase))
         {
             groups.Clear();
             groups.AddRange(GetAllReputationGroups());
             return;
         }
 
-        for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
         {
             ReputationGroupId group = default;
-            Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
+            Reputations.GetReputationGroup(ref group, ini.GetString(valueIndex));
             groups.AddUnique(group);
         }
     }

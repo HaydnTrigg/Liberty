@@ -96,8 +96,7 @@ public class Loot : SimpleObject
             OwnerSafeTime -= delta;
             if (OwnerSafeTime <= 0.0f)
             {
-                string group = PhysicsSystem.CollisionGroupOf(Id);
-                PhysicsSystem.SetCollisionGroup(this, group);
+                PhysicsSystem.SetCollisionGroup(this, PhysicsSystem.CollisionGroupOf(Id));
             }
         }
         return base.Update(delta, level);

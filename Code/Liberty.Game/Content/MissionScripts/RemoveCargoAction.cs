@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,12 +14,12 @@ public class RemoveCargoAction : TriggerAction
         Count = 1;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Cargo = ini.GetValueString(0);
-        if (!ini.IsValueEmpty(1))
+        Cargo = ini.GetString(0);
+        if (!ini.IsEmpty(1))
         {
-            Count = (uint)ini.GetValueInt(1);
+            Count = (uint)ini.GetInt(1);
         }
     }
 

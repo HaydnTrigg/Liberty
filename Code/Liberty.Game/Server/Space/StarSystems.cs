@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server.Space;
 
@@ -20,7 +21,7 @@ public static class StarSystems
 
     public abstract class ZoneEnumerator
     {
-        public abstract void Zone(uint id, IniFileReader ini);
+        public abstract void Zone(uint id, IniReader ini);
     }
 
     public class ConnectionEnumerator
@@ -54,7 +55,7 @@ public static class StarSystems
 
         string file = "";
         Universe.GetFilename(ref file, universeSystem.GetFile());
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return;
@@ -62,7 +63,7 @@ public static class StarSystems
 
         foreach (var zone in universeSystem.GetZones())
         {
-            ini.SetState(zone.State);
+            ini.Position = zone.State;
             enumerator.Zone(zone.Zone.GetId(), ini);
         }
     }

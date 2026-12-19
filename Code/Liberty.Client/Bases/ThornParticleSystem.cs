@@ -1,7 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Bases;

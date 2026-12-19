@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Players;
 
@@ -65,39 +66,39 @@ public class ContentPlayerStats
         }
     }
 
-    public void ReadValue(IniFileReader ini)
+    public void ReadValue(IniReader ini)
     {
         if (ini.IsValue("ship_type_killed"))
         {
-            int count = ini.GetValueInt(1);
-            ArchetypeId type = new ArchetypeId((uint)ini.GetValueInt(0));
+            int count = ini.GetInt(1);
+            ArchetypeId type = new ArchetypeId((uint)ini.GetInt(0));
             ShipTypesKilled.TryAdd(type, count);
         }
         else if (ini.IsValue("rm_completed"))
         {
-            int count = ini.GetValueInt(1);
-            MissionKind type = (MissionKind)ini.GetValueInt(0);
+            int count = ini.GetInt(1);
+            MissionKind type = (MissionKind)ini.GetInt(0);
             RandomMissionsCompleted.TryAdd(type, count);
         }
         else if (ini.IsValue("total_time_played"))
         {
-            TotalTimePlayed = ini.GetValueFloat(0);
+            TotalTimePlayed = ini.GetFloat(0);
         }
         else if (ini.IsValue("sys_visited"))
         {
-            SystemsVisited.AddUnique(new SystemId((uint)ini.GetValueInt(0)));
+            SystemsVisited.AddUnique(new SystemId((uint)ini.GetInt(0)));
         }
         else if (ini.IsValue("base_visited"))
         {
-            BasesVisited.AddUnique(new BaseId((uint)ini.GetValueInt(0)));
+            BasesVisited.AddUnique(new BaseId((uint)ini.GetInt(0)));
         }
         else if (ini.IsValue("holes_visited"))
         {
-            HolesVisited.AddUnique(new ObjectId((uint)ini.GetValueInt(0)));
+            HolesVisited.AddUnique(new ObjectId((uint)ini.GetInt(0)));
         }
     }
 
-    public static void ReadToughnessScale(IniFileReader ini)
+    public static void ReadToughnessScale(IniReader ini)
     {
         List<ToughnessPoint> toughnessScale = ContentModule.Current._toughnessScale;
         int worth = 0;
@@ -112,8 +113,8 @@ public class ContentPlayerStats
             {
                 if (ini.IsValue("ptough_graph_pt"))
                 {
-                    int pointRank = ini.GetValueInt(1);
-                    uint pointWorth = (uint)ini.GetValueInt(0);
+                    int pointRank = ini.GetInt(1);
+                    uint pointWorth = (uint)ini.GetInt(0);
                     if (pointWorth < (uint)worth)
                     {
                         pointWorth = (uint)worth;

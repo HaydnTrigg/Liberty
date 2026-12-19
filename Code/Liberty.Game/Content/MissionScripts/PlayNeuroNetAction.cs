@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class PlayNeuroNetAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Message = GameApi.GetNicknameId(ini.GetValueString(0));
+        Message = GameApi.GetNicknameId(ini.GetString(0));
     }
 
     public override void Execute()

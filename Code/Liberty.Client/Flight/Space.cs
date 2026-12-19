@@ -7,6 +7,7 @@ using Liberty.Engine.Cameras;
 using Liberty.Files;
 using Liberty.Game.Common.Ai;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -73,6 +74,12 @@ public static class Space
     }
 
     public static void SetPendingSystem(SystemId system) => Instance().PendingSystem = system;
+
+    public static void EndDocking()
+    {
+        Instance().ShipDocking = false;
+        Instance().ShipDockingStarted = false;
+    }
 
     public static void SetPendingBase(BaseId @base) => Instance().PendingBase = @base;
 
@@ -323,7 +330,7 @@ public static class Space
         public void LoadCameras()
         {
             string? file = DataFolder.FullPath("cameras.ini");
-            IniFileReader ini = new();
+            IniReader ini = new();
             if (!ini.Open(file))
             {
                 return;
@@ -364,8 +371,8 @@ public static class Space
 
                 while (ini.ReadValue())
                 {
-                    string? name = ini.GetValueName();
-                    string? value = ini.GetValueString();
+                    string? name = ini.Name;
+                    string? value = ini.Value;
                     if (!view.SetParameter(name, value))
                     {
                         Log.Warning($"[{ini.Header}] unknown property '{name} = {value}'");

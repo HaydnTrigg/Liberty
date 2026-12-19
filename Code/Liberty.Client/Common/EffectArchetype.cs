@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using static System.FormattableString;
 using Liberty.Client.Flight;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -45,7 +46,7 @@ public class EffectArchetype
 
     public static void Load(string file, bool redefine)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(file))
         {
             while (ini.ReadHeader())
@@ -152,15 +153,15 @@ public class EffectArchetype
         }
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         if (ini.IsValue("nickname"))
         {
-            Nickname = new IdString(ini.GetValueString());
+            Nickname = new IdString(ini.Value);
         }
         else if (ini.IsValue("effect_type"))
         {
-            EffectType = EffectTypes.FromName(ini.GetValueString());
+            EffectType = EffectTypes.FromName(ini.Value);
             if (EffectType == EffectType.Unknown)
             {
                 Log.Error("unknown effect type");
@@ -179,45 +180,45 @@ public class EffectArchetype
         }
         else if (ini.IsValue("vis_effect"))
         {
-            CacheString name = new(ini.GetValueString());
+            CacheString name = new(ini.Value);
             VisualEffect = VisualEffectArchetype.Find(name);
         }
         else if (ini.IsValue("vis_generic"))
         {
-            CacheString name = new(ini.GetValueString());
+            CacheString name = new(ini.Value);
             GenericEffect = VisualEffectArchetype.Find(name);
         }
         else if (ini.IsValue("vis_beam"))
         {
-            CacheString name = new(ini.GetValueString());
+            CacheString name = new(ini.Value);
             BeamEffect = BeamArchetype.Find(name);
         }
         else if (ini.IsValue("snd_effect"))
         {
-            IdString name = new(ini.GetValueString());
+            IdString name = new(ini.Value);
             SoundEffect = ArchetypeClient.IniSound.Find(name);
         }
         else if (ini.IsValue("lgt_effect"))
         {
-            Light.Name = ini.GetValueString();
+            Light.Name = ini.Value;
         }
         else if (ini.IsValue("lgt_range_scale"))
         {
-            Light.RangeScale = ini.GetValueFloat(0);
+            Light.RangeScale = ini.GetFloat(0);
         }
         else if (ini.IsValue("lgt_time_scale"))
         {
-            Light.TimeScale = ini.GetValueFloat(0);
+            Light.TimeScale = ini.GetFloat(0);
         }
         else if (ini.IsValue("lgt_radius"))
         {
-            LightRadius = ini.GetValueFloat(0);
+            LightRadius = ini.GetFloat(0);
         }
         else if (ini.IsValue("lgt_color"))
         {
-            LightColor.R = (byte)FloatToInt(ini.GetValueFloat(0));
-            LightColor.G = (byte)FloatToInt(ini.GetValueFloat(1));
-            LightColor.B = (byte)FloatToInt(ini.GetValueFloat(2));
+            LightColor.R = (byte)FloatToInt(ini.GetFloat(0));
+            LightColor.G = (byte)FloatToInt(ini.GetFloat(1));
+            LightColor.B = (byte)FloatToInt(ini.GetFloat(2));
         }
     }
 

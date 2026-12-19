@@ -3,6 +3,7 @@ using System.IO;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,7 +20,7 @@ public abstract class TriggerCondition
 
     public void Delete() => Destruct();
 
-    public abstract void Read(IniFileReader ini);
+    public abstract void Read(IniReader ini);
 
     public abstract bool Test(ControllerMessage? message);
 
@@ -35,34 +36,34 @@ public abstract class TriggerCondition
     {
     }
 
-    public virtual void Load(IniFileReader ini)
+    public virtual void Load(IniReader ini)
     {
     }
 
     public readonly MissionBase Mission;
 
-    internal static void ReadTick(IniFileReader ini, uint index, ref DistanceTick tick)
+    internal static void ReadTick(IniReader ini, uint index, ref DistanceTick tick)
     {
-        if (!ini.IsValueEmpty(index))
+        if (!ini.IsEmpty(index))
         {
-            if (string.Equals(ini.GetValueString(index), "TICK_AWAY", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(ini.GetString(index), "TICK_AWAY", StringComparison.OrdinalIgnoreCase))
             {
                 tick = DistanceTick.TickAway;
             }
-            else if (string.Equals(ini.GetValueString(index), "TICK_TOWARDS", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(index), "TICK_TOWARDS", StringComparison.OrdinalIgnoreCase))
             {
                 tick = DistanceTick.TickTowards;
             }
-            else if (string.Equals(ini.GetValueString(index), "TICK_ALWAYS", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(ini.GetString(index), "TICK_ALWAYS", StringComparison.OrdinalIgnoreCase))
             {
                 tick = DistanceTick.TickAlways;
             }
         }
     }
 
-    internal static void ReadSide(IniFileReader ini, ref bool inside)
+    internal static void ReadSide(IniReader ini, ref bool inside)
     {
-        string side = ini.GetValueString(0);
+        string side = ini.GetString(0);
 
         if (string.Equals(side, "inside", StringComparison.OrdinalIgnoreCase))
         {
@@ -107,9 +108,9 @@ public abstract class TriggerCondition
         return deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ;
     }
 
-    internal static void ReadBase(IniFileReader ini, ref BaseId @base)
+    internal static void ReadBase(IniReader ini, ref BaseId @base)
     {
-        string name = NameLimits.Cut(ini.GetValueString(0), NameLimits.ShortName);
+        string name = NameLimits.Cut(ini.GetString(0), NameLimits.ShortName);
 
         if (name != "ANY")
         {
@@ -117,17 +118,17 @@ public abstract class TriggerCondition
         }
     }
 
-    internal static void ReadCharacterPlace(IniFileReader ini, ref string fixture, ref BaseId @base, ref RoomId location)
+    internal static void ReadCharacterPlace(IniReader ini, ref string fixture, ref BaseId @base, ref RoomId location)
     {
-        fixture = NameLimits.Cut(ini.GetValueString(0), NameLimits.ShortName);
-        GameApi.GetBaseId(ref @base, ini.GetValueString(2));
-        location = Gameflow.FindLocation(@base, ini.GetValueString(1));
+        fixture = NameLimits.Cut(ini.GetString(0), NameLimits.ShortName);
+        GameApi.GetBaseId(ref @base, ini.GetString(2));
+        location = Gameflow.FindLocation(@base, ini.GetString(1));
     }
 
-    internal static void ReadRoom(IniFileReader ini, ref BaseId @base, ref RoomId location)
+    internal static void ReadRoom(IniReader ini, ref BaseId @base, ref RoomId location)
     {
-        GameApi.GetBaseId(ref @base, ini.GetValueString(1));
-        location = Gameflow.FindLocation(@base, ini.GetValueString(0));
+        GameApi.GetBaseId(ref @base, ini.GetString(1));
+        location = Gameflow.FindLocation(@base, ini.GetString(0));
     }
 
     internal static bool IsInRoom(MissionBase mission, ControllerMessage? message, BaseId @base, RoomId location)

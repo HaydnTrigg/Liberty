@@ -2,7 +2,7 @@ using System;
 using Liberty.Audio;
 using Liberty.Client.Common;
 using Liberty.Engine.Scene;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Files.Ini;
 
 namespace Liberty.Client.Bases;

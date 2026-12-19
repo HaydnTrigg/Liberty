@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -28,14 +29,14 @@ public class ClientFuseDatabase : FuseDatabase
 
     protected void LoadFile(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             return;
         }
 
         ini.ReadHeader();
-        while (!ini.IsEnd())
+        while (!ini.IsEnd)
         {
             if (ini.IsHeader("fuse"))
             {

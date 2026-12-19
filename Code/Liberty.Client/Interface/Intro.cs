@@ -5,6 +5,7 @@ using Liberty.Files;
 using Liberty.Game.Common;
 using Liberty.Platform.Interop;
 using Microsoft.Win32;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Interface;
 
@@ -77,7 +78,7 @@ public static class Intro
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -94,7 +95,7 @@ public static class Intro
             {
                 if (ini.IsValue("TgaPath"))
                 {
-                    Image.s_tgaPath = ini.GetValueText();
+                    Image.s_tgaPath = ini.Value;
                 }
                 else if (ini.IsValue("ScreenType") || ini.IsValue("ScreenExit") || ini.IsValue("ScreenReset") ||
                     ini.IsValue("Screen1") || ini.IsValue("Screen2") || ini.IsValue("Screen3") || ini.IsValue("Screen4"))

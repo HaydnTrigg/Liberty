@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -16,13 +17,13 @@ public class StartCameraParticlesAction : ClientFuseAction
     protected IdString Effect = new();
     protected EffectArchetype? LoadedEffect;
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (!ReadFuseActionValue(ini) && ini.IsValue("effect"))
             {
-                Effect = new IdString(ini.GetValueString());
+                Effect = new IdString(ini.Value);
             }
         }
         return true;

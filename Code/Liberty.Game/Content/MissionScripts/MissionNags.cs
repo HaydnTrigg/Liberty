@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -42,14 +43,14 @@ public static class MissionNags
         nag.IndividualName = npc != null ? npc.IndividualName : FormattedStringIds.IdsSpace;
     }
 
-    internal static void ReadNagCombat(IniFileReader ini, uint index, ref bool inCombat, ref bool outOfCombat)
+    internal static void ReadNagCombat(IniReader ini, uint index, ref bool inCombat, ref bool outOfCombat)
     {
-        if (ini.IsValueEmpty(index))
+        if (ini.IsEmpty(index))
         {
             return;
         }
 
-        string value = ini.GetValueString(index);
+        string value = ini.GetString(index);
         if (string.Equals(value, "NAG_IN_COMBAT", StringComparison.OrdinalIgnoreCase))
         {
             inCombat = true;

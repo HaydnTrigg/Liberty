@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class RemoveCutsceneAction : TriggerAction
@@ -9,9 +11,9 @@ public class RemoveCutsceneAction : TriggerAction
         Rtc = "";
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Rtc = ini.GetValueString(0);
+        Rtc = ini.GetString(0);
     }
 
     public override void Execute()

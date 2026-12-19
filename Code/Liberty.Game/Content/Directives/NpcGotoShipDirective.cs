@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -25,18 +26,18 @@ public class NpcGotoShipDirective : NpcGotoDirective
         return npc.SubmitDirective(Operation);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         Report = FormattedStringIds.IdsSpace;
-        NpcDirective.ReadGotoKind(ini.GetValueString(0), Operation);
+        NpcDirective.ReadGotoKind(ini.GetString(0), Operation);
 
         Operation.GotoType = GotoType.Object;
-        TargetName = ini.GetValueString(1);
-        Operation.Range = ini.GetValueFloat(2);
-        Operation.KeepMoving = string.Equals(ini.GetValueString(3), "true", StringComparison.OrdinalIgnoreCase);
-        if (!ini.IsValueEmpty(4))
+        TargetName = ini.GetString(1);
+        Operation.Range = ini.GetFloat(2);
+        Operation.KeepMoving = string.Equals(ini.GetString(3), "true", StringComparison.OrdinalIgnoreCase);
+        if (!ini.IsEmpty(4))
         {
-            Operation.Thrust = (float)ini.GetValueInt(4);
+            Operation.Thrust = (float)ini.GetInt(4);
         }
         string pace = PaceName;
         NpcDirective.ReadGotoPace(ini, 5, ref pace, Operation, ref Report);

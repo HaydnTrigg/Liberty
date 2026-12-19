@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class RandomPopulationAction : TriggerAction
@@ -8,9 +10,9 @@ public class RandomPopulationAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Enabled = ini.GetValueBool(0);
+        Enabled = ini.GetBool(0);
     }
 
     public override void Execute()

@@ -5,6 +5,7 @@ using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -35,7 +36,7 @@ public class JumpEffect
 
     public static void Load()
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         string path = DataFolder.Path(ClientConfig.Current.JumpEffect);
         bool opened = ini.Open(path);
         JumpEffect.s_shipEffect = null;
@@ -56,59 +57,59 @@ public class JumpEffect
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        descriptor.Nickname = new IdString(ini.GetValueString());
+                        descriptor.Nickname = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("glow_ring_effect"))
                     {
-                        JumpEffect.ReadGlowValues(ini, ref effectCount, (int glowIndex) => { descriptor.Glows[glowIndex].Effect = new IdString(ini.GetIndexedValue((uint)glowIndex)); });
+                        JumpEffect.ReadGlowValues(ini, ref effectCount, (int glowIndex) => { descriptor.Glows[glowIndex].Effect = new IdString(ini.GetString((uint)glowIndex)); });
                     }
                     else if (ini.IsValue("glow_ring_hp"))
                     {
-                        JumpEffect.ReadGlowValues(ini, ref hardpointCount, (int glowIndex) => { descriptor.Glows[glowIndex].Hardpoint = ini.GetIndexedValue((uint)glowIndex); });
+                        JumpEffect.ReadGlowValues(ini, ref hardpointCount, (int glowIndex) => { descriptor.Glows[glowIndex].Hardpoint = ini.GetString((uint)glowIndex); });
                     }
                     else if (ini.IsValue("glow_create_time"))
                     {
-                        JumpEffect.ReadGlowValues(ini, ref timeCount, (int glowIndex) => { descriptor.Glows[glowIndex].CreateTime = (float)ini.GetValueNumber((uint)glowIndex); });
+                        JumpEffect.ReadGlowValues(ini, ref timeCount, (int glowIndex) => { descriptor.Glows[glowIndex].CreateTime = (float)ini.GetNumber((uint)glowIndex); });
                     }
                     else if (ini.IsValue("jump_out_time"))
                     {
-                        descriptor.JumpOutTime = (float)ini.GetValueNumber(0);
+                        descriptor.JumpOutTime = (float)ini.GetNumber(0);
                     }
                     else if (ini.IsValue("jump_out_tunnel_time"))
                     {
-                        descriptor.JumpOutTunnelTime = (float)ini.GetValueNumber(0);
+                        descriptor.JumpOutTunnelTime = (float)ini.GetNumber(0);
                     }
                     else if (ini.IsValue("jump_in_tunnel_time"))
                     {
-                        descriptor.JumpInTunnelTime = (float)ini.GetValueNumber(0);
+                        descriptor.JumpInTunnelTime = (float)ini.GetNumber(0);
                     }
                     else if (ini.IsValue("jump_in_time"))
                     {
-                        descriptor.JumpInTime = (float)ini.GetValueNumber(0);
+                        descriptor.JumpInTime = (float)ini.GetNumber(0);
                     }
                     else if (ini.IsValue("kill_time_before_done"))
                     {
-                        descriptor.KillTimeBeforeDone = (float)ini.GetValueNumber(0);
+                        descriptor.KillTimeBeforeDone = (float)ini.GetNumber(0);
                     }
                     else if (ini.IsValue("jump_tunnel_effect"))
                     {
-                        descriptor.JumpTunnelEffect = new IdString(ini.GetValueString());
+                        descriptor.JumpTunnelEffect = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("jump_tunnel"))
                     {
-                        descriptor.JumpTunnel = new IdString(ini.GetValueString());
+                        descriptor.JumpTunnel = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("jump_ambient"))
                     {
-                        descriptor.JumpAmbient.R = (byte)DoubleToInt(ini.GetValueNumber(0));
-                        descriptor.JumpAmbient.G = (byte)DoubleToInt(ini.GetValueNumber(1));
-                        descriptor.JumpAmbient.B = (byte)DoubleToInt(ini.GetValueNumber(2));
+                        descriptor.JumpAmbient.R = (byte)DoubleToInt(ini.GetNumber(0));
+                        descriptor.JumpAmbient.G = (byte)DoubleToInt(ini.GetNumber(1));
+                        descriptor.JumpAmbient.B = (byte)DoubleToInt(ini.GetNumber(2));
                     }
                     else if (ini.IsValue("jump_background_color"))
                     {
-                        descriptor.JumpBackgroundColor.R = (byte)DoubleToInt(ini.GetValueNumber(0));
-                        descriptor.JumpBackgroundColor.G = (byte)DoubleToInt(ini.GetValueNumber(1));
-                        descriptor.JumpBackgroundColor.B = (byte)DoubleToInt(ini.GetValueNumber(2));
+                        descriptor.JumpBackgroundColor.R = (byte)DoubleToInt(ini.GetNumber(0));
+                        descriptor.JumpBackgroundColor.G = (byte)DoubleToInt(ini.GetNumber(1));
+                        descriptor.JumpBackgroundColor.B = (byte)DoubleToInt(ini.GetNumber(2));
                     }
                     else
                     {
@@ -131,19 +132,19 @@ public class JumpEffect
                 {
                     if (ini.IsValue("jump_out_effect"))
                     {
-                        JumpEffect.s_shipEffect.JumpOutEffect = new IdString(ini.GetValueString());
+                        JumpEffect.s_shipEffect.JumpOutEffect = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("jump_in_effect"))
                     {
-                        JumpEffect.s_shipEffect.JumpInEffect = new IdString(ini.GetValueString());
+                        JumpEffect.s_shipEffect.JumpInEffect = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("jump_done_effect_player"))
                     {
-                        JumpEffect.s_shipEffect.JumpDoneEffectPlayer = new IdString(ini.GetValueString());
+                        JumpEffect.s_shipEffect.JumpDoneEffectPlayer = new IdString(ini.Value);
                     }
                     else if (ini.IsValue("jump_done_effect_nonplayer"))
                     {
-                        JumpEffect.s_shipEffect.JumpDoneEffectNonplayer = new IdString(ini.GetValueString());
+                        JumpEffect.s_shipEffect.JumpDoneEffectNonplayer = new IdString(ini.Value);
                     }
                     else
                     {
@@ -220,11 +221,11 @@ public class JumpEffect
     internal static JumpShipEffectDescriptor? s_shipEffect;
     internal static readonly CreateEffectFactory s_factory = new(() => new JumpParticles(), () => new Sound.Source3D());
 
-    internal static void ReadGlowValues(IniFileReader ini, ref int valueCount, Action<int> setValue)
+    internal static void ReadGlowValues(IniReader ini, ref int valueCount, Action<int> setValue)
     {
         for (int valueIndex = 0; valueIndex < JumpGateEffectDescriptor.MaxGlows; valueIndex++)
         {
-            if (!ini.IsValueEmpty((uint)valueIndex))
+            if (!ini.IsEmpty((uint)valueIndex))
             {
                 valueCount = valueIndex + 1;
                 setValue(valueIndex);

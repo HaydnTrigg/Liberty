@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -58,9 +59,9 @@ public struct VignetteRange
         return Contains(other.Low) || Contains(other.High) || other.Contains(Low);
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
-        Low = ini.GetValueFloat(0);
-        High = ini.GetValueFloat(1);
+        Low = ini.GetFloat(0);
+        High = ini.GetFloat(1);
     }
 }

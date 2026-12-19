@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -21,13 +22,13 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
 
     public int HitCount;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Label.Id = NicknameId.Create(ini.GetValueString(0));
-        RequiredHits = ini.GetValueInt(1);
-        if (!ini.IsValueEmpty(2))
+        Label.Id = NicknameId.Create(ini.GetString(0));
+        RequiredHits = ini.GetInt(1);
+        if (!ini.IsEmpty(2))
         {
-            Source = ini.GetValueString(2);
+            Source = ini.GetString(2);
         }
     }
 
@@ -65,13 +66,13 @@ public class ProjectileHitShipToLabelCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_ProjHitShipToLbl = {HitCount}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_ProjHitShipToLbl"))
             {
-                HitCount = ini.GetValueInt(0);
+                HitCount = ini.GetInt(0);
             }
         }
     }

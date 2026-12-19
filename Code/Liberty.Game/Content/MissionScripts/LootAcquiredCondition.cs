@@ -1,5 +1,6 @@
 using System.IO;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,13 +20,13 @@ public class LootAcquiredCondition : TriggerCondition
 
     public int RequiredCount;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        LootLabel.Id = NicknameId.Create(ini.GetValueString(0));
-        Ship = ini.GetValueString(1);
-        if (!ini.IsValueEmpty(2))
+        LootLabel.Id = NicknameId.Create(ini.GetString(0));
+        Ship = ini.GetString(1);
+        if (!ini.IsEmpty(2))
         {
-            RequiredCount = ini.GetValueInt(2);
+            RequiredCount = ini.GetInt(2);
         }
     }
 
@@ -57,13 +58,13 @@ public class LootAcquiredCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_LootAcquired = {AcquiredCount}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_LootAcquired"))
             {
-                AcquiredCount = ini.GetValueInt(0);
+                AcquiredCount = ini.GetInt(0);
             }
         }
     }

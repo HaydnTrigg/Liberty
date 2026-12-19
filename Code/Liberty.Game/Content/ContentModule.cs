@@ -314,6 +314,8 @@ public sealed class ContentModule
 
     internal uint _mission = 0;
 
+    public uint StoryMission => _mission;
+
     internal bool _systemPathsComputed = false;
 
     internal readonly SortedDictionary<SystemId, SystemInfo> _systems = new();

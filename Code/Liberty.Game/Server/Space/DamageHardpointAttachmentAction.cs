@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class DamageHardpointAttachmentAction : ServerFuseAction
@@ -19,7 +21,7 @@ public class DamageHardpointAttachmentAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
@@ -30,15 +32,15 @@ public class DamageHardpointAttachmentAction : ServerFuseAction
 
             if (ini.IsValue("hardpoint"))
             {
-                Hardpoint = new CacheString(ini.GetValueString());
+                Hardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("damage_type"))
             {
-                Relative = IsRelative(ini.GetValueString(), false);
+                Relative = IsRelative(ini.Value, false);
             }
             else if (ini.IsValue("hitpoints"))
             {
-                Hitpoints = ini.GetValueInt(0);
+                Hitpoints = ini.GetInt(0);
             }
         }
         return true;

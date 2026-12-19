@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using Liberty.Engine.Mathematics;
 using Vector = Liberty.Engine.Mathematics.Vector;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform;

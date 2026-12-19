@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcDelayDirective : NpcDirective
@@ -20,8 +22,8 @@ public class NpcDelayDirective : NpcDirective
         Operation.Time = delay;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Operation.Time = ini.GetValueFloat(0);
+        Operation.Time = ini.GetFloat(0);
     }
 }

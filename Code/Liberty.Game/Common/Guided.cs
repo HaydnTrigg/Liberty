@@ -1,3 +1,5 @@
+using Liberty.Physics.World;
+
 namespace Liberty.Game.Common;
 
 public class Guided : Munition
@@ -82,7 +84,7 @@ public class Guided : Munition
 
     public override void ExpireSafeTime()
     {
-        PhysicsSystem.SetCollisionGroup(this, "");
+        PhysicsSystem.SetCollisionGroup(this, CollisionGroup.None);
     }
 
     public static bool SeekerCanSee(in Vector seekerPosition, in Vector targetPosition, in Vector heading, Archetype.Munition munition)

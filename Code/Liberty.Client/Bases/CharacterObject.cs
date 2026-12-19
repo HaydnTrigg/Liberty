@@ -8,7 +8,7 @@ using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Bases;

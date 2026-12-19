@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -10,9 +11,9 @@ public class SetOfferAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Text = (StringId)ini.GetValueInt(0);
+        Text = (StringId)ini.GetInt(0);
     }
 
     public override void Execute()

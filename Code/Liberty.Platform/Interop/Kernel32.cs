@@ -78,54 +78,6 @@ public static partial class Kernel32
 
     public const nint InvalidHandle = -1;
 
-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
-    public struct FindData
-    {
-        public uint FileAttributes;
-        public ulong CreationTime;
-        public ulong LastAccessTime;
-        public ulong LastWriteTime;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint Reserved0;
-        public uint Reserved1;
-        public PathBuffer FileName;
-        public AlternateNameBuffer AlternateFileName;
-
-        public readonly string Name
-        {
-            get
-            {
-                ReadOnlySpan<char> name = MemoryMarshal.Cast<ushort, char>((ReadOnlySpan<ushort>)FileName);
-                int end = name.IndexOf('\0');
-                return new string(end < 0 ? name : name[..end]);
-            }
-        }
-    }
-
-    [InlineArray(260)]
-    public struct PathBuffer
-    {
-        private ushort element;
-    }
-
-    [InlineArray(14)]
-    public struct AlternateNameBuffer
-    {
-        private ushort element;
-    }
-
-    [LibraryImport("kernel32.dll", EntryPoint = "FindFirstFileW", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial nint FindFirstFile(string fileName, out FindData data);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "FindNextFileW")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool FindNextFile(nint find, out FindData data);
-
-    [LibraryImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool FindClose(nint find);
-
     [LibraryImport("kernel32.dll", EntryPoint = "GetFileAttributesW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial uint GetFileAttributes(string fileName);
 }

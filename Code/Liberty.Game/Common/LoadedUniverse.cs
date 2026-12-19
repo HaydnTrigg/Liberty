@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -55,7 +56,7 @@ internal class LoadedUniverse
     {
         Clear();
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(file))
         {
             Reputation.BeginStaticVibes();
@@ -84,29 +85,29 @@ internal class LoadedUniverse
     {
         ["nickname"] = (system, ini) =>
         {
-            string? name = ini.GetValueText();
+            string? name = ini.Value;
             system.Id = new IdString(name);
             system.Nickname = new CacheString(name);
         },
-        ["strid_name"] = (system, ini) => system.IdsName = (StringId)ini.GetValueInt(0),
-        ["ids_info"] = (system, ini) => system.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["visit"] = (system, ini) => system.Visit = (VisitState)ini.GetValueInt(0),
-        ["NavMapScale"] = (system, ini) => system.NavMapScale = (float)ini.GetValueNumber(0),
+        ["strid_name"] = (system, ini) => system.IdsName = (StringId)ini.GetInt(0),
+        ["ids_info"] = (system, ini) => system.IdsInfo = (StringId)ini.GetInt(0),
+        ["visit"] = (system, ini) => system.Visit = (VisitState)ini.GetInt(0),
+        ["NavMapScale"] = (system, ini) => system.NavMapScale = (float)ini.GetNumber(0),
         ["pos"] = (system, ini) =>
         {
-            system.Position.X = (float)ini.GetValueNumber(0);
-            system.Position.Y = (float)ini.GetValueNumber(1);
-            system.Position.Z = (float)(ini.IsValueEmpty(2) ? 0.0 : ini.GetValueNumber(2));
+            system.Position.X = (float)ini.GetNumber(0);
+            system.Position.Y = (float)ini.GetNumber(1);
+            system.Position.Z = (float)(ini.IsEmpty(2) ? 0.0 : ini.GetNumber(2));
         },
         ["real_pos"] = (system, ini) =>
         {
-            system.Position.X = (float)ini.GetValueNumber(0);
-            system.Position.Y = (float)ini.GetValueNumber(1);
-            system.Position.Z = (float)ini.GetValueNumber(2);
+            system.Position.X = (float)ini.GetNumber(0);
+            system.Position.Y = (float)ini.GetNumber(1);
+            system.Position.Z = (float)ini.GetNumber(2);
         },
     };
 
-    public void ReadSystem(IniFileReader ini)
+    public void ReadSystem(IniReader ini)
     {
         LoadedStarSystem system = new();
         while (ini.ReadValue())
@@ -116,7 +117,7 @@ internal class LoadedUniverse
             }
             else if (ini.IsValue("file"))
             {
-                system.File = new CacheString(ini.GetValueText());
+                system.File = new CacheString(ini.Value);
 
                 string path = "";
                 Universe.GetFilename(ref path, system.File.Value);
@@ -148,7 +149,7 @@ internal class LoadedUniverse
 
     public void ReadSystemFile(LoadedStarSystem system, string path)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;
@@ -161,8 +162,8 @@ internal class LoadedUniverse
             if (ini.IsHeader("Zone"))
             {
 
-                IniFileReader.State entryState = new();
-                ini.GetState(entryState);
+                IniPosition entryState = IniPosition.Start;
+                entryState = ini.Position;
 
                 LoadedZone zone = new();
                 zone.System = system.Id;
@@ -187,7 +188,7 @@ internal class LoadedUniverse
                 {
                     if (ini.IsValue("space"))
                     {
-                        system.SpaceMusic = NicknameId.Create(ini.GetValueText());
+                        system.SpaceMusic = NicknameId.Create(ini.Value);
                     }
                 }
             }
@@ -205,34 +206,34 @@ internal class LoadedUniverse
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        @object = ObjectId.FromNickname(ini.GetIndexedValue(0));
+                        @object = ObjectId.FromNickname(ini.GetString(0));
                     }
                     else if (ini.IsValue("base"))
                     {
-                        @base = Universe.GetBaseId(ini.GetValueText());
+                        @base = Universe.GetBaseId(ini.Value);
                     }
                     else if (ini.IsValue("ids_name"))
                     {
-                        idsName = (StringId)ini.GetValueInt(0);
+                        idsName = (StringId)ini.GetInt(0);
                     }
                     else if (ini.IsValue("archetype"))
                     {
-                        archetype.Id = NicknameId.Create(ini.GetIndexedValue(0));
+                        archetype.Id = NicknameId.Create(ini.GetString(0));
                     }
                     else if (ini.IsValue("pos"))
                     {
-                        float z = ini.GetValueFloat(2);
-                        float y = ini.GetValueFloat(1);
-                        float x = ini.GetValueFloat(0);
+                        float z = ini.GetFloat(2);
+                        float y = ini.GetFloat(1);
+                        float x = ini.GetFloat(0);
                         position = new Vector(x, y, z);
                     }
                     else if (ini.IsValue("visit"))
                     {
-                        visit = (VisitState)ini.GetValueInt(0);
+                        visit = (VisitState)ini.GetInt(0);
                     }
                     else if (ini.IsValue("goto"))
                     {
-                        destination = SystemId.FromNickname(ini.GetIndexedValue(0));
+                        destination = SystemId.FromNickname(ini.GetString(0));
                         gate = true;
                         Gates.TryAdd(@object, destination);
                     }
@@ -294,18 +295,18 @@ internal class LoadedUniverse
     {
         ["nickname"] = (@base, ini) =>
         {
-            string? name = ini.GetValueString();
+            string? name = ini.Value;
             @base.Id = new IdString(name);
             @base.Nickname = new CacheString(name);
         },
-        ["strid_name"] = (@base, ini) => @base.IdsName = (StringId)ini.GetValueInt(0),
-        ["file"] = (@base, ini) => @base.File = new CacheString(ini.GetValueString()),
-        ["system"] = (@base, ini) => @base.System = new IdString(ini.GetValueString()),
-        ["BGCS_base_run_by"] = (@base, ini) => @base.BaseRunBy = ini.GetValueString(),
-        ["autosave_forbidden"] = (@base, ini) => @base.AutosaveForbidden = ini.GetValueBool(0),
+        ["strid_name"] = (@base, ini) => @base.IdsName = (StringId)ini.GetInt(0),
+        ["file"] = (@base, ini) => @base.File = new CacheString(ini.Value),
+        ["system"] = (@base, ini) => @base.System = new IdString(ini.Value),
+        ["BGCS_base_run_by"] = (@base, ini) => @base.BaseRunBy = ini.Value,
+        ["autosave_forbidden"] = (@base, ini) => @base.AutosaveForbidden = ini.GetBool(0),
     };
 
-    public void ReadBase(IniFileReader ini)
+    public void ReadBase(IniReader ini)
     {
         LoadedBase @base = new();
         while (ini.ReadValue())
@@ -316,7 +317,7 @@ internal class LoadedUniverse
                 {
                     if (ini.IsValue(value.Name))
                     {
-                        value.Member(@base) = ArchetypeId.FromNickname(ini.GetValueString());
+                        value.Member(@base) = ArchetypeId.FromNickname(ini.Value);
                         break;
                     }
                 }

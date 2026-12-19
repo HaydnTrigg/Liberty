@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -37,21 +38,21 @@ public class DistanceToShipCondition : TriggerCondition
 
     public ObjectId OtherObjectId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         TriggerCondition.ReadSide(ini, ref Inside);
-        Object = ini.GetValueString(1);
-        OtherObject = ini.GetValueString(2);
+        Object = ini.GetString(1);
+        OtherObject = ini.GetString(2);
 
-        DistanceSquared = ini.GetValueFloat(3);
+        DistanceSquared = ini.GetFloat(3);
         if (DistanceSquared > 0.0f)
         {
             DistanceSquared = DistanceSquared * DistanceSquared;
         }
 
-        if (!ini.IsValueEmpty(4) && ini.GetValueFloat(4) > 0.0f)
+        if (!ini.IsEmpty(4) && ini.GetFloat(4) > 0.0f)
         {
-            Duration = ini.GetValueFloat(4);
+            Duration = ini.GetFloat(4);
         }
 
         TriggerCondition.ReadTick(ini, 5, ref Tick);
@@ -116,14 +117,14 @@ public class DistanceToShipCondition : TriggerCondition
         file.WriteLine(Invariant($"Cnd_DistShip = {TimeLeft:F6}, {LastDistanceSquared:F6}"));
     }
 
-    public override void Load(IniFileReader ini)
+    public override void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("Cnd_DistShip"))
             {
-                TimeLeft = ini.GetValueFloat(0);
-                LastDistanceSquared = ini.GetValueFloat(1);
+                TimeLeft = ini.GetFloat(0);
+                LastDistanceSquared = ini.GetFloat(1);
             }
         }
     }

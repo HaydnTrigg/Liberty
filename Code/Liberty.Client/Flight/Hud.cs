@@ -6,6 +6,7 @@ using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -15,7 +16,7 @@ public static class Hud
 
     public static void Load()
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (ini.Open(s_file))
         {
             while (ini.ReadHeader())
@@ -25,17 +26,17 @@ public static class Hud
                     while (ini.ReadValue())
                     {
                         if (ini.IsValue("shapes"))
-                            s_shapes.Load(ini.GetValueString());
+                            s_shapes.Load(ini.Value);
                         else if (ini.IsValue("static_txm"))
-                            HudReceiver.StaticTexture.Load(ini.GetValueString());
+                            HudReceiver.StaticTexture.Load(ini.Value);
                         else if (ini.IsValue("static_blend"))
-                            HudReceiver.StaticBlend = (StaticBlendMode)FloatToInt(ini.GetValueFloat(0));
+                            HudReceiver.StaticBlend = (StaticBlendMode)FloatToInt(ini.GetFloat(0));
                     }
                     continue;
                 }
 
                 IHudItem? item = null;
-                if (s_itemFactories.TryGetValue(ini.Header ?? "", out Func<IniFileReader, IHudItem>? factory))
+                if (s_itemFactories.TryGetValue(ini.Header ?? "", out Func<IniReader, IHudItem>? factory))
                     item = factory(ini);
 
                 if (item == null)
@@ -204,9 +205,9 @@ public static class Hud
         }
     }
 
-    public static void WindowMessage(global::Liberty.Platform.WindowMessage message)
+    public static void WindowMessage(Platform.WindowMessage message)
     {
-        if (message == global::Liberty.Platform.WindowMessage.LeftButtonDown)
+        if (message == Platform.WindowMessage.LeftButtonDown)
             s_leftButtonPressed = true;
     }
 
@@ -257,7 +258,7 @@ public static class Hud
             Unload();
     }
 
-    internal static readonly Dictionary<string, Func<IniFileReader, IHudItem>> s_itemFactories = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, Func<IniReader, IHudItem>> s_itemFactories = new(StringComparer.OrdinalIgnoreCase)
     {
         { "Steer", ini => new HudSteer(ini) },
         { "Button", ini => new HudButton(ini) },

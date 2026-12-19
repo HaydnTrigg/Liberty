@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class WatchTriggerCondition : TriggerCondition
@@ -10,10 +12,10 @@ public class WatchTriggerCondition : TriggerCondition
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        WatchedTrigger.Id = NicknameId.Create(ini.GetValueString(0));
-        WatchedState.Id = NicknameId.Create(ini.GetValueString(1));
+        WatchedTrigger.Id = NicknameId.Create(ini.GetString(0));
+        WatchedState.Id = NicknameId.Create(ini.GetString(1));
     }
 
     public override bool Test(ControllerMessage? message)

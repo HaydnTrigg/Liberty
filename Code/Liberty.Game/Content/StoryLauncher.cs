@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -13,7 +14,7 @@ public class StoryLauncher : ContentObject
         this.Id = id;
         Controllers.SetHeartbeatInterval(this.Id, -1.0f);
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         ContentData.OpenIni("missions\\specific_npc.ini", ini);
         while (ini.ReadHeader())
         {

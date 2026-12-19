@@ -8,6 +8,7 @@ using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Scene;
 using Liberty.Files;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Bases;
 
@@ -415,13 +416,13 @@ public class NavBar : WindowControl, IButtonMover, IButtonScaler
 
         string path = DataFolder.Path("interface\\baseside\\navbar.ini");
         ReadIni(path);
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(path) && ini.FindHeader("NavBar"))
         {
             while (ini.ReadValue())
             {
-                string model = ini.GetValueString();
-                string entryName = ini.GetValueName();
+                string model = ini.Value;
+                string entryName = ini.Name;
                 KeepModel(entryName, model);
             }
         }

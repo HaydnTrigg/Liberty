@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -71,7 +72,7 @@ public class PieceGroup
         PieceCount = 0;
     }
 
-    public void Load(IniFileReader ini, ShapeMap shapes)
+    public void Load(IniReader ini, ShapeMap shapes)
     {
         Lit = false;
         UnlitFrames = 0;
@@ -81,56 +82,56 @@ public class PieceGroup
         {
             if (ini.IsValue("shape"))
             {
-                Shape = shapes.FindShape(ini.GetValueString());
+                Shape = shapes.FindShape(ini.Value);
             }
             else if (ini.IsValue("texture_aspect"))
             {
-                TextureAspect = (float)(ini.GetValueNumber(0) * 1.15);
+                TextureAspect = (float)(ini.GetNumber(0) * 1.15);
             }
             else if (ini.IsValue("height"))
             {
-                Height = (float)ini.GetValueNumber(0);
+                Height = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("offset_dist"))
             {
                 OffsetPercent = false;
-                Offset = (float)ini.GetValueNumber(0);
+                Offset = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("offset_percent"))
             {
                 OffsetPercent = true;
-                Offset = (float)ini.GetValueNumber(0);
+                Offset = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("color_shift"))
             {
-                ColorShift.X = (float)ini.GetValueNumber(0);
-                ColorShift.Y = (float)ini.GetValueNumber(1);
-                ColorShift.Z = (float)ini.GetValueNumber(2);
+                ColorShift.X = (float)ini.GetNumber(0);
+                ColorShift.Y = (float)ini.GetNumber(1);
+                ColorShift.Z = (float)ini.GetNumber(2);
             }
             else if (ini.IsValue("fade"))
             {
-                FadeNearOut = (float)ini.GetValueNumber(0);
-                FadeNearIn = (float)ini.GetValueNumber(1);
-                FadeFarIn = (float)ini.GetValueNumber(2);
-                FadeFarOut = (float)ini.GetValueNumber(3);
+                FadeNearOut = (float)ini.GetNumber(0);
+                FadeNearIn = (float)ini.GetNumber(1);
+                FadeFarIn = (float)ini.GetNumber(2);
+                FadeFarOut = (float)ini.GetNumber(3);
             }
             else if (ini.IsValue("vert_increase"))
             {
-                int value = DoubleToInt(ini.GetValueNumber(0));
+                int value = DoubleToInt(ini.GetNumber(0));
                 VertexIncrease = value < 1 ? 1 : value;
             }
             else if (ini.IsValue("render_parts"))
             {
-                int value = DoubleToInt(ini.GetValueNumber(0));
+                int value = DoubleToInt(ini.GetNumber(0));
                 PieceCount = value < 1 ? 1 : value;
             }
             else if (ini.IsValue("cull_mode"))
             {
-                CullMode = (BandCullMode)DoubleToInt(ini.GetValueNumber(0));
+                CullMode = (BandCullMode)DoubleToInt(ini.GetNumber(0));
             }
             else if (ini.IsValue("ambient_intensity"))
             {
-                AmbientIntensity = (float)ini.GetValueNumber(0);
+                AmbientIntensity = (float)ini.GetNumber(0);
             }
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Server.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -19,22 +20,22 @@ public class SetShipAndLoadoutAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (!ini.IsValueEmpty(0))
+        if (!ini.IsEmpty(0))
         {
-            if (!string.Equals(ini.GetValueString(0), "none", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(ini.GetString(0), "none", StringComparison.OrdinalIgnoreCase))
             {
-                GameApi.GetShipId(ref Ship, ini.GetValueString(0));
+                GameApi.GetShipId(ref Ship, ini.GetString(0));
             }
         }
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            if (!string.Equals(ini.GetValueString(1), "none", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(ini.GetString(1), "none", StringComparison.OrdinalIgnoreCase))
             {
                 uint id = 0;
-                if (GameApi.GetLoadoutId(ref id, ini.GetValueString(1)))
+                if (GameApi.GetLoadoutId(ref id, ini.GetString(1)))
                 {
                     GameApi.GetLoadout(Loadout, id);
                 }

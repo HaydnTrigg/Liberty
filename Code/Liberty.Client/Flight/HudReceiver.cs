@@ -5,6 +5,7 @@ using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 using Liberty.Platform;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -130,7 +131,7 @@ public class HudReceiver : Window3D, IHudItem
         OpenGl.End();
     }
 
-    public HudReceiver(IniFileReader ini)
+    public HudReceiver(IniReader ini)
     {
         base.Setup(null, null);
         HeadLight = null;
@@ -149,32 +150,32 @@ public class HudReceiver : Window3D, IHudItem
             }
             else if (ini.IsValue("male_speaker_offset"))
             {
-                float z = ini.GetValueFloat(2);
-                float y = ini.GetValueFloat(1);
-                float x = ini.GetValueFloat(0);
+                float z = ini.GetFloat(2);
+                float y = ini.GetFloat(1);
+                float x = ini.GetFloat(0);
                 MaleOffset = new Vector(x, y, z);
             }
             else if (ini.IsValue("female_speaker_offset"))
             {
-                float z = ini.GetValueFloat(2);
-                float y = ini.GetValueFloat(1);
-                float x = ini.GetValueFloat(0);
+                float z = ini.GetFloat(2);
+                float y = ini.GetFloat(1);
+                float x = ini.GetFloat(0);
                 FemaleOffset = new Vector(x, y, z);
             }
             else if (ini.IsValue("speaker_rotate"))
             {
-                float z = ini.GetValueFloat(2);
-                float y = ini.GetValueFloat(1);
-                float x = ini.GetValueFloat(0);
+                float z = ini.GetFloat(2);
+                float y = ini.GetFloat(1);
+                float x = ini.GetFloat(0);
                 HeadRotation = OrientationMatrices.FromEulerAngles(new Vector(x, y, z));
             }
             else if (ini.IsValue("video_fovx"))
             {
-                HeadCamera.SetFovX(ini.GetValueFloat(0));
+                HeadCamera.SetFovX(ini.GetFloat(0));
             }
             else if (ini.IsValue("backdrop"))
             {
-                Backdrop.Load(ini.GetValueString());
+                Backdrop.Load(ini.Value);
             }
         }
 

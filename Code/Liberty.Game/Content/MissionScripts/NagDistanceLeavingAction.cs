@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -30,31 +31,31 @@ public class NagDistanceLeavingAction : TriggerAction
         OutOfCombat = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Nag.Id = NicknameId.Create(ini.GetValueString(0));
-        Speaker = ini.GetValueString(1);
-        Target = ini.GetValueString(2);
+        Nag.Id = NicknameId.Create(ini.GetString(0));
+        Speaker = ini.GetString(1);
+        Target = ini.GetString(2);
 
         uint index = 3;
         if (string.Equals(Target, "position", StringComparison.OrdinalIgnoreCase))
         {
-            float z = ini.GetValueFloat(5);
-            float y = ini.GetValueFloat(4);
-            float x = ini.GetValueFloat(3);
+            float z = ini.GetFloat(5);
+            float y = ini.GetFloat(4);
+            float x = ini.GetFloat(3);
             Position = new Vector(x, y, z);
             HasPosition = true;
             index = 6;
         }
 
-        if (!ini.IsValueEmpty(index))
+        if (!ini.IsEmpty(index))
         {
-            Failure = (StringId)ini.GetValueInt(index);
+            Failure = (StringId)ini.GetInt(index);
         }
 
-        if (!ini.IsValueEmpty(index + 1))
+        if (!ini.IsEmpty(index + 1))
         {
-            Distance = ini.GetValueFloat(index + 1);
+            Distance = ini.GetFloat(index + 1);
             if (Distance == -1.0f)
             {
                 Distance = MissionNags.NagDistance;

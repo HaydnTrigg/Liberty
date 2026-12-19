@@ -4,6 +4,7 @@ using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -90,39 +91,39 @@ public static class StarEffects
             bool lensGlowFound = false;
             bool spinesFound = false;
             bool starGlowFound = false;
-            ReadSection(file, "star", name, (IniFileReader ini) =>
+            ReadSection(file, "star", name, (IniReader ini) =>
             {
                 if (ini.IsValue("radius"))
                 {
-                    Scale = (float)ini.GetValueNumber(0);
+                    Scale = (float)ini.GetNumber(0);
                 }
                 else if (!starGlowFound && ini.IsValue("star_glow"))
                 {
-                    starGlowFound = GlowPart.Load(file, ini.GetValueString()) == SectionLoadResult.Found;
+                    starGlowFound = GlowPart.Load(file, ini.Value) == SectionLoadResult.Found;
                 }
                 else if (ini.IsValue("star_center"))
                 {
                     CenterPart = new StarPart();
-                    if (CenterPart.Load(file, ini.GetValueString()) != SectionLoadResult.Found)
+                    if (CenterPart.Load(file, ini.Value) != SectionLoadResult.Found)
                     {
                         CenterPart = null;
                     }
                 }
                 else if (!lensFlareFound && ini.IsValue("lens_flare"))
                 {
-                    lensFlareFound = LensFlare.Load(file, ini.GetValueString()) == SectionLoadResult.Found;
+                    lensFlareFound = LensFlare.Load(file, ini.Value) == SectionLoadResult.Found;
                 }
                 else if (!lensGlowFound && ini.IsValue("lens_glow"))
                 {
-                    lensGlowFound = LensGlow.Load(file, ini.GetValueString()) == SectionLoadResult.Found;
+                    lensGlowFound = LensGlow.Load(file, ini.Value) == SectionLoadResult.Found;
                 }
                 else if (!spinesFound && ini.IsValue("spines"))
                 {
-                    spinesFound = SpineSet.Load(file, ini.GetValueString()) == SectionLoadResult.Found;
+                    spinesFound = SpineSet.Load(file, ini.Value) == SectionLoadResult.Found;
                 }
                 else if (ini.IsValue("intensity_fade_in"))
                 {
-                    IntensityFadeIn = (float)ini.GetValueNumber(0);
+                    IntensityFadeIn = (float)ini.GetNumber(0);
                     if (IntensityFadeIn == 0.0)
                     {
                         IntensityFadeIn = 1e-7f;
@@ -130,7 +131,7 @@ public static class StarEffects
                 }
                 else if (ini.IsValue("intensity_fade_out"))
                 {
-                    IntensityFadeOut = (float)ini.GetValueNumber(0);
+                    IntensityFadeOut = (float)ini.GetNumber(0);
                     if (IntensityFadeOut == 0.0)
                     {
                         IntensityFadeOut = 1e-7f;
@@ -138,7 +139,7 @@ public static class StarEffects
                 }
                 else if (ini.IsValue("zone_occlusion_fade_in"))
                 {
-                    OcclusionFadeIn = (float)ini.GetValueNumber(0);
+                    OcclusionFadeIn = (float)ini.GetNumber(0);
                     if (OcclusionFadeIn == 0.0)
                     {
                         OcclusionFadeIn = 1e-7f;
@@ -146,7 +147,7 @@ public static class StarEffects
                 }
                 else if (ini.IsValue("zone_occlusion_fade_out"))
                 {
-                    OcclusionFadeOut = (float)ini.GetValueNumber(0);
+                    OcclusionFadeOut = (float)ini.GetNumber(0);
                     if (OcclusionFadeOut == 0.0)
                     {
                         OcclusionFadeOut = 1e-7f;
@@ -433,9 +434,9 @@ public static class StarEffects
 
     internal static bool HasTextureAlpha(Shape? shape) => PixelFormats.HasAlpha(shape?.GetPipelineHandle(0).Format ?? PixelFormat.Unknown);
 
-    internal static SectionLoadResult ReadSection(string file, string? section, string? nickname, Action<IniFileReader> read)
+    internal static SectionLoadResult ReadSection(string file, string? section, string? nickname, Action<IniReader> read)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             return SectionLoadResult.CannotOpen;
@@ -452,7 +453,7 @@ public static class StarEffects
                 {
                     continue;
                 }
-                if (!string.Equals(nickname, ini.GetValueString(), StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(nickname, ini.Value, StringComparison.OrdinalIgnoreCase))
                 {
                     break;
                 }
@@ -466,11 +467,11 @@ public static class StarEffects
         return SectionLoadResult.NoSection;
     }
 
-    internal static Vector ReadColor(IniFileReader ini, uint first)
+    internal static Vector ReadColor(IniReader ini, uint first)
     {
-        float z = (float)ini.GetValueNumber(first + 2);
-        float y = (float)ini.GetValueNumber(first + 1);
-        float x = (float)ini.GetValueNumber(first);
+        float z = (float)ini.GetNumber(first + 2);
+        float y = (float)ini.GetNumber(first + 1);
+        float x = (float)ini.GetNumber(first);
         return new Vector(x, y, z);
     }
 

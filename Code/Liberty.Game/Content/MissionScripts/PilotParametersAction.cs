@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -13,11 +14,11 @@ public class PilotParametersAction : TriggerAction
         Flees = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Ship = ini.GetValueString(0);
+        Ship = ini.GetString(0);
 
-        Flees = !string.Equals(ini.GetValueString(1), "no_flee", StringComparison.OrdinalIgnoreCase);
+        Flees = !string.Equals(ini.GetString(1), "no_flee", StringComparison.OrdinalIgnoreCase);
     }
 
     public override void Execute()

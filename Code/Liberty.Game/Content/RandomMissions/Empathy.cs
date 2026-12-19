@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Common;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -9,7 +10,7 @@ public static class Empathy
 {
     public static void Load(string? file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ContentData.OpenIni(file, ini))
         {
             return;
@@ -29,20 +30,20 @@ public static class Empathy
                 if (ini.IsValue("empathy_rate"))
                 {
                     EmpathyRate rate = new();
-                    Reputations.GetReputationGroup(ref rate.Group, ini.GetValueString(0));
-                    rate.Rate = ini.GetValueFloat(1);
+                    Reputations.GetReputationGroup(ref rate.Group, ini.GetString(0));
+                    rate.Rate = ini.GetFloat(1);
                     entry.Rates.Add(rate);
                 }
                 else if (ini.IsValue("group"))
                 {
-                    Reputations.GetReputationGroup(ref group, ini.GetValueString());
+                    Reputations.GetReputationGroup(ref group, ini.Value);
                 }
                 else if (ini.IsValue("event"))
                 {
                     EmpathyEvent @event = default;
-                    if (Archetype.FindName(s_empathyEvents.AsSpan(), ini.GetValueString(0), ref @event))
+                    if (Archetype.FindName(s_empathyEvents.AsSpan(), ini.GetString(0), ref @event))
                     {
-                        entry.Events[(int)@event] = ini.GetValueFloat(1);
+                        entry.Events[(int)@event] = ini.GetFloat(1);
                     }
                 }
             }

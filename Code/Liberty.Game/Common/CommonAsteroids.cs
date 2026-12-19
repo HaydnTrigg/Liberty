@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -335,7 +336,7 @@ public static class CommonAsteroids
             }
         }
 
-        public void Load(IniFileReader ini, int size)
+        public void Load(IniReader ini, int size)
         {
             SetCubeSize(size);
             while (ini.ReadHeader())
@@ -348,26 +349,26 @@ public static class CommonAsteroids
                         {
                             for (int angleIndex = 0; angleIndex < 4; angleIndex++)
                             {
-                                Rotations.X[angleIndex] = ini.GetValueFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
+                                Rotations.X[angleIndex] = ini.GetFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
                             }
                         }
                         else if (ini.IsValue("yaxis_rotation"))
                         {
                             for (int angleIndex = 0; angleIndex < 4; angleIndex++)
                             {
-                                Rotations.Y[angleIndex] = ini.GetValueFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
+                                Rotations.Y[angleIndex] = ini.GetFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
                             }
                         }
                         else if (ini.IsValue("zaxis_rotation"))
                         {
                             for (int angleIndex = 0; angleIndex < 4; angleIndex++)
                             {
-                                Rotations.Z[angleIndex] = ini.GetValueFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
+                                Rotations.Z[angleIndex] = ini.GetFloat((uint)angleIndex) * MathConstants.DegreesToRadians;
                             }
                         }
                         else if (ini.IsValue("asteroid"))
                         {
-                            Archetype.Asteroid? asteroidArchetype = Archetype.GetAsteroid(Archetype.GetSolarId(new IdString(ini.GetValueString(0))));
+                            Archetype.Asteroid? asteroidArchetype = Archetype.GetAsteroid(Archetype.GetSolarId(new IdString(ini.GetString(0))));
                             if (asteroidArchetype == null)
                             {
                                 continue;
@@ -381,9 +382,9 @@ public static class CommonAsteroids
                             CommonAsteroids.CubeAsteroid asteroid = CubeArrangement.AddAsteroid();
                             asteroid.AsteroidArchetype = asteroidArchetype;
 
-                            float x = (float)ini.GetValueNumber(1);
-                            float y = (float)ini.GetValueNumber(2);
-                            float z = (float)ini.GetValueNumber(3);
+                            float x = (float)ini.GetNumber(1);
+                            float y = (float)ini.GetNumber(2);
+                            float z = (float)ini.GetNumber(3);
                             x = x < -1.0f ? -1.0f : (x > 1.0f ? 1.0f : x);
                             y = y < -1.0f ? -1.0f : (y > 1.0f ? 1.0f : y);
                             z = z < -1.0f ? -1.0f : (z > 1.0f ? 1.0f : z);
@@ -391,16 +392,16 @@ public static class CommonAsteroids
                             asteroid.Position *= (float)(CubeArrangement.CubeSize * 0.5);
 
                             Vector rotation;
-                            if (ini.IsValueEmpty(4) || ini.IsValueEmpty(5) || ini.IsValueEmpty(6))
+                            if (ini.IsEmpty(4) || ini.IsEmpty(5) || ini.IsEmpty(6))
                             {
                                 Log.Error("invalid rotation specified for an asteroid");
                                 rotation = new Vector(0.0f, 0.0f, 0.0f);
                             }
                             else
                             {
-                                float rotationZ = (float)ini.GetValueNumber(6);
-                                float rotationY = (float)ini.GetValueNumber(5);
-                                float rotationX = (float)ini.GetValueNumber(4);
+                                float rotationZ = (float)ini.GetNumber(6);
+                                float rotationY = (float)ini.GetNumber(5);
+                                float rotationX = (float)ini.GetNumber(4);
                                 rotation = new Vector(rotationX, rotationY, rotationZ);
                             }
                             asteroid.Orientation = Matrix3.Identity;
@@ -410,9 +411,9 @@ public static class CommonAsteroids
 
                             asteroid.Mine = false;
                             asteroid.InstantKill = false;
-                            if (!ini.IsValueEmpty(7))
+                            if (!ini.IsEmpty(7))
                             {
-                                string? kind = ini.GetValueString(7);
+                                string? kind = ini.GetString(7);
                                 if (string.CompareOrdinal(kind, "mine") == 0)
                                 {
                                     asteroid.Mine = true;
@@ -435,7 +436,7 @@ public static class CommonAsteroids
                     {
                         if (ini.IsValue("exclusion"))
                         {
-                            string? name = ini.GetValueString();
+                            string? name = ini.Value;
                             Universe.Zone? excluded = Universe.GetZone(name);
                             if (excluded == null)
                             {
@@ -452,14 +453,14 @@ public static class CommonAsteroids
                         }
                         else if (ini.IsValue("exclude_billboards"))
                         {
-                            if (FloatToInt(ini.GetValueFloat(0)) > 0)
+                            if (FloatToInt(ini.GetFloat(0)) > 0)
                             {
                                 ExclusionManager.Back().ExcludeBillboards = true;
                             }
                         }
                         else if (ini.IsValue("billboard_count"))
                         {
-                            int count = FloatToInt(ini.GetValueFloat(0));
+                            int count = FloatToInt(ini.GetFloat(0));
                             if (count > 0)
                             {
                                 ExclusionManager.Back().BillboardCount = (float)count;
@@ -467,7 +468,7 @@ public static class CommonAsteroids
                         }
                         else if (ini.IsValue("exclude_dynamic_asteroids"))
                         {
-                            if (FloatToInt(ini.GetValueFloat(0)) > 0)
+                            if (FloatToInt(ini.GetFloat(0)) > 0)
                             {
                                 Exclusion.AsteroidExclusionZone exclusion = ExclusionManager.Back();
                                 ZoneShape shape = exclusion.Zone.GetShape();
@@ -479,7 +480,7 @@ public static class CommonAsteroids
                         }
                         else if (ini.IsValue("empty_cube_frequency"))
                         {
-                            float frequency = ini.GetValueFloat(0);
+                            float frequency = ini.GetFloat(0);
                             if (frequency >= 0.0f)
                             {
                                 ExclusionManager.Back().EmptyCubeFrequency = frequency;
@@ -496,22 +497,22 @@ public static class CommonAsteroids
                     {
                         if (ini.IsValue("dynamic_loot_container"))
                         {
-                            loot.DynamicLootContainer.Id = NicknameId.Create(ini.GetValueString());
+                            loot.DynamicLootContainer.Id = NicknameId.Create(ini.Value);
                             dynamic = true;
                         }
                         else if (ini.IsValue("dynamic_loot_commodity"))
                         {
-                            loot.DynamicLootCommodity.Id = NicknameId.Create(ini.GetValueString());
+                            loot.DynamicLootCommodity.Id = NicknameId.Create(ini.Value);
                             dynamic = true;
                         }
                         else if (ini.IsValue("zone"))
                         {
-                            lootZone = Universe.GetWritableZone(ini.GetValueString());
+                            lootZone = Universe.GetWritableZone(ini.Value);
                         }
                         else if (ini.IsValue("dynamic_loot_count"))
                         {
-                            int minCount = FloatToInt(ini.GetValueFloat(0));
-                            int maxCount = FloatToInt(ini.GetValueFloat(1));
+                            int minCount = FloatToInt(ini.GetFloat(0));
+                            int maxCount = FloatToInt(ini.GetFloat(1));
                             if (minCount < 1)
                             {
                                 minCount = 1;
@@ -529,7 +530,7 @@ public static class CommonAsteroids
                         }
                         else if (ini.IsValue("dynamic_loot_difficulty"))
                         {
-                            int difficulty = FloatToInt(ini.GetValueFloat(0));
+                            int difficulty = FloatToInt(ini.GetFloat(0));
                             if (difficulty < 1)
                             {
                                 difficulty = 1;

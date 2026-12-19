@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Server.Bases;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -11,9 +12,9 @@ public class RemoveAmbientAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Script = ini.GetValueString(0);
+        Script = ini.GetString(0);
     }
 
     public override void Execute()

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Common;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -53,7 +54,7 @@ public class SolarFormation
         return ContentModule.Current._solarFormations;
     }
 
-    public static void ReadAll(IniFileReader ini)
+    public static void ReadAll(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -67,34 +68,34 @@ public class SolarFormation
             {
                 if (ini.IsValue("nickname"))
                 {
-                    formation.Nickname = ini.GetValueString();
+                    formation.Nickname = ini.Value;
                 }
                 else if (ini.IsValue("type"))
                 {
-                    Archetype.FindName(s_formationTypes.AsSpan(), ini.GetValueString(), ref formation.Type);
+                    Archetype.FindName(s_formationTypes.AsSpan(), ini.Value, ref formation.Type);
                 }
                 else if (ini.IsValue("pos"))
                 {
                     bool required = false;
-                    if (string.Equals(ini.GetValueString(0), "mandatory", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(ini.GetString(0), "mandatory", StringComparison.OrdinalIgnoreCase))
                     {
                         required = true;
                     }
 
                     SolarKind kind = SolarKind.Big;
-                    Archetype.FindName(SolarKinds.AsSpan(), ini.GetValueString(1), ref kind);
+                    Archetype.FindName(SolarKinds.AsSpan(), ini.GetString(1), ref kind);
 
                     Transform transform = Transform.Identity;
-                    float z = ini.GetValueFloat(4);
-                    float y = ini.GetValueFloat(3);
-                    float x = ini.GetValueFloat(2);
+                    float z = ini.GetFloat(4);
+                    float y = ini.GetFloat(3);
+                    float x = ini.GetFloat(2);
                     transform.Translation = new Vector(x, y, z);
-                    if (!ini.IsValueEmpty(5))
+                    if (!ini.IsEmpty(5))
                     {
-                        float rotationZ = ini.GetValueFloat(8);
-                        float rotationY = ini.GetValueFloat(7);
-                        float rotationX = ini.GetValueFloat(6);
-                        float rotationW = ini.GetValueFloat(5);
+                        float rotationZ = ini.GetFloat(8);
+                        float rotationY = ini.GetFloat(7);
+                        float rotationX = ini.GetFloat(6);
+                        float rotationW = ini.GetFloat(5);
                         Quaternion rotation = new(rotationW, rotationX, rotationY, rotationZ);
                         rotation.Normalize();
                         transform.Orientation = new Matrix3(rotation);

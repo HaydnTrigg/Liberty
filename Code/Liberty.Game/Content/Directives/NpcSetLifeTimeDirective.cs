@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -39,8 +40,8 @@ public class NpcSetLifeTimeDirective : NpcDirective
         return true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        LifeTime = ini.GetValueInt(0);
+        LifeTime = ini.GetInt(0);
     }
 }

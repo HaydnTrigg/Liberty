@@ -1,6 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
 using Liberty.Rendering.Materials.Appearance;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -43,7 +44,7 @@ public class StarSphere
         }
     }
 
-    public void Read(IniFileReader ini)
+    public void Read(IniReader ini)
     {
         BasicStars.File = "";
         ComplexStars.File = "";
@@ -53,19 +54,19 @@ public class StarSphere
         {
             if (ini.IsValue("basic_stars"))
             {
-                BasicStars.File = ini.GetValueString();
+                BasicStars.File = ini.Value;
             }
             else if (ini.IsValue("complex_stars"))
             {
-                ComplexStars.File = ini.GetValueString();
+                ComplexStars.File = ini.Value;
             }
             else if (ini.IsValue("nebulae"))
             {
-                Nebulae.File = ini.GetValueString();
+                Nebulae.File = ini.Value;
             }
             else if (ini.IsValue("file"))
             {
-                ComplexStars.File = ini.GetValueString();
+                ComplexStars.File = ini.Value;
             }
         }
     }

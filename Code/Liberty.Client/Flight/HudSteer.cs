@@ -2,12 +2,13 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common.Ai;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
 public class HudSteer : IHudItem
 {
-    public HudSteer(IniFileReader ini)
+    public HudSteer(IniReader ini)
     {
         Radius = 40.0f;
         Range = 200.0f;
@@ -15,9 +16,9 @@ public class HudSteer : IHudItem
         while (ini.ReadValue())
         {
             if (ini.IsValue("radius"))
-                Radius = ini.GetValueFloat(0);
+                Radius = ini.GetFloat(0);
             else if (ini.IsValue("range"))
-                Range = ini.GetValueFloat(0);
+                Range = ini.GetFloat(0);
         }
     }
 

@@ -11,14 +11,14 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        Platform.Platform.Start(new PlatformOptions("LibertyServer", Client: false));
+        Platform.Host.Start(new HostOptions("LibertyServer", HostKind.Server));
         try
         {
             return Run(args);
         }
         finally
         {
-            Platform.Platform.Stop();
+            Platform.Host.Stop();
         }
     }
 

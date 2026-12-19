@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Common;
 
 public static class SolarReputations
@@ -27,7 +29,7 @@ public static class SolarReputations
         }
     }
 
-    internal static void ReadObjectReputation(IniFileReader ini)
+    internal static void ReadObjectReputation(IniReader ini)
     {
         IdString nickname = new();
         string group = "";
@@ -42,23 +44,23 @@ public static class SolarReputations
             }
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (ini.IsValue("ids_name"))
             {
-                idsName = (StringId)ini.GetValueInt(0);
+                idsName = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("infocard_ids") || ini.IsValue("ids_info"))
             {
-                infocard = (StringId)ini.GetValueInt(0);
+                infocard = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("group"))
             {
-                group = ini.GetValueString();
+                group = ini.Value;
             }
             else if (ini.IsValue("archetype"))
             {
-                solarArchetype = Archetype.GetSolar(Archetype.GetSolarId(ini.GetValueString()));
+                solarArchetype = Archetype.GetSolar(Archetype.GetSolarId(ini.Value));
             }
         }
         if (!nickname.IsEmpty())
@@ -68,7 +70,7 @@ public static class SolarReputations
         }
     }
 
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {

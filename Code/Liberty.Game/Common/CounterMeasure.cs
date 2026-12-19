@@ -1,3 +1,5 @@
+using Liberty.Physics.World;
+
 namespace Liberty.Game.Common;
 
 public class CounterMeasure : Projectile
@@ -28,7 +30,7 @@ public class CounterMeasure : Projectile
 
     public override void ExpireSafeTime()
     {
-        PhysicsSystem.SetCollisionGroup(this, "");
+        PhysicsSystem.SetCollisionGroup(this, CollisionGroup.None);
     }
 
     public override void InitializePhysics(in Vector velocity, in Vector angularVelocity)

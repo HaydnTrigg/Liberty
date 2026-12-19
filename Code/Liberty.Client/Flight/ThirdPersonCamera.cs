@@ -4,6 +4,7 @@ using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Engine.Cameras;
 using Liberty.Game.Common.Ai;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -102,7 +103,7 @@ public class ThirdPersonCamera : HudCamera
 
     public void Load(string file)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(file))
         {
             Log.Warning($"third person cockpit file not found '{file}'");

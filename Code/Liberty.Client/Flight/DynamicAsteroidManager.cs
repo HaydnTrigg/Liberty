@@ -9,6 +9,7 @@ using Liberty.Platform;
 using Liberty.Rendering;
 using Liberty.Rendering.Materials;
 using Liberty.Rendering.Meshes;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -121,13 +122,13 @@ public class DynamicAsteroidManager
         AsteroidRendering.Release(ref _vertexBuffer);
     }
 
-    public void Load(IniFileReader ini)
+    public void Load(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("asteroid"))
             {
-                string? name = ini.GetValueString(0);
+                string? name = ini.GetString(0);
                 AsteroidArchetype = Archetype.GetDynamicAsteroid(Archetype.GetDynamicAsteroidId(new IdString(name)));
                 if (AsteroidArchetype == null)
                 {
@@ -141,26 +142,26 @@ public class DynamicAsteroidManager
             }
             else if (ini.IsValue("count"))
             {
-                FullDensityCount = FloatToInt(ini.GetValueFloat(0));
+                FullDensityCount = FloatToInt(ini.GetFloat(0));
             }
             else if (ini.IsValue("placement_radius"))
             {
-                PlacementRadius = ini.GetValueFloat(0);
+                PlacementRadius = ini.GetFloat(0);
                 PlacementOffset = (float)(PlacementRadius * 0.7);
             }
             else if (ini.IsValue("max_velocity"))
             {
-                MaxVelocity = ini.GetValueFloat(0);
+                MaxVelocity = ini.GetFloat(0);
             }
             else if (ini.IsValue("max_angular_velocity"))
             {
-                MaxAngularVelocity = ini.GetValueFloat(0);
+                MaxAngularVelocity = ini.GetFloat(0);
             }
             else if (ini.IsValue("color_shift"))
             {
-                float blue = ini.GetValueFloat(2);
-                float green = ini.GetValueFloat(1);
-                float red = ini.GetValueFloat(0);
+                float blue = ini.GetFloat(2);
+                float green = ini.GetFloat(1);
+                float red = ini.GetFloat(0);
                 ColorShift = new Vector(red, green, blue);
             }
         }

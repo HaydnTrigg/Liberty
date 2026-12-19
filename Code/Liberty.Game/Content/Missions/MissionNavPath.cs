@@ -7,6 +7,7 @@ using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Missions;
 
@@ -197,19 +198,19 @@ public class MissionNavPath
         file.WriteLine(Invariant($"nnpath = {(uint)PathIds}, {(uint)ArrivalIds}, {TargetPosition.X:F6}, {TargetPosition.Y:F6}, {TargetPosition.Z:F6}, {TargetName}, {TargetSystem}"));
     }
 
-    public void LoadPath(IniFileReader ini)
+    public void LoadPath(IniReader ini)
     {
-        PathIds = (StringId)ini.GetValueInt(0);
-        ArrivalIds = (StringId)ini.GetValueInt(1);
-        float z = ini.GetValueFloat(4);
-        float y = ini.GetValueFloat(3);
-        float x = ini.GetValueFloat(2);
+        PathIds = (StringId)ini.GetInt(0);
+        ArrivalIds = (StringId)ini.GetInt(1);
+        float z = ini.GetFloat(4);
+        float y = ini.GetFloat(3);
+        float x = ini.GetFloat(2);
         TargetPosition = new Vector(x, y, z);
-        if (!ini.IsValueEmpty(5))
+        if (!ini.IsEmpty(5))
         {
-            TargetName = ini.GetValueString(5);
+            TargetName = ini.GetString(5);
         }
-        TargetSystem = new SystemId((uint)ini.GetValueInt(6));
+        TargetSystem = new SystemId((uint)ini.GetInt(6));
         PathState = MissionNavPathState.Loaded;
         Active = true;
     }

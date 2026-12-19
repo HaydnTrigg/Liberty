@@ -6,6 +6,7 @@ using Liberty.Client.Interface;
 using Liberty.Client.Screens;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -39,7 +40,7 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
 
     public HudItemState ItemState { get; } = new();
 
-    public HudManeuvers(IniFileReader ini)
+    public HudManeuvers(IniReader ini)
     {
         Instance = this;
         while (ini.ReadValue())
@@ -47,14 +48,14 @@ public class HudManeuvers : WindowControl, IHudItem, Event.IHandler, IRequestCal
             if (!ini.IsValue("maneuver"))
                 continue;
             Maneuver maneuver = new Maneuver();
-            maneuver.Nickname = ini.GetValueString(0);
-            maneuver.ToolTipId = (StringId)FloatToInt(ini.GetValueFloat(1));
-            maneuver.IconName = ini.GetValueString(3);
+            maneuver.Nickname = ini.GetString(0);
+            maneuver.ToolTipId = (StringId)FloatToInt(ini.GetFloat(1));
+            maneuver.IconName = ini.GetString(3);
             UserCommand key = UserCommand.None;
             NameValue<UserCommand>.Find(s_maneuverKeys, maneuver.Nickname, ref key);
             maneuver.KeyEvent = key;
             maneuver.Behavior = BehaviorTypes.GetBehaviorId(maneuver.Nickname);
-            maneuver.LitIconName = ini.GetValueString(4);
+            maneuver.LitIconName = ini.GetString(4);
             maneuver.Icon = ButtonIcons.Find(maneuver.IconName);
             maneuver.LitIcon = ButtonIcons.Find(maneuver.LitIconName);
             Maneuvers.Add(maneuver);

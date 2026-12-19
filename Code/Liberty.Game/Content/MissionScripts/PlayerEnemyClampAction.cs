@@ -1,4 +1,5 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class PlayerEnemyClampAction : TriggerAction
         MaxEnemies = 2;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        MinEnemies = ini.GetValueInt(0);
-        MaxEnemies = ini.GetValueInt(1);
+        MinEnemies = ini.GetInt(0);
+        MaxEnemies = ini.GetInt(1);
     }
 
     public override void Execute()

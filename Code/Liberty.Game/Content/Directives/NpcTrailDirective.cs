@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcTrailDirective : NpcDirective
@@ -28,9 +30,9 @@ public class NpcTrailDirective : NpcDirective
         Operation.Distance = distance;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        TargetName = ini.GetValueString(0);
-        Operation.Distance = (float)ini.GetValueInt(1);
+        TargetName = ini.GetString(0);
+        Operation.Distance = (float)ini.GetInt(1);
     }
 }

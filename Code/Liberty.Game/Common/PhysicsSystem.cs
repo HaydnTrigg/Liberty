@@ -24,13 +24,12 @@ public static class PhysicsSystem
         public PhantomParameters()
         {
             Orientation = Matrix3.Identity;
-            CollisionGroup = "";
         }
 
         public SystemId System;
         public bool Unmovable;
         public bool FullCollision;
-        public string CollisionGroup = "";
+        public CollisionGroup CollisionGroup;
         public Vector Position;
         public Matrix3 Orientation;
         public PhysicsSystem.IPhantomCallback? Callback;
@@ -40,7 +39,7 @@ public static class PhysicsSystem
     {
         public float LinearDamping;
         public Vector AngularDamping;
-        public string CollisionGroup = "";
+        public CollisionGroup CollisionGroup;
         public float Mass;
         public bool HasInertia;
         public Vector Inertia;
@@ -50,7 +49,6 @@ public static class PhysicsSystem
             LinearDamping = DefaultLinearDamping;
             AngularDamping = DefaultAngularDamping;
             Mass = 1.0f;
-            CollisionGroup = "";
         }
     }
 
@@ -206,7 +204,6 @@ public static class PhysicsSystem
             AngularDamping = DefaultAngularDamping;
             AnimTechnique = GameObject.AnimAttached;
             CollisionState = true;
-            CollisionGroup = "";
         }
 
         public float Mass;
@@ -216,7 +213,7 @@ public static class PhysicsSystem
         public int AnimTechnique;
         public bool Unmovable;
         public bool CollisionState;
-        public string CollisionGroup = "";
+        public CollisionGroup CollisionGroup;
         public bool HasInertia;
         public Vector MomentOfInertia;
 
@@ -331,29 +328,21 @@ public static class PhysicsSystem
         RestoreCollisionStates(states);
     }
 
-    public static string GetCollisionGroup(GameObject @object)
+    public static readonly CollisionGroup AsteroidGroup = new(0x40000001);
+
+    public static readonly CollisionGroup DynamicAsteroidGroup = new(0x40000002);
+
+    public static CollisionGroup GetCollisionGroup(GameObject @object)
     {
         return @object.RequiredPhysical.Group;
     }
 
-    public static void SetCollisionGroup(GameObject @object, string group)
+    public static void SetCollisionGroup(GameObject @object, CollisionGroup group)
     {
         @object.RequiredPhysical.Group = group;
     }
 
-    public static string CollisionGroupOf(ObjectId id)
-    {
-        const string Digits = "0123456789abcdefghijklmn";
-        string text = "";
-        uint rest = id.Value;
-        do
-        {
-            text = Digits[(int)(rest % 24)] + text;
-            rest /= 24;
-        }
-        while (rest != 0);
-        return text;
-    }
+    public static CollisionGroup CollisionGroupOf(ObjectId id) => new(id.Value);
 
     public static void BeamWithChildren(GameObject @object, in Vector position, in Matrix3 orientation, bool optimize)
     {

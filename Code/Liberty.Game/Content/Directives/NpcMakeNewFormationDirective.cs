@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -41,18 +42,18 @@ public class NpcMakeNewFormationDirective : NpcDirective
         return true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         AddFollowers = false;
-        Formation = Formation.Find(NicknameId.Create(ini.GetValueString(0)));
+        Formation = Formation.Find(NicknameId.Create(ini.GetString(0)));
         if (Formation == null)
         {
             return;
         }
 
-        for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
         {
-            string member = ini.GetValueString(valueIndex);
+            string member = ini.GetString(valueIndex);
             if (string.Equals(member, "ADD_FOLLOWERS", StringComparison.OrdinalIgnoreCase))
             {
                 AddFollowers = true;

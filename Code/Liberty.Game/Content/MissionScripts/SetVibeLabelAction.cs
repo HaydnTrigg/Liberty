@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MissionScripts;
 
 public class SetVibeLabelAction : TriggerAction
@@ -14,14 +16,14 @@ public class SetVibeLabelAction : TriggerAction
     {
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        FirstLabel.CopyFrom(ini.GetValueString(0));
-        SecondLabel.CopyFrom(ini.GetValueString(1));
+        FirstLabel.CopyFrom(ini.GetString(0));
+        SecondLabel.CopyFrom(ini.GetString(1));
 
         Min = TriggerAction.ReadReputationValue(ini, 2, Mission);
         Max = Min;
-        if (!ini.IsValueEmpty(3))
+        if (!ini.IsEmpty(3))
         {
             Max = TriggerAction.ReadReputationValue(ini, 3, Mission);
         }

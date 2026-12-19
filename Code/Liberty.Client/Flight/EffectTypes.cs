@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Flight;
 
@@ -24,14 +25,14 @@ public static class EffectTypes
 
     public static bool IsEnabled(EffectType type) => Require(type).Priority >= EffectSystem.MinimumPriority;
 
-    public static void Read(IniFileReader ini)
+    public static void Read(IniReader ini)
     {
         EffectTypeInfo? effectType = null;
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                EffectType type = FromName(ini.GetValueString());
+                EffectType type = FromName(ini.Value);
                 if (type == EffectType.Unknown)
                 {
                     Log.Warning("EffectTypes: unknown type");
@@ -45,17 +46,17 @@ public static class EffectTypes
             {
                 if (ini.IsValue("priority"))
                 {
-                    effectType.Priority = ini.GetValueFloat(0);
+                    effectType.Priority = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("generic_priority"))
                 {
-                    effectType.GenericPriority = ini.GetValueFloat(0);
+                    effectType.GenericPriority = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("lod_type"))
                 {
                     for (EffectLodType lod = EffectLodType.Trail; lod <= EffectLodType.SmallDistant; lod++)
                     {
-                        if (string.Equals(ini.GetValueString(), s_lodTypeNames[(int)lod], StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(ini.Value, s_lodTypeNames[(int)lod], StringComparison.OrdinalIgnoreCase))
                         {
                             effectType.LodType = lod;
                             break;
@@ -64,7 +65,7 @@ public static class EffectTypes
                 }
                 else if (ini.IsValue("radius"))
                 {
-                    float radius = ini.GetValueFloat(0);
+                    float radius = ini.GetFloat(0);
                     if (radius < 0.0f)
                     {
                         Log.Error($"effect type ({effectType.Nickname}) has negative radius");
@@ -74,23 +75,23 @@ public static class EffectTypes
                 }
                 else if (ini.IsValue("visibility"))
                 {
-                    effectType.ExistOffscreen = string.Equals(ini.GetValueString(), "EXIST_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
+                    effectType.ExistOffscreen = string.Equals(ini.Value, "EXIST_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
                 }
                 else if (ini.IsValue("update"))
                 {
-                    effectType.UpdateOffscreen = string.Equals(ini.GetValueString(), "UPDATE_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
+                    effectType.UpdateOffscreen = string.Equals(ini.Value, "UPDATE_OFFSCREEN", StringComparison.OrdinalIgnoreCase);
                 }
                 else if (ini.IsValue("run_time"))
                 {
-                    effectType.RunTime = ini.GetValueFloat(0);
+                    effectType.RunTime = ini.GetFloat(0);
                 }
                 else if (ini.IsValue("fps"))
                 {
                 }
                 else if (ini.IsValue("pbubble"))
                 {
-                    effectType.DrawDistanceRange[0] = ini.GetValueFloat(0);
-                    effectType.DrawDistanceRange[1] = ini.GetValueFloat(1);
+                    effectType.DrawDistanceRange[0] = ini.GetFloat(0);
+                    effectType.DrawDistanceRange[1] = ini.GetFloat(1);
                     if (effectType.DrawDistanceRange[1] < effectType.DrawDistanceRange[0])
                     {
                         Log.Warning("pbubble ranges backwards");
@@ -98,7 +99,7 @@ public static class EffectTypes
                 }
                 else
                 {
-                    Log.Error($"EffectType ({effectType.Nickname}) has unknown parameter ({ini.GetName()})");
+                    Log.Error($"EffectType ({effectType.Nickname}) has unknown parameter ({ini.FileName})");
                 }
             }
         }

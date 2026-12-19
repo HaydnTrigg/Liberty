@@ -1,7 +1,7 @@
 using System;
 using Liberty.Client.Common;
 using Liberty.Engine.Cameras;
-using Liberty.Engine.Thorn;
+using Liberty.Thorn;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering;

@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -30,30 +31,30 @@ public class SendCommAction : TriggerAction
         Delay = -1;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Sender = ini.GetValueString(0);
-        Receiver = ini.GetValueString(1);
-        Line = GameApi.GetNicknameId(ini.GetValueString(2));
+        Sender = ini.GetString(0);
+        Receiver = ini.GetString(1);
+        Line = GameApi.GetNicknameId(ini.GetString(2));
 
-        if (!ini.IsValueEmpty(3))
+        if (!ini.IsEmpty(3))
         {
-            Delay = ini.GetValueInt(3);
+            Delay = ini.GetInt(3);
             if (Delay < -1 || Delay == 0 || Delay > 10)
             {
                 Delay = -1;
             }
         }
 
-        if (!ini.IsValueEmpty(4))
+        if (!ini.IsEmpty(4))
         {
-            GameApi.GetVoiceId(ref Voice, ini.GetValueString(4));
-            if (!ini.IsValueEmpty(5))
+            GameApi.GetVoiceId(ref Voice, ini.GetString(4));
+            if (!ini.IsEmpty(5))
             {
-                SenderNameIds = (StringId)ini.GetValueInt(5);
+                SenderNameIds = (StringId)ini.GetInt(5);
             }
 
-            if (!ini.IsValueEmpty(6))
+            if (!ini.IsEmpty(6))
             {
                 TriggerAction.ReadCommCostume(ini, 6, ref Costume);
                 if (string.Equals(Receiver, PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
@@ -63,7 +64,7 @@ public class SendCommAction : TriggerAction
             }
         }
 
-        if (ini.IsValueEmpty(6) && string.Equals(Receiver, PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
+        if (ini.IsEmpty(6) && string.Equals(Receiver, PlayerShip.ScriptNickname, StringComparison.OrdinalIgnoreCase))
         {
             if (Mission.FindCostume(Sender) is Costume found)
             {

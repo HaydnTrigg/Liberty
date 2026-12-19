@@ -8,6 +8,7 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.RandomMissions;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Systems;
 
@@ -97,7 +98,7 @@ public class SystemInfo : ICommReferrable
         return smallest;
     }
 
-    public void ReadObjects(IniFileReader ini)
+    public void ReadObjects(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -136,7 +137,7 @@ public class SystemInfo : ICommReferrable
                 {
                     if (ini.IsValue("rpop_solar_detection"))
                     {
-                        RpopSolarDetection = ini.GetValueBool(0);
+                        RpopSolarDetection = ini.GetBool(0);
                     }
                 }
             }
@@ -145,14 +146,14 @@ public class SystemInfo : ICommReferrable
         ini.Reset();
     }
 
-    public void Load(IniFileReader? ini, bool full)
+    public void Load(IniReader? ini, bool full)
     {
         if (UseCount++ != 0)
         {
             return;
         }
 
-        IniFileReader systemIni = new();
+        IniReader systemIni = new();
         if (ini == null)
         {
             ini = systemIni;
@@ -171,12 +172,12 @@ public class SystemInfo : ICommReferrable
             if (full && ini.IsHeader("EncounterParameters"))
             {
                 ini.ReadValue();
-                IdString nickname = new(ini.GetValueString());
+                IdString nickname = new(ini.Value);
                 ini.ReadValue();
                 string file = "";
-                file = ini.GetValueString();
+                file = ini.Value;
 
-                IniFileReader encounterIni = new();
+                IniReader encounterIni = new();
                 if (ContentData.OpenIni(file, encounterIni))
                 {
                     RequiredEncounterParameters.Encounters[nickname.GetId()] = new Encounter(encounterIni, SystemId);
@@ -195,25 +196,25 @@ public class SystemInfo : ICommReferrable
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        ring.RingId = ObjectId.FromNickname(ini.GetValueString(0));
+                        ring.RingId = ObjectId.FromNickname(ini.GetString(0));
                     }
                     else if (ini.IsValue("pos"))
                     {
-                        float z = ini.GetValueFloat(2);
-                        float y = ini.GetValueFloat(1);
-                        float x = ini.GetValueFloat(0);
+                        float z = ini.GetFloat(2);
+                        float y = ini.GetFloat(1);
+                        float x = ini.GetFloat(0);
                         ring.Position = new Vector(x, y, z);
                     }
                     else if (ini.IsValue("rotate"))
                     {
-                        float z = ini.GetValueFloat(2);
-                        float y = ini.GetValueFloat(1);
-                        float x = ini.GetValueFloat(0);
+                        float z = ini.GetFloat(2);
+                        float y = ini.GetFloat(1);
+                        float x = ini.GetFloat(0);
                         ring.Transform.Orientation = OrientationMatrices.FromEulerAngles(new Vector(x, y, z));
                     }
                     else if (ini.IsValue("archetype"))
                     {
-                        string archetype = ini.GetValueString(0);
+                        string archetype = ini.GetString(0);
                         if (string.Equals("Trade_Lane_Ring", archetype, StringComparison.OrdinalIgnoreCase))
                         {
                             isRing = true;
@@ -233,16 +234,16 @@ public class SystemInfo : ICommReferrable
                     }
                     else if (ini.IsValue("prev_ring"))
                     {
-                        ring.PreviousRing = ObjectId.FromNickname(ini.GetValueString(0));
+                        ring.PreviousRing = ObjectId.FromNickname(ini.GetString(0));
                     }
                     else if (ini.IsValue("next_ring"))
                     {
-                        ring.NextRing = ObjectId.FromNickname(ini.GetValueString(0));
+                        ring.NextRing = ObjectId.FromNickname(ini.GetString(0));
                     }
                     else if (ini.IsValue("goto"))
                     {
-                        GameApi.GetSystemId(ref gotoSystem, ini.GetValueString(0));
-                        gotoObject = ObjectId.FromNickname(ini.GetValueString(1));
+                        GameApi.GetSystemId(ref gotoSystem, ini.GetString(0));
+                        gotoObject = ObjectId.FromNickname(ini.GetString(1));
                     }
                 }
 
@@ -312,7 +313,7 @@ public class SystemInfo : ICommReferrable
 
     public void Activate()
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
 
         GameApi.BuildSystemReader(ini, SystemId);
         ReadObjects(ini);

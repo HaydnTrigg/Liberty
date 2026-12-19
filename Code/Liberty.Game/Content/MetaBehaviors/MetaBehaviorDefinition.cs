@@ -1,14 +1,16 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.MetaBehaviors;
 
 public class MetaBehaviorDefinition : MetaBehaviorInfo
 {
-    public virtual void Read(IniFileReader ini)
+    public virtual void Read(IniReader ini)
     {
     }
 
-    public void ReadSection(IniFileReader ini)
+    public void ReadSection(IniReader ini)
     {
-        Line = ini.GetLine();
+        Line = ini.Line;
         Read(ini);
     }
 

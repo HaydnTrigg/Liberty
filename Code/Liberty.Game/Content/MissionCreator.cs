@@ -1,10 +1,12 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content;
 
 public abstract class MissionCreator : IReferenceCounted
 {
     public abstract MissionCreationResult Create(in MissionParameters parameters, ref Controllers.CreateParameters? createParameters);
 
-    public abstract bool Load(IniFileReader ini, ref Controllers.CreateParameters? parameters, ClientId player);
+    public abstract bool Load(IniReader ini, ref Controllers.CreateParameters? parameters, ClientId player);
 
     public abstract void DestroyParameters();
 

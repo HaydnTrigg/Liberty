@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.RandomMissions;
 
@@ -29,7 +30,7 @@ public static class VignetteTables
         return (int)TraderCargo.RoundPrice((uint)FloatToInt((difficulty - low) / (high - low) * (highMoney - lowMoney) + lowMoney));
     }
 
-    public static void LoadRankDifficulties(IniFileReader ini)
+    public static void LoadRankDifficulties(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -42,15 +43,15 @@ public static class VignetteTables
             {
                 if (ini.IsValue("NPCRank"))
                 {
-                    int rank = ini.GetValueInt(0);
+                    int rank = ini.GetInt(0);
                     if (!ContentModule.Current._rankDifficulty.TryGetValue(rank, out List<float>? difficulties))
                     {
                         difficulties = new List<float>();
                         ContentModule.Current._rankDifficulty.Add(rank, difficulties);
                     }
-                    for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        difficulties.Add(ini.GetValueFloat(valueIndex));
+                        difficulties.Add(ini.GetFloat(valueIndex));
                     }
                 }
             }

@@ -1,6 +1,7 @@
 using System;
 using Liberty.Engine.Scene;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -46,7 +47,7 @@ public class LodRanges
 
     public static float ApplyList(EngineArchetype? archetype, LodRanges lods, LodRanges? source) => lods.Apply(archetype, source);
 
-    public static bool ReadValue(IniFileReader ini, ref LodRanges? lod)
+    public static bool ReadValue(IniReader ini, ref LodRanges? lod)
     {
         if (ini.IsValue("LODranges"))
         {
@@ -56,9 +57,9 @@ public class LodRanges
             }
 
             int level;
-            for (level = 0; !ini.IsValueEmpty((uint)level) && level < MaxLods; level++)
+            for (level = 0; !ini.IsEmpty((uint)level) && level < MaxLods; level++)
             {
-                lod.Ranges[level] = ini.GetValueFloat((uint)level);
+                lod.Ranges[level] = ini.GetFloat((uint)level);
             }
             lod.Ranges[level] = -1.0f;
             if (level <= 2)
@@ -75,14 +76,14 @@ public class LodRanges
                 lod = new LodRanges();
             }
 
-            lod.MinSpecLod = ini.GetValueInt(0);
+            lod.MinSpecLod = ini.GetInt(0);
             return true;
         }
 
         return false;
     }
 
-    public static bool ReadSection(IniFileReader ini, ref LodRanges? list)
+    public static bool ReadSection(IniReader ini, ref LodRanges? list)
     {
         bool result = false;
         LodRanges? lod = null;
@@ -92,7 +93,7 @@ public class LodRanges
             if (ini.IsValue("obj"))
             {
                 lod = new LodRanges();
-                lod.PartNameCrc = DacomCrc.Compute(ini.GetValueString());
+                lod.PartNameCrc = DacomCrc.Compute(ini.Value);
             }
             else
             {

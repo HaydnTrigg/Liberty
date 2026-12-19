@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -44,29 +45,29 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
 
     private static readonly IniFields<Universe.StarSystem.SystemObject> s_objectFields = new()
     {
-        ["nickname"] = (@object, ini) => @object.Nickname = ini.GetValueText(),
-        ["next_ring"] = (@object, ini) => @object.NextRing = ini.GetValueText(),
-        ["prev_ring"] = (@object, ini) => @object.PreviousRing = ini.GetValueText(),
+        ["nickname"] = (@object, ini) => @object.Nickname = ini.Value,
+        ["next_ring"] = (@object, ini) => @object.NextRing = ini.Value,
+        ["prev_ring"] = (@object, ini) => @object.PreviousRing = ini.Value,
         ["pos"] = (@object, ini) =>
         {
-            float z = (float)ini.GetValueNumber(2);
-            float y = (float)ini.GetValueNumber(1);
-            float x = (float)ini.GetValueNumber(0);
+            float z = (float)ini.GetNumber(2);
+            float y = (float)ini.GetNumber(1);
+            float x = (float)ini.GetNumber(0);
             @object.Position = new Vector(x, y, z);
         },
-        ["archetype"] = (@object, ini) => @object.ArchetypeId = Archetype.GetSolarId(new IdString(ini.GetValueText())),
-        ["ids_name"] = (@object, ini) => @object.IdsName = (StringId)ini.GetValueInt(0),
-        ["ids_info"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["ids_info_card"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["infocard_ids"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetValueInt(0),
-        ["goto"] = (@object, ini) => @object.GotoSystem = SystemId.FromNickname(ini.GetIndexedValue(0)),
-        ["dock_with"] = (@object, ini) => @object.DockWith = BaseId.FromNickname(ini.GetIndexedValue(0)),
-        ["reputation"] = (@object, ini) => @object.Reputation = ini.GetIndexedValue(0),
-        ["visit"] = (@object, ini) => @object.Visit = (VisitState)ini.GetValueInt(0),
-        ["base"] = (@object, ini) => @object.BaseId = Universe.GetBaseId(ini.GetValueString()),
+        ["archetype"] = (@object, ini) => @object.ArchetypeId = Archetype.GetSolarId(new IdString(ini.Value)),
+        ["ids_name"] = (@object, ini) => @object.IdsName = (StringId)ini.GetInt(0),
+        ["ids_info"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetInt(0),
+        ["ids_info_card"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetInt(0),
+        ["infocard_ids"] = (@object, ini) => @object.IdsInfo = (StringId)ini.GetInt(0),
+        ["goto"] = (@object, ini) => @object.GotoSystem = SystemId.FromNickname(ini.GetString(0)),
+        ["dock_with"] = (@object, ini) => @object.DockWith = BaseId.FromNickname(ini.GetString(0)),
+        ["reputation"] = (@object, ini) => @object.Reputation = ini.GetString(0),
+        ["visit"] = (@object, ini) => @object.Visit = (VisitState)ini.GetInt(0),
+        ["base"] = (@object, ini) => @object.BaseId = Universe.GetBaseId(ini.Value),
     };
 
-    internal static void ReadSystemObject(Universe.StarSystem.SystemObject @object, IniFileReader ini)
+    internal static void ReadSystemObject(Universe.StarSystem.SystemObject @object, IniReader ini)
     {
         @object.Zero();
 
@@ -95,7 +96,7 @@ internal class LoadedStarSystem : Universe.StarSystem, ICommReferrable
         string path = "";
         Universe.GetFilename(ref path, file);
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (!ini.Open(path))
         {
             return;

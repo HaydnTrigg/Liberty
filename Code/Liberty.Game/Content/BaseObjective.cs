@@ -1,6 +1,7 @@
 using System.IO;
 using Liberty.Game.Content.Missions;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -35,18 +36,18 @@ public class BaseObjective : MissionObjective
         Base = other.Base;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        string value = NameLimits.Cut(ini.GetValueString(1), NameLimits.LongName);
+        string value = NameLimits.Cut(ini.GetString(1), NameLimits.LongName);
         if (MissionObjective.StartsLikeNumber(value))
         {
-            Base = new BaseId((uint)ini.GetValueInt(1));
+            Base = new BaseId((uint)ini.GetInt(1));
         }
         else
         {
             GameApi.GetBaseId(ref Base, value);
         }
-        TextId = (StringId)ini.GetValueInt(2);
+        TextId = (StringId)ini.GetInt(2);
     }
 
     public override void Write(TextWriter file)

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -11,9 +12,9 @@ public class ActivateTriggerAction : TriggerAction
         Target = new("");
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Target.Id = NicknameId.Create(ini.GetValueString(0));
+        Target.Id = NicknameId.Create(ini.GetString(0));
     }
 
     public override void Execute()

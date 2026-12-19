@@ -6,19 +6,20 @@ using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Bases;
 
 public class BaseInfo : ICommReferrable
 {
-    public void ReadVendor(IniFileReader ini)
+    public void ReadVendor(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("num_offers"))
             {
-                Offers.MinOffers = ini.GetValueInt(0);
-                Offers.MaxOffers = ini.GetValueInt(1);
+                Offers.MinOffers = ini.GetInt(0);
+                Offers.MaxOffers = ini.GetInt(1);
             }
         }
     }
@@ -85,13 +86,13 @@ public class BaseInfo : ICommReferrable
         throw new InvalidOperationException($"The base {Base.Value} is in no system.");
     }
 
-    public void ReadMissionBase(IniFileReader ini)
+    public void ReadMissionBase(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("local_faction"))
             {
-                Reputations.GetReputationGroup(ref LocalFaction, ini.GetValueString());
+                Reputations.GetReputationGroup(ref LocalFaction, ini.Value);
             }
             else if (ini.IsValue("diff"))
             {
@@ -113,25 +114,25 @@ public class BaseInfo : ICommReferrable
                 {
                     if (ini.IsValue("faction"))
                     {
-                        Reputations.GetReputationGroup(ref faction.Faction, ini.GetValueString());
+                        Reputations.GetReputationGroup(ref faction.Faction, ini.Value);
                     }
                     else if (ini.IsValue("weight"))
                     {
-                        weight = ini.GetValueFloat(0);
+                        weight = ini.GetFloat(0);
                     }
                     else if (ini.IsValue("mission_type"))
                     {
                         NpcMission mission = new();
                         mission.SetType("DestroyMission");
-                        mission.MinDifficulty = ini.GetValueFloat(1);
-                        mission.MaxDifficulty = ini.GetValueFloat(2);
+                        mission.MinDifficulty = ini.GetFloat(1);
+                        mission.MaxDifficulty = ini.GetFloat(2);
 
-                        float missionWeight = !ini.IsValueEmpty(3) ? ini.GetValueFloat(3) : DefaultMissionWeight;
+                        float missionWeight = !ini.IsEmpty(3) ? ini.GetFloat(3) : DefaultMissionWeight;
                         faction.Missions.Add((mission, missionWeight));
                     }
                     else if (ini.IsValue("npc"))
                     {
-                        faction.Npcs.AddUnique(NicknameId.Create(ini.GetValueString()));
+                        faction.Npcs.AddUnique(NicknameId.Create(ini.Value));
                     }
                 }
 
@@ -144,14 +145,14 @@ public class BaseInfo : ICommReferrable
         }
     }
 
-    public void Load(IniFileReader? ini)
+    public void Load(IniReader? ini)
     {
         if (LoadCount++ != 0)
         {
             return;
         }
 
-        IniFileReader reader = new();
+        IniReader reader = new();
         if (ini == null)
         {
             FindBaseSection(reader, Base);
@@ -178,22 +179,22 @@ public class BaseInfo : ICommReferrable
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        missionRoom.Room = Gameflow.FindLocation(Base, ini.GetValueString());
+                        missionRoom.Room = Gameflow.FindLocation(Base, ini.Value);
                     }
                     else if (ini.IsValue("character_density"))
                     {
-                        missionRoom.CharacterDensity = ini.GetValueInt(0);
+                        missionRoom.CharacterDensity = ini.GetInt(0);
                     }
                     else if (ini.IsValue("fixture"))
                     {
                         Fixture fixture = new();
-                        if (Npcs.TryGetValue(NicknameId.Create(ini.GetValueString(0)), out NpcRecord? record))
+                        if (Npcs.TryGetValue(NicknameId.Create(ini.GetString(0)), out NpcRecord? record))
                         {
                             fixture.Npc = record;
-                            if (Gameflow.GetCharacterPlacementByName(missionRoom.Room, ini.GetValueString(1), ref fixture.Placement))
+                            if (Gameflow.GetCharacterPlacementByName(missionRoom.Room, ini.GetString(1), ref fixture.Placement))
                             {
-                                fixture.Name = ini.GetValueString(2) ?? "";
-                                fixture.Type = ini.GetValueString(3) ?? "";
+                                fixture.Name = ini.GetString(2) ?? "";
+                                fixture.Type = ini.GetString(3) ?? "";
                                 missionRoom.Fixtures.Add(fixture);
                             }
                         }
@@ -352,7 +353,7 @@ public class BaseInfo : ICommReferrable
     internal const float DefaultFactionWeight = -1.0f;
     internal const float DefaultMissionWeight = 1.0f;
 
-    internal static void FindBaseSection(IniFileReader ini, BaseId @base)
+    internal static void FindBaseSection(IniReader ini, BaseId @base)
     {
         if (!ContentData.OpenIni("missions\\mBases.ini", ini))
         {
@@ -370,7 +371,7 @@ public class BaseInfo : ICommReferrable
 
             while (ini.ReadValue())
             {
-                if (ini.IsValue("nickname") && string.Equals(nickname, ini.GetValueString(), StringComparison.OrdinalIgnoreCase))
+                if (ini.IsValue("nickname") && string.Equals(nickname, ini.Value, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -386,16 +387,16 @@ public class BaseInfo : ICommReferrable
             ContentModule.Current._baseInfos.TryAdd(@base, new BaseInfo(@base));
         }
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ContentData.OpenIni("missions\\mBases.ini", ini))
         {
             ini.ReadHeader();
         }
 
-        while (!ini.IsEnd() && ini.IsHeader("mBase"))
+        while (!ini.IsEnd && ini.IsHeader("mBase"))
         {
             ini.ReadValue();
-            if (GameApi.GetBaseId(ref @base, ini.GetValueString()))
+            if (GameApi.GetBaseId(ref @base, ini.Value))
             {
                 if (ContentModule.Current._baseInfos.TryGetValue(@base, out BaseInfo? info))
                 {

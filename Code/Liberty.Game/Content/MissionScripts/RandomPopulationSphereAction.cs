@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -15,14 +16,14 @@ public class RandomPopulationSphereAction : TriggerAction
         Enabled = true;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Center.X = ini.GetValueFloat(0);
-        Center.Y = ini.GetValueFloat(1);
-        Center.Z = ini.GetValueFloat(2);
-        Radius = ini.GetValueFloat(3);
+        Center.X = ini.GetFloat(0);
+        Center.Y = ini.GetFloat(1);
+        Center.Z = ini.GetFloat(2);
+        Radius = ini.GetFloat(3);
 
-        string value = ini.GetValueString(4);
+        string value = ini.GetString(4);
         if (string.Equals(value, "on", StringComparison.OrdinalIgnoreCase))
         {
             Enabled = true;

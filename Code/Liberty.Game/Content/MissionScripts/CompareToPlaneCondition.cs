@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -22,22 +23,22 @@ public class CompareToPlaneCondition : TriggerCondition
 
     public ObjectId ObjectId;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (string.Equals("inside", ini.GetValueString(0), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals("inside", ini.GetString(0), StringComparison.OrdinalIgnoreCase))
         {
             Outside = false;
         }
-        else if (string.Equals("outside", ini.GetValueString(0), StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals("outside", ini.GetString(0), StringComparison.OrdinalIgnoreCase))
         {
             Outside = true;
         }
 
-        Object = ini.GetValueString(1);
-        PlaneNormal.X = ini.GetValueFloat(2);
-        PlaneNormal.Y = ini.GetValueFloat(3);
-        PlaneNormal.Z = ini.GetValueFloat(4);
-        PlaneOffset = ini.GetValueFloat(5);
+        Object = ini.GetString(1);
+        PlaneNormal.X = ini.GetFloat(2);
+        PlaneNormal.Y = ini.GetFloat(3);
+        PlaneNormal.Z = ini.GetFloat(4);
+        PlaneOffset = ini.GetFloat(5);
     }
 
     public override void Activate()

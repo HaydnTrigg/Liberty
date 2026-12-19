@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Common.Ai;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Directives;
 
@@ -25,34 +26,34 @@ public class NpcFaceDirective : NpcDirective
         return npc.SubmitDirective(Operation);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        if (string.Equals(ini.GetValueString(0), "OBJECT", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(0), "OBJECT", StringComparison.OrdinalIgnoreCase))
         {
             Operation.FaceType = FaceType.Object;
         }
-        else if (string.Equals(ini.GetValueString(0), "POINT", StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals(ini.GetString(0), "POINT", StringComparison.OrdinalIgnoreCase))
         {
             Operation.FaceType = FaceType.Position;
         }
 
         if (Operation.FaceType == FaceType.Object)
         {
-            TargetName = ini.GetValueString(1);
-            if (!ini.IsValueEmpty(2))
+            TargetName = ini.GetString(1);
+            if (!ini.IsEmpty(2))
             {
-                Operation.EngineKill = ini.GetValueBool(2);
+                Operation.EngineKill = ini.GetBool(2);
             }
         }
         else if (Operation.FaceType == FaceType.Position)
         {
-            float z = ini.GetValueFloat(3);
-            float y = ini.GetValueFloat(2);
-            float x = ini.GetValueFloat(1);
+            float z = ini.GetFloat(3);
+            float y = ini.GetFloat(2);
+            float x = ini.GetFloat(1);
             Operation.Position = new Vector(x, y, z);
-            if (!ini.IsValueEmpty(4))
+            if (!ini.IsEmpty(4))
             {
-                Operation.EngineKill = ini.GetValueBool(4);
+                Operation.EngineKill = ini.GetBool(4);
             }
         }
     }

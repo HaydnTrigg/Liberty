@@ -34,8 +34,11 @@ public class IniReader
 
     private IniEntry Entry => Position.Entry >= 0 ? Section.Entries[Position.Entry] : IniEntry.None;
 
+    public static Action? Opening { get; set; }
+
     public bool Open(string path)
     {
+        Opening?.Invoke();
         byte[] content;
         try
         {

@@ -1,4 +1,5 @@
 using Liberty.Game.Content.MissionScripts;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -8,7 +9,7 @@ public class GenericMission : MissionBase
 
     public GenericMission(uint id, Controllers.CreateParameters parameters) : base(id, parameters)
     {
-        IniFileReader ini = new();
+        IniReader ini = new();
         ContentData.OpenIni(((GenericMissionCreateParameters)parameters).File, ini);
         base.ReadIni(ini);
         ini.Close();

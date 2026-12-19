@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -42,43 +43,43 @@ public class KillableSolar
 
     private static readonly IniFields<KillableSolar> s_solarFields = new()
     {
-        ["nickname"] = (solar, ini) => solar.Nickname = ini.GetValueString(),
-        ["solar_type"] = (solar, ini) => Common.Archetype.FindName(SolarFormation.SolarKinds.AsSpan(), ini.GetValueString(), ref solar.Kind),
-        ["string_id"] = (solar, ini) => solar.DescriptionIndex = ini.GetValueInt(0),
+        ["nickname"] = (solar, ini) => solar.Nickname = ini.Value,
+        ["solar_type"] = (solar, ini) => Common.Archetype.FindName(SolarFormation.SolarKinds.AsSpan(), ini.Value, ref solar.Kind),
+        ["string_id"] = (solar, ini) => solar.DescriptionIndex = ini.GetInt(0),
         ["faction"] = (solar, ini) => ReadFactions(ini, ref solar.AllFactions, solar.Factions),
-        ["archetype"] = (solar, ini) => solar.Archetype = ArchetypeId.FromNickname(ini.GetValueString()),
-        ["loadout"] = (solar, ini) => GameApi.GetLoadoutId(ref solar.Loadout, ini.GetValueString()),
+        ["archetype"] = (solar, ini) => solar.Archetype = ArchetypeId.FromNickname(ini.Value),
+        ["loadout"] = (solar, ini) => GameApi.GetLoadoutId(ref solar.Loadout, ini.Value),
         ["hitpoints"] = (solar, ini) =>
         {
-            solar.MinHitPoints = (float)ini.GetValueInt(0);
-            if (ini.IsValueEmpty(1))
+            solar.MinHitPoints = (float)ini.GetInt(0);
+            if (ini.IsEmpty(1))
             {
                 solar.MaxHitPoints = solar.MinHitPoints;
             }
             else
             {
-                solar.MaxHitPoints = (float)ini.GetValueInt(1);
+                solar.MaxHitPoints = (float)ini.GetInt(1);
             }
         },
         ["difficulty"] = (solar, ini) =>
         {
-            solar.MinDifficulty = ini.GetValueFloat(0);
-            solar.MaxDifficulty = ini.GetValueFloat(1);
+            solar.MinDifficulty = ini.GetFloat(0);
+            solar.MaxDifficulty = ini.GetFloat(1);
         },
         ["only_allowed_in_zone_type"] = (solar, ini) =>
         {
             solar.ZoneTypes = ZoneProperties.None;
-            for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
             {
                 ZoneProperties zoneType = ZoneProperties.None;
-                Common.Archetype.FindName(s_zoneTypeNames.AsSpan(), ini.GetValueString(valueIndex), ref zoneType);
+                Common.Archetype.FindName(s_zoneTypeNames.AsSpan(), ini.GetString(valueIndex), ref zoneType);
                 solar.ZoneTypes |= zoneType;
             }
         },
-        ["pilot_choices"] = (solar, ini) => solar.PilotChoices = ini.GetValueInt(0),
+        ["pilot_choices"] = (solar, ini) => solar.PilotChoices = ini.GetInt(0),
     };
 
-    public static void ReadAll(IniFileReader ini)
+    public static void ReadAll(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -141,19 +142,19 @@ public class KillableSolar
         new() { Name = "crystal", Value = ZoneProperties.Crystal },
     ];
 
-    internal static void ReadFactions(IniFileReader ini, ref bool allFactions, VectorSet<ReputationGroupId> factions)
+    internal static void ReadFactions(IniReader ini, ref bool allFactions, VectorSet<ReputationGroupId> factions)
     {
-        if (string.Equals(ini.GetValueString(), "all", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.Value, "all", StringComparison.OrdinalIgnoreCase))
         {
             allFactions = true;
             return;
         }
 
         allFactions = false;
-        for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+        for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
         {
             ReputationGroupId group = default;
-            Reputations.GetReputationGroup(ref group, ini.GetValueString(valueIndex));
+            Reputations.GetReputationGroup(ref group, ini.GetString(valueIndex));
             factions.AddUnique(group);
         }
     }

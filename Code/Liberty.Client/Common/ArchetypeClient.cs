@@ -5,6 +5,7 @@ using Liberty.Engine.Scene;
 using Liberty.Files;
 using Liberty.Files.Utf;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -19,13 +20,13 @@ public static class ArchetypeClient
         public ArchetypeClient.HitEffect Clone() =>
             new ArchetypeClient.HitEffect { Threshold = Threshold, EffectIds = [.. EffectIds], Effects = [.. Effects] };
 
-        internal static void ReadInto(IniFileReader ini, List<ArchetypeClient.HitEffect> effects)
+        internal static void ReadInto(IniReader ini, List<ArchetypeClient.HitEffect> effects)
         {
-            ArchetypeClient.HitEffect effect = new() { Threshold = ini.GetValueFloat(0) };
+            ArchetypeClient.HitEffect effect = new() { Threshold = ini.GetFloat(0) };
             effects.Add(effect);
-            for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
             {
-                effect.EffectIds.Add(new IdString(ini.GetValueString(valueIndex)).Id);
+                effect.EffectIds.Add(new IdString(ini.GetString(valueIndex)).Id);
             }
         }
 
@@ -201,23 +202,23 @@ public static class ArchetypeClient
             LodsApplied = false;
         }
 
-        public virtual bool Read(IniFileReader ini)
+        public virtual bool Read(IniReader ini)
         {
             if (ini.IsValue("material_library"))
             {
-                int id = !ini.IsValueEmpty(2) ? ini.GetValueInt(2) : -1;
-                MaterialLibraries.Add(new ArchetypeClient.MaterialLibraryFile(new UniqueCacheString(ini.GetValueString()), id));
+                int id = !ini.IsEmpty(2) ? ini.GetInt(2) : -1;
+                MaterialLibraries.Add(new ArchetypeClient.MaterialLibraryFile(new UniqueCacheString(ini.Value), id));
             }
             else if (LodRanges.ReadValue(ini, ref Lods))
             {
             }
             else if (ini.IsValue("distance_render"))
             {
-                DistanceRender = ini.GetValueFloat(0);
+                DistanceRender = ini.GetFloat(0);
             }
             else if (ini.IsValue("envmap_material"))
             {
-                EnvmapMaterial = new UniqueCacheString(ini.GetValueString());
+                EnvmapMaterial = new UniqueCacheString(ini.Value);
             }
             else if (ini.IsValue("surface_hit_effects"))
             {
@@ -230,7 +231,7 @@ public static class ArchetypeClient
             return true;
         }
 
-        public virtual void ReadLod(IniFileReader ini) => LodRanges.ReadSection(ini, ref Lods);
+        public virtual void ReadLod(IniReader ini) => LodRanges.ReadSection(ini, ref Lods);
 
         public virtual void Redefine(Archetype.IClientObject? other)
         {
@@ -369,9 +370,9 @@ public static class ArchetypeClient
             CameraTurnLookAheadSlerpAmount = other.CameraTurnLookAheadSlerpAmount;
         }
 
-        internal static float ReadTurnAngle(IniFileReader ini)
+        internal static float ReadTurnAngle(IniReader ini)
         {
-            float angle = ini.GetValueFloat(0);
+            float angle = ini.GetFloat(0);
             if (angle < 0.0f)
             {
                 angle = 0.0f;
@@ -393,7 +394,7 @@ public static class ArchetypeClient
             CameraTurnLookAheadSlerpAmount = 0.5f;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -402,32 +403,32 @@ public static class ArchetypeClient
 
             if (ini.IsValue("bay_doors_open_snd"))
             {
-                BayDoorsOpenSound = new IdString(ini.GetValueString());
+                BayDoorsOpenSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("bay_doors_close_snd"))
             {
-                BayDoorsCloseSound = new IdString(ini.GetValueString());
+                BayDoorsCloseSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("cockpit"))
             {
-                Cockpit = new UniqueCacheString(ini.GetValueString());
+                Cockpit = new UniqueCacheString(ini.Value);
             }
             else if (ini.IsValue("pilot_mesh"))
             {
-                PilotMesh = new IdString(ini.GetValueString());
+                PilotMesh = new IdString(ini.Value);
             }
             else if (ini.IsValue("camera_offset"))
             {
-                CameraOffsetUp = ini.GetValueFloat(0);
-                CameraOffsetBack = ini.GetValueFloat(1);
+                CameraOffsetUp = ini.GetFloat(0);
+                CameraOffsetBack = ini.GetFloat(1);
             }
             else if (ini.IsValue("camera_angular_slerp_multiplier"))
             {
-                CameraAngularSlerpMultiplier = ini.GetValueFloat(0);
+                CameraAngularSlerpMultiplier = ini.GetFloat(0);
             }
             else if (ini.IsValue("camera_angular_acceleration"))
             {
-                CameraAngularAcceleration = ini.GetValueFloat(0);
+                CameraAngularAcceleration = ini.GetFloat(0);
             }
             else if (ini.IsValue("camera_horizontal_turn_angle"))
             {
@@ -443,7 +444,7 @@ public static class ArchetypeClient
             }
             else if (ini.IsValue("camera_turn_look_ahead_slerp_amount"))
             {
-                CameraTurnLookAheadSlerpAmount = ini.GetValueFloat(0);
+                CameraTurnLookAheadSlerpAmount = ini.GetFloat(0);
             }
             else
             {
@@ -488,7 +489,7 @@ public static class ArchetypeClient
 
         public Solar() => ShapeName = "DEFAULT_TEXTURE";
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -497,15 +498,15 @@ public static class ArchetypeClient
 
             if (ini.IsValue("shape_name"))
             {
-                ShapeName = ini.GetValueString();
+                ShapeName = ini.Value;
             }
             else if (ini.IsValue("open_sound"))
             {
-                OpenSound = new IdString(ini.GetValueString());
+                OpenSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("close_sound"))
             {
-                CloseSound = new IdString(ini.GetValueString());
+                CloseSound = new IdString(ini.Value);
             }
             else
             {
@@ -542,7 +543,7 @@ public static class ArchetypeClient
 
         public Projectile() => ConstantEffectDelay = 0.0f;
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -551,15 +552,15 @@ public static class ArchetypeClient
 
             if (ini.IsValue("const_effect_delay"))
             {
-                ConstantEffectDelay = ini.GetValueFloat(0);
+                ConstantEffectDelay = ini.GetFloat(0);
             }
             else if (ini.IsValue("const_effect"))
             {
-                ConstantEffect = new IdString(ini.GetValueString());
+                ConstantEffect = new IdString(ini.Value);
             }
             else if (ini.IsValue("one_shot_sound"))
             {
-                OneShotSound = new IdString(ini.GetValueString());
+                OneShotSound = new IdString(ini.Value);
             }
             else
             {
@@ -630,7 +631,7 @@ public static class ArchetypeClient
             }
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -639,11 +640,11 @@ public static class ArchetypeClient
 
             if (ini.IsValue("munition_hit_effect"))
             {
-                HitEffectIds.Add(new IdString(ini.GetValueString()).Id);
+                HitEffectIds.Add(new IdString(ini.Value).Id);
             }
             else if (ini.IsValue("HP_trail_parent"))
             {
-                HardpointTrailParent = new CacheString(ini.GetValueString());
+                HardpointTrailParent = new CacheString(ini.Value);
             }
             else
             {
@@ -680,7 +681,7 @@ public static class ArchetypeClient
 
     public class Asteroid : ArchetypeClient.Root
     {
-        public override bool Read(IniFileReader ini) => base.Read(ini);
+        public override bool Read(IniReader ini) => base.Read(ini);
 
         public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
@@ -699,7 +700,7 @@ public static class ArchetypeClient
 
         public DynamicAsteroid() => HasParticleEffect = false;
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -708,7 +709,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("particle_effect"))
             {
-                ParticleEffect = ini.GetValueString();
+                ParticleEffect = ini.Value;
                 HasParticleEffect = true;
             }
             else
@@ -773,10 +774,10 @@ public static class ArchetypeClient
             CruiseDisruptEffect = other.CruiseDisruptEffect;
         }
 
-        internal static void ReadRange(IniFileReader ini, ref int low, ref int high)
+        internal static void ReadRange(IniReader ini, ref int low, ref int high)
         {
-            low = ini.GetValueInt(0);
-            high = ini.GetValueInt(1);
+            low = ini.GetInt(0);
+            high = ini.GetInt(1);
             if (low > high)
             {
                 high = low;
@@ -785,7 +786,7 @@ public static class ArchetypeClient
 
         public Engine() => OutsideSoundCone = global::Liberty.Audio.SoundCone.FullAngle;
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -794,35 +795,35 @@ public static class ArchetypeClient
 
             if (ini.IsValue("flame_effect"))
             {
-                FlameEffect = new IdString(ini.GetValueString(0));
+                FlameEffect = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("trail_effect"))
             {
-                TrailEffect = new IdString(ini.GetValueString(0));
+                TrailEffect = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("trail_effect_player"))
             {
-                TrailEffectPlayer = new IdString(ini.GetValueString(0));
+                TrailEffectPlayer = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("cruise_disrupt_effect"))
             {
-                CruiseDisruptEffect = new IdString(ini.GetValueString(0));
+                CruiseDisruptEffect = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("inside_sound_cone"))
             {
-                InsideSoundCone = (uint)ini.GetValueInt(0);
+                InsideSoundCone = (uint)ini.GetInt(0);
             }
             else if (ini.IsValue("outside_sound_cone"))
             {
-                OutsideSoundCone = (uint)ini.GetValueInt(0);
+                OutsideSoundCone = (uint)ini.GetInt(0);
             }
             else if (ini.IsValue("outside_cone_attenuation"))
             {
-                OutsideConeAttenuation = ini.GetValueFloat(0);
+                OutsideConeAttenuation = ini.GetFloat(0);
             }
             else if (ini.IsValue("rumble_sound"))
             {
-                RumbleSound = new IdString(ini.GetValueString());
+                RumbleSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("rumble_pitch_range"))
             {
@@ -834,11 +835,11 @@ public static class ArchetypeClient
             }
             else if (ini.IsValue("character_start_sound"))
             {
-                CharacterStartSound = new IdString(ini.GetValueString());
+                CharacterStartSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("character_loop_sound"))
             {
-                CharacterLoopSound = new IdString(ini.GetValueString());
+                CharacterLoopSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("character_pitch_range"))
             {
@@ -846,27 +847,27 @@ public static class ArchetypeClient
             }
             else if (ini.IsValue("cruise_start_sound"))
             {
-                CruiseStartSound = new IdString(ini.GetValueString());
+                CruiseStartSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("cruise_loop_sound"))
             {
-                CruiseLoopSound = new IdString(ini.GetValueString());
+                CruiseLoopSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("cruise_stop_sound"))
             {
-                CruiseStopSound = new IdString(ini.GetValueString());
+                CruiseStopSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("cruise_disrupt_sound"))
             {
-                CruiseDisruptSound = new IdString(ini.GetValueString());
+                CruiseDisruptSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("cruise_backfire_sound"))
             {
-                CruiseBackfireSound = new IdString(ini.GetValueString());
+                CruiseBackfireSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("engine_kill_sound"))
             {
-                EngineKillSound = new IdString(ini.GetValueString());
+                EngineKillSound = new IdString(ini.Value);
             }
             else
             {
@@ -907,7 +908,7 @@ public static class ArchetypeClient
             ShieldHitEffects = other.ShieldHitEffects.ConvertAll(effect => effect.Clone());
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -916,15 +917,15 @@ public static class ArchetypeClient
 
             if (ini.IsValue("shield_collapse_particle"))
             {
-                ShieldCollapseParticle = new IdString(ini.GetValueString());
+                ShieldCollapseParticle = new IdString(ini.Value);
             }
             else if (ini.IsValue("shield_collapse_sound"))
             {
-                ShieldCollapseSound = new IdString(ini.GetValueString());
+                ShieldCollapseSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("shield_rebuilt_sound"))
             {
-                ShieldRebuiltSound = new IdString(ini.GetValueString());
+                ShieldRebuiltSound = new IdString(ini.Value);
             }
             else if (ini.IsValue("shield_hit_effects"))
             {
@@ -980,7 +981,7 @@ public static class ArchetypeClient
             HardpointParticles = other.HardpointParticles;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -989,11 +990,11 @@ public static class ArchetypeClient
 
             if (ini.IsValue("particles"))
             {
-                Particles = new IdString(ini.GetValueString());
+                Particles = new IdString(ini.Value);
             }
             else if (ini.IsValue("hp_particles"))
             {
-                HardpointParticles = new CacheString(ini.GetValueString());
+                HardpointParticles = new CacheString(ini.Value);
             }
             else
             {
@@ -1046,7 +1047,7 @@ public static class ArchetypeClient
             }
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1055,19 +1056,19 @@ public static class ArchetypeClient
 
             if (ini.IsValue("flash_radius"))
             {
-                FlashRadius = ini.GetValueFloat(0);
+                FlashRadius = ini.GetFloat(0);
             }
             else if (ini.IsValue("light_anim"))
             {
-                LightAnimation = ini.GetValueString();
+                LightAnimation = ini.Value;
             }
             else if (ini.IsValue("flash_particle_name"))
             {
-                FlashParticleName = new IdString(ini.GetValueString());
+                FlashParticleName = new IdString(ini.Value);
             }
             else if (ini.IsValue("dry_fire_sound"))
             {
-                DryFireSound = new IdString(ini.GetValueString());
+                DryFireSound = new IdString(ini.Value);
             }
             else
             {
@@ -1099,7 +1100,7 @@ public static class ArchetypeClient
             TurretSound = other.TurretSound;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1108,7 +1109,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("turret_sound"))
             {
-                TurretSound = new IdString(ini.GetValueString());
+                TurretSound = new IdString(ini.Value);
             }
             else
             {
@@ -1160,7 +1161,7 @@ public static class ArchetypeClient
             LightsourceCone = 180.0f;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1185,34 +1186,34 @@ public static class ArchetypeClient
             }
             else if (ini.IsValue("avg_delay"))
             {
-                AverageDelay = ini.GetValueFloat(0);
+                AverageDelay = ini.GetFloat(0);
             }
             else if (ini.IsValue("intensity"))
             {
-                Intensity = ini.GetValueFloat(0);
+                Intensity = ini.GetFloat(0);
             }
             else if (ini.IsValue("bulb_size"))
             {
-                BulbSize = ini.GetValueFloat(0);
+                BulbSize = ini.GetFloat(0);
             }
             else if (ini.IsValue("glow_size"))
             {
-                GlowSize = ini.GetValueFloat(0);
+                GlowSize = ini.GetFloat(0);
             }
             else if (ini.IsValue("blink_duration"))
             {
-                BlinkDuration = ini.GetValueFloat(0);
+                BlinkDuration = ini.GetFloat(0);
             }
             else if (ini.IsValue("flare_cone"))
             {
-                float inner = ini.GetValueFloat(0);
-                float outer = ini.GetValueFloat(1);
+                float inner = ini.GetFloat(0);
+                float outer = ini.GetFloat(1);
                 FlareConeMin = (float)Math.Cos((double)(outer * MathConstants.DegreesToRadians));
                 FlareConeMax = (float)Math.Cos((double)(inner * MathConstants.DegreesToRadians));
             }
             else if (ini.IsValue("lightsource_cone"))
             {
-                LightsourceCone = ini.GetValueFloat(0);
+                LightsourceCone = ini.GetFloat(0);
             }
             else
             {
@@ -1258,7 +1259,7 @@ public static class ArchetypeClient
 
         public Tractor() => Color[0] = Color[1] = Color[2] = 255;
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1269,16 +1270,16 @@ public static class ArchetypeClient
             {
                 for (uint component = 0; component < 3; component++)
                 {
-                    Color[component] = (byte)FloatToInt(ini.GetValueFloat(component));
+                    Color[component] = (byte)FloatToInt(ini.GetFloat(component));
                 }
             }
             else if (ini.IsValue("operating_effect"))
             {
-                OperatingEffect = new IdString(ini.GetValueString());
+                OperatingEffect = new IdString(ini.Value);
             }
             else if (ini.IsValue("tractor_complete_snd"))
             {
-                TractorCompleteSound = new IdString(ini.GetValueString());
+                TractorCompleteSound = new IdString(ini.Value);
             }
             else
             {
@@ -1315,7 +1316,7 @@ public static class ArchetypeClient
 
         public AttachedEffect() => UseThrottle = false;
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1324,11 +1325,11 @@ public static class ArchetypeClient
 
             if (ini.IsValue("particles"))
             {
-                Particles = new IdString(ini.GetValueString());
+                Particles = new IdString(ini.Value);
             }
             else if (ini.IsValue("use_throttle"))
             {
-                UseThrottle = ini.GetValueBool(0);
+                UseThrottle = ini.GetBool(0);
             }
             else
             {
@@ -1359,7 +1360,7 @@ public static class ArchetypeClient
             UseSound = other.UseSound;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1368,7 +1369,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("use_sound"))
             {
-                UseSound = new IdString(ini.GetValueString());
+                UseSound = new IdString(ini.Value);
             }
             else
             {
@@ -1482,7 +1483,7 @@ public static class ArchetypeClient
             ("spin_accel", (self, value) => self.SpinAcceleration = value),
         ];
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1492,7 +1493,7 @@ public static class ArchetypeClient
             {
                 if (ini.IsValue(key.name))
                 {
-                    key.member(this, new IdString(ini.GetValueString()));
+                    key.member(this, new IdString(ini.Value));
                     return true;
                 }
             }
@@ -1500,7 +1501,7 @@ public static class ArchetypeClient
             {
                 if (ini.IsValue(key.name))
                 {
-                    key.member(this, ini.GetValueFloat(0));
+                    key.member(this, ini.GetFloat(0));
                     return true;
                 }
             }
@@ -1587,7 +1588,7 @@ public static class ArchetypeClient
             ActiveEffect = other.ActiveEffect;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
@@ -1596,7 +1597,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("active_effect"))
             {
-                ActiveEffect = new IdString(ini.GetValueString());
+                ActiveEffect = new IdString(ini.Value);
             }
             else
             {
@@ -1886,7 +1887,7 @@ public static class ArchetypeClient
 
         public static void LoadFile(string file, bool reload)
         {
-            IniFileReader ini = new();
+            IniReader ini = new();
             if (!ini.Open(file))
             {
                 return;
@@ -1905,7 +1906,7 @@ public static class ArchetypeClient
                 {
                     if (ini.IsValue("nickname"))
                     {
-                        sound.Nickname = ini.GetValueString();
+                        sound.Nickname = ini.Value;
                     }
                     else
                     {
@@ -2174,30 +2175,30 @@ public static class ArchetypeClient
             }
         }
 
-        public void Read(IniFileReader ini)
+        public void Read(IniReader ini)
         {
             if (ini.IsValue("file"))
             {
-                File = new UniqueCacheString(ini.GetValueString());
+                File = new UniqueCacheString(ini.Value);
                 return;
             }
 
             if (ini.IsValue("attenuation"))
             {
-                Attenuation = FloatToInt(ini.GetValueFloat(0));
+                Attenuation = FloatToInt(ini.GetFloat(0));
                 return;
             }
 
             if (ini.IsValue("range"))
             {
-                MinDistance = ini.GetValueFloat(0);
-                if (ini.IsValueEmpty(1))
+                MinDistance = ini.GetFloat(0);
+                if (ini.IsEmpty(1))
                 {
                     MaxDistance = RangeScale * MinDistance;
                 }
                 else
                 {
-                    MaxDistance = ini.GetValueFloat(1);
+                    MaxDistance = ini.GetFloat(1);
                 }
 
                 return;
@@ -2205,7 +2206,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("persistent"))
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 if (string.Equals("space", value, StringComparison.OrdinalIgnoreCase))
                 {
                     Persistence = SoundPersistence.Space;
@@ -2224,7 +2225,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("type"))
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 foreach (var entry in s_soundTypes)
                 {
                     if (string.Equals(value, entry.name, StringComparison.OrdinalIgnoreCase))
@@ -2246,7 +2247,7 @@ public static class ArchetypeClient
 
             if (ini.IsValue("is_2d"))
             {
-                Is2d = ini.GetValueBool(0);
+                Is2d = ini.GetBool(0);
                 return;
             }
 
@@ -2260,7 +2261,7 @@ public static class ArchetypeClient
             {
                 RandomPitch = true;
                 PitchBendable = true;
-                PitchRange = FloatToInt(ini.GetValueFloat(0));
+                PitchRange = FloatToInt(ini.GetFloat(0));
                 return;
             }
 
@@ -2275,12 +2276,12 @@ public static class ArchetypeClient
             }
             else
             {
-                Log.Warning($"unknown [Sound] parameter {ini.GetValueName()}.");
+                Log.Warning($"unknown [Sound] parameter {ini.Name}.");
                 return;
             }
 
             IdString name = new();
-            name = ini.GetValueString();
+            name = ini.Value;
             for (; level < 2; level++)
             {
                 LodSoundNicknames[level] = name;

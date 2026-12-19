@@ -4,6 +4,7 @@ using System.IO;
 using Liberty.Engine.Scene;
 using Liberty.Game.Server.Players;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Server;
 
@@ -340,7 +341,7 @@ public static class GameApi
         return true;
     }
 
-    public static void BuildSystemReader(IniFileReader ini, SystemId system)
+    public static void BuildSystemReader(IniReader ini, SystemId system)
     {
         ini.Close();
 

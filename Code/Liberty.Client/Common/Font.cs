@@ -7,6 +7,7 @@ using Liberty.Client.Interface;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Platform.Interop;
+using Liberty.Files.Ini;
 
 namespace Liberty.Client.Common;
 
@@ -92,7 +93,7 @@ public static class Font
     {
         string path = DataFolder.Path(file);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             return;
@@ -112,15 +113,15 @@ public static class Font
             {
                 if (ini.IsValue("nickname"))
                 {
-                    nickname = ini.GetValueString() ?? "";
+                    nickname = ini.Value ?? "";
                 }
                 else if (ini.IsValue("font"))
                 {
-                    face = ini.GetValueString(0) ?? "";
+                    face = ini.GetString(0) ?? "";
                 }
                 else if (ini.IsValue("fixed_height"))
                 {
-                    fixedHeight = ini.GetValueFloat(0);
+                    fixedHeight = ini.GetFloat(0);
                 }
             }
 

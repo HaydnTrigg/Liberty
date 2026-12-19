@@ -1,4 +1,5 @@
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -24,10 +25,10 @@ public class DistanceCircleCondition : TriggerCondition
 
     public float PlaneOffset;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Object = ini.GetValueString(0);
-        Circle = ini.GetValueString(1);
+        Object = ini.GetString(0);
+        Circle = ini.GetString(1);
     }
 
     public override void Activate()

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -6,7 +7,7 @@ public static class WeaponModifierDatabase
 {
     public static void Load(string fileName)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(fileName))
         {
             Log.Error($"Failed to open WeaponMod file {fileName}.");
@@ -24,7 +25,7 @@ public static class WeaponModifierDatabase
             {
                 if (ini.IsValue("nickname"))
                 {
-                    uint weapon = NicknameId.Create(ini.GetValueString());
+                    uint weapon = NicknameId.Create(ini.Value);
                     if (!s_weaponModifiers.TryGetValue(weapon, out modifiers))
                     {
                         modifiers = [];
@@ -33,8 +34,8 @@ public static class WeaponModifierDatabase
                 }
                 else if (ini.IsValue("shield_mod") && modifiers != null)
                 {
-                    uint shield = NicknameId.Create(ini.GetValueString(0));
-                    modifiers.TryAdd(shield, ini.GetValueFloat(1));
+                    uint shield = NicknameId.Create(ini.GetString(0));
+                    modifiers.TryAdd(shield, ini.GetFloat(1));
                 }
             }
         }

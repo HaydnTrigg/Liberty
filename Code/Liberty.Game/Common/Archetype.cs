@@ -8,6 +8,7 @@ using Liberty.Engine.Scene.Animation;
 using Liberty.Files;
 using Liberty.Files.Utf;
 using Liberty.Platform;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -58,9 +59,9 @@ public static class Archetype
 
         void Release();
 
-        bool Read(IniFileReader ini);
+        bool Read(IniReader ini);
 
-        void ReadLod(IniFileReader ini);
+        void ReadLod(IniReader ini);
 
         void Redefine(Archetype.IClientObject? other);
 
@@ -198,43 +199,43 @@ public static class Archetype
             return EngineHost.Engine.CreateInstance(EngineLease.Archetype, handler);
         }
 
-        public virtual bool Read(IniFileReader ini)
+        public virtual bool Read(IniReader ini)
         {
             if (ini.IsValue("nickname"))
             {
-                Nickname = new IdString(ini.GetValueString(0));
+                Nickname = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("DA_archetype") || ini.IsValue("attachment_archetype"))
             {
-                ArchetypeFile = new UniqueCacheString(ini.GetValueString(0));
+                ArchetypeFile = new UniqueCacheString(ini.GetString(0));
             }
             else if (ini.IsValue("type"))
             {
-                Type = DecodeType(ini.GetValueString(0));
+                Type = DecodeType(ini.GetString(0));
             }
             else if (ini.IsValue("ids_name"))
             {
-                IdsName = (StringId)ini.GetValueInt(0);
+                IdsName = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("ids_info"))
             {
-                IdsInfo = (StringId)ini.GetValueInt(0);
+                IdsInfo = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("explosion_arch"))
             {
-                ExplosionArchetype = new IdString(ini.GetValueString(0));
+                ExplosionArchetype = new IdString(ini.GetString(0));
             }
             else if (ini.IsValue("explosion_resistance"))
             {
-                ExplosionResistance = ini.GetValueFloat(0);
+                ExplosionResistance = ini.GetFloat(0);
             }
             else if (ini.IsValue("hit_pts"))
             {
-                HitPoints = ini.GetValueFloat(0);
+                HitPoints = ini.GetFloat(0);
             }
             else if (ini.IsValue("mass"))
             {
-                Mass = ini.GetValueFloat(0);
+                Mass = ini.GetFloat(0);
             }
             else if (ini.IsValue("rotation_inertia"))
             {
@@ -243,7 +244,7 @@ public static class Archetype
             }
             else if (ini.IsValue("phantom_physics"))
             {
-                PhantomPhysics = ini.GetValueBool(0);
+                PhantomPhysics = ini.GetBool(0);
             }
             else if (ini.IsValue("mission_property"))
             {
@@ -513,44 +514,44 @@ public static class Archetype
 
         private static readonly IniFields<EquippedObject> s_fields = new()
         {
-            ["docking_camera"] = (archetype, ini) => archetype.DockingCamera = ini.GetValueBool(0),
+            ["docking_camera"] = (archetype, ini) => archetype.DockingCamera = ini.GetBool(0),
             ["docking_sphere"] = (archetype, ini) =>
             {
                 Archetype.DockHardpointInfo dock = new();
                 TerminalType type = default;
-                dock.Type = FindName(s_dockTypes, ini.GetValueString(0), ref type) ? type : TerminalType.None;
-                dock.Hardpoint = new CacheString(ini.GetValueString(1).ToLowerInvariant());
-                dock.Radius = ini.GetValueFloat(2);
-                if (!ini.IsValueEmpty(3))
+                dock.Type = FindName(s_dockTypes, ini.GetString(0), ref type) ? type : TerminalType.None;
+                dock.Hardpoint = new CacheString(ini.GetString(1).ToLowerInvariant());
+                dock.Radius = ini.GetFloat(2);
+                if (!ini.IsEmpty(3))
                 {
-                    dock.Animation = new CacheString(ini.GetValueString(3));
+                    dock.Animation = new CacheString(ini.GetString(3));
                 }
                 archetype.DockInfo.Add(dock);
             },
             ["fuse"] = (archetype, ini) =>
             {
                 Archetype.FuseIgnition fuse = new();
-                fuse.Fuse = new IdString(ini.GetValueString(0));
-                fuse.StartTime = ini.GetValueFloat(1);
-                fuse.HitPoints = ini.GetValueFloat(2);
+                fuse.Fuse = new IdString(ini.GetString(0));
+                fuse.StartTime = ini.GetFloat(1);
+                fuse.HitPoints = ini.GetFloat(2);
                 archetype.FuseIgnitions.Add(fuse);
             },
             ["shield_link"] = (archetype, ini) =>
             {
                 Archetype.ShieldLink link = new();
                 archetype.ShieldLinks.Add(link);
-                link.ShieldArchetype = new IdString(ini.GetValueString(0));
+                link.ShieldArchetype = new IdString(ini.GetString(0));
                 link.ShieldId = archetype.ShieldIdMaker.CreateShieldId();
-                link.Hardpoint = new CacheString(ini.GetValueString(1));
-                for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                link.Hardpoint = new CacheString(ini.GetString(1));
+                for (uint valueIndex = 2; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    link.LinkedHardpoints.Add(new CacheString(ini.GetValueString(valueIndex)));
+                    link.LinkedHardpoints.Add(new CacheString(ini.GetString(valueIndex)));
                 }
             },
-            ["nomad"] = (archetype, ini) => archetype.Nomad = ini.GetValueBool(0),
+            ["nomad"] = (archetype, ini) => archetype.Nomad = ini.GetBool(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root other)
         {
@@ -700,38 +701,38 @@ public static class Archetype
             ShieldBatteryLimit = -1;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             if (base.Read(ini))
             {
             }
             else if (ini.IsValue("bay_door_anim"))
             {
-                BayDoorAnimation = new CacheString(ini.GetValueString());
+                BayDoorAnimation = new CacheString(ini.Value);
             }
             else if (ini.IsValue("HP_bay_surface"))
             {
-                BaySurfaceHardpoint = new CacheString(ini.GetValueString());
+                BaySurfaceHardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("HP_bay_external"))
             {
-                BayExternalHardpoint = new CacheString(ini.GetValueString());
+                BayExternalHardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("HP_tractor_source"))
             {
-                TractorSourceHardpoint = new CacheString(ini.GetValueString());
+                TractorSourceHardpoint = new CacheString(ini.Value);
             }
             else if (ini.IsValue("num_exhaust_nozzles"))
             {
-                ExhaustNozzleCount = ini.GetValueInt(0);
+                ExhaustNozzleCount = ini.GetInt(0);
             }
             else if (ini.IsValue("hold_size"))
             {
-                HoldSize = ini.GetValueFloat(0);
+                HoldSize = ini.GetFloat(0);
             }
             else if (ini.IsValue("linear_drag"))
             {
-                LinearDrag = ini.GetValueFloat(0);
+                LinearDrag = ini.GetFloat(0);
             }
             else if (ini.IsValue("angular_drag"))
             {
@@ -743,43 +744,43 @@ public static class Archetype
             }
             else if (ini.IsValue("nudge_force"))
             {
-                NudgeForce = ini.GetValueFloat(0);
+                NudgeForce = ini.GetFloat(0);
             }
             else if (ini.IsValue("strafe_force"))
             {
-                StrafeForce = ini.GetValueFloat(0);
+                StrafeForce = ini.GetFloat(0);
             }
             else if (ini.IsValue("strafe_power_usage"))
             {
-                StrafePowerUsage = ini.GetValueFloat(0);
+                StrafePowerUsage = ini.GetFloat(0);
             }
             else if (ini.IsValue("ids_info1"))
             {
-                IdsInfo1 = (StringId)ini.GetValueInt(0);
+                IdsInfo1 = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("ids_info2"))
             {
-                IdsInfo2 = (StringId)ini.GetValueInt(0);
+                IdsInfo2 = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("ids_info3"))
             {
-                IdsInfo3 = (StringId)ini.GetValueInt(0);
+                IdsInfo3 = (StringId)ini.GetInt(0);
             }
             else if (ini.IsValue("ship_class"))
             {
-                ShipClass = (uint)ini.GetValueInt(0);
+                ShipClass = (uint)ini.GetInt(0);
             }
             else if (ini.IsValue("nanobot_limit"))
             {
-                NanobotLimit = ini.GetValueInt(0);
+                NanobotLimit = ini.GetInt(0);
             }
             else if (ini.IsValue("shield_battery_limit"))
             {
-                ShieldBatteryLimit = ini.GetValueInt(0);
+                ShieldBatteryLimit = ini.GetInt(0);
             }
             else if (ini.IsValue("max_bank_angle"))
             {
-                float angle = ini.GetValueFloat(0);
+                float angle = ini.GetFloat(0);
                 MaxBankAngle = (angle > 180.0f ? 180.0f : angle) * 0.017453292f;
             }
             else if (((ICommReferrable)this).ReadCommIniData(ini))
@@ -787,15 +788,15 @@ public static class Archetype
             }
             else if (ini.IsValue("hp_type"))
             {
-                HardpointType type = DecodeHardpointType(ini.GetValueString(0));
+                HardpointType type = DecodeHardpointType(ini.GetString(0));
                 if (type != HardpointType.None)
                 {
                     HardpointsOfType line = new();
                     HardpointTypes.Add(line);
                     line.Type = type;
-                    for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 1; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        line.Hardpoints.Add(new CacheString(ini.GetValueString(valueIndex)));
+                        line.Hardpoints.Add(new CacheString(ini.GetString(valueIndex)));
                     }
                 }
             }
@@ -875,15 +876,15 @@ public static class Archetype
 
         private static readonly IniFields<Solar> s_fields = new()
         {
-            ["toughness"] = (archetype, ini) => archetype.Toughness = ini.GetValueInt(0),
-            ["destructible"] = (archetype, ini) => archetype.Destructible = ini.GetValueBool(0),
-            ["open_anim"] = (archetype, ini) => archetype.OpenAnimation = ini.GetValueString(),
-            ["loadout"] = (archetype, ini) => archetype.LoadoutId = ini.GetValueString(),
-            ["jump_out_hp"] = (archetype, ini) => archetype.JumpOutHardpoint = ini.GetValueString(),
-            ["solar_radius"] = (archetype, ini) => archetype.SolarRadius = ini.GetValueFloat(0),
+            ["toughness"] = (archetype, ini) => archetype.Toughness = ini.GetInt(0),
+            ["destructible"] = (archetype, ini) => archetype.Destructible = ini.GetBool(0),
+            ["open_anim"] = (archetype, ini) => archetype.OpenAnimation = ini.Value,
+            ["loadout"] = (archetype, ini) => archetype.LoadoutId = ini.Value,
+            ["jump_out_hp"] = (archetype, ini) => archetype.JumpOutHardpoint = ini.Value,
+            ["solar_radius"] = (archetype, ini) => archetype.SolarRadius = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -944,25 +945,25 @@ public static class Archetype
         {
             ["inherit"] = (archetype, ini) =>
             {
-                Archetype.Equipment? @base = s_equipment.Get(ArchetypeId.FromNickname(ini.GetValueString()));
+                Archetype.Equipment? @base = s_equipment.Get(ArchetypeId.FromNickname(ini.Value));
                 if (@base != null)
                 {
                     InheritEquipment(archetype, @base);
                 }
                 else
                 {
-                    Log.Warning($"'inherit' failed. couldn't find {ini.GetValueString()}");
+                    Log.Warning($"'inherit' failed. couldn't find {ini.Value}");
                 }
             },
             ["use_count"] = (archetype, ini) => { },
-            ["units_per_container"] = (archetype, ini) => archetype.UnitsPerContainer = (uint)ini.GetValueInt(0),
-            ["hit_pts"] = (archetype, ini) => archetype.HitPoints = ini.GetValueFloat(0),
-            ["volume"] = (archetype, ini) => archetype.Volume = ini.GetValueFloat(0),
-            ["tractored_explosion"] = (archetype, ini) => archetype.TractoredExplosion = ini.GetValueString(),
-            ["lootable"] = (archetype, ini) => archetype.Lootable = ini.GetValueBool(0),
+            ["units_per_container"] = (archetype, ini) => archetype.UnitsPerContainer = (uint)ini.GetInt(0),
+            ["hit_pts"] = (archetype, ini) => archetype.HitPoints = ini.GetFloat(0),
+            ["volume"] = (archetype, ini) => archetype.Volume = ini.GetFloat(0),
+            ["tractored_explosion"] = (archetype, ini) => archetype.TractoredExplosion = ini.Value,
+            ["lootable"] = (archetype, ini) => archetype.Lootable = ini.GetBool(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1019,11 +1020,11 @@ public static class Archetype
 
         private static readonly IniFields<Commodity> s_fields = new()
         {
-            ["decay_per_second"] = (archetype, ini) => archetype.DecayPerSecond = ini.GetValueFloat(0),
-            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.GetValueString())),
+            ["decay_per_second"] = (archetype, ini) => archetype.DecayPerSecond = ini.GetFloat(0),
+            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.Value)),
             ["pod_appearance"] = (archetype, ini) =>
             {
-                Archetype.Equipment? pod = s_equipment.Get(new IdString(ini.GetValueString()));
+                Archetype.Equipment? pod = s_equipment.Get(new IdString(ini.Value));
                 if (pod != null && pod.GetClassType() == ClassType.CargoPod)
                 {
                     archetype.PodAppearance = (Archetype.CargoPod)pod;
@@ -1031,7 +1032,7 @@ public static class Archetype
             },
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1088,13 +1089,13 @@ public static class Archetype
 
         private static readonly IniFields<Power> s_fields = new()
         {
-            ["capacity"] = (archetype, ini) => archetype.Capacity = ini.GetValueFloat(0),
-            ["charge_rate"] = (archetype, ini) => archetype.ChargeRate = ini.GetValueFloat(0),
-            ["thrust_capacity"] = (archetype, ini) => archetype.ThrustCapacity = ini.GetValueFloat(0),
-            ["thrust_charge_rate"] = (archetype, ini) => archetype.ThrustChargeRate = ini.GetValueFloat(0),
+            ["capacity"] = (archetype, ini) => archetype.Capacity = ini.GetFloat(0),
+            ["charge_rate"] = (archetype, ini) => archetype.ChargeRate = ini.GetFloat(0),
+            ["thrust_capacity"] = (archetype, ini) => archetype.ThrustCapacity = ini.GetFloat(0),
+            ["thrust_charge_rate"] = (archetype, ini) => archetype.ThrustChargeRate = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1139,12 +1140,12 @@ public static class Archetype
 
         private static readonly IniFields<Scanner> s_fields = new()
         {
-            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetValueFloat(0),
-            ["range"] = (archetype, ini) => archetype.Range = ini.GetValueFloat(0),
-            ["cargo_scan_range"] = (archetype, ini) => archetype.CargoScanRange = ini.GetValueFloat(0),
+            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetFloat(0),
+            ["range"] = (archetype, ini) => archetype.Range = ini.GetFloat(0),
+            ["cargo_scan_range"] = (archetype, ini) => archetype.CargoScanRange = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1181,11 +1182,11 @@ public static class Archetype
 
         private static readonly IniFields<Light> s_fields = new()
         {
-            ["always_on"] = (archetype, ini) => archetype.AlwaysOn = ini.GetValueBool(0),
-            ["docking_light"] = (archetype, ini) => archetype.DockingLight = ini.GetValueBool(0),
+            ["always_on"] = (archetype, ini) => archetype.AlwaysOn = ini.GetBool(0),
+            ["docking_light"] = (archetype, ini) => archetype.DockingLight = ini.GetBool(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
     }
 
     public class Tractor : Archetype.Equipment
@@ -1217,11 +1218,11 @@ public static class Archetype
 
         private static readonly IniFields<Tractor> s_fields = new()
         {
-            ["max_length"] = (archetype, ini) => archetype.MaxLength = ini.GetValueFloat(0),
-            ["reach_speed"] = (archetype, ini) => archetype.ReachSpeed = ini.GetValueFloat(0),
+            ["max_length"] = (archetype, ini) => archetype.MaxLength = ini.GetFloat(0),
+            ["reach_speed"] = (archetype, ini) => archetype.ReachSpeed = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1259,10 +1260,10 @@ public static class Archetype
 
         private static readonly IniFields<RepairDroid> s_fields = new()
         {
-            ["repair_rate"] = (archetype, ini) => archetype.RepairRate = ini.GetValueFloat(0),
+            ["repair_rate"] = (archetype, ini) => archetype.RepairRate = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1297,10 +1298,10 @@ public static class Archetype
 
         private static readonly IniFields<RepairKit> s_fields = new()
         {
-            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.GetValueString())),
+            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.Value)),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override Archetype.Equipment? GetLootAppearance()
         {
@@ -1334,10 +1335,10 @@ public static class Archetype
 
         private static readonly IniFields<ShieldBattery> s_fields = new()
         {
-            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.GetValueString())),
+            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.Value)),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override Archetype.Equipment? GetLootAppearance()
         {
@@ -1378,10 +1379,10 @@ public static class Archetype
 
         private static readonly IniFields<InternalFxEquip> s_fields = new()
         {
-            ["use_animation"] = (archetype, ini) => archetype.UseAnimation = ini.GetValueString(),
+            ["use_animation"] = (archetype, ini) => archetype.UseAnimation = ini.Value,
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1440,16 +1441,16 @@ public static class Archetype
 
         private static readonly IniFields<Engine> s_fields = new()
         {
-            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetValueFloat(0),
-            ["cruise_power_usage"] = (archetype, ini) => archetype.CruisePowerUsage = ini.GetValueFloat(0),
-            ["cruise_charge_time"] = (archetype, ini) => archetype.CruiseChargeTime = ini.GetValueFloat(0),
-            ["max_force"] = (archetype, ini) => archetype.MaxForce = ini.GetValueFloat(0),
-            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetValueFloat(0),
-            ["indestructible"] = (archetype, ini) => archetype.Indestructible = ini.GetValueBool(0),
-            ["reverse_fraction"] = (archetype, ini) => archetype.ReverseFraction = ini.GetValueFloat(0),
+            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetFloat(0),
+            ["cruise_power_usage"] = (archetype, ini) => archetype.CruisePowerUsage = ini.GetFloat(0),
+            ["cruise_charge_time"] = (archetype, ini) => archetype.CruiseChargeTime = ini.GetFloat(0),
+            ["max_force"] = (archetype, ini) => archetype.MaxForce = ini.GetFloat(0),
+            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetFloat(0),
+            ["indestructible"] = (archetype, ini) => archetype.Indestructible = ini.GetBool(0),
+            ["reverse_fraction"] = (archetype, ini) => archetype.ReverseFraction = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1492,10 +1493,10 @@ public static class Archetype
 
         private static readonly IniFields<Armor> s_fields = new()
         {
-            ["hit_pts_scale"] = (archetype, ini) => archetype.HitPointsScale = ini.GetValueFloat(0),
+            ["hit_pts_scale"] = (archetype, ini) => archetype.HitPointsScale = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1540,15 +1541,15 @@ public static class Archetype
 
         private static readonly IniFields<AttachedEquipment> s_fields = new()
         {
-            ["separation_explosion"] = (archetype, ini) => archetype.SeparationExplosion = ini.GetValueString(0),
-            ["debris_type"] = (archetype, ini) => archetype.DebrisType = ini.GetValueString(0),
-            ["child_impulse"] = (archetype, ini) => archetype.ChildImpulse = ini.GetValueFloat(0),
-            ["parent_impulse"] = (archetype, ini) => archetype.ParentImpulse = ini.GetValueFloat(0),
-            ["HP_child"] = (archetype, ini) => archetype.ChildHardpoint = ini.GetValueString(0),
-            ["toughness"] = (archetype, ini) => archetype.Toughness = ini.GetValueInt(0),
+            ["separation_explosion"] = (archetype, ini) => archetype.SeparationExplosion = ini.GetString(0),
+            ["debris_type"] = (archetype, ini) => archetype.DebrisType = ini.GetString(0),
+            ["child_impulse"] = (archetype, ini) => archetype.ChildImpulse = ini.GetFloat(0),
+            ["parent_impulse"] = (archetype, ini) => archetype.ParentImpulse = ini.GetFloat(0),
+            ["HP_child"] = (archetype, ini) => archetype.ChildHardpoint = ini.GetString(0),
+            ["toughness"] = (archetype, ini) => archetype.Toughness = ini.GetInt(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1608,13 +1609,13 @@ public static class Archetype
         private static readonly IniFields<CloakingDevice> s_fields = new()
         {
             ["power_usage"] = (archetype, ini) => { },
-            ["cloakin_time"] = (archetype, ini) => archetype.CloakinTime = ini.GetValueFloat(0),
-            ["cloakout_time"] = (archetype, ini) => archetype.CloakoutTime = ini.GetValueFloat(0),
-            ["cloakin_fx"] = (archetype, ini) => archetype.CloakinFx = ini.GetValueString(),
-            ["cloakout_fx"] = (archetype, ini) => archetype.CloakoutFx = ini.GetValueString(),
+            ["cloakin_time"] = (archetype, ini) => archetype.CloakinTime = ini.GetFloat(0),
+            ["cloakout_time"] = (archetype, ini) => archetype.CloakoutTime = ini.GetFloat(0),
+            ["cloakin_fx"] = (archetype, ini) => archetype.CloakinFx = ini.Value,
+            ["cloakout_fx"] = (archetype, ini) => archetype.CloakoutFx = ini.Value,
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1681,24 +1682,24 @@ public static class Archetype
         {
             ["hp_type"] = (archetype, ini) =>
             {
-                archetype.HardpointType = DecodeHardpointType(ini.GetValueString(0));
+                archetype.HardpointType = DecodeHardpointType(ini.GetString(0));
                 if (archetype.HardpointType == HardpointType.None)
                 {
                     archetype.HardpointType = HardpointType.EliteShieldGenerator;
                 }
             },
-            ["shield_type"] = (archetype, ini) => archetype.ShieldType = ini.GetValueString(0),
-            ["regeneration_rate"] = (archetype, ini) => archetype.RegenerationRate = ini.GetValueFloat(0),
-            ["max_capacity"] = (archetype, ini) => archetype.MaxCapacity = ini.GetValueFloat(0),
-            ["constant_power_draw"] = (archetype, ini) => archetype.ConstantPowerDraw = ini.GetValueFloat(0),
-            ["rebuild_power_draw"] = (archetype, ini) => archetype.RebuildPowerDraw = ini.GetValueFloat(0),
-            ["offline_rebuild_time"] = (archetype, ini) => archetype.OfflineRebuildTime = ini.GetValueFloat(0),
-            ["offline_threshold"] = (archetype, ini) => archetype.OfflineThreshold = ini.GetValueFloat(0),
+            ["shield_type"] = (archetype, ini) => archetype.ShieldType = ini.GetString(0),
+            ["regeneration_rate"] = (archetype, ini) => archetype.RegenerationRate = ini.GetFloat(0),
+            ["max_capacity"] = (archetype, ini) => archetype.MaxCapacity = ini.GetFloat(0),
+            ["constant_power_draw"] = (archetype, ini) => archetype.ConstantPowerDraw = ini.GetFloat(0),
+            ["rebuild_power_draw"] = (archetype, ini) => archetype.RebuildPowerDraw = ini.GetFloat(0),
+            ["offline_rebuild_time"] = (archetype, ini) => archetype.OfflineRebuildTime = ini.GetFloat(0),
+            ["offline_threshold"] = (archetype, ini) => archetype.OfflineThreshold = ini.GetFloat(0),
             ["hp_shield_type"] = (archetype, ini) =>
             {
-                for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    HardpointType type = DecodeHardpointType(ini.GetValueString(valueIndex));
+                    HardpointType type = DecodeHardpointType(ini.GetString(valueIndex));
                     if (type != HardpointType.None)
                     {
                         archetype.ShieldHardpointTypes.Add(type);
@@ -1707,7 +1708,7 @@ public static class Archetype
             },
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1774,11 +1775,11 @@ public static class Archetype
 
         private static readonly IniFields<Thruster> s_fields = new()
         {
-            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetValueFloat(0),
-            ["max_force"] = (archetype, ini) => archetype.MaxForce = ini.GetValueFloat(0),
+            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetFloat(0),
+            ["max_force"] = (archetype, ini) => archetype.MaxForce = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1820,14 +1821,14 @@ public static class Archetype
         private static readonly IniFields<Launcher> s_fields = new()
         {
             ["damage_per_fire"] = (archetype, ini) => { },
-            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetValueFloat(0),
-            ["refire_delay"] = (archetype, ini) => archetype.RefireDelay = ini.GetValueFloat(0),
-            ["muzzle_velocity"] = (archetype, ini) => archetype.MuzzleVelocity = ini.GetValueFloat(0),
-            ["projectile_archetype"] = (archetype, ini) => archetype.ProjectileArchetype = ini.GetValueString(),
-            ["use_animation"] = (archetype, ini) => archetype.UseAnimation = ini.GetValueString(),
+            ["power_usage"] = (archetype, ini) => archetype.PowerUsage = ini.GetFloat(0),
+            ["refire_delay"] = (archetype, ini) => archetype.RefireDelay = ini.GetFloat(0),
+            ["muzzle_velocity"] = (archetype, ini) => archetype.MuzzleVelocity = ini.GetFloat(0),
+            ["projectile_archetype"] = (archetype, ini) => archetype.ProjectileArchetype = ini.Value,
+            ["use_animation"] = (archetype, ini) => archetype.UseAnimation = ini.Value,
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -1883,24 +1884,24 @@ public static class Archetype
 
         private static readonly IniFields<Gun> s_fields = new()
         {
-            ["dispersion_angle"] = (archetype, ini) => archetype.DispersionAngle = ini.GetValueFloat(0) * MathConstants.DegreesToRadians,
-            ["auto_turret"] = (archetype, ini) => archetype.AutoTurret = ini.GetValueBool(0),
-            ["turn_rate"] = (archetype, ini) => archetype.TurnRate = ini.GetValueFloat(0) * MathConstants.DegreesToRadians,
+            ["dispersion_angle"] = (archetype, ini) => archetype.DispersionAngle = ini.GetFloat(0) * MathConstants.DegreesToRadians,
+            ["auto_turret"] = (archetype, ini) => archetype.AutoTurret = ini.GetBool(0),
+            ["turn_rate"] = (archetype, ini) => archetype.TurnRate = ini.GetFloat(0) * MathConstants.DegreesToRadians,
             ["gun_azimuth"] = (archetype, ini) =>
             {
-                archetype.TurretLimits[0] = ini.GetValueFloat(0);
-                archetype.TurretLimits[1] = ini.GetValueFloat(1);
+                archetype.TurretLimits[0] = ini.GetFloat(0);
+                archetype.TurretLimits[1] = ini.GetFloat(1);
             },
             ["gun_elevation"] = (archetype, ini) =>
             {
-                archetype.TurretLimits[2] = ini.GetValueFloat(0);
-                archetype.TurretLimits[3] = ini.GetValueFloat(1);
+                archetype.TurretLimits[2] = ini.GetFloat(0);
+                archetype.TurretLimits[3] = ini.GetFloat(1);
             },
             ["hp_gun_type"] = (archetype, ini) =>
             {
-                for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    HardpointType type = DecodeHardpointType(ini.GetValueString(valueIndex));
+                    HardpointType type = DecodeHardpointType(ini.GetString(valueIndex));
                     if (type != HardpointType.None)
                     {
                         archetype.GunHardpointTypes.Add(type);
@@ -1909,7 +1910,7 @@ public static class Archetype
             },
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2045,12 +2046,12 @@ public static class Archetype
         {
             ["ai_range"] = (archetype, ini) =>
             {
-                float range = ini.GetValueFloat(0);
+                float range = ini.GetFloat(0);
                 archetype.AiRangeSquared = range * range;
             },
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2089,14 +2090,14 @@ public static class Archetype
 
         private static readonly IniFields<Projectile> s_fields = new()
         {
-            ["lifetime"] = (archetype, ini) => archetype.LifeTime = ini.GetValueFloat(0),
-            ["owner_safe_time"] = (archetype, ini) => archetype.OwnerSafeTime = ini.GetValueFloat(0),
-            ["requires_ammo"] = (archetype, ini) => archetype.RequiresAmmo = ini.GetValueBool(0),
-            ["force_gun_ori"] = (archetype, ini) => archetype.ForceGunOrientation = ini.GetValueBool(0),
-            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.GetValueString())),
+            ["lifetime"] = (archetype, ini) => archetype.LifeTime = ini.GetFloat(0),
+            ["owner_safe_time"] = (archetype, ini) => archetype.OwnerSafeTime = ini.GetFloat(0),
+            ["requires_ammo"] = (archetype, ini) => archetype.RequiresAmmo = ini.GetBool(0),
+            ["force_gun_ori"] = (archetype, ini) => archetype.ForceGunOrientation = ini.GetBool(0),
+            ["loot_appearance"] = (archetype, ini) => archetype.LootAppearance = s_equipment.Get(new IdString(ini.Value)),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2181,14 +2182,14 @@ public static class Archetype
 
         private static readonly IniFields<Munition> s_fields = new()
         {
-            ["damage"] = (archetype, ini) => archetype.HullDamage = ini.GetValueFloat(0),
-            ["hull_damage"] = (archetype, ini) => archetype.HullDamage = ini.GetValueFloat(0),
-            ["energy_damage"] = (archetype, ini) => archetype.EnergyDamage = ini.GetValueFloat(0),
-            ["weapon_type"] = (archetype, ini) => archetype.WeaponType = ini.GetValueString(),
-            ["motor"] = (archetype, ini) => archetype.MotorId = ini.GetValueString(),
+            ["damage"] = (archetype, ini) => archetype.HullDamage = ini.GetFloat(0),
+            ["hull_damage"] = (archetype, ini) => archetype.HullDamage = ini.GetFloat(0),
+            ["energy_damage"] = (archetype, ini) => archetype.EnergyDamage = ini.GetFloat(0),
+            ["weapon_type"] = (archetype, ini) => archetype.WeaponType = ini.Value,
+            ["motor"] = (archetype, ini) => archetype.MotorId = ini.Value,
             ["seeker"] = (archetype, ini) =>
             {
-                string? value = ini.GetValueString();
+                string? value = ini.Value;
                 if (string.Equals("dumb", value, StringComparison.OrdinalIgnoreCase))
                 {
                     archetype.Seeker = SeekerType.Dumb;
@@ -2203,27 +2204,27 @@ public static class Archetype
                 }
                 archetype.Type = archetype.Seeker != SeekerType.None ? ObjectType.Guided : ObjectType.Bullet;
             },
-            ["time_to_lock"] = (archetype, ini) => archetype.TimeToLock = ini.GetValueFloat(0),
-            ["seeker_range"] = (archetype, ini) => archetype.SeekerRange = ini.GetValueFloat(0),
-            ["seeker_fov_deg"] = (archetype, ini) => archetype.SeekerFovCosine = (float)Math.Cos((double)(ini.GetValueFloat(0) * MathConstants.DegreesToRadians)),
-            ["max_angular_velocity"] = (archetype, ini) => archetype.MaxAngularVelocity = ini.GetValueFloat(0),
+            ["time_to_lock"] = (archetype, ini) => archetype.TimeToLock = ini.GetFloat(0),
+            ["seeker_range"] = (archetype, ini) => archetype.SeekerRange = ini.GetFloat(0),
+            ["seeker_fov_deg"] = (archetype, ini) => archetype.SeekerFovCosine = (float)Math.Cos((double)(ini.GetFloat(0) * MathConstants.DegreesToRadians)),
+            ["max_angular_velocity"] = (archetype, ini) => archetype.MaxAngularVelocity = ini.GetFloat(0),
             ["detonation_dist"] = (archetype, ini) =>
             {
-                float distance = ini.GetValueFloat(0);
+                float distance = ini.GetFloat(0);
                 archetype.DetonationDistanceSquared = distance * distance;
             },
             ["hp_type"] = (archetype, ini) =>
             {
-                archetype.HardpointType = DecodeHardpointType(ini.GetValueString());
+                archetype.HardpointType = DecodeHardpointType(ini.Value);
                 if (archetype.HardpointType == HardpointType.None)
                 {
                     archetype.HardpointType = HardpointType.Gun;
                 }
             },
-            ["cruise_disruptor"] = (archetype, ini) => archetype.CruiseDisruptor = ini.GetValueBool(0),
+            ["cruise_disruptor"] = (archetype, ini) => archetype.CruiseDisruptor = ini.GetBool(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2317,14 +2318,14 @@ public static class Archetype
 
         private static readonly IniFields<Mine> s_fields = new()
         {
-            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetValueFloat(0),
-            ["detonation_dist"] = (archetype, ini) => archetype.DetonationDistance = ini.GetValueFloat(0),
-            ["seek_dist"] = (archetype, ini) => archetype.SeekDistance = ini.GetValueFloat(0),
-            ["acceleration"] = (archetype, ini) => archetype.Acceleration = ini.GetValueFloat(0),
-            ["top_speed"] = (archetype, ini) => archetype.TopSpeed = ini.GetValueFloat(0),
+            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetFloat(0),
+            ["detonation_dist"] = (archetype, ini) => archetype.DetonationDistance = ini.GetFloat(0),
+            ["seek_dist"] = (archetype, ini) => archetype.SeekDistance = ini.GetFloat(0),
+            ["acceleration"] = (archetype, ini) => archetype.Acceleration = ini.GetFloat(0),
+            ["top_speed"] = (archetype, ini) => archetype.TopSpeed = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2370,12 +2371,12 @@ public static class Archetype
 
         private static readonly IniFields<CounterMeasure> s_fields = new()
         {
-            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetValueFloat(0),
-            ["range"] = (archetype, ini) => archetype.Range = ini.GetValueFloat(0),
-            ["diversion_pctg"] = (archetype, ini) => archetype.DiversionPercentage = FloatToInt(ini.GetValueFloat(0)),
+            ["linear_drag"] = (archetype, ini) => archetype.LinearDrag = ini.GetFloat(0),
+            ["range"] = (archetype, ini) => archetype.Range = ini.GetFloat(0),
+            ["diversion_pctg"] = (archetype, ini) => archetype.DiversionPercentage = FloatToInt(ini.GetFloat(0)),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
 
         public override void Redefine(Archetype.Root root)
         {
@@ -2540,12 +2541,12 @@ public static class Archetype
 
         private static readonly IniFields<Asteroid> s_fields = new()
         {
-            ["detect_radius"] = (archetype, ini) => archetype.DetectRadius = ini.GetValueFloat(0),
-            ["explosion_offset"] = (archetype, ini) => archetype.ExplosionOffset = ini.GetValueFloat(0),
-            ["recharge_time"] = (archetype, ini) => archetype.RechargeTime = ini.GetValueFloat(0),
+            ["detect_radius"] = (archetype, ini) => archetype.DetectRadius = ini.GetFloat(0),
+            ["explosion_offset"] = (archetype, ini) => archetype.ExplosionOffset = ini.GetFloat(0),
+            ["recharge_time"] = (archetype, ini) => archetype.RechargeTime = ini.GetFloat(0),
         };
 
-        public override bool Read(IniFileReader ini) => base.Read(ini) || s_fields.Read(ini, this);
+        public override bool Read(IniReader ini) => base.Read(ini) || s_fields.Read(ini, this);
     }
 
     public class DynamicAsteroid : Archetype.Root
@@ -2560,7 +2561,7 @@ public static class Archetype
             Type = ObjectType.DynamicAsteroid;
         }
 
-        public override bool Read(IniFileReader ini)
+        public override bool Read(IniReader ini)
         {
             return base.Read(ini);
         }
@@ -2579,23 +2580,23 @@ public static class Archetype
         public float Acceleration;
         public float Lifetime;
 
-        public virtual void Read(IniFileReader ini)
+        public virtual void Read(IniReader ini)
         {
             if (ini.IsValue("nickname"))
             {
-                Nickname = ini.GetValueString();
+                Nickname = ini.Value;
             }
             else if (ini.IsValue("accel"))
             {
-                Acceleration = ini.GetValueFloat(0);
+                Acceleration = ini.GetFloat(0);
             }
             else if (ini.IsValue("lifetime"))
             {
-                Lifetime = ini.GetValueFloat(0);
+                Lifetime = ini.GetFloat(0);
             }
             else if (ini.IsValue("delay"))
             {
-                Delay = ini.GetValueFloat(0);
+                Delay = ini.GetFloat(0);
             }
             else
             {
@@ -2659,73 +2660,73 @@ public static class Archetype
             InnardsDebrisRadius = 0;
         }
 
-        public void Read(IniFileReader ini)
+        public void Read(IniReader ini)
         {
             if (ini.IsValue("radius"))
             {
-                Radius = (float)ini.GetValueNumber(0);
+                Radius = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("impulse"))
             {
-                Impulse = (float)ini.GetValueNumber(0);
+                Impulse = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("hull_damage"))
             {
-                HullDamage = (float)ini.GetValueNumber(0);
+                HullDamage = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("energy_damage"))
             {
-                EnergyDamage = (float)ini.GetValueNumber(0);
+                EnergyDamage = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("lifetime"))
             {
-                LifetimeMin = (float)ini.GetValueNumber(0);
-                LifetimeMax = ini.IsValueEmpty(1) ? LifetimeMin : (float)ini.GetValueNumber(1);
+                LifetimeMin = (float)ini.GetNumber(0);
+                LifetimeMax = ini.IsEmpty(1) ? LifetimeMin : (float)ini.GetNumber(1);
             }
             else if (ini.IsValue("effect"))
             {
                 Effects.Add(new Effect
                 {
-                    EffectId = new IdString(ini.GetValueString(0)),
-                    Time = ini.IsValueEmpty(1) ? -1.0f : (float)ini.GetValueNumber(1),
+                    EffectId = new IdString(ini.GetString(0)),
+                    Time = ini.IsEmpty(1) ? -1.0f : (float)ini.GetNumber(1),
                 });
             }
             else if (ini.IsValue("process"))
             {
-                FindName(s_processNames, ini.GetValueString(), ref Process);
+                FindName(s_processNames, ini.Value, ref Process);
             }
             else if (ini.IsValue("debris_type"))
             {
-                Debris entry = new Debris { Type = new IdString(ini.GetValueString(0)) };
-                if (!ini.IsValueEmpty(1))
+                Debris entry = new Debris { Type = new IdString(ini.GetString(0)) };
+                if (!ini.IsEmpty(1))
                 {
-                    entry.Count = (float)ini.GetValueInt(1);
+                    entry.Count = (float)ini.GetInt(1);
                 }
                 DebrisTypes.Add(entry);
             }
             else if (ini.IsValue("num_child_pieces"))
             {
-                ChildPieceCount = DoubleToInt(ini.GetValueNumber(0));
+                ChildPieceCount = DoubleToInt(ini.GetNumber(0));
             }
             else if (ini.IsValue("debris_impulse"))
             {
-                DebrisImpulse = (float)ini.GetValueNumber(0);
+                DebrisImpulse = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("innards_debris_object"))
             {
-                InnardsDebrisObjects.Add(new IdString(ini.GetValueString()));
+                InnardsDebrisObjects.Add(new IdString(ini.Value));
             }
             else if (ini.IsValue("innards_debris_radius"))
             {
-                InnardsDebrisRadius = (float)ini.GetValueNumber(0);
+                InnardsDebrisRadius = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("innards_debris_start_time"))
             {
-                InnardsDebrisStartTime = (float)ini.GetValueNumber(0);
+                InnardsDebrisStartTime = (float)ini.GetNumber(0);
             }
             else if (ini.IsValue("innards_debris_num"))
             {
-                InnardsDebrisCount = (float)ini.GetValueNumber(0);
+                InnardsDebrisCount = (float)ini.GetNumber(0);
             }
         }
 
@@ -3172,7 +3173,7 @@ public static class Archetype
         database.Map.Clear();
     }
 
-    internal static void LoadSimple(IniFileReader ini, bool redefine, Archetype.IClientObjectFactory? factory)
+    internal static void LoadSimple(IniReader ini, bool redefine, Archetype.IClientObjectFactory? factory)
     {
         Archetype.IClientObject? clientObject = null;
         if (factory != null)
@@ -3232,23 +3233,23 @@ public static class Archetype
         }
     }
 
-    internal static bool ReadDamageObjects(IniFileReader ini, Archetype.DamageObjectInfoList parentObjects, Archetype.DamageObjectInfoList groupObjects)
+    internal static bool ReadDamageObjects(IniReader ini, Archetype.DamageObjectInfoList parentObjects, Archetype.DamageObjectInfoList groupObjects)
     {
         if (ini.IsValue("dmg_hp"))
         {
-            Archetype.AddDamageHardpoint(parentObjects, ini.GetValueString());
+            Archetype.AddDamageHardpoint(parentObjects, ini.Value);
         }
         else if (ini.IsValue("dmg_obj"))
         {
-            Archetype.AddDamageArchetype(parentObjects, ini.GetValueString());
+            Archetype.AddDamageArchetype(parentObjects, ini.Value);
         }
         else if (ini.IsValue("group_dmg_hp"))
         {
-            Archetype.AddDamageHardpoint(groupObjects, ini.GetValueString());
+            Archetype.AddDamageHardpoint(groupObjects, ini.Value);
         }
         else if (ini.IsValue("group_dmg_obj"))
         {
-            Archetype.AddDamageArchetype(groupObjects, ini.GetValueString());
+            Archetype.AddDamageArchetype(groupObjects, ini.Value);
         }
         else
         {
@@ -3257,7 +3258,7 @@ public static class Archetype
         return true;
     }
 
-    internal static void ReadCollisionGroup(IniFileReader ini, Archetype.EquippedObject archetype, ushort id)
+    internal static void ReadCollisionGroup(IniReader ini, Archetype.EquippedObject archetype, ushort id)
     {
         Archetype.CollisionGroup group = new Archetype.CollisionGroup();
         group.Id = id;
@@ -3266,16 +3267,16 @@ public static class Archetype
         {
             if (ini.IsValue("obj"))
             {
-                group.Part = ini.GetValueString();
+                group.Part = ini.Value;
             }
             else if (ini.IsValue("type"))
             {
                 CollisionGroupType type = CollisionGroupType.None;
-                group.Type = Archetype.FindName(Archetype.s_collisionGroupTypes, ini.GetValueString(), ref type) ? type : CollisionGroupType.Component;
+                group.Type = Archetype.FindName(Archetype.s_collisionGroupTypes, ini.Value, ref type) ? type : CollisionGroupType.Component;
             }
             else if (ini.IsValue("hit_pts"))
             {
-                group.HitPoints = ini.GetValueInt(0);
+                group.HitPoints = ini.GetInt(0);
             }
             else if (ini.IsValue("separable"))
             {
@@ -3283,23 +3284,23 @@ public static class Archetype
             }
             else if (ini.IsValue("destroy_parent"))
             {
-                group.DestroyParent = ini.IsValueEmpty(0) ? true : ini.GetValueBool(0);
+                group.DestroyParent = ini.IsEmpty(0) ? true : ini.GetBool(0);
             }
             else if (ini.IsValue("root_health_proxy"))
             {
-                group.RootHealthProxy = ini.GetValueBool(0);
+                group.RootHealthProxy = ini.GetBool(0);
             }
             else if (ini.IsValue("parent_impulse"))
             {
-                group.ParentImpulse = ini.GetValueFloat(0);
+                group.ParentImpulse = ini.GetFloat(0);
             }
             else if (ini.IsValue("child_impulse"))
             {
-                group.ChildImpulse = ini.GetValueFloat(0);
+                group.ChildImpulse = ini.GetFloat(0);
             }
             else if (ini.IsValue("mass"))
             {
-                group.Mass = ini.GetValueFloat(0);
+                group.Mass = ini.GetFloat(0);
             }
             else if (ini.IsValue("rotation_inertia"))
             {
@@ -3308,32 +3309,32 @@ public static class Archetype
             }
             else if (ini.IsValue("separation_explosion"))
             {
-                group.SeparationExplosion = ini.GetValueString();
+                group.SeparationExplosion = ini.Value;
             }
             else if (ini.IsValue("debris_type"))
             {
-                group.DebrisType = ini.GetValueString();
+                group.DebrisType = ini.Value;
             }
             else if (Archetype.ReadDamageObjects(ini, group.ParentDamageObjects, group.GroupDamageObjects))
             {
             }
             else if (ini.IsValue("explosion_resistance"))
             {
-                group.ExplosionResistance = ini.GetValueFloat(0);
+                group.ExplosionResistance = ini.GetFloat(0);
             }
             else if (ini.IsValue("fuse"))
             {
                 Archetype.FuseIgnition fuse = new();
-                fuse.Fuse = ini.GetValueString(0);
-                fuse.StartTime = ini.GetValueFloat(1);
-                fuse.HitPoints = ini.GetValueFloat(2);
+                fuse.Fuse = ini.GetString(0);
+                fuse.StartTime = ini.GetFloat(1);
+                fuse.HitPoints = ini.GetFloat(2);
                 group.Fuses.Add(fuse);
             }
             else if (ini.IsValue("linked_equip"))
             {
                 EquipType type = EquipType.None;
-                group.LinkedEquipmentType = Archetype.FindName(Archetype.s_equipmentTypes, ini.GetValueString(0), ref type) ? type : EquipType.None;
-                group.LinkedEquipmentDamage = ini.GetValueFloat(1);
+                group.LinkedEquipmentType = Archetype.FindName(Archetype.s_equipmentTypes, ini.GetString(0), ref type) ? type : EquipType.None;
+                group.LinkedEquipmentDamage = ini.GetFloat(1);
             }
         }
 
@@ -3523,7 +3524,7 @@ public static class Archetype
     {
         uint count = s_simples.Count();
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(fileName))
         {
             while (ini.ReadHeader())
@@ -3565,7 +3566,7 @@ public static class Archetype
     {
         int count = s_ships.Map.Count;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(fileName))
         {
             Archetype.Ship? ship = null;
@@ -3588,7 +3589,7 @@ public static class Archetype
                     {
                         if (ini.IsValue("inherit"))
                         {
-                            IdString id = ini.GetValueString();
+                            IdString id = ini.Value;
                             Archetype.Ship? @base = GetShip(new ArchetypeId(id.Id));
                             if (@base != null)
                             {
@@ -3704,7 +3705,7 @@ public static class Archetype
     {
         int count = s_solars.Map.Count;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(fileName))
         {
             Archetype.Solar? solar = null;
@@ -3727,7 +3728,7 @@ public static class Archetype
                     {
                         if (ini.IsValue("inherit"))
                         {
-                            IdString id = ini.GetValueString();
+                            IdString id = ini.Value;
                             Archetype.Solar? @base = GetSolarByName(id);
                             if (@base != null)
                             {
@@ -3835,7 +3836,7 @@ public static class Archetype
     {
         int count = s_equipment.Map.Count + s_motors.Map.Count;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(fileName))
         {
             Archetype.Equipment? current = null;
@@ -3953,7 +3954,7 @@ public static class Archetype
         int asteroidCount = s_asteroids.Map.Count;
         int dynamicCount = s_dynamicAsteroids.Map.Count;
 
-        IniFileReader ini = new();
+        IniReader ini = new();
         if (ini.Open(fileName))
         {
             while (ini.ReadHeader())
@@ -3971,7 +3972,7 @@ public static class Archetype
                     {
                         if (ini.IsValue("inherit"))
                         {
-                            IdString id = ini.GetValueString();
+                            IdString id = ini.Value;
                             Archetype.Asteroid? @base = GetAsteroid(new ArchetypeId(id.Id));
                             if (@base != null)
                             {
@@ -4109,7 +4110,7 @@ public static class Archetype
         return s_explosions.GetValueOrDefault(id.Id);
     }
 
-    public static void LoadExplosion(IniFileReader ini, bool reset)
+    public static void LoadExplosion(IniReader ini, bool reset)
     {
         Explosion? explosion = null;
 
@@ -4119,7 +4120,7 @@ public static class Archetype
             {
                 if (explosion == null)
                 {
-                    IdString id = new IdString(ini.GetValueString());
+                    IdString id = new IdString(ini.Value);
                     if (!s_explosions.TryGetValue(id.Id, out explosion))
                     {
                         explosion = new Explosion(id);

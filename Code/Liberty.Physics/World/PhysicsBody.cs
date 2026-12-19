@@ -95,14 +95,12 @@ public sealed class PhysicsBody : IDisposable
 		core.RotationSpeedDampFactor = angularDamping;
 	}
 
-	public string Group
+	public CollisionGroup Group
 	{
-		get => _realObject.NoCollisionGroupIdentifier;
+		get => _realObject.Group;
 		set
 		{
-			int groupLength = value.IndexOf('\0');
-			if (groupLength < 0) groupLength = value.Length;
-			_realObject.NoCollisionGroupIdentifier = value[..Math.Min(groupLength, RealObject.NoCollisionGroupStringLength - 1)];
+			_realObject.Group = value;
 			_realObject.RecheckCollisionFilter();
 		}
 	}
@@ -227,7 +225,7 @@ public sealed class PhysicsBody : IDisposable
 	{
 		if (copyGroup)
 		{
-			child._realObject.NoCollisionGroupIdentifier = _realObject.NoCollisionGroupIdentifier;
+			child._realObject.Group = _realObject.Group;
 		}
 		ObjectAttacher.AttachObject(_realObject, child._realObject, distance);
 	}

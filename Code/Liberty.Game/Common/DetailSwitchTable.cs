@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -54,19 +55,19 @@ public class DetailSwitchTable
         Table.Add((distance, value));
     }
 
-    public void ReadFromIni(IniFileReader ini)
+    public void ReadFromIni(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("switch"))
             {
-                float distance = (float)ini.GetValueNumber(0);
-                float value = (float)ini.GetValueNumber(1);
+                float distance = (float)ini.GetNumber(0);
+                float value = (float)ini.GetNumber(1);
                 AddTableEntry(distance, value);
             }
             else if (ini.IsValue("fovx"))
             {
-                Fov = (float)(ini.GetValueNumber(0) * 0.5);
+                Fov = (float)(ini.GetNumber(0) * 0.5);
             }
         }
     }

@@ -9,7 +9,7 @@ public static class GameConstants
     {
         string path = DataFolder.Path(fileName);
 
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(path))
         {
             return;
@@ -60,37 +60,37 @@ public static class GameConstants
     {
         public readonly string Name = name;
 
-        public abstract void Read(IniFileReader ini);
+        public abstract void Read(IniReader ini);
 
         public abstract void Census(CensusWriter census);
     }
 
     internal sealed class FloatConstant(string name, GameConstants.ConstantVariable<float> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini) => variable() = (float)ini.GetValueNumber(0);
+        public override void Read(IniReader ini) => variable() = (float)ini.GetNumber(0);
         public override void Census(CensusWriter census) => census.Real(Name, variable());
     }
 
     internal sealed class DoubleConstant(string name, GameConstants.ConstantVariable<double> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini) => variable() = ini.GetValueNumber(0);
+        public override void Read(IniReader ini) => variable() = ini.GetNumber(0);
         public override void Census(CensusWriter census) => census.Double(Name, variable());
     }
 
     internal sealed class IntConstant(string name, GameConstants.ConstantVariable<int> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini) => variable() = Numbers.TruncateToInt(ini.GetValueNumber(0));
+        public override void Read(IniReader ini) => variable() = Numbers.TruncateToInt(ini.GetNumber(0));
         public override void Census(CensusWriter census) => census.Integer(Name, variable());
     }
 
     internal sealed class VectorConstant(string name, GameConstants.ConstantVariable<Vector> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini)
+        public override void Read(IniReader ini)
         {
             ref Vector vector = ref variable();
-            vector.X = (float)ini.GetValueNumber(0);
-            vector.Y = (float)ini.GetValueNumber(1);
-            vector.Z = (float)ini.GetValueNumber(2);
+            vector.X = (float)ini.GetNumber(0);
+            vector.Y = (float)ini.GetNumber(1);
+            vector.Z = (float)ini.GetNumber(2);
         }
 
         public override void Census(CensusWriter census) => census.Vector(Name, variable());
@@ -98,7 +98,7 @@ public static class GameConstants
 
     internal sealed class IdConstant(string name, GameConstants.ConstantVariable<IdString> variable) : GameConstants.Constant(name)
     {
-        public override void Read(IniFileReader ini) => variable() = ini.GetValueText();
+        public override void Read(IniReader ini) => variable() = ini.Value;
         public override void Census(CensusWriter census) => census.Hex(Name, variable().GetId());
     }
 
@@ -202,7 +202,7 @@ public static class GameConstants
         new GameConstants.IntConstant("WALLA_PRIORITY_CUTOFF", () => ref CommConstants.WallaPriorityCutoff),
     };
 
-    internal static void ReadBlock(IniFileReader ini, GameConstants.Constant[] table)
+    internal static void ReadBlock(IniReader ini, GameConstants.Constant[] table)
     {
         while (ini.ReadValue())
         {
@@ -222,7 +222,7 @@ public static class GameConstants
                     continue;
                 }
 
-                Log.Warning($"Unknown Constant definition: {ini.GetLine()}");
+                Log.Warning($"Unknown Constant definition: {ini.Line}");
                 continue;
             }
 

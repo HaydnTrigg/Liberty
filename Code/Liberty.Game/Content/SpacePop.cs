@@ -391,7 +391,7 @@ public class SpacePop : ContentObject
         ContentModule.Current._randomPop = enabled;
     }
 
-    private static readonly bool s_populationAllowed = Settings.GetValue("Content", "RandomPopulation") != "0";
+    private static readonly bool s_populationAllowed = Settings.Flag("Content", "RandomPopulation", true);
 
     private static bool Populating() => s_populationAllowed && GetRandomPopulation();
 

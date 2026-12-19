@@ -1,5 +1,6 @@
 using System;
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,10 +15,10 @@ public class InTradelaneCondition : TriggerCondition
 
     public bool InLane;
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        InLane = ini.GetValueBool(0);
-        Object = ini.GetValueString(1);
+        InLane = ini.GetBool(0);
+        Object = ini.GetString(1);
     }
 
     public override bool Test(ControllerMessage? message)

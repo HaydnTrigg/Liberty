@@ -1,6 +1,8 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Messages;
 
 public sealed class LoadGameMessage : ControllerMessage
 {
-    public required IniFileReader Ini;
+    public required IniReader Ini;
 }

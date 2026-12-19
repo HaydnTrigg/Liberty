@@ -54,7 +54,6 @@ public class NeuroNetPreferences : WindowControl
     public readonly bool[] ResolutionAvailable = new bool[ResolutionCount];
     public int OfferedCount;
     public readonly int[] OfferedIndex = new int[ResolutionCount];
-    public bool Offers32BitModes;
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The preferences window has no controls."); set; }
 
@@ -67,7 +66,6 @@ public class NeuroNetPreferences : WindowControl
         TurnedOver = false;
         SlidingOut = false;
         TabSlide = -2.0;
-        Offers32BitModes = false;
         AwaitingKey = false;
         ConfirmingDisplay = false;
         Closed = false;
@@ -107,11 +105,6 @@ public class NeuroNetPreferences : WindowControl
         DisplayWidth = 0;
         DisplayIs32Bit = ClientConfig.Current.Display.ColorBpp == 32;
         ChosenIs32Bit = DisplayIs32Bit;
-        if (!Offers32BitModes && DisplayIs32Bit)
-        {
-            DisplayIs32Bit = false;
-            ChosenIs32Bit = false;
-        }
 
         ReadOptions(s_optionsFile);
         ReadKeyGroups(s_keysFile);
@@ -1365,7 +1358,7 @@ public class NeuroNetPreferences : WindowControl
         {
             keys.Clear();
         }
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         if (!ini.Open(file))
         {
             Log.Error($"Could not open {file}");
@@ -1381,7 +1374,7 @@ public class NeuroNetPreferences : WindowControl
                 {
                     if (ini.IsValue("group_num"))
                     {
-                        group = ini.GetValueInt(0);
+                        group = ini.GetInt(0);
                     }
                 }
                 if (group == 1)
@@ -1404,7 +1397,7 @@ public class NeuroNetPreferences : WindowControl
                 {
                     if (ini.IsValue("id"))
                     {
-                        string? name = ini.GetValueString();
+                        string? name = ini.Value;
                         if (Numbers.ParseClampedInt(name) != -1)
                         {
                             if (KeyMap.FindCommand(name) is { } command)
@@ -1582,7 +1575,7 @@ public class NeuroNetPreferences : WindowControl
 
     public bool ReadOptions(string file)
     {
-        IniFileReader ini = new IniFileReader();
+        IniReader ini = new IniReader();
         bool opened = ini.Open(file);
         if (!opened)
         {
@@ -1989,10 +1982,7 @@ public class NeuroNetPreferences : WindowControl
                             FormatResolution(ref resolution, mode.Width, mode.Height, false, false);
                             Controls.DisplayModeCycle.SetScrollPosition(0);
                         }
-                        if (Offers32BitModes)
-                        {
-                            resolution += ChosenIs32Bit ? " x 32" : " x 16";
-                        }
+                        resolution += ChosenIs32Bit ? " x 32" : " x 16";
                         Controls.DisplayModeText.ReplaceText(resolution);
                         Controls.DisplayModeCycle.Show();
                         Controls.DisplayModeBox.Show();
@@ -2167,11 +2157,8 @@ public class NeuroNetPreferences : WindowControl
                     }
                     ref PreferenceResolution mode = ref Resolutions[index];
                     ChosenWidth = mode.Width;
-                    if (Offers32BitModes)
-                    {
-                        ChosenIs32Bit = mode.BitsPerPixel == 32;
-                    }
-                    FormatResolution(ref text, mode.Width, mode.Height, Offers32BitModes, ChosenIs32Bit);
+                    ChosenIs32Bit = mode.BitsPerPixel == 32;
+                    FormatResolution(ref text, mode.Width, mode.Height, true, ChosenIs32Bit);
                     if (row >= 0)
                     {
                         Controls.DisplayModeText.ReplaceText(text);
@@ -2436,7 +2423,6 @@ public class NeuroNetPreferences : WindowControl
         DisplayMode mode = ClientConfig.Current.Display.Clone();
         mode.Width = 0;
         mode.Height = 0;
-        Offers32BitModes = true;
         OfferedCount = 0;
         for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
         {
@@ -2444,14 +2430,7 @@ public class NeuroNetPreferences : WindowControl
             ResolutionAvailable[resolutionIndex] = FindDisplayMode(mode, Resolutions[resolutionIndex].Width, Resolutions[resolutionIndex].Height, Resolutions[resolutionIndex].BitsPerPixel);
             if (ResolutionAvailable[resolutionIndex])
             {
-                if (!Offers32BitModes && Resolutions[resolutionIndex].BitsPerPixel != 16)
-                {
-                    ResolutionAvailable[resolutionIndex] = false;
-                }
-                else
-                {
-                    OfferedIndex[resolutionIndex] = OfferedCount++;
-                }
+                OfferedIndex[resolutionIndex] = OfferedCount++;
             }
         }
     }

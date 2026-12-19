@@ -1,6 +1,7 @@
 using System;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -29,13 +30,13 @@ public class SystemZone
     public VignetteZoneTypes Type;
     public ZonePopulation Population = new();
 
-    public bool Read(IniFileReader ini, SystemPathLabel pathLabel, bool readPopulation)
+    public bool Read(IniReader ini, SystemPathLabel pathLabel, bool readPopulation)
     {
         while (ini.ReadValue())
         {
             if (ini.IsValue("nickname"))
             {
-                if (ini.GetValueString().IndexOf("Tradelane", StringComparison.Ordinal) != -1)
+                if (ini.Value.IndexOf("Tradelane", StringComparison.Ordinal) != -1)
                 {
                     ZoneShape shape = default;
                     Zones.GetShape(Zone, ref shape);
@@ -49,7 +50,7 @@ public class SystemZone
                         }
                     }
                 }
-                else if (ini.GetValueString().IndexOf("vignette", StringComparison.Ordinal) != -1)
+                else if (ini.Value.IndexOf("vignette", StringComparison.Ordinal) != -1)
                 {
                     LawfulMissions = true;
                 }
@@ -57,18 +58,18 @@ public class SystemZone
             else if (ini.IsValue("path_label"))
             {
                 pathLabel.Zone = Zone;
-                pathLabel.Label.Id = NicknameId.Create(ini.GetValueString(0));
-                pathLabel.Indices.AddUnique((uint)ini.GetValueInt(1));
-                for (uint valueIndex = 2; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                pathLabel.Label.Id = NicknameId.Create(ini.GetString(0));
+                pathLabel.Indices.AddUnique((uint)ini.GetInt(1));
+                for (uint valueIndex = 2; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    pathLabel.Indices.AddUnique((uint)ini.GetValueInt(valueIndex));
+                    pathLabel.Indices.AddUnique((uint)ini.GetInt(valueIndex));
                 }
             }
             else if (ini.IsValue("usage"))
             {
-                for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    string usage = ini.GetValueString(valueIndex);
+                    string usage = ini.GetString(valueIndex);
                     if (string.Equals(usage, "trade", StringComparison.OrdinalIgnoreCase))
                     {
                         pathLabel.IsTradeRoute = true;
@@ -83,11 +84,11 @@ public class SystemZone
             }
             else if (ini.IsValue("density"))
             {
-                Population.Density = (uint)ini.GetValueInt(0);
+                Population.Density = (uint)ini.GetInt(0);
             }
             else if (ini.IsValue("repop_time"))
             {
-                Population.RepopulationTime = ini.GetValueFloat(0);
+                Population.RepopulationTime = ini.GetFloat(0);
                 if (Population.RepopulationTime <= 0.0f)
                 {
                     Population.RepopulationTime = 1.0f;
@@ -96,9 +97,9 @@ public class SystemZone
             else if (ini.IsValue("mission_type"))
             {
                 LawfulMissions = false;
-                for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                 {
-                    string type = ini.GetValueString(valueIndex);
+                    string type = ini.GetString(valueIndex);
                     if (string.Equals(type, "unlawful", StringComparison.OrdinalIgnoreCase))
                     {
                         UnlawfulMissions = true;
@@ -115,7 +116,7 @@ public class SystemZone
             }
             else if (ini.IsValue("vignette_type"))
             {
-                string type = ini.GetValueString(0);
+                string type = ini.GetString(0);
                 if (string.Equals(type, "field", StringComparison.OrdinalIgnoreCase))
                 {
                     this.Type = VignetteZoneTypes.Field;

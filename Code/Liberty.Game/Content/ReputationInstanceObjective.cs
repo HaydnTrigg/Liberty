@@ -2,6 +2,7 @@ using System.IO;
 using Liberty.Game.Content.Missions;
 using Liberty.Game.Server.Space;
 using static System.FormattableString;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
@@ -38,10 +39,10 @@ public class ReputationInstanceObjective : MissionObjective
         Marker.CopyFrom(other.Marker);
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
         MissionObjective.ReadNavMarker(ini, Marker, ref TextId);
-        Object = ini.GetValueString(7);
+        Object = ini.GetString(7);
     }
 
     public override void Write(TextWriter file)

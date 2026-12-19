@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Content.Directives;
 
 public class NpcInstantTradelaneDirective : NpcDirective
@@ -21,13 +23,13 @@ public class NpcInstantTradelaneDirective : NpcDirective
         Operation.NextRing = nextRing;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Operation.Target = ObjectId.FromNickname(ini.GetValueString(0));
+        Operation.Target = ObjectId.FromNickname(ini.GetString(0));
 
-        if (!ini.IsValueEmpty(1))
+        if (!ini.IsEmpty(1))
         {
-            Operation.NextRing = ObjectId.FromNickname(ini.GetValueString(1));
+            Operation.NextRing = ObjectId.FromNickname(ini.GetString(1));
         }
         else
         {

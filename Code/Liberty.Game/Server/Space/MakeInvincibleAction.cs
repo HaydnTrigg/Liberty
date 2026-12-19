@@ -1,3 +1,5 @@
+using Liberty.Files.Ini;
+
 namespace Liberty.Game.Server.Space;
 
 public class MakeInvincibleAction : ServerFuseAction
@@ -16,13 +18,13 @@ public class MakeInvincibleAction : ServerFuseAction
         return action;
     }
 
-    public override bool Read(IniFileReader ini)
+    public override bool Read(IniReader ini)
     {
         while (ini.ReadValue())
         {
             if (!ReadFuseActionValue(ini) && ini.IsValue("turn_on"))
             {
-                TurnOn = ini.GetValueBool(0);
+                TurnOn = ini.GetBool(0);
             }
         }
         return true;

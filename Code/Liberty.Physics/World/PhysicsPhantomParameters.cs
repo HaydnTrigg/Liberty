@@ -6,7 +6,7 @@ public struct PhysicsPhantomParameters
 {
 	public Vector Position;
 	public Quaternion Orientation;
-	public string Group;
+	public CollisionGroup Group;
 	public bool Unmovable;
 	public bool FullCollision;
 }

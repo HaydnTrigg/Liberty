@@ -1,10 +1,11 @@
 using Liberty.Game.Content.Players;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
 public class PlayerObjectIdleAction : TriggerAction
 {
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
     }
 

@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content;
 
 public static class VoiceProperties
 {
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         while (ini.ReadHeader())
         {
@@ -23,7 +24,7 @@ public static class VoiceProperties
                 if (ini.IsValue("voice"))
                 {
                     uint voice = 0;
-                    GameApi.GetVoiceId(ref voice, ini.GetValueString());
+                    GameApi.GetVoiceId(ref voice, ini.Value);
                     info = FindVoice(voice);
                     if (info == null)
                     {
@@ -42,7 +43,7 @@ public static class VoiceProperties
                 }
                 else if (ini.IsValue("gender"))
                 {
-                    string gender = ini.GetValueString();
+                    string gender = ini.Value;
                     if (string.Equals(gender, "male", StringComparison.OrdinalIgnoreCase))
                     {
                         info.Flags |= VoiceFlags.Male;
@@ -54,9 +55,9 @@ public static class VoiceProperties
                 }
                 else if (ini.IsValue("supports_roles"))
                 {
-                    for (uint valueIndex = 0; !ini.IsValueEmpty(valueIndex); valueIndex++)
+                    for (uint valueIndex = 0; !ini.IsEmpty(valueIndex); valueIndex++)
                     {
-                        string role = ini.GetValueString(valueIndex);
+                        string role = ini.GetString(valueIndex);
                         foreach (VoiceRole entry in s_roles)
                         {
                             if (string.CompareOrdinal(role, entry.Name) == 0)
@@ -69,8 +70,8 @@ public static class VoiceProperties
                 }
                 else if (ini.IsValue("permutation_count"))
                 {
-                    uint line = GameApi.GetNicknameId(ini.GetValueString(0));
-                    uint count = (uint)ini.GetValueInt(1);
+                    uint line = GameApi.GetNicknameId(ini.GetString(0));
+                    uint count = (uint)ini.GetInt(1);
                     info.Lines.TryAdd(line, count);
                 }
             }

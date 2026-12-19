@@ -6,9 +6,6 @@
     <ApplicationIcon>ico103.ico</ApplicationIcon>
     <AssemblyTitle>Liberty</AssemblyTitle>
     <Product>Liberty</Product>
-    <FileVersion>1.0.1223.11</FileVersion>
-    <InformationalVersion>1.0.1223.11</InformationalVersion>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <LibertyLargeAddressAware>true</LibertyLargeAddressAware>
   </PropertyGroup>
   <ItemGroup>

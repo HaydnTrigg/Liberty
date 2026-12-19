@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.Personalities;
 
@@ -27,7 +28,7 @@ public static class Pilots
         module._pilots.Clear();
     }
 
-    public static void Load(IniFileReader ini)
+    public static void Load(IniReader ini)
     {
         ContentModule module = ContentModule.Current;
         while (ini.ReadHeader())
@@ -158,9 +159,9 @@ public static class Pilots
         return ContentModule.Current._pilots.Keys.Order().ToList();
     }
 
-    internal delegate void BlockReader<Block>(IniFileReader ini, Block block, ref IdString nickname);
+    internal delegate void BlockReader<Block>(IniReader ini, Block block, ref IdString nickname);
 
-    internal static void LoadBlock<T>(IniFileReader ini, BlockReader<T> read, Dictionary<uint, T> blocks) where T : new()
+    internal static void LoadBlock<T>(IniReader ini, BlockReader<T> read, Dictionary<uint, T> blocks) where T : new()
     {
         T block = new T();
         IdString nickname = new IdString();
@@ -181,25 +182,25 @@ public static class Pilots
 
     private static readonly IniFields<PilotRecord> PilotFields = new()
     {
-        ["evade_dodge_id"] = (record, ini) => record.EvadeDodge = ini.GetValueString(),
-        ["evade_break_id"] = (record, ini) => record.EvadeBreak = ini.GetValueString(),
-        ["buzz_head_toward_id"] = (record, ini) => record.BuzzHeadToward = ini.GetValueString(),
-        ["buzz_pass_by_id"] = (record, ini) => record.BuzzPassBy = ini.GetValueString(),
-        ["trail_id"] = (record, ini) => record.Trail = ini.GetValueString(),
-        ["strafe_id"] = (record, ini) => record.Strafe = ini.GetValueString(),
-        ["engine_kill_id"] = (record, ini) => record.EngineKill = ini.GetValueString(),
-        ["repair_id"] = (record, ini) => record.Repair = ini.GetValueString(),
-        ["gun_id"] = (record, ini) => record.Gun = ini.GetValueString(),
-        ["mine_id"] = (record, ini) => record.Mine = ini.GetValueString(),
-        ["missile_id"] = (record, ini) => record.Missile = ini.GetValueString(),
-        ["damage_reaction_id"] = (record, ini) => record.DamageReaction = ini.GetValueString(),
-        ["missile_reaction_id"] = (record, ini) => record.MissileReaction = ini.GetValueString(),
-        ["countermeasure_id"] = (record, ini) => record.Countermeasure = ini.GetValueString(),
-        ["formation_id"] = (record, ini) => record.Formation = ini.GetValueString(),
-        ["job_id"] = (record, ini) => record.Job = ini.GetValueString(),
+        ["evade_dodge_id"] = (record, ini) => record.EvadeDodge = ini.Value,
+        ["evade_break_id"] = (record, ini) => record.EvadeBreak = ini.Value,
+        ["buzz_head_toward_id"] = (record, ini) => record.BuzzHeadToward = ini.Value,
+        ["buzz_pass_by_id"] = (record, ini) => record.BuzzPassBy = ini.Value,
+        ["trail_id"] = (record, ini) => record.Trail = ini.Value,
+        ["strafe_id"] = (record, ini) => record.Strafe = ini.Value,
+        ["engine_kill_id"] = (record, ini) => record.EngineKill = ini.Value,
+        ["repair_id"] = (record, ini) => record.Repair = ini.Value,
+        ["gun_id"] = (record, ini) => record.Gun = ini.Value,
+        ["mine_id"] = (record, ini) => record.Mine = ini.Value,
+        ["missile_id"] = (record, ini) => record.Missile = ini.Value,
+        ["damage_reaction_id"] = (record, ini) => record.DamageReaction = ini.Value,
+        ["missile_reaction_id"] = (record, ini) => record.MissileReaction = ini.Value,
+        ["countermeasure_id"] = (record, ini) => record.Countermeasure = ini.Value,
+        ["formation_id"] = (record, ini) => record.Formation = ini.Value,
+        ["job_id"] = (record, ini) => record.Job = ini.Value,
     };
 
-    internal static void ReadPilot(IniFileReader ini)
+    internal static void ReadPilot(IniReader ini)
     {
         ContentModule module = ContentModule.Current;
         PilotRecord record = new PilotRecord();
@@ -209,11 +210,11 @@ public static class Pilots
         {
             if (ini.IsValue("nickname"))
             {
-                nickname = ini.GetValueString();
+                nickname = ini.Value;
             }
             else if (ini.IsValue("inherit"))
             {
-                record.Inherit = ini.GetValueString();
+                record.Inherit = ini.Value;
                 if (record.Inherit.IsEmpty())
                 {
                     continue;

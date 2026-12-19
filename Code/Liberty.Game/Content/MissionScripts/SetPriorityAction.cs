@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Content.MissionScripts;
 
@@ -14,15 +15,15 @@ public class SetPriorityAction : TriggerAction
         Priority = ShipAi.DirectivePriority.HoldFire;
     }
 
-    public override void Read(IniFileReader ini)
+    public override void Read(IniReader ini)
     {
-        Label.Id = NicknameId.Create(ini.GetValueString(0));
+        Label.Id = NicknameId.Create(ini.GetString(0));
 
-        if (string.Equals(ini.GetValueString(1), "NORMAL", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ini.GetString(1), "NORMAL", StringComparison.OrdinalIgnoreCase))
         {
             Priority = ShipAi.DirectivePriority.MayFight;
         }
-        else if (string.Equals(ini.GetValueString(1), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
+        else if (string.Equals(ini.GetString(1), "ALWAYS_EXECUTE", StringComparison.OrdinalIgnoreCase))
         {
             Priority = ShipAi.DirectivePriority.HoldFire;
         }
