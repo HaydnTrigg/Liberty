@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class PathfindManager
@@ -8,10 +10,10 @@ public class PathfindManager
         {
             bool outside = false;
 
-            float excessX = global::System.MathF.Abs(point.X) - HalfExtents.X;
+            float excessX = MathF.Abs(point.X) - HalfExtents.X;
             if (excessX >= 0.0f)
             {
-                closest.X = (float)global::System.Math.CopySign((double)HalfExtents.X, (double)point.X);
+                closest.X = (float)Math.CopySign((double)HalfExtents.X, (double)point.X);
                 outside = true;
             }
             else
@@ -19,10 +21,10 @@ public class PathfindManager
                 closest.X = point.X;
             }
 
-            float excessY = global::System.MathF.Abs(point.Y) - HalfExtents.Y;
+            float excessY = MathF.Abs(point.Y) - HalfExtents.Y;
             if (excessY >= 0.0f)
             {
-                closest.Y = (float)global::System.Math.CopySign((double)HalfExtents.Y, (double)point.Y);
+                closest.Y = (float)Math.CopySign((double)HalfExtents.Y, (double)point.Y);
                 outside = true;
             }
             else
@@ -30,10 +32,10 @@ public class PathfindManager
                 closest.Y = point.Y;
             }
 
-            float excessZ = global::System.MathF.Abs(point.Z) - HalfExtents.Z;
+            float excessZ = MathF.Abs(point.Z) - HalfExtents.Z;
             if (excessZ >= 0.0f)
             {
-                closest.Z = (float)global::System.Math.CopySign((double)HalfExtents.Z, (double)point.Z);
+                closest.Z = (float)Math.CopySign((double)HalfExtents.Z, (double)point.Z);
                 outside = true;
             }
             else
@@ -47,20 +49,20 @@ public class PathfindManager
                 {
                     if (excessX >= excessZ)
                     {
-                        closest.X = (float)global::System.Math.CopySign((double)HalfExtents.X, (double)point.X);
+                        closest.X = (float)Math.CopySign((double)HalfExtents.X, (double)point.X);
                     }
                     else
                     {
-                        closest.Z = (float)global::System.Math.CopySign((double)HalfExtents.Z, (double)point.Z);
+                        closest.Z = (float)Math.CopySign((double)HalfExtents.Z, (double)point.Z);
                     }
                 }
                 else if (excessY >= excessZ)
                 {
-                    closest.Y = (float)global::System.Math.CopySign((double)HalfExtents.Y, (double)point.Y);
+                    closest.Y = (float)Math.CopySign((double)HalfExtents.Y, (double)point.Y);
                 }
                 else
                 {
-                    closest.Z = (float)global::System.Math.CopySign((double)HalfExtents.Z, (double)point.Z);
+                    closest.Z = (float)Math.CopySign((double)HalfExtents.Z, (double)point.Z);
                 }
             }
             return outside;
@@ -123,10 +125,6 @@ public class PathfindManager
 
     public class Segment
     {
-        public Segment()
-        {
-        }
-
         public Vector Start;
         public Vector Delta;
     }
@@ -203,7 +201,6 @@ public class PathfindManager
     {
         public Goal()
         {
-            Mode = SteeringMode.None;
             Object.Set(null);
             Nudge = new Vector(0.0f, 0.0f, 0.0f);
             Point = new Vector(0.0f, 0.0f, 0.0f);
@@ -249,6 +246,9 @@ public class PathfindManager
     public float StopDistanceFrom300;
     public Vector GoalPosition;
     public PathfindManager.Timer GoalTimer = new();
+    private readonly SpatialPartition<SpaceObject>.QueryResult _nearby = new();
+    private readonly Capsule _capsule = new();
+    private readonly Capsule _bestCapsule = new();
     public PathfindManager.Goal SteeringGoal = new();
     public bool RampNudge;
     public bool Enabled;
@@ -268,16 +268,11 @@ public class PathfindManager
 
     public PathfindManager(BehaviorManager manager)
     {
-        HasUserZone = false;
-        Obstacle = ObjectId.None;
-        Avoiding = false;
         Owner = manager;
         Enabled = true;
         ObstacleTypes = ObjectTypeSet.All;
         GiveWay = true;
         AvoidObstacles = true;
-        Target = ObjectId.None;
-        StopDistanceFrom300 = 0.0f;
         Owner.RequiredOwner.QueryObjectType(ref ShipType);
         Rays = new PathfindRay(Owner);
         Rays.System = SystemId.None;
@@ -512,7 +507,7 @@ public class PathfindManager
             return WayResult.NothingToAvoid;
         }
 
-        bool freeFlight = global::System.Array.IndexOf(s_freeFlightBehaviors, behavior) != -1;
+        bool freeFlight = Array.IndexOf(s_freeFlightBehaviors, behavior) != -1;
 
         ref readonly Transform transform = ref Owner.RequiredOwner.GetTransform();
         if (destination.MagnitudeSquared() < 1.0f)
@@ -540,7 +535,8 @@ public class PathfindManager
             return WayResult.NothingToAvoid;
         }
 
-        SpatialPartition<SpaceObject>.QueryResult nearby = new SpatialPartition<SpaceObject>.QueryResult();
+        SpatialPartition<SpaceObject>.QueryResult nearby = _nearby;
+        nearby.Clear();
         SpatialPartition<SpaceObject>? spatial = Owner.RequiredDatabase.GetSpatial([ObjectType.Moon, ObjectType.Planet, ObjectType.Sun]);
         if (spatial != null)
         {
@@ -549,7 +545,7 @@ public class PathfindManager
 
         float bestDistance = float.MaxValue;
         SpaceObject? bestObstacle = null;
-        Capsule bestCapsule = new Capsule();
+        Capsule bestCapsule = _bestCapsule;
         for (int pass = 0; pass < 2; pass++)
         {
             uint objectCount = pass == 0 ? (uint)scan.Count : nearby.Count;
@@ -569,7 +565,7 @@ public class PathfindManager
                 }
                 bool isPlanetary = objectType.IsPlanetary;
 
-                Capsule capsule = new Capsule();
+                Capsule capsule = _capsule;
                 GetObstacleCapsule(candidate, capsule);
                 if (capsule.Radius < 100.0f || capsule.Radius > 20000.0f)
                 {
@@ -866,7 +862,7 @@ public class PathfindManager
             case UserZoneType.Box:
             {
                 float distanceSquared = Zone.Box.GetDistanceSquared(shipCenter);
-                distance = distanceSquared < 0.0f ? -global::System.MathF.Sqrt(-distanceSquared) : global::System.MathF.Sqrt(distanceSquared);
+                distance = distanceSquared < 0.0f ? -MathF.Sqrt(-distanceSquared) : MathF.Sqrt(distanceSquared);
                 toZone = Zone.Box.Transform.Translation - shipCenter;
                 toZone.Normalize();
                 break;
@@ -961,12 +957,12 @@ public class PathfindManager
 
     internal static Vector TurnToward(in Vector from, in Vector target, float fraction)
     {
-        float cosine = global::System.Math.Clamp(Vector.Dot(from, target), -1.0f, 1.0f);
+        float cosine = Math.Clamp(Vector.Dot(from, target), -1.0f, 1.0f);
         if (cosine > 0.999f)
         {
             return target;
         }
-        Quaternion rotation = new Quaternion(TurnAxis(from, target), global::System.MathF.Acos(cosine) * fraction);
+        Quaternion rotation = new Quaternion(TurnAxis(from, target), MathF.Acos(cosine) * fraction);
         return new Matrix3(rotation) * from;
     }
 
@@ -987,7 +983,7 @@ public class PathfindManager
         {
             return axis;
         }
-        Vector other = global::System.MathF.Abs(from.X) < 0.9f ? new Vector(1.0f, 0.0f, 0.0f) : new Vector(0.0f, 1.0f, 0.0f);
+        Vector other = MathF.Abs(from.X) < 0.9f ? new Vector(1.0f, 0.0f, 0.0f) : new Vector(0.0f, 1.0f, 0.0f);
         return Vector.Cross(from, other);
     }
 

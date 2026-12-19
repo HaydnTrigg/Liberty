@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Numerics;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Shaders;
 using Liberty.Platform;
@@ -318,7 +319,7 @@ internal sealed class GraphicsDevice : IDisposable
     {
         if (clearColor)
         {
-            Context.ClearRenderTargetView(_colorTarget, ColorToFloats(color));
+            Context.ClearRenderTargetView(_colorTarget, ColorOf(color));
         }
         if (clearDepth)
         {
@@ -329,7 +330,7 @@ internal sealed class GraphicsDevice : IDisposable
     public void ClearArea(PixelRectangle area, bool clearColor, bool clearDepth, uint color, float depth)
     {
         float[] values = new float[8];
-        ColorToFloats(color).CopyTo(values, 0);
+        ColorOf(color).CopyTo(values);
         values[4] = depth;
         Context.UpdateSubresource<float>(ClearValues, 0, values, 0);
 
@@ -408,7 +409,7 @@ internal sealed class GraphicsDevice : IDisposable
 
         ID3D11DeviceContext immediate = Context;
         immediate.OMSetRenderTargets([_backBufferTarget], null);
-        immediate.ClearRenderTargetView(_backBufferTarget, [0, 0, 0, 1]);
+        immediate.ClearRenderTargetView(_backBufferTarget, new Vector4(0, 0, 0, 1));
 
         Rectangle area = RenderRectangle(width, height);
         Viewport viewport = new() { TopLeftX = area.X, TopLeftY = area.Y, Width = area.Width, Height = area.Height, MinDepth = 0, MaxDepth = 1 };
@@ -479,8 +480,7 @@ internal sealed class GraphicsDevice : IDisposable
         return pixels;
     }
 
-    public static float[] ColorToFloats(uint color) =>
-        [((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, (color >> 24) / 255f];
+    public static Vector4 ColorOf(uint color) => new(((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f, (color >> 24) / 255f);
 
     public void Dispose()
     {

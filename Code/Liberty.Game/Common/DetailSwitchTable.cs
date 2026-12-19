@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
@@ -43,8 +44,8 @@ public class DetailSwitchTable
     public float AdjustDistance(float distance, float newFov)
     {
         const float DegreesToRadians = (float)(3.14159 / 180.0);
-        float newTangent = (float)global::System.Math.Tan(newFov * DegreesToRadians);
-        float tangent = (float)global::System.Math.Tan(Fov * DegreesToRadians);
+        float newTangent = (float)Math.Tan(newFov * DegreesToRadians);
+        float tangent = (float)Math.Tan(Fov * DegreesToRadians);
         return distance * (newTangent / tangent);
     }
 

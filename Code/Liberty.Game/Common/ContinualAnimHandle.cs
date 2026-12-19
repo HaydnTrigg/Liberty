@@ -1,21 +1,18 @@
+using Liberty.Engine.Scene.Animation;
+
 namespace Liberty.Game.Common;
 
 public struct ContinualAnimHandle
 {
-    public ContinualAnimHandle()
-    {
-        Handle = -1;
-    }
-
     public void Destruct()
     {
-        if (Handle != -1)
+        if (Handle != null)
         {
-            EngineHost.Animation.ScriptStop(Handle);
-            EngineHost.Animation.ReleaseScriptInstance(Handle);
-            Handle = -1;
+            Handle?.Stop();
+            Handle?.Dispose();
+            Handle = null;
         }
     }
 
-    public int Handle;
+    public ScriptInstance? Handle;
 }

@@ -1,7 +1,6 @@
 using System;
-using System.Buffers.Binary;
 using System.Globalization;
-using System.Text;
+using Liberty.Files.Text;
 using Liberty.Platform;
 
 namespace Liberty.Files.Ini;
@@ -15,60 +14,81 @@ public static class Numbers
 
     private const long PositiveNaNBits = 0x7FFFFFFFFFFFFFFF;
 
+    private const string Blanks = " \t\n\v\f\r";
+
     private static readonly byte[] s_characterClasses = BuildCharacterClasses();
 
-    public static ReadOnlySpan<byte> ZeroTerminated(ReadOnlySpan<byte> text)
+    public static ReadOnlySpan<char> ZeroTerminated(ReadOnlySpan<char> text)
     {
-        int end = text.IndexOf((byte)0);
+        int end = text.IndexOf('\0');
         return end < 0 ? text : text[..end];
     }
 
-    public static int ParseInt(ReadOnlySpan<byte> text)
+    public static int ParseInt(ReadOnlySpan<char> text)
     {
         text = ZeroTerminated(text);
         int index = 0;
-        while (index < text.Length && (text[index] == ' ' || text[index] is >= (byte)'\t' and <= (byte)'\r'))
+        while (index < text.Length && (text[index] == ' ' || text[index] is >= '\t' and <= '\r'))
         {
             index++;
         }
-        byte sign = index < text.Length ? text[index] : (byte)0;
-        if (sign is (byte)'-' or (byte)'+')
+        char sign = index < text.Length ? text[index] : '\0';
+        if (sign is '-' or '+')
         {
             index++;
         }
         uint total = 0;
-        while (index < text.Length && text[index] is >= (byte)'0' and <= (byte)'9')
+        while (index < text.Length && text[index] is >= '0' and <= '9')
         {
             total = unchecked(total * 10 + (uint)(text[index++] - '0'));
         }
         return unchecked((int)(sign == '-' ? 0 - total : total));
     }
 
+    public static int ParseClampedInt(ReadOnlySpan<char> text)
+    {
+        long magnitude = (long)Digits(Signed(text, out bool negative), 10, 1UL << 31);
+        return (int)Math.Clamp(negative ? -magnitude : magnitude, int.MinValue, int.MaxValue);
+    }
+
+    public static uint ParseClampedUnsigned(ReadOnlySpan<char> text) => ClampedUnsigned(Signed(text, out bool negative), 10, negative);
+
+    public static uint ParseClampedHexadecimal(ReadOnlySpan<char> text, bool allowSign)
+    {
+        bool negative = false;
+        ReadOnlySpan<char> rest = allowSign ? Signed(text, out negative) : text.TrimStart(Blanks);
+        if (rest.Length > 2 && rest[0] == '0' && (rest[1] | 0x20) == 'x' && IsHexDigit(rest[2]))
+        {
+            rest = rest[2..];
+        }
+        return ClampedUnsigned(rest, 16, negative);
+    }
+
     public static int TruncateToInt(double value) =>
         unchecked((int)(double.IsNaN(value) || value >= 9.2233720368547758e18 || value < -9.2233720368547758e18 ?
             long.MinValue : (long)value));
 
-    public static double ParseDouble(ReadOnlySpan<byte> text)
+    public static double ParseDouble(ReadOnlySpan<char> text)
     {
         text = ZeroTerminated(text);
         int index = 0;
-        while (index < text.Length && (text[index] == ' ' || text[index] is >= (byte)'\t' and <= (byte)'\r'))
+        while (index < text.Length && (text[index] == ' ' || text[index] is >= '\t' and <= '\r'))
         {
             index++;
         }
         bool negative = false;
-        if (index < text.Length && text[index] is (byte)'-' or (byte)'+')
+        if (index < text.Length && text[index] is '-' or '+')
         {
             negative = text[index] == '-';
             index++;
         }
-        ReadOnlySpan<byte> rest = text[index..];
+        ReadOnlySpan<char> rest = text[index..];
         double value;
-        if (StartsWithIgnoreCase(rest, "inf"u8))
+        if (StartsWithIgnoreCase(rest, "inf"))
         {
             value = double.PositiveInfinity;
         }
-        else if (StartsWithIgnoreCase(rest, "nan"u8))
+        else if (StartsWithIgnoreCase(rest, "nan"))
         {
             value = BitConverter.Int64BitsToDouble(PositiveNaNBits);
         }
@@ -101,7 +121,7 @@ public static class Numbers
             if (end < rest.Length && (rest[end] | 0x20) == 'e')
             {
                 int exponent = end + 1;
-                if (exponent < rest.Length && rest[exponent] is (byte)'-' or (byte)'+')
+                if (exponent < rest.Length && rest[exponent] is '-' or '+')
                 {
                     exponent++;
                 }
@@ -114,7 +134,7 @@ public static class Numbers
                     end = exponent;
                 }
             }
-            value = double.Parse(Encoding.ASCII.GetString(rest[..end]), NumberStyles.Float, CultureInfo.InvariantCulture);
+            value = double.Parse(rest[..end], NumberStyles.Float, CultureInfo.InvariantCulture);
         }
         return negative ? -value : value;
     }
@@ -149,7 +169,7 @@ public static class Numbers
         return $"{sign}{TrimZeros(scientific[..exponentMark])}e{(exponent < 0 ? '-' : '+')}{digits}";
     }
 
-    public static ReadOnlySpan<byte> CommaSeparatedField(ReadOnlySpan<byte> text, uint index)
+    public static ReadOnlySpan<char> CommaSeparatedField(ReadOnlySpan<char> text, uint index)
     {
         text = ZeroTerminated(text);
         int start = 0;
@@ -160,7 +180,7 @@ public static class Numbers
             {
                 start++;
             }
-            comma = text[start..].IndexOf((byte)',');
+            comma = text[start..].IndexOf(',');
             if (index == 0)
             {
                 break;
@@ -180,27 +200,27 @@ public static class Numbers
         return text[start..end];
     }
 
-    public static double ParseNumber(ReadOnlySpan<byte> text)
+    public static double ParseNumber(ReadOnlySpan<char> text)
     {
         text = ZeroTerminated(text);
         int position = 0;
         int sign = 1;
         int numberBase = 10;
-        if (ByteAt(text, position) == '+')
+        if (CharAt(text, position) == '+')
         {
             position++;
         }
-        if (ByteAt(text, position) == '-')
+        if (CharAt(text, position) == '-')
         {
             sign = -1;
             position++;
         }
-        if (ByteAt(text, position) == '0')
+        if (CharAt(text, position) == '0')
         {
-            while (ByteAt(text, ++position) == '0')
+            while (CharAt(text, ++position) == '0')
             {
             }
-            if ((ByteAt(text, position) | 0x20) == 'x')
+            if ((CharAt(text, position) | 0x20) == 'x')
             {
                 position++;
                 numberBase = 16;
@@ -210,33 +230,33 @@ public static class Numbers
         int end = position;
         if (numberBase == 16)
         {
-            while (IsClass(ByteAt(text, end), HexDigitClass))
+            while (IsClass(CharAt(text, end), HexDigitClass))
             {
                 end++;
             }
-            if (ByteAt(text, end) == '.')
+            if (CharAt(text, end) == '.')
             {
                 end++;
             }
-            while (IsClass(ByteAt(text, end), HexDigitClass))
+            while (IsClass(CharAt(text, end), HexDigitClass))
             {
                 end++;
             }
         }
-        else if (ByteAt(text, position) == '\'')
+        else if (CharAt(text, position) == '\'')
         {
-            return (sbyte)ByteAt(text, position + 1);
+            return (sbyte)CharAt(text, position + 1);
         }
-        else if (ByteAt(text, position) != 0)
+        else if (CharAt(text, position) != 0)
         {
-            while (IsClass(ByteAt(text, end), HexDigitClass))
+            while (IsClass(CharAt(text, end), HexDigitClass))
             {
                 end++;
             }
             int length = end - position;
             if (length > 0)
             {
-                int last = ByteAt(text, end - 1) | 0x20;
+                int last = CharAt(text, end - 1) | 0x20;
                 if (length > 1)
                 {
                     if (last == 'd')
@@ -250,7 +270,7 @@ public static class Numbers
                         numberBase = 2;
                     }
                 }
-                else if (ByteAt(text, end) == 'h')
+                else if (CharAt(text, end) == 'h')
                 {
                     numberBase = 16;
                 }
@@ -267,7 +287,7 @@ public static class Numbers
             double scale = 0.0;
             for (int index = position; index < end; index++)
             {
-                byte character = text[index];
+                char character = text[index];
                 if (character == '.')
                 {
                     scale = numberBase;
@@ -276,7 +296,7 @@ public static class Numbers
                 int digit = DigitOf(character);
                 if (digit >= numberBase)
                 {
-                    Log.Warning($"ParseNumber: illegal BASE-N digit(s) in argument! '{Encoding.Latin1.GetString(text)}'");
+                    Log.Warning($"ParseNumber: illegal BASE-N digit(s) in argument! '{text}'");
                     break;
                 }
                 if (scale > 0.0)
@@ -293,54 +313,54 @@ public static class Numbers
         return sign < 0 ? -value : value;
     }
 
-    public static bool IsNumber(ReadOnlySpan<byte> text)
+    public static bool IsNumber(ReadOnlySpan<char> text)
     {
         text = ZeroTerminated(text);
         int index = 0;
         bool exponent = false;
         bool point = false;
         bool sign = true;
-        if (ByteAt(text, index) is (byte)'-' or (byte)'+')
+        if (CharAt(text, index) is '-' or '+')
         {
             index++;
         }
-        if (ByteAt(text, index) == '.')
+        if (CharAt(text, index) == '.')
         {
             index++;
             point = true;
         }
-        if (ByteAt(text, index) == '\'')
+        if (CharAt(text, index) == '\'')
         {
             index++;
-            if (ToLower(ByteAt(text, index)) is >= (byte)'a' and <= (byte)'z' && ByteAt(text, index + 1) == '\'')
+            if (AsciiCase.ToLower(CharAt(text, index)) is >= 'a' and <= 'z' && CharAt(text, index + 1) == '\'')
             {
                 return true;
             }
         }
-        if (ByteAt(text, index) == '0' && ToLower(ByteAt(text, index + 1)) == 'x')
+        if (CharAt(text, index) == '0' && AsciiCase.ToLower(CharAt(text, index + 1)) == 'x')
         {
             for (index += 2; index < text.Length; index++)
             {
-                byte character = ToLower(text[index]);
-                if (!IsDigit(character) && character is < (byte)'a' or > (byte)'f')
+                char character = AsciiCase.ToLower(text[index]);
+                if (!IsDigit(character) && character is < 'a' or > 'f')
                 {
                     return false;
                 }
             }
             return true;
         }
-        if (!IsDigit(ByteAt(text, index)))
+        if (!IsDigit(CharAt(text, index)))
         {
             return false;
         }
         for (index++; index < text.Length; index++)
         {
-            byte character = text[index];
+            char character = text[index];
             if (IsDigit(character))
             {
                 continue;
             }
-            if (!sign && character is (byte)'+' or (byte)'-')
+            if (!sign && character is '+' or '-')
             {
                 sign = true;
             }
@@ -348,7 +368,7 @@ public static class Numbers
             {
                 point = true;
             }
-            else if (!exponent && ToLower(character) == 'e')
+            else if (!exponent && AsciiCase.ToLower(character) == 'e')
             {
                 exponent = true;
                 sign = false;
@@ -361,49 +381,55 @@ public static class Numbers
         return true;
     }
 
-    public static bool EqualsIgnoreCase(ReadOnlySpan<byte> left, ReadOnlySpan<byte> right)
+    private static char CharAt(ReadOnlySpan<char> text, int index) => index < text.Length ? text[index] : '\0';
+
+    private static bool IsDigit(char character) => character is >= '0' and <= '9';
+
+    private static bool IsHexDigit(char character) => IsDigit(character) || (character | 0x20) is >= 'a' and <= 'f';
+
+    private static bool IsClass(char character, byte mask) => (s_characterClasses[character & 0x7F] & mask) != 0;
+
+    private static int DigitOf(char character) => character switch
     {
-        left = ZeroTerminated(left);
-        right = ZeroTerminated(right);
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-        for (int index = 0; index < left.Length; index++)
-        {
-            if (ToLower(left[index]) != ToLower(right[index]))
-            {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    internal static float ReadFloat(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadSingleLittleEndian(bytes);
-
-    private static byte ByteAt(ReadOnlySpan<byte> text, int index) => index < text.Length ? text[index] : (byte)0;
-
-    private static bool IsDigit(byte character) => character is >= (byte)'0' and <= (byte)'9';
-
-    private static bool IsHexDigit(byte character) => IsDigit(character) || (character | 0x20) is >= 'a' and <= 'f';
-
-    private static byte ToLower(byte character) => character is >= (byte)'A' and <= (byte)'Z' ? (byte)(character + 32) : character;
-
-    private static bool IsClass(byte character, byte mask) => (s_characterClasses[character & 0x7F] & mask) != 0;
-
-    private static int DigitOf(byte character) => character switch
-    {
-        >= 0x80 => s_characterClasses[character & 0x7F],
-        >= (byte)'0' and <= (byte)'9' => character - '0',
-        >= (byte)'A' and <= (byte)'F' => character - 'A' + 10,
-        >= (byte)'a' and <= (byte)'f' => character - 'a' + 10,
+        >= (char)0x80 => s_characterClasses[character & 0x7F],
+        >= '0' and <= '9' => character - '0',
+        >= 'A' and <= 'F' => character - 'A' + 10,
+        >= 'a' and <= 'f' => character - 'a' + 10,
         _ => 0,
     };
 
-    private static bool StartsWithIgnoreCase(ReadOnlySpan<byte> text, ReadOnlySpan<byte> prefix) =>
-        text.Length >= prefix.Length && EqualsIgnoreCase(text[..prefix.Length], prefix);
+    private static ReadOnlySpan<char> Signed(ReadOnlySpan<char> text, out bool negative)
+    {
+        text = text.TrimStart(Blanks);
+        negative = text.Length > 0 && text[0] == '-';
+        return text.Length > 0 && text[0] is '-' or '+' ? text[1..] : text;
+    }
 
-    private static double HexFloat(ReadOnlySpan<byte> text)
+    private static uint ClampedUnsigned(ReadOnlySpan<char> digits, int numberBase, bool negative)
+    {
+        ulong value = Digits(digits, numberBase, 1UL << 32);
+        return value > uint.MaxValue ? uint.MaxValue : negative ? unchecked(0u - (uint)value) : (uint)value;
+    }
+
+    private static ulong Digits(ReadOnlySpan<char> text, int numberBase, ulong limit)
+    {
+        ulong value = 0;
+        foreach (char character in text)
+        {
+            int digit = IsHexDigit(character) ? DigitOf(character) : numberBase;
+            if (digit >= numberBase)
+            {
+                break;
+            }
+            value = Math.Min(value * (ulong)numberBase + (ulong)digit, limit);
+        }
+        return value;
+    }
+
+    private static bool StartsWithIgnoreCase(ReadOnlySpan<char> text, ReadOnlySpan<char> prefix) =>
+        text.Length >= prefix.Length && AsciiCase.EqualsIgnoreCase(text[..prefix.Length], prefix);
+
+    private static double HexFloat(ReadOnlySpan<char> text)
     {
         double value = 0;
         int index = 0;
@@ -411,7 +437,7 @@ public static class Numbers
         bool point = false;
         for (; index < text.Length; index++)
         {
-            byte character = text[index];
+            char character = text[index];
             if (character == '.' && !point)
             {
                 point = true;
@@ -431,7 +457,7 @@ public static class Numbers
         {
             int exponentIndex = index + 1;
             bool negative = false;
-            if (exponentIndex < text.Length && text[exponentIndex] is (byte)'-' or (byte)'+')
+            if (exponentIndex < text.Length && text[exponentIndex] is '-' or '+')
             {
                 negative = text[exponentIndex] == '-';
                 exponentIndex++;

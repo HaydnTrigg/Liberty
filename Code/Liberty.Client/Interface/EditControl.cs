@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Platform;
 
 namespace Liberty.Client.Interface;
 
@@ -10,11 +11,7 @@ public class EditControl : TextControl
         {
             return;
         }
-        WindowControl? control = Parent.AsControl();
-        if (control != null)
-        {
-            control.OnEditChanged(text);
-        }
+        Parent.AsControl()?.OnEditChanged(text);
     }
 
     public void AppendCharacter(char character)
@@ -27,24 +24,24 @@ public class EditControl : TextControl
         SetText(text.Value);
     }
 
-    public float CursorTime = 0.0f;
+    public float CursorTime;
 
-    public bool CursorShown = false;
+    public bool CursorShown;
 
     public int MaxLength = -1;
 
     public bool Editing = true;
 
-    public bool DigitsOnly = false;
+    public bool DigitsOnly;
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
         if (!Active || !Editing)
         {
             return false;
         }
 
-        if (key == VirtualKeys.Return)
+        if (key == VirtualKey.Return)
         {
             if (state.Released)
             {
@@ -57,7 +54,7 @@ public class EditControl : TextControl
                 return true;
             }
         }
-        else if (key == VirtualKeys.Back)
+        else if (key == VirtualKey.Back)
         {
             if (state.Down)
             {
@@ -79,20 +76,16 @@ public class EditControl : TextControl
         }
 
         char character = (char)0;
-        if (key >= VirtualKeys.Numpad0 && key <= VirtualKeys.Numpad9)
+        if (key >= VirtualKey.Numpad0 && key <= VirtualKey.Numpad9)
         {
-            character = (char)('0' + (key - VirtualKeys.Numpad0));
+            character = (char)('0' + (key - VirtualKey.Numpad0));
         }
         else
         {
-            global::System.Span<byte> keys = stackalloc byte[256];
-            global::System.Span<char> chars = stackalloc char[2];
-            if (global::Liberty.Platform.Keyboard.GetKeyboardState(keys) &&
-                global::Liberty.Platform.Keyboard.ToUnicode((uint)key,
-                    global::Liberty.Platform.Keyboard.MapVirtualKey((uint)key, VirtualKeys.MapToScanCode), keys, chars, 4) == 1 &&
-                chars[0] >= ' ')
+            char typed = Keyboard.Character(key);
+            if (typed >= ' ')
             {
-                character = chars[0];
+                character = typed;
             }
         }
 
@@ -165,10 +158,7 @@ public class EditControl : TextControl
         base.Update();
     }
 
-    public void SetDigitsOnly()
-    {
-        DigitsOnly = true;
-    }
+    public void SetDigitsOnly() => DigitsOnly = true;
 
     public void StartEditing(int maxLength)
     {

@@ -22,17 +22,17 @@ public sealed class SkeletonInstance
         }
 
         _component.CreateInstanceCallback = OnCreateInstance;
-        int instance = _engine.CreateInstance(archetype.Root, null);
+        EngineInstance? instance = _engine.CreateInstance(archetype.Root, null);
         _component.CreateInstanceCallback = null;
 
-        if (instance != SceneEngine.InvalidIndex)
+        if (instance != null)
         {
             for (int boneIndex = 0; boneIndex < archetype.Bones.Count; boneIndex++)
             {
-                if (Bones[boneIndex].Index == SceneEngine.InvalidIndex)
+                if (Bones[boneIndex].Instance == null)
                 {
-                    int boneInstance = _engine.CreateInstance(archetype.Bones[boneIndex].Archetype, null);
-                    if (boneInstance != SceneEngine.InvalidIndex)
+                    EngineInstance? boneInstance = _engine.CreateInstance(archetype.Bones[boneIndex].Archetype, null);
+                    if (boneInstance != null)
                     {
                         Attach(boneIndex, boneInstance).Tracked = true;
                     }
@@ -47,25 +47,25 @@ public sealed class SkeletonInstance
 
     public int NextBone { get; private set; }
 
-    public int Root => Bones[0].Index;
+    public EngineInstance? Root => Bones[0].Instance;
 
-    public void GetLooseInstances(List<int> loose)
+    public void GetLooseInstances(List<EngineInstance> loose)
     {
         foreach (BoneInstance bone in Bones)
         {
-            if (bone.Index != SceneEngine.InvalidIndex && _engine.GetInstanceParent(bone.Index) == SceneEngine.InvalidIndex)
+            if (bone.Instance is { Parent: null } instance)
             {
-                loose.Add(bone.Index);
+                loose.Add(instance);
             }
         }
     }
 
-    private bool OnCreateInstance(int instance, int archetype)
+    private bool OnCreateInstance(EngineInstance instance)
     {
         bool result = false;
         for (int boneIndex = NextBone; boneIndex < Archetype.Bones.Count; boneIndex++)
         {
-            result = Archetype.Bones[boneIndex].Archetype == archetype;
+            result = Archetype.Bones[boneIndex].Archetype == instance.Archetype;
             if (result)
             {
                 NextBone = boneIndex;
@@ -77,12 +77,12 @@ public sealed class SkeletonInstance
         return result;
     }
 
-    private BoneInstance Attach(int boneIndex, int instance)
+    private BoneInstance Attach(int boneIndex, EngineInstance instance)
     {
         BoneInstance handler = Bones[boneIndex];
         handler.Tracked = boneIndex == 0;
         handler.Archetype = Archetype.Bones[boneIndex];
-        _engine.SetInstanceHandler(instance, handler);
+        instance?.Handler = handler;
         return handler;
     }
 

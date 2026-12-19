@@ -8,7 +8,6 @@ public class GcsClampAction : TriggerAction
 
     public GcsClampAction(MissionBase mission) : base(mission)
     {
-        Clamp = false;
     }
 
     public override void Read(IniFileReader ini)

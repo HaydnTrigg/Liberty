@@ -2,12 +2,16 @@ using System;
 
 namespace Liberty.Graphics.Textures;
 
-internal sealed class TextureReference
+public sealed class TextureReference : IDisposable
 {
+    public static readonly TextureReference None = new(null, TextureObject.None);
+
+    private TextureLibrary? _library;
     private double _totalTime;
 
-    public TextureReference(TextureObject texture)
+    internal TextureReference(TextureLibrary? library, TextureObject texture)
     {
+        _library = library;
         Texture = texture;
         if (Math.Abs(FramesPerSecond) > 0.00001)
         {
@@ -15,17 +19,17 @@ internal sealed class TextureReference
         }
     }
 
-    public TextureObject Texture { get; }
+    internal TextureObject Texture { get; }
 
-    public int ReferenceCount { get; set; }
+    public uint FrameCount => (uint)Texture.Frames.Count;
 
-    public uint FrameNumber { get; private set; }
+    internal uint FrameNumber { get; private set; }
 
-    public double FrameTime { get; private set; }
+    internal double FrameTime { get; private set; }
 
     public TexturePlayMode PlayMode { get; set; } = TexturePlayMode.Looped;
 
-    public float FramesPerSecond => Texture.FramesPerSecond;
+    internal float FramesPerSecond => Texture.FramesPerSecond;
 
     public void Update(float milliseconds)
     {
@@ -50,30 +54,24 @@ internal sealed class TextureReference
         SetFrameTime((float)time);
     }
 
-    public void GetFrame(uint frame, out TextureFrame result)
-    {
-        int count = Texture.Frames.Count;
-        if (count == 0)
-        {
-            result = TextureFrame.None;
-            return;
-        }
-        if (frame == TextureLibrary.FrameCurrent)
-        {
-            frame = count > 1 ? FrameNumber : 0;
-        }
-        frame = Math.Min(frame, (uint)count - 1);
-        Texture.GetFrame((int)frame, out result);
-    }
+    public TextureFrame CurrentFrame => Frame(FrameNumber);
 
-    public void SetFrameTime(float time)
+    public TextureFrame Frame(uint frame) => Texture.Frame(Math.Min(frame, (uint)Texture.Frames.Count - 1));
+
+    internal void SetFrameTime(float time)
     {
         FrameTime = time;
         FrameNumber = unchecked((uint)(int)Math.Floor(FrameTime * FramesPerSecond % Texture.Frames.Count));
         SetFrameNumber(FrameNumber);
     }
 
-    public void SetFrameNumber(uint frame)
+    public void Dispose()
+    {
+        _library?.Release(this);
+        _library = null;
+    }
+
+    internal void SetFrameNumber(uint frame)
     {
         if (frame < (uint)Texture.Frames.Count)
         {

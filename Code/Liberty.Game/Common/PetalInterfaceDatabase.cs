@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files;
 
 namespace Liberty.Game.Common;
 
@@ -19,10 +20,6 @@ public class PetalInterfaceDatabase
 
     private SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord>[] _records = Arrays.New(CategoryCount, () => new SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord>());
 
-    public PetalInterfaceDatabase()
-    {
-    }
-
     public void Destroy()
     {
         foreach (SortedDictionary<uint, PetalInterfaceDatabase.PetalRecord> category in _records)
@@ -33,8 +30,7 @@ public class PetalInterfaceDatabase
 
     public void LoadFromIni(string? file)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
 
         string nickname = "";
         string mesh = "";
@@ -43,7 +39,7 @@ public class PetalInterfaceDatabase
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
         {
-            GameLog.Error($"Cannot open petal database file {path}");
+            Log.Error($"Cannot open petal database file {path}");
             return;
         }
 
@@ -71,12 +67,12 @@ public class PetalInterfaceDatabase
                 }
                 else
                 {
-                    GameLog.Error($"Invalid category '{name}' in petal database file {path}");
+                    Log.Error($"Invalid category '{name}' in petal database file {path}");
                 }
 
                 if (ini.IsValueEmpty(0) || ini.IsValueEmpty(1))
                 {
-                    GameLog.Error($"Invalid PetalDB entry {ini.GetValueString()} in .ini file {path}, cannot find nickname and mesh");
+                    Log.Error($"Invalid PetalDB entry {ini.GetValueString()} in .ini file {path}, cannot find nickname and mesh");
                 }
 
                 nickname = ini.GetValueString(0);
@@ -114,7 +110,7 @@ public class PetalInterfaceDatabase
                 return (PetalCategory)category;
             }
         }
-        GameLog.Warning($"Unknown Petal category name {name}");
+        Log.Warning($"Unknown Petal category name {name}");
         return PetalCategory.None;
     }
 

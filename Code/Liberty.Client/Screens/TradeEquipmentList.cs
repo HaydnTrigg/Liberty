@@ -6,19 +6,14 @@ namespace Liberty.Client.Screens;
 
 public class TradeEquipmentList : IControlOwner
 {
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Items.Delete();
         foreach (TradeEquipmentListLine line in Lines)
             line.Delete();
     }
 
-    public void Delete() => Destruct();
-
-    public int AddMoney(int amount)
-    {
-        return SetMoney(Money.Count + amount);
-    }
+    public int AddMoney(int amount) => SetMoney(Money.Count + amount);
 
     public void AddItem(EquipmentItem item)
     {
@@ -57,11 +52,6 @@ public class TradeEquipmentList : IControlOwner
         ScrollBar.Show();
     }
 
-    public EquipmentItem? GetInfocardItem()
-    {
-        return InfocardItem;
-    }
-
     public void Deselect()
     {
         if (InfocardItem != null)
@@ -72,11 +62,11 @@ public class TradeEquipmentList : IControlOwner
     }
 
     public readonly ScrollControl ScrollBar;
-    public List<TradeEquipmentListLine> Lines = [];
-    public EquipmentItemList Items = new();
+    public readonly List<TradeEquipmentListLine> Lines = [];
+    public readonly EquipmentItemList Items = new();
     public int FirstShownItem;
     public const int LineCount = 5;
-    public EquipmentItem Money = new();
+    public readonly EquipmentItem Money = new();
     public EquipmentItem? InfocardItem;
     public bool HasInfocardButtons;
     public bool IconsOnly;
@@ -85,12 +75,8 @@ public class TradeEquipmentList : IControlOwner
 
     public TradeEquipmentList(WindowControl parent, string? hardpoint, string? backHardpoint, string? previousHardpoint, string? nextHardpoint, string? thumbFirstHardpoint, string? thumbLastHardpoint, bool hasInfocardButtons, bool highlightFrames)
     {
-        FirstShownItem = 0;
-        InfocardItem = null;
         this.HasInfocardButtons = hasInfocardButtons;
-        IconsOnly = false;
         this.HighlightFrames = highlightFrames;
-        CargoSpaceOccupied = 0.0;
         Money.SetCount(0);
         Transform hardpointTransform = Transform.Identity;
         parent.GetHardpointTransform(hardpoint, ref hardpointTransform);
@@ -103,7 +89,7 @@ public class TradeEquipmentList : IControlOwner
             Lines.Add(new TradeEquipmentListLine(this, parent, position));
         }
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
-        ScrollBar = parent.CreateScrollControl(new NeuroNetTrade.ControlName("ScrollBar").ToString(),
+        ScrollBar = parent.CreateScrollControl(new NeuroNetTrade.ControlName("ScrollBar").Text,
             "interface\\multiplayer\\trade\\TRADE_inventoryscrollbar.3db",
             zero, backHardpoint, new Vector(0.01f, 0.14f, 0.0f), true,
             "interface\\multiplayer\\trade\\TRADE_down_arrow.3db", zero, nextHardpoint, new Vector(0.012f, 0.009f, 0.0f), false,
@@ -140,11 +126,11 @@ public class TradeEquipmentList : IControlOwner
 
     public void FillFromPlayer()
     {
-        EquipmentItemList equipment = Player.GetEquipment();
+        EquipmentItemList equipment = Player.Equipment;
         Items.Equip.Clear();
-        if (Player.GetCash() != 0)
+        if (Player.Cash != 0)
         {
-            Money.SetCount(Player.GetCash());
+            Money.SetCount(Player.Cash);
             Items.Equip.Add(Money.Clone());
         }
         foreach (EquipmentItem item in equipment.Equip)

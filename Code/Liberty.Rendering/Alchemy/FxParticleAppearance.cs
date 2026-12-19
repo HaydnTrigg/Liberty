@@ -28,9 +28,8 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
             return;
         }
         uint id = runtime.NodeLibrary.NameHash(lifeName);
-        if (!runtime.EffectLibrary.CreateEffect(this, id, out FxEffect? effect))
+        if (runtime.EffectLibrary.Create(this, id) is not FxEffect effect)
         {
-            effect?.Release();
             return;
         }
         EffectParticle particle = AddParticle(motion, particleAge, particleLifeSpan);
@@ -54,8 +53,8 @@ internal sealed class FxParticleAppearance : FxPooledAppearance<EffectParticle>
         _particleCount--;
         particle.LifeEffect.RemoveNodes();
         particle.DeathEffect?.RemoveNodes();
-        particle.DeathEffect?.Release();
-        particle.LifeEffect.Release();
+        particle.DeathEffect?.Dispose();
+        particle.LifeEffect.Dispose();
         particle.DeathEffect = null;
         particle.LifeEffect = null;
         Pool.Free(particle);

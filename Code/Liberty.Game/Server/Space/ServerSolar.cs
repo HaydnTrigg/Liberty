@@ -1,13 +1,10 @@
+using System;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
 
 public class ServerSolar : ServerEquippedObject
 {
-    public ServerSolar()
-    {
-    }
-
     protected override void Destruct()
     {
         base.Kill();
@@ -24,7 +21,7 @@ public class ServerSolar : ServerEquippedObject
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Solar);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
         CommonSimpleObject().Open(archetype);
     }
 
@@ -90,7 +87,7 @@ public class ServerSolar : ServerEquippedObject
         {
             ref readonly Transform transform = ref GetTransform();
             float angle = (float)(GameRandom.NextSingle() * (2.0 * MathConstants.Pi));
-            Vector offset = new Vector((float)(global::System.Math.Cos(angle) * 500.0), (float)(global::System.Math.Sin(angle) * 500.0), -350.0f);
+            Vector offset = new Vector((float)(Math.Cos(angle) * 500.0), (float)(Math.Sin(angle) * 500.0), -350.0f);
             position = transform * offset;
             orientation = transform.Orientation;
         }
@@ -102,7 +99,7 @@ public class ServerSolar : ServerEquippedObject
         }
         else
         {
-            GameLog.Error("Invalid type in ServerSolar.GetArrivalPoint");
+            Log.Error("Invalid type in ServerSolar.GetArrivalPoint");
             position = new Vector(35000.0f, 0.0f, 35000.0f);
             orientation = Matrix3.Identity;
         }
@@ -112,9 +109,9 @@ public class ServerSolar : ServerEquippedObject
     {
         DamageMessage message = new DamageMessage();
         message.System = solar.RequiredSystem.GetId();
-        message.Inflictor = damage.GetInflictorId();
+        message.Inflictor = damage.InflictorId;
         message.Object = solar.GetId();
-        message.Cause = damage.GetCause();
+        message.Cause = damage.Cause;
         message.RelativeHealth = 1.0f;
         Controllers.SendToAll(message);
 

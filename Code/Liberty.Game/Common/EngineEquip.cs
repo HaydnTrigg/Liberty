@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Common;
@@ -18,11 +20,6 @@ public class EngineEquip : InternalEquip, ISwitchableController
         return EngineArchetype().CruiseChargeTime;
     }
 
-    public float GetCruiseChargeTimeElapsed()
-    {
-        return CruiseChargeTimeElapsed;
-    }
-
     public List<ExhaustNozzleInfo> Nozzles = [];
     public float LastThrottle;
     public float CruiseAccelerationTimeElapsed;
@@ -35,18 +32,14 @@ public class EngineEquip : InternalEquip, ISwitchableController
 
     public EngineEquip(Ship ship, ushort id, Archetype.Engine archetype, bool temporary) : base(EquipType.Engine, ship, id, archetype, temporary)
     {
-        LastThrottle = 0.0f;
-        CruiseAccelerationTimeElapsed = 0.0f;
-        CruiseChargeTimeElapsed = 0.0f;
-        CruiseEngaged = false;
         CacheString hardpointName = new();
-        int hardpoint = -1;
+        EngineInstance? hardpoint = null;
         int nozzleCount = ship.ShipArchetype().ExhaustNozzleCount;
         for (int nozzleNumber = 1; nozzleNumber <= nozzleCount; nozzleNumber++)
         {
             BuildNozzleHardpointName(nozzleNumber, ref hardpointName);
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
-            if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), hardpointName.GetString(), ref hardpoint, ref hardpointInfo))
+            HardpointInfo hardpointInfo = default;
+            if (Hierarchy.FindHardpointInObjectSpace(Owner.Instance, hardpointName.GetString(), ref hardpoint, ref hardpointInfo))
             {
                 ExhaustNozzleInfo nozzle = new ExhaustNozzleInfo();
                 nozzle.SubObjectId = ship.InstanceToSubObjectId(hardpoint);
@@ -214,7 +207,7 @@ public class EngineEquip : InternalEquip, ISwitchableController
     {
         if (IsFunctioning())
         {
-            return global::System.MathF.Abs(throttle) * EngineArchetype().PowerUsage;
+            return MathF.Abs(throttle) * EngineArchetype().PowerUsage;
         }
         return 0.0f;
     }
@@ -321,10 +314,10 @@ public class EngineEquip : InternalEquip, ISwitchableController
             thrust = GetThrust(throttle);
         }
 
-        float power = ship.GetPower() - draw * delta;
+        float power = ship.Power - draw * delta;
         if (power >= 0.0f)
         {
-            ship.SetPower(power);
+            ship.Power = power;
             if (thrust != 0.0f)
             {
                 ((PhysicsSystem.IController)this).Push(ship.GetOrientation().GetK(), -(thrust * delta));

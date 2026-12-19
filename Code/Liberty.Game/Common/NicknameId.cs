@@ -16,7 +16,7 @@ public static class NicknameId
         IdMaker? maker = IdMaker.GetInstance();
         if (maker == null)
         {
-            GameLog.Error("There is no IdMaker instance.");
+            Log.Error("There is no IdMaker instance.");
             return 0;
         }
         return maker.CreateStaticId(name);

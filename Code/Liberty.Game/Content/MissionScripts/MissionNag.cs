@@ -13,13 +13,6 @@ public abstract class MissionNag
 {
     public MissionNag()
     {
-        Speaker = ObjectId.None;
-        Client = ClientId.None;
-        System = SystemId.None;
-        Voice = 0;
-        LastLine = 0;
-        IndividualName = StringId.None;
-        Done = false;
     }
 
     protected virtual void Destruct()

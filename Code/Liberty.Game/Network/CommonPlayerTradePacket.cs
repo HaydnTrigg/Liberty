@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Server;
 
 namespace Liberty.Game.Network;
@@ -19,7 +20,7 @@ public class CommonPlayerTradePacket : Packet
         SetType(PacketType.PlayerTrade);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteByte((byte)Event))
@@ -73,7 +74,7 @@ public class CommonPlayerTradePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte eventByte = 0;

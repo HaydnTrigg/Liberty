@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 using Liberty.Rendering.Materials.Appearance;
 
 namespace Liberty.Rendering.Materials.Freelancer;
@@ -14,50 +14,53 @@ public sealed class ShadowMaterial : MaterialBase
 
     public override bool IsTranslucent => false;
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         _shadow.Initialize(Services.Textures);
         if (context?.Material != null)
         {
             _passCount = context.Material.PassCount;
-            GroupMaterial.Apply(context);
+            context.RequiredMaterial.Apply(context);
         }
-        return false;
     }
 
-    public override bool Unapply(MaterialContext? context) => context?.Material != null && GroupMaterial.Unapply(context);
-
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Unapply(MaterialContext? context)
     {
-        bool result = false;
-        Pipeline.GetRenderState(RenderState.ZFunction, out StateValue oldZFunction);
+        if (context?.Material != null)
+        {
+            context.RequiredMaterial.Unapply(context);
+        }
+    }
+
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    {
+        CompareFunction oldZFunction = Pipeline.States.ZFunction;
         uint stage = _passCount <= 1 ? 1u : 0u;
         Pipeline.SetTexture(stage, _shadow.Texture);
         if (stage == 1)
         {
-            SetStageStates(1, MaterialStates.StageModulateCurrent);
+            MaterialStates.ModulateCurrent(ref Pipeline.Stage(1));
         }
-        Pipeline.SetTextureAddressU(stage, TextureAddress.Clamp);
-        Pipeline.SetTextureAddressV(stage, TextureAddress.Clamp);
-        Pipeline.SetTextureCoordinateGeneration(stage, TextureCoordinateGeneration.CameraSpacePosition);
-        Pipeline.SetTextureTransformFlags(stage, TextureTransformFlags.Count3 | TextureTransformFlags.Projected);
+        Pipeline.Stage(stage).AddressU = TextureAddress.Clamp;
+        Pipeline.Stage(stage).AddressV = TextureAddress.Clamp;
+        Pipeline.Stage(stage).TextureCoordinateIndex = (uint)TextureCoordinateGeneration.CameraSpacePosition;
+        Pipeline.Stage(stage).TextureTransformFlags = TextureTransformFlags.Count3 | TextureTransformFlags.Projected;
 
         if (context.Material != null)
         {
-            result = GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            context.RequiredMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         if (_passCount > 1)
         {
-            Pipeline.SetLighting(false);
-            Pipeline.SetZFunction(CompareFunction.LessEqual);
-            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
+            Pipeline.States.Lighting = false;
+            Pipeline.States.ZFunction = CompareFunction.LessEqual;
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
 
-        Pipeline.SetTextureCoordinateIndex(stage, stage);
-        Pipeline.SetTextureTransformFlags(stage, TextureTransformFlags.Disable);
-        Pipeline.SetRenderState(RenderState.ZFunction, oldZFunction);
-        Pipeline.SetLighting(true);
-        return result;
+        Pipeline.Stage(stage).TextureCoordinateIndex = stage;
+        Pipeline.Stage(stage).TextureTransformFlags = TextureTransformFlags.Disable;
+        Pipeline.States.ZFunction = oldZFunction;
+        Pipeline.States.Lighting = true;
     }
 
     public override void Dispose()

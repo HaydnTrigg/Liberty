@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Liberty.Files;
+using Liberty.Files.Utf;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Common;
 
@@ -15,25 +20,17 @@ public static class ModelLibraryRegister
 
         if (Add(file, out ModelLibraries entry))
         {
-            var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-            try
+            using UtfArchive? archive = DataFolder.OpenArchive(file);
+            if (archive == null)
             {
-                if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
-                {
-                    GameLog.Error($"DATA: ModelLibraryRegister.Load could not load {file}.");
-                    Remove(entry);
-                    return null;
-                }
-                else if (!LoadLibraries(entry, fileSystem, maxTextureSize))
-                {
-                    Remove(entry);
-                    return null;
-                }
+                Log.Error($"DATA: ModelLibraryRegister.Load could not load {file}.");
+                Remove(entry);
+                return null;
             }
-            finally
+            if (!LoadLibraries(entry, archive.Root, maxTextureSize))
             {
-                fileSystem?.Release();
+                Remove(entry);
+                return null;
             }
         }
 
@@ -44,9 +41,9 @@ public static class ModelLibraryRegister
         return entry;
     }
 
-    public static ModelLibraries? LoadFrom(global::Liberty.Files.FileSystems.FileSystem? fileSystem, string? file, bool activate, int maxTextureSize)
+    public static ModelLibraries? LoadFrom(UtfEntry root, string? file, bool activate, int maxTextureSize)
     {
-        if (Add(file, out ModelLibraries entry) && !LoadLibraries(entry, fileSystem, maxTextureSize))
+        if (Add(file, out ModelLibraries entry) && !LoadLibraries(entry, root, maxTextureSize))
         {
             Remove(entry);
             return null;
@@ -59,14 +56,14 @@ public static class ModelLibraryRegister
         return entry;
     }
 
-    public static int LoadList(IEnumerable<ArchetypeClient.MaterialLibraryFile>? libraries, global::System.Span<ModelLibraries?> loaded, uint maxCount)
+    public static int LoadList(IEnumerable<ArchetypeClient.MaterialLibraryFile>? libraries, Span<ModelLibraries?> loaded, uint maxCount)
     {
         int count = 0;
         if (libraries != null)
         {
             if ((uint)libraries.Count() > maxCount)
             {
-                GameLog.Error("too many material files passed to the material loader");
+                Log.Error("too many material files passed to the material loader");
             }
 
             foreach (var library in libraries)
@@ -128,20 +125,20 @@ public static class ModelLibraryRegister
 
     public static void Update(float seconds)
     {
-        RenderHost.Textures.Update(0, seconds);
+        RenderHost.Textures.Update(seconds);
         RenderHost.Animations.Update(seconds);
     }
 
     internal static readonly object s_lock = new();
 
-    internal static SortedDictionary<uint, ModelLibraries> s_entries = [];
+    internal static readonly SortedDictionary<uint, ModelLibraries> s_entries = [];
 
     internal static bool Add(string? file, out ModelLibraries entry)
     {
         lock (s_lock)
         {
             ArgumentNullException.ThrowIfNull(file);
-            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(file);
+            uint id = DacomCrc.Compute(file);
             if (s_entries.TryGetValue(id, out ModelLibraries? existing))
             {
                 entry = existing;
@@ -162,22 +159,23 @@ public static class ModelLibraryRegister
         }
     }
 
-    internal static bool LoadLibraries(ModelLibraries entry, global::Liberty.Files.FileSystems.FileSystem? fileSystem, int maxTextureSize)
+    internal static bool LoadLibraries(ModelLibraries entry, UtfEntry root, int maxTextureSize)
     {
-        bool textures = entry.LoadTextures(fileSystem, maxTextureSize);
+        bool textures = entry.LoadTextures(root, maxTextureSize);
         bool materials = false;
         if (RenderHost.Started)
         {
-            materials = RenderHost.Batcher.LoadLibrary(fileSystem, out entry.Materials);
+            entry.Materials = RenderHost.Materials.LoadLibrary(root);
+            materials = entry.Materials != MaterialSet.None;
         }
         if (RenderHost.Started)
         {
-            entry.Animations = RenderHost.Animations.LoadLibrary(fileSystem);
+            entry.Animations = RenderHost.Animations.LoadLibrary(root);
         }
         if (RenderHost.Started)
         {
-            entry.Meshes = RenderHost.Meshes.LoadLibrary(fileSystem, -1);
+            entry.Meshes = RenderHost.Meshes.LoadLibrary(root);
         }
-        return textures || materials || entry.Meshes != null || entry.Animations != null;
+        return textures || materials || entry.Meshes != VMeshSet.None || entry.Animations != null;
     }
 }

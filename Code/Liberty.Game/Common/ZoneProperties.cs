@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Common;
 
-[global::System.Flags]
+[Flags]
 public enum ZoneProperties : uint
 {
     None = 0,

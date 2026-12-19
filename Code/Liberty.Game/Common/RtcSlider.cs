@@ -9,7 +9,7 @@ public static class RtcSlider
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(fileName))
         {
-            GameLog.Error($"Cannot open rtc performance slider ini file {fileName}");
+            Log.Error($"Cannot open rtc performance slider ini file {fileName}");
             return;
         }
 
@@ -17,7 +17,7 @@ public static class RtcSlider
         {
             if (!ini.IsHeader("RtcSlider"))
             {
-                GameLog.Warning($"Invalid header {ini.GetHeader()} in rtc performance slider ini file {fileName}");
+                Log.Warning($"Invalid header {ini.Header} in rtc performance slider ini file {fileName}");
                 continue;
             }
             while (ini.ReadValue())
@@ -25,12 +25,12 @@ public static class RtcSlider
                 bool set = ini.IsValue("set");
                 if (!set && !ini.IsValue("set_less"))
                 {
-                    GameLog.Warning($"Invalid value {ini.GetValueString()} in rtc performance slider ini file {fileName}");
+                    Log.Warning($"Invalid value {ini.GetValueString()} in rtc performance slider ini file {fileName}");
                     continue;
                 }
                 if (ini.IsValueEmpty(0) || ini.IsValueEmpty(1))
                 {
-                    GameLog.Warning($"Invalid syntax {ini.GetLine()} in rtc performance slider ini file {fileName}");
+                    Log.Warning($"Invalid syntax {ini.GetLine()} in rtc performance slider ini file {fileName}");
                     continue;
                 }
                 uint nameCrc = NicknameId.Create(ini.GetValueString(0));
@@ -44,7 +44,7 @@ public static class RtcSlider
         SliderSetting? setting = FindSetting(NicknameId.Create(name));
         if (setting == null)
         {
-            GameLog.Warning($"Cannot find performance slider setting for name {name}");
+            Log.Warning($"Cannot find performance slider setting for name {name}");
             return true;
         }
         return setting.IsEnabled(s_slider);
@@ -59,7 +59,7 @@ public static class RtcSlider
         SliderSetting? setting = FindSetting(nameCrc);
         if (setting == null)
         {
-            GameLog.Warning($"Cannot find performance slider setting for name_crc {nameCrc}");
+            Log.Warning($"Cannot find performance slider setting for name_crc {nameCrc}");
             return true;
         }
         return setting.IsEnabled(s_slider);

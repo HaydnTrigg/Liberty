@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
+using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
@@ -92,81 +93,79 @@ public sealed class DeformablePartArchetype : DeformableMesh
         }
     }
 
-    private bool LoadFaceGroups(FileSystem file)
+    private bool LoadFaceGroups(UtfEntry mesh)
     {
-        if (!file.SetCurrentDirectory("Face_groups"))
+        if (mesh.Directory("Face_groups") is not UtfEntry groups)
         {
             return false;
         }
 
         uint count = 0;
-        SceneFiles.ReadValue(file, "Count", ref count);
+        groups.Read("Count", ref count);
 
-        nint search;
-        if (count != 0 && (search = file.FindFirst("Group*", out FindData found)) != FileSystem.InvalidHandle)
+        foreach (UtfEntry entry in groups.Children)
         {
-            do
+            if (FaceGroups.Count >= count)
             {
-                DfmFaceGroup group = new();
-                FaceGroups.Add(group);
+                break;
+            }
+            if (!entry.Name.StartsWith("Group", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            DfmFaceGroup group = new();
+            FaceGroups.Add(group);
 
-                if (file.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? groupFile) != GeneralResult.Ok || groupFile == null)
+            if (entry.OpenDirectory() is not UtfEntry groupFile)
+            {
+                Log.Warning("couldnt open dfm face group");
+            }
+            else if (groupFile.ReadArray("Material_name", out byte[] materialName) && materialName.Length != 0)
+            {
+                string name = UtfEntry.CString(materialName);
+                MaterialBase? material = Component.Materials.FindMaterial(PartName.FromName(name).Crc);
+                if (material == null)
                 {
-                    Log.Warning("couldnt open dfm face group");
+                    Log.Warning($"couldnt find material {name} for {Name}");
                 }
-                else if (SceneFiles.ReadArray(groupFile, "Material_name", out byte[] materialName) && materialName.Length != 0)
+                else
                 {
-                    string name = SceneFiles.CString(materialName);
-                    IMaterial? material = Component.Graphics?.FindMaterial(PartName.FromName(name).Crc);
-                    if (material == null)
+                    group.Material = material;
+
+                    groupFile.ReadArray("Tristrip_indices", out ushort[] strip);
+                    if (strip.Length != 0)
                     {
-                        Log.Warning($"couldnt find material {name} for {Name}");
+                        group.Indices = StripToList(strip);
                     }
                     else
                     {
-                        group.Material = material;
+                        groupFile.ReadArray("Face_indices", out ushort[] indices);
+                        group.Indices = indices;
+                    }
 
-                        SceneFiles.ReadArray(groupFile, "Tristrip_indices", out ushort[] strip);
-                        if (strip.Length != 0)
-                        {
-                            group.Indices = StripToList(strip);
-                        }
-                        else
-                        {
-                            SceneFiles.ReadArray(groupFile, "Face_indices", out ushort[] indices);
-                            group.Indices = indices;
-                        }
-
-                        if (group.Indices.Length != 0)
-                        {
-                            RebaseIndices(group.Indices, out int minVertex, out int maxVertex);
-                            group.MinVertex = minVertex;
-                            group.MaxVertex = maxVertex;
-                        }
+                    if (group.Indices.Length != 0)
+                    {
+                        RebaseIndices(group.Indices, out int minVertex, out int maxVertex);
+                        group.MinVertex = minVertex;
+                        group.MaxVertex = maxVertex;
                     }
                 }
-                groupFile?.Release();
             }
-            while (FaceGroups.Count < count && file.FindNext(search, out found));
-
-            file.FindClose(search);
         }
-
-        file.SetCurrentDirectory("..");
         return true;
     }
 
-    private bool LoadGeometry(FileSystem file)
+    private bool LoadGeometry(UtfEntry mesh)
     {
-        if (!file.SetCurrentDirectory("Geometry"))
+        if (mesh.Directory("Geometry") is not UtfEntry geometry)
         {
             return false;
         }
 
-        SceneFiles.ReadArray(file, "Point_indices", out _pointIndices);
+        geometry.ReadArray("Point_indices", out _pointIndices);
 
-        SceneFiles.ReadArray(file, "Points", out Vector[] positions);
-        SceneFiles.ReadArray(file, "Vertex_normals", out Vector[] normals);
+        geometry.ReadArray("Points", out Vector[] positions);
+        geometry.ReadArray("Vertex_normals", out Vector[] normals);
         _points = new DfmPoint[positions.Length];
         for (int pointIndex = 0; pointIndex < _points.Length; pointIndex++)
         {
@@ -174,12 +173,12 @@ public sealed class DeformablePartArchetype : DeformableMesh
             _points[pointIndex].Normal = pointIndex < normals.Length ? normals[pointIndex] : new Vector(0, 0, 0);
         }
 
-        SceneFiles.ReadArray(file, "UV0_indices", out _uvIndices);
-        SceneFiles.ReadArray(file, "UV0", out _uvs);
+        geometry.ReadArray("UV0_indices", out _uvIndices);
+        geometry.ReadArray("UV0", out _uvs);
 
-        SceneFiles.ReadArray(file, "Point_bone_count", out int[] boneCounts);
-        SceneFiles.ReadArray(file, "Bone_id_chain", out int[] boneIds);
-        SceneFiles.ReadArray(file, "Bone_weight_chain", out float[] boneWeights);
+        geometry.ReadArray("Point_bone_count", out int[] boneCounts);
+        geometry.ReadArray("Bone_id_chain", out int[] boneIds);
+        geometry.ReadArray("Bone_weight_chain", out float[] boneWeights);
 
         _weights = new DfmBoneWeight[boneIds.Length];
         for (int weightIndex = 0; weightIndex < _weights.Length; weightIndex++)
@@ -203,25 +202,24 @@ public sealed class DeformablePartArchetype : DeformableMesh
             first += boneCount;
         }
 
-        file.SetCurrentDirectory("..");
         return true;
     }
 
-    private bool LoadUVBones(FileSystem file)
+    private bool LoadUVBones(UtfEntry mesh)
     {
-        if (!file.SetCurrentDirectory("Geometry"))
+        if (mesh.Directory("Geometry") is not UtfEntry geometry)
         {
             return false;
         }
 
-        SceneFiles.ReadArray(file, "UV_bone_id", out int[] boneIds);
-        SceneFiles.ReadArray(file, "UV_plane_distance", out float[] distances);
-        SceneFiles.ReadArray(file, "Bone_X_to_U_scale", out float[] xScales);
-        SceneFiles.ReadArray(file, "Bone_Y_to_V_scale", out float[] yScales);
-        SceneFiles.ReadArray(file, "Min_du", out float[] minDu);
-        SceneFiles.ReadArray(file, "Max_du", out float[] maxDu);
-        SceneFiles.ReadArray(file, "Min_dv", out float[] minDv);
-        SceneFiles.ReadArray(file, "Max_dv", out float[] maxDv);
+        geometry.ReadArray("UV_bone_id", out int[] boneIds);
+        geometry.ReadArray("UV_plane_distance", out float[] distances);
+        geometry.ReadArray("Bone_X_to_U_scale", out float[] xScales);
+        geometry.ReadArray("Bone_Y_to_V_scale", out float[] yScales);
+        geometry.ReadArray("Min_du", out float[] minDu);
+        geometry.ReadArray("Max_du", out float[] maxDu);
+        geometry.ReadArray("Min_dv", out float[] minDv);
+        geometry.ReadArray("Max_dv", out float[] maxDv);
 
         static T ValueAt<T>(T[] values, int index) where T : struct => index < values.Length ? values[index] : default;
 
@@ -244,13 +242,12 @@ public sealed class DeformablePartArchetype : DeformableMesh
             });
         }
 
-        file.SetCurrentDirectory("..");
         return true;
     }
 
-    internal bool Load(SkeletonInstance skeleton, FileSystem file)
+    internal bool Load(SkeletonInstance skeleton, UtfEntry mesh)
     {
-        if (!LoadFaceGroups(file) || !LoadGeometry(file) || !LoadUVBones(file))
+        if (!LoadFaceGroups(mesh) || !LoadGeometry(mesh) || !LoadUVBones(mesh))
         {
             return false;
         }
@@ -402,7 +399,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     private static Transform Scale(in Transform transform, float factor)
     {
-        Span<float> elements = new float[Transform.FloatCount];
+        Span<float> elements = stackalloc float[Transform.FloatCount];
         transform.CopyTo(elements);
         for (int elementIndex = 0; elementIndex < elements.Length; elementIndex++)
         {
@@ -413,8 +410,8 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     private static void AddScaled(ref Transform sum, in Transform addend, float factor)
     {
-        Span<float> sumElements = new float[Transform.FloatCount];
-        Span<float> addendElements = new float[Transform.FloatCount];
+        Span<float> sumElements = stackalloc float[Transform.FloatCount];
+        Span<float> addendElements = stackalloc float[Transform.FloatCount];
         sum.CopyTo(sumElements);
         addend.CopyTo(addendElements);
         for (int elementIndex = 0; elementIndex < sumElements.Length; elementIndex++)
@@ -424,7 +421,7 @@ public sealed class DeformablePartArchetype : DeformableMesh
         sum = Transform.From(sumElements);
     }
 
-    internal override bool FillVertices(SkeletonInstance skeleton, DeformablePart part, bool all)
+    public override bool FillVertices(SkeletonInstance skeleton, DeformablePart part, bool all)
     {
         if (skeleton.Bones.Length < _bonePoints.Length)
         {
@@ -545,28 +542,28 @@ public sealed class DeformablePartArchetype : DeformableMesh
 
     internal override void Render(IRenderCamera camera, DeformablePart part)
     {
-        IDeformableGraphics? graphics = Component.Graphics;
         SkeletonInstance skeleton = part.Skeleton;
         Transform root = skeleton.Bones[0].Transform;
         Transform worldToView = camera.InverseTransform;
 
-        if (graphics == null || graphics.ViewSpaceLights)
+        RenderPipeline pipeline = Component.Pipeline;
+        if (pipeline.ViewSpaceLights)
         {
-            graphics?.SetModelView(worldToView * root);
+            pipeline.SetModelView(worldToView * root);
         }
         else
         {
-            graphics.SetWorld(Transform.Identity);
+            pipeline.SetWorld(Transform.Identity);
         }
 
         MaterialContext context = new()
         {
-            Instance = skeleton.Bones[0].Index,
+            Instance = skeleton.Bones[0].Instance,
             ObjectToWorld = root,
             WorldToView = worldToView,
         };
 
-        UVBoneContext uvContext = new() { Engine = Component.Engine };
+        UVBoneContext uvContext = new();
 
         int startIndex = 0;
         foreach (DfmFaceGroup group in FaceGroups)
@@ -580,12 +577,12 @@ public sealed class DeformablePartArchetype : DeformableMesh
                     BoneInstance bone = skeleton.Bones[uvBone.Bone];
                     uvContext.UVBone = uvBone.Projection;
                     uvContext.BoneTransform = bone.Transform;
-                    uvContext.BoneInstance = bone.Index;
+                    uvContext.BoneInstance = bone.Instance;
                     driven = true;
                 }
             }
 
-            group.Render(graphics, part, context, startIndex, driven ? uvContext : null);
+            group.Render(part, context, startIndex, driven ? uvContext : null);
             startIndex += group.Indices.Length;
         }
     }

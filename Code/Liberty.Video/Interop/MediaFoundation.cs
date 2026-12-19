@@ -1,26 +1,13 @@
 using System;
 using System.Runtime.InteropServices;
-using Liberty.Platform.Interop;
 
 namespace Liberty.Video.Interop;
 
-internal static unsafe partial class MediaFoundation
+internal static partial class MediaFoundation
 {
-    public const uint Version = 0x00020070;
+    private const uint Version = 0x00020070;
 
-    public const uint StartupFull = 0;
-
-    public const uint FirstVideoStream = 0xFFFFFFFC;
-
-    public const uint FirstAudioStream = 0xFFFFFFFD;
-
-    public const uint AllStreams = 0xFFFFFFFE;
-
-    public const uint ReaderError = 0x1;
-
-    public const uint ReaderEndOfStream = 0x2;
-
-    public const uint ReaderCurrentMediaTypeChanged = 0x20;
+    private const uint StartupFull = 0;
 
     public static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
 
@@ -46,51 +33,51 @@ internal static unsafe partial class MediaFoundation
 
     public static readonly Guid PcmFormat = new("00000001-0000-0010-8000-00aa00389b71");
 
-    [LibraryImport("mfplat.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    public static partial int MFStartup(uint version, uint flags);
+    public static void Check(int result, string call)
+    {
+        if (result < 0)
+        {
+            throw new MovieException($"{call} failed (0x{result:X8})");
+        }
+    }
+
+    public static void Startup() => Check(MFStartup(Version, StartupFull), nameof(MFStartup));
+
+    public static Attributes CreateAttributes()
+    {
+        Check(MFCreateAttributes(out nint attributes, 1), nameof(MFCreateAttributes));
+        return new Attributes(attributes);
+    }
+
+    public static Attributes CreateMediaType()
+    {
+        Check(MFCreateMediaType(out nint mediaType), nameof(MFCreateMediaType));
+        return new Attributes(mediaType);
+    }
+
+    public static SourceReader CreateSourceReader(string url, Attributes attributes)
+    {
+        Check(MFCreateSourceReaderFromURL(url, attributes.Pointer, out nint reader), nameof(MFCreateSourceReaderFromURL));
+        return new SourceReader(reader);
+    }
 
     [LibraryImport("mfplat.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     public static partial int MFShutdown();
 
-    public static int CreateAttributes(uint initialSize, out Attributes? attributes)
-    {
-        nint created = 0;
-        int result = MFCreateAttributes(&created, initialSize);
-        attributes = Com.Wrap<Attributes>(created);
-        return result;
-    }
-
-    public static int CreateMediaType(out Attributes? mediaType)
-    {
-        nint created = 0;
-        int result = MFCreateMediaType(&created);
-        mediaType = Com.Wrap<Attributes>(created);
-        return result;
-    }
-
-    public static int CreateSourceReaderFromUrl(string url, Attributes attributes, out SourceReader? reader)
-    {
-        nint created = 0;
-        int result;
-        fixed (char* text = url)
-        {
-            result = MFCreateSourceReaderFromURL(text, attributes.Pointer, &created);
-        }
-        reader = Com.Wrap<SourceReader>(created);
-        return result;
-    }
+    [LibraryImport("mfplat.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int MFStartup(uint version, uint flags);
 
     [LibraryImport("mfplat.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int MFCreateAttributes(nint* attributes, uint initialSize);
+    private static partial int MFCreateAttributes(out nint attributes, uint initialSize);
 
     [LibraryImport("mfplat.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int MFCreateMediaType(nint* mediaType);
+    private static partial int MFCreateMediaType(out nint mediaType);
 
-    [LibraryImport("mfreadwrite.dll")]
+    [LibraryImport("mfreadwrite.dll", StringMarshalling = StringMarshalling.Utf16)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static partial int MFCreateSourceReaderFromURL(char* url, nint attributes, nint* reader);
+    private static partial int MFCreateSourceReaderFromURL(string url, nint attributes, out nint reader);
 }

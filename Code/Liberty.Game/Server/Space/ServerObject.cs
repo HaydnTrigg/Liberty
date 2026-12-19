@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
 
 public abstract class ServerObject : LinkedSpaceObject
 {
+    public override ref LinkedSpaceObject? WrapperOf(GameObject common) => ref common.ServerWrapper;
+
+    public ObjectList? List;
+
     public abstract void CreateCommonObject(Archetype.Root archetype);
 
     public abstract void LinkCommonObject(ObjectId id);
@@ -43,10 +48,10 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public StarSystem RequiredSystem => StarSystem ?? throw new InvalidOperationException("The server object is in no star system.");
 
-    public global::System.Collections.Generic.List<ClientId> FlaggedFor = new();
+    public List<ClientId> FlaggedFor = new();
     public double LastDamageTime;
     public StarSystem? StarSystem;
-    public global::System.Collections.Generic.List<Invulnerability> Invulnerabilities = new();
+    public List<Invulnerability> Invulnerabilities = new();
     public bool Invulnerable;
     public bool PlayerProof;
     public float MaxHitPointsLoss;
@@ -56,14 +61,8 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public ServerObject()
     {
-        LastDamageTime = 0.0;
-        StarSystem = null;
-        Invulnerable = false;
-        PlayerProof = false;
         MaxHitPointsLoss = 1.0f;
-        Dead = false;
-        ApplyingDamage = false;
-        PendingDamage.SetCause(DamageCause.Admin);
+        PendingDamage.Cause = DamageCause.Admin;
     }
 
     protected override void Destruct()
@@ -265,7 +264,7 @@ public abstract class ServerObject : LinkedSpaceObject
         damageList.AddDamageEntry(SubObjectIds.Root, newHitPoints, DamageEntry.SubObjectFate.Alive);
         if (newHitPoints <= 0.0f)
         {
-            damageList.SetDestroyed(true);
+            damageList.Destroyed = true;
             return true;
         }
         return false;
@@ -283,7 +282,7 @@ public abstract class ServerObject : LinkedSpaceObject
     {
         if (IsApplyingDamage())
         {
-            GameLog.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
+            Log.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
         }
 
         SetApplyingDamage(true);
@@ -302,7 +301,7 @@ public abstract class ServerObject : LinkedSpaceObject
 
         if (damage.IsDestroyed() && !IsDead() && !IgnoresDamage(damage))
         {
-            ObjectDestroyed(DestroyType.Fuse, damage.GetInflictorId());
+            ObjectDestroyed(DestroyType.Fuse, damage.InflictorId);
         }
 
         SetApplyingDamage(false);
@@ -326,7 +325,7 @@ public abstract class ServerObject : LinkedSpaceObject
 
     public virtual bool IgnoresDamage(DamageList damage)
     {
-        if (damage.GetCause() >= DamageCause.NonCombat)
+        if (damage.Cause >= DamageCause.NonCombat)
         {
             return false;
         }
@@ -340,7 +339,7 @@ public abstract class ServerObject : LinkedSpaceObject
         MaxHitPointsLoss = invulnerability.MaxHitPointsLoss;
 
         bool add = true;
-        foreach (ref Invulnerability entry in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Invulnerabilities))
+        foreach (ref Invulnerability entry in CollectionsMarshal.AsSpan(Invulnerabilities))
         {
             if (entry.Id == invulnerability.Id)
             {
@@ -371,7 +370,7 @@ public abstract class ServerObject : LinkedSpaceObject
         PendingDamage.AddDamageEntry(SubObjectIds.Root, CommonSimpleObject().GetMaxHitPoints() * health, DamageEntry.SubObjectFate.Alive);
         if (health <= 0.0f)
         {
-            PendingDamage.SetDestroyed(true);
+            PendingDamage.Destroyed = true;
         }
 
         if (!IsApplyingDamage())
@@ -452,7 +451,7 @@ public abstract class ServerObject : LinkedSpaceObject
     {
     }
 
-    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
+    public override void FireWeapons(ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
     {
     }
 

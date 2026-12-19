@@ -4,10 +4,7 @@ public class ExplosionDamageEvent
 {
     public ExplosionDamageEvent()
     {
-        SourceId = ObjectId.None;
-        AttackerId = ObjectId.None;
         Cause = DamageCause.Explosion;
-        CollisionGroup = null;
     }
 
     public ObjectId SourceId;

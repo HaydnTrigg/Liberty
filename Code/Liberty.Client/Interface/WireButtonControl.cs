@@ -13,20 +13,15 @@ public class WireButtonControl : WireStaticControl
 
     public UserCommand Command;
 
-    public WireButtonControl()
-    {
-        Pressed = false;
-        Enabled = true;
-        Command = UserCommand.None;
-    }
+    public WireButtonControl() => Enabled = true;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Pressed)
         {
             WindowManager.ReleaseCapture(this);
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public virtual void Click()
@@ -59,10 +54,7 @@ public class WireButtonControl : WireStaticControl
         }
     }
 
-    public void NotifyLeave()
-    {
-        NotifyParent(ControlNotification.MouseLeave, 0);
-    }
+    public void NotifyLeave() => NotifyParent(ControlNotification.MouseLeave, 0);
 
     public override void Update()
     {
@@ -89,10 +81,7 @@ public class WireButtonControl : WireStaticControl
         }
     }
 
-    public override bool HitTest(in Vector mouse)
-    {
-        return HitTestOwn(mouse);
-    }
+    public override bool HitTest(in Vector mouse) => HitTestOwn(mouse);
 
     public override void OnMouseEnter(in Vector mouse)
     {

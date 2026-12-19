@@ -11,10 +11,7 @@ internal class ObjectCache
 
 	internal RealObject RealObject => _realObject ?? throw new InvalidOperationException("The object cache has no object.");
 
-	public void RemoveReference()
-	{
-		_referenceCount--;
-	}
+	public void RemoveReference() => _referenceCount--;
 
 	public FloatQuaternion RotationWorldFromObject;
 	public TransformMatrix WorldFromObject;
@@ -23,12 +20,12 @@ internal class ObjectCache
 	public void UpdateCacheObject()
 	{
 		RealObject realObject = RealObject;
-		PhysicsEnvironment environment = realObject.GetEnvironment();
+		PhysicsEnvironment environment = realObject.Environment;
 
-		PhysicsTime currentTime = environment.GetCurrentTime();
-		_validUntilTimeCode = environment.GetCurrentTimeCode();
+		PhysicsTime currentTime = environment.CurrentTime;
+		_validUntilTimeCode = environment.CurrentTimeCode;
 
-		Core core = realObject.GetCore();
+		Core core = realObject.PhysicalCore;
 		if (currentTime - core.TimeOfLastPsi == 0.0f)
 		{
 			RotationWorldFromObject = core.RotationWorldFromCoreLastPsi;
@@ -37,15 +34,15 @@ internal class ObjectCache
 		}
 		else
 		{
-			realObject.GetCore().CalculateRotationAt(currentTime, ref RotationWorldFromObject);
-			realObject.GetCore().CalculatePositionAt(currentTime, ref WorldFromObject.Translation);
+			realObject.PhysicalCore.CalculateRotationAt(currentTime, ref RotationWorldFromObject);
+			realObject.PhysicalCore.CalculatePositionAt(currentTime, ref WorldFromObject.Translation);
 			CorePosition.Set(in WorldFromObject.Translation);
 		}
 		RotationWorldFromObject.GetRotationMatrix(ref WorldFromObject);
 
 		if (!realObject.Flags.ShiftCoreFromObjectIsZero)
 		{
-			WorldFromObject.TransformPoint(in realObject._shiftCoreFromObject, ref WorldFromObject.Translation);
+			WorldFromObject.TransformPoint(in realObject.ShiftCoreFromObject, ref WorldFromObject.Translation);
 		}
 
 		if (realObject._rotationCoreFromObject is { } rotationCoreFromObject)
@@ -55,23 +52,15 @@ internal class ObjectCache
 		}
 	}
 
-	public void TransformPositionToObjectCoords(in FloatPoint worldPosition, ref FloatPoint objectPosition)
-	{
+	public void TransformPositionToObjectCoords(in FloatPoint worldPosition, ref FloatPoint objectPosition) =>
 		this.WorldFromObject.InverseTransformPoint(in worldPosition, ref objectPosition);
-	}
 
-	public void TransformPositionToWorldCoords(in FloatPoint objectPosition, ref FloatPoint worldPosition)
-	{
+	public void TransformPositionToWorldCoords(in FloatPoint objectPosition, ref FloatPoint worldPosition) =>
 		this.WorldFromObject.TransformPoint(in objectPosition, ref worldPosition);
-	}
 
-	public void TransformVectorToObjectCoords(in FloatPoint worldVector, ref FloatPoint objectVector)
-	{
+	public void TransformVectorToObjectCoords(in FloatPoint worldVector, ref FloatPoint objectVector) =>
 		this.WorldFromObject.InverseTransformVector(in worldVector, ref objectVector);
-	}
 
-	public void TransformVectorToWorldCoords(in FloatPoint objectVector, ref FloatPoint worldVector)
-	{
+	public void TransformVectorToWorldCoords(in FloatPoint objectVector, ref FloatPoint worldVector) =>
 		this.WorldFromObject.TransformVector(in objectVector, ref worldVector);
-	}
 }

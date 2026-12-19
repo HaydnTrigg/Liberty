@@ -12,5 +12,5 @@ internal class HullManagerBaseGradient
 	public float HullValueNextPsi;
 	public int TimeOfNextReset;
 
-	public HullManagerBaseGradient() { LastUpdateTime = new PhysicsTime(0.0f); }
+	public HullManagerBaseGradient() => LastUpdateTime = new PhysicsTime(0.0f);
 }

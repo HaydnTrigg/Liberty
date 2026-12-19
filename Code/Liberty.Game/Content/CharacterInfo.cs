@@ -15,7 +15,6 @@ public class CharacterInfo
 
     public CharacterInfo()
     {
-        Client = ClientId.None;
         Placement = -1;
     }
 }

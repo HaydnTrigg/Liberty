@@ -26,8 +26,6 @@ public class NagDistanceTowardsAction : TriggerAction
     {
         Distance = MissionNags.NagDistance;
         Failure = MissionBase.DefaultResultText;
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        InCombat = false;
         OutOfCombat = true;
     }
 

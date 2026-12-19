@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ServerSendCommPacket : Packet
@@ -20,7 +22,7 @@ public class ServerSendCommPacket : Packet
         SetType(PacketType.SendComm);
     }
 
-    public void SetLines(global::System.ReadOnlySpan<uint> ids, int count)
+    public void SetLines(ReadOnlySpan<uint> ids, int count)
     {
         Lines = new uint[count];
         LineCount = (sbyte)count;
@@ -30,7 +32,7 @@ public class ServerSendCommPacket : Packet
         }
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteId(Sender) ||
@@ -80,7 +82,7 @@ public class ServerSendCommPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadId(ref Sender) ||

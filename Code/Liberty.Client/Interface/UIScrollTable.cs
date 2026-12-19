@@ -14,14 +14,8 @@ public class UIScrollTable : UIFastTable
 
     public UIScrollTable()
     {
-        ScrollCallback = null;
         Fixed = 0;
         Scroll = null;
-    }
-
-    protected override void Destruct()
-    {
-        base.Destruct();
     }
 
     public void SetRange(int total, int @fixed)
@@ -43,10 +37,7 @@ public class UIScrollTable : UIFastTable
         Invalidate(true, true);
     }
 
-    public int GetFirstRow()
-    {
-        return FloatToInt(RequiredScroll.GetScrollValue());
-    }
+    public int GetFirstRow() => FloatToInt(RequiredScroll.ScrollPosition);
 
     public void SetCallback(Action<int, int>? callback)
     {

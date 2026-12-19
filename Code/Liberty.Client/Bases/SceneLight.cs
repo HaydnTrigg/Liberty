@@ -1,4 +1,8 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
 using Liberty.Platform;
 
 namespace Liberty.Client.Bases;
@@ -7,7 +11,7 @@ public class SceneLight
 {
     public EngineLight? Light;
 
-    public byte Group = 0;
+    public byte Group;
 
     public static void SetAmbient(float red, float green, float blue)
     {
@@ -27,12 +31,12 @@ public class SceneLight
         EngineLight.SetAmbient(rgb);
     }
 
-    public static SceneLight Create(Csys frame, global::Liberty.Engine.Thorn.D3DLight values, in Vector direction, byte group)
+    public static SceneLight Create(Csys frame, D3DLight values, in Vector direction, byte group)
     {
         SceneLight light = new SceneLight();
         light.Light = new EngineLight(LightType.Invalid);
 
-        global::Liberty.Engine.Thorn.D3DLight d3d = values;
+        D3DLight d3d = values;
         if (d3d.Type == LightType.Point)
         {
             d3d.Theta = MathConstants.Pi;
@@ -55,26 +59,23 @@ public class SceneLight
         }
     }
 
-    public static void LightInstance(global::System.Span<SceneLight?> lights, int count, int instance, byte group, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void LightInstance(Span<SceneLight?> lights, int count, EngineInstance? instance, byte group, IRenderCamera? camera)
     {
         EngineLight?[] found = new EngineLight?[MaxFoundLights];
-        global::System.Span<float> strengths = stackalloc float[MaxFoundLights];
+        Span<float> strengths = stackalloc float[MaxFoundLights];
         int foundCount = MaxFoundLights;
-        Vector position = EngineHost.Engine.GetPosition(instance);
+        Vector position = instance?.Position ?? default;
         SelectLights(lights, count, position, group, LightsPerInstance, found, strengths, ref foundCount);
         EngineLight.UpdateAll(found, (uint)foundCount, camera, null);
     }
 
-    public static void LightsOff()
-    {
-        EngineLight.DisableAll();
-    }
+    public static void LightsOff() => EngineLight.DisableAll();
 
     internal const int MaxFoundLights = 64;
 
     internal const int LightsPerInstance = 4;
 
-    internal static bool LightStrength(global::Liberty.Engine.Thorn.D3DLight light, in Vector position, in Vector direction, in Vector point, ref float strength)
+    internal static bool LightStrength(D3DLight light, in Vector position, in Vector direction, in Vector point, ref float strength)
     {
         if (light.Type == LightType.Directional)
         {
@@ -94,8 +95,8 @@ public class SceneLight
         float scale = 2.0f;
         if (light.Type != LightType.Point && distanceSquared >= 0.00001)
         {
-            float cosine = (float)(Vector.Dot(direction, offset) / global::System.Math.Sqrt(distanceSquared));
-            if (global::System.Math.Cos(light.Phi * 0.5f) >= cosine)
+            float cosine = (float)(Vector.Dot(direction, offset) / Math.Sqrt(distanceSquared));
+            if (Math.Cos(light.Phi * 0.5f) >= cosine)
             {
                 scale = cosine;
             }
@@ -104,7 +105,7 @@ public class SceneLight
         return true;
     }
 
-    internal static void SelectLights(global::System.Span<SceneLight?> lights, int count, in Vector point, byte group, int max, global::System.Span<EngineLight?> found, global::System.Span<float> strengths, ref int foundCount)
+    internal static void SelectLights(Span<SceneLight?> lights, int count, in Vector point, byte group, int max, Span<EngineLight?> found, Span<float> strengths, ref int foundCount)
     {
         int size = foundCount;
         for (int foundIndex = 0; foundIndex < size; foundIndex++)

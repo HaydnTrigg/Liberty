@@ -2,20 +2,21 @@ using System;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
 using Liberty.Platform;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
-internal class NextPsiSolver
+internal readonly struct NextPsiSolver
 {
-	private Core _core;
+	private readonly Core _core;
 
-	public NextPsiSolver(Core core) { _core = core; }
+	public NextPsiSolver(Core core) => _core = core;
 
 	private void CalculateStepRotation(float deltaSimulationTime, ref FloatQuaternion stepRotation)
 	{
 		Core core = _core;
 
-		if (core.RotationInertiasAreEqual || core.Environment.GetEnvironmentState() == EnvironmentState.AnyTime)
+		if (core.RotationInertiasAreEqual || core.Environment.State == EnvironmentState.AnyTime)
 		{
 			stepRotation.SetFromScaledAnglesWithClip(in core.RotationSpeed, deltaSimulationTime);
 			return;
@@ -29,18 +30,16 @@ internal class NextPsiSolver
 		float squaredAngle = squaredRotationSpeed * substepTime * substepTime;
 
 		int substepCount = 1;
+		if (squaredAngle > 4.0f * SquaredMaxAngle)
 		{
-			if (squaredAngle > 4.0f * SquaredMaxAngle)
-			{
-				substepCount = 1 + FloatConversion.FloatToInt(MathF.Sqrt(squaredAngle / SquaredMaxAngle));
-				substepTime /= (float)(substepCount);
-			}
+			substepCount = 1 + FloatConversion.FloatToInt(MathF.Sqrt(squaredAngle / SquaredMaxAngle));
+			substepTime /= (float)(substepCount);
 		}
 
 		stepRotation.SetFromScaledAnglesVeryFast(in core.RotationSpeed, substepTime);
 
-		ref readonly FloatPoint rotationInertia = ref core.GetRotationInertia();
-		ref readonly FloatPoint inverseRotationInertia = ref core.GetInverseRotationInertia();
+		ref readonly FloatPoint rotationInertia = ref core.RotationInertia;
+		ref readonly FloatPoint inverseRotationInertia = ref core.InverseRotationInertia;
 
 		FloatPoint eulerCoefficients = new FloatPoint(
 			(rotationInertia.Coordinates[1] - rotationInertia.Coordinates[2]) * inverseRotationInertia.Coordinates[0],
@@ -61,7 +60,7 @@ internal class NextPsiSolver
 		}
 	}
 
-	public void CalculateNextPsiMatrix(SimulationEvent simulationEvent, VectorList<HullManagerBase> activeHullManagersOut)
+	public void CalculateNextPsiMatrix(SimulationEvent simulationEvent, List<HullManagerBase> activeHullManagersOut)
 	{
 		_core.ClipVelocity(ref _core.Speed, ref _core.RotationSpeed);
 
@@ -72,25 +71,23 @@ internal class NextPsiSolver
 		FloatQuaternion stepRotation = default;
 		this.CalculateStepRotation(simulationDeltaTime, ref stepRotation);
 
-		{
-			float timeSinceLastPsi = _core.Environment.GetCurrentTime() - _core.TimeOfLastPsi;
-			_core.TimeOfLastPsi = _core.Environment.GetCurrentTime();
-			_core.PositionWorldFromCoreLastPsi.AddMultiple(in _core.DeltaWorldFromCorePsis, timeSinceLastPsi);
-			_core.DeltaWorldFromCorePsis.Set(in _core.Speed);
+		float timeSinceLastPsi = _core.Environment.CurrentTime - _core.TimeOfLastPsi;
+		_core.TimeOfLastPsi = _core.Environment.CurrentTime;
+		_core.PositionWorldFromCoreLastPsi.AddMultiple(in _core.DeltaWorldFromCorePsis, timeSinceLastPsi);
+		_core.DeltaWorldFromCorePsis.Set(in _core.Speed);
 
-			_core.RotationWorldFromCoreLastPsi = _core.RotationWorldFromCoreNextPsi;
-			_core.RotationWorldFromCoreNextPsi.SetProduct(in _core.RotationWorldFromCoreNextPsi, in stepRotation);
-			_core.RotationWorldFromCoreNextPsi.FastNormalize();
-		}
+		_core.RotationWorldFromCoreLastPsi = _core.RotationWorldFromCoreNextPsi;
+		_core.RotationWorldFromCoreNextPsi.SetProduct(in _core.RotationWorldFromCoreNextPsi, in stepRotation);
+		_core.RotationWorldFromCoreNextPsi.FastNormalize();
 
 		CalculatePsiRotationAxis(in stepRotation);
 
 		float maxSurfaceSpeed = _core.MaxSurfaceRotationSpeed + _core.CurrentSpeed;
-		for (int objectIndex = _core.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = _core.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = _core.Objects.ElementAt(objectIndex);
-			HullManager hullManager = realObject.GetHullManager();
-			hullManager.IncreaseHull(simulationEvent.Environment.GetCurrentTime(), simulationEvent.DeltaTime, maxSurfaceSpeed, _core.CurrentSpeed);
+			RealObject realObject = _core.Objects[objectIndex];
+			HullManager hullManager = realObject.HullManager;
+			hullManager.IncreaseHull(simulationEvent.Environment.CurrentTime, simulationEvent.DeltaTime, maxSurfaceSpeed, _core.CurrentSpeed);
 			if (hullManager.AreEventsInHull())
 			{
 				activeHullManagersOut.Add(hullManager);
@@ -125,21 +122,21 @@ internal class NextPsiSolver
 
 	public void SetTransformation(in FloatQuaternion rotation, in FloatPoint position, bool optimizeForRepeatedCalls)
 	{
-		PhysicsEnvironment environment = _core.GetEnvironment();
-		PhysicsTime currentTime = environment.GetCurrentTime();
+		PhysicsEnvironment environment = _core.Environment;
+		PhysicsTime currentTime = environment.CurrentTime;
 
 		environment.SetCurrentTime(currentTime);
 
 		float simulationDeltaTime = currentTime - _core.TimeOfLastPsi;
 
-		if (simulationDeltaTime >= environment.GetDeltaPsiTime())
+		if (simulationDeltaTime >= environment.DeltaPsiTime)
 		{
 			_core.InverseDeltaTime = 1.0f / simulationDeltaTime;
 		}
 		else
 		{
-			simulationDeltaTime = environment.GetDeltaPsiTime();
-			_core.InverseDeltaTime = environment.GetInverseDeltaPsiTime();
+			simulationDeltaTime = environment.DeltaPsiTime;
+			_core.InverseDeltaTime = environment.InverseDeltaPsiTime;
 		}
 
 		float displacementLength;
@@ -152,10 +149,9 @@ internal class NextPsiSolver
 		stepRotation.SetInverseProduct(in _core.RotationWorldFromCoreLastPsi, in _core.RotationWorldFromCoreNextPsi);
 		_core.RotationWorldFromCoreLastPsi = rotation;
 
-		_core.TimeOfLastPsi = environment.GetOldTimeOfLastPsi();
+		_core.TimeOfLastPsi = environment.TimeOfLastPsi;
 
-		FloatPoint displacement = default;
-		displacement.Subtract(in position, in _core.PositionWorldFromCoreLastPsi);
+		FloatPoint displacement = position - _core.PositionWorldFromCoreLastPsi;
 		displacementLength = displacement.Length();
 		_core.PositionWorldFromCoreLastPsi.Set(in position);
 		_core.DeltaWorldFromCorePsis.SetToZero();
@@ -178,14 +174,14 @@ internal class NextPsiSolver
 
 		float hullJump = _core.MaxSurfaceDeviation * _core.MaxSurfaceRotationSpeed * simulationDeltaTime + displacementLength;
 
-		for (int objectIndex = _core.Objects.Count() - 1; objectIndex >= 0; objectIndex--)
+		for (int objectIndex = _core.Objects.Count - 1; objectIndex >= 0; objectIndex--)
 		{
-			RealObject realObject = _core.Objects.ElementAt(objectIndex);
+			RealObject realObject = _core.Objects[objectIndex];
 
-			HullManager hullManager = realObject.GetHullManager();
+			HullManager hullManager = realObject.HullManager;
 			hullManager.JumpAddHull(hullJump, displacementLength);
 
-			if (!realObject.GetMovementState().IsSimulated())
+			if (!realObject.Flags.ObjectMovementState.IsSimulated())
 			{
 				ObjectCacheManager.InvalidCacheObject(realObject);
 				realObject.RecalculateExactMinDistancesOfObject();
@@ -194,7 +190,7 @@ internal class NextPsiSolver
 
 			if (!optimizeForRepeatedCalls)
 			{
-				environment.GetMinDistanceManager().RecheckOctreeElement(realObject);
+				environment.MinDistanceManager.RecheckOctreeElement(realObject);
 			}
 
 			hullManager.CheckHullSynapses();
@@ -206,22 +202,22 @@ internal class NextPsiSolver
 		_core.MaxSurfaceRotationSpeed = 0.0f;
 	}
 
-	public static void CalculateAllNextPsiMatrices(PhysicsEnvironment environment, VectorList<Core> coresNeedingNextPsi, VectorList<HullManagerBase> activeHullsOut)
+	public static void CalculateAllNextPsiMatrices(PhysicsEnvironment environment, List<Core> coresNeedingNextPsi, List<HullManagerBase> activeHullsOut)
 	{
-		SimulationEvent simulationEvent = new SimulationEvent(environment, environment.GetDeltaPsiTime());
-		for (int coreIndex = coresNeedingNextPsi.Count() - 1; coreIndex >= 0; coreIndex--)
+		SimulationEvent simulationEvent = new SimulationEvent(environment, environment.DeltaPsiTime);
+		for (int coreIndex = coresNeedingNextPsi.Count - 1; coreIndex >= 0; coreIndex--)
 		{
-			Core core = coresNeedingNextPsi.ElementAt(coreIndex);
+			Core core = coresNeedingNextPsi[coreIndex];
 			NextPsiSolver solver = new NextPsiSolver(core);
 			solver.CalculateNextPsiMatrix(simulationEvent, activeHullsOut);
 		}
 	}
 
-	public static void CommitAllHullManagers(VectorList<HullManagerBase> activeHullManagers)
+	public static void CommitAllHullManagers(List<HullManagerBase> activeHullManagers)
 	{
-		for (int managerIndex = activeHullManagers.Count() - 1; managerIndex >= 0; managerIndex--)
+		for (int managerIndex = activeHullManagers.Count - 1; managerIndex >= 0; managerIndex--)
 		{
-			HullManager hullManager = (HullManager)activeHullManagers.ElementAt(managerIndex);
+			HullManager hullManager = (HullManager)activeHullManagers[managerIndex];
 			hullManager.CheckHullSynapses();
 			hullManager.CheckForReset();
 		}

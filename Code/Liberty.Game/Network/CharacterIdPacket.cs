@@ -1,10 +1,12 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class CharacterIdPacket : Packet
 {
     public CharacterId Id;
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] fileName = Id.GetBytes();
         ushort length = (ushort)fileName.Length;
@@ -17,7 +19,7 @@ public class CharacterIdPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         ushort length = 0;

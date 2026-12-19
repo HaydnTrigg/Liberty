@@ -1,209 +1,135 @@
-using BinaryPrimitives = global::System.Buffers.Binary.BinaryPrimitives;
+using System;
+using System.IO;
+using Liberty.Files.Ini;
+using Liberty.Network;
+using Liberty.Platform;
 
 namespace Liberty.Server;
 
 public sealed class ServerConfig
 {
+    private const int MinPlayerCount = 1;
+    private const int MaxPlayerCount = 128;
+    private const int MaxNameCharacters = 32;
+    private const int MaxDescriptionCharacters = 128;
+    private const int MaxPasswordCharacters = 16;
+    private const int OldestConfigVersion = 2;
+    private const int PvpConfigVersion = 3;
+    private const int ConfigVersion = 4;
+    private const string ConfigFile = "LibertyServer.cfg";
+
     public string Name = "";
-
     public string Description = "";
-
     public string Password = "";
-
     public bool AllowNewPlayers = true;
-
     public bool InternetAccessible = true;
-
-    public int MaxPlayers = global::Liberty.Network.HostSession.DefaultMaxPlayers;
-
+    public int MaxPlayers = Protocol.DefaultMaxPlayers;
     public bool AllowPvp;
-
     public bool MultipleCharacters = true;
 
-    public const int MaxNameCharacters = 32;
-
-    public const int MaxDescriptionCharacters = 128;
-
-    public const int MaxPasswordCharacters = 16;
-
-    public const int MinPlayerCount = 1;
-
-    public const int MaxPlayerCount = 128;
-
-    internal byte[] ToBytes()
-    {
-        byte[] image = new byte[FileSize];
-        BinaryPrimitives.WriteInt32LittleEndian(image, ConfigVersion);
-        WriteText(image, NameOffset, Name);
-        WriteText(image, DescriptionOffset, Description);
-        WriteText(image, PasswordOffset, Password);
-        image[AllowNewPlayersOffset] = (byte)(AllowNewPlayers ? 1 : 0);
-        image[InternetAccessibleOffset] = (byte)(InternetAccessible ? 1 : 0);
-        BinaryPrimitives.WriteInt32LittleEndian(global::System.MemoryExtensions.AsSpan(image, MaxPlayersOffset), MaxPlayers);
-        image[AllowPvpOffset] = (byte)(AllowPvp ? 1 : 0);
-        image[MultipleCharactersOffset] = (byte)(MultipleCharacters ? 1 : 0);
-        return image;
-    }
-
-    internal static ServerConfig FromBytes(byte[] image)
-    {
-        return new ServerConfig
-        {
-            Name = ReadText(image, NameOffset, MaxNameCharacters),
-            Description = ReadText(image, DescriptionOffset, MaxDescriptionCharacters),
-            Password = ReadText(image, PasswordOffset, MaxPasswordCharacters),
-            AllowNewPlayers = image[AllowNewPlayersOffset] != 0,
-            InternetAccessible = image[InternetAccessibleOffset] != 0,
-            MaxPlayers = BinaryPrimitives.ReadInt32LittleEndian(global::System.MemoryExtensions.AsSpan(image, MaxPlayersOffset)),
-            AllowPvp = image[AllowPvpOffset] != 0,
-            MultipleCharacters = image[MultipleCharactersOffset] != 0,
-        };
-    }
-
-    private static void WriteText(byte[] image, int offset, string text)
-    {
-        for (int characterIndex = 0; characterIndex < text.Length; characterIndex++)
-        {
-            BinaryPrimitives.WriteUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * sizeof(char)), text[characterIndex]);
-        }
-    }
-
-    private static string ReadText(byte[] image, int offset, int maxCharacters)
-    {
-        global::System.Text.StringBuilder text = new();
-        for (int characterIndex = 0; characterIndex < maxCharacters; characterIndex++)
-        {
-            char character = (char)BinaryPrimitives.ReadUInt16LittleEndian(global::System.MemoryExtensions.AsSpan(image, offset + characterIndex * sizeof(char)));
-            if (character == '\0')
-            {
-                break;
-            }
-            text.Append(character);
-        }
-        return text.ToString();
-    }
+    private static string FilePath => ServerModule.Current.Players.MakeLocalUserPath(ConfigFile);
 
     public static ServerConfig Read()
     {
         ServerConfig config = new();
-        string path = ServerModule.Current.Players.MakeLocalUserPath(ConfigFile);
-
-        global::System.IO.FileStream file;
         try
         {
-            file = new(path, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read, global::System.IO.FileShare.ReadWrite);
+            using BinaryReader reader = new(new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            int version = reader.ReadInt32();
+            if (version < OldestConfigVersion || version > ConfigVersion)
+            {
+                return config;
+            }
+            config.Name = ReadText(reader, MaxNameCharacters);
+            config.Description = ReadText(reader, MaxDescriptionCharacters);
+            config.Password = ReadText(reader, MaxPasswordCharacters);
+            config.AllowNewPlayers = reader.ReadBoolean();
+            config.InternetAccessible = reader.ReadBoolean();
+            config.MaxPlayers = reader.ReadInt32();
+            config.AllowPvp = version >= PvpConfigVersion ? reader.ReadBoolean() : config.AllowPvp;
+            config.MultipleCharacters = version >= ConfigVersion ? reader.ReadBoolean() : config.MultipleCharacters;
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return config;
         }
-
-        byte[] stored = new byte[FileSize];
-        int length;
-        using (file)
-        {
-            length = file.ReadAtLeast(stored, stored.Length, throwOnEndOfStream: false);
-        }
-
-        byte[] image = config.ToBytes();
-        global::System.Array.Copy(stored, image, global::System.Math.Min(length, sizeof(int)));
-        int version = BinaryPrimitives.ReadInt32LittleEndian(image);
-        if (version >= OldestConfigVersion && version <= ConfigVersion)
-        {
-            int size = version >= ConfigVersion ? FileSize : version >= PvpConfigVersion ? MultipleCharactersOffset : AllowPvpOffset;
-            global::System.Array.Copy(stored, image, global::System.Math.Min(length, size));
-        }
-        return ServerConfig.FromBytes(image);
+        return config;
     }
 
-    public static void Write(ServerConfig config)
+    public void Write()
     {
         ServerModule.Current.Players.BuildLocalUserDirectory();
-
-        string path = ServerModule.Current.Players.MakeLocalUserPath(ConfigFile);
         try
         {
-            using global::System.IO.FileStream file = new(path, global::System.IO.FileMode.Create, global::System.IO.FileAccess.Write,
-                global::System.IO.FileShare.ReadWrite);
-            file.Write(config.ToBytes());
+            using BinaryWriter writer = new(new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite));
+            writer.Write(ConfigVersion);
+            WriteText(writer, Name, MaxNameCharacters);
+            WriteText(writer, Description, MaxDescriptionCharacters);
+            WriteText(writer, Password, MaxPasswordCharacters);
+            writer.Write(AllowNewPlayers);
+            writer.Write(InternetAccessible);
+            writer.Write(MaxPlayers);
+            writer.Write(AllowPvp);
+            writer.Write(MultipleCharacters);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }
 
-    public static void ApplyOverrides(ServerConfig config, ServerConfigOverrides overrides)
+    public bool TrySet(string option)
     {
-        if (overrides.Name != null)
+        int colon = option.IndexOf(':');
+        string value = option[(colon + 1)..];
+        switch (colon < 0 ? "" : option[..colon].ToLowerInvariant())
         {
-            config.Name = FixedField.Text(overrides.Name, MaxNameCharacters);
-        }
-        if (overrides.Description != null)
-        {
-            config.Description = FixedField.Text(overrides.Description, MaxDescriptionCharacters);
-        }
-        if (overrides.Password != null)
-        {
-            config.Password = FixedField.Text(overrides.Password, MaxPasswordCharacters);
-        }
-        if (overrides.MaxPlayers.HasValue)
-        {
-            config.MaxPlayers = overrides.MaxPlayers.Value;
-        }
-        if (overrides.AllowNewPlayers.HasValue)
-        {
-            config.AllowNewPlayers = overrides.AllowNewPlayers.Value;
-        }
-        if (overrides.AllowPvp.HasValue)
-        {
-            config.AllowPvp = overrides.AllowPvp.Value;
-        }
-        if (overrides.MultipleCharacters.HasValue)
-        {
-            config.MultipleCharacters = overrides.MultipleCharacters.Value;
+            case "name":
+                Name = FixedField.Text(value, MaxNameCharacters);
+                return true;
+            case "description":
+                Description = FixedField.Text(value, MaxDescriptionCharacters);
+                return true;
+            case "password":
+                Password = FixedField.Text(value, MaxPasswordCharacters);
+                return true;
+            case "players":
+                MaxPlayers = Numbers.ParseClampedInt(value);
+                return true;
+            case "newplayers":
+                AllowNewPlayers = ParseFlag(value);
+                return true;
+            case "pvp":
+                AllowPvp = ParseFlag(value);
+                return true;
+            case "multichar":
+                MultipleCharacters = ParseFlag(value);
+                return true;
+            default:
+                return false;
         }
     }
 
-    public static bool Validate(ServerConfig config)
+    public bool Validate()
     {
-        global::Liberty.Platform.LogSeverity error = global::Liberty.Platform.LogSeverity.Error;
-
-        if (config.MaxPlayers < MinPlayerCount || config.MaxPlayers > MaxPlayerCount)
+        if (MaxPlayers < MinPlayerCount || MaxPlayers > MaxPlayerCount)
         {
-            ServerLog.Write(error, $"Please check the number of people that you want to let play at one time.  That number must be between {MinPlayerCount} and {MaxPlayerCount}.");
+            Log.Write(LogSeverity.Error, $"Please check the number of people that you want to let play at one time.  That number must be between {MinPlayerCount} and {MaxPlayerCount}.");
             return false;
         }
-        if (config.Name.Length == 0)
+        if (Name.Length == 0)
         {
-            ServerLog.Write(error, "You must provide a name for your server (-name:<name>).");
+            Log.Write(LogSeverity.Error, "You must provide a name for your server (-name:<name>).");
             return false;
         }
         return true;
     }
 
-    public const int OldestConfigVersion = 2;
+    private static bool ParseFlag(string value) =>
+        value == "1" || value.Equals("yes", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("on", StringComparison.OrdinalIgnoreCase) || value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
-    public const int PvpConfigVersion = 3;
+    private static string ReadText(BinaryReader reader, int maxCharacters) =>
+        FixedField.Text(Text.FromUtf16(reader.ReadBytes((maxCharacters + 1) * sizeof(char))), maxCharacters);
 
-    public const int ConfigVersion = 4;
-
-    internal const string ConfigFile = "LibertyServer.cfg";
-
-    internal const int NameOffset = sizeof(int);
-
-    internal const int DescriptionOffset = NameOffset + (MaxNameCharacters + 1) * sizeof(char);
-
-    internal const int PasswordOffset = DescriptionOffset + (MaxDescriptionCharacters + 1) * sizeof(char);
-
-    internal const int AllowNewPlayersOffset = PasswordOffset + (MaxPasswordCharacters + 1) * sizeof(char);
-
-    internal const int InternetAccessibleOffset = AllowNewPlayersOffset + 1;
-
-    internal const int MaxPlayersOffset = InternetAccessibleOffset + 1;
-
-    internal const int AllowPvpOffset = MaxPlayersOffset + sizeof(int);
-
-    internal const int MultipleCharactersOffset = AllowPvpOffset + 1;
-
-    internal const int FileSize = MultipleCharactersOffset + 1;
+    private static void WriteText(BinaryWriter writer, string text, int maxCharacters) =>
+        writer.Write(Text.ToUtf16(text.PadRight(maxCharacters + 1, '\0')));
 }

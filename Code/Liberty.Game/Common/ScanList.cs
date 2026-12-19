@@ -15,6 +15,10 @@ public class ScanList
 
     public int Capacity;
 
+    private readonly SpatialPartition<SpaceObject>.QueryResult _found = new();
+
+    private readonly SpaceObjectDatabase.Iterator _iterator = new();
+
     protected virtual void Destruct()
     {
         for (int watcherIndex = Objects.Length - 1; watcherIndex >= 0; watcherIndex--)
@@ -43,7 +47,8 @@ public class ScanList
         SpatialPartition<SpaceObject>? spatial;
         if (types.Overlaps(ObjectTypeSet.Solars) && (spatial = database.GetSpatial(ObjectTypeSet.Solars)) != null)
         {
-            SpatialPartition<SpaceObject>.QueryResult found = new SpatialPartition<SpaceObject>.QueryResult();
+            SpatialPartition<SpaceObject>.QueryResult found = _found;
+            found.Clear();
             if (spatial.Query(new Geometry.Sphere(position, range), found) > 0)
             {
                 for (uint foundIndex = 0; foundIndex < found.Count && Count < Capacity; foundIndex++)
@@ -57,9 +62,10 @@ public class ScanList
             }
         }
 
-        SpaceObjectDatabase.Iterator iterator = new SpaceObjectDatabase.Iterator();
+        SpaceObjectDatabase.Iterator iterator = _iterator;
         iterator.List = null;
         iterator.Node = null;
+        iterator.Index = 0;
         iterator.Types = types.Except(ObjectTypeSet.Solars);
         for (SpaceObject? candidate = database.Traverse(iterator); candidate != null; candidate = database.Traverse(iterator))
         {

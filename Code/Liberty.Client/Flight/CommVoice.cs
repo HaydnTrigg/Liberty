@@ -2,30 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
 public class CommVoice
 {
-    public CommVoice()
-    {
-        Reset();
-    }
+    public CommVoice() => Reset();
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Stop();
         SenderObject.Delete();
     }
 
-    public void Delete() => Destruct();
+    public bool SenderLost() => WaitsForSender && SenderObject.Get() == null;
 
-    public bool SenderLost()
-    {
-        return WaitsForSender && SenderObject.Get() == null;
-    }
-
-    public Watcher<SimpleObject> SenderObject = new();
+    public readonly Watcher<SimpleObject> SenderObject = new();
     public bool WaitsForSender;
     public Sound.Source? StaticSource;
     public float SilentTimeLeft;
@@ -33,8 +26,8 @@ public class CommVoice
     public float Volume;
     public float DuckingLevel;
     public bool Panned;
-    internal List<CommLine> _lines = [];
-    public int CurrentLineIndex = 0;
+    internal readonly List<CommLine> _lines = [];
+    public int CurrentLineIndex;
 
     internal static void ReleaseSource(ref Sound.Source? source)
     {
@@ -102,8 +95,8 @@ public class CommVoice
 
     public float GetPan(float x, float y, float z)
     {
-        float distance = global::System.MathF.Sqrt(x * x + y * y);
-        if (distance < global::System.MathF.Abs(z * (MathConstants.Pi / 18.0f)))
+        float distance = MathF.Sqrt(x * x + y * y);
+        if (distance < MathF.Abs(z * (MathConstants.Pi / 18.0f)))
         {
             return 0.0f;
         }
@@ -119,16 +112,16 @@ public class CommVoice
             y = -y;
         }
         float range = (float)(Sound.SpaceflightDialoguePanRange * (1.0 / 180.0));
-        float angle = global::System.MathF.Atan2(-x, y) * range;
-        float sine = -global::System.MathF.Sin(angle);
-        float cosine = global::System.MathF.Cos(angle);
+        float angle = MathF.Atan2(-x, y) * range;
+        float sine = -MathF.Sin(angle);
+        float cosine = MathF.Cos(angle);
         float factor = Sound.SpaceflightDialoguePanFactor;
         float minimum = (float)(factor * 0.01);
         if (cosine < minimum)
         {
             cosine = minimum;
         }
-        return (float)(factor * sine * 100.0 / cosine);
+        return factor * sine / cosine;
     }
 
     public void UpdateVoice(float delta)
@@ -143,7 +136,7 @@ public class CommVoice
         float pan = 0.0f;
         if (!Space.IsScriptCameraSet() && Panned)
         {
-            global::Liberty.Engine.Cameras.IRenderCamera? camera = EngineCamera.GetCurrent();
+            IRenderCamera? camera = EngineCamera.Current;
             if (SenderObject.Get() is { } speaker && camera != null)
             {
                 Vector offset = speaker.GetPosition() - camera.Position;
@@ -191,12 +184,12 @@ public class CommVoice
         VoiceProfile? profile = VoiceProfile.Find(message.Voice);
         ClearLines();
 
-        global::System.Span<int> order = stackalloc int[RadioMessage.MaxLines];
+        Span<int> order = stackalloc int[RadioMessage.MaxLines];
         int orderCount = 0;
         if (message.Type != StringId.None)
         {
-            string text = "";
-            if (ResourceStrings.Load(message.Type, ref text, 256) != 0)
+            string text = ResourceStrings.Load(message.Type, 256);
+            if (text.Length != 0)
             {
                 int cursor = 0;
                 while (orderCount < RadioMessage.MaxLines)
@@ -219,14 +212,14 @@ public class CommVoice
             }
             else
             {
-                GameLog.Error($"Error loading resource string {message.Type:d}");
+                Log.Error($"Error loading resource string {message.Type:d}");
             }
         }
         else
         {
             if (message.LineCount > 1)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"No permutation for comm, playing {message.LineCount} messages in order");
             }
             for (int lineIndex = 0; lineIndex < message.LineCount; lineIndex++)
@@ -241,23 +234,22 @@ public class CommVoice
         {
             if (lineIndex >= orderCount)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"Comm message index {lineIndex} is >= permutation size {orderCount}, skipping message part");
                 continue;
             }
             int index = order[lineIndex];
             if (index < 0 || index >= message.LineCount)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"Ignoring comm sequence permutation index {index} which is >= message count {message.LineCount}");
                 continue;
             }
             uint id = message.Lines[index];
             VoiceProfile voice = profile ?? throw new InvalidOperationException("The message's voice profile is unknown.");
-            ArchetypeClient.SoundArchetype? sound = voice.FindLine(id);
-            if (sound == null)
+            if (voice.FindLine(id) is not { } sound)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"invalid MSG id ({id}) for voice profile ({voice.GetName()})");
                 continue;
             }

@@ -7,48 +7,33 @@ namespace Liberty.Client.Bases;
 
 public class MissionBriefing : GameEnvironment
 {
-    public override GameEnvironmentKind GetKind()
-    {
-        return GameEnvironmentKind.MissionBriefing;
-    }
+    public override GameEnvironmentKind GetKind() => GameEnvironmentKind.MissionBriefing;
 
     public override void RefreshView(uint width, uint height)
     {
     }
 
-    public bool MapPending = false;
+    public bool MapPending;
 
     public StaticControl? ParentWindow;
 
-    public bool OpeningMap = false;
+    public bool OpeningMap;
 
-    public bool Done = false;
+    public bool Done;
 
-    public BaseId Base = BaseId.None;
+    public BaseId Base;
 
-    public bool Inactive = false;
+    public bool Inactive;
 
-    public static GameEnvironment Get()
-    {
-        return s_instance;
-    }
+    public static GameEnvironment Get() => s_instance;
 
-    public static bool IsOpeningMap()
-    {
-        return s_instance.OpeningMap;
-    }
+    public static bool IsOpeningMap() => s_instance.OpeningMap;
 
-    public static void SetDone()
-    {
-        s_instance.Done = true;
-    }
+    public static void SetDone() => s_instance.Done = true;
 
-    public static void SetBase(BaseId baseId)
-    {
-        s_instance.Base = baseId;
-    }
+    public static void SetBase(BaseId baseId) => s_instance.Base = baseId;
 
-    internal static MissionBriefing s_instance = new();
+    internal static readonly MissionBriefing s_instance = new();
 
     public override void Init()
     {
@@ -99,11 +84,7 @@ public class MissionBriefing : GameEnvironment
         if (!MapPending && ParentWindow != null)
         {
             Close();
-            Window3D? map = ParentWindow.Child;
-            if (map != null)
-            {
-                map.HandleCommand(WindowCommand.Hide, null, 0);
-            }
+            ParentWindow.Child?.HandleCommand(WindowCommand.Hide, null, 0);
         }
     }
 
@@ -154,8 +135,7 @@ public class MissionBriefing : GameEnvironment
             ParentWindow.Show();
             Player.SetBase(Base);
             OpeningMap = true;
-            Window3D? map = WindowManager.CreateWindow("NeuroNetNavMap", "NeuroNetNavMap", ParentWindow, null);
-            if (map == null)
+            if (WindowManager.CreateWindow("NeuroNetNavMap", "NeuroNetNavMap", ParentWindow, null) is not { } map)
             {
                 OpeningMap = false;
                 Close();
@@ -165,9 +145,8 @@ public class MissionBriefing : GameEnvironment
             map.Show();
             OpeningMap = false;
             Mouse.SetCursor("arrow", false);
-            Mouse.SetEnabled(true);
-            Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
-            if (system != null)
+            Mouse.IsEnabled = true;
+            if (Universe.GetSystem(Player.System) is { } system)
             {
                 uint music = system.GetMusic();
                 Sound.PlayMusic(new IdString { Id = music }, true, -1.0f);
@@ -182,7 +161,7 @@ public class MissionBriefing : GameEnvironment
         }
 
         LoadingScreen.Start();
-        Mouse.SetEnabled(true);
+        Mouse.IsEnabled = true;
         return GameState.None;
     }
 }

@@ -1,3 +1,6 @@
+using System;
+using System.Runtime.InteropServices;
+
 namespace Liberty.Game.Network;
 
 public class CommonRequestBestPathPacket : Packet
@@ -9,7 +12,7 @@ public class CommonRequestBestPathPacket : Packet
         SetType(PacketType.RequestBestPath);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)Path.Waypoints.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -34,7 +37,7 @@ public class CommonRequestBestPathPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -55,8 +58,8 @@ public class CommonRequestBestPathPacket : Packet
             return Cursor.Error;
         }
 
-        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(Path.Waypoints, (int)count);
-        foreach (ref BestPathWaypoint waypoint in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Path.Waypoints))
+        CollectionsMarshal.SetCount(Path.Waypoints, (int)count);
+        foreach (ref BestPathWaypoint waypoint in CollectionsMarshal.AsSpan(Path.Waypoints))
         {
             if (!ReadSingle(ref waypoint.Position.X) ||
                 !ReadSingle(ref waypoint.Position.Y) ||

@@ -1,6 +1,7 @@
 using System;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Collisions;
 
@@ -17,18 +18,25 @@ internal class MinDistanceEventSolver
 	public CollisionType EventTypeOut;
 	public PhysicsTime EventTimeOut;
 
-	protected static Action<MinDistanceEventSolver>[,] EventFunctionTable = new Action<MinDistanceEventSolver>[(int)SynapsePolygonStatus.MaxLegal, (int)SynapsePolygonStatus.MaxLegal];
-
 	public void CalculateTimeOfNextEvent()
 	{
-		SynapsePolygonStatus firstStatus = TargetMinDistance.GetSortedSynapse(0).GetStatus();
-		SynapsePolygonStatus secondStatus = TargetMinDistance.GetSortedSynapse(1).GetStatus();
-		EventFunctionTable[(int)firstStatus, (int)secondStatus](this);
-	}
+		switch (TargetMinDistance.GetSortedSynapse(0).Status, TargetMinDistance.GetSortedSynapse(1).Status)
+		{
+		case (SynapsePolygonStatus.Point, SynapsePolygonStatus.Point or SynapsePolygonStatus.Edge or SynapsePolygonStatus.Triangle) or (SynapsePolygonStatus.Edge, SynapsePolygonStatus.Edge):
+			NextEventPolygonPolygon(this);
+			break;
 
-	static MinDistanceEventSolver()
-	{
-		InitializeEventFunctionTable();
+		case (SynapsePolygonStatus.Ball, SynapsePolygonStatus.Point or SynapsePolygonStatus.Edge or SynapsePolygonStatus.Triangle):
+			NextEventBallPolygon(this);
+			break;
+
+		case (SynapsePolygonStatus.Ball, SynapsePolygonStatus.Ball):
+			NextEventBallBall(this);
+			break;
+
+		default:
+			throw new UnreachableException();
+		}
 	}
 
 	protected void CalculateNextEventPointFace(CompactEdge point, CompactEdge face,
@@ -43,54 +51,47 @@ internal class MinDistanceEventSolver
 
 		PointFaceCollisionSolver collisionSolver = new PointFaceCollisionSolver();
 
+		collisionSolver.PointObject.Set(in CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache));
+		collisionSolver.PointOfAreaObject.Set(in CompactLedgeSolver.GetObjectCoordinates(face, faceLedgeCache));
+
+		CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, faceLedgeCache.CompactLedge, ref collisionSolver.HesseOfAreaObject);
+		collisionSolver.HesseOfAreaObject.Normalize();
+
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+
+		float radius = TargetMinDistance.SumExtraRadius;
+		float securityDistance = TargetMinDistance.CollisionDistance + radius;
+		float realCollisionDistance = MinDistanceSettings.Instance.RealCollisionDistance + 0.5f * radius;
+		float currentLength = TargetMinDistance.Length + radius;
+		bool result = collisionSolver.FindFirstTimeForCollisionValue(securityDistance, realCollisionDistance, CurrentTime, EventTimeOut,
+			pointMatrixCache, faceMatrixCache, currentLength, ref EventTimeOut);
+		if (result)
 		{
-			collisionSolver.PointObject.Set(in CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache));
-			collisionSolver.PointOfAreaObject.Set(in CompactLedgeSolver.GetObjectCoordinates(face, faceLedgeCache));
-
-			CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, faceLedgeCache.GetCompactLedge(), ref collisionSolver.HesseOfAreaObject);
-			collisionSolver.HesseOfAreaObject.Normalize();
-
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-
-			float radius = TargetMinDistance.SumExtraRadius;
-			float securityDistance = TargetMinDistance.GetCollisionDistance() + radius;
-			float realCollisionDistance = MinDistanceSettings.Instance.RealCollisionDistance + 0.5f * radius;
-			float currentLength = TargetMinDistance.Length + radius;
-			bool result = collisionSolver.FindFirstTimeForCollisionValue(securityDistance, realCollisionDistance, CurrentTime, EventTimeOut,
-				pointMatrixCache, faceMatrixCache, currentLength, ref EventTimeOut);
-			if (result)
-			{
-				EventTypeOut = CollisionType.PointFaceCollision;
-			}
+			EventTypeOut = CollisionType.PointFaceCollision;
 		}
 
 		PointFaceToNeighborSolver neighborSolver = new PointFaceToNeighborSolver();
 
 		neighborSolver.HesseOfAreaObject = collisionSolver.HesseOfAreaObject;
 		float sectorChangeThreshold;
-		{
-			float realDistance = (TargetMinDistance.GetCollisionDistance() < TargetMinDistance.Length) ? TargetMinDistance.GetCollisionDistance() : TargetMinDistance.Length;
-			realDistance += TargetMinDistance.SumExtraRadius * 0.1f;
-			sectorChangeThreshold = -MinDistanceSettings.Instance.MinDistanceChangeForceDistance * faceLedgeCache.GetCore().InverseObjectDiameter;
-			sectorChangeThreshold *= realDistance;
-			sectorChangeThreshold /= TargetMinDistance.GetCollisionDistance();
-		}
+		float realDistance = (TargetMinDistance.CollisionDistance < TargetMinDistance.Length) ? TargetMinDistance.CollisionDistance : TargetMinDistance.Length;
+		realDistance += TargetMinDistance.SumExtraRadius * 0.1f;
+		sectorChangeThreshold = -MinDistanceSettings.Instance.MinDistanceChangeForceDistance * faceLedgeCache.OwnerObject.PhysicalCore.InverseObjectDiameter;
+		sectorChangeThreshold *= realDistance;
+		sectorChangeThreshold /= TargetMinDistance.CollisionDistance;
 		FloatPoint faceHesseWorld = default;
 		FloatPoint faceHesseInPointObject = default;
-		{
-			faceLedgeCache.GetObjectCache().WorldFromObject.TransformVector(in neighborSolver.HesseOfAreaObject, ref faceHesseWorld);
-			pointLedgeCache.GetObjectCache().WorldFromObject.InverseTransformVector(in faceHesseWorld, ref faceHesseInPointObject);
-		}
+		faceLedgeCache.CacheObject.WorldFromObject.TransformVector(in neighborSolver.HesseOfAreaObject, ref faceHesseWorld);
+		pointLedgeCache.CacheObject.WorldFromObject.InverseTransformVector(in faceHesseWorld, ref faceHesseInPointObject);
 
 		neighborSolver.SetMaxDeviation(maxRotationSpeed + NumericLimits.DoubleEpsilon);
 		float maxGradientChange = neighborSolver.MaxDeviation * (EventTimeOut - CurrentTime);
 
 		ref readonly FloatPoint pointObject = ref CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache);
-		for (CompactEdge neighborEdge = point.GetPrevious().GetOpposite(); ; neighborEdge = neighborEdge.GetPrevious().GetOpposite())
+		for (CompactEdge neighborEdge = point.Previous.Opposite; ; neighborEdge = neighborEdge.Previous.Opposite)
 		{
-			ref readonly FloatPoint neighborPointObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.GetNext(), pointLedgeCache);
-			FloatPoint neighborDirectionObject = default;
-			neighborDirectionObject.Subtract(in neighborPointObject, in pointObject);
+			ref readonly FloatPoint neighborPointObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.Next, pointLedgeCache);
+			FloatPoint neighborDirectionObject = neighborPointObject - pointObject;
 			float gradient = faceHesseInPointObject.DotProduct(in neighborDirectionObject);
 			float squaredLength = neighborDirectionObject.SquaredLength();
 			float inverseLength = FloatMath.InverseSqrt(squaredLength);
@@ -118,25 +119,23 @@ internal class MinDistanceEventSolver
 		MatrixCache faceMatrixCache = new MatrixCache(faceLedgeCache.CacheObject);
 
 		PointFaceCollisionSolver collisionSolver = new PointFaceCollisionSolver();
+		collisionSolver.PointObject.SetToZero();
+		collisionSolver.PointOfAreaObject.Set(in CompactLedgeSolver.GetObjectCoordinates(face, faceLedgeCache));
+
+		CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, faceLedgeCache.CompactLedge, ref collisionSolver.HesseOfAreaObject);
+		collisionSolver.HesseOfAreaObject.Normalize();
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+
+		float radius = TargetMinDistance.SumExtraRadius;
+		float securityDistance = TargetMinDistance.CollisionDistance + radius;
+		float realCollisionDistance = MinDistanceSettings.Instance.RealCollisionDistance + 0.5f * radius;
+		float currentLength = TargetMinDistance.Length + radius;
+
+		bool result = collisionSolver.FindFirstTimeForCollisionValue(securityDistance, realCollisionDistance, CurrentTime, MaxTime,
+			ballMatrixCache, faceMatrixCache, currentLength, ref EventTimeOut);
+		if (result)
 		{
-			collisionSolver.PointObject.SetToZero();
-			collisionSolver.PointOfAreaObject.Set(in CompactLedgeSolver.GetObjectCoordinates(face, faceLedgeCache));
-
-			CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, faceLedgeCache.GetCompactLedge(), ref collisionSolver.HesseOfAreaObject);
-			collisionSolver.HesseOfAreaObject.Normalize();
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-
-			float radius = TargetMinDistance.SumExtraRadius;
-			float securityDistance = TargetMinDistance.GetCollisionDistance() + radius;
-			float realCollisionDistance = MinDistanceSettings.Instance.RealCollisionDistance + 0.5f * radius;
-			float currentLength = TargetMinDistance.Length + radius;
-
-			bool result = collisionSolver.FindFirstTimeForCollisionValue(securityDistance, realCollisionDistance, CurrentTime, MaxTime,
-				ballMatrixCache, faceMatrixCache, currentLength, ref EventTimeOut);
-			if (result)
-			{
-				EventTypeOut = CollisionType.PointFaceCollision;
-			}
+			EventTypeOut = CollisionType.PointFaceCollision;
 		}
 	}
 
@@ -150,81 +149,69 @@ internal class MinDistanceEventSolver
 
 		EdgeEdgeCollisionSolver collisionSolver = new EdgeEdgeCollisionSolver();
 		float sumAbsoluteOmega;
-		{
-			Core firstCore = firstLedgeCache.GetCore();
-			Core secondCore = secondLedgeCache.GetCore();
-			sumAbsoluteOmega = firstCore.AbsoluteOmega + secondCore.AbsoluteOmega;
-		}
+		Core firstCore = firstLedgeCache.OwnerObject.PhysicalCore;
+		Core secondCore = secondLedgeCache.OwnerObject.PhysicalCore;
+		sumAbsoluteOmega = firstCore.AbsoluteOmega + secondCore.AbsoluteOmega;
 
 		EventTimeOut = MaxTime;
 		int side;
 
+		ref readonly FloatPoint firstEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(firstEdge, firstLedgeCache);
+		ref readonly FloatPoint firstEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(firstEdge.Next, firstLedgeCache);
+		ref readonly FloatPoint secondEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(secondEdge, secondLedgeCache);
+		ref readonly FloatPoint secondEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(secondEdge.Next, secondLedgeCache);
+
+		collisionSolver.FirstEdgeDirectionObject.Subtract(in firstEdgeEnd, in firstEdgeStart);
+		collisionSolver.FirstEdgeDirectionObject.Normalize();
+		collisionSolver.SecondEdgeDirectionObject.Subtract(in secondEdgeEnd, in secondEdgeStart);
+		collisionSolver.SecondEdgeDirectionObject.Normalize();
+
+		collisionSolver.FirstEdgePointObject.Set(in firstEdgeStart);
+		collisionSolver.SecondEdgePointObject.Set(in secondEdgeStart);
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+
+		FloatPoint firstDirectionWorldNow = default, secondDirectionWorldNow = default;
+		secondLedgeCache.CacheObject.WorldFromObject.TransformVector(in collisionSolver.SecondEdgeDirectionObject, ref secondDirectionWorldNow);
+		firstLedgeCache.CacheObject.WorldFromObject.TransformVector(in collisionSolver.FirstEdgeDirectionObject, ref firstDirectionWorldNow);
+
+		FloatPoint crossProduct = default;
+		crossProduct.CalculateCrossProduct(in firstDirectionWorldNow, in secondDirectionWorldNow);
+		float sideValue = -crossProduct.DotProduct(in TargetMinDistance.ContactPlane);
+
+		if (sideValue > 0.0f)
 		{
-			ref readonly FloatPoint firstEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(firstEdge, firstLedgeCache);
-			ref readonly FloatPoint firstEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(firstEdge.GetNext(), firstLedgeCache);
-			ref readonly FloatPoint secondEdgeStart = ref CompactLedgeSolver.GetObjectCoordinates(secondEdge, secondLedgeCache);
-			ref readonly FloatPoint secondEdgeEnd = ref CompactLedgeSolver.GetObjectCoordinates(secondEdge.GetNext(), secondLedgeCache);
+			side = 0;
+			collisionSolver.DistanceSign = -1.0f;
+		}
+		else
+		{
+			side = 1;
+			collisionSolver.DistanceSign = 1.0f;
+		}
 
-			collisionSolver.FirstEdgeDirectionObject.Subtract(in firstEdgeEnd, in firstEdgeStart);
-			collisionSolver.FirstEdgeDirectionObject.Normalize();
-			collisionSolver.SecondEdgeDirectionObject.Subtract(in secondEdgeEnd, in secondEdgeStart);
-			collisionSolver.SecondEdgeDirectionObject.Normalize();
-
-			collisionSolver.FirstEdgePointObject.Set(in firstEdgeStart);
-			collisionSolver.SecondEdgePointObject.Set(in secondEdgeStart);
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-
-			{
-				FloatPoint firstDirectionWorldNow = default, secondDirectionWorldNow = default;
-				secondLedgeCache.CacheObject.WorldFromObject.TransformVector(in collisionSolver.SecondEdgeDirectionObject, ref secondDirectionWorldNow);
-				firstLedgeCache.CacheObject.WorldFromObject.TransformVector(in collisionSolver.FirstEdgeDirectionObject, ref firstDirectionWorldNow);
-
-				FloatPoint crossProduct = default;
-				crossProduct.CalculateCrossProduct(in firstDirectionWorldNow, in secondDirectionWorldNow);
-				float sideValue = -crossProduct.DotProduct(in TargetMinDistance.ContactPlane);
-
-				if (sideValue > 0.0f)
-				{
-					side = 0;
-					collisionSolver.DistanceSign = -1.0f;
-				}
-				else
-				{
-					side = 1;
-					collisionSolver.DistanceSign = 1.0f;
-				}
-			}
-
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance(), MinDistanceSettings.Instance.RealCollisionDistance,
-					CurrentTime, EventTimeOut,
-					firstMatrixCache, secondMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.EdgeEdgeCollision;
-			}
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance, MinDistanceSettings.Instance.RealCollisionDistance,
+				CurrentTime, EventTimeOut,
+				firstMatrixCache, secondMatrixCache, null, ref EventTimeOut))
+		{
+			EventTypeOut = CollisionType.EdgeEdgeCollision;
 		}
 
 		EdgeEdgeParallelSolver parallelSolver = new EdgeEdgeParallelSolver();
+		parallelSolver.FirstEdgeDirectionObject.Set(in collisionSolver.FirstEdgeDirectionObject);
+		parallelSolver.SecondEdgeDirectionObject.Set(in collisionSolver.SecondEdgeDirectionObject);
+		float deviation = sumAbsoluteOmega + sumAbsoluteOmega;
+		parallelSolver.SetMaxDeviation(deviation + NumericLimits.DoubleEpsilon);
+		if (parallelSolver.FindFirstTimeForValue(NumericLimits.DoubleEpsilon,
+				CurrentTime, EventTimeOut, 0,
+				firstMatrixCache, secondMatrixCache, null, ref EventTimeOut))
 		{
-			parallelSolver.FirstEdgeDirectionObject.Set(in collisionSolver.FirstEdgeDirectionObject);
-			parallelSolver.SecondEdgeDirectionObject.Set(in collisionSolver.SecondEdgeDirectionObject);
-			float deviation = sumAbsoluteOmega + sumAbsoluteOmega;
-			parallelSolver.SetMaxDeviation(deviation + NumericLimits.DoubleEpsilon);
-			bool found =
-				parallelSolver.FindFirstTimeForValue(NumericLimits.DoubleEpsilon,
-					CurrentTime, EventTimeOut, 0,
-					firstMatrixCache, secondMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.EdgeEdgeParallel;
-			}
+			EventTypeOut = CollisionType.EdgeEdgeParallel;
 		}
 
 		FixedArray4<CompactEdge> faces = default;
-		faces[0] = firstEdge.GetOpposite();
+		faces[0] = firstEdge.Opposite;
 		faces[1] = firstEdge;
-		faces[2] = secondEdge.GetOpposite();
+		faces[2] = secondEdge.Opposite;
 		faces[3] = secondEdge;
 
 		ref FloatPoint EdgeDirectionObject(int edgeIndex)
@@ -265,17 +252,16 @@ internal class MinDistanceEventSolver
 				edgeFaceSolver.EdgeDirectionObject.Set(in EdgeDirectionObject(caseIndex));
 			}
 			CompactEdge face = faces[caseIndex];
-			CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, ledgeCaches[3 - caseIndex].GetCompactLedge(), ref edgeFaceSolver.HesseOfAreaObject);
+			CompactLedgeSolver.CalculateObjectHesseNotNormalized(face, ledgeCaches[3 - caseIndex].CompactLedge, ref edgeFaceSolver.HesseOfAreaObject);
 			edgeFaceSolver.HesseOfAreaObject.Normalize();
 
 			MatrixCache edgeMatrixCache = matrixCaches[caseIndex];
 			MatrixCache faceMatrixCache = matrixCaches[3 - caseIndex];
 
 			float sectorChangeThreshold = -MinDistanceSettings.Instance.MinDistanceChangeForceDistance * edgeMatrixCache.Core.InverseObjectDiameter;
-			bool found = edgeFaceSolver.FindFirstTimeForValue(sectorChangeThreshold,
+			if (edgeFaceSolver.FindFirstTimeForValue(sectorChangeThreshold,
 				CurrentTime, EventTimeOut, 0,
-				edgeMatrixCache, faceMatrixCache, null, ref EventTimeOut);
-			if (found)
+				edgeMatrixCache, faceMatrixCache, null, ref EventTimeOut))
 			{
 				EventTypeOut = CollisionType.EdgeEdgeToPointFace;
 			}
@@ -290,8 +276,8 @@ internal class MinDistanceEventSolver
 		MatrixCache firstMatrixCache = new MatrixCache(firstLedgeCache.CacheObject);
 		MatrixCache secondMatrixCache = new MatrixCache(secondLedgeCache.CacheObject);
 
-		Core firstCore = firstLedgeCache.GetCore();
-		Core secondCore = secondLedgeCache.GetCore();
+		Core firstCore = firstLedgeCache.OwnerObject.PhysicalCore;
+		Core secondCore = secondLedgeCache.OwnerObject.PhysicalCore;
 
 		EventTimeOut = MaxTime;
 		FixedArray2<FloatPoint> pointsObject = default;
@@ -299,84 +285,76 @@ internal class MinDistanceEventSolver
 		ref readonly FloatPoint secondPointObject = ref CompactLedgeSolver.GetObjectCoordinates(secondPoint, secondLedgeCache);
 		pointsObject[0] = firstPointObject;
 		pointsObject[1] = secondPointObject;
-		{
-			TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
-			collisionSolver.FirstPointObject.Set(in firstPointObject);
-			collisionSolver.SecondPointObject.Set(in secondPointObject);
+		TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
+		collisionSolver.FirstPointObject.Set(in firstPointObject);
+		collisionSolver.SecondPointObject.Set(in secondPointObject);
 
-			collisionSolver.NormalizedDirectionWorldAtStart.SetMultiple(in TargetMinDistance.ContactPlane, -1);
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-			float radius = TargetMinDistance.SumExtraRadius;
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance() + radius,
-					MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
-					CurrentTime, MaxTime,
-					firstMatrixCache, secondMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.PointPointCollision;
-			}
+		collisionSolver.NormalizedDirectionWorldAtStart.SetMultiple(in TargetMinDistance.ContactPlane, -1);
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+		float radius = TargetMinDistance.SumExtraRadius;
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance + radius,
+				MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
+				CurrentTime, MaxTime,
+				firstMatrixCache, secondMatrixCache, null, ref EventTimeOut))
+		{
+			EventTypeOut = CollisionType.PointPointCollision;
 		}
+		FixedArray2<float> deviation = default;
+		float negativeMaxSafeSValue;
+		float maxPointDistance = TargetMinDistance.Length;
+		maxPointDistance += this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
+
+		float firstSpeed = firstPointObject.FastLength() * firstCore.AbsoluteOmega + firstCore.CurrentSpeed;
+		float secondSpeed = secondPointObject.FastLength() * secondCore.AbsoluteOmega + secondCore.CurrentSpeed;
+		deviation[0] = firstSpeed + secondSpeed + maxPointDistance * secondCore.AbsoluteOmega;
+		deviation[1] = firstSpeed + secondSpeed + maxPointDistance * firstCore.AbsoluteOmega;
+
+		float objectRadius = (firstLedgeCache.OwnerObject.PhysicalCore.UpperLimitRadius > secondLedgeCache.OwnerObject.PhysicalCore.UpperLimitRadius) ? firstLedgeCache.OwnerObject.PhysicalCore.UpperLimitRadius : secondLedgeCache.OwnerObject.PhysicalCore.UpperLimitRadius;
+		float squaredCollisionDistance = TargetMinDistance.CollisionDistance;
+		squaredCollisionDistance *= squaredCollisionDistance;
+		negativeMaxSafeSValue = -((maxPointDistance * maxPointDistance < squaredCollisionDistance) ? maxPointDistance * maxPointDistance : squaredCollisionDistance) * 0.5f / objectRadius;
+
+		FixedArray2<MatrixCache> matrixCaches = default;
+		matrixCaches[0] = firstMatrixCache;
+		matrixCaches[1] = secondMatrixCache;
+
+		FixedArray2<LedgePointCache> ledgeCaches = default;
+		ledgeCaches[0] = firstLedgeCache;
+		ledgeCaches[1] = secondLedgeCache;
+
+		FixedArray2<CompactEdge> points = default;
+		points[0] = firstPoint;
+		points[1] = secondPoint;
+
+		for (int pointIndex = 0; pointIndex < 2; pointIndex++)
 		{
-			FixedArray2<float> deviation = default;
-			float negativeMaxSafeSValue;
+			CompactEdge otherPoint = points[1 - pointIndex];
+
+			ref readonly FloatPoint pointObject = ref pointsObject[pointIndex];
+			ref readonly FloatPoint otherPointObject = ref pointsObject[1 - pointIndex];
+
+			EdgeProjectionSolver projectionSolver = new EdgeProjectionSolver();
+			projectionSolver.PointObject.Set(in pointObject);
+			projectionSolver.EdgeStartObject.Set(in otherPointObject);
+			projectionSolver.SetMaxDeviation(deviation[pointIndex]);
+
+			for (CompactEdge neighborEdge = otherPoint.Previous.Opposite; ; neighborEdge = neighborEdge.Previous.Opposite)
 			{
-				float maxPointDistance = TargetMinDistance.GetLength();
-				maxPointDistance += this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
+				ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.Next, ledgeCaches[1 - pointIndex]);
 
-				float firstSpeed = firstPointObject.FastLength() * firstCore.AbsoluteOmega + firstCore.CurrentSpeed;
-				float secondSpeed = secondPointObject.FastLength() * secondCore.AbsoluteOmega + secondCore.CurrentSpeed;
-				deviation[0] = firstSpeed + secondSpeed + maxPointDistance * secondCore.AbsoluteOmega;
-				deviation[1] = firstSpeed + secondSpeed + maxPointDistance * firstCore.AbsoluteOmega;
+				projectionSolver.EdgeDirectionObject.Subtract(in neighborEndObject, in otherPointObject);
+				float squaredLength = projectionSolver.EdgeDirectionObject.SquaredLength();
+				float inverseLength = FloatMath.InverseSqrt(squaredLength);
+				projectionSolver.EdgeDirectionObject.Multiply(inverseLength);
 
-				float objectRadius = (firstLedgeCache.GetCore().UpperLimitRadius > secondLedgeCache.GetCore().UpperLimitRadius) ? firstLedgeCache.GetCore().UpperLimitRadius : secondLedgeCache.GetCore().UpperLimitRadius;
-				float squaredCollisionDistance = TargetMinDistance.GetCollisionDistance();
-				squaredCollisionDistance *= squaredCollisionDistance;
-				negativeMaxSafeSValue = -((maxPointDistance * maxPointDistance < squaredCollisionDistance) ? maxPointDistance * maxPointDistance : squaredCollisionDistance) * 0.5f / objectRadius;
-			}
+				float sectorChangeThreshold = negativeMaxSafeSValue * squaredLength * inverseLength;
 
-			FixedArray2<MatrixCache> matrixCaches = default;
-			matrixCaches[0] = firstMatrixCache;
-			matrixCaches[1] = secondMatrixCache;
-
-			FixedArray2<LedgePointCache> ledgeCaches = default;
-			ledgeCaches[0] = firstLedgeCache;
-			ledgeCaches[1] = secondLedgeCache;
-
-			FixedArray2<CompactEdge> points = default;
-			points[0] = firstPoint;
-			points[1] = secondPoint;
-
-			for (int pointIndex = 0; pointIndex < 2; pointIndex++)
-			{
-				CompactEdge otherPoint = points[1 - pointIndex];
-
-				ref readonly FloatPoint pointObject = ref pointsObject[pointIndex];
-				ref readonly FloatPoint otherPointObject = ref pointsObject[1 - pointIndex];
-
-				EdgeProjectionSolver projectionSolver = new EdgeProjectionSolver();
-				projectionSolver.PointObject.Set(in pointObject);
-				projectionSolver.EdgeStartObject.Set(in otherPointObject);
-				projectionSolver.SetMaxDeviation(deviation[pointIndex]);
-
-				for (CompactEdge neighborEdge = otherPoint.GetPrevious().GetOpposite(); ; neighborEdge = neighborEdge.GetPrevious().GetOpposite())
+				if (projectionSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
+					matrixCaches[pointIndex], matrixCaches[1 - pointIndex], null, ref EventTimeOut))
 				{
-					ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.GetNext(), ledgeCaches[1 - pointIndex]);
-
-					projectionSolver.EdgeDirectionObject.Subtract(in neighborEndObject, in otherPointObject);
-					float squaredLength = projectionSolver.EdgeDirectionObject.SquaredLength();
-					float inverseLength = FloatMath.InverseSqrt(squaredLength);
-					projectionSolver.EdgeDirectionObject.Multiply(inverseLength);
-
-					float sectorChangeThreshold = negativeMaxSafeSValue * squaredLength * inverseLength;
-
-					if (projectionSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
-						matrixCaches[pointIndex], matrixCaches[1 - pointIndex], null, ref EventTimeOut))
-					{
-						EventTypeOut = CollisionType.PointPointToPointEdge;
-					}
-					if (neighborEdge == otherPoint) break;
+					EventTypeOut = CollisionType.PointPointToPointEdge;
 				}
+				if (neighborEdge == otherPoint) break;
 			}
 		}
 	}
@@ -388,75 +366,65 @@ internal class MinDistanceEventSolver
 		MatrixCache ballMatrixCache = new MatrixCache(ballObjectCache);
 		MatrixCache pointMatrixCache = new MatrixCache(pointLedgeCache.CacheObject);
 
-		Core ballCore = ball.GetCore();
-		Core pointCore = pointLedgeCache.GetCore();
+		Core ballCore = ball.PhysicalCore;
+		Core pointCore = pointLedgeCache.OwnerObject.PhysicalCore;
 
 		EventTimeOut = MaxTime;
 
 		FloatPoint ballCenterObject = default; ballCenterObject.SetToZero();
 		ref readonly FloatPoint pointObject = ref CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache);
 
+		TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
+		collisionSolver.FirstPointObject.Set(in ballCenterObject);
+		collisionSolver.SecondPointObject.Set(in pointObject);
+
+		collisionSolver.NormalizedDirectionWorldAtStart.SetMultiple(in TargetMinDistance.ContactPlane, -1);
+
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+		float radius = TargetMinDistance.SumExtraRadius;
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance + radius,
+				MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
+				CurrentTime, MaxTime,
+				ballMatrixCache, pointMatrixCache, null, ref EventTimeOut))
 		{
-			TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
-			collisionSolver.FirstPointObject.Set(in ballCenterObject);
-			collisionSolver.SecondPointObject.Set(in pointObject);
-
-			collisionSolver.NormalizedDirectionWorldAtStart.SetMultiple(in TargetMinDistance.ContactPlane, -1);
-
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-			float radius = TargetMinDistance.SumExtraRadius;
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance() + radius,
-					MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
-					CurrentTime, MaxTime,
-					ballMatrixCache, pointMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.PointPointCollision;
-			}
+			EventTypeOut = CollisionType.PointPointCollision;
 		}
 
+		float deviation;
+		float negativeMaxSafeSValue;
+		float maxPointDistance = TargetMinDistance.Length;
+		maxPointDistance += this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
+
+		float ballSpeed = ballCore.CurrentSpeed;
+		float pointSpeed = pointObject.FastLength() * pointCore.AbsoluteOmega + pointCore.CurrentSpeed;
+		deviation = ballSpeed + pointSpeed + maxPointDistance * pointCore.AbsoluteOmega;
+
+		float inverseObjectDiameter = pointLedgeCache.OwnerObject.PhysicalCore.InverseObjectDiameter;
+		float squaredCollisionDistance = TargetMinDistance.CollisionDistance;
+		squaredCollisionDistance *= squaredCollisionDistance;
+		negativeMaxSafeSValue = -((maxPointDistance * maxPointDistance < squaredCollisionDistance) ? maxPointDistance * maxPointDistance : squaredCollisionDistance) * inverseObjectDiameter;
+
+		EdgeProjectionSolver projectionSolver = new EdgeProjectionSolver();
+		projectionSolver.PointObject.Set(in ballCenterObject);
+		projectionSolver.EdgeStartObject.Set(in pointObject);
+		projectionSolver.SetMaxDeviation(deviation);
+
+		for (CompactEdge neighborEdge = point.Previous.Opposite; ; neighborEdge = neighborEdge.Previous.Opposite)
 		{
-			float deviation;
-			float negativeMaxSafeSValue;
+			ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.Next, pointLedgeCache);
+
+			projectionSolver.EdgeDirectionObject.Subtract(in neighborEndObject, in pointObject);
+			float squaredLength = projectionSolver.EdgeDirectionObject.SquaredLength();
+			float inverseLength = FloatMath.InverseSqrt(squaredLength);
+			projectionSolver.EdgeDirectionObject.Multiply(inverseLength);
+			float sectorChangeThreshold = negativeMaxSafeSValue * squaredLength * inverseLength;
+
+			if (projectionSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
+				ballMatrixCache, pointMatrixCache, null, ref EventTimeOut))
 			{
-				float maxPointDistance = TargetMinDistance.GetLength();
-				maxPointDistance += this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
-
-				float ballSpeed = ballCore.CurrentSpeed;
-				float pointSpeed = pointObject.FastLength() * pointCore.AbsoluteOmega + pointCore.CurrentSpeed;
-				deviation = ballSpeed + pointSpeed + maxPointDistance * pointCore.AbsoluteOmega;
-
-				float inverseObjectDiameter = pointLedgeCache.GetCore().InverseObjectDiameter;
-				float squaredCollisionDistance = TargetMinDistance.GetCollisionDistance();
-				squaredCollisionDistance *= squaredCollisionDistance;
-				negativeMaxSafeSValue = -((maxPointDistance * maxPointDistance < squaredCollisionDistance) ? maxPointDistance * maxPointDistance : squaredCollisionDistance) * inverseObjectDiameter;
+				EventTypeOut = CollisionType.PointPointToPointEdge;
 			}
-
-			{
-				EdgeProjectionSolver projectionSolver = new EdgeProjectionSolver();
-				projectionSolver.PointObject.Set(in ballCenterObject);
-				projectionSolver.EdgeStartObject.Set(in pointObject);
-				projectionSolver.SetMaxDeviation(deviation);
-
-				for (CompactEdge neighborEdge = point.GetPrevious().GetOpposite(); ; neighborEdge = neighborEdge.GetPrevious().GetOpposite())
-				{
-					ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.GetNext(), pointLedgeCache);
-
-					projectionSolver.EdgeDirectionObject.Subtract(in neighborEndObject, in pointObject);
-					float squaredLength = projectionSolver.EdgeDirectionObject.SquaredLength();
-					float inverseLength = FloatMath.InverseSqrt(squaredLength);
-					projectionSolver.EdgeDirectionObject.Multiply(inverseLength);
-					float sectorChangeThreshold = negativeMaxSafeSValue * squaredLength * inverseLength;
-
-					if (projectionSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
-						ballMatrixCache, pointMatrixCache, null, ref EventTimeOut))
-					{
-						EventTypeOut = CollisionType.PointPointToPointEdge;
-					}
-					if (neighborEdge == point) break;
-				}
-			}
+			if (neighborEdge == point) break;
 		}
 	}
 
@@ -468,27 +436,23 @@ internal class MinDistanceEventSolver
 
 		EventTimeOut = MaxTime;
 
-		ref readonly FloatPoint firstCenterWorld = ref firstObjectCache.WorldFromObject.GetPosition();
-		ref readonly FloatPoint secondCenterWorld = ref secondObjectCache.WorldFromObject.GetPosition();
+		ref readonly FloatPoint firstCenterWorld = ref firstObjectCache.WorldFromObject.Translation;
+		ref readonly FloatPoint secondCenterWorld = ref secondObjectCache.WorldFromObject.Translation;
 
+		TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
+		collisionSolver.FirstPointObject.SetToZero();
+		collisionSolver.SecondPointObject.SetToZero();
+		collisionSolver.NormalizedDirectionWorldAtStart.Subtract(in secondCenterWorld, in firstCenterWorld);
+		collisionSolver.NormalizedDirectionWorldAtStart.Normalize();
+
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+		float radius = TargetMinDistance.SumExtraRadius;
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance + radius,
+				MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
+				CurrentTime, MaxTime,
+				firstMatrixCache, secondMatrixCache, null, ref EventTimeOut))
 		{
-			TwoPointDistanceSolver collisionSolver = new TwoPointDistanceSolver();
-			collisionSolver.FirstPointObject.SetToZero();
-			collisionSolver.SecondPointObject.SetToZero();
-			collisionSolver.NormalizedDirectionWorldAtStart.Subtract(in secondCenterWorld, in firstCenterWorld);
-			collisionSolver.NormalizedDirectionWorldAtStart.Normalize();
-
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-			float radius = TargetMinDistance.SumExtraRadius;
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance() + radius,
-					MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.5f,
-					CurrentTime, MaxTime,
-					firstMatrixCache, secondMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.PointPointCollision;
-			}
+			EventTypeOut = CollisionType.PointPointCollision;
 		}
 	}
 
@@ -501,142 +465,122 @@ internal class MinDistanceEventSolver
 		MatrixCache edgeMatrixCache = new MatrixCache(edgeLedgeCache.CacheObject);
 
 		float sumAbsoluteOmega;
-		Core pointCore = pointLedgeCache.GetCore();
-		Core edgeCore = edgeLedgeCache.GetCore();
+		Core pointCore = pointLedgeCache.OwnerObject.PhysicalCore;
+		Core edgeCore = edgeLedgeCache.OwnerObject.PhysicalCore;
 		sumAbsoluteOmega = pointCore.AbsoluteOmega + edgeCore.AbsoluteOmega;
 
 		EventTimeOut = MaxTime;
 
 		ref readonly FloatPoint pointObject = ref CompactLedgeSolver.GetObjectCoordinates(point, pointLedgeCache);
 
+		PointEdgeCollisionSolver collisionSolver = new PointEdgeCollisionSolver();
+		ref readonly FloatPoint edgeStartObject = ref CompactLedgeSolver.GetObjectCoordinates(edge, edgeLedgeCache);
+		ref readonly FloatPoint edgeEndObject = ref CompactLedgeSolver.GetObjectCoordinates(edge.Next, edgeLedgeCache);
+
+		collisionSolver.PointObject.Set(in pointObject);
+		collisionSolver.EdgeStartObject.Set(in edgeStartObject);
+		collisionSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
+		collisionSolver.EdgeDirectionObject.Normalize();
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+		float radius = TargetMinDistance.SumExtraRadius;
+		collisionSolver.PlaneOffset = 0.5f * (TargetMinDistance.CollisionDistance + radius);
+
+		FloatPoint pointWorld = default;
+		FloatPoint edgeStartWorld = default;
+		FloatPoint edgeDirectionWorld = default;
+		pointLedgeCache.CacheObject.TransformPositionToWorldCoords(in collisionSolver.PointObject, ref pointWorld);
+		edgeLedgeCache.CacheObject.TransformPositionToWorldCoords(in collisionSolver.EdgeStartObject, ref edgeStartWorld);
+		edgeLedgeCache.CacheObject.TransformVectorToWorldCoords(in collisionSolver.EdgeDirectionObject, ref edgeDirectionWorld);
+
+		FloatPoint pointToEdgeStart = edgeStartWorld - pointWorld;
+		FloatPoint crossProduct = default;
+		crossProduct.CalculateCrossProduct(in pointToEdgeStart, in edgeDirectionWorld);
+
+		edgeLedgeCache.CacheObject.TransformVectorToObjectCoords(in crossProduct, ref collisionSolver.EdgePerpendicularObject);
+		collisionSolver.EdgePerpendicularObject.Normalize();
+
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance + radius,
+				MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.9f,
+				CurrentTime, MaxTime,
+				pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut))
 		{
-			PointEdgeCollisionSolver collisionSolver = new PointEdgeCollisionSolver();
-			ref readonly FloatPoint edgeStartObject = ref CompactLedgeSolver.GetObjectCoordinates(edge, edgeLedgeCache);
-			ref readonly FloatPoint edgeEndObject = ref CompactLedgeSolver.GetObjectCoordinates(edge.GetNext(), edgeLedgeCache);
+			EventTypeOut = CollisionType.PointEdgeCollision;
+		}
 
-			collisionSolver.PointObject.Set(in pointObject);
-			collisionSolver.EdgeStartObject.Set(in edgeStartObject);
-			collisionSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
-			collisionSolver.EdgeDirectionObject.Normalize();
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-			float radius = TargetMinDistance.SumExtraRadius;
-			collisionSolver.PlaneOffset = 0.5f * (TargetMinDistance.GetCollisionDistance() + radius);
+		PointFaceCollisionSolver pointFaceSolver = new PointFaceCollisionSolver();
+		pointFaceSolver.SetMaxDeviation(this.WorstCaseSpeed);
 
+		pointFaceSolver.PointObject.Set(in pointObject);
+
+		FixedArray2<CompactEdge> faces = default;
+		faces[0] = edge;
+		faces[1] = edge.Opposite;
+
+		int faceIndex;
+		for (faceIndex = 0; faceIndex <= 1; faceIndex++)
+		{
+			CompactEdge face = faces[faceIndex];
+			FloatPoint faceEdgeDirection = default;
+			ref readonly FloatPoint faceStartObject = ref CompactLedgeSolver.GetObjectCoordinates(face, edgeLedgeCache);
+			ref readonly FloatPoint faceNextObject = ref CompactLedgeSolver.GetObjectCoordinates(face.Next, edgeLedgeCache);
+			ref readonly FloatPoint facePreviousObject = ref CompactLedgeSolver.GetObjectCoordinates(face.Previous, edgeLedgeCache);
+			faceEdgeDirection.Subtract(in faceNextObject, in faceStartObject);
+			FloatPoint faceHesse = default;
+			faceHesse.SetPerpendicularToThreePoints(in faceStartObject, in facePreviousObject, in faceNextObject);
+			pointFaceSolver.HesseOfAreaObject.CalculateCrossProduct(in faceEdgeDirection, in faceHesse);
+			pointFaceSolver.HesseOfAreaObject.Normalize();
+
+			pointFaceSolver.PointOfAreaObject.Set(in faceStartObject);
+
+			if (pointFaceSolver.FindFirstTimeForValue(-MinDistanceSettings.Instance.MinDistanceChangeForceDistance, CurrentTime, EventTimeOut, 0,
+					pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut))
 			{
-				FloatPoint pointWorld = default;
-				FloatPoint edgeStartWorld = default;
-				FloatPoint edgeDirectionWorld = default;
-				pointLedgeCache.GetObjectCache().TransformPositionToWorldCoords(in collisionSolver.PointObject, ref pointWorld);
-				edgeLedgeCache.GetObjectCache().TransformPositionToWorldCoords(in collisionSolver.EdgeStartObject, ref edgeStartWorld);
-				edgeLedgeCache.GetObjectCache().TransformVectorToWorldCoords(in collisionSolver.EdgeDirectionObject, ref edgeDirectionWorld);
-
-				FloatPoint pointToEdgeStart = default;
-				pointToEdgeStart.Subtract(in edgeStartWorld, in pointWorld);
-				FloatPoint crossProduct = default;
-				crossProduct.CalculateCrossProduct(in pointToEdgeStart, in edgeDirectionWorld);
-
-				edgeLedgeCache.GetObjectCache().TransformVectorToObjectCoords(in crossProduct, ref collisionSolver.EdgePerpendicularObject);
-				collisionSolver.EdgePerpendicularObject.Normalize();
-			}
-
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance() + radius,
-					MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.9f,
-					CurrentTime, MaxTime,
-					pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.PointEdgeCollision;
+				EventTypeOut = CollisionType.PointEdgeToPointFace;
 			}
 		}
 
-		{
-			PointFaceCollisionSolver pointFaceSolver = new PointFaceCollisionSolver();
-			pointFaceSolver.SetMaxDeviation(this.WorstCaseSpeed);
-
-			pointFaceSolver.PointObject.Set(in pointObject);
-
-			FixedArray2<CompactEdge> faces = default;
-			faces[0] = edge;
-			faces[1] = edge.GetOpposite();
-
-			int faceIndex;
-			for (faceIndex = 0; faceIndex <= 1; faceIndex++)
-			{
-				CompactEdge face = faces[faceIndex];
-				FloatPoint faceEdgeDirection = default;
-				ref readonly FloatPoint faceStartObject = ref CompactLedgeSolver.GetObjectCoordinates(face, edgeLedgeCache);
-				ref readonly FloatPoint faceNextObject = ref CompactLedgeSolver.GetObjectCoordinates(face.GetNext(), edgeLedgeCache);
-				ref readonly FloatPoint facePreviousObject = ref CompactLedgeSolver.GetObjectCoordinates(face.GetPrevious(), edgeLedgeCache);
-				faceEdgeDirection.Subtract(in faceNextObject, in faceStartObject);
-				FloatPoint faceHesse = default;
-				faceHesse.SetPerpendicularToThreePoints(in faceStartObject, in facePreviousObject, in faceNextObject);
-				pointFaceSolver.HesseOfAreaObject.CalculateCrossProduct(in faceEdgeDirection, in faceHesse);
-				pointFaceSolver.HesseOfAreaObject.Normalize();
-
-				pointFaceSolver.PointOfAreaObject.Set(in faceStartObject);
-
-				float sectorChangeThreshold = -MinDistanceSettings.Instance.MinDistanceChangeForceDistance;
-				bool foundFlag =
-					pointFaceSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
-						pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut);
-				if (foundFlag)
-				{
-					EventTypeOut = CollisionType.PointEdgeToPointFace;
-				}
-			}
-		}
-
-		float currentDistance = TargetMinDistance.GetLength();
+		float currentDistance = TargetMinDistance.Length;
 		float maxDeviation;
-		{
-			float minPossibleDistance = currentDistance - this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
-			if (minPossibleDistance < NumericLimits.WorldResolution) minPossibleDistance = NumericLimits.WorldResolution;
+		float minPossibleDistance = currentDistance - this.WorstCaseSpeed * (EventTimeOut - CurrentTime);
+		if (minPossibleDistance < NumericLimits.WorldResolution) minPossibleDistance = NumericLimits.WorldResolution;
 
-			ref readonly FloatPoint pointRadiusVector = ref pointObject;
-			float pointSpeed = pointRadiusVector.FastLength() * pointCore.AbsoluteOmega + pointLedgeCache.GetCore().CurrentSpeed;
-			float edgeSpeed = edgeLedgeCache.GetCore().MaxSurfaceRotationSpeed * edgeCore.AbsoluteOmega + edgeLedgeCache.GetCore().CurrentSpeed;
-			maxDeviation = (pointSpeed + edgeSpeed) / minPossibleDistance + sumAbsoluteOmega;
+		ref readonly FloatPoint pointRadiusVector = ref pointObject;
+		float pointSpeed = pointRadiusVector.FastLength() * pointCore.AbsoluteOmega + pointLedgeCache.OwnerObject.PhysicalCore.CurrentSpeed;
+		float edgeSpeed = edgeLedgeCache.OwnerObject.PhysicalCore.MaxSurfaceRotationSpeed * edgeCore.AbsoluteOmega + edgeLedgeCache.OwnerObject.PhysicalCore.CurrentSpeed;
+		maxDeviation = (pointSpeed + edgeSpeed) / minPossibleDistance + sumAbsoluteOmega;
+
+		PointEdgeToEdgeEdgeSolver edgeEdgeSolver = new PointEdgeToEdgeEdgeSolver();
+
+		edgeEdgeSolver.PointObject.Set(in pointObject);
+		edgeEdgeSolver.EdgeStartObject.Set(in edgeStartObject);
+		edgeEdgeSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
+		edgeEdgeSolver.EdgeDirectionObject.Normalize();
+		edgeEdgeSolver.SetMaxDeviation(maxDeviation);
+		float distance;
+		float collisionDistance = TargetMinDistance.CollisionDistance;
+		if (currentDistance < collisionDistance)
+		{
+			distance = currentDistance;
 		}
-
+		else
 		{
-			PointEdgeToEdgeEdgeSolver edgeEdgeSolver = new PointEdgeToEdgeEdgeSolver();
-			ref readonly FloatPoint edgeStartObject = ref CompactLedgeSolver.GetObjectCoordinates(edge, edgeLedgeCache);
-			ref readonly FloatPoint edgeEndObject = ref CompactLedgeSolver.GetObjectCoordinates(edge.GetNext(), edgeLedgeCache);
+			distance = collisionDistance;
+		}
+		float sectorChangeThreshold = -0.3f * distance * (edgeLedgeCache.OwnerObject.PhysicalCore.InverseObjectDiameter * 2.0f);
 
-			edgeEdgeSolver.PointObject.Set(in pointObject);
-			edgeEdgeSolver.EdgeStartObject.Set(in edgeStartObject);
-			edgeEdgeSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
-			edgeEdgeSolver.EdgeDirectionObject.Normalize();
-			edgeEdgeSolver.SetMaxDeviation(maxDeviation);
-			float distance;
-			float collisionDistance = TargetMinDistance.GetCollisionDistance();
-			if (currentDistance < collisionDistance)
+		for (CompactEdge neighborEdge = point.Previous.Opposite; ; neighborEdge = neighborEdge.Previous.Opposite)
+		{
+			ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.Next, pointLedgeCache);
+
+			edgeEdgeSolver.NeighborEdgeDirectionObject.Subtract(in neighborEndObject, in pointObject);
+			edgeEdgeSolver.NeighborEdgeDirectionObject.Normalize();
+
+			if (edgeEdgeSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
+					pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut))
 			{
-				distance = currentDistance;
+				EventTypeOut = CollisionType.PointEdgeToEdgeEdge;
 			}
-			else
-			{
-				distance = collisionDistance;
-			}
-			float sectorChangeThreshold = -0.3f * distance * (edgeLedgeCache.GetCore().InverseObjectDiameter * 2.0f);
-
-			for (CompactEdge neighborEdge = point.GetPrevious().GetOpposite(); ; neighborEdge = neighborEdge.GetPrevious().GetOpposite())
-			{
-				ref readonly FloatPoint neighborEndObject = ref CompactLedgeSolver.GetObjectCoordinates(neighborEdge.GetNext(), pointLedgeCache);
-
-				edgeEdgeSolver.NeighborEdgeDirectionObject.Subtract(in neighborEndObject, in pointObject);
-				edgeEdgeSolver.NeighborEdgeDirectionObject.Normalize();
-
-				bool foundFlag =
-					edgeEdgeSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
-						pointMatrixCache, edgeMatrixCache, null, ref EventTimeOut);
-				if (foundFlag)
-				{
-					EventTypeOut = CollisionType.PointEdgeToEdgeEdge;
-				}
-				if (neighborEdge == point) break;
-			}
+			if (neighborEdge == point) break;
 		}
 	}
 
@@ -651,81 +595,69 @@ internal class MinDistanceEventSolver
 
 		FloatPoint ballCenterObject = default; ballCenterObject.SetToZero();
 
+		PointEdgeCollisionSolver collisionSolver = new PointEdgeCollisionSolver();
+		ref readonly FloatPoint edgeStartObject = ref CompactLedgeSolver.GetObjectCoordinates(edge, edgeLedgeCache);
+		ref readonly FloatPoint edgeEndObject = ref CompactLedgeSolver.GetObjectCoordinates(edge.Next, edgeLedgeCache);
+
+		collisionSolver.PointObject.Set(in ballCenterObject);
+		collisionSolver.EdgeStartObject.Set(in edgeStartObject);
+		collisionSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
+		collisionSolver.EdgeDirectionObject.Normalize();
+		collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
+		float radius = TargetMinDistance.SumExtraRadius;
+		collisionSolver.PlaneOffset = 0.5f * (TargetMinDistance.CollisionDistance + radius);
+
+		FloatPoint edgeStartWorld = default;
+		FloatPoint edgeDirectionWorld = default;
+		ref readonly FloatPoint ballCenterWorld = ref ballObjectCache.WorldFromObject.Translation;
+
+		edgeLedgeCache.CacheObject.TransformPositionToWorldCoords(in collisionSolver.EdgeStartObject, ref edgeStartWorld);
+		edgeLedgeCache.CacheObject.TransformVectorToWorldCoords(in collisionSolver.EdgeDirectionObject, ref edgeDirectionWorld);
+
+		FloatPoint ballToEdgeStart = edgeStartWorld - ballCenterWorld;
+		FloatPoint crossProduct = default;
+		crossProduct.CalculateCrossProduct(in ballToEdgeStart, in edgeDirectionWorld);
+
+		edgeLedgeCache.CacheObject.TransformVectorToObjectCoords(in crossProduct, ref collisionSolver.EdgePerpendicularObject);
+		collisionSolver.EdgePerpendicularObject.Normalize();
+
+		if (collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.CollisionDistance + radius,
+				MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.9f,
+				CurrentTime, MaxTime,
+				ballMatrixCache, edgeMatrixCache, null, ref EventTimeOut))
 		{
-			PointEdgeCollisionSolver collisionSolver = new PointEdgeCollisionSolver();
-			ref readonly FloatPoint edgeStartObject = ref CompactLedgeSolver.GetObjectCoordinates(edge, edgeLedgeCache);
-			ref readonly FloatPoint edgeEndObject = ref CompactLedgeSolver.GetObjectCoordinates(edge.GetNext(), edgeLedgeCache);
-
-			collisionSolver.PointObject.Set(in ballCenterObject);
-			collisionSolver.EdgeStartObject.Set(in edgeStartObject);
-			collisionSolver.EdgeDirectionObject.Subtract(in edgeEndObject, in edgeStartObject);
-			collisionSolver.EdgeDirectionObject.Normalize();
-			collisionSolver.SetMaxDeviation(this.MaxCollisionSpeed);
-			float radius = TargetMinDistance.SumExtraRadius;
-			collisionSolver.PlaneOffset = 0.5f * (TargetMinDistance.GetCollisionDistance() + radius);
-
-			{
-				FloatPoint edgeStartWorld = default;
-				FloatPoint edgeDirectionWorld = default;
-				ref readonly FloatPoint ballCenterWorld = ref ballObjectCache.WorldFromObject.GetPosition();
-
-				edgeLedgeCache.GetObjectCache().TransformPositionToWorldCoords(in collisionSolver.EdgeStartObject, ref edgeStartWorld);
-				edgeLedgeCache.GetObjectCache().TransformVectorToWorldCoords(in collisionSolver.EdgeDirectionObject, ref edgeDirectionWorld);
-
-				FloatPoint ballToEdgeStart = default;
-				ballToEdgeStart.Subtract(in edgeStartWorld, in ballCenterWorld);
-				FloatPoint crossProduct = default;
-				crossProduct.CalculateCrossProduct(in ballToEdgeStart, in edgeDirectionWorld);
-
-				edgeLedgeCache.GetObjectCache().TransformVectorToObjectCoords(in crossProduct, ref collisionSolver.EdgePerpendicularObject);
-				collisionSolver.EdgePerpendicularObject.Normalize();
-			}
-
-			bool found =
-				collisionSolver.FindFirstTimeForCollisionValue(TargetMinDistance.GetCollisionDistance() + radius,
-					MinDistanceSettings.Instance.RealCollisionDistance + radius * 0.9f,
-					CurrentTime, MaxTime,
-					ballMatrixCache, edgeMatrixCache, null, ref EventTimeOut);
-			if (found)
-			{
-				EventTypeOut = CollisionType.PointEdgeCollision;
-			}
+			EventTypeOut = CollisionType.PointEdgeCollision;
 		}
 
+		PointFaceCollisionSolver pointFaceSolver = new PointFaceCollisionSolver();
+		pointFaceSolver.SetMaxDeviation(this.WorstCaseSpeed);
+
+		pointFaceSolver.PointObject.Set(in ballCenterObject);
+
+		FixedArray2<CompactEdge> faces = default;
+		faces[0] = edge;
+		faces[1] = edge.Opposite;
+
+		int faceIndex;
+		for (faceIndex = 0; faceIndex <= 1; faceIndex++)
 		{
-			PointFaceCollisionSolver pointFaceSolver = new PointFaceCollisionSolver();
-			pointFaceSolver.SetMaxDeviation(this.WorstCaseSpeed);
+			CompactEdge face = faces[faceIndex];
+			FloatPoint faceEdgeDirection = default;
+			ref readonly FloatPoint faceStartObject = ref CompactLedgeSolver.GetObjectCoordinates(face, edgeLedgeCache);
+			ref readonly FloatPoint faceNextObject = ref CompactLedgeSolver.GetObjectCoordinates(face.Next, edgeLedgeCache);
+			ref readonly FloatPoint facePreviousObject = ref CompactLedgeSolver.GetObjectCoordinates(face.Previous, edgeLedgeCache);
+			faceEdgeDirection.Subtract(in faceNextObject, in faceStartObject);
+			FloatPoint faceHesse = default;
+			faceHesse.SetPerpendicularToThreePoints(in faceStartObject, in facePreviousObject, in faceNextObject);
+			pointFaceSolver.HesseOfAreaObject.CalculateCrossProduct(in faceEdgeDirection, in faceHesse);
+			pointFaceSolver.HesseOfAreaObject.Normalize();
 
-			pointFaceSolver.PointObject.Set(in ballCenterObject);
+			pointFaceSolver.PointOfAreaObject.Set(in faceStartObject);
 
-			FixedArray2<CompactEdge> faces = default;
-			faces[0] = edge;
-			faces[1] = edge.GetOpposite();
-
-			int faceIndex;
-			for (faceIndex = 0; faceIndex <= 1; faceIndex++)
+			if (pointFaceSolver.FindFirstTimeForValue(-MinDistanceSettings.Instance.MinDistanceChangeForceDistance, CurrentTime, EventTimeOut, 0,
+					ballMatrixCache, edgeMatrixCache, null, ref EventTimeOut))
 			{
-				CompactEdge face = faces[faceIndex];
-				FloatPoint faceEdgeDirection = default;
-				ref readonly FloatPoint faceStartObject = ref CompactLedgeSolver.GetObjectCoordinates(face, edgeLedgeCache);
-				ref readonly FloatPoint faceNextObject = ref CompactLedgeSolver.GetObjectCoordinates(face.GetNext(), edgeLedgeCache);
-				ref readonly FloatPoint facePreviousObject = ref CompactLedgeSolver.GetObjectCoordinates(face.GetPrevious(), edgeLedgeCache);
-				faceEdgeDirection.Subtract(in faceNextObject, in faceStartObject);
-				FloatPoint faceHesse = default;
-				faceHesse.SetPerpendicularToThreePoints(in faceStartObject, in facePreviousObject, in faceNextObject);
-				pointFaceSolver.HesseOfAreaObject.CalculateCrossProduct(in faceEdgeDirection, in faceHesse);
-				pointFaceSolver.HesseOfAreaObject.Normalize();
-
-				pointFaceSolver.PointOfAreaObject.Set(in faceStartObject);
-
-				float sectorChangeThreshold = -MinDistanceSettings.Instance.MinDistanceChangeForceDistance;
-				bool foundFlag =
-					pointFaceSolver.FindFirstTimeForValue(sectorChangeThreshold, CurrentTime, EventTimeOut, 0,
-						ballMatrixCache, edgeMatrixCache, null, ref EventTimeOut);
-				if (foundFlag)
-				{
-					EventTypeOut = CollisionType.PointEdgeToPointFace;
-				}
+				EventTypeOut = CollisionType.PointEdgeToPointFace;
 			}
 		}
 	}
@@ -738,13 +670,13 @@ internal class MinDistanceEventSolver
 		polygonSynapse = eventSolver.TargetMinDistance.GetSynapse(1);
 
 		CompactEdge edge = polygonSynapse.Edge;
-		Ball ball = ballSynapse.GetObject().ToBall();
+		Ball ball = ballSynapse.LinkedObject.ToBall();
 		ObjectCache ballObjectCache = ball.GetCacheObject();
-		LedgePointCache polygonLedgeCache = new LedgePointCache(polygonSynapse.GetObject().ToPolygon(), edge.GetCompactLedge());
+		LedgePointCache polygonLedgeCache = new LedgePointCache(polygonSynapse.LinkedObject.ToPolygon(), edge.CompactLedge);
 
 		eventSolver.EventTypeOut = CollisionType.None;
 
-		switch (polygonSynapse.GetStatus())
+		switch (polygonSynapse.Status)
 		{
 			case SynapsePolygonStatus.Point:
 				eventSolver.CalculateNextEventBallPoint(ball, edge, ballObjectCache, polygonLedgeCache);
@@ -756,7 +688,7 @@ internal class MinDistanceEventSolver
 				eventSolver.CalculateNextEventBallFace(edge, ballObjectCache, polygonLedgeCache);
 				break;
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
 
 		ballObjectCache.RemoveReference();
@@ -770,8 +702,8 @@ internal class MinDistanceEventSolver
 		firstSynapse = eventSolver.TargetMinDistance.GetSynapse(0);
 		secondSynapse = eventSolver.TargetMinDistance.GetSynapse(1);
 
-		Ball firstBall = firstSynapse.GetObject().ToBall();
-		Ball secondBall = secondSynapse.GetObject().ToBall();
+		Ball firstBall = firstSynapse.LinkedObject.ToBall();
+		Ball secondBall = secondSynapse.LinkedObject.ToBall();
 		ObjectCache firstObjectCache = firstBall.GetCacheObject();
 		ObjectCache secondObjectCache = secondBall.GetCacheObject();
 
@@ -792,91 +724,35 @@ internal class MinDistanceEventSolver
 		CompactEdge firstEdge = firstSynapse.Edge;
 		CompactEdge secondEdge = secondSynapse.Edge;
 
-		LedgePointCache firstLedgeCache = new LedgePointCache(firstSynapse.GetObject().ToPolygon(), firstEdge.GetCompactLedge());
-		LedgePointCache secondLedgeCache = new LedgePointCache(secondSynapse.GetObject().ToPolygon(), secondEdge.GetCompactLedge());
+		LedgePointCache firstLedgeCache = new LedgePointCache(firstSynapse.LinkedObject.ToPolygon(), firstEdge.CompactLedge);
+		LedgePointCache secondLedgeCache = new LedgePointCache(secondSynapse.LinkedObject.ToPolygon(), secondEdge.CompactLedge);
 
 		eventSolver.EventTypeOut = CollisionType.None;
 
-		switch (firstSynapse.GetStatus())
+		switch (firstSynapse.Status, secondSynapse.Status)
 		{
-			case SynapsePolygonStatus.Point:
-				{
-					switch (secondSynapse.GetStatus())
-					{
-						case SynapsePolygonStatus.Point:
-							{
-								eventSolver.CalculateNextEventPointPoint(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
-								break;
-							}
-						case SynapsePolygonStatus.Edge:
-							{
-								eventSolver.CalculateNextEventPointEdge(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
-								break;
-							}
-						case SynapsePolygonStatus.Triangle:
-							{
-								eventSolver.CalculateNextEventPointFace(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
-								break;
-							}
-						default:
-							throw PhysicsLog.FatalError();
-					}
-					break;
-				}
-			case SynapsePolygonStatus.Edge:
-				{
-					switch (secondSynapse.GetStatus())
-					{
-						case SynapsePolygonStatus.Edge:
-							{
-								eventSolver.CalculateNextEventEdgeEdge(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
-								break;
-							}
-						default:
-							throw PhysicsLog.FatalError();
-					}
-					break;
-				}
-			default:
-				throw PhysicsLog.FatalError();
+		case (SynapsePolygonStatus.Point, SynapsePolygonStatus.Point):
+			eventSolver.CalculateNextEventPointPoint(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
+			break;
+
+		case (SynapsePolygonStatus.Point, SynapsePolygonStatus.Edge):
+			eventSolver.CalculateNextEventPointEdge(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
+			break;
+
+		case (SynapsePolygonStatus.Point, SynapsePolygonStatus.Triangle):
+			eventSolver.CalculateNextEventPointFace(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
+			break;
+
+		case (SynapsePolygonStatus.Edge, SynapsePolygonStatus.Edge):
+			eventSolver.CalculateNextEventEdgeEdge(firstEdge, secondEdge, firstLedgeCache, secondLedgeCache);
+			break;
+
+		default:
+			throw new UnreachableException();
 		}
 
 		firstLedgeCache.RemoveReference();
 		secondLedgeCache.RemoveReference();
 	}
 
-	protected static void NextEventIllegal(MinDistanceEventSolver eventSolver)
-	{
-		throw PhysicsLog.FatalError();
-	}
-
-	public static void InitializeEventFunctionTable()
-	{
-		for (int firstStatus = 0; firstStatus < (int)SynapsePolygonStatus.MaxLegal; firstStatus++)
-		{
-			for (int secondStatus = 0; secondStatus < (int)SynapsePolygonStatus.MaxLegal; secondStatus++)
-			{
-				EventFunctionTable[firstStatus, secondStatus] = NextEventIllegal;
-			}
-		}
-		EventFunctionTable[(int)SynapsePolygonStatus.Point, (int)SynapsePolygonStatus.Point] = NextEventPolygonPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Point, (int)SynapsePolygonStatus.Edge] = NextEventPolygonPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Point, (int)SynapsePolygonStatus.Triangle] = NextEventPolygonPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Point, (int)SynapsePolygonStatus.Ball] = NextEventIllegal;
-
-		EventFunctionTable[(int)SynapsePolygonStatus.Edge, (int)SynapsePolygonStatus.Point] = NextEventIllegal;
-		EventFunctionTable[(int)SynapsePolygonStatus.Edge, (int)SynapsePolygonStatus.Edge] = NextEventPolygonPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Edge, (int)SynapsePolygonStatus.Triangle] = NextEventIllegal;
-		EventFunctionTable[(int)SynapsePolygonStatus.Edge, (int)SynapsePolygonStatus.Ball] = NextEventIllegal;
-
-		EventFunctionTable[(int)SynapsePolygonStatus.Triangle, (int)SynapsePolygonStatus.Point] = NextEventIllegal;
-		EventFunctionTable[(int)SynapsePolygonStatus.Triangle, (int)SynapsePolygonStatus.Edge] = NextEventIllegal;
-		EventFunctionTable[(int)SynapsePolygonStatus.Triangle, (int)SynapsePolygonStatus.Triangle] = NextEventIllegal;
-		EventFunctionTable[(int)SynapsePolygonStatus.Triangle, (int)SynapsePolygonStatus.Ball] = NextEventIllegal;
-
-		EventFunctionTable[(int)SynapsePolygonStatus.Ball, (int)SynapsePolygonStatus.Point] = NextEventBallPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Ball, (int)SynapsePolygonStatus.Edge] = NextEventBallPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Ball, (int)SynapsePolygonStatus.Triangle] = NextEventBallPolygon;
-		EventFunctionTable[(int)SynapsePolygonStatus.Ball, (int)SynapsePolygonStatus.Ball] = NextEventBallBall;
-	}
 }

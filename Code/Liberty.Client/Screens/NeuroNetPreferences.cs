@@ -5,6 +5,9 @@ using System.Linq;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Files.Ini;
+using Liberty.Platform;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Screens;
 
@@ -22,7 +25,7 @@ public class NeuroNetPreferences : WindowControl
     public int FirstShownOption;
     public PreferencesButton ShownPage;
     public PreferencesButton PressedButton;
-    public List<PreferenceKey>[] KeyGroups = [[], [], []];
+    public readonly List<PreferenceKey>[] KeyGroups = [[], [], []];
     public int ShownGroup;
     public double TabSlide;
     public bool PageChanged;
@@ -31,7 +34,7 @@ public class NeuroNetPreferences : WindowControl
     public bool MouseShownBeforePause;
     public bool AwaitingKey;
     public bool ConfirmingDisplay;
-    public PreferenceKey AwaitedKeyRow = new();
+    public readonly PreferenceKey AwaitedKeyRow = new();
     public bool AwaitingSecondKey;
     public bool FoundSecondKey;
     public bool KeyFound;
@@ -47,10 +50,10 @@ public class NeuroNetPreferences : WindowControl
     public bool DisplayIs32Bit;
     public double ConfirmSecondsLeft;
     public bool SpreadingDetail;
-    public PreferenceResolution[] Resolutions = new PreferenceResolution[ResolutionCount];
-    public bool[] ResolutionAvailable = new bool[ResolutionCount];
+    public readonly PreferenceResolution[] Resolutions = new PreferenceResolution[ResolutionCount];
+    public readonly bool[] ResolutionAvailable = new bool[ResolutionCount];
     public int OfferedCount;
-    public int[] OfferedIndex = new int[ResolutionCount];
+    public readonly int[] OfferedIndex = new int[ResolutionCount];
     public bool Offers32BitModes;
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The preferences window has no controls."); set; }
@@ -237,8 +240,8 @@ public class NeuroNetPreferences : WindowControl
                     PageChosen = false;
                 }
                 Matrix3 orientation = OrientationMatrices.FromYawPitchRoll(new Vector((float)(TurnedOver ? ModelTurnDegrees + 180.0 : ModelTurnDegrees), 0.0f, 0.0f));
-                EngineHost.Engine.SetOrientation(Controls.Box.Object.GetInstance(), orientation);
-                EngineHost.Engine.UpdateInstance(Controls.Box.Object.GetInstance(), 0);
+                Controls.Box.Object.Instance?.Orientation = orientation;
+                Controls.Box.Object.Instance?.UpdateJoints();
             }
         }
         else
@@ -510,7 +513,7 @@ public class NeuroNetPreferences : WindowControl
                         PreferenceKey other = others[FoundRow];
                         KeyBinding taken = FoundSecondKey ? other.SecondKey : other.FirstKey;
                         KeyMap.SetKey(AwaitedKeyRow.CommandId, taken.Key, taken.Modifiers, replacedKey.Key, replacedKey.Modifiers);
-                        KeyMap.SetKey(FoundCommand, 0, default, taken.Key, taken.Modifiers);
+                        KeyMap.SetKey(FoundCommand, VirtualKey.None, default, taken.Key, taken.Modifiers);
                         EndKeyWait(this);
                         SetChanged(true);
                         ReadKeyGroups(s_keysFile);
@@ -518,7 +521,7 @@ public class NeuroNetPreferences : WindowControl
                         KeyFound = false;
                         return true;
                     }
-                    KeyMap.SetKey(AwaitedKeyRow.CommandId, 0, default, replacedKey.Key, replacedKey.Modifiers);
+                    KeyMap.SetKey(AwaitedKeyRow.CommandId, VirtualKey.None, default, replacedKey.Key, replacedKey.Modifiers);
                     SetChanged(true);
                     ReadKeyGroups(s_keysFile);
                     FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
@@ -549,7 +552,7 @@ public class NeuroNetPreferences : WindowControl
                                     }
                                 }
                                 string? userPath = KeyMap.GetUserPath();
-                                string? defaultPath = KeyMap.GetDefaultPath();
+                                string? defaultPath = KeyMap.DefaultFile;
                                 if (sender == Controls.DefaultsButton)
                                 {
                                     KeyMap.LoadUser(defaultPath);
@@ -616,24 +619,9 @@ public class NeuroNetPreferences : WindowControl
                                     SetSliderOption(IdsOptionGraphicsDetail, FloatToInt(detail.Applied * 100.0f), -1);
                                     if (ShownPage == PreferencesButton.Interface)
                                     {
-                                        uint geometry = 0;
-                                        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry);
-                                        uint ability = 0;
-                                        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
-                                        ability >>= 20;
                                         LayoutRows(StringId.Invalid);
-                                        uint width;
-                                        int depth;
-                                        if (geometry != 0)
-                                        {
-                                            width = 1024;
-                                            depth = 32;
-                                        }
-                                        else
-                                        {
-                                            width = 800;
-                                            depth = ability > 16 ? 32 : 16;
-                                        }
+                                        uint width = RenderHost.Pipeline.Abilities.Geometry ? 1024u : 800u;
+                                        const int depth = 32;
                                         ChosenWidth = width;
                                         int position = -1;
                                         for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
@@ -792,11 +780,11 @@ public class NeuroNetPreferences : WindowControl
         return false;
     }
 
-    private static readonly int[] s_reservedKeys = new int[] { VirtualKeys.Shift, VirtualKeys.Control, VirtualKeys.Menu, VirtualKeys.Escape, VirtualKeys.F1, KeyMap.KeyButton0, VirtualKeys.LeftWindows, VirtualKeys.RightWindows };
+    private static readonly VirtualKey[] s_reservedKeys = new VirtualKey[] { VirtualKey.Shift, VirtualKey.Control, VirtualKey.Menu, VirtualKey.Escape, VirtualKey.F1, KeyMap.KeyButton0, VirtualKey.LeftWindows, VirtualKey.RightWindows };
 
-    public bool TakeKey(int key, KeyModifiers modifiers)
+    public bool TakeKey(VirtualKey key, KeyModifiers modifiers)
     {
-        foreach (int reservedKey in s_reservedKeys)
+        foreach (VirtualKey reservedKey in s_reservedKeys)
         {
             if (key == reservedKey)
             {
@@ -858,10 +846,7 @@ public class NeuroNetPreferences : WindowControl
         return true;
     }
 
-    public override bool HandleCommand(WindowCommand message, WindowControl? sender, int value)
-    {
-        return false;
-    }
+    public override bool HandleCommand(WindowCommand message, WindowControl? sender, int value) => false;
 
     public override bool OnMouseButton(WindowEvent @event)
     {
@@ -879,7 +864,7 @@ public class NeuroNetPreferences : WindowControl
         return false;
     }
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
         if (AwaitingKey)
         {
@@ -888,32 +873,32 @@ public class NeuroNetPreferences : WindowControl
                 return false;
             }
             KeyModifiers held = KeyMap.GetModifiers();
-            if (key == VirtualKeys.F4)
+            if (key == VirtualKey.F4)
             {
                 if (held == new KeyModifiers(Alt: true))
                 {
                     return false;
                 }
             }
-            else if (key == VirtualKeys.Print)
+            else if (key == VirtualKey.Print)
             {
                 return false;
             }
-            else if (key == VirtualKeys.Escape)
+            else if (key == VirtualKey.Escape)
             {
                 EndKeyWait(this);
                 return true;
             }
             KeyModifiers modifiers = default;
-            if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
+            if (Keyboard.IsDown(VirtualKey.Shift))
             {
                 modifiers.Shift = true;
             }
-            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Control) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
+            else if (Keyboard.IsDown(VirtualKey.Control))
             {
                 modifiers.Control = true;
             }
-            else if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Menu) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
+            else if (Keyboard.IsDown(VirtualKey.Menu))
             {
                 modifiers.Alt = true;
             }
@@ -921,7 +906,7 @@ public class NeuroNetPreferences : WindowControl
             return true;
         }
 
-        if (!state.Down || key != VirtualKeys.Escape)
+        if (!state.Down || key != VirtualKey.Escape)
         {
             return false;
         }
@@ -944,10 +929,7 @@ public class NeuroNetPreferences : WindowControl
         return [];
     }
 
-    public List<PreferenceKey> GetShownGroupKeys()
-    {
-        return GetGroupKeys(ShownGroup);
-    }
+    public List<PreferenceKey> GetShownGroupKeys() => GetGroupKeys(ShownGroup);
 
     public void ChooseKeyGroup(int index)
     {
@@ -1266,7 +1248,7 @@ public class NeuroNetPreferences : WindowControl
         Controls.TabTexts[(int)PreferencesButton.Audio].Color = InterfaceColors.LightBlue;
     }
 
-    public bool TabCenter(int tab, ref global::Liberty.Platform.Interop.Point center)
+    public bool TabCenter(int tab, ref Point center)
     {
         ButtonControl[] buttons = [Controls.KeymapButton, Controls.InterfaceButton, Controls.VideoButton, Controls.AudioButton];
         if (tab < 0 || tab >= buttons.Length)
@@ -1342,7 +1324,7 @@ public class NeuroNetPreferences : WindowControl
         for (uint modeIndex = 0; modeIndex < count; modeIndex++)
         {
             global::Liberty.Graphics.DisplayMode displayMode;
-            if (RenderHost.Pipeline.GetDisplayMode(modeIndex, out displayMode) != global::Liberty.Graphics.GraphicsResult.Ok ||
+            if (!RenderHost.Pipeline.GetDisplayMode(modeIndex, out displayMode) ||
                 displayMode.PixelFormat == global::Liberty.Graphics.PixelFormat.P8)
             {
                 continue;
@@ -1355,7 +1337,7 @@ public class NeuroNetPreferences : WindowControl
             {
                 continue;
             }
-            uint formatBits = PixelFormatDescription.Of(displayMode.PixelFormat).BitsPerPixel;
+            uint formatBits = (uint)global::Liberty.Graphics.PixelFormats.Bits(displayMode.PixelFormat);
             if (bitsPerPixel > 0)
             {
                 if ((uint)bitsPerPixel != formatBits)
@@ -1386,7 +1368,7 @@ public class NeuroNetPreferences : WindowControl
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
         {
-            GameLog.Error($"Could not open {file}");
+            Log.Error($"Could not open {file}");
             return;
         }
         int group = -1;
@@ -1405,7 +1387,7 @@ public class NeuroNetPreferences : WindowControl
                 if (group == 1)
                 {
                     PreferenceKey key = new PreferenceKey();
-                    key.FirstKey.Key = -1;
+                    key.FirstKey.Key = KeyMap.KeyButton0;
                     key.FirstKey.Modifiers = default;
                     key.CommandId = UserCommand.None;
                     key.BoundKeys = BoundKeys.FirstKeyOnly;
@@ -1423,10 +1405,9 @@ public class NeuroNetPreferences : WindowControl
                     if (ini.IsValue("id"))
                     {
                         string? name = ini.GetValueString();
-                        if (LeadingNumber.Integer(name) != -1)
+                        if (Numbers.ParseClampedInt(name) != -1)
                         {
-                            KeyCommand? command = KeyMap.FindCommand(name);
-                            if (command != null)
+                            if (KeyMap.FindCommand(name) is { } command)
                             {
                                 commandId = command.Id;
                             }
@@ -1463,8 +1444,7 @@ public class NeuroNetPreferences : WindowControl
             {
                 key.BoundKeys = BoundKeys.None;
             }
-            KeyCommand? command = KeyMap.FindCommand(commandId);
-            if (command != null)
+            if (KeyMap.FindCommand(commandId) is { } command)
             {
                 if (command.IdsName != StringId.None)
                 {
@@ -1606,7 +1586,7 @@ public class NeuroNetPreferences : WindowControl
         bool opened = ini.Open(file);
         if (!opened)
         {
-            GameLog.Error($"Could not open {file}");
+            Log.Error($"Could not open {file}");
         }
 
         void ReadSection(List<PreferenceOption> options)
@@ -1651,11 +1631,7 @@ public class NeuroNetPreferences : WindowControl
         runInBackground.DefaultPercent = 100;
         if (ApplyOptionsWhenRead)
         {
-            PerformanceOptions.CallbackClass? option = PerformanceOptions.FindCallback(runInBackground.Ids);
-            if (option != null)
-            {
-                option.SetValue(runInBackground.DefaultPercent * 0.01f);
-            }
+            PerformanceOptions.FindCallback(runInBackground.Ids)?.Value = runInBackground.DefaultPercent * 0.01f;
         }
         VideoOptions.Insert(OptionRowCount, runInBackground);
         if (!opened)
@@ -1694,7 +1670,7 @@ public class NeuroNetPreferences : WindowControl
 
         SetSliderOption(IdsOptionGraphicsDetail, detailPercent, -1);
         PerformanceOptions.CallbackClass advanced = PerformanceOptions.RequireCallback("advanced_graphics");
-        advanced.SetValue(0.0f);
+        advanced.Value = 0.0f;
         advanced.Update();
     }
 
@@ -1714,8 +1690,7 @@ public class NeuroNetPreferences : WindowControl
 
     public int OfferedOptionCount()
     {
-        List<PreferenceOption>? options = PageOptions();
-        if (options == null)
+        if (PageOptions() is not { } options)
         {
             return 0;
         }
@@ -1728,7 +1703,7 @@ public class NeuroNetPreferences : WindowControl
     {
         int offeredCount = OfferedOptionCount();
         int lastFirstOption = offeredCount > OptionRowCount ? offeredCount - OptionRowCount : 0;
-        FirstShownOption = global::System.Math.Clamp(firstOption, 0, lastFirstOption);
+        FirstShownOption = Math.Clamp(firstOption, 0, lastFirstOption);
         Controls.OptionsScroll.SetScrollRange(0, offeredCount > 0 ? offeredCount - 1 : 0);
         Controls.OptionsScroll.SetScrollPosition(FirstShownOption);
         if (lastFirstOption > 0)
@@ -1841,7 +1816,7 @@ public class NeuroNetPreferences : WindowControl
             else if (Controls.OptionToggleTexts[rowIndex].Visible)
             {
                 bool enabled = OptionValuesWhenShown[optionIndex] >= 0.999;
-                Controls.OptionToggles[rowIndex].SetState(enabled);
+                Controls.OptionToggles[rowIndex].State = enabled;
                 SetCheckOption(option.Ids, enabled ? 0 : 1, rowIndex);
             }
         }
@@ -1866,17 +1841,9 @@ public class NeuroNetPreferences : WindowControl
             PreferenceOption option = GetPageOption(this, rowIndex);
 
             bool disabled = false;
-            if (option.Ids == IdsOptionGamma)
+            if (option.Ids == IdsOptionEnvironmentMaps)
             {
-                uint ability = 0;
-                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
-                disabled = ability == 0;
-            }
-            else if (option.Ids == IdsOptionEnvironmentMaps)
-            {
-                uint ability = 0;
-                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
-                disabled = ability == 0;
+                disabled = !RenderHost.Pipeline.Abilities.CubeMaps;
             }
             else if (option.Ids == IdsOptionDither)
             {
@@ -1970,7 +1937,7 @@ public class NeuroNetPreferences : WindowControl
                 else
                 {
                     bool enabled = applied > 0.999;
-                    Controls.OptionToggles[rowIndex].SetState(!enabled);
+                    Controls.OptionToggles[rowIndex].State = !enabled;
                     Controls.OptionToggles[rowIndex].Show();
                     SetTextResource(Controls.OptionToggleTexts[rowIndex], enabled ? IdsEnabled : IdsDisabled);
                     Controls.OptionToggleTexts[rowIndex].Show();
@@ -2060,7 +2027,7 @@ public class NeuroNetPreferences : WindowControl
                         int step = FloatToInt(scale * 2);
                         if (step >= 0 && step < 4)
                         {
-                            ResourceStrings.Load(s_difficultyIds[step], ref name, 64);
+                            name = ResourceStrings.Load(s_difficultyIds[step], 64);
                         }
                         Controls.OptionSmallTexts[rowIndex].ReplaceText(name);
                         Controls.OptionSmallTexts[rowIndex].Show();
@@ -2070,7 +2037,7 @@ public class NeuroNetPreferences : WindowControl
                     if (callback != null)
                     {
                         Controls.OptionScrolls[rowIndex].SetScrollRange(8, 32);
-                        float sounds = (float)PerformanceOptions.GetMaxSubmittedSounds();
+                        float sounds = (float)PerformanceOptions.MaxSubmittedSounds;
                         Controls.OptionScrolls[rowIndex].SetScrollPosition(DoubleToInt(sounds));
                         Controls.OptionScrolls[rowIndex].Show();
                         string count = sounds.ToString("F0", CultureInfo.InvariantCulture);
@@ -2104,50 +2071,36 @@ public class NeuroNetPreferences : WindowControl
 
     public void SetSliderOption(StringId ids, int value, int row)
     {
-        if (ids == IdsOptionGamma)
+        if (ids == IdsOptionEnvironmentMaps && !RenderHost.Pipeline.Abilities.CubeMaps)
         {
-            uint ability = 0;
-            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
-            if (ability == 0)
-            {
-                return;
-            }
-        }
-        else if (ids == IdsOptionEnvironmentMaps)
-        {
-            uint ability = 0;
-            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
-            if (ability == 0)
-            {
-                return;
-            }
+            return;
         }
 
         PerformanceOptions.CallbackClass? option = PerformanceOptions.FindCallback(ids);
         if (option != null && ids != IdsOptionDifficulty)
         {
             float percent = (float)(value * 0.01);
-            option.SetValue(percent);
+            option.Value = percent;
             option.Update();
             if (ids == IdsOptionSoundEffectsVolume)
             {
                 option = PerformanceOptions.RequireCallback(IdsOptionInterfaceVolume);
-                option.SetValue(percent);
+                option.Value = percent;
                 option.Update();
             }
             else if (ids == IdsOptionMusicVolume)
             {
                 option = PerformanceOptions.RequireCallback(IdsOptionAmbientVolume);
-                option.SetValue(percent);
+                option.Value = percent;
                 option.Update();
             }
             else if (ids == IdsOptionAsteroids)
             {
                 option = PerformanceOptions.RequireCallback(IdsOptionNebula);
-                option.SetValue(percent);
+                option.Value = percent;
                 option.Update();
                 option = PerformanceOptions.RequireCallback(IdsOptionSunEffect);
-                option.SetValue(percent);
+                option.Value = percent;
                 option.Update();
             }
         }
@@ -2161,7 +2114,7 @@ public class NeuroNetPreferences : WindowControl
                     if (PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.DifficultyScale) != scale)
                     {
                         PerformanceOptions.CallbackClass difficulty = PerformanceOptions.RequireCallback(ids);
-                        difficulty.SetValue(scale);
+                        difficulty.Value = scale;
                         difficulty.Update();
                         if (ClientMain.HasServer && Player.ClientId != ClientId.None)
                         {
@@ -2172,7 +2125,7 @@ public class NeuroNetPreferences : WindowControl
                     {
                         if (value >= 0 && value < 4)
                         {
-                            ResourceStrings.Load(s_difficultyIds[value], ref text, 64);
+                            text = ResourceStrings.Load(s_difficultyIds[value], 64);
                         }
                         Controls.OptionSmallTexts[row].ReplaceText(text);
                     }
@@ -2294,7 +2247,7 @@ public class NeuroNetPreferences : WindowControl
                         }
                     }
                     PerformanceOptions.CallbackClass detail = PerformanceOptions.RequireCallback("general_graphics");
-                    detail.SetValue((float)(value * 0.01));
+                    detail.Value = (float)(value * 0.01);
                     detail.Update();
                     if (ApplyOptionsWhenRead)
                     {
@@ -2343,29 +2296,14 @@ public class NeuroNetPreferences : WindowControl
 
     public void SetCheckOption(StringId ids, int value, int row)
     {
-        if (ids == IdsOptionGamma)
+        if (ids == IdsOptionEnvironmentMaps && !RenderHost.Pipeline.Abilities.CubeMaps)
         {
-            uint ability = 0;
-            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGamma, out ability);
-            if (ability == 0)
-            {
-                return;
-            }
-        }
-        else if (ids == IdsOptionEnvironmentMaps)
-        {
-            uint ability = 0;
-            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out ability);
-            if (ability == 0)
-            {
-                return;
-            }
+            return;
         }
         value = value > 0.999 ? 1 : 0;
-        PerformanceOptions.CallbackClass? option = PerformanceOptions.FindCallback(ids);
-        if (option != null)
+        if (PerformanceOptions.FindCallback(ids) is { } option)
         {
-            option.SetValue((float)value);
+            option.Value = (float)value;
             option.Update();
             if (!ApplyOptionsWhenRead && row >= 0)
             {
@@ -2378,10 +2316,9 @@ public class NeuroNetPreferences : WindowControl
             if (SetResolution(ChosenWidth, ChosenIs32Bit))
             {
                 ConfirmingDisplay = true;
-                string text = "";
-                ResourceStrings.Load(IdsKeepSettings, ref text, 64);
+                string text = ResourceStrings.Load(IdsKeepSettings, 64);
                 Controls.SetKeyTopText.SetText(text);
-                ResourceStrings.Load(IdsRevertingIn, ref text, 64);
+                text = ResourceStrings.Load(IdsRevertingIn, 64);
                 Controls.SetKeyMiddleText.SetText(text);
                 ShowPrompt();
                 for (int rowIndex = 0; rowIndex < OptionRowCount; rowIndex++)
@@ -2496,13 +2433,10 @@ public class NeuroNetPreferences : WindowControl
 
     public void FindResolutions()
     {
-        uint ability = 0;
         DisplayMode mode = ClientConfig.Current.Display.Clone();
         mode.Width = 0;
         mode.Height = 0;
-        RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability);
-        ability >>= 20;
-        Offers32BitModes = ability >= 17;
+        Offers32BitModes = true;
         OfferedCount = 0;
         for (int resolutionIndex = 0; resolutionIndex < ResolutionCount; resolutionIndex++)
         {
@@ -2541,8 +2475,7 @@ public class NeuroNetPreferences : WindowControl
             if (SetResolution(ChosenWidth, ChosenIs32Bit))
             {
                 ConfirmingDisplay = true;
-                string text = "";
-                ResourceStrings.Load(IdsRevertingIn, ref text, 64);
+                string text = ResourceStrings.Load(IdsRevertingIn, 64);
                 Controls.SetKeyMiddleText.SetText(text);
                 Controls.CreditsMessage.Hide();
             }
@@ -2551,8 +2484,7 @@ public class NeuroNetPreferences : WindowControl
                 LayoutRows(IdsOptionResolution);
             }
         }
-        string title = "";
-        ResourceStrings.Load(IdsKeepSettings, ref title, 64);
+        string title = ResourceStrings.Load(IdsKeepSettings, 64);
         Controls.SetKeyTopText.SetText(title);
         ShowPrompt();
         SetTextResource(Controls.SetKeyOverwriteText, ResourceStrings.IdsYes);
@@ -2565,7 +2497,7 @@ public class NeuroNetPreferences : WindowControl
         {
             if (KeyMap.LoadUser(KeyMap.GetUserPath()) == 0)
             {
-                KeyMap.LoadUser(KeyMap.GetDefaultPath());
+                KeyMap.LoadUser(KeyMap.DefaultFile);
             }
             ReadKeyGroups(s_keysFile);
             FillKeyRows(Controls.KeymapScroll.GetScrollPosition());
@@ -2602,19 +2534,19 @@ public class NeuroNetPreferences : WindowControl
         PerformanceOptions.CallbackClass? option = PerformanceOptions.FindCallback("default_graphics");
         if (option != null)
         {
-            option.SetValue(detail);
+            option.Value = detail;
             option.Update();
         }
         option = PerformanceOptions.FindCallback("general_graphics");
         if (option != null)
         {
-            option.SetValue(detail);
+            option.Value = detail;
             option.Update();
         }
         option = PerformanceOptions.FindCallback("advanced_graphics");
         if (option != null)
         {
-            option.SetValue(0.0f);
+            option.Value = 0.0f;
             option.Update();
         }
 
@@ -2664,9 +2596,9 @@ public class NeuroNetPreferences : WindowControl
             {
                 PreferenceKey key = keys[keyIndex];
                 using CensusScope row = new CensusScope(census, $"key[{(uint)keyIndex}]");
-                census.Integer("first.key", key.FirstKey.Key);
+                census.Integer("first.key", (int)key.FirstKey.Key);
                 census.Hex("first.modifiers", key.FirstKey.Modifiers.CensusValue);
-                census.Integer("second.key", key.SecondKey.Key);
+                census.Integer("second.key", (int)key.SecondKey.Key);
                 census.Hex("second.modifiers", key.SecondKey.Modifiers.CensusValue);
                 census.Integer("ids", key.NameIds);
                 census.Integer("info", key.DescriptionIds);
@@ -2741,8 +2673,7 @@ public class NeuroNetPreferences : WindowControl
 
     internal static void SetTextResource(WindowControl control, StringId ids)
     {
-        string text = "";
-        ResourceStrings.Load(ids, ref text, 64);
+        string text = ResourceStrings.Load(ids, 64);
         control.ReplaceText(text);
     }
 
@@ -2752,10 +2683,8 @@ public class NeuroNetPreferences : WindowControl
         scroll.Page = 1.0f;
     }
 
-    internal static void FormatResolution(ref string text, uint width, uint height, bool showDepth, bool is32Bit)
-    {
+    internal static void FormatResolution(ref string text, uint width, uint height, bool showDepth, bool is32Bit) =>
         text = !showDepth ? $"{width} x {height}" : is32Bit ? $"{width} x {height} x 32" : $"{width} x {height} x 16";
-    }
 
     internal static void ShowTip(StringId ids)
     {
@@ -2812,23 +2741,17 @@ public class NeuroNetPreferences : WindowControl
     internal static float GetDefaultDetail()
     {
         float deviceDetail = 1.0f;
-        uint geometry = 0;
-        if (RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceGeometry, out geometry) >= global::Liberty.Graphics.GraphicsResult.Ok && geometry == 0)
+        bool geometry = RenderHost.Pipeline.Abilities.Geometry;
+        if (!geometry)
         {
             deviceDetail = 0.75f;
-            uint ability = 0;
-            if (RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok &&
-                (ability & 0xFFF00000) < 0x01100000)
-            {
-                deviceDetail = 0.5f;
-            }
         }
 
         float processorDetail = 1.0f;
         int megahertz = Timing.GetMachineSpeed();
         if (megahertz <= 1000)
         {
-            processorDetail = geometry != 0 ? 0.75f : 0.6f;
+            processorDetail = geometry ? 0.75f : 0.6f;
             if (megahertz < 800)
             {
                 processorDetail = 0.6f;

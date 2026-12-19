@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server.Bases;
 
 public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
 {
-    public void Add(T record, ClientId client, global::System.Collections.Generic.List<ClientId> clients)
+    public void Add(T record, ClientId client, List<ClientId> clients)
     {
         record.Client = client;
         _records.Add(record);
@@ -21,7 +23,7 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         return null;
     }
 
-    public void Remove(uint id, global::System.Collections.Generic.List<ClientId> clients)
+    public void Remove(uint id, List<ClientId> clients)
     {
         for (int index = 0; index < _records.Count; index++)
         {
@@ -42,7 +44,7 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    public void Update(global::System.Collections.Generic.List<ClientId> clients)
+    public void Update(List<ClientId> clients)
     {
         foreach (T record in _records)
         {
@@ -65,12 +67,12 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    public global::System.Collections.Generic.List<T> GetRecords()
+    public List<T> GetRecords()
     {
         return _records;
     }
 
-    private void Send(T record, global::System.Collections.Generic.List<ClientId> clients)
+    private void Send(T record, List<ClientId> clients)
     {
         foreach (ClientId recipient in clients)
         {
@@ -81,5 +83,5 @@ public class RecordList<T> where T : BroadcastRecord, IBroadcastRecord
         }
     }
 
-    private global::System.Collections.Generic.List<T> _records = new();
+    private List<T> _records = new();
 }

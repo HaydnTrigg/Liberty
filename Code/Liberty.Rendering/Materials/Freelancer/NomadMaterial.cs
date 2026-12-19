@@ -6,11 +6,10 @@ using Liberty.Files;
 using Liberty.Files.Ini;
 using Liberty.Graphics;
 using Liberty.Platform;
-using Vector4 = System.Numerics.Vector4;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
-public sealed class NomadMaterial : MaterialBase
+public sealed class NomadMaterial() : MaterialBase(new MaterialTexture(), new MaterialTexture { Name = "NomadRGB1_NomadAlpha1", WrapMode = WrapModeDefault + 1 })
 {
     public const float ScrollPeriod = 5.0f;
 
@@ -18,38 +17,7 @@ public sealed class NomadMaterial : MaterialBase
 
     private const uint TintUntextured = 0x0AEAF5;
 
-    private enum Option
-    {
-        DiffuseColor,
-        DiffuseName,
-        DiffuseWrapMode,
-        DiffuseAddressU,
-        DiffuseAddressV,
-        NomadName,
-        NomadWrapMode,
-        NomadAddressU,
-        NomadAddressV,
-    }
-
-    private static readonly MaterialOption[] s_optionTable =
-    [
-        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        TextureNameOption("Dt_name", "Diffuse Name"),
-        WrapModeOption("Dt_flags", "Diffuse Wrap Mode"),
-        AddressUOption("Dt_flags", "Diffuse U Address Mode"),
-        AddressVOption("Dt_flags", "Diffuse V Address Mode"),
-        TextureNameOption("nt_name", "NomadTexture Name") with
-        {
-            Default = new MaterialOptionValue { Type = MaterialOptionType.TextureName, Text = "NomadRGB1_NomadAlpha1" },
-        },
-        WrapModeOption("nt_flags", "NomadTexture Wrap Mode", WrapModeDefault + 1),
-        AddressUOption("nt_flags", "NomadTexture U Address Mode"),
-        AddressVOption("nt_flags", "NomadTexture V Address Mode"),
-    ];
-
     private float _time;
-
-    private Vector4 _diffuseColor;
 
     private int _stageCount;
 
@@ -63,63 +31,68 @@ public sealed class NomadMaterial : MaterialBase
 
     public override bool AppliesPerPrimitive => true;
 
-    protected override MaterialOption[] Options => s_optionTable;
+    public override MaterialTexture? DiffuseTexture => Textures[0];
 
-    public override bool Update(float seconds)
+    protected override void Load(MaterialReader reader)
     {
-        _time += seconds;
-        return base.Update(seconds);
+        reader.Texture("Dt", Textures[0]);
+        reader.Texture("nt", Textures[1]);
     }
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    public override void Update(float seconds)
+    {
+        _time += seconds;
+        base.Update(seconds);
+    }
+
+    protected override bool VerifyStates()
     {
         VerifyTextures();
         _nomadTexture = true;
-        GraphicsResult result = Apply(null) ? Pipeline.VerifyState() : GraphicsResult.Failed;
-        _nomadTexture = result >= GraphicsResult.Ok;
+        Apply(null);
+        bool result = Pipeline.VerifyState();
+        _nomadTexture = result;
         if (!_nomadTexture)
         {
             Apply(null);
             result = Pipeline.VerifyState();
         }
         Unapply(null);
-        return result >= GraphicsResult.Ok;
+        return result;
     }
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
-        SetRenderStates(MaterialStates.RenderUnlitAlphaBlend);
-        Pipeline.SetColorVertex(true);
+        MaterialStates.Unlit(ref Pipeline.States, true);
+        Pipeline.States.ColorVertex = true;
 
         _stageCount = 0;
         SetStageTexture((uint)_stageCount, Textures[0]);
-        SetStageStates((uint)_stageCount, MaterialStates.StageModulate);
+        MaterialStates.Modulate(ref Pipeline.Stage((uint)_stageCount));
         _stageCount++;
 
         if (_nomadTexture)
         {
             uint stage = (uint)_stageCount;
             SetStageTexture(stage, Textures[1]);
-            Pipeline.SetColorOperation(stage, TextureOperation.Add);
-            Pipeline.SetColorArgument1(stage, TextureArgument.Texture);
-            Pipeline.SetColorArgument2(stage, TextureArgument.Current);
-            Pipeline.SetAlphaOperation(stage, TextureOperation.Modulate);
-            Pipeline.SetAlphaArgument1(stage, TextureArgument.Texture);
-            Pipeline.SetAlphaArgument2(stage, TextureArgument.Current);
+            Pipeline.Stage(stage).ColorOperation = TextureOperation.Add;
+            Pipeline.Stage(stage).ColorArgument1 = TextureArgument.Texture;
+            Pipeline.Stage(stage).ColorArgument2 = TextureArgument.Current;
+            Pipeline.Stage(stage).AlphaOperation = TextureOperation.Modulate;
+            Pipeline.Stage(stage).AlphaArgument1 = TextureArgument.Texture;
+            Pipeline.Stage(stage).AlphaArgument2 = TextureArgument.Current;
             _stageCount++;
         }
 
-        SetStageStates((uint)_stageCount, MaterialStates.StageDisable);
-        return true;
+        MaterialStates.Disable(ref Pipeline.Stage((uint)_stageCount));
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
-        Pipeline.SetColorVertex(false);
-        return true;
+        Pipeline.States.ColorVertex = false;
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         GetFade(context, out uint color, out float scroll);
 
@@ -133,16 +106,15 @@ public sealed class NomadMaterial : MaterialBase
             format |= VertexFormat.Texture1;
         }
 
-        if (context.Vertices is not VertexBufferDescription vertices ||
-            Pipeline.AcquireVertexBuffer(format, (uint)vertexCount, out VertexAcquire acquire) < GraphicsResult.Ok)
+        if (context.Vertices is not VertexBufferDescription vertices)
         {
-            return false;
+            return;
         }
 
-        int vertexSize = MaterialVertexFormat.SizeOf(acquire.VertexFormat);
-        int colorOffset = MaterialVertexFormat.ColorOffset(acquire.VertexFormat);
-        int mapOffset = MaterialVertexFormat.TextureCoordinateOffset(acquire.VertexFormat);
-        Span<byte> destination = acquire.Data.Span[..(vertexCount * vertexSize)];
+        int vertexSize = MaterialVertexFormat.SizeOf(format);
+        int colorOffset = MaterialVertexFormat.ColorOffset(format);
+        int mapOffset = MaterialVertexFormat.TextureCoordinateOffset(format);
+        Span<byte> destination = PipelineExtensions.ScratchVertices(format, vertexCount);
 
         Transform modelView = context.WorldToView * context.ObjectToWorld;
         Vector direction = Matrix3.TransposeMultiply(modelView.Orientation, new Vector(0.0f, 0.0f, -1.0f));
@@ -174,27 +146,11 @@ public sealed class NomadMaterial : MaterialBase
             }
         }
 
-        Pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
-
-        using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(Pipeline, false);
-        using ScopedRenderState cullMode = ScopedRenderState.SetCullMode(Pipeline, CullMode.None);
-        Pipeline.DrawIndexedVertices(primitiveType, acquire.VertexBuffer, acquire.Offset, (uint)vertexCount, IndicesOf(context, startIndex, indexCount));
-        return true;
+        using ScopedState<bool> zWriteEnable = new(ref Pipeline.States.ZWriteEnable, false);
+        using ScopedState<CullMode> cullMode = new(ref Pipeline.States.CullMode, CullMode.None);
+        ReadOnlySpan<ushort> indices = IndicesOf(context, startIndex, indexCount);
+        Pipeline.DrawIndexed<byte>(primitiveType, format, destination, (uint)vertexCount, indices, (uint)indices.Length);
     }
-
-    protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
-    {
-        Option.DiffuseColor => new(ref _diffuseColor),
-        Option.DiffuseName => new(ref Textures[0].Name),
-        Option.DiffuseWrapMode => new(ref Textures[0].WrapMode),
-        Option.DiffuseAddressU => new(ref Textures[0].AddressU),
-        Option.DiffuseAddressV => new(ref Textures[0].AddressV),
-        Option.NomadName => new(ref Textures[1].Name),
-        Option.NomadWrapMode => new(ref Textures[1].WrapMode),
-        Option.NomadAddressU => new(ref Textures[1].AddressU),
-        Option.NomadAddressV => new(ref Textures[1].AddressV),
-        _ => default,
-    };
 
     private void GetFade(MaterialContext context, out uint color, out float scroll)
     {

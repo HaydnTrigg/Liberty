@@ -4,7 +4,6 @@ public class BaseEnterCondition : TriggerCondition
 {
     public BaseEnterCondition(MissionBase mission) : base(mission)
     {
-        Base = BaseId.None;
     }
 
     public BaseId Base;

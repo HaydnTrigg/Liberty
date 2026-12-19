@@ -1,9 +1,12 @@
+using System.Numerics;
+using Liberty.Rendering.Materials;
+
 namespace Liberty.Client.Interface;
 
-public class ObjectColor : global::Liberty.Rendering.Materials.IAppearanceColor
+public class ObjectColor : IAppearanceColor
 {
-    public global::Liberty.Rendering.Materials.AppearanceColor AppearanceColor =>
-        new(new global::System.Numerics.Vector4(R, G, B, 1.0f), Alpha);
+    public AppearanceColor AppearanceColor =>
+        new(new Vector4(R, G, B, 1.0f), Alpha);
 
     public ObjectColor()
     {

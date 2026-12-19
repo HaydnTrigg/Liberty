@@ -1,12 +1,11 @@
+using System;
+using System.Buffers.Binary;
+
 namespace Liberty.Game.Common;
 
 public class BinaryRdlWriter : RdlWriter
 {
-    public BinaryRdlWriter()
-    {
-    }
-
-    public override bool WriteBuffer(RenderDisplayList list, global::System.Span<byte> buffer, uint size, ref uint written)
+    public override bool WriteBuffer(RenderDisplayList list, Span<byte> buffer, uint size, ref uint written)
     {
         const uint ChunkSize = BinaryRdlFormat.Chunk.ChunkSize;
         uint offset = 0;
@@ -74,29 +73,29 @@ public class BinaryRdlWriter : RdlWriter
             {
                 case BinaryRdlFormat.ChunkType.Attributes:
                     TextAttributesNode attributes = (TextAttributesNode)node;
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data), attributes.Attributes.Value);
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data + 4), attributes.Mask);
+                    BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data), attributes.Attributes.Value);
+                    BinaryPrimitives.WriteUInt32LittleEndian(buffer.Slice(data + 4), attributes.Mask);
                     break;
                 case BinaryRdlFormat.ChunkType.Position:
                     PositionNode placed = (PositionNode)node;
                     buffer[data] = (byte)((placed.IsRelativeY() ? 2 : 0) | (placed.IsRelativeX() ? 1 : 0));
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 1), placed.GetPositionY());
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 5), placed.GetPositionX());
+                    BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 1), placed.GetPositionY());
+                    BinaryPrimitives.WriteSingleLittleEndian(buffer.Slice(data + 5), placed.GetPositionX());
                     break;
                 case BinaryRdlFormat.ChunkType.Text:
                     if (textSpan != null)
                     {
-                        BinaryRdlFormat.WriteText(buffer.Slice(data), global::System.MemoryExtensions.AsSpan(textSpan.GetText(), 0, (int)(header.Length - 2) / 2));
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.Length - 2), 0);
+                        BinaryRdlFormat.WriteText(buffer.Slice(data), MemoryExtensions.AsSpan(textSpan.GetText(), 0, (int)(header.Length - 2) / 2));
+                        BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.Length - 2), 0);
                     }
                     else
                     {
                         BinaryRdlFormat.WriteText(buffer.Slice(data), ((TextNode)node).Text);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.Length - 2), 0);
+                        BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data + (int)header.Length - 2), 0);
                     }
                     break;
                 case BinaryRdlFormat.ChunkType.Style:
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data), (ushort)((StyleNode)node).GetStyleId());
+                    BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(data), (ushort)((StyleNode)node).GetStyleId());
                     break;
             }
             offset += ChunkSize + header.Length;

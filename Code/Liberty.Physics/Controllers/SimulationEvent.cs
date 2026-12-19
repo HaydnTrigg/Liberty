@@ -26,12 +26,12 @@ internal class SimulationEvent
 		}
 		else
 		{
-			DeltaTime = environment.GetDeltaPsiTime(); InverseDeltaTime = environment.GetInverseDeltaPsiTime();
+			DeltaTime = environment.DeltaPsiTime; InverseDeltaTime = environment.InverseDeltaPsiTime;
 		}
 	}
 
 	public SimulationEvent(PhysicsEnvironment environment)
 	{
-		Environment = environment; DeltaTime = environment.GetDeltaPsiTime(); InverseDeltaTime = environment.GetInverseDeltaPsiTime();
+		Environment = environment; DeltaTime = environment.DeltaPsiTime; InverseDeltaTime = environment.InverseDeltaPsiTime;
 	}
 }

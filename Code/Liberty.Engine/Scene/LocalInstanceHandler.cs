@@ -1,55 +1,38 @@
-using System;
 using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Scene;
 
 public sealed class LocalInstanceHandler : IInstanceHandler
 {
-    public const int StorageLength = 16;
+    private Transform _transform = Transform.Identity;
 
-    private const int Radius = 12;
-    private const int Center = 13;
+    public BoundingSphere Bounds { get; set; }
 
-    public float[] Storage { get; } = new float[StorageLength];
-
-    public void InitializeInstance(int instance)
+    public void InitializeInstance(EngineInstance instance)
     {
-        Transform.Identity.CopyTo(Storage);
-        Storage[Radius] = 0.0f;
-        new Vector(0, 0, 0).CopyTo(Storage.AsSpan(Center));
+        _transform = Transform.Identity;
+        Bounds = default;
     }
 
-    public void CreateInstance(int instance)
+    public void CreateInstance()
     {
     }
 
-    public void DestroyInstance(int instance)
+    public void DestroyInstance()
     {
     }
 
-    public void SetPosition(int instance, in Vector position) => position.CopyTo(Storage.AsSpan(Matrix3.FloatCount));
+    public void SetPosition(in Vector position) => _transform.Translation = position;
 
-    public Vector GetPosition(int instance) => Vector.From(Storage.AsSpan(Matrix3.FloatCount));
+    public ref readonly Vector GetPosition() => ref _transform.Translation;
 
-    public void SetOrientation(int instance, in Matrix3 orientation) => orientation.CopyTo(Storage);
+    public void SetOrientation(in Matrix3 orientation) => _transform.Orientation = orientation;
 
-    public Matrix3 GetOrientation(int instance) => Matrix3.From(Storage);
+    public ref readonly Matrix3 GetOrientation() => ref _transform.Orientation;
 
-    public void SetTransform(int instance, in Transform transform) => transform.CopyTo(Storage);
+    public void SetTransform(in Transform transform) => _transform = transform;
 
-    public Transform GetTransform(int instance) => Transform.From(Storage);
+    public ref readonly Transform GetTransform() => ref _transform;
 
-    public void GetCenteredRadius(int instance, out float radius, out Vector center)
-    {
-        radius = Storage[Radius];
-        center = Vector.From(Storage.AsSpan(Center));
-    }
-
-    public void SetCenteredRadius(int instance, float radius, in Vector center)
-    {
-        Storage[Radius] = radius;
-        center.CopyTo(Storage.AsSpan(Center));
-    }
-
-    public bool JointChanged(int instance) => false;
+    public bool JointChanged() => false;
 }

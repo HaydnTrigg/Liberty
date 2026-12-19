@@ -61,13 +61,13 @@ public static class DockAssist
             (position - dock.DockPosition).Magnitude() <= NearDistance;
         if (s_waited >= TouchTime && touched || s_waited >= NearTime && near)
         {
-            GameLog.Notice($"dock assist: docked after {s_waited:F0} s, {(touched ? "touching the station" : "near it")}");
+            Log.Notice($"dock assist: docked after {s_waited:F0} s, {(touched ? "touching the station" : "near it")}");
             s_waited = float.NegativeInfinity;
             ClientMain.Server.Dock(baseId, Screens.Player.ClientId);
         }
         else if (s_waited >= NearTime)
         {
-            GameLog.Notice("dock assist: dock canceled");
+            Log.Notice("dock assist: dock canceled");
             s_station = ObjectId.None;
             HudManeuvers.Required.StartManeuver(BehaviorType.FreeFlight, false);
             ship.RequestDockCancel(DockCancelReason.GaveUp);

@@ -2,13 +2,13 @@ namespace Liberty.Client.Bases;
 
 public class LocationMarketGood
 {
-    public MarketGoodInfo Entry = new();
+    public readonly MarketGoodInfo Entry = new();
 
-    public int Count = 0;
+    public int Count;
 
-    public float PriceScale = 0.0f;
+    public float PriceScale;
 
-    public bool Buyable = false;
+    public bool Buyable;
 
     public void CopyFrom(LocationMarketGood other)
     {

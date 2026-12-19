@@ -13,7 +13,6 @@ public class IdMaker
 
     protected IdMaker()
     {
-        NicknameCrc = null;
         NextObjectId = 1;
     }
 

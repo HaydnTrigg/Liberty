@@ -6,16 +6,13 @@ namespace Liberty.Client.Bases;
 
 public class Gameflow : GameEnvironment
 {
-    public override GameEnvironmentKind GetKind()
-    {
-        return GameEnvironmentKind.Base;
-    }
+    public override GameEnvironmentKind GetKind() => GameEnvironmentKind.Base;
 
-    public bool EnterPending = false;
+    public bool EnterPending;
 
-    public bool Entered = false;
+    public bool Entered;
 
-    public bool SkipArrival = false;
+    public bool SkipArrival;
 
     public override void Init()
     {
@@ -24,10 +21,7 @@ public class Gameflow : GameEnvironment
         Entered = false;
     }
 
-    public override void Shutdown()
-    {
-        BaseSupport.Shutdown();
-    }
+    public override void Shutdown() => BaseSupport.Shutdown();
 
     public override bool Enter(bool skipArrival)
     {
@@ -54,10 +48,10 @@ public class Gameflow : GameEnvironment
             LoadingProgress.Refresh();
 
             BaseId @base = Player.GetBase();
-            RoomId location = Player.GetLocation();
+            RoomId location = Player.Location;
             if (!GameMode.IsSinglePlayer() && location != RoomId.None)
             {
-                GameLog.Error(
+                Log.Error(
                     $"Invalid non-empty location {location} in multiplayer");
                 location = RoomId.None;
             }
@@ -69,14 +63,14 @@ public class Gameflow : GameEnvironment
             LoadingProgress.Refresh();
             Entered = true;
 
-            if (!GameMode.IsSinglePlayer() && !ClientMain.IsReturningToIntro())
+            if (!GameMode.IsSinglePlayer() && !ClientMain.ReturnToIntro)
             {
                 Chat.ShowMessageWindow(true);
             }
             LoadingProgress.Refresh();
         }
 
-        if (!ClientMain.IsReturningToIntro() && Entered)
+        if (!ClientMain.ReturnToIntro && Entered)
         {
             return BaseSupport.Frame();
         }
@@ -84,7 +78,7 @@ public class Gameflow : GameEnvironment
         Intro.ClearScreen(new Rgba(0, 0, 0, 255));
         if (DisplayManager.BeginScene())
         {
-            if (!ClientMain.IsReturningToIntro())
+            if (!ClientMain.ReturnToIntro)
             {
                 WindowManager.Draw();
             }
@@ -96,15 +90,9 @@ public class Gameflow : GameEnvironment
         return GameState.None;
     }
 
-    public override void RefreshView(uint width, uint height)
-    {
-        BaseSupport.RefreshView();
-    }
+    public override void RefreshView(uint width, uint height) => BaseSupport.RefreshView();
 
-    internal static Gameflow s_instance = new();
+    internal static readonly Gameflow s_instance = new();
 
-    public static GameEnvironment Get()
-    {
-        return s_instance;
-    }
+    public static GameEnvironment Get() => s_instance;
 }

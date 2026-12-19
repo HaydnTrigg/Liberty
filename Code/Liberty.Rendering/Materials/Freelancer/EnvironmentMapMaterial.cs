@@ -1,7 +1,7 @@
-using Liberty.Engine.Components;
 using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -11,27 +11,27 @@ public sealed class EnvironmentMapMaterial : MaterialBase
 
     private static readonly uint s_glassCrc = DacomCrc.Compute(GlassMaterial.Type);
 
-    private uint _textureId;
+    private TextureLease _texture = TextureLease.None;
 
     private uint _textureCrc;
 
-    private uint _frameTexture;
+    private PipelineTexture _frameTexture = PipelineTexture.None;
 
     private bool _glass;
 
     public override string TypeName => "EnvMapMaterial";
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         string? mapName = null;
         _glass = false;
-        if (context?.Material is IMaterial group)
+        if (context?.Material is MaterialBase group)
         {
-            if (!GroupMaterial.IsBatched(group))
+            if (!group.IsBatched)
             {
                 _glass = s_glassCrc == DacomCrc.Compute(group.TypeName);
             }
-            GroupMaterial.Apply(context);
+            group.Apply(context);
             if (_glass)
             {
                 mapName = GlassTexture;
@@ -42,7 +42,7 @@ public sealed class EnvironmentMapMaterial : MaterialBase
             }
         }
 
-        _frameTexture = 0;
+        _frameTexture = PipelineTexture.None;
         TextureLibrary? library = Services.Textures;
         if (mapName == null)
         {
@@ -51,70 +51,68 @@ public sealed class EnvironmentMapMaterial : MaterialBase
         }
         else
         {
-            uint crc = NameCrc.Compute(mapName);
+            uint crc = DacomCrc.Compute(mapName);
             if (_textureCrc != crc)
             {
                 ReleaseTexture();
                 _textureCrc = crc;
-                if (crc != 0 && library != null && library.GetTextureIdByCrc(crc, true, out uint id) == GraphicsResult.Ok)
+                if (crc != 0 && library != null)
                 {
-                    _textureId = id;
+                    _texture = library.Acquire(crc);
                 }
             }
         }
 
-        if (_textureId != 0 && library != null && library.GetFrame(_textureId, 0, out TextureFrame frame) >= GraphicsResult.Ok)
+        if (_texture.Texture.FrameCount > 0)
         {
-            _frameTexture = frame.Texture;
+            _frameTexture = _texture.Texture.Frame(0).Texture;
         }
-        if (!_glass && _frameTexture != 0)
+        if (!_glass && _frameTexture != PipelineTexture.None)
         {
             SetEnvironmentMap();
         }
-        return true;
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
-        if (_textureId != 0)
+        if (_texture != TextureLease.None)
         {
-            Pipeline.SetNormalizeNormals(false);
-            Pipeline.SetLocalViewer(false);
-            Pipeline.SetTextureCoordinateIndex(0, 0);
-            Pipeline.SetTextureCoordinateIndex(1, 1);
+            Pipeline.States.NormalizeNormals = false;
+            Pipeline.States.LocalViewer = false;
+            Pipeline.Stage(0).TextureCoordinateIndex = 0;
+            Pipeline.Stage(1).TextureCoordinateIndex = 1;
         }
         if (context?.Material != null)
         {
-            GroupMaterial.Unapply(context);
+            context.RequiredMaterial.Unapply(context);
         }
-        return true;
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
-            return false;
+            return;
         }
         if (!_glass)
         {
-            return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            context.RequiredMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            return;
         }
 
-        Pipeline.SetCullMode(CullMode.CounterClockwise);
-        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-        Pipeline.SetCullMode(CullMode.Clockwise);
-        if (result < GraphicsResult.Ok)
+        Pipeline.States.CullMode = CullMode.CounterClockwise;
+        bool drawn = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        Pipeline.States.CullMode = CullMode.Clockwise;
+        if (!drawn)
         {
-            return true;
+            return;
         }
-        if (_frameTexture != 0)
+        if (_frameTexture != PipelineTexture.None)
         {
             SetEnvironmentMap();
         }
-        SetRenderStates(MaterialStates.RenderAlphaBlend);
+        MaterialStates.Lit(ref Pipeline.States, true);
         Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-        return true;
     }
 
     public override void Dispose()
@@ -126,31 +124,26 @@ public sealed class EnvironmentMapMaterial : MaterialBase
 
     private void ReleaseTexture()
     {
-        if (_textureId != 0)
-        {
-            Services.Textures?.ReleaseTexture(_textureId);
-        }
-        _textureId = 0;
+        _texture.Dispose();
+        _texture = TextureLease.None;
     }
 
     private void SetEnvironmentMap()
     {
         uint stage = 0;
-        Pipeline.GetStageState(0, StageState.ColorOperation, out StateValue colorOperation);
-        if (colorOperation != TextureOperation.Disable)
+        if (Pipeline.Stage(0).ColorOperation != TextureOperation.Disable)
         {
             stage = 1;
-            Pipeline.GetStageState(1, StageState.ColorOperation, out colorOperation);
-            if (colorOperation != TextureOperation.Disable)
+            if (Pipeline.Stage(1).ColorOperation != TextureOperation.Disable)
             {
                 return;
             }
         }
-        SetStageStates(stage, MaterialStates.StageDetail);
-        SetStageStates(stage + 1, MaterialStates.StageDisable);
+        MaterialStates.Detail(ref Pipeline.Stage(stage));
+        MaterialStates.Disable(ref Pipeline.Stage(stage + 1));
         Pipeline.SetTexture(stage, _frameTexture);
-        Pipeline.SetTextureCoordinateGeneration(stage, TextureCoordinateGeneration.CameraSpaceReflectionVector);
-        Pipeline.SetLocalViewer(true);
-        Pipeline.SetNormalizeNormals(true);
+        Pipeline.Stage(stage).TextureCoordinateIndex = (uint)TextureCoordinateGeneration.CameraSpaceReflectionVector;
+        Pipeline.States.LocalViewer = true;
+        Pipeline.States.NormalizeNormals = true;
     }
 }

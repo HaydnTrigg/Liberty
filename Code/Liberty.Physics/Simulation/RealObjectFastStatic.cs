@@ -5,14 +5,12 @@ namespace Liberty.Physics.Simulation;
 
 internal class RealObjectFastStatic : PhysicsObject
 {
-	internal PhantomController? _controllerPhantom;
-	internal RealSynapse? _exactSynapses;
-	internal RealSynapse? _invalidSynapses;
-	internal FrictionSynapse? _frictionSynapses;
+	public PhantomController? ControllerPhantom;
+	public RealSynapse? ExactSynapses;
+	public RealSynapse? InvalidSynapses;
+	public FrictionSynapse? FrictionSynapses;
 	internal FloatQuaternion? _rotationCoreFromObject;
-	internal FloatPoint _shiftCoreFromObject;
+	public FloatPoint ShiftCoreFromObject;
 
 	protected RealObjectFastStatic(Cluster parentCluster) : base(parentCluster) { }
-
-	public ref readonly FloatPoint GetShiftCoreFromObject() { return ref _shiftCoreFromObject; }
 }

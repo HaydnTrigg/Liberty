@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
@@ -19,7 +20,7 @@ public class GcsHandlerList
         {
             foreach (GcsHandler? handler in Handlers)
             {
-                (handler ?? throw new global::System.InvalidOperationException("No comm handler has this kind.")).Handle(message);
+                (handler ?? throw new InvalidOperationException("No comm handler has this kind.")).Handle(message);
             }
             return;
         }

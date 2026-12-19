@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Interface;
 
@@ -35,10 +37,7 @@ public interface IButtonScaler
     {
     }
 
-    void Add(WindowControl? window, float from, float target)
-    {
-        Scales.Add(new Scale(window, from, target));
-    }
+    void Add(WindowControl? window, float from, float target) => Scales.Add(new Scale(window, from, target));
 
     void Begin(float duration)
     {
@@ -62,18 +61,18 @@ public interface IButtonScaler
             Scaling = false;
         }
 
-        float progress = 1.0f - (global::System.MathF.Cos(Elapsed / Duration * MathConstants.Pi) + 1.0f) * 0.5f;
+        float progress = 1.0f - (MathF.Cos(Elapsed / Duration * MathConstants.Pi) + 1.0f) * 0.5f;
         foreach (Scale scale in Scales)
         {
             float value = scale.From + (scale.Target - scale.From) * progress;
             if (scale.Window != null)
             {
-                int instance = scale.Window.Object.Instance;
+                EngineInstance? instance = scale.Window.Object.Instance;
                 Transform instanceTransform = Transform.Identity;
-                instanceTransform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
+                instanceTransform.Translation = (instance?.Transform ?? Transform.Identity).Translation;
                 instanceTransform.Orientation.Scale(value);
-                EngineHost.Engine.SetTransform(instance, instanceTransform);
-                EngineHost.Engine.UpdateInstance(instance, 0);
+                instance?.Transform = instanceTransform;
+                instance?.UpdateJoints();
             }
         }
 
@@ -83,8 +82,5 @@ public interface IButtonScaler
         }
     }
 
-    bool IsActive()
-    {
-        return Scaling;
-    }
+    bool IsActive() => Scaling;
 }

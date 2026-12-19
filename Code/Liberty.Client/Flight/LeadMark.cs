@@ -11,15 +11,10 @@ public class LeadMark
         this.ScreenPosition = screen;
     }
 
-    public Watcher<SpaceObject> Object = new();
+    public readonly Watcher<SpaceObject> Object = new();
     public SpaceObject RequiredObject => Object.Get() ?? throw new InvalidOperationException("The lead mark's object is gone.");
     public Vector Lead;
     public Vector ScreenPosition;
 
-    protected virtual void Destruct()
-    {
-        Object.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Object.Delete();
 }

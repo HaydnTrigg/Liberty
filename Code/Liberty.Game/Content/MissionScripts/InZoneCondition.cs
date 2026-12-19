@@ -10,8 +10,6 @@ public class InZoneCondition : TriggerCondition
     public InZoneCondition(MissionBase mission) : base(mission)
     {
         Inside = true;
-        ZoneType = ZoneProperties.None;
-        ObjectId = ObjectId.None;
     }
 
     public bool Inside;
@@ -81,7 +79,7 @@ public class InZoneCondition : TriggerCondition
         }
 
         const int MaxZones = 8;
-        global::System.Span<uint> zones = stackalloc uint[MaxZones];
+        Span<uint> zones = stackalloc uint[MaxZones];
         uint count = 0;
 
         StarSystems.InZones(info.GetId(), location, 0.0f, zones, MaxZones, ref count);

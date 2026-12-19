@@ -8,7 +8,6 @@ public class GcsCommRecord
         this.Sender = sender;
         this.Receiver = receiver;
         this.Line = line;
-        Elapsed = 0.0f;
         Duration = duration;
     }
 

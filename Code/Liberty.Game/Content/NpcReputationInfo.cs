@@ -4,7 +4,6 @@ public class NpcReputationInfo
 {
     public NpcReputationInfo()
     {
-        Gender = Gender.None;
         Affiliation = ReputationGroupId.None;
     }
 

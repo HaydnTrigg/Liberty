@@ -1,4 +1,7 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -6,25 +9,17 @@ public class NebulaLightning
 {
     internal const int BoltCount = 8;
 
-    public NebulaLightning()
-    {
-        Active = false;
-    }
+    public NebulaLightning() => Active = false;
 
-    protected virtual void Destruct()
-    {
-        Stop();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Stop();
 
     public float Timer;
     public float Intensity;
     public Vector Color;
     public float Gap;
-    public Shape?[] Shapes = new Shape?[4];
-    public LightningBolt[] Bolts = Arrays.New<LightningBolt>(BoltCount);
-    public int[] States = new int[BoltCount];
+    public readonly Shape?[] Shapes = new Shape?[4];
+    public readonly LightningBolt[] Bolts = Arrays.New<LightningBolt>(BoltCount);
+    public readonly int[] States = new int[BoltCount];
     public bool Active;
 
     public void Load(IniFileReader ini)
@@ -53,10 +48,7 @@ public class NebulaLightning
         Active = true;
     }
 
-    public void Stop()
-    {
-        Active = false;
-    }
+    public void Stop() => Active = false;
 
     public void DrawBolt(LightningBolt bolt, in Vector camera)
     {
@@ -65,7 +57,7 @@ public class NebulaLightning
         side.Resize((center - bolt.Start).Magnitude());
         Vector back = (bolt.Start - center) * 1.15f;
         Vector across = side * 1.15f;
-        global::System.Span<Vector> corners = stackalloc Vector[4] { center + back, center + across, center - back, center - across };
+        Span<Vector> corners = stackalloc Vector[4] { center + back, center + across, center - back, center - across };
         Shape shape = Require(bolt.Shape);
 
         OpenGl.TexCoord2f(shape.U0, shape.V0);
@@ -78,7 +70,7 @@ public class NebulaLightning
         OpenGl.Vertex3f(corners[3].X, corners[3].Y, corners[3].Z);
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void Draw(IRenderCamera camera)
     {
         Shape? first = Shapes[0];
         if (!Active || Timer < 0.0f || first == null)
@@ -87,7 +79,7 @@ public class NebulaLightning
         }
         OpenGl.Disable(GlCapability.CullFace);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.One);
         OpenGl.DepthMask(false);
         Vector flicker = Color * (float)SpaceRandom.NextFraction();
         flicker = flicker * Intensity;

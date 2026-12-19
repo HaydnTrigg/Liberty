@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Game.Server.Space;
@@ -15,13 +16,6 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
     public ObjectId Killer;
 
     public PhysicsSystem.ControllerState ControllerState { get; } = new();
-
-    public ServerGuided()
-    {
-        Phantom = null;
-        Triggered = false;
-        Killer = ObjectId.None;
-    }
 
     protected override void Destruct()
     {
@@ -41,7 +35,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Guided);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
         CommonSimpleObject().Open(archetype);
     }
 
@@ -57,8 +51,8 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         if (target != null)
         {
             EquippedObject? equippedObject = target.GetCommonObject() as EquippedObject;
-            if (equippedObject == null || guided.GetSubTarget() == SubObjectIds.None ||
-                !equippedObject.GetSubObjectCenterOfMass(guided.GetSubTarget(), ref position))
+            if (equippedObject == null || guided.SubTarget == SubObjectIds.None ||
+                !equippedObject.GetSubObjectCenterOfMass(guided.SubTarget, ref position))
             {
                 position = target.GetCenterOfMass();
             }
@@ -72,8 +66,8 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         if (target != null)
         {
             EquippedObject? equippedObject = target.GetCommonObject() as EquippedObject;
-            if (equippedObject == null || guided.GetSubTarget() == SubObjectIds.None ||
-                !equippedObject.GetSubObjectVelocity(guided.GetSubTarget(), ref velocity))
+            if (equippedObject == null || guided.SubTarget == SubObjectIds.None ||
+                !equippedObject.GetSubObjectVelocity(guided.SubTarget, ref velocity))
             {
                 velocity = target.GetVelocity();
             }
@@ -126,14 +120,14 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
 
     public override void ProcessDamageHit(in DamageHit hit, DamageList damage)
     {
-        damage.SetDestroyed(true);
+        damage.Destroyed = true;
     }
 
     public override void ProcessMunitionImpact(MunitionImpact impact, DamageList damage)
     {
         if (impact.Munition.Seeker != Archetype.Munition.SeekerType.None)
         {
-            damage.SetDestroyed(true);
+            damage.Destroyed = true;
         }
         else
         {
@@ -169,7 +163,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
             parameters.Position = GetPosition();
             parameters.Callback = this;
             parameters.FullCollision = true;
-            PhysicsSystem.CreatePhantom(parameters, global::System.MathF.Sqrt(detonationDistanceSquared), ref Phantom);
+            PhysicsSystem.CreatePhantom(parameters, MathF.Sqrt(detonationDistanceSquared), ref Phantom);
             PhysicsSystem.AttachPhantom(CommonSimpleObject(), Phantom);
         }
     }
@@ -223,7 +217,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         Vector forward = -GetOrientation().GetK();
         if (Vector.Dot(forward, current) > 0.0)
         {
-            float speed = global::System.MathF.Sqrt(current.MagnitudeSquared());
+            float speed = MathF.Sqrt(current.MagnitudeSquared());
             Vector forwardAxis = GetOrientation().GetK();
             PhysicsSystem.AddToVelocity(CommonSimpleObject(), -forwardAxis * speed + -current);
         }
@@ -266,7 +260,7 @@ public class ServerGuided : ServerMunition, PhysicsSystem.IController, PhysicsSy
         bool changed = false;
         if (!GameMode.IsSinglePlayer() || client == ClientId.None)
         {
-            if (guided.GetTarget() != target || guided.GetSubTarget() != subObject)
+            if (guided.GetTarget() != target || guided.SubTarget != subObject)
             {
                 changed = true;
                 guided.Target.CopyFrom(target);

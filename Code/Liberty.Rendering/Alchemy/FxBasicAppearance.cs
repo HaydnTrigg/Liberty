@@ -1,7 +1,8 @@
+using System;
 using Liberty.Engine.Mathematics;
-using Liberty.Files;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -163,7 +164,7 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
         }
     }
 
-    private static void MapTriangleCorners(in TextureFrame frame, bool halfFrame, bool mapped, float[] u, float[] v)
+    private static void MapTriangleCorners(in TextureFrame frame, bool halfFrame, bool mapped, Span<float> u, Span<float> v)
     {
         float[] cornerU = halfFrame ? s_halfFrameU : s_centeredU;
         float[] cornerV = halfFrame ? s_halfFrameV : s_centeredV;
@@ -186,8 +187,8 @@ internal sealed class FxBasicAppearance : FxPooledAppearance<BasicParticle>
         Transform viewWorld = Renderer.Camera.InverseTransform * _world;
         TextureFrame frame = texture.Frame;
         FlipFrame(ref frame, properties);
-        float[] u = new float[3];
-        float[] v = new float[3];
+        Span<float> u = stackalloc float[3];
+        Span<float> v = stackalloc float[3];
         MapTriangleCorners(frame, halfFrame, !perParticleFrame, u, v);
         int shownFrame = -1;
         float lod = properties.LodCurve.Sample(_parameter, _intensity);

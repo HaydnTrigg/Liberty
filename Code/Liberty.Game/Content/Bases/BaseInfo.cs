@@ -72,7 +72,6 @@ public class BaseInfo : ICommReferrable
     public BaseInfo(BaseId @base)
     {
         this.Base = @base;
-        LoadCount = 0;
         LocalFaction = ReputationGroupId.None;
     }
 

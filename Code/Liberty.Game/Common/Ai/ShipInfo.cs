@@ -17,7 +17,6 @@ public class ShipInfo
         TypeValid = false;
         AttitudeValid = false;
         BoundsValid = false;
-        BoxValid = false;
     }
 
     public SpaceObject GetShip()
@@ -109,17 +108,6 @@ public class ShipInfo
         return Radius;
     }
 
-    public void UpdateBox()
-    {
-        if (!BoxValid)
-        {
-            BoxValid = true;
-            Vector lowCorner = default, highCorner = default;
-            Ship.GetArchetypeExtents(ref lowCorner, ref highCorner);
-            TurnHelper.GetBoxCorners(Ship.GetTransform(), lowCorner, highCorner, BoxCorners);
-        }
-    }
-
     public ObjectType GetObjectType()
     {
         if (!TypeValid)
@@ -149,11 +137,9 @@ public class ShipInfo
     public ObjectType Type;
     public Vector Center;
     public float Radius;
-    public Vector[] BoxCorners = new Vector[8];
     public bool AttitudeValid;
     public bool TypeValid;
     public bool BoundsValid;
-    public bool BoxValid;
     public SpaceObject? Observer;
     public SpaceObject Ship;
 

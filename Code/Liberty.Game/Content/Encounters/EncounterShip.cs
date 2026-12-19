@@ -2,12 +2,6 @@ namespace Liberty.Game.Content.Encounters;
 
 public class EncounterShip : EncounterObject
 {
-    public EncounterShip()
-    {
-        Role = EncounterShipRole.None;
-        GroupId = 0;
-    }
-
     public EncounterShipRole Role;
     public int GroupId;
 

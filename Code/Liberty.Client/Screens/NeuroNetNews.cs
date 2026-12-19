@@ -5,6 +5,7 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Screens;
 
@@ -45,37 +46,37 @@ public class NeuroNetNews : WindowControl, Event.IHandler
     private Vector _framePosition;
     private string _tickerText = "";
     private int[] _tickerCharacterWidths = [];
-    private float _tickerShift = 0.0f;
-    private int _tickerFirstCharacter = 0;
+    private float _tickerShift;
+    private int _tickerFirstCharacter;
     private string _tickerShownText = "";
-    private int _videoScreenMaterialLibrary = -1;
+    private MaterialSet _videoScreenMaterialLibrary = MaterialSet.None;
     private string? _videoLogo;
-    private SwappedMaterial _videoMaterial = new();
-    private int _firstRow = 0;
-    private int _shownStory = 0;
+    private readonly SwappedMaterial _videoMaterial = new();
+    private int _firstRow;
+    private int _shownStory;
     private NewsBroadcastProperties[] _news = [];
-    private int _newsCount = 0;
-    private Vector[] _rowHeadlinePositions = new Vector[RowCount];
+    private int _newsCount;
+    private readonly Vector[] _rowHeadlinePositions = new Vector[RowCount];
     private int _hoveredStory = -1;
-    private int _selectedRow = 0;
+    private int _selectedRow;
     private IdString _vendorSound = new();
-    private bool _soundPlaying = false;
+    private bool _soundPlaying;
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The news window has no controls."); set; }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         StopSound();
         ReleaseVideo();
-        RenderHost.Batcher.FreeLibrary((uint)_videoScreenMaterialLibrary);
-        _videoScreenMaterialLibrary = -1;
+        _videoScreenMaterialLibrary.Dispose();
+        _videoScreenMaterialLibrary = MaterialSet.None;
         for (int newsIndex = _news.Length - 1; newsIndex >= 0; newsIndex--)
         {
             _news[newsIndex].Delete();
         }
         _videoMaterial.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -101,10 +102,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         return base.Setup(parent, setup);
     }
 
-    public override void CloseVendorWindow()
-    {
-        WindowManager.Destroy(this);
-    }
+    public override void CloseVendorWindow() => WindowManager.Destroy(this);
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -184,7 +182,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
 
         bool[] used = new bool[count];
         int takenCount = 0;
-        global::System.Action<global::System.Func<NewsBroadcastProperties, bool>> takeNews = isWanted =>
+        Action<Func<NewsBroadcastProperties, bool>> takeNews = isWanted =>
         {
             for (int newsIndex = 0; newsIndex < count; newsIndex++)
             {
@@ -316,7 +314,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         _videoLogo = logo;
         if (!_videoMaterial.SetMaterial("MV_vidmaterial"))
         {
-            GameLog.Error("Cannot find material MV_vidmaterial in News Vendor");
+            Log.Error("Cannot find material MV_vidmaterial in News Vendor");
         }
         _videoMaterial.Swap(_videoLogo, "Interface\\NeuroNet\\NewsVendor\\NewsVendor.txm");
     }
@@ -331,7 +329,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
         List<LocationMarketGood> goods = [];
         market.FindGoods(goods, GoodType.Commodity);
 
-        global::System.Action<string[]> appendIfRoom = pieces =>
+        Action<string[]> appendIfRoom = pieces =>
         {
             int length = 0;
             foreach (string piece in pieces)
@@ -366,17 +364,18 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                     continue;
                 }
                 GoodId id = good.Entry.GoodId;
-                int price = DoubleToInt(global::System.Math.Floor((double)market.GetPrice(id)));
+                int price = DoubleToInt(Math.Floor((double)market.GetPrice(id)));
                 GoodInfo goodInfo = GoodList.Require(id);
                 if (price <= 0 || goodInfo.IdsName == StringId.None)
                 {
                     continue;
                 }
-                if (ResourceStrings.Load(goodInfo.IdsName, ref name, 256) == 0)
+                name = ResourceStrings.Load(goodInfo.IdsName, 256);
+                if (name.Length == 0)
                 {
                     IdString nickname = new IdString();
                     nickname.Id = goodInfo.GoodId.Value;
-                    GameLog.Warning(
+                    Log.Warning(
                         $"Failed to find string resource {goodInfo.IdsName:d} for good {nickname.GetString()}");
                 }
                 char[] characters = name.ToCharArray();
@@ -475,7 +474,7 @@ public class NeuroNetNews : WindowControl, Event.IHandler
                     _tickerFirstCharacter = 0;
                 }
             }
-            DrawTicker(_tickerFirstCharacter, (float)DoubleToInt(global::System.Math.Floor(_tickerShift + 0.5)));
+            DrawTicker(_tickerFirstCharacter, (float)DoubleToInt(Math.Floor(_tickerShift + 0.5)));
         }
         base.Update();
     }
@@ -499,8 +498,8 @@ public class NeuroNetNews : WindowControl, Event.IHandler
     internal const float TickerScreenWidthShare = 0.73125f;
     internal const int TickerMinLength = 128;
     internal const int TickerMaxShownCharacters = 256;
-    internal static string[] s_newsIcons = new string[] { "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missioncriticalnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_worldnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missionlead.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_system.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_faction.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_universe.3db" };
-    internal static StringId[] s_newsIconTips = [(StringId)0x4AE, (StringId)0x4AF, (StringId)0x4B0, (StringId)0x4B1, (StringId)0x67C, (StringId)0x67D, (StringId)0x67E];
+    internal static readonly string[] s_newsIcons = new string[] { "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missioncriticalnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_worldnews.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_missionlead.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_system.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_faction.3db", "Interface\\NeuroNet\\NewsVendor\\NEWS_universe.3db" };
+    internal static readonly StringId[] s_newsIconTips = [(StringId)0x4AE, (StringId)0x4AF, (StringId)0x4B0, (StringId)0x4B1, (StringId)0x67C, (StringId)0x67D, (StringId)0x67E];
     internal const uint NewsIconCount = 7;
 
     internal const int TickerTextLimit = 1024;

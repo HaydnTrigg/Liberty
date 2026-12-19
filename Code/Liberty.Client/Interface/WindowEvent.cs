@@ -2,7 +2,7 @@ namespace Liberty.Client.Interface;
 
 public class WindowEvent
 {
-    public int Key;
+    public VirtualKey Key;
 
     public WindowEventType Type;
 }

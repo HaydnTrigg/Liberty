@@ -4,6 +4,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common;
 using Liberty.Game.Server;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Screens;
 
@@ -23,12 +24,12 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
 
     public new Vector Position;
     public bool MissionAccepted;
-    public int MaterialLibrary;
+    public MaterialSet MaterialLibrary;
     public string VideoName = "";
-    public SwappedMaterial VideoMaterial = new();
+    public readonly SwappedMaterial VideoMaterial = new();
     public int FirstRow;
     public int SelectedMission;
-    public FormattedText ServerAnswer = new();
+    public readonly FormattedText ServerAnswer = new();
     public MissionVendorProperties[] Missions = [];
     public int MissionCount;
     public string[] MissionTypeIcons = [];
@@ -37,25 +38,21 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
     public int SelectedRow;
     public bool NoMissions;
 
-    public static MissionVendorEmptyReason EmptyReason = MissionVendorEmptyReason.HasOffers;
+    public static MissionVendorEmptyReason EmptyReason;
 
     private MissionBoard? _board;
     private MissionBoard Board => _board ?? throw new InvalidOperationException("The job board has no mission list.");
 
     public NeuroNetMissionVendor()
     {
-        MissionAccepted = false;
-        MaterialLibrary = -1;
-        FirstRow = 0;
-        SelectedMission = 0;
-        MissionCount = 0;
+        MaterialLibrary = MaterialSet.None;
         ClearVideo();
         HoverRow = -1;
         SelectedRow = 0;
         NoMissions = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ServerAnswer.Destroy();
         for (int missionIndex = Missions.Length - 1; missionIndex >= 0; missionIndex--)
@@ -63,12 +60,12 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
             Missions[missionIndex].Delete();
         }
         ReleaseVideo();
-        RenderHost.Batcher.FreeLibrary((uint)MaterialLibrary);
-        MaterialLibrary = -1;
+        MaterialLibrary.Dispose();
+        MaterialLibrary = MaterialSet.None;
         ServerAnswer.Delete();
         VideoMaterial.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -91,7 +88,7 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
         {
             NoMissions = true;
             StringId ids = StringId.None;
-            if (Player.GetShipArchetype() == ArchetypeId.None)
+            if (Player.ShipArchetype == ArchetypeId.None)
             {
                 ids = IdsEmptyNoShip;
             }
@@ -131,10 +128,7 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
         return base.Setup(parent, setup);
     }
 
-    public override void CloseVendorWindow()
-    {
-        WindowManager.Destroy(this);
-    }
+    public override void CloseVendorWindow() => WindowManager.Destroy(this);
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -339,7 +333,7 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
             VideoName = texture;
             if (!VideoMaterial.SetMaterial("MV_vidmaterial"))
             {
-                GameLog.Error("Cannot find material MV_vidmaterial in vendor");
+                Log.Error("Cannot find material MV_vidmaterial in vendor");
             }
             VideoMaterial.Swap(VideoName, "Interface\\NeuroNet\\MissionVendor\\MissionVendor.txm");
         }
@@ -425,8 +419,7 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
 
     public static void Acceptance(MissionVendorAcceptance acceptance)
     {
-        NeuroNetMissionVendor? vendor = (NeuroNetMissionVendor?)WindowManager.FindByType("NN_MissionVendor");
-        if (vendor == null)
+        if ((NeuroNetMissionVendor?)WindowManager.FindByType("NN_MissionVendor") is not { } vendor)
         {
             return;
         }
@@ -456,7 +449,7 @@ public class NeuroNetMissionVendor : WindowControl, Event.IHandler
     internal const StringId IdsEmptyReason3 = (StringId)0x386;
     internal const StringId IdsEmpty = (StringId)0x3D0;
     internal const string NoMissionIcon = "Interface\\NeuroNet\\NewsVendor\\NEWS_headlineicon.3db";
-    internal static string[] s_missionIcons = new string[] { "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroy.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroyinstall.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionassassinate.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroycontra.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionbounty.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionretrieve.3db" };
+    internal static readonly string[] s_missionIcons = new string[] { "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroy.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroyinstall.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionassassinate.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missiondestroycontra.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionbounty.3db", "Interface\\NeuroNet\\MissionVendor\\MV_missionretrieve.3db" };
 
     internal static void FormatReward(MissionVendorProperties mission, ref string buffer, int count)
     {

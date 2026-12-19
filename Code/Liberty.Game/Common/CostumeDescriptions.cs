@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -33,10 +34,6 @@ public class CostumeDescriptions
     public SortedDictionary<uint, Bodypart>[] Bodyparts = [[], [], [], []];
     public SortedDictionary<uint, AccessoryDescription> Accessories = [];
     public SortedDictionary<uint, CostumeDescription> Costumes = [];
-
-    public CostumeDescriptions()
-    {
-    }
 
     protected virtual void Destruct()
     {
@@ -84,7 +81,7 @@ public class CostumeDescriptions
         CostumeDescription? found = FindCostume((uint)id);
         if (found == null)
         {
-            GameLog.Error($"Costume id {id:x} does not exist");
+            Log.Error($"Costume id {id:x} does not exist");
             result = new Costume();
             return;
         }
@@ -104,7 +101,7 @@ public class CostumeDescriptions
     public Gender GetCostumeGender(in Costume costume)
     {
         Gender gender = Gender.None;
-        global::System.Span<uint> parts = [costume.Body, costume.Head, costume.LeftHand, costume.RightHand];
+        Span<uint> parts = [costume.Body, costume.Head, costume.LeftHand, costume.RightHand];
         for (CostumePart type = CostumePart.Body; type <= CostumePart.RightHand; type++)
         {
             if (parts[(int)type] == 0)
@@ -116,9 +113,9 @@ public class CostumeDescriptions
             {
                 continue;
             }
-            if (!AdjustGender(ref gender, part.GetGender()))
+            if (!AdjustGender(ref gender, part.Gender))
             {
-                GameLog.Error($"Costume body/head/lhand/rhand values {costume.Body}/{costume.Head}/{costume.LeftHand}/{costume.RightHand} have inconsistent gender");
+                Log.Error($"Costume body/head/lhand/rhand values {costume.Body}/{costume.Head}/{costume.LeftHand}/{costume.RightHand} have inconsistent gender");
             }
         }
         return gender;
@@ -140,7 +137,7 @@ public class CostumeDescriptions
             }
             else if (ini.IsValue("multilevel"))
             {
-                GameLog.Warning("multilevel is obsolete");
+                Log.Warning("multilevel is obsolete");
             }
         }
 
@@ -195,7 +192,7 @@ public class CostumeDescriptions
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
         {
-            GameLog.Error($"Cannot open bodyparts ini file: {file}");
+            Log.Error($"Cannot open bodyparts ini file: {file}");
             return;
         }
 
@@ -210,7 +207,7 @@ public class CostumeDescriptions
                 {
                     if (ini.IsValue("nomotion"))
                     {
-                        GameLog.Warning("nomotion is obsolete");
+                        Log.Warning("nomotion is obsolete");
                     }
                     else if (ini.IsValue("sex"))
                     {
@@ -260,13 +257,13 @@ public class CostumeDescriptions
             }
             else
             {
-                if (TryGetPart(ini.GetHeader(), out CostumePart type))
+                if (TryGetPart(ini.Header, out CostumePart type))
                 {
                     LoadBodypart(type, gender, table, ini);
                 }
                 else
                 {
-                    GameLog.Error($"Unknown header {ini.GetHeader()} in bodyparts.ini");
+                    Log.Error($"Unknown header {ini.Header} in bodyparts.ini");
                 }
             }
         }
@@ -278,7 +275,7 @@ public class CostumeDescriptions
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(file))
         {
-            GameLog.Error($"Cannot open costume ini file: {file}");
+            Log.Error($"Cannot open costume ini file: {file}");
             return;
         }
 
@@ -286,7 +283,7 @@ public class CostumeDescriptions
         {
             if (!ini.IsHeader("Costume"))
             {
-                GameLog.Warning($"Unknown header {ini.GetHeader()} in costumes.ini");
+                Log.Warning($"Unknown header {ini.Header} in costumes.ini");
                 continue;
             }
 
@@ -306,11 +303,11 @@ public class CostumeDescriptions
                     AccessoryDescription? found = FindAccessory(name);
                     if (found == null)
                     {
-                        GameLog.Warning($"Cannot find accessory {name} for costume {nickname}");
+                        Log.Warning($"Cannot find accessory {name} for costume {nickname}");
                     }
                     else if (description.AccessoryCount >= Costume.MaxAccessories)
                     {
-                        GameLog.Warning($"Too many accessories for costume {nickname}, {name} ignored");
+                        Log.Warning($"Too many accessories for costume {nickname}, {name} ignored");
                     }
                     else
                     {
@@ -322,7 +319,7 @@ public class CostumeDescriptions
                     string? typeName = ini.GetValueName();
                     if (!TryGetPart(typeName, out CostumePart type))
                     {
-                        GameLog.Warning($"Invalid part type {typeName} for costume {nickname}");
+                        Log.Warning($"Invalid part type {typeName} for costume {nickname}");
                         continue;
                     }
 
@@ -334,7 +331,7 @@ public class CostumeDescriptions
                     }
                     else
                     {
-                        GameLog.Warning($"Cannot find bodypart {name} (type {typeName}) for costume {nickname}");
+                        Log.Warning($"Cannot find bodypart {name} (type {typeName}) for costume {nickname}");
                     }
                 }
             }
@@ -394,7 +391,7 @@ public class CostumeDescriptions
 
     internal static uint NameToId(string? name)
     {
-        uint id = (uint)LeadingNumber.WrappingInteger(name);
+        uint id = (uint)Numbers.ParseInt(name);
         if (id != 0)
         {
             return id;

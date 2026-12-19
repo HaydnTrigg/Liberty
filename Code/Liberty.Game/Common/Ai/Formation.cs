@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Common.Ai;
@@ -55,12 +56,6 @@ public class Formation
         Pilot = pilot;
         FreeTurnAngle = 0.1f;
         SlowTurnAngle = 0.2f;
-        Exiting = false;
-        ExitTime = 0.0f;
-        ForceAttackCycleTime = 0.0f;
-        InLane = false;
-        LeaderGone = false;
-        LaneInstant = false;
         Leader.Set(null);
         FollowLeader.Set(null);
         LeaderDocking = false;
@@ -229,7 +224,7 @@ public class Formation
             limit.Speed = limitedSpeed;
             limit.Throttle = TurnHelper.GetProjectedThrottle(Pilot.Ship.Get(), limitedSpeed, thrust);
 
-            float angle = global::System.MathF.Acos(smallestAlignment);
+            float angle = MathF.Acos(smallestAlignment);
             float turnLimit;
             if (angle < FreeTurnAngle)
             {
@@ -424,11 +419,6 @@ public class Formation
     public bool IsExiting()
     {
         return !Pilot.OwnShip.IsPlayer() && Exiting && ExitTime < Pilot.Personality.Formation.FormationExitMaxTime;
-    }
-
-    public void SetForceAttack(bool forceAttack)
-    {
-        ForceAttack = forceAttack;
     }
 
     public void BreakFormation(float time)

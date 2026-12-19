@@ -4,10 +4,7 @@ namespace Liberty.Client.Flight;
 
 public class EngineSource : Sound.Source3D
 {
-    public void Play()
-    {
-        base.PlayFrom(Sound, 0);
-    }
+    public void Play() => base.PlayFrom(Sound, 0);
 
     public ArchetypeClient.SoundArchetype Sound;
 
@@ -17,19 +14,18 @@ public class EngineSource : Sound.Source3D
         sound.AddRef();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         base.Stop();
         Sound.Release();
-        base.Destruct();
+        base.Delete();
     }
 
     internal static EngineSource? Create(in IdString name)
     {
         if (!name.IsEmpty())
         {
-            ArchetypeClient.SoundArchetype? sound = ArchetypeClient.IniSound.Find(name);
-            if (sound != null)
+            if (ArchetypeClient.IniSound.Find(name) is { } sound)
             {
                 return new EngineSource(sound);
             }

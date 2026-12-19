@@ -1,14 +1,10 @@
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
 namespace Liberty.Game.Server.Space;
 
 public class ServerLoot : ServerObject
 {
-    public ServerLoot()
-    {
-        CheckTimer = 0.0f;
-        LifeLeft = 0.0f;
-        DecayedHitPoints = 0.0f;
-    }
-
     public float CheckTimer;
 
     public float LifeLeft;
@@ -25,7 +21,7 @@ public class ServerLoot : ServerObject
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Loot);
         CommonSimpleObject().Open(archetype);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
     }
 
     public override void LinkCommonObject(ObjectId id)
@@ -102,7 +98,7 @@ public class ServerLoot : ServerObject
     {
         if (IsApplyingDamage())
         {
-            GameLog.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
+            Log.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
         }
 
         SetApplyingDamage(true);
@@ -118,12 +114,12 @@ public class ServerLoot : ServerObject
                 }
                 else if (entry.Health > 0.0f)
                 {
-                    loot.SetContentsHitPoints(entry.Health);
+                    loot.ContentsHitPoints = entry.Health;
                 }
                 else
                 {
-                    loot.SetUnits(loot.GetUnits() - 1);
-                    loot.SetContentsHitPoints(loot.RequiredContents.HitPoints);
+                    loot.Units = loot.Units - 1;
+                    loot.ContentsHitPoints = loot.RequiredContents.HitPoints;
                 }
             }
             RequiredSystem.DamageApplied(this, damage);
@@ -131,7 +127,7 @@ public class ServerLoot : ServerObject
 
         if (damage.IsDestroyed() && !IgnoresDamage(damage) && !IsDead())
         {
-            ObjectDestroyed(DestroyType.Fuse, damage.GetInflictorId());
+            ObjectDestroyed(DestroyType.Fuse, damage.InflictorId);
         }
 
         SetApplyingDamage(false);
@@ -155,7 +151,7 @@ public class ServerLoot : ServerObject
         DecayedHitPoints += loss;
         if (DecayedHitPoints > contents.HitPoints)
         {
-            if (loot.GetUnits() == 1)
+            if (loot.Units == 1)
             {
                 ObjectDestroyed(DestroyType.Fuse, GetId());
                 return;
@@ -163,7 +159,7 @@ public class ServerLoot : ServerObject
 
             {
                 DamageList damage = new DamageList();
-                damage.SetCause(DamageCause.Decay);
+                damage.Cause = DamageCause.Decay;
                 damage.AddDamageEntry(SubObjectIds.Power, 0.0f, DamageEntry.SubObjectFate.Alive);
                 ApplyDamageList(damage);
             }
@@ -198,14 +194,14 @@ public class ServerLoot : ServerObject
             return;
         }
 
-        uint units = loot.GetUnits();
+        uint units = loot.Units;
         uint perLoot = loot.RequiredContents.UnitsPerContainer;
         if (units <= perLoot)
         {
             return;
         }
 
-        global::System.Collections.Generic.List<LootLaunch> drops = new();
+        List<LootLaunch> drops = new();
         IdMaker? idMaker = IdMaker.GetInstance();
         for (int count = 0; units > 0 && count < MaxDropped; count++)
         {
@@ -213,7 +209,7 @@ public class ServerLoot : ServerObject
             drops.Add(launch);
             launch.Id = idMaker.AllocateObjectId();
             launch.Contents = loot.RequiredContents;
-            launch.ContentsHitPoints = loot.GetContentsHitPoints();
+            launch.ContentsHitPoints = loot.ContentsHitPoints;
             launch.Units = units > perLoot ? perLoot : units;
             launch.Crate = launch.Contents.GetLootAppearance();
             launch.HitPoints = launch.Crate.HitPoints;
@@ -232,7 +228,7 @@ public class ServerLoot : ServerObject
 
         if (drops.Count != 0)
         {
-            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(drops), (uint)drops.Count);
+            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, CollectionsMarshal.AsSpan(drops), (uint)drops.Count);
         }
     }
 

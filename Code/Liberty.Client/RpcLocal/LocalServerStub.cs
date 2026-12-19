@@ -1,6 +1,8 @@
+using Liberty.Game.Network;
+
 namespace Liberty.Client.RpcLocal;
 
-public class LocalServerStub : global::Liberty.Game.Network.ServerStub
+public class LocalServerStub : ServerStub
 {
     public override bool Startup(ServerStartupInfo info)
     {
@@ -71,8 +73,7 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
 
         while (dll._queue != null)
         {
-            Packet? packet = dll._queue.PopForClient();
-            if (packet == null)
+            if (dll._queue.PopForClient() is not { } packet)
             {
                 break;
             }
@@ -87,10 +88,7 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
     public override void ElapseTime(float seconds)
     {
         RpcLocalModule dll = RpcLocalModule.Current;
-        if (dll._server != null)
-        {
-            dll._server.ElapseTime(seconds);
-        }
+        dll._server?.ElapseTime(seconds);
     }
 
     public override void Connect(string address, string? password)
@@ -102,19 +100,13 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
             dll._client.Connected = true;
         }
 
-        if (dll._server != null)
-        {
-            dll._server.Connect(address, password);
-        }
+        dll._server?.Connect(address, password);
     }
 
     public override void Disconnect(ClientId client)
     {
         RpcLocalModule dll = RpcLocalModule.Current;
-        if (dll._server != null)
-        {
-            dll._server.Disconnect(client);
-        }
+        dll._server?.Disconnect(client);
 
         dll._client.Connected = false;
     }
@@ -126,9 +118,6 @@ public class LocalServerStub : global::Liberty.Game.Network.ServerStub
     public override void PushToServer(Packet packet)
     {
         RpcLocalModule dll = RpcLocalModule.Current;
-        if (dll._queue != null)
-        {
-            dll._queue.PushToServer(packet);
-        }
+        dll._queue?.PushToServer(packet);
     }
 }

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Liberty.Files.Text;
 using Liberty.Game.Server.Players;
 
 namespace Liberty.Game.Server;
@@ -26,7 +28,7 @@ public static class ServerChat
 
         PlayerData player = ServerModule.Current.Players[client];
         PlayerData other = ServerModule.Current.Players[target];
-        if (!other.HasCharacter() || (name != null && !global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(name, other.GetCharacterName())))
+        if (!other.HasCharacter() || (name != null && !AsciiLowerCaseComparer.Instance.Equals(name, other.GetCharacterName())))
         {
             return;
         }
@@ -71,7 +73,7 @@ public static class ServerChat
 
         PlayerData player = ServerModule.Current.Players[client];
         PlayerData other = ServerModule.Current.Players[target];
-        if (!other.HasCharacter() || (name != null && !global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(name, other.GetCharacterName())))
+        if (!other.HasCharacter() || (name != null && !AsciiLowerCaseComparer.Instance.Equals(name, other.GetCharacterName())))
         {
             return;
         }
@@ -163,7 +165,7 @@ public static class ServerChat
 
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
         {
-            if (player.HasCharacter() && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(name, player.GetCharacterName()))
+            if (player.HasCharacter() && AsciiLowerCaseComparer.Instance.Equals(name, player.GetCharacterName()))
             {
                 return player.GetClientId();
             }
@@ -208,7 +210,7 @@ public static class ServerChat
         uint size = 0;
         if (!EncodeText(TextStyle.Notice, arguments.Count == 2 ? arguments[1] : "invalid argument count", ref size))
         {
-            GameLog.Notice("Failed to encode echo message.");
+            Log.Notice("Failed to encode echo message.");
             return;
         }
         ServerModule.Current.ChatClient.DispatchChat(message.Sender, message.Sender, size, ServerModule.Current._commandBuffer);
@@ -225,7 +227,7 @@ public static class ServerChat
         uint size = 0;
         if (!EncodeText(style, arguments[2], ref size))
         {
-            GameLog.Notice("Failed to re-encode chat message.");
+            Log.Notice("Failed to re-encode chat message.");
             return;
         }
         message.Rdl = ServerModule.Current._commandBuffer;
@@ -255,7 +257,7 @@ public static class ServerChat
 
     public const string ChatSpace = "[\\s\\u180E-[\\u0085\\u00A0\\uFEFF]]+";
     public const string ChatRest = "([^\\n]*)";
-    internal static readonly ImmutableArray<(global::System.Text.RegularExpressions.Regex pattern, CommandHandler handler)> s_commands =
+    internal static readonly ImmutableArray<(Regex pattern, CommandHandler handler)> s_commands =
     [
         (Command("^echo" + ChatSpace + ChatRest), EchoCommand),
         (Command("^(invite|i)" + ChatSpace + ChatRest), InviteCommand),
@@ -267,15 +269,15 @@ public static class ServerChat
         (Command("^(group|g)" + ChatSpace + ChatRest), GroupCommand),
     ];
 
-    private static global::System.Text.RegularExpressions.Regex Command(string pattern) =>
-        new(pattern, global::System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static Regex Command(string pattern) =>
+        new(pattern, RegexOptions.CultureInvariant);
 
     internal static bool RunCommands(ChatMessage message, string line)
     {
         for (int index = s_commands.Length - 1; index >= 0; index--)
         {
-            (global::System.Text.RegularExpressions.Regex pattern, CommandHandler handler) = s_commands[index];
-            global::System.Text.RegularExpressions.Match match = pattern.Match(line);
+            (Regex pattern, CommandHandler handler) = s_commands[index];
+            Match match = pattern.Match(line);
             if (match.Success)
             {
                 List<string> arguments = new();
@@ -294,7 +296,7 @@ public static class ServerChat
     {
         if (player != null && (player.Account == null || !player.Account.Administrator))
         {
-            GameLog.Notice("Universe chat attempted from an account without the proper rights.");
+            Log.Notice("Universe chat attempted from an account without the proper rights.");
             return;
         }
 
@@ -308,7 +310,7 @@ public static class ServerChat
     {
         if (player == null && system == null)
         {
-            GameLog.Notice("System chat attempted without a player or console system.");
+            Log.Notice("System chat attempted without a player or console system.");
             return;
         }
 
@@ -325,7 +327,7 @@ public static class ServerChat
     {
         if (player == null)
         {
-            GameLog.Notice("Local chat attempted from console.");
+            Log.Notice("Local chat attempted from console.");
             return;
         }
 
@@ -350,7 +352,7 @@ public static class ServerChat
         }
         else
         {
-            GameLog.Notice("Console group chat attempted. Feature is not implemented.");
+            Log.Notice("Console group chat attempted. Feature is not implemented.");
         }
     }
 

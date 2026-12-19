@@ -1,30 +1,31 @@
 using System;
+using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Thorn;
+using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Rendering;
 
 namespace Liberty.Client.Common;
 
 public class EngineLight
 {
-    public nuint LightKey;
-    private static nuint s_lastLightKey;
+    public readonly PipelineLight PipelineLight = RenderHost.Pipeline.CreateLight();
 
-    public float GetRange()
-    {
-        return Light.Range;
-    }
+    public float GetRange() => Light.Range;
 
     public EngineLight? NextActive;
     public EngineLight? PreviousActive;
-    public global::Liberty.Engine.Thorn.D3DLight Light;
+    public D3DLight Light;
     public Transform Transform = Transform.Identity;
     public Vector Color;
     public LightType Type;
-    public bool EffectOwned = false;
-    public bool Animated = false;
-    public bool AddedToPipeline = false;
-    public bool Enabled = false;
-    public bool Active = false;
-    public bool HasFixedValues = false;
+    public bool EffectOwned;
+    public bool Animated;
+    public bool AddedToPipeline;
+    public bool Enabled;
+    public bool Active;
+    public bool HasFixedValues;
     public Graph? AmbientCurve;
     public Graph? AttenuationCurve;
     public Graph? ColorCurve;
@@ -34,36 +35,33 @@ public class EngineLight
     {
         for (EngineLight? light = s_activeLights.First; light != null; light = light.NextActive)
         {
-            RenderHost.Pipeline.EnableLight(light.LightKey, false);
+            light.PipelineLight.Enabled = false;
             light.Active = false;
         }
         s_activeLights.First = null;
         s_activeLights.Last = null;
     }
 
-    public static void SetAmbient(global::Liberty.Client.Common.Rgb color)
-    {
-        RenderHost.Pipeline.SetAmbient(0xFF000000u | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B);
-    }
+    public static void SetAmbient(Rgb color) =>
+        RenderHost.Pipeline.States.Ambient = 0xFF000000u | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
 
     public static void GetAmbient(byte[] color)
     {
         if (color != null)
         {
-            global::Liberty.Graphics.StateValue ambient;
-            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out ambient);
-            color[0] = (byte)(ambient.Number >> 16);
-            color[1] = (byte)(ambient.Number >> 8);
-            color[2] = (byte)ambient.Number;
+            uint ambient = RenderHost.Pipeline.States.Ambient;
+            color[0] = (byte)(ambient >> 16);
+            color[1] = (byte)(ambient >> 8);
+            color[2] = (byte)ambient;
         }
     }
 
-    public static void UpdateAll(global::System.Span<EngineLight?> lights, uint count, global::Liberty.Engine.Cameras.IRenderCamera? camera, Vector? viewer)
+    public static void UpdateAll(Span<EngineLight?> lights, uint count, IRenderCamera? camera, Vector? viewer)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Lighting))
         {
             DisableAll();
-            RenderHost.Pipeline.SetLighting(false);
+            RenderHost.Pipeline.States.Lighting = false;
             return;
         }
 
@@ -99,7 +97,7 @@ public class EngineLight
             }
             PreviousActive = last;
             NextActive = null;
-            RenderHost.Pipeline.EnableLight(LightKey, true);
+            PipelineLight.Enabled = true;
         }
         else
         {
@@ -119,7 +117,7 @@ public class EngineLight
             {
                 NextActive.PreviousActive = PreviousActive;
             }
-            RenderHost.Pipeline.EnableLight(LightKey, false);
+            PipelineLight.Enabled = false;
         }
     }
 
@@ -134,7 +132,7 @@ public class EngineLight
         ambient += color * share;
     }
 
-    public void UpdateForView(global::Liberty.Engine.Cameras.IRenderCamera? camera, Vector? viewer, ref Vector ambient)
+    public void UpdateForView(IRenderCamera? camera, Vector? viewer, ref Vector ambient)
     {
         bool lit = false;
 
@@ -171,7 +169,7 @@ public class EngineLight
                 lit = !IsBlack(color);
             }
 
-            if (s_viewSpaceLights != false)
+            if (RenderHost.Pipeline.ViewSpaceLights)
             {
                 if (Type != LightType.Directional)
                 {
@@ -181,7 +179,7 @@ public class EngineLight
                 {
                     SetPipelineVector(ref Light.Direction, Require(camera).InverseTransform.Rotate(direction));
                 }
-                global::Liberty.Rendering.PipelineExtensions.SetLight(RenderHost.Pipeline, LightKey, Light);
+                PipelineLight.Values = PipelineExtensions.PipelineValues(Light);
             }
         }
 
@@ -199,7 +197,7 @@ public class EngineLight
         if (ColorCurve != null)
         {
             Graph.Range range = new(false, 0.0f, ColorPeriod);
-            float time = (float)FrameTiming.GetTotalTime();
+            float time = (float)FrameTiming.TotalTime;
             uint curveColor = ColorCurve.GetPacked(time, range);
             color.X *= (float)((byte)(curveColor >> 16) * (1.0 / 255.0));
             color.Y *= (float)((byte)(curveColor >> 8) * (1.0 / 255.0));
@@ -250,7 +248,7 @@ public class EngineLight
         return offset.MagnitudeSquared() < reach * reach;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         if (AddedToPipeline)
         {
@@ -258,34 +256,15 @@ public class EngineLight
             {
                 SetActive(false);
             }
-            if (s_viewSpaceLights == false)
-            {
-                RenderHost.Pipeline.DestroyLight(LightKey);
-            }
-            else
-            {
-                RenderHost.Pipeline.DestroyLight(LightKey);
-            }
+            PipelineLight.Dispose();
             AddedToPipeline = false;
         }
     }
 
-    public void Delete() => Destruct();
-
     public EngineLight(LightType lightType)
     {
-        LightKey = ++s_lastLightKey;
-        Light = default;
         Light.LinearAttenuation = 1.0f;
         SetType(lightType, false);
-        if (s_viewSpaceLights == null)
-        {
-            s_viewSpaceLights = true;
-            if (RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.ViewSpaceLights, out uint queried) == global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                s_viewSpaceLights = queried != 0;
-            }
-        }
         Color = new Vector(1.0f, 1.0f, 1.0f);
         AmbientCurve = null;
         AttenuationCurve = null;
@@ -298,9 +277,9 @@ public class EngineLight
         if (!AddedToPipeline)
         {
             AddedToPipeline = true;
-            if (s_viewSpaceLights == false)
+            if (!RenderHost.Pipeline.ViewSpaceLights)
             {
-                global::Liberty.Rendering.PipelineExtensions.SetLight(RenderHost.Pipeline, LightKey, Light);
+                PipelineLight.Values = PipelineExtensions.PipelineValues(Light);
             }
         }
         Enabled = true;
@@ -318,9 +297,9 @@ public class EngineLight
 
     public void UpdateLight()
     {
-        if (s_viewSpaceLights == false && AddedToPipeline)
+        if (!RenderHost.Pipeline.ViewSpaceLights && AddedToPipeline && PipelineLight.IsLive)
         {
-            global::Liberty.Rendering.PipelineExtensions.UpdateLight(RenderHost.Pipeline, LightKey, Light);
+            PipelineLight.Values = PipelineExtensions.PipelineValues(Light);
         }
     }
 
@@ -370,7 +349,7 @@ public class EngineLight
         }
     }
 
-    public void SetLight(global::Liberty.Engine.Thorn.D3DLight values)
+    public void SetLight(D3DLight values)
     {
         HasFixedValues = true;
         if (!AddedToPipeline)
@@ -394,22 +373,19 @@ public class EngineLight
         {
             if (Light.Phi > MathConstants.Pi)
             {
-                GameLog.Warning("invalid light detected: phi > pi");
+                Log.Warning("invalid light detected: phi > pi");
                 Light.Phi = MathConstants.Pi;
             }
             if (Light.ConstantAttenuation <= 0.0f && Light.LinearAttenuation <= 0.0f && Light.QuadraticAttenuation <= 0.0f)
             {
-                GameLog.Warning("invalid light detected: atten all zero");
+                Log.Warning("invalid light detected: atten all zero");
                 Light.ConstantAttenuation = 0.1f;
             }
         }
         UpdateLight();
     }
 
-    public void SetRange(float range)
-    {
-        Light.Range = range;
-    }
+    public void SetRange(float range) => Light.Range = range;
 
     public void SetAttenuation(float constant, float linear, float quadratic)
     {
@@ -444,10 +420,7 @@ public class EngineLight
         return GetDirection();
     }
 
-    public Vector GetDirection()
-    {
-        return -Transform.Orientation.GetK();
-    }
+    public Vector GetDirection() => -Transform.Orientation.GetK();
 
     public void SetDirection(in Vector direction)
     {
@@ -469,10 +442,7 @@ public class EngineLight
         UpdateLight();
     }
 
-    public void SetColor(global::Liberty.Client.Common.Rgb color)
-    {
-        SetColor(new Rgba(color.R, color.G, color.B, 255));
-    }
+    public void SetColor(Rgb color) => SetColor(new Rgba(color.R, color.G, color.B, 255));
 
     public void SetCone(float angle)
     {
@@ -548,14 +518,13 @@ public class EngineLight
         {
             return LightType.Directional;
         }
-        GameLog.Error($"invalid [LightSource] type = '{name}'");
+        Log.Error($"invalid [LightSource] type = '{name}'");
         return LightType.Invalid;
     }
 
     public void SetAmbientCurve(string? name)
     {
-        Graph? graph = FindCurve(ref AmbientCurve, name);
-        if (graph != null)
+        if (FindCurve(ref AmbientCurve, name) is { } graph)
         {
             AmbientCurve = graph;
             Animated = true;
@@ -564,12 +533,11 @@ public class EngineLight
 
     public void SetAttenuationCurve(string? name)
     {
-        Graph? graph = FindCurve(ref AttenuationCurve, name);
-        if (graph != null)
+        if (FindCurve(ref AttenuationCurve, name) is { } graph)
         {
             if (Type != LightType.Point && Type != LightType.Spot && Type != LightType.Directional)
             {
-                GameLog.Error($"Invalid dynamic light type ({name})");
+                Log.Error($"Invalid dynamic light type ({name})");
             }
             AttenuationCurve = graph;
             Animated = true;
@@ -590,8 +558,7 @@ public class EngineLight
 
     public void SetColorCurve(string? name, float period)
     {
-        Graph? graph = FindCurve(ref ColorCurve, name);
-        if (graph != null)
+        if (FindCurve(ref ColorCurve, name) is { } graph)
         {
             ColorCurve = graph;
             ColorPeriod = period;
@@ -599,13 +566,9 @@ public class EngineLight
         }
     }
 
-    internal static EngineLightList s_activeLights = new();
-    internal static bool? s_viewSpaceLights = null;
+    internal static readonly EngineLightList s_activeLights = new();
 
-    internal static bool IsBlack(in Vector color)
-    {
-        return color.X + color.Y + color.Z < 1.0f / 255.0f;
-    }
+    internal static bool IsBlack(in Vector color) => color.X + color.Y + color.Z < 1.0f / 255.0f;
 
     internal static void SetPipelineVector(ref Vector destination, in Vector source)
     {
@@ -614,12 +577,8 @@ public class EngineLight
         destination.Z = -source.Z;
     }
 
-    internal static Vector ParseVector(string value)
-    {
-        return new Vector((float)IniText.FieldNumber(value, 0), (float)IniText.FieldNumber(value, 1), (float)IniText.FieldNumber(value, 2));
-    }
-
-    private const uint MessageBoxOk = 0u;
+    internal static Vector ParseVector(string value) =>
+        new Vector((float)IniText.FieldNumber(value, 0), (float)IniText.FieldNumber(value, 1), (float)IniText.FieldNumber(value, 2));
 
     internal static Graph? FindCurve(ref Graph? curve, string? name)
     {
@@ -631,7 +590,7 @@ public class EngineLight
         Graph? graph = GraphLibrary.Find(name);
         if (graph == null)
         {
-            global::Liberty.Platform.Interop.User32.MessageBoxW(0, name, "Error: unknown graph name", MessageBoxOk);
+            MessageBox.Show(0, name, "Error: unknown graph name", MessageBoxStyle.Ok);
         }
         return graph;
     }

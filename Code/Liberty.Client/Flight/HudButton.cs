@@ -7,7 +7,6 @@ public class HudButton : WindowButton, IHudItem
 {
     public HudButton(IniFileReader ini)
     {
-        ActionEvent = UserCommand.None;
         Transform.Translation = new Vector(0.0f, 0.0f, -5.0f);
         while (ini.ReadValue())
         {
@@ -27,11 +26,11 @@ public class HudButton : WindowButton, IHudItem
         }
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         base.OnClose();
         ItemState.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void SetAction(string? value)

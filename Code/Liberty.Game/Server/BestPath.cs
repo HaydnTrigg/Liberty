@@ -1,10 +1,12 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 
 public class BestPath
 {
     public uint Id = 0;
     public bool Failed = false;
-    public global::System.Collections.Generic.List<BestPathWaypoint> Waypoints = new();
+    public List<BestPathWaypoint> Waypoints = new();
 
     public void CopyFrom(BestPath other)
     {

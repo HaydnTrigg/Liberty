@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Numerics;
 using Liberty.Graphics.Interop;
 using Liberty.Graphics.Shaders;
 using Liberty.Platform;
@@ -227,20 +228,20 @@ internal sealed class FixedFunctionDevice : IDisposable
             (key.MinFilter == TextureFilter.Linear ? SamplerDescription.FilterMinLinear : 0) |
             (key.MagFilter == TextureFilter.Linear ? SamplerDescription.FilterMagLinear : 0) |
             (key.MipFilter >= TextureFilter.Linear ? SamplerDescription.FilterMipLinear : 0);
-        float[] border = GraphicsDevice.ColorToFloats(key.BorderColor);
+        Vector4 border = GraphicsDevice.ColorOf(key.BorderColor);
         SamplerDescription description = new()
         {
             Filter = filter,
             AddressU = Clamp(key.AddressU, TextureAddress.Wrap, TextureAddress.MirrorOnce),
             AddressV = Clamp(key.AddressV, TextureAddress.Wrap, TextureAddress.MirrorOnce),
             AddressW = Clamp(key.AddressW, TextureAddress.Wrap, TextureAddress.MirrorOnce),
-            MipLodBias = BitConverter.UInt32BitsToSingle(key.LodBias),
+            MipLodBias = key.LodBias,
             MaxAnisotropy = Math.Clamp(key.MaxAnisotropy, 1, 16),
             ComparisonFunction = CompareFunction.Never,
-            BorderRed = border[0],
-            BorderGreen = border[1],
-            BorderBlue = border[2],
-            BorderAlpha = border[3],
+            BorderRed = border.X,
+            BorderGreen = border.Y,
+            BorderBlue = border.Z,
+            BorderAlpha = border.W,
             MinLod = key.MaxMipLevel,
             MaxLod = key.MipFilter == TextureFilter.None ? key.MaxMipLevel : float.MaxValue,
         };

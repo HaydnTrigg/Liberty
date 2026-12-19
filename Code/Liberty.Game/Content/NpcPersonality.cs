@@ -57,7 +57,6 @@ public class NpcPersonality : ControlledObject, ICommReferrable, ShipAi.IContent
 
     public NpcPersonality(NpcPersonalityInfo info) : base(info)
     {
-        InCombat = false;
         StateGraph = info.StateGraph;
 
         HasPersonality = info.HasPersonality;

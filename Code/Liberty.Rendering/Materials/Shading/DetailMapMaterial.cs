@@ -2,54 +2,49 @@ using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
 
-public sealed class DetailMapMaterial : DetailMapMaterialBase
+public sealed class DetailMapMaterial() : DetailMapMaterialBase("Dm")
 {
-    private static readonly MaterialOption[] s_optionTable = MakeOptions("Dm_name", "Dm_flags");
-
     private bool _detailEnabled = true;
 
     private bool _useDetailStage = true;
 
     public override string TypeName => "DetailMapMaterial";
 
-    protected override MaterialOption[] Options => s_optionTable;
-
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
-        _detailEnabled = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
+        _detailEnabled = Services.Library.DetailTexture;
         VerifyTextures();
         _useDetailStage = true;
         Apply(null);
-        GraphicsResult result = Pipeline.VerifyState();
-        _useDetailStage = result >= GraphicsResult.Ok;
+        bool result = Pipeline.VerifyState();
+        _useDetailStage = result;
         if (!_useDetailStage || !_detailEnabled)
         {
-            DisconnectTexture(Textures[DetailTexture]);
+            DisconnectTexture(Textures[Detail]);
             Apply(null);
             _useDetailStage = false;
             _detailEnabled = false;
             result = Pipeline.VerifyState();
         }
         Unapply(null);
-        return result >= GraphicsResult.Ok;
+        return result;
     }
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         base.Apply(context);
-        SetStageTexture(0, Textures[DiffuseTexture]);
-        SetStageStates(0, MaterialStates.StageModulate);
+        SetStageTexture(0, Textures[Diffuse]);
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
         uint nextStage = 1;
         if (_useDetailStage)
         {
-            SetStageTexture(1, Textures[DetailTexture]);
-            SetStageStates(1, MaterialStates.StageDetail);
-            Pipeline.SetTextureCoordinateIndex(1, 0);
+            SetStageTexture(1, Textures[Detail]);
+            MaterialStates.Detail(ref Pipeline.Stage(1));
+            Pipeline.Stage(1).TextureCoordinateIndex = 0;
             SetStageTileRate(1, TileRate);
             nextStage = 2;
         }
-        SetStageStates(nextStage, MaterialStates.StageDisable);
-        SetRenderStates(MaterialStates.RenderOpaque);
-        return true;
+        MaterialStates.Disable(ref Pipeline.Stage(nextStage));
+        MaterialStates.Lit(ref Pipeline.States, false);
     }
 }

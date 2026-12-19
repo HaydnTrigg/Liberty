@@ -1,3 +1,4 @@
+using Liberty.Files.Ini;
 using Liberty.Game.Common;
 using System;
 using System.Collections.Generic;
@@ -7,11 +8,6 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class VignetteOfferText
 {
-    public VignetteOfferText()
-    {
-        AppendMode = false;
-    }
-
     public bool AppendMode;
 
     public List<VignetteOfferLine> Lines = new();
@@ -40,7 +36,7 @@ public class VignetteOfferText
             VignetteOfferLine line = Lines[^1];
 
             string? value = ini.GetValueString(valueIndex);
-            if (LeadingNumber.WrappingInteger(value) != 0)
+            if (Numbers.ParseInt(value) != 0)
             {
                 line.StringId = (StringId)ini.GetValueInt(valueIndex++);
 

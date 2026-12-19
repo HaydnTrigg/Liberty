@@ -10,10 +10,7 @@ public class ClientFuse : Fuse
     {
     }
 
-    public new ClientFuse Clone()
-    {
-        return new ClientFuse(this);
-    }
+    public new ClientFuse Clone() => new ClientFuse(this);
 
     protected ClientFuse(ClientFuse other) : base(other)
     {
@@ -64,7 +61,7 @@ public class ClientFuse : Fuse
                 return false;
             }
 
-            AddAction(action.GetTriggerTime(), action);
+            AddAction(action.TriggerTime, action);
             if (action.ShouldRandomize())
             {
                 Randomize = true;

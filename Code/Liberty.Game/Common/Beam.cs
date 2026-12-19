@@ -34,7 +34,6 @@ public class Beam : Munition
 
     public Beam(GameObject.Class objectClass = GameObject.Class.Beam) : base(objectClass)
     {
-        Moved = false;
     }
 
     public void Move(float delta)
@@ -62,7 +61,10 @@ public class Beam : Munition
 
     public override void InitializePhysics(in Vector velocity, in Vector angularVelocity)
     {
-        EngineHost.Engine.SetUserObject(Index, this);
+        if (Instance != null)
+        {
+            Instance.Owner = this;
+        }
         CollisionGroup = PhysicsSystem.CollisionGroupOf(Owner);
         this.Velocity = velocity;
     }

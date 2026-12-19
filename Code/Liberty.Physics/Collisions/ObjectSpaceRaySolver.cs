@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Physics.Simulation;
 using Liberty.Physics.SurfaceManagers;
 using Liberty.Physics.Utility;
@@ -15,7 +16,7 @@ internal class ObjectSpaceRaySolver
 
 	protected FloatPoint RayDirection;
 
-	protected IRayHitListener HitListener;
+	protected RaySolver HitListener;
 
 	protected RealObject TargetObject;
 
@@ -55,17 +56,17 @@ internal class ObjectSpaceRaySolver
 
 	public virtual bool CheckRayAgainstCompactLedgeObjectSpace(CompactLedge ledgeToCompare)
 	{
-		int triangleCount = ledgeToCompare.GetTriangleCount();
+		int triangleCount = ledgeToCompare.TriangleCount;
 
 		if (triangleCount == 2)
 		{
-			CompactTriangle firstTriangle = ledgeToCompare.GetFirstTriangle();
-			CompactEdge edge = firstTriangle.GetFirstEdge();
+			CompactTriangle firstTriangle = ledgeToCompare.FirstTriangle;
+			CompactEdge firstEdge = firstTriangle.FirstEdge;
 
 			FloatPoint hesseNormalObjectSpace = default;
-			CompactLedgeSolver.CalculateObjectHesseNotNormalized(edge, ledgeToCompare, ref hesseNormalObjectSpace);
+			CompactLedgeSolver.CalculateObjectHesseNotNormalized(firstEdge, ledgeToCompare, ref hesseNormalObjectSpace);
 
-			ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(edge, ledgeToCompare);
+			ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(firstEdge, ledgeToCompare);
 
 			float planeOffset = hesseNormalObjectSpace.DotProduct(in planePoint);
 			float startHeight = RayStartPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
@@ -80,7 +81,7 @@ internal class ObjectSpaceRaySolver
 			FloatPoint intersectionPoint = default; intersectionPoint.SetInterpolate(in RayStartPoint, in RayEndPoint, hitFraction);
 
 			UnscaledQrResult qrResult = default;
-			CompactLedgeSolver.CalculateUnscaledQrValuesInTriangleSpace(ledgeToCompare, edge, in intersectionPoint, ref qrResult);
+			CompactLedgeSolver.CalculateUnscaledQrValuesInTriangleSpace(ledgeToCompare, firstEdge, in intersectionPoint, ref qrResult);
 
 			if (qrResult.IsOutside())
 			{
@@ -104,9 +105,9 @@ internal class ObjectSpaceRaySolver
 		for (triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
 		{
 			CompactTriangle triangle = ledgeToCompare.GetTriangle(triangleIndex);
-			CompactEdge edge = triangle.GetFirstEdge();
+			CompactEdge triangleEdge = triangle.FirstEdge;
 			FloatPoint hesseNormalObjectSpace = default;
-			CompactLedgeSolver.CalculateObjectHesseNotNormalized(edge, ledgeToCompare, ref hesseNormalObjectSpace);
+			CompactLedgeSolver.CalculateObjectHesseNotNormalized(triangleEdge, ledgeToCompare, ref hesseNormalObjectSpace);
 
 			float directionDot = hesseNormalObjectSpace.DotProduct(in rayDirectionObjectSpace);
 
@@ -115,14 +116,14 @@ internal class ObjectSpaceRaySolver
 				continue;
 			}
 
-			ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(edge, ledgeToCompare);
+			ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(triangleEdge, ledgeToCompare);
 			float planeOffset = hesseNormalObjectSpace.DotProduct(in planePoint);
 			float startHeight = RayStartPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
 			if (startHeight > 0)
 			{
 				float endHeight = RayEndPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
 				if (endHeight > 0) return false;
-				startEdge = edge;
+				startEdge = triangleEdge;
 				break;
 			}
 		}
@@ -132,61 +133,57 @@ internal class ObjectSpaceRaySolver
 			return false;
 		}
 
+		CompactEdge edge = startEdge;
+		int remainingTriangles = ledgeToCompare.TriangleCount;
+		for (; --remainingTriangles >= 0;)
 		{
-			CompactEdge edge = startEdge;
-			int remainingTriangles = ledgeToCompare.GetTriangleCount();
-			for (; --remainingTriangles >= 0;)
+			FloatPoint hesseNormalObjectSpace = default;
+			CompactLedgeSolver.CalculateObjectHesseNotNormalized(edge, ledgeToCompare, ref hesseNormalObjectSpace);
+
+			float directionDot = hesseNormalObjectSpace.DotProduct(in rayDirectionObjectSpace);
+			if (directionDot > -NumericLimits.DoubleResolution)
 			{
-				FloatPoint hesseNormalObjectSpace = default;
-				CompactLedgeSolver.CalculateObjectHesseNotNormalized(edge, ledgeToCompare, ref hesseNormalObjectSpace);
+				return false;
+			}
+			ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(edge, ledgeToCompare);
 
-				float directionDot = hesseNormalObjectSpace.DotProduct(in rayDirectionObjectSpace);
-				if (directionDot > -NumericLimits.DoubleResolution)
-				{
-					return false;
-				}
-				ref readonly FloatPoint planePoint = ref CompactLedgeSolver.GetObjectCoordinates(edge, ledgeToCompare);
+			float planeOffset = hesseNormalObjectSpace.DotProduct(in planePoint);
+			float startHeight = RayStartPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
+			float endHeight = RayEndPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
 
-				float planeOffset = hesseNormalObjectSpace.DotProduct(in planePoint);
-				float startHeight = RayStartPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
-				float endHeight = RayEndPoint.DotProduct(in hesseNormalObjectSpace) - planeOffset;
-
-				if (startHeight * endHeight >= 0)
-				{
-					return false;
-				}
-
-				float hitDistance = startHeight / (startHeight - endHeight);
-				FloatPoint intersectionPoint = default; intersectionPoint.SetInterpolate(in RayStartPoint, in RayEndPoint, hitDistance);
-
-				UnscaledQrResult qrResult = default;
-				CompactLedgeSolver.CalculateUnscaledQrValuesInTriangleSpace(ledgeToCompare, edge, in intersectionPoint, ref qrResult);
-
-				bool moved = false;
-				{
-					CompactEdge candidateEdge;
-					int edgeIndex;
-					for (candidateEdge = edge, edgeIndex = 0; edgeIndex < 3; candidateEdge = candidateEdge.GetNext(), edgeIndex++)
-					{
-						if (qrResult.Checks[edgeIndex] > 0.0f) continue;
-						edge = candidateEdge.GetOpposite();
-						moved = true;
-						break;
-					}
-				}
-				if (moved)
-				{
-					continue;
-				}
-
-				hitDistance *= RayLength;
-				hesseNormalObjectSpace.Normalize();
-				HitListener.AddHitObject(TargetObject, ledgeToCompare, hitDistance, ref hesseNormalObjectSpace);
-				return true;
+			if (startHeight * endHeight >= 0)
+			{
+				return false;
 			}
 
-			return false;
+			float hitDistance = startHeight / (startHeight - endHeight);
+			FloatPoint intersectionPoint = default; intersectionPoint.SetInterpolate(in RayStartPoint, in RayEndPoint, hitDistance);
+
+			UnscaledQrResult qrResult = default;
+			CompactLedgeSolver.CalculateUnscaledQrValuesInTriangleSpace(ledgeToCompare, edge, in intersectionPoint, ref qrResult);
+
+			bool moved = false;
+			CompactEdge candidateEdge;
+			int edgeIndex;
+			for (candidateEdge = edge, edgeIndex = 0; edgeIndex < 3; candidateEdge = candidateEdge.Next, edgeIndex++)
+			{
+				if (qrResult.Checks[edgeIndex] > 0.0f) continue;
+				edge = candidateEdge.Opposite;
+				moved = true;
+				break;
+			}
+			if (moved)
+			{
+				continue;
+			}
+
+			hitDistance *= RayLength;
+			hesseNormalObjectSpace.Normalize();
+			HitListener.AddHitObject(TargetObject, ledgeToCompare, hitDistance, ref hesseNormalObjectSpace);
+			return true;
 		}
+
+		return false;
 	}
 
 	public void CheckRayAgainstLedgeTreeNodeObjectSpace(CompactLedgeTreeNode node)
@@ -197,23 +194,26 @@ internal class ObjectSpaceRaySolver
 
 		if (node.IsTerminal())
 		{
-			CompactLedge ledge = node.GetCompactLedge();
+			CompactLedge ledge = node.CompactLedge;
 			this.CheckRayAgainstCompactLedgeObjectSpace(ledge);
 			return;
 		}
 
-		CheckRayAgainstLedgeTreeNodeObjectSpace(node.LeftSon());
-		CheckRayAgainstLedgeTreeNodeObjectSpace(node.RightSon());
+		CheckRayAgainstLedgeTreeNodeObjectSpace(node.LeftSon);
+		CheckRayAgainstLedgeTreeNodeObjectSpace(node.RightSon);
 	}
 
 	public void CheckRayAgainstCompactSurfaceObjectSpace(CompactSurface compactSurfaceToCompare)
 	{
 		CompactLedgeTreeNode rootNode;
-		rootNode = compactSurfaceToCompare.GetCompactLedgeTreeRoot();
+		rootNode = compactSurfaceToCompare.LedgeTreeRoot;
 		CheckRayAgainstLedgeTreeNodeObjectSpace(rootNode);
 	}
 
-	public ObjectSpaceRaySolver(RaySolver raySolver, RealObject realObject)
+	public ObjectSpaceRaySolver(RaySolver raySolver, RealObject realObject) => Reset(raySolver, realObject);
+
+	[MemberNotNull(nameof(TargetObject), nameof(HitListener))]
+	public void Reset(RaySolver raySolver, RealObject realObject)
 	{
 		TargetObject = realObject;
 		HitListener = raySolver;

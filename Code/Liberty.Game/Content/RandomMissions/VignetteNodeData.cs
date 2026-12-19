@@ -8,7 +8,6 @@ public class VignetteNodeData
 {
     public VignetteNodeData()
     {
-        Weight = 0.0f;
         ZoneTypes = VignetteZoneTypes.All;
     }
 

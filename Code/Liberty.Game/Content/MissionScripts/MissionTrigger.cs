@@ -10,9 +10,7 @@ public class MissionTrigger
     public MissionTrigger(MissionBase mission, in IdString id)
     {
         State = MissionTriggerState.Inactive;
-        Condition = null;
         this.Mission = mission;
-        Repeatable = false;
         this.Id = id;
     }
 

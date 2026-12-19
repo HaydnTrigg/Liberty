@@ -1,5 +1,7 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Bases;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Common;
 
@@ -9,9 +11,9 @@ public static class Letterbox
     {
         if (ScreenFade.IsCovered())
         {
-            s_amount = amount;
+            Amount = amount;
         }
-        s_target = amount;
+        Target = amount;
         s_speed = speed;
         s_moving = true;
         s_paneCamera = null;
@@ -34,31 +36,15 @@ public static class Letterbox
         }
     }
 
-    public static void Refresh()
-    {
-        s_paneCamera = null;
-    }
+    public static void Refresh() => s_paneCamera = null;
 
-    public static bool IsOn()
-    {
-        return s_amount > 0.0f;
-    }
-
-    public static float GetAmount()
-    {
-        return s_amount;
-    }
-
-    public static float GetTarget()
-    {
-        return s_target;
-    }
+    public static bool IsOn() => Amount > 0.0f;
 
     internal static float s_speed = 3.0f;
-    internal static float s_target;
-    internal static float s_amount = 0.0f;
-    internal static bool s_moving = false;
-    internal static global::Liberty.Engine.Cameras.IRenderCamera? s_paneCamera;
+    public static float Target { get; internal set; }
+    public static float Amount { get; internal set; }
+    internal static bool s_moving;
+    internal static IRenderCamera? s_paneCamera;
 
     internal static bool Step(float seconds)
     {
@@ -67,21 +53,21 @@ public static class Letterbox
             return false;
         }
 
-        if (s_amount < s_target)
+        if (Amount < Target)
         {
-            s_amount += s_speed * seconds;
-            if (s_amount >= s_target)
+            Amount += s_speed * seconds;
+            if (Amount >= Target)
             {
-                s_amount = s_target;
+                Amount = Target;
                 s_moving = false;
             }
         }
-        else if (s_amount > s_target)
+        else if (Amount > Target)
         {
-            s_amount -= s_speed * seconds;
-            if (s_amount <= s_target)
+            Amount -= s_speed * seconds;
+            if (Amount <= Target)
             {
-                s_amount = s_target;
+                Amount = Target;
                 s_moving = false;
             }
         }
@@ -97,11 +83,11 @@ public static class Letterbox
         float width = (float)DisplayManager.ScreenWidth;
         float height = (float)DisplayManager.ScreenHeight;
         float aspect = width / height;
-        int barHeight = DoubleToInt(global::System.Math.Floor((height - width / ((1.85f - aspect) * s_amount + aspect)) * 0.5 + 0.5));
+        int barHeight = DoubleToInt(Math.Floor((height - width / ((1.85f - aspect) * Amount + aspect)) * 0.5 + 0.5));
         return new ScreenRectangle(0, barHeight, DisplayManager.ScreenWidth, DisplayManager.ScreenHeight - 2 * barHeight);
     }
 
-    internal static bool Advance([NotNullWhen(true)] global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
+    internal static bool Advance([NotNullWhen(true)] IRenderCamera? camera, float seconds)
     {
         bool changed = Step(seconds);
         if (camera == null)

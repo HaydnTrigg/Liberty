@@ -1,6 +1,4 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
-using Liberty.Engine.Components;
 using Liberty.Engine.Scene;
 using Liberty.Files.Profile;
 using Liberty.Graphics;
@@ -15,80 +13,61 @@ namespace Liberty.Rendering.Interop;
 
 public static class RenderHost
 {
-    private static RenderPipeline? s_pipeline;
-    private static TextureLibrary? s_textures;
-    private static MaterialBatcher? s_batcher;
-    private static MaterialAnimation? s_animations;
-    private static VMeshLibrary? s_meshes;
-    private static RenderManager? s_renderer;
-    private static VMeshWire? s_wires;
-    private static AppearanceRenderer? s_appearance;
+    private static Services? s_services;
     private static DeformableComponent? s_deformables;
 
-    public static void Start(RenderPipeline renderPipeline)
+    public static void Start(RenderPipeline pipeline, TextureLibrary textures)
     {
-        s_pipeline ??= renderPipeline;
+        VMeshLibrary meshes = new(pipeline);
+        MaterialAnimation animations = new();
+        MaterialLibrary materials = new(pipeline, textures);
+        materials.Initialize();
+        materials.Services.Animations = animations;
+        RenderManager renderer = new(pipeline,
+            [directory => VMeshPart.Load(directory, meshes, materials), directory => TriangleMeshArchetype.Load(directory, materials),
+                directory => SphereMeshArchetype.Load(directory, materials)]);
+        VMeshWire wires = new(pipeline, meshes);
+        AppearanceRenderer appearance = new(materials.Services, renderer, wires);
+        appearance.Initialize();
+        AlchemyRenderer alchemy = new(AlchemyOptions.Read(ProfileFile.Dacom.Section("Alchemy")), pipeline, textures);
+        s_services = new Services(pipeline, textures, meshes, animations, materials, renderer, wires, appearance, alchemy);
     }
 
     public static void Stop()
     {
-        s_pipeline = null;
+        s_services = null;
+        s_deformables = null;
     }
 
-    public static bool Started => s_pipeline != null;
+    public static bool Started => s_services != null;
 
-    public static RenderPipeline Pipeline => s_pipeline ?? throw new InvalidOperationException("The render host has not started.");
+    public static RenderPipeline Pipeline => Current.Pipeline;
 
-    [AllowNull]
-    public static TextureLibrary Textures
-    {
-        get => s_textures ?? throw new InvalidOperationException("The render host has no texture library.");
-        set => s_textures = value;
-    }
+    public static TextureLibrary Textures => Current.Textures;
 
-    public static TextureLibrary? FindTextures() => s_textures;
+    public static VMeshLibrary Meshes => Current.Meshes;
 
-    public static AlchemyRenderer? Alchemy { get; set; }
+    public static MaterialAnimation Animations => Current.Animations;
 
-    public static AlchemyRenderer RequiredAlchemy => Alchemy ?? throw new InvalidOperationException("Alchemy is not running.");
+    public static MaterialLibrary Materials => Current.Materials;
 
-    public static IEngineServices Engine => EngineHost.Engine;
+    public static MaterialBatcher Batcher => Current.Materials.Batcher;
 
-    public static MaterialBatcher Batcher
-    {
-        get
-        {
-            if (s_batcher == null)
-            {
-                s_batcher = new MaterialBatcher(() => Pipeline, FindTextures);
-                s_batcher.Initialize();
-                s_batcher.Services.Animations = Animations;
-            }
-            return s_batcher;
-        }
-    }
+    public static RenderManager Renderer => Current.Renderer;
 
-    public static MaterialAnimation Animations => s_animations ??= new MaterialAnimation();
+    public static VMeshWire Wires => Current.Wires;
 
-    public static VMeshLibrary Meshes => s_meshes ??= new VMeshLibrary(Pipeline);
+    public static AppearanceRenderer Appearance => Current.Appearance;
 
-    public static RenderManager Renderer => s_renderer ??= new RenderManager(Engine,
-        [new VMeshRenderer(Engine, Pipeline, Batcher, Meshes), new TriangleMeshRenderer(Batcher.Services, Engine), new SphereMeshRenderer(Batcher.Services, Engine)]);
+    public static AlchemyRenderer Alchemy => Current.Alchemy;
 
-    public static VMeshWire Wires => s_wires ??= new VMeshWire(Engine, Pipeline, Meshes);
+    public static DeformableComponent Deformables => s_deformables ?? throw new InvalidOperationException("The deformables have not been made.");
 
-    public static AppearanceRenderer Appearance
-    {
-        get
-        {
-            if (s_appearance == null)
-            {
-                s_appearance = new AppearanceRenderer(Engine, Batcher.Services, Renderer, Wires);
-                s_appearance.Initialize();
-            }
-            return s_appearance;
-        }
-    }
+    public static DeformableComponent CreateDeformables(SceneEngine engine) =>
+        s_deformables = new DeformableComponent(ProfileFile.Dacom.Section("Deformable"), engine, Renderer, Pipeline, Materials);
 
-    public static DeformableComponent Deformables => s_deformables ??= new DeformableComponent(ProfileFile.Dacom?.Section("Deformable")) { Graphics = new DeformableGraphics() };
+    private static Services Current => s_services ?? throw new InvalidOperationException("The render host has not started.");
+
+    private sealed record Services(RenderPipeline Pipeline, TextureLibrary Textures, VMeshLibrary Meshes, MaterialAnimation Animations, MaterialLibrary Materials,
+        RenderManager Renderer, VMeshWire Wires, AppearanceRenderer Appearance, AlchemyRenderer Alchemy);
 }

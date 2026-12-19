@@ -231,16 +231,6 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
         return IdeaStatus.Blocked;
     }
 
-    public void SetReverseDistance(float distance)
-    {
-        ReverseDistance = distance;
-    }
-
-    public void SetAfterburnerDelay(float delay)
-    {
-        AfterburnerDelay = delay;
-    }
-
     public override void Stop()
     {
         TimeSinceDirectionChange = 100000.0f;
@@ -289,8 +279,4 @@ public class BreakAwayIdea : BaseIdea, IDirectionPicker
         Throttle = throttle;
     }
 
-    public void SetAttemptReverseTime(float time)
-    {
-        AttemptReverseTime = time;
-    }
 }

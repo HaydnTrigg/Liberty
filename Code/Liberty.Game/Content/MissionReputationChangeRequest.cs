@@ -2,13 +2,6 @@ namespace Liberty.Game.Content;
 
 public class MissionReputationChangeRequest
 {
-    public MissionReputationChangeRequest()
-    {
-        Offered = false;
-        Pending = false;
-        System = SystemId.None;
-    }
-
     public bool Offered;
 
     public bool Pending;

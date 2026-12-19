@@ -1,6 +1,13 @@
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Liberty.Client.Common;
+using Liberty.Client.Images;
 using Liberty.Client.Screens;
+using Liberty.Files.FileSystems;
+using Liberty.Graphics;
+using Liberty.Platform.Interop;
+using Liberty.Rendering;
 
 namespace Liberty.Client.Interface;
 
@@ -10,15 +17,10 @@ public class BaseRichTextWindow : WindowControl
     {
     }
 
-    public float GetWidth()
-    {
-        return Width;
-    }
-
     public void SetOrigin(int vertical, int horizontal)
     {
-        TextContext.SetOriginY(vertical);
-        TextContext.SetOriginX(horizontal);
+        TextContext.OriginY = vertical;
+        TextContext.OriginX = horizontal;
     }
 
     public float Width;
@@ -33,7 +35,7 @@ public class BaseRichTextWindow : WindowControl
 
     public float Bottom;
 
-    public global::Liberty.Platform.Interop.Rect ScreenRectangle;
+    public Rect ScreenRectangle;
 
     public int PixelWidth;
 
@@ -43,17 +45,17 @@ public class BaseRichTextWindow : WindowControl
 
     public int ScrollY;
 
-    public RenderDisplayList Lines = new();
+    public readonly RenderDisplayList Lines = new();
 
     public int TextHeight;
 
-    public GdiTextContext TextContext = new();
+    public readonly GdiTextContext TextContext = new();
 
-    public RichTextDeviceContext TextBitmap = new();
+    public readonly RichTextDeviceContext TextBitmap = new();
 
     public int Pitch;
 
-    public global::Liberty.Client.Images.UpdatableBigImageBase? Image;
+    public UpdatableBigImageBase? Image;
 
     public UIScroll? VerticalScrollBar;
 
@@ -67,13 +69,13 @@ public class BaseRichTextWindow : WindowControl
 
     public bool Outline;
 
-    public byte[] OutlineColor = new byte[4];
+    public readonly byte[] OutlineColor = new byte[4];
 
     public bool AutoScrollBar;
 
     public RichTextAlignment VerticalAlign;
 
-    public ToolTipInfo Tip = new();
+    public readonly ToolTipInfo Tip = new();
 
     public bool HasTip;
 
@@ -87,8 +89,6 @@ public class BaseRichTextWindow : WindowControl
 
     public BaseRichTextWindow()
     {
-        Outline = false;
-        Frozen = false;
         s_defaultOutlineColor.CopyTo(OutlineColor, 0);
         ScrollX = ScrollY = 0;
         SetOrigin(0, 0);
@@ -104,7 +104,7 @@ public class BaseRichTextWindow : WindowControl
         Tip.Clear();
         Tip.Id = ToolTipObjectId(this);
         Tip.TextId = StringId.None;
-        SetFollowEnd(false);
+        FollowEnd = false;
         Width = Height = 0.0f;
         Left = Top = Right = Bottom = 0.0f;
         ScreenRectangle.Left = ScreenRectangle.Right = ScreenRectangle.Top = ScreenRectangle.Bottom = PixelWidth = PixelHeight = 0;
@@ -113,19 +113,14 @@ public class BaseRichTextWindow : WindowControl
         Invalidate(true, true);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Tip.Delete();
         Image = null;
         TextBitmap.Delete();
         TextContext.Delete();
         Lines.Delete();
-        base.Destruct();
-    }
-
-    public void SetOutline(bool value)
-    {
-        Outline = value;
+        base.Delete();
     }
 
     public void SetOutlineColor(in Rgba color)
@@ -136,20 +131,7 @@ public class BaseRichTextWindow : WindowControl
         OutlineColor[3] = color.A;
     }
 
-    public void SetNoHit(bool value)
-    {
-        NoHit = value;
-    }
-
-    public void SetHasTip(bool value)
-    {
-        HasTip = value;
-    }
-
-    public virtual ToolTipInfo? GetToolTip()
-    {
-        return Tip;
-    }
+    public virtual ToolTipInfo? GetToolTip() => Tip;
 
     public void SetScroll(int scrollX, int scrollY)
     {
@@ -168,34 +150,21 @@ public class BaseRichTextWindow : WindowControl
         {
             SetOrigin(-ScrollY, -ScrollX);
             Invalidate(true, false);
-            if (VerticalScrollBar != null)
-            {
-                VerticalScrollBar.SetScrollValue((float)ScrollY);
-            }
+            VerticalScrollBar?.SetScrollValue((float)ScrollY);
         }
     }
 
     public void GetScroll(ref int scrollX, ref int scrollY)
     {
         scrollX = ScrollX;
-        switch (VerticalAlign)
+        scrollY = VerticalAlign switch
         {
-            case RichTextAlignment.Scroll:
-                scrollY = ScrollY;
-                break;
-            case RichTextAlignment.Top:
-                scrollY = 0;
-                break;
-            case RichTextAlignment.Center:
-                scrollY = -((PixelHeight - TextHeight) / 2);
-                break;
-            case RichTextAlignment.Bottom:
-                scrollY = TextHeight - PixelHeight;
-                break;
-            default:
-                scrollY = 0;
-                break;
-        }
+            RichTextAlignment.Scroll => ScrollY,
+            RichTextAlignment.Top => 0,
+            RichTextAlignment.Center => -((PixelHeight - TextHeight) / 2),
+            RichTextAlignment.Bottom => TextHeight - PixelHeight,
+            _ => 0,
+        };
     }
 
     public void SetAutoScrollBar(bool value)
@@ -204,30 +173,14 @@ public class BaseRichTextWindow : WindowControl
         Invalidate(true, true);
     }
 
-    public void ScrollToEnd()
-    {
-        SetScroll(ScrollX, TextHeight > PixelHeight ? TextHeight - PixelHeight : 0);
-    }
+    public void ScrollToEnd() => SetScroll(ScrollX, TextHeight > PixelHeight ? TextHeight - PixelHeight : 0);
 
-    public void ScrollToStart()
-    {
-        SetScroll(ScrollX, 0);
-    }
-
-    public void SetFollowEnd(bool value)
-    {
-        FollowEnd = value;
-    }
+    public void ScrollToStart() => SetScroll(ScrollX, 0);
 
     public void SetVerticalAlign(RichTextAlignment value)
     {
         VerticalAlign = value;
         Invalidate(true, false);
-    }
-
-    public void SetFrozen(bool value)
-    {
-        Frozen = value;
     }
 
     public UIScroll? CreateScrollBar()
@@ -258,10 +211,7 @@ public class BaseRichTextWindow : WindowControl
             if (VerticalScrollBar == null)
             {
                 VerticalScrollBar = CreateScrollBar();
-                if (VerticalScrollBar != null)
-                {
-                    VerticalScrollBar.SetScrollValue((float)ScrollY);
-                }
+                VerticalScrollBar?.SetScrollValue((float)ScrollY);
             }
         }
         else if (VerticalScrollBar != null)
@@ -269,11 +219,6 @@ public class BaseRichTextWindow : WindowControl
             VerticalScrollBar.Delete();
             VerticalScrollBar = null;
         }
-    }
-
-    public float GetMargin()
-    {
-        return Margin;
     }
 
     public void SetPosition(in Vector position)
@@ -299,10 +244,9 @@ public class BaseRichTextWindow : WindowControl
     public void UpdateScreenRectangle()
     {
         RenderHost.Pipeline.GetViewport(out int viewportX, out int viewportY, out int viewportWidth, out int viewportHeight);
-        global::Liberty.Rendering.PipelineExtensions.GetProjection(RenderHost.Pipeline, out Matrix4 projection);
 
         Vector corner = Transform.RotateTranslate(new Vector(0.0f, 0.0f, 0.0f));
-        Vector4 projectedCorner = projection * new Vector4(corner.X, corner.Y, corner.Z, 1.0f);
+        global::System.Numerics.Vector4 projectedCorner = PipelineExtensions.Project(RenderHost.Pipeline, corner);
         if (projectedCorner.W == 0.0f)
         {
             return;
@@ -310,7 +254,7 @@ public class BaseRichTextWindow : WindowControl
         projectedCorner *= 1.0f / projectedCorner.W;
 
         Vector oppositeCorner = Transform.RotateTranslate(new Vector(Width, -Height, 0.0f));
-        Vector4 projectedOppositeCorner = projection * new Vector4(oppositeCorner.X, oppositeCorner.Y, oppositeCorner.Z, 1.0f);
+        global::System.Numerics.Vector4 projectedOppositeCorner = PipelineExtensions.Project(RenderHost.Pipeline, oppositeCorner);
         if (projectedOppositeCorner.W == 0.0f)
         {
             return;
@@ -332,45 +276,39 @@ public class BaseRichTextWindow : WindowControl
         PixelHeight = ScreenRectangle.Bottom - ScreenRectangle.Top;
         int bitmapWidth = PowerOfTwo(PixelWidth);
         int bitmapHeight = PowerOfTwo(PixelHeight);
-        if (bitmapHeight > 0 && bitmapWidth > 0 && (TextBitmap.GetHeight() != bitmapHeight || TextBitmap.GetWidth() != bitmapWidth))
+        if (bitmapHeight > 0 && bitmapWidth > 0 && (TextBitmap.Height != bitmapHeight || TextBitmap.Width != bitmapWidth))
         {
             TextBitmap.Release();
             TextBitmap.Create(bitmapWidth, bitmapHeight);
             DirtyImage = true;
-            Pitch = TextBitmap.GetWidth() * sizeof(ushort);
+            Pitch = TextBitmap.Width * sizeof(ushort);
             if ((Pitch & 3) != 0)
             {
                 Pitch = Pitch - (Pitch & 3) + 4;
             }
 
-            byte[] pixels = new byte[Pitch * TextBitmap.GetHeight()];
-            PixelFormatId sourceFormat = new(16, 5, 5, 5, 1);
-            PixelFormatId textureFormat = new(16, 5, 5, 5, 1);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref textureFormat.Format, pixels, ref sourceFormat.Format, TextBitmap.GetWidth(),
-                TextBitmap.GetHeight(), Pitch, QuadCache.DrawImage);
-            global::Liberty.Client.Images.BigImage? instance = global::Liberty.Client.Images.BigImage.Create(imageDescription);
-            if (instance != null)
+            byte[] pixels = new byte[Pitch * TextBitmap.Height];
+            PixelFormat sourceFormat = PixelFormat.A1R5G5B5;
+            PixelFormat textureFormat = PixelFormat.A1R5G5B5;
+            BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref textureFormat, pixels, ref sourceFormat, TextBitmap.Width,
+                TextBitmap.Height, Pitch, QuadCache.DrawImage);
+            if (BigImage.Create(imageDescription) is { } instance)
             {
                 if ((Image = instance) == null)
                 {
-                    GameLog.Error("Failed to use the BigImage instance.");
+                    Log.Error("Failed to use the BigImage instance.");
                 }
             }
             else
             {
-                GameLog.Error("Failed to create BigImage instance.");
+                Log.Error("Failed to create BigImage instance.");
             }
         }
         if (oldWidth != PixelWidth || oldHeight != PixelHeight)
         {
             Invalidate(true, true);
         }
-        TextContext.BindToDc(TextBitmap.GetDeviceContext());
-    }
-
-    public GdiTextContext GetContext()
-    {
-        return TextContext;
+        TextContext.BindToDc(TextBitmap.DeviceContext);
     }
 
     public void Invalidate(bool image, bool layout)
@@ -388,7 +326,7 @@ public class BaseRichTextWindow : WindowControl
 
     public void Layout()
     {
-        if (TextBitmap.GetDeviceContext() == 0 || !DirtyLayout)
+        if (TextBitmap.DeviceContext == 0 || !DirtyLayout)
         {
             return;
         }
@@ -413,10 +351,7 @@ public class BaseRichTextWindow : WindowControl
                 ShowScrollBar(true);
             }
         }
-        if (VerticalScrollBar != null)
-        {
-            VerticalScrollBar.SetRange(0.0f, (float)(TextHeight > PixelHeight ? TextHeight : PixelHeight));
-        }
+        VerticalScrollBar?.SetRange(0.0f, (float)(TextHeight > PixelHeight ? TextHeight : PixelHeight));
         if (FollowEnd && (float)(TextHeight - PixelHeight) - ScrollY <= 60.0f)
         {
             ScrollToEnd();
@@ -464,17 +399,17 @@ public class BaseRichTextWindow : WindowControl
         UpdateScreenRectangle();
         if ((DirtyImage || DirtyLayout) && PixelWidth > 0 && PixelHeight > 0)
         {
-            global::Liberty.Platform.Interop.Gdi.SelectClipRgn(TextBitmap.GetDeviceContext(), 0);
-            global::Liberty.Platform.Interop.Rect all = default;
+            Gdi.SelectClipRgn(TextBitmap.DeviceContext, 0);
+            Rect all = default;
             all.Top = 0;
-            all.Bottom = TextBitmap.GetHeight();
+            all.Bottom = TextBitmap.Height;
             all.Left = 0;
-            all.Right = TextBitmap.GetWidth();
-            nint brush = global::Liberty.Platform.Interop.Gdi.CreateSolidBrush(0x000000);
-            global::Liberty.Platform.Interop.Gdi.FillRect(TextBitmap.GetDeviceContext(), in all, brush);
+            all.Right = TextBitmap.Width;
+            nint brush = Gdi.CreateSolidBrush(0x000000);
+            Gdi.FillRect(TextBitmap.DeviceContext, in all, brush);
             if (brush != 0)
             {
-                global::Liberty.Platform.Interop.Gdi.DeleteObject(brush);
+                Gdi.DeleteObject(brush);
             }
 
             if (VerticalScrollBar != null)
@@ -500,26 +435,25 @@ public class BaseRichTextWindow : WindowControl
             TextContext.SetPositionX(0);
             Lines.Execute(TextContext, true);
 
-            int rows = TextBitmap.GetHeight();
+            int rows = TextBitmap.Height;
             int size = rows * Pitch;
             byte[] pixels = new byte[size];
-            global::Liberty.Platform.Interop.Gdi.BitmapInfo bitmapInfo = default;
-            bitmapInfo.bmiHeader.biSize = (uint)global::System.Runtime.CompilerServices.Unsafe.SizeOf<global::Liberty.Platform.Interop.Gdi.BitmapInfoHeader>();
-            bitmapInfo.bmiHeader.biWidth = TextBitmap.GetWidth();
+            Gdi.BitmapInfo bitmapInfo = default;
+            bitmapInfo.bmiHeader.biSize = (uint)Unsafe.SizeOf<Gdi.BitmapInfoHeader>();
+            bitmapInfo.bmiHeader.biWidth = TextBitmap.Width;
             bitmapInfo.bmiHeader.biHeight = -rows;
             bitmapInfo.bmiHeader.biPlanes = 1;
             bitmapInfo.bmiHeader.biBitCount = 16;
-            bitmapInfo.bmiHeader.biCompression = 0;
             bitmapInfo.bmiHeader.biSizeImage = (uint)size;
-            global::Liberty.Platform.Interop.Gdi.SelectObject(TextBitmap.DeviceContext, TextBitmap.PreviousObject);
-            int copied = global::Liberty.Platform.Interop.Gdi.GetDibBits(TextBitmap.DeviceContext, TextBitmap.Bitmap, 0, (uint)rows, pixels, ref bitmapInfo, 0);
-            global::Liberty.Platform.Interop.Gdi.SelectObject(TextBitmap.DeviceContext, TextBitmap.Bitmap);
+            Gdi.SelectObject(TextBitmap.DeviceContext, TextBitmap.PreviousObject);
+            int copied = Gdi.GetDibBits(TextBitmap.DeviceContext, TextBitmap.Bitmap, 0, (uint)rows, pixels, ref bitmapInfo);
+            Gdi.SelectObject(TextBitmap.DeviceContext, TextBitmap.Bitmap);
             if (copied != 0)
             {
                 for (int rowIndex = 0; rowIndex < rows; rowIndex++)
                 {
-                    global::System.Span<ushort> row = global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(global::System.MemoryExtensions.AsSpan(pixels, rowIndex * Pitch));
-                    for (int columnIndex = 0; columnIndex < TextBitmap.GetWidth(); columnIndex++)
+                    Span<ushort> row = MemoryMarshal.Cast<byte, ushort>(MemoryExtensions.AsSpan(pixels, rowIndex * Pitch));
+                    for (int columnIndex = 0; columnIndex < TextBitmap.Width; columnIndex++)
                     {
                         if (row[columnIndex] != 0)
                         {
@@ -531,14 +465,13 @@ public class BaseRichTextWindow : WindowControl
 
             if (!Frozen && Image != null)
             {
-                PixelFormatId format = new(16, 5, 5, 5, 1);
-                if (Image.UpdateTextures(pixels, format.Format, (uint)TextBitmap.GetWidth(), (uint)TextBitmap.GetHeight(), Pitch) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                if (Image.UpdateTextures(pixels, PixelFormat.A1R5G5B5, (uint)TextBitmap.Width, (uint)TextBitmap.Height, Pitch) == GeneralResult.Ok)
                 {
                     DirtyImage = false;
                 }
                 else
                 {
-                    GameLog.Error("Failed to set BigImage from a buffer.");
+                    Log.Error("Failed to set BigImage from a buffer.");
                 }
             }
         }
@@ -550,12 +483,12 @@ public class BaseRichTextWindow : WindowControl
             Image.SetAlpha(1.0f);
             Image.SetColor(ref white);
 
-            global::Liberty.Platform.Interop.Rect destination = default;
+            Rect destination = default;
             destination.Top = ScreenRectangle.Top;
             destination.Left = ScreenRectangle.Left;
             destination.Bottom = ScreenRectangle.Bottom + 1;
             destination.Right = ScreenRectangle.Right + 1;
-            global::Liberty.Platform.Interop.Rect source = default;
+            Rect source = default;
             source.Top = 0;
             source.Left = 0;
             source.Bottom = ScreenRectangle.Bottom - ScreenRectangle.Top + 1;
@@ -566,16 +499,16 @@ public class BaseRichTextWindow : WindowControl
             {
                 OpenGl.Disable(GlCapability.DepthTest);
                 OpenGl.Disable(GlCapability.CullFace);
-                RenderHost.Pipeline.SetZEnable(false);
-                RenderHost.Pipeline.SetZWriteEnable(false);
-                RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+                RenderHost.Pipeline.States.ZEnable = false;
+                RenderHost.Pipeline.States.ZWriteEnable = false;
+                RenderHost.Pipeline.States.CullMode = CullMode.None;
                 OpenGl.WorldTransform(null, Transform);
                 OpenGl.Color4ubv(OutlineColor);
                 OpenGl.Disable(GlCapability.Texture2D);
                 OpenGl.Begin(PrimitiveMode.LineLoop);
                 OpenGl.Vertex3f(0.0f, 0.0f, 0.0f);
-                OpenGl.Vertex3f(GetWidth(), 0.0f, 0.0f);
-                OpenGl.Vertex3f(GetWidth(), -Height, 0.0f);
+                OpenGl.Vertex3f(Width, 0.0f, 0.0f);
+                OpenGl.Vertex3f(Width, -Height, 0.0f);
                 OpenGl.Vertex3f(0.0f, -Height, 0.0f);
                 OpenGl.End();
                 OpenGl.Enable(GlCapability.DepthTest);
@@ -594,7 +527,7 @@ public class BaseRichTextWindow : WindowControl
                 int scrollX = 0;
                 int scrollY = 0;
                 GetScroll(ref scrollX, ref scrollY);
-                scrollY = FloatToInt(Require(VerticalScrollBar).GetScrollValue());
+                scrollY = FloatToInt(Require(VerticalScrollBar).ScrollPosition);
                 SetScroll(scrollX, scrollY);
                 return true;
             }
@@ -602,10 +535,7 @@ public class BaseRichTextWindow : WindowControl
         return base.HandleCommand(command, sender, value);
     }
 
-    public override void MoveTo(in Vector position)
-    {
-        base.MoveTo(TextOffset + position);
-    }
+    public override void MoveTo(in Vector position) => base.MoveTo(TextOffset + position);
 
     public override void Update()
     {
@@ -619,10 +549,7 @@ public class BaseRichTextWindow : WindowControl
         base.UpdateDisabled();
     }
 
-    public override void SetModelOffset(Vector offset)
-    {
-        SetPosition(offset);
-    }
+    public override void SetModelOffset(Vector offset) => SetPosition(offset);
 
     internal static readonly byte[] s_defaultOutlineColor = new byte[] { 0, 255, 0, 255 };
 
@@ -649,7 +576,7 @@ public class BaseRichTextWindow : WindowControl
         if (window.HasTip)
         {
             ToolTipInfo? toolTip = window.GetToolTip();
-            if (toolTip != null && window.HitTest(WindowManager.GetMousePosition()))
+            if (toolTip != null && window.HitTest(WindowManager.MousePosition))
             {
                 Liberty.Client.Screens.ToolTip.RequestTip(toolTip);
             }

@@ -25,8 +25,6 @@ public class SplineMoveIdea : BaseIdea
 
     public SplineMoveIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
-        CruiseEngine = false;
-        EndArrivalStyle = ArrivalStyle.Brake;
         SearchStep = 10.0f;
         ArriveDistance = 50.0f;
         Throttle = 1.0f;
@@ -112,7 +110,7 @@ public class SplineMoveIdea : BaseIdea
             float backDistance = -ArriveDistance - 1.0f;
             if (TurnHelper.IsClear(new Vector(exitDirection.X * backDistance, exitDirection.Y * backDistance, exitDirection.Z * backDistance) + Spline.Points[2], Owner, 0.0f))
             {
-                Move.SetArrivalStyle(EndArrivalStyle);
+                Move.ArrivalStyle = EndArrivalStyle;
                 Stop();
                 return IdeaStatus.Done;
             }
@@ -131,10 +129,10 @@ public class SplineMoveIdea : BaseIdea
 
     public void Start(CatmullRomSplineSegment spline)
     {
-        Move.SetArriveDistance(ArriveDistance);
+        Move.ArriveDistance = ArriveDistance;
         Spline = spline;
-        Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
-        Move.SetEngineKillOnTurn(false);
+        Move.ArrivalStyle = ArrivalStyle.KeepMoving;
+        Move.EngineKillOnTurn = false;
         TopSpeed = TurnHelper.GetSpeed(Owner, 1.0f, MotionEstimate.ThrustEquipType.Normal);
         StopDistance = TurnHelper.GetStopDistance(Owner, TopSpeed);
         SplineLength = spline.GetSplineLength();
@@ -143,11 +141,6 @@ public class SplineMoveIdea : BaseIdea
     public float GetRemainingTurnAngle()
     {
         return Face.RemainingAngle;
-    }
-
-    public void SetEndArrivalStyle(ArrivalStyle arrivalStyle)
-    {
-        EndArrivalStyle = arrivalStyle;
     }
 
     public void SetCruiseEngine(bool cruiseEngine)

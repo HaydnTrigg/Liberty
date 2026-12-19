@@ -1,9 +1,9 @@
 using System;
 using Liberty.Engine.Mathematics;
-using Liberty.Files;
 using Liberty.Files.Ini;
 using Liberty.Graphics;
 using Liberty.Graphics.Textures;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Alchemy;
 
@@ -61,7 +61,7 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
         StartUpdate(seconds, _particles.Head != null);
         FxTextureInfo texture = Texture;
         texture.SetName(BeamProperties.TextureCrc);
-        if (texture.Texture == TextureLibrary.InvalidId)
+        if (texture.Texture == TextureReference.None)
         {
             texture.Create();
         }
@@ -87,16 +87,16 @@ internal sealed class FLBeamAppearance : FxPooledAppearance<BeamParticle>
             return;
         }
         RenderPipeline pipeline = Renderer.Pipeline;
-        pipeline.GetRenderState(RenderState.FillMode, out StateValue savedFillMode);
+        FillMode savedFillMode = pipeline.States.FillMode;
         FLBeamAppearanceProperties properties = BeamProperties;
-        pipeline.SetSourceBlend(properties.Blend.Source);
-        pipeline.SetDestinationBlend(properties.Blend.Destination);
+        pipeline.States.SourceBlend = properties.Blend.Source;
+        pipeline.States.DestinationBlend = properties.Blend.Destination;
         bool lines = properties.LineAppearance;
-        pipeline.SetTexture(0, lines ? 0 : Texture.Frame.Texture);
-        pipeline.SetFillMode(lines ? FillMode.Wireframe : FillMode.Solid);
+        pipeline.SetTexture(0, lines ? PipelineTexture.None : Texture.Frame.Texture);
+        pipeline.States.FillMode = lines ? FillMode.Wireframe : FillMode.Solid;
         pipeline.SetModelView(Renderer.Camera.InverseTransform * _world);
         Renderer.BeamBatch.Draw();
-        pipeline.SetRenderState(RenderState.FillMode, savedFillMode);
+        pipeline.States.FillMode = savedFillMode;
     }
 
     internal override void AppendToBatch()

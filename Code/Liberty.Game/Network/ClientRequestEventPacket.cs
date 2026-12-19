@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Network;
@@ -15,7 +16,7 @@ public class ClientRequestEventPacket : Packet
         SetType(PacketType.RequestEvent);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteByte((byte)RequestType) ||
@@ -29,7 +30,7 @@ public class ClientRequestEventPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         byte requestType = 0;

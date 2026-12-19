@@ -2,29 +2,29 @@ using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Scene;
 
+public readonly record struct BoundingSphere(float Radius, Vector Center);
+
 public interface IInstanceHandler
 {
-    void InitializeInstance(int instance);
+    BoundingSphere Bounds { get; set; }
 
-    void CreateInstance(int instance);
+    void InitializeInstance(EngineInstance instance);
 
-    void DestroyInstance(int instance);
+    void CreateInstance();
 
-    void SetPosition(int instance, in Vector position);
+    void DestroyInstance();
 
-    Vector GetPosition(int instance);
+    void SetPosition(in Vector position);
 
-    void SetOrientation(int instance, in Matrix3 orientation);
+    ref readonly Vector GetPosition();
 
-    Matrix3 GetOrientation(int instance);
+    void SetOrientation(in Matrix3 orientation);
 
-    void SetTransform(int instance, in Transform transform);
+    ref readonly Matrix3 GetOrientation();
 
-    Transform GetTransform(int instance);
+    void SetTransform(in Transform transform);
 
-    void GetCenteredRadius(int instance, out float radius, out Vector center);
+    ref readonly Transform GetTransform();
 
-    void SetCenteredRadius(int instance, float radius, in Vector center);
-
-    bool JointChanged(int instance);
+    bool JointChanged();
 }

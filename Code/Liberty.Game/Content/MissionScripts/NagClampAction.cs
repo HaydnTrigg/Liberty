@@ -6,7 +6,6 @@ public class NagClampAction : TriggerAction
 
     public NagClampAction(MissionBase mission) : base(mission)
     {
-        Clamp = false;
     }
 
     public override void Read(IniFileReader ini)

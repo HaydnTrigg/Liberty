@@ -1,15 +1,16 @@
+using System;
+
 namespace Liberty.Game.Server.Space;
 
 public abstract class ServerFuseAction : FuseAction
 {
     public ServerFuseAction()
     {
-        Owner = null;
     }
 
     public ServerEquippedObject? Owner;
 
-    protected internal ServerEquippedObject RequiredOwner => Owner ?? throw new System.InvalidOperationException("The fuse action acts on no object.");
+    protected internal ServerEquippedObject RequiredOwner => Owner ?? throw new InvalidOperationException("The fuse action acts on no object.");
 
     protected internal ServerObject? FindInOwnerSystem(ObjectId id)
     {
@@ -31,15 +32,15 @@ public abstract class ServerFuseAction : FuseAction
     internal static DamageList FuseDamage(ObjectId inflictor, ClientId inflictorPlayer)
     {
         DamageList damage = new DamageList();
-        damage.SetCause(DamageCause.Fuse);
-        damage.SetInflictorId(inflictor);
-        damage.SetInflictorOwnerPlayer(inflictorPlayer);
+        damage.Cause = DamageCause.Fuse;
+        damage.InflictorId = inflictor;
+        damage.InflictorOwnerPlayer = inflictorPlayer;
         return damage;
     }
 
     internal static bool IsRelative(string? value, bool ignoreCase)
     {
-        return !string.Equals(value, "absolute", ignoreCase ? global::System.StringComparison.OrdinalIgnoreCase : global::System.StringComparison.Ordinal);
+        return !string.Equals(value, "absolute", ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
     internal static void ReadFate(string? value, ref DamageEntry.SubObjectFate fate, bool loot)

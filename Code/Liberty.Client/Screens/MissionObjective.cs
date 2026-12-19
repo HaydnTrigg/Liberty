@@ -4,15 +4,10 @@ namespace Liberty.Client.Screens;
 
 public class MissionObjective
 {
-    public FormattedText Text = new();
+    public readonly FormattedText Text = new();
     public ObjectiveState State;
 
-    protected virtual void Destruct()
-    {
-        Text.Delete();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Text.Delete();
 
     public ClientGameObject? GetObject()
     {
@@ -32,10 +27,9 @@ public class MissionObjective
 
     public bool GetLocation(ref Vector position, ref SystemId system)
     {
-        ClientGameObject? @object = GetObject();
-        if (@object != null)
+        if (GetObject() is { } @object)
         {
-            system = Player.GetSystem();
+            system = Player.System;
             position = @object.GetPosition();
             return true;
         }

@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
@@ -11,7 +12,7 @@ public abstract class ClientProjectile : ClientSimple
     public void StartConstantEffect(ArchetypeClient.Projectile clientProjectile)
     {
         Transform transform = GetConstantEffectTransform();
-        int index = GetIndex();
+        EngineInstance? index = GetInstance();
         if (!clientProjectile.ConstantEffect.IsEmpty())
         {
             CreateEffectFactory.Basic.Create(EffectArchetype.Find(clientProjectile.ConstantEffect.Id), this, index, transform, ConstantEffect);
@@ -20,12 +21,9 @@ public abstract class ClientProjectile : ClientSimple
 
     public float ConstantEffectDelay;
 
-    public EffectInstance ConstantEffect = new();
+    public readonly EffectInstance ConstantEffect = new();
 
-    public ClientProjectile(ObjectKind kind) : base(kind)
-    {
-        ConstantEffectDelay = -1.0f;
-    }
+    public ClientProjectile(ObjectKind kind) : base(kind) => ConstantEffectDelay = -1.0f;
 
     protected override void Destruct()
     {
@@ -78,10 +76,7 @@ public abstract class ClientProjectile : ClientSimple
         base.Explode(position);
     }
 
-    public virtual Transform GetConstantEffectTransform()
-    {
-        return Transform.Identity;
-    }
+    public virtual Transform GetConstantEffectTransform() => Transform.Identity;
 
     public void UpdateCommonObject(float deltaTime)
     {

@@ -1,4 +1,6 @@
 using System;
+using Liberty.Audio;
+using Liberty.Client.Audio;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 
@@ -29,10 +31,7 @@ public class ThrusterSound : Sound.Source
                 if (InteriorSound == null)
                 {
                     InteriorSound = ArchetypeClient.IniSound.Find(ThrusterConstants.InteriorSoundName);
-                    if (InteriorSound != null)
-                    {
-                        InteriorSound.AddRef();
-                    }
+                    InteriorSound?.AddRef();
                 }
             }
             Stop();
@@ -52,40 +51,25 @@ public class ThrusterSound : Sound.Source
     public ThrusterSound(ClientShip ship) : base(true)
     {
         this.Ship = ship;
-        Position = new Vector(0.0f, 0.0f, 0.0f);
         Exterior = true;
-        InteriorSound = null;
-        ExteriorSound = null;
 
         ExteriorSound = ArchetypeClient.IniSound.Find(ThrusterConstants.ExteriorSoundName);
-        if (ExteriorSound != null)
-        {
-            ExteriorSound.AddRef();
-        }
+        ExteriorSound?.AddRef();
 
         if (this.Ship.OwnerPlayer() == Player.ClientId)
         {
             InteriorSound = ArchetypeClient.IniSound.Find(ThrusterConstants.InteriorSoundName);
-            if (InteriorSound != null)
-            {
-                InteriorSound.AddRef();
-            }
+            InteriorSound?.AddRef();
         }
 
         Looping = true;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
-        if (ExteriorSound != null)
-        {
-            ExteriorSound.Release();
-        }
-        if (InteriorSound != null)
-        {
-            InteriorSound.Release();
-        }
-        base.Destruct();
+        ExteriorSound?.Release();
+        InteriorSound?.Release();
+        base.Delete();
     }
 
     public void Update()
@@ -136,7 +120,7 @@ public class ThrusterSound : Sound.Source
                 level = (force - ThrusterConstants.MinVolumeForce) /
                     (ThrusterConstants.MaxVolumeForce - ThrusterConstants.MinVolumeForce);
             }
-            SetVolume((float)(global::System.Math.Log10(level * 0.8 + 0.2) * 10.0));
+            SetVolume((float)(Math.Log10(level * 0.8 + 0.2) * 10.0));
 
             SetExterior(!(Ship.GetId() == Player.ShipId && Space.IsInside()));
         }
@@ -146,39 +130,15 @@ public class ThrusterSound : Sound.Source
         }
     }
 
-    public override bool Is3D()
-    {
-        return Exterior;
-    }
+    public override bool Is3D => Exterior;
 
-    public override bool GetPosition(out Vector position)
-    {
-        position = this.Position;
-        return true;
-    }
+    protected override Vector WorldPosition => Position;
 
-    public override bool GetVelocity(out Vector velocity)
+    public override void Describe(ref SoundSourceState state)
     {
-        velocity = Ship.GetVelocity();
-        return true;
-    }
-
-    public override bool GetConeAngles(out uint inside, out uint outside)
-    {
-        inside = (uint)FloatToLong(ThrusterConstants.InsideConeAngle);
-        outside = (uint)FloatToLong(ThrusterConstants.OutsideConeAngle);
-        return true;
-    }
-
-    public override bool GetConeOrientation(out Vector orientation)
-    {
-        orientation = Ship.GetOrientation().GetK();
-        return true;
-    }
-
-    public override bool GetConeOutsideAttenuation(out float attenuation)
-    {
-        attenuation = ThrusterConstants.OutsideConeAttenuation;
-        return true;
+        base.Describe(ref state);
+        state.Velocity = ClientSoundManager.ToAudio(Ship.GetVelocity());
+        state.Cone = new((uint)FloatToLong(ThrusterConstants.InsideConeAngle), (uint)FloatToLong(ThrusterConstants.OutsideConeAngle),
+            ClientSoundManager.ToAudio(Ship.GetOrientation().GetK()), ThrusterConstants.OutsideConeAttenuation);
     }
 }

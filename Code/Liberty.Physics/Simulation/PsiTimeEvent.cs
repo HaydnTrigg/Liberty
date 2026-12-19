@@ -8,22 +8,20 @@ internal class PsiTimeEvent : TimeEvent
 
 	public override void SimulateTimeEvent(PhysicsEnvironment environment)
 	{
-		TimeManager timeManager = environment.GetTimeManager();
-		float deltaPsiTime = environment.GetDeltaPsiTime();
-		environment._timeOfLastPsi = environment.GetCurrentTime();
-		environment._timeOfNextPsi = environment._timeOfLastPsi + deltaPsiTime;
-		float eventTime = environment._timeOfLastPsi.GetTime();
+		TimeManager timeManager = environment.TimeManager;
+		float deltaPsiTime = environment.DeltaPsiTime;
+		environment.TimeOfLastPsi = environment.CurrentTime;
+		environment.TimeOfNextPsi = environment.TimeOfLastPsi + deltaPsiTime;
+		float eventTime = environment.TimeOfLastPsi.Time;
+		MinListEnumerator enumerator = new MinListEnumerator(timeManager.EventsByTime);
+		while (enumerator.HasNextElement())
 		{
-			MinListEnumerator enumerator = new MinListEnumerator(timeManager.EventsByTime);
-			while (enumerator.HasNextElement())
-			{
-				ref MinListElement listElement = ref enumerator.GetNextElementHeader();
-				listElement.Value -= eventTime;
-			}
-			timeManager.EventsByTime.MinValue -= eventTime;
+			ref MinListElement listElement = ref enumerator.GetNextElementHeader();
+			listElement.Value -= eventTime;
 		}
-		timeManager.BaseTime = environment._timeOfLastPsi;
+		timeManager.EventsByTime.MinValue -= eventTime;
+		timeManager.BaseTime = environment.TimeOfLastPsi;
 		environment.SimulatePsi();
-		environment._timeManager.InsertEvent(this, environment._timeOfNextPsi);
+		timeManager.InsertEvent(this, environment.TimeOfNextPsi);
 	}
 }

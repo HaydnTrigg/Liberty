@@ -1,18 +1,19 @@
 using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientAttachedEffect : ClientEquip
 {
-    public EffectInstance Effect = new();
+    public readonly EffectInstance Effect = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Effect.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public ClientAttachedEffect(Equip equipment, ClientGameObject owner) : base(equipment, owner)
@@ -20,7 +21,7 @@ public class ClientAttachedEffect : ClientEquip
         if (!RequiredClientArchetype.Particles.IsEmpty())
         {
             AttachedFxEquip effectEquipment = (AttachedFxEquip)this.RequiredEquipment;
-            global::Liberty.Engine.Scene.HardpointInfo placement = default;
+            HardpointInfo placement = default;
             if (effectEquipment.GetHardpointInfo(ref placement))
             {
                 CreateEffectFactory.Basic.Create(RequiredClientArchetype.Particles, this.Owner, effectEquipment.GetParentConnector(false),

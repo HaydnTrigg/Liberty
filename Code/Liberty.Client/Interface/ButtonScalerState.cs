@@ -12,8 +12,5 @@ public class ButtonScalerState
 
     public float Duration;
 
-    public ButtonScalerState()
-    {
-        Scaling = false;
-    }
+    public ButtonScalerState() => Scaling = false;
 }

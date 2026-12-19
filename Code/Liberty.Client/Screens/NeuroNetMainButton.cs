@@ -2,6 +2,8 @@ using System;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Engine.Mathematics;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Screens;
 
@@ -40,12 +42,12 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
     public WindowControl? CurrentWindow;
     public UserCommand OpenId;
     public StringId OpenToolTip;
-    public ButtonControl?[] Buttons = new ButtonControl?[SlotCount];
-    public ButtonControl?[] Roots = new ButtonControl?[SlotCount];
-    public Vector[] ButtonPositions = new Vector[SlotCount];
-    public Vector[] WindowPositions = new Vector[SlotCount];
-    public float[] CloseScales = new float[SlotCount];
-    public Vector[] BackgroundPositions = new Vector[SlotCount];
+    public readonly ButtonControl?[] Buttons = new ButtonControl?[SlotCount];
+    public readonly ButtonControl?[] Roots = new ButtonControl?[SlotCount];
+    public readonly Vector[] ButtonPositions = new Vector[SlotCount];
+    public readonly Vector[] WindowPositions = new Vector[SlotCount];
+    public readonly float[] CloseScales = new float[SlotCount];
+    public readonly Vector[] BackgroundPositions = new Vector[SlotCount];
     public StaticControl? WindowBackground;
     public WindowControl? ClosingWindow;
     public UserCommand ClosingId;
@@ -67,28 +69,18 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
 
     public NeuroNetMainButton()
     {
-        CurrentWindow = null;
-        ClosingWindow = null;
-        OpenId = UserCommand.None;
-        ClosingId = UserCommand.None;
-        ClosingPosition = new Vector(0.0f, 0.0f, 0.0f);
-        WindowBackground = null;
-        WaitingWindow = null;
-        BigInfocard = false;
-        InventoryAfterDealerCloses = false;
-        InventoryAfterButtonsStop = false;
         Opened = this;
         StoryPending = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Opened == this)
         {
             Opened = null;
         }
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -179,22 +171,16 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         return base.Setup(parent, setup);
     }
 
-    public void SetWindowPosition(UserCommand id, in Vector position)
-    {
-        WindowPositions[ButtonSlot(id)] = position;
-    }
+    public void SetWindowPosition(UserCommand id, in Vector position) => WindowPositions[ButtonSlot(id)] = position;
 
-    public Window3D? GetButton(UserCommand id)
-    {
-        return Buttons[ButtonSlot(id)];
-    }
+    public Window3D? GetButton(UserCommand id) => Buttons[ButtonSlot(id)];
 
     public override void Update()
     {
         if (!GameMode.IsSinglePlayer() && StoryPending && CurrentWindow == null && !FrameTiming.IsSuspended())
         {
             Letterbox.Set(0.0f, 3.0f);
-            Mouse.SetEnabled(true);
+            Mouse.IsEnabled = true;
             Mouse.SetCursor("Arrow", false);
             WindowManager.NeuroNetDialogOpen = false;
             Handle(UserCommand.StoryStar);
@@ -262,7 +248,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
     {
         if (@event == UserCommand.StoryStar)
         {
-            if (WindowManager.NeuroNetDialogOpen || !Mouse.IsEnabled() || FrameTiming.IsSuspended() || LocationController.Instance.ChangingLocation)
+            if (WindowManager.NeuroNetDialogOpen || !Mouse.IsEnabled || FrameTiming.IsSuspended() || LocationController.Instance.ChangingLocation)
             {
                 return false;
             }
@@ -372,10 +358,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
 
     public void Close()
     {
-        if (CurrentWindow != null)
-        {
-            CurrentWindow.Hide();
-        }
+        CurrentWindow?.Hide();
         CurrentWindow = null;
         DestroyBackground();
         ((IButtonMover)this).Finish();
@@ -387,8 +370,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         {
             return;
         }
-        string? name = WindowName(OpenId);
-        if (name == null)
+        if (WindowName(OpenId) is not { } name)
         {
             return;
         }
@@ -399,11 +381,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         ClosingToolTip = OpenToolTip;
         int slot = ButtonSlot(ClosingId);
         ClosingPosition = OpenPosition(slot);
-        Window3D? window = WindowManager.Find(name);
-        if (window != null)
-        {
-            window.HandleCommand(WindowCommand.Hide, null, 0);
-        }
+        WindowManager.Find(name)?.HandleCommand(WindowCommand.Hide, null, 0);
         MakeBackground(1.0f);
         ((IButtonScaler)this).Begin(MoveAndScaleTime);
         ((IButtonScaler)this).Add(WindowBackground, 1.0f, OpenScale(slot));
@@ -436,8 +414,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
             DestroyBackground();
         }
         BigInfocard = false;
-        string? name = WindowName(OpenId);
-        if (name == null)
+        if (WindowName(OpenId) is not { } name)
         {
             return;
         }
@@ -529,12 +506,12 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
                 zero, false, false, false, true, false, false, 0);
         }
 
-        int instance = WindowBackground.Object.GetInstance();
+        EngineInstance? instance = WindowBackground.Object.Instance;
         Transform backgroundTransform = Transform.Identity;
-        backgroundTransform.Translation = EngineHost.Engine.GetTransform(instance).Translation;
+        backgroundTransform.Translation = (instance?.Transform ?? Transform.Identity).Translation;
         backgroundTransform.Orientation.Scale(scale);
-        EngineHost.Engine.SetTransform(instance, backgroundTransform);
-        EngineHost.Engine.UpdateInstance(instance, 0.0f);
+        instance?.Transform = backgroundTransform;
+        instance?.UpdateJoints();
     }
 
     public void DestroyBackground()
@@ -546,10 +523,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         }
     }
 
-    public bool IsWindowOpen()
-    {
-        return CurrentWindow != null;
-    }
+    public bool IsWindowOpen() => CurrentWindow != null;
 
     public void SetGroupRed(bool red)
     {
@@ -568,23 +542,10 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         SwapModel(Require(Roots[GroupSlot]), s_groupModels[(int)request], ref modelTransform);
     }
 
-    public void UseBigInfocard()
-    {
-        BigInfocard = true;
-    }
-
-    public void SetStoryPending(bool pending)
-    {
-        StoryPending = pending;
-    }
-
-    public bool IsStoryPending()
-    {
-        return StoryPending;
-    }
+    public void UseBigInfocard() => BigInfocard = true;
 
     internal const float MoveAndScaleTime = 0.3f;
-    internal static string[] s_backgroundModels = new string[] { "Interface\\NeuroNet\\NavMap\\NewNavMap\\navmap_background.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Chat\\CHAT_background.cmp", "Interface\\intro\\objects\\MULTI_attentionreq'd.cmp" };
+    internal static readonly string[] s_backgroundModels = new string[] { "Interface\\NeuroNet\\NavMap\\NewNavMap\\navmap_background.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", "Interface\\NeuroNet\\Chat\\CHAT_background.cmp", "Interface\\intro\\objects\\MULTI_attentionreq'd.cmp" };
     internal const StringId IdsNavMapTip = (StringId)1020;
     internal const StringId IdsInventoryTip = (StringId)1005;
     internal const StringId IdsMissionLogTip = (StringId)1057;
@@ -592,7 +553,7 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
     internal const StringId IdsHelpTip = (StringId)1392;
     internal const StringId IdsChatTip = (StringId)1077;
     internal const StringId IdsGroupTip = (StringId)1376;
-    internal static string[] s_groupModels = new string[] { "interface\\NeuroNet\\icons\\NN_request.3db", "interface\\NeuroNet\\icons\\NN_traderequest.3db", "interface\\NeuroNet\\icons\\NN_grouprequest.3db" };
+    internal static readonly string[] s_groupModels = new string[] { "interface\\NeuroNet\\icons\\NN_request.3db", "interface\\NeuroNet\\icons\\NN_traderequest.3db", "interface\\NeuroNet\\icons\\NN_grouprequest.3db" };
     internal const int GroupSlot = 6;
 
     internal static int ButtonSlot(UserCommand id)
@@ -637,19 +598,19 @@ public class NeuroNetMainButton : WindowControl, Event.IHandler, IButtonMover, I
         return null;
     }
 
-    internal static void SwapModel(ButtonControl control, string model, ref global::Liberty.Engine.Mathematics.Transform modelTransform)
+    internal static void SwapModel(ButtonControl control, string model, ref Transform modelTransform)
     {
-        if (control.Object.GetInstance() != -1)
+        if (control.Object.Instance != null)
         {
-            modelTransform = EngineHost.Engine.GetTransform(control.Object.GetInstance());
+            modelTransform = control.Object.Instance?.Transform ?? Transform.Identity;
         }
         control.ModelFile = model;
         control.Object.Release();
         control.Object.Load(model, null, false);
-        if (control.Object.GetInstance() != -1)
+        if (control.Object.Instance != null)
         {
-            EngineHost.Engine.SetTransform(control.Object.GetInstance(), modelTransform);
-            EngineHost.Engine.UpdateInstance(control.Object.GetInstance(), 0.0f);
+            control.Object.Instance?.Transform = modelTransform;
+            control.Object.Instance?.UpdateJoints();
         }
     }
 

@@ -1,3 +1,5 @@
+using Liberty.Graphics;
+
 namespace Liberty.Client.Interface;
 
 public class WindowObject : Window3D
@@ -28,12 +30,12 @@ public class WindowObject : Window3D
         Object.UpdateInstance();
     }
 
-    public Object3D Object = new();
+    public readonly Object3D Object = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Object.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Draw()
@@ -42,8 +44,8 @@ public class WindowObject : Window3D
             return;
 
         base.Draw();
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-        RenderHost.Pipeline.SetZWriteEnable(true);
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+        RenderHost.Pipeline.States.ZWriteEnable = true;
         Object.Draw(WindowManager.Camera, false, 1.0f);
     }
 

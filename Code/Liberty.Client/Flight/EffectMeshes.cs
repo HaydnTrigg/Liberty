@@ -1,21 +1,25 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Graphics;
+using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Flight;
 
 public static class EffectMeshes
 {
-    public static bool CreateFactory(ref global::Liberty.Rendering.Alchemy.IFxMeshFactory? factory)
+    public static bool CreateFactory(ref IFxMeshFactory? factory)
     {
         factory = new Factory();
         return true;
     }
 
-    public class Mesh : ObjectHandle, global::Liberty.Rendering.Alchemy.IFxMesh
+    public class Mesh : ObjectHandle, IFxMesh
     {
-        protected override void Destruct()
+        public override void Delete()
         {
             Destroy();
-            base.Destruct();
+            base.Delete();
         }
 
         public virtual Transform Transform
@@ -24,47 +28,43 @@ public static class EffectMeshes
             set => SetTransform(value);
         }
 
-        public virtual void Update(float seconds)
-        {
-            EngineHost.Engine.UpdateInstance(Instance, seconds);
-        }
+        public virtual void Update(float seconds) => Instance?.UpdateJoints();
 
-        public virtual void Render(global::Liberty.Engine.Cameras.IFxCamera camera)
+        public virtual void Render(IFxCamera camera)
         {
-            using global::Liberty.Graphics.ScopedRenderState depthWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
-            using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
-            DrawInstance((global::Liberty.Engine.Cameras.IRenderCamera)camera, skipCulling: true);
+            using ScopedState<bool> depthWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
+            using ScopedState<CompareFunction> depthFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.LessEqual);
+            DrawInstance((IRenderCamera)camera, skipCulling: true);
         }
 
         public virtual void Destroy()
         {
             ModelLibraryRegister.Release(ref ModelMaterials);
-            if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            if (Instance != null)
             {
-                EngineHost.Engine.DestroyInstance(Instance);
-                Instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+                Instance?.Destroy();
+                Instance = null;
             }
         }
     }
 
-    public class Factory : global::Liberty.Rendering.Alchemy.IFxMeshFactory
+    public class Factory : IFxMeshFactory
     {
-        public virtual global::Liberty.Rendering.Alchemy.IFxMesh? Create(string? name, Vector position)
+        public virtual IFxMesh? Create(string? name, Vector position)
         {
             string file = $"fx\\misc\\{name}.3db";
             file = file.Length > 31 ? file[..31] : file;
 
-            int archetype = default;
-            if (!Archetype.Load(file, ref archetype))
+            if (!Archetype.Load(file, out ArchetypeLease? archetype))
             {
                 return null;
             }
 
             Mesh mesh = new Mesh();
             mesh.LoadMaterials(file, null);
-            mesh.Create(archetype);
+            mesh.Create(archetype?.Archetype);
             mesh.SetPosition(position);
-            EngineHost.Engine.ReleaseArchetype(archetype);
+            archetype?.Dispose();
             return mesh;
         }
     }

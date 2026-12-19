@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
@@ -12,10 +14,6 @@ namespace Liberty.Client;
 
 public class GameClient : IClient, IChatClient
 {
-    public GameClient()
-    {
-    }
-
     public void SendCreateSolar(ClientId client, SolarCreateInfo packet)
     {
         if (!PhysicsSystem.AnyActive())
@@ -30,7 +28,7 @@ public class GameClient : IClient, IChatClient
         {
             if (!solar.FindCommonObject(packet.Id))
             {
-                GameLog.Warning($"SendCreateSolar: object {packet.Id} not found.");
+                Log.Warning($"SendCreateSolar: object {packet.Id} not found.");
                 solar.Delete();
                 return;
             }
@@ -65,10 +63,10 @@ public class GameClient : IClient, IChatClient
         Solar commonSolar = solar.CommonSolar();
         commonSolar.GetArchetype().RequiredClientObject.Load();
         ArchetypeClient.LoadEquipment(equipment);
-        MaterialHookups.HookUpInstance(commonSolar.GetIndex());
+        MaterialHookups.HookUpInstance(commonSolar.Instance);
         solar.OnCreated();
         solar.SetListed(packet.Flagged);
-        ObjectDatabase.Add(solar, false);
+        ObjectDatabase.Add(solar);
         commonSolar.EnableCollisions(true);
 
         ClientGameObject? player = Space.GetPlayer();
@@ -97,11 +95,7 @@ public class GameClient : IClient, IChatClient
                 position.Y = solarCenter.Y - distance;
             }
 
-            Ship? ship = Ship.Cast(player.Link.CommonObject);
-            if (ship != null)
-            {
-                ship.BeamObject(position, player.GetOrientation(), false);
-            }
+            Ship.Cast(player.Link.CommonObject)?.BeamObject(position, player.GetOrientation(), false);
         }
     }
 
@@ -119,7 +113,7 @@ public class GameClient : IClient, IChatClient
         {
             if (!ship.FindCommonObject(packet.Id))
             {
-                GameLog.Warning($"SendCreateShip: object {packet.Id} not found.");
+                Log.Warning($"SendCreateShip: object {packet.Id} not found.");
                 ship.Delete();
                 return;
             }
@@ -164,10 +158,10 @@ public class GameClient : IClient, IChatClient
         Ship commonShip = ship.CommonShip();
         commonShip.GetArchetype().RequiredClientObject.Load();
         ArchetypeClient.LoadEquipment(equipment);
-        MaterialHookups.HookUpInstance(commonShip.GetIndex());
+        MaterialHookups.HookUpInstance(commonShip.Instance);
         ship.OnCreated();
         ship.SetListed(packet.Flagged);
-        ObjectDatabase.Add(ship, false);
+        ObjectDatabase.Add(ship);
 
         if (!GameMode.IsSinglePlayer())
         {
@@ -199,7 +193,7 @@ public class GameClient : IClient, IChatClient
             {
                 if (!loot.FindCommonObject(item.Id))
                 {
-                    GameLog.Warning("SendCreateLoot: object not found.");
+                    Log.Warning("SendCreateLoot: object not found.");
                     loot.Delete();
                     continue;
                 }
@@ -233,16 +227,15 @@ public class GameClient : IClient, IChatClient
             }
 
             Require(Loot.Cast(loot)).GetArchetype().RequiredClientObject.Load();
-            MaterialHookups.HookUpInstance(loot.GetIndex());
+            MaterialHookups.HookUpInstance(loot.GetInstance());
             loot.OnCreated();
             loot.SetListed(item.Flagged);
-            ObjectDatabase.Add(loot, false);
+            ObjectDatabase.Add(loot);
         }
 
         if (packet.Kind == LootKind.Jettisoned)
         {
-            ClientGameObject? @object = ObjectDatabase.FindById(packet.OwnerId, ObjectKind.Ship);
-            if (@object != null)
+            if (ObjectDatabase.FindById(packet.OwnerId, ObjectKind.Ship) is { } @object)
             {
                 ((ClientShip)@object).PlayJettisonSound();
             }
@@ -291,9 +284,9 @@ public class GameClient : IClient, IChatClient
         {
             Mine commonMine = Require(Mine.Cast(mine));
             commonMine.GetArchetype().RequiredClientObject.Load();
-            MaterialHookups.HookUpInstance(commonMine.GetIndex());
+            MaterialHookups.HookUpInstance(commonMine.Instance);
             mine.OnCreated();
-            ObjectDatabase.Add(mine, false);
+            ObjectDatabase.Add(mine);
         }
 
         ShowLaunch(packet.OwnerId, packet.LauncherId, packet.Position, packet.Velocity);
@@ -341,9 +334,9 @@ public class GameClient : IClient, IChatClient
         {
             CounterMeasure commonCounterMeasure = Require(CounterMeasure.Cast(counterMeasure));
             commonCounterMeasure.GetArchetype().RequiredClientObject.Load();
-            MaterialHookups.HookUpInstance(commonCounterMeasure.GetIndex());
+            MaterialHookups.HookUpInstance(commonCounterMeasure.Instance);
             counterMeasure.OnCreated();
-            ObjectDatabase.Add(counterMeasure, false);
+            ObjectDatabase.Add(counterMeasure);
         }
 
         ShowLaunch(packet.OwnerId, packet.LauncherId, packet.Position, packet.Velocity);
@@ -392,9 +385,9 @@ public class GameClient : IClient, IChatClient
         if (found)
         {
             Require(Guided.Cast(guided)).GetArchetype().RequiredClientObject.Load();
-            MaterialHookups.HookUpInstance(guided.GetIndex());
+            MaterialHookups.HookUpInstance(guided.GetInstance());
             guided.OnCreated();
-            ObjectDatabase.Add(guided, false);
+            ObjectDatabase.Add(guided);
         }
 
         ShowLaunch(packet.OwnerId, packet.LauncherId, packet.Position, -new Matrix3(packet.Orientation).GetK());
@@ -402,15 +395,14 @@ public class GameClient : IClient, IChatClient
 
     public void SendDestroyObject(ClientId client, DestroyObjectPacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Id, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Id, ObjectKind.Any) is not { } @object)
         {
             return;
         }
 
         if (Space.IsPlayerShip(packet.Id))
         {
-            if (packet.Type == DestroyType.Fuse)
+            if (packet.Destruction == DestroyType.Fuse)
             {
                 Player.RequestHullStatus(0.0f);
             }
@@ -422,8 +414,8 @@ public class GameClient : IClient, IChatClient
             Require(SimpleObject.Cast(@object)).Connect(ObjectDatabase.Instance);
         }
 
-        @object.Destroy(packet.Type);
-        if (!GameMode.IsSinglePlayer() && packet.Type == DestroyType.Vanish)
+        @object.Destroy(packet.Destruction);
+        if (!GameMode.IsSinglePlayer() && packet.Destruction == DestroyType.Vanish)
         {
             ObjectDatabase.Remove(@object);
             @object.Delete();
@@ -432,15 +424,13 @@ public class GameClient : IClient, IChatClient
 
     public void SendUpdateObject(ClientId client, SimpleObjectUpdateInfo packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.ObjectId, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.ObjectId, ObjectKind.Any) is not { } @object)
         {
             return;
         }
 
         PhysicsSystem.UpdateRemoteControl(Require(SimpleObject.Cast(@object)), packet.Position, packet.Direction, packet.Timestamp);
-        Ship? ship = Ship.Cast(@object);
-        if (ship != null)
+        if (Ship.Cast(@object) is { } ship)
         {
             ship.SetThrottle(packet.Throttle);
             ship.OwnBehavior = (BehaviorType)(byte)packet.State;
@@ -449,8 +439,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendDamageObject(ClientId client, ObjectId @object, DamageList damage)
     {
-        ClientGameObject? target = ObjectDatabase.FindById(@object, ObjectKind.Any);
-        if (target == null)
+        if (ObjectDatabase.FindById(@object, ObjectKind.Any) is not { } target)
         {
             return;
         }
@@ -480,25 +469,23 @@ public class GameClient : IClient, IChatClient
             }
             else if (SubObjectIds.IsCollisionGroupId(entry.SubObjectId))
             {
-                CollisionGroupInstance? group = Require(equippedObject).CollisionGroupManager.FindById(entry.SubObjectId);
-                if (group != null)
+                if (Require(equippedObject).CollisionGroupManager.FindById(entry.SubObjectId) is { } group)
                 {
                     Player.SetCollisionGroupHealth(entry.SubObjectId, group.GetRelativeHealth());
                 }
             }
             else if (entry.SubObjectId == SubObjectIds.Root)
             {
-                Player.SetHullStatus(Require(equippedObject).GetRelativeHealth());
+                Player.HullStatus = Require(equippedObject).GetRelativeHealth();
             }
         }
     }
 
     public void SendActivateObject(ClientId client, ActivateObjectPacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Id, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Id, ObjectKind.Any) is not { } @object)
         {
-            GameLog.Warning("SendActivateObject: object not found, probably a jump gate closing in the system just left.");
+            Log.Warning("SendActivateObject: object not found, probably a jump gate closing in the system just left.");
             return;
         }
 
@@ -508,14 +495,13 @@ public class GameClient : IClient, IChatClient
         }
         else if (@object.Kind == ObjectKind.Ship)
         {
-            GameLog.Error("Combat mode no longer supported! (Ignorable)");
+            Log.Error("Combat mode no longer supported! (Ignorable)");
         }
     }
 
     public void SendExplodeAsteroidMine(ClientId client, ExplodeAsteroidMinePacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.AsteroidId, ObjectKind.Asteroid);
-        if (@object != null)
+        if (ObjectDatabase.FindById(packet.AsteroidId, ObjectKind.Asteroid) is { } @object)
         {
             Vector position = Require(@object.Link.CommonObject).GetPosition() + packet.Position;
             @object.Explode(position);
@@ -545,25 +531,19 @@ public class GameClient : IClient, IChatClient
 
     public void SendRemoteObjectCargoUpdate(ClientId client, ObjectId shipId, EquipmentItemVector cargo)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(shipId, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(shipId, ObjectKind.Any) is not { } @object)
         {
             return;
         }
 
-        Ship? ship = Ship.Cast(@object.Link.CommonObject);
-        if (ship != null)
-        {
-            ship.SyncCargo(new EquipmentItemList(cargo));
-        }
+        Ship.Cast(@object.Link.CommonObject)?.SyncCargo(new EquipmentItemList(cargo));
     }
 
     public void SendObjectCargoUpdate(ClientId client, ObjectId @object, EquipmentItem item)
     {
         if (!GameMode.IsSinglePlayer())
         {
-            EquippedObject? equippedObject = EquippedObject.Cast(ObjectDatabase.FindById(@object, ObjectKind.Any));
-            if (equippedObject != null)
+            if (EquippedObject.Cast(ObjectDatabase.FindById(@object, ObjectKind.Any)) is { } equippedObject)
             {
                 Equip? equipment = equippedObject.EquipManager.FindById(item.GetId());
                 if (equipment == null)
@@ -599,76 +579,44 @@ public class GameClient : IClient, IChatClient
 
     public void SendShipGroup(ClientId client, ObjectId shipId, uint groupId)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(shipId, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(shipId, ObjectKind.Any) is not { } @object)
         {
             return;
         }
 
-        Ship? ship = Ship.Cast(@object.Link.CommonObject);
-        if (ship != null)
-        {
-            ship.PlayerGroupId = groupId;
-        }
+        Ship.Cast(@object.Link.CommonObject)?.PlayerGroupId = groupId;
     }
 
     public void SendShipAffiliation(ClientId client, ObjectId shipId, ReputationGroupId affiliation)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(shipId, ObjectKind.Any);
-        if (@object != null)
+        if (ObjectDatabase.FindById(shipId, ObjectKind.Any) is { } @object)
         {
-            EquippedObject? equippedObject = EquippedObject.Cast(@object.Link.CommonObject);
-            if (equippedObject != null)
+            if (EquippedObject.Cast(@object.Link.CommonObject) is { } equippedObject)
             {
                 Reputation.Vibe.SetAffiliation(equippedObject.Vibe, affiliation, true);
             }
         }
         else if (Player.ShipId == shipId)
         {
-            Reputation.Vibe.SetAffiliation(Player.GetReputation(), affiliation, true);
+            Reputation.Vibe.SetAffiliation(Player.Reputation, affiliation, true);
         }
     }
 
-    public void SendFireWeapon(ClientId client, FireWeaponRequest packet)
-    {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Object, ObjectKind.Any);
-        if (@object != null)
-        {
-            @object.FireWeapons(global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(packet.HardpointIds), (uint)packet.HardpointIds.Count, packet.Target, ClientId.None);
-        }
-    }
+    public void SendFireWeapon(ClientId client, FireWeaponRequest packet) =>
+        ObjectDatabase.FindById(packet.Object, ObjectKind.Any)?.FireWeapons(CollectionsMarshal.AsSpan(packet.HardpointIds), (uint)packet.HardpointIds.Count, packet.Target, ClientId.None);
 
-    public void SendActivateEquipment(ClientId client, ActivateEquipmentRequest packet)
-    {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Any);
-        if (@object != null)
-        {
-            @object.ToggleItem(packet.Id, packet.Activate, ClientId.None);
-        }
-    }
+    public void SendActivateEquipment(ClientId client, ActivateEquipmentRequest packet) =>
+        ObjectDatabase.FindById(packet.Ship, ObjectKind.Any)?.ToggleItem(packet.Id, packet.Activate, ClientId.None);
 
-    public void SendActivateCruise(ClientId client, ActivateCruiseRequest packet)
-    {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (@object != null)
-        {
-            @object.ToggleCruise(packet.Activate, packet.Disrupted, ClientId.None);
-        }
-    }
+    public void SendActivateCruise(ClientId client, ActivateCruiseRequest packet) =>
+        ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship)?.ToggleCruise(packet.Activate, packet.Disrupted, ClientId.None);
 
-    public void SendActivateThrusters(ClientId client, ActivateThrustersRequest packet)
-    {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (@object != null)
-        {
-            @object.ToggleThrusters(packet.Activate, ClientId.None);
-        }
-    }
+    public void SendActivateThrusters(ClientId client, ActivateThrustersRequest packet) =>
+        ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship)?.ToggleThrusters(packet.Activate, ClientId.None);
 
     public void SendSetTarget(ClientId client, SetTargetRequest packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Any) is not { } @object)
         {
             return;
         }
@@ -691,8 +639,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendTractorObjects(ClientId client, TractorRequest packet)
     {
-        ClientGameObject? ship = ObjectDatabase.FindById(packet.Ship, ObjectKind.Any);
-        if (ship == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Any) is not { } ship)
         {
             return;
         }
@@ -700,8 +647,7 @@ public class GameClient : IClient, IChatClient
         List<SpaceObject> objects = [];
         foreach (ObjectId id in packet.Objects)
         {
-            ClientGameObject? @object = ObjectDatabase.FindById(id, ObjectKind.Any);
-            if (@object != null)
+            if (ObjectDatabase.FindById(id, ObjectKind.Any) is { } @object)
             {
                 objects.Add(@object);
             }
@@ -715,23 +661,14 @@ public class GameClient : IClient, IChatClient
 
     public void SendItemTractored(ClientId client, ItemTractoredPacket packet)
     {
-        ClientGameObject? ship = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (ship != null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship) is { } ship)
         {
-            ClientTractor? tractor = ((ClientEquippedObject)ship).GetClientEquip(packet.Tractor) as ClientTractor;
-            if (tractor != null)
-            {
-                tractor.ItemTractored(packet.Loot, packet.Count);
-            }
+            (((ClientEquippedObject)ship).GetClientEquip(packet.Tractor) as ClientTractor)?.ItemTractored(packet.Loot, packet.Count);
         }
 
         if (!GameMode.IsSinglePlayer())
         {
-            Loot? loot = Loot.Cast(ObjectDatabase.FindById(packet.Loot, ObjectKind.Loot));
-            if (loot != null)
-            {
-                loot.Units -= packet.Count;
-            }
+            Loot.Cast(ObjectDatabase.FindById(packet.Loot, ObjectKind.Loot))?.Units -= packet.Count;
         }
     }
 
@@ -739,21 +676,15 @@ public class GameClient : IClient, IChatClient
     {
         if (!GameMode.IsSinglePlayer())
         {
-            EquippedObject? equippedObject = EquippedObject.Cast(ObjectDatabase.FindById(packet.Ship, ObjectKind.Any));
-            if (equippedObject != null)
+            if (EquippedObject.Cast(ObjectDatabase.FindById(packet.Ship, ObjectKind.Any)) is { } equippedObject)
             {
-                CargoEquip? cargo = CargoEquip.Cast(equippedObject.EquipManager.FindById(packet.Id));
-                if (cargo != null)
-                {
-                    cargo.RemoveFromStack(packet.Count);
-                }
+                CargoEquip.Cast(equippedObject.EquipManager.FindById(packet.Id))?.RemoveFromStack(packet.Count);
             }
         }
 
         if (Space.IsPlayerShip(packet.Ship))
         {
-            EquipmentItem? description = Player.FindEquipment(packet.Id);
-            if (description != null)
+            if (Player.FindEquipment(packet.Id) is { } description)
             {
                 Player.RemoveItem(description.Id, packet.Count);
             }
@@ -762,11 +693,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendJettisonCargo(ClientId client, JettisonCargoRequest packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Any);
-        if (@object != null)
-        {
-            @object.JettisonCargo(packet.Slot, packet.Count, ClientId.None);
-        }
+        ObjectDatabase.FindById(packet.Ship, ObjectKind.Any)?.JettisonCargo(packet.Slot, packet.Count, ClientId.None);
 
         if (Space.IsPlayerShip(packet.Ship))
         {
@@ -774,10 +701,7 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendSetWeaponGroup(ClientId client, string groups)
-    {
-        WeaponGroups.Instance.SetFromServerText(groups);
-    }
+    public void SendSetWeaponGroup(ClientId client, string groups) => WeaponGroups.Instance.SetFromServerText(groups);
 
     public void SendGoTradelane(ClientId client, GoTradelaneRequest packet)
     {
@@ -790,11 +714,7 @@ public class GameClient : IClient, IChatClient
         TellPlayerBehavior(laneEvent);
 
         ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        Ship? ship = Ship.Cast(@object);
-        if (ship != null)
-        {
-            ship.UseTradelane(true);
-        }
+        Ship.Cast(@object)?.UseTradelane(true);
 
         ClientGameObject? entranceRing = ObjectDatabase.FindById(packet.FirstRing, ObjectKind.Solar);
         ClientGameObject? exitRing = ObjectDatabase.FindById(packet.SecondRing, ObjectKind.Solar);
@@ -811,17 +731,12 @@ public class GameClient : IClient, IChatClient
         laneEvent.EntryRing = entranceRing;
         TellPlayerBehavior(laneEvent);
 
-        ClientGameObject? @object = ObjectDatabase.FindById(ship, ObjectKind.Ship);
-        if (@object == null)
+        if (ObjectDatabase.FindById(ship, ObjectKind.Ship) is not { } @object)
         {
             return;
         }
 
-        Ship? commonShip = Ship.Cast(@object);
-        if (commonShip != null)
-        {
-            commonShip.UseTradelane(false);
-        }
+        Ship.Cast(@object)?.UseTradelane(false);
         TradeLane.StopTravel(@object);
     }
 
@@ -833,21 +748,19 @@ public class GameClient : IClient, IChatClient
 
     public void SendSystemSwitchOut(ClientId client, SystemSwitchOutPacket packet)
     {
-        ClientGameObject? ship = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (ship == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship) is not { } ship)
         {
             return;
         }
 
-        ClientGameObject? gate = ObjectDatabase.FindById(packet.Gate, ObjectKind.Solar);
-        if (gate == null)
+        if (ObjectDatabase.FindById(packet.Gate, ObjectKind.Solar) is not { } gate)
         {
-            GameLog.Error("SendSystemSwitchOut: the gate was not found");
+            Log.Error("SendSystemSwitchOut: the gate was not found");
             return;
         }
         if (gate.Kind != ObjectKind.Solar)
         {
-            GameLog.Warning("SendSystemSwitchOut: the gate is not a solar");
+            Log.Warning("SendSystemSwitchOut: the gate is not a solar");
         }
 
         ObjectType type = ObjectType.None;
@@ -862,7 +775,7 @@ public class GameClient : IClient, IChatClient
         if (ship != Space.GetPlayer())
         {
             ship.SetOwnerPlayer(Space.GetClientId());
-            Require(EquippedObject.Cast(ship)).SetControlExclusion(new ControlExclusion { Behavior = true });
+            Require(EquippedObject.Cast(ship)).ControlExclusion = new ControlExclusion { Behavior = true };
         }
 
         if (type is ObjectType.JumpGate or ObjectType.JumpHole)
@@ -877,8 +790,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendSystemSwitchIn(ClientId client, SystemSwitchInPacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship) is not { } @object)
         {
             return;
         }
@@ -896,8 +808,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendLand(ClientId client, LandPacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship) is not { } @object)
         {
             return;
         }
@@ -924,10 +835,9 @@ public class GameClient : IClient, IChatClient
 
     public void SendLaunch(ClientId client, LaunchPacket packet)
     {
-        ClientGameObject? ship = ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship);
-        if (ship == null)
+        if (ObjectDatabase.FindById(packet.Ship, ObjectKind.Ship) is not { } ship)
         {
-            GameLog.Warning($"SendLaunch: launching object {packet.Ship} not found.");
+            Log.Warning($"SendLaunch: launching object {packet.Ship} not found.");
             return;
         }
 
@@ -950,19 +860,17 @@ public class GameClient : IClient, IChatClient
 
     public void SendFormationUpdate(ClientId client, ObjectId ship, ref Vector offset)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
         {
             player.SetFormationLeader(ObjectDatabase.FindById(ship, ObjectKind.Any));
             player.SetFormationOffset(offset);
         }
     }
 
-    public void SendSetDirective(ClientId client, in SetDirectivePacket packet)
+    public void SendSetDirective(ClientId client, SetDirectivePacket packet)
     {
         Ship? ship = Ship.Cast(Space.GetPlayer());
-        BehaviorManager? behaviorManager = ship != null ? ship.GetBehaviorInterface() : null;
-        if (behaviorManager == null)
+        if ((ship != null ? ship.GetBehaviorInterface() : null) is not { } behaviorManager)
         {
             return;
         }
@@ -1052,8 +960,7 @@ public class GameClient : IClient, IChatClient
 
     public void SendRequestSpaceScript(ClientId client, RequestSpaceScriptPacket packet)
     {
-        ClientGameObject? @object = ObjectDatabase.FindById(packet.Object, ObjectKind.Any);
-        if (@object == null)
+        if (ObjectDatabase.FindById(packet.Object, ObjectKind.Any) is not { } @object)
         {
             return;
         }
@@ -1069,17 +976,12 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendSetCamera(ClientId client, SetCameraPacket packet)
-    {
+    public void SendSetCamera(ClientId client, SetCameraPacket packet) =>
         Space.SetStaticCamera(new Transform(new Matrix3(packet.Orientation), packet.Position));
-    }
 
-    public void SendRevertCamera(ClientId client)
-    {
-        Space.SetView("player");
-    }
+    public void SendRevertCamera(ClientId client) => Space.SetView("player");
 
-    public void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, global::System.ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool toPlayerShip)
+    public void SendComm(ClientId client, ObjectId sender, ObjectId receiver, uint voice, Costume costume, StringId name, ReadOnlySpan<uint> lines, int lineCount, StringId type, float radioSilence, bool toPlayerShip)
     {
         RadioMessage message = new();
         if (lineCount > RadioMessage.MaxLines)
@@ -1110,15 +1012,9 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendNeuralNetMessage(ClientId client, uint message)
-    {
-        Messaging.Say(message);
-    }
+    public void SendNeuralNetMessage(ClientId client, uint message) => Messaging.Say(message);
 
-    public void SendLoadHint(ClientId client, Costume costume)
-    {
-        HudReceiver.PreloadHead(costume);
-    }
+    public void SendLoadHint(ClientId client, Costume costume) => HudReceiver.PreloadHead(costume);
 
     public void SendPlaySoundEffect(ClientId client, uint sound)
     {
@@ -1127,17 +1023,12 @@ public class GameClient : IClient, IChatClient
         Sound.Play(ArchetypeClient.IniSound.Find(id), null, false);
     }
 
-    public void SendSetMusic(ClientId client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration)
-    {
+    public void SendSetMusic(ClientId client, uint spaceMusic, uint dangerMusic, uint battleMusic, uint overrideMusic, bool playOnce, float crossFadeDuration) =>
         CurrentSystem.SetMusicOverride(spaceMusic, dangerMusic, battleMusic, overrideMusic, crossFadeDuration, playOnce);
-    }
 
-    public void SendCancelMusic(ClientId client)
-    {
-        CurrentSystem.ClearMusicOverride();
-    }
+    public void SendCancelMusic(ClientId client) => CurrentSystem.ClearMusicOverride();
 
-    public void SendSetVisitedState(ClientId client, global::System.Collections.Generic.List<VisitEntry> visits)
+    public void SendSetVisitedState(ClientId client, List<VisitEntry> visits)
     {
         foreach (VisitEntry visit in visits)
         {
@@ -1153,40 +1044,23 @@ public class GameClient : IClient, IChatClient
         for (int waypointIndex = 0; waypointIndex < waypointCount; waypointIndex++)
         {
             BestPathWaypoint waypoint = path.Waypoints[waypointIndex];
-            ObjectId @object = waypointIndex == waypointCount - 1 ? Player.GetBestPathObject() : waypoint.Object;
+            ObjectId @object = waypointIndex == waypointCount - 1 ? Player.BestPathObject : waypoint.Object;
             Player.AddWaypoint(waypoint.Position, waypoint.System, @object);
         }
     }
 
-    public void SendRequestPlayerStats(ClientId client, PlayerStats stats)
-    {
-        NeuroNetPlayerInfo.ReceiveStatistics(stats);
-    }
+    public void SendRequestPlayerStats(ClientId client, PlayerStats stats) => NeuroNetPlayerInfo.ReceiveStatistics(stats);
 
-    public void SendPopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons)
-    {
+    public void SendPopUpDialog(ClientId client, FormattedText title, FormattedText text, DialogButtons buttons) =>
         NeuroNetMissionMessage.ShowPopUp(title, text, buttons);
-    }
 
-    public void SendRequestGroupPositions(ClientId client, global::System.Collections.Generic.List<GroupPosition> positions)
-    {
-        NeuroNetNavMap.SetGroupPositions(positions);
-    }
+    public void SendRequestGroupPositions(ClientId client, List<GroupPosition> positions) => NeuroNetNavMap.SetGroupPositions(positions);
 
-    public void SendSetMissionLog(ClientId client, MissionLogData log)
-    {
-        NeuroNetStoryStar.SetMissionLog(log);
-    }
+    public void SendSetMissionLog(ClientId client, MissionLogData log) => NeuroNetStoryStar.SetMissionLog(log);
 
-    public void SendSetInterfaceState(ClientId client, InterfaceState state)
-    {
-        Hud.SetInterfaceState(state);
-    }
+    public void SendSetInterfaceState(ClientId client, InterfaceState state) => Hud.SetInterfaceState(state);
 
-    public void SendRequestRankLevel(ClientId client, int level)
-    {
-        Player.SetRankLevel((uint)level);
-    }
+    public void SendRequestRankLevel(ClientId client, int level) => Player.RankLevel = (uint)level;
 
     public void SendScanNotify(ClientId client, ObjectId scanner, GoodId good)
     {
@@ -1196,17 +1070,14 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendPlayerGroup(ClientId client, ClientId player, uint groupId)
-    {
-        Chat.SetMemberGroupId(player, groupId);
-    }
+    public void SendPlayerGroup(ClientId client, ClientId player, uint groupId) => Chat.SetMemberGroupId(player, groupId);
 
     public void SendPlayerRank(ClientId client, ClientId player, uint rank)
     {
         Chat.SetMemberRank(player, rank);
         if (client == player)
         {
-            Reputation.Vibe.SetRank(Player.GetReputation(), rank);
+            Reputation.Vibe.SetRank(Player.Reputation, rank);
         }
         if (GameMode.IsSinglePlayer())
         {
@@ -1214,10 +1085,7 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendPlayerSystem(ClientId client, ClientId player, SystemId system)
-    {
-        Chat.SetMemberSystem(player, system);
-    }
+    public void SendPlayerSystem(ClientId client, ClientId player, SystemId system) => Chat.SetMemberSystem(player, system);
 
     public void SendGroupMission(ClientId client, uint mission, ClientId setBy)
     {
@@ -1229,12 +1097,9 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendMessageOfTheDay(ClientId client, string text)
-    {
-        Chat.SetMessageOfTheDay(text);
-    }
+    public void SendMessageOfTheDay(ClientId client, string text) => Chat.SetMessageOfTheDay(text);
 
-    public void SendFormationMembers(ClientId client, global::System.Collections.Generic.List<ObjectId> list)
+    public void SendFormationMembers(ClientId client, List<ObjectId> list)
     {
         if (GameMode.IsSinglePlayer())
         {
@@ -1252,10 +1117,7 @@ public class GameClient : IClient, IChatClient
     {
     }
 
-    public bool Startup(uint maxPlayers, uint port)
-    {
-        return true;
-    }
+    public bool Startup(uint maxPlayers, uint port) => true;
 
     public void Shutdown()
     {
@@ -1265,10 +1127,7 @@ public class GameClient : IClient, IChatClient
     {
     }
 
-    public double GetLinkSaturation(ClientId client)
-    {
-        return 0.0;
-    }
+    public double GetLinkSaturation(ClientId client) => 0.0;
 
     public class SwitchOutEvent : ObjectGoneEvent
     {
@@ -1312,8 +1171,7 @@ public class GameClient : IClient, IChatClient
 
     internal static void TellPlayerBehavior(BehaviorEvent behaviorEvent)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
@@ -1321,7 +1179,7 @@ public class GameClient : IClient, IChatClient
         Require(EquippedObject.Cast(player)).GetBehaviorInterface()?.Receive(behaviorEvent);
     }
 
-    public static GameClient Instance = new();
+    public static readonly GameClient Instance = new();
 
     public void DropClient(ClientId client)
     {
@@ -1368,15 +1226,12 @@ public class GameClient : IClient, IChatClient
             relations, info.FirstName, info.SecondName, name);
     }
 
-    public void SendSetMissionMessage(ClientId client, SetMissionMessagePacket info)
-    {
-        NeuroNetStoryStar.SetMissionMessage(info.Text, (MissionMessageType)info.Type);
-    }
+    public void SendSetMissionMessage(ClientId client, SetMissionMessagePacket info) => NeuroNetStoryStar.SetMissionMessage(info.Text, info.Kind);
 
     public void SendSetMissionObjectives(ClientId client, SetMissionObjectivesPacket info)
     {
         Player.ClearObjectives();
-        if ((info.Title.StringId == StringId.None || info.Title.StringId == FormattedStringIds.IdsSpace) && Player.GetWaypointCount() > 0 &&
+        if ((info.Title.StringId == StringId.None || info.Title.StringId == FormattedStringIds.IdsSpace) && Player.WaypointCount > 0 &&
             info.MissionType == MissionKind.Story)
         {
             return;
@@ -1425,10 +1280,7 @@ public class GameClient : IClient, IChatClient
         }
     }
 
-    public void SendSetCash(ClientId client, uint cash)
-    {
-        Player.SetCash((int)cash, false);
-    }
+    public void SendSetCash(ClientId client, uint cash) => Player.SetCash((int)cash, false);
 
     public void PlayerInitiateTrade(ClientId client, ObjectId target)
     {
@@ -1462,11 +1314,10 @@ public class GameClient : IClient, IChatClient
         {
             if (result == TradeResult.Done)
             {
-                ClientGameObject? @object = ObjectDatabase.FindById(Player.ShipId, ObjectKind.Ship);
-                if (@object != null)
+                if (ObjectDatabase.FindById(Player.ShipId, ObjectKind.Ship) is { } @object)
                 {
                     Ship ship = Require(Ship.Cast(Require(ClientShip.Cast(@object)).Link.CommonObject));
-                    ship.SyncCargo(Player.GetEquipment());
+                    ship.SyncCargo(Player.Equipment);
                 }
             }
             NeuroNetTrade.OpenWindow.CloseTrade();
@@ -1544,10 +1395,7 @@ public class GameClient : IClient, IChatClient
         Chat.AddMember(name, player, !quiet);
     }
 
-    public void PlayerIsLeavingServer(ClientId client, ClientId player)
-    {
-        Chat.RemoveMember(player, true);
-    }
+    public void PlayerIsLeavingServer(ClientId client, ClientId player) => Chat.RemoveMember(player, true);
 
     public void ConnectResponse(ClientId client)
     {
@@ -1555,35 +1403,18 @@ public class GameClient : IClient, IChatClient
         LoginManager.Instance.OnConnected(client);
     }
 
-    public void SendLoginResponse(ClientId client, LoginResponsePacket info)
-    {
-        LoginManager.Instance.OnLoginResponse(info);
-    }
+    public void SendLoginResponse(ClientId client, LoginResponsePacket info) => LoginManager.Instance.OnLoginResponse(info);
 
-    public void SendCharacterInfo(ClientId client, CharacterListPacket info)
-    {
-        LoginManager.Instance.OnCharacterInfo(info);
-    }
+    public void SendCharacterInfo(ClientId client, CharacterListPacket info) => LoginManager.Instance.OnCharacterInfo(info);
 
-    public void SendCharacterSelectVerified(ClientId client, CharacterSelectVerifiedPacket info)
-    {
+    public void SendCharacterSelectVerified(ClientId client, CharacterSelectVerifiedPacket info) =>
         LoginManager.Instance.OnCharacterSelectVerified(info);
-    }
 
-    public void SendSetShipArchetype(ClientId client, ArchetypeId archetypeId)
-    {
-        Player.SetShipArchetype(archetypeId);
-    }
+    public void SendSetShipArchetype(ClientId client, ArchetypeId archetypeId) => Player.SetShipArchetype(archetypeId);
 
-    public void SendSetHullStatus(ClientId client, float status)
-    {
-        Player.SetHullStatus(status);
-    }
+    public void SendSetHullStatus(ClientId client, float status) => Player.HullStatus = status;
 
-    public void SendSetCollisionGroups(ClientId client, List<CollisionGroupState> groups)
-    {
-        Player.SetCollisionGroups(groups);
-    }
+    public void SendSetCollisionGroups(ClientId client, List<CollisionGroupState> groups) => Player.SetCollisionGroups(groups);
 
     public void SendSetEquipment(ClientId client, EquipmentItemVector equipment)
     {
@@ -1591,34 +1422,19 @@ public class GameClient : IClient, IChatClient
         Player.SetEquipment(list);
     }
 
-    public void SendAddItem(ClientId client, bool combined, EquipmentItem item)
-    {
-        Player.AddItem(item);
-    }
+    public void SendAddItem(ClientId client, bool combined, EquipmentItem item) => Player.AddItem(item);
 
-    public void SendRemoveItem(ClientId client, ItemRemoval result, ushort id, uint count)
-    {
-        Player.RemoveItem(id, (int)count);
-    }
+    public void SendRemoveItem(ClientId client, ItemRemoval result, ushort id, uint count) => Player.RemoveItem(id, (int)count);
 
-    public void SendSetStartRoom(ClientId client, BaseId @base, RoomId room)
-    {
-        LocationController.Instance.SetStartRoom(@base, room);
-    }
+    public void SendSetStartRoom(ClientId client, BaseId @base, RoomId room) => LocationController.Instance.SetStartRoom(@base, room);
 
-    public void SendUpdateCharacter(ClientId client, CharacterProperties character)
-    {
-        LocationController.Instance.UpdateCharacter(character);
-    }
+    public void SendUpdateCharacter(ClientId client, CharacterProperties character) => LocationController.Instance.UpdateCharacter(character);
 
     public void SendDestroyCharacter(ClientId client, RoomId room, uint id)
     {
     }
 
-    public void SendCompleteCharacterList(ClientId client, RoomId room)
-    {
-        LocationController.Instance.CompleteCharacterList(room);
-    }
+    public void SendCompleteCharacterList(ClientId client, RoomId room) => LocationController.Instance.CompleteCharacterList(room);
 
     public void SendScriptBehavior(ClientId client, ScriptBehavior behavior)
     {
@@ -1627,73 +1443,32 @@ public class GameClient : IClient, IChatClient
         LocationController.Instance.UpdateScriptBehavior(patched);
     }
 
-    public void SendDestroyScriptBehavior(ClientId client, RoomId room, uint id)
-    {
-        LocationController.Instance.DestroyScriptBehavior(room, id);
-    }
+    public void SendDestroyScriptBehavior(ClientId client, RoomId room, uint id) => LocationController.Instance.DestroyScriptBehavior(room, id);
 
-    public void SendCompleteScriptBehaviorList(ClientId client, RoomId room)
-    {
-        LocationController.Instance.CompleteScriptBehaviorList(room);
-    }
+    public void SendCompleteScriptBehaviorList(ClientId client, RoomId room) => LocationController.Instance.CompleteScriptBehaviorList(room);
 
-    public void SendUpdateAmbientScript(ClientId client, AmbientScriptProperties script)
-    {
-        LocationController.Instance.UpdateAmbientScript(script);
-    }
+    public void SendUpdateAmbientScript(ClientId client, AmbientScriptProperties script) => LocationController.Instance.UpdateAmbientScript(script);
 
-    public void SendDestroyAmbientScript(ClientId client, RoomId room, uint id)
-    {
-        LocationController.Instance.DestroyAmbientScript(room, id);
-    }
+    public void SendDestroyAmbientScript(ClientId client, RoomId room, uint id) => LocationController.Instance.DestroyAmbientScript(room, id);
 
-    public void SendCompleteAmbientScriptList(ClientId client, RoomId room)
-    {
-        LocationController.Instance.CompleteAmbientScriptList(room);
-    }
+    public void SendCompleteAmbientScriptList(ClientId client, RoomId room) => LocationController.Instance.CompleteAmbientScriptList(room);
 
-    public void SendDestroyMissionComputer(ClientId client, BaseId @base, uint id)
-    {
-        LocationController.Instance.DestroyMissionComputer(@base, id);
-    }
+    public void SendDestroyMissionComputer(ClientId client, BaseId @base, uint id) => LocationController.Instance.DestroyMissionComputer(@base, id);
 
-    public void SendUpdateMissionComputer(ClientId client, MissionVendorProperties mission)
-    {
+    public void SendUpdateMissionComputer(ClientId client, MissionVendorProperties mission) =>
         LocationController.Instance.UpdateMissionComputer(mission);
-    }
 
-    public void SendCompleteMissionComputerList(ClientId client, BaseId @base)
-    {
-        LocationController.Instance.CompleteMissionComputerList(@base);
-    }
+    public void SendCompleteMissionComputerList(ClientId client, BaseId @base) => LocationController.Instance.CompleteMissionComputerList(@base);
 
-    public void SendMissionVendorAcceptance(ClientId client, MissionVendorAcceptance acceptance)
-    {
-        NeuroNetMissionVendor.Acceptance(acceptance);
-    }
+    public void SendMissionVendorAcceptance(ClientId client, MissionVendorAcceptance acceptance) => NeuroNetMissionVendor.Acceptance(acceptance);
 
-    public void SendMissionVendorWhyEmpty(ClientId client, MissionVendorEmptyReason reason)
-    {
-        NeuroNetMissionVendor.EmptyReason = reason;
-    }
+    public void SendMissionVendorWhyEmpty(ClientId client, MissionVendorEmptyReason reason) => NeuroNetMissionVendor.EmptyReason = reason;
 
-    public void SendDestroyNewsBroadcast(ClientId client, BaseId @base, uint id)
-    {
-        LocationController.Instance.DestroyNewsBroadcast(@base, id);
-    }
+    public void SendDestroyNewsBroadcast(ClientId client, BaseId @base, uint id) => LocationController.Instance.DestroyNewsBroadcast(@base, id);
 
-    public void SendUpdateNewsBroadcast(ClientId client, NewsBroadcastProperties news)
-    {
-        LocationController.Instance.UpdateNewsBroadcast(news);
-    }
+    public void SendUpdateNewsBroadcast(ClientId client, NewsBroadcastProperties news) => LocationController.Instance.UpdateNewsBroadcast(news);
 
-    public void SendCompleteNewsBroadcastList(ClientId client, BaseId @base)
-    {
-        LocationController.Instance.CompleteNewsBroadcastList(@base);
-    }
+    public void SendCompleteNewsBroadcastList(ClientId client, BaseId @base) => LocationController.Instance.CompleteNewsBroadcastList(@base);
 
-    public void SendMissionSaveA(ClientId client, StringId stringId)
-    {
-        ClientMain.Server.MissionSaveB(client, stringId);
-    }
+    public void SendMissionSaveA(ClientId client, StringId stringId) => ClientMain.Server.MissionSaveB(client, stringId);
 }

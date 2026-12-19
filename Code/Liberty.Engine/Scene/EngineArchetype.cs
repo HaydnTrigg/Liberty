@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Liberty.Engine.Scene;
 
 public sealed class EngineArchetype
 {
+    private object?[] _slots = [];
+
     internal EngineArchetype(int id, PartName name)
     {
         Id = id;
@@ -19,17 +22,36 @@ public sealed class EngineArchetype
 
     public int References { get; private set; }
 
+    public bool IsFreed { get; internal set; }
+
     public List<ArchetypePart> Parts { get; } = [];
 
     public List<ArchetypeJoint> Joints { get; } = [];
 
-    internal void AddReference(SceneEngine engine)
+    public bool IsCompound => Parts.Count > 0;
+
+    public IEnumerable<string> HardpointNames => Hardpoints.NamesOf(this);
+
+    public bool TryGetHardpoint(PartName name, out HardpointInfo info) => Hardpoints.TryGet(this, name, out info);
+
+    public bool TryGet<T>(ComponentSlot<T> slot, [MaybeNullWhen(false)] out T value) => slot.TryGet(_slots, out value);
+
+    public void Set<T>(ComponentSlot<T> slot, T value) => slot.Set(ref _slots, value);
+
+    public void Clear(ComponentSlot slot) => slot.Clear(_slots);
+
+    internal void AddReference()
     {
+        if (IsFreed)
+        {
+            return;
+        }
+
         References++;
 
         foreach (ArchetypePart part in Parts)
         {
-            engine.HoldArchetype(part.Archetype.Id);
+            part.Archetype.AddReference();
         }
     }
 
@@ -38,7 +60,7 @@ public sealed class EngineArchetype
         References--;
         foreach (ArchetypePart part in Parts)
         {
-            engine.ReleaseArchetype(part.Archetype.Id);
+            engine.ReleaseArchetype(part.Archetype);
         }
         return References;
     }
@@ -54,4 +76,6 @@ public sealed class EngineArchetype
         }
         return null;
     }
+
+    public string? GetPartName(EngineArchetype archetype) => Parts.Find(part => part.Archetype == archetype)?.Name;
 }

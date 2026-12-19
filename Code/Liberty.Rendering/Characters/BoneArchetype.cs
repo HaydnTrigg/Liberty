@@ -5,7 +5,9 @@ namespace Liberty.Rendering.Characters;
 
 public sealed class BoneArchetype
 {
-    public int Archetype { get; init; } = SceneEngine.InvalidIndex;
+    public ArchetypeLease? Lease { get; init; }
+
+    public EngineArchetype? Archetype => Lease?.Archetype;
 
     public Transform BoneToRoot { get; init; }
 }

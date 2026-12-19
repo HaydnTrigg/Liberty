@@ -8,10 +8,7 @@ public class VignetteCommLine
 {
     public VignetteCommLine()
     {
-        Event = EncounterCommEvent.None;
         Audience = EncounterCommReceiver.Base;
-        MinDelay = 0.0f;
-        MaxDelay = 0.0f;
     }
 
     public EncounterCommEvent Event;

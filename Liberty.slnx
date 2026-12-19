@@ -5,7 +5,7 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Code/Lancer.Host/Lancer.Host.csproj">
+  <Project Path="Code/Liberty.Host/Liberty.Host.csproj">
     <Platform Solution="*|x86" Project="x86" />
     <Platform Solution="*|x64" Project="x64" />
   </Project>
@@ -33,10 +33,6 @@
       <Platform Solution="*|x64" Project="x64" />
     </Project>
     <Project Path="Code/Liberty.Engine/Liberty.Engine.csproj">
-      <Platform Solution="*|x86" Project="x86" />
-      <Platform Solution="*|x64" Project="x64" />
-    </Project>
-    <Project Path="Code/Liberty.Engine.Scripts/Liberty.Engine.Scripts.csproj">
       <Platform Solution="*|x86" Project="x86" />
       <Platform Solution="*|x64" Project="x64" />
     </Project>
@@ -70,10 +66,6 @@
     </Project>
   </Folder>
   <Folder Name="/Tools/">
-    <Project Path="Code/ThnGenerator/ThnGenerator.csproj">
-      <Platform Solution="*|x86" Project="x86" />
-      <Platform Solution="*|x64" Project="x64" />
-    </Project>
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="Directory.Build.props" />

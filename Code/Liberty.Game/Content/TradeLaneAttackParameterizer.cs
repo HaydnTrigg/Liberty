@@ -7,11 +7,6 @@ namespace Liberty.Game.Content;
 
 public class TradeLaneAttackParameterizer : RandomEncounterParameterizer
 {
-    public TradeLaneAttackParameterizer()
-    {
-        AttackWaiting = false;
-    }
-
     public const string Name = "TLPzr";
     public bool AttackWaiting;
     private const float RingRangeSquared = 10000.0f * 10000.0f;

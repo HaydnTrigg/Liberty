@@ -1,6 +1,9 @@
+using System.Runtime.InteropServices;
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
-[global::System.Runtime.InteropServices.StructLayout(global::System.Runtime.InteropServices.LayoutKind.Sequential)]
+[StructLayout(LayoutKind.Sequential)]
 public struct PipelineVertex : IPrimitiveVertex
 {
     public Vector Position;
@@ -11,7 +14,18 @@ public struct PipelineVertex : IPrimitiveVertex
     public float U;
     public float V;
 
-    static global::Liberty.Platform.VertexFormat IPrimitiveVertex.FvfVertexTypeFlags => Format;
+    public PipelineVertex(Vector position, uint argb, float u, float v)
+    {
+        Position = position;
+        B = (byte)argb;
+        G = (byte)(argb >> 8);
+        R = (byte)(argb >> 16);
+        A = (byte)(argb >> 24);
+        U = u;
+        V = v;
+    }
+
+    static VertexFormat IPrimitiveVertex.FvfVertexTypeFlags => Format;
 
     Vector IPrimitiveVertex.Position { get => Position; set => Position = value; }
     byte IPrimitiveVertex.B { get => B; set => B = value; }
@@ -21,5 +35,5 @@ public struct PipelineVertex : IPrimitiveVertex
     float IPrimitiveVertex.U { get => U; set => U = value; }
     float IPrimitiveVertex.V { get => V; set => V = value; }
 
-    public const global::Liberty.Platform.VertexFormat Format = global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture1;
+    public const VertexFormat Format = VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1;
 }

@@ -19,8 +19,7 @@ internal sealed class PointFaceCollisionSolver : Solver3D
 		secondWorldFromObject.TransformPoint(in solver.PointOfAreaObject, ref pointOfAreaWorld);
 		secondWorldFromObject.TransformVector(in solver.HesseOfAreaObject, ref hesseOfAreaWorld);
 
-		FloatPoint pointMinusAreaWorld = default;
-		pointMinusAreaWorld.Subtract(in pointWorld, in pointOfAreaWorld);
+		FloatPoint pointMinusAreaWorld = pointWorld - pointOfAreaWorld;
 		float distance = pointMinusAreaWorld.DotProduct(in hesseOfAreaWorld);
 		return distance;
 	}

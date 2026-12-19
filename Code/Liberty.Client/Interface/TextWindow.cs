@@ -32,19 +32,9 @@ public class TextWindow : Window3D
         return false;
     }
 
-    public float GetWidth()
-    {
-        return Width;
-    }
-
-    public float GetHeight()
-    {
-        return Height;
-    }
-
     internal const float PopupTextSize = 0.0011f;
 
-    public TextBlock Text = new();
+    public readonly TextBlock Text = new();
 
     public float Size;
 
@@ -60,12 +50,12 @@ public class TextWindow : Window3D
 
     public TextAlignment HorizontalAlign;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Text.Clear();
         base.OnClose();
         Text.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void OnClose()
@@ -82,10 +72,7 @@ public class TextWindow : Window3D
         BlinkColor = InterfaceColors.Yellow;
     }
 
-    public virtual void SetText(string? text)
-    {
-        Text.SetText(text);
-    }
+    public virtual void SetText(string? text) => Text.SetText(text);
 
     public void SetFont(string? nickname, float size)
     {
@@ -100,7 +87,7 @@ public class TextWindow : Window3D
             return;
         }
 
-        bool mouseOver = WindowManager.GetMouseOver() == this;
+        bool mouseOver = WindowManager.MouseOver == this;
         Rgba blink = InterfaceColors.Blink(BlinkColor);
         Font.SetColor(mouseOver ? blink : Color);
 

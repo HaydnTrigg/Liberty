@@ -1,31 +1,33 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using Liberty.Client.Screens;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Engine.Thorn;
+using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Bases;
 
 public class CharacterObject : SupportObject
 {
-    public global::Liberty.Rendering.Characters.DeformableObject? GetDeformable()
-    {
-        return Model.Deformable;
-    }
+    public DeformableObject? GetDeformable() => Model.Deformable;
 
-    public DeformableModel Model = new();
-    public CharacterProperties Properties = new();
+    public readonly DeformableModel Model = new();
+    public readonly CharacterProperties Properties = new();
 
     public CharacterPlacementInfo? Place;
 
     public int PlaceIndex;
 
-    public int[] DrawnLods = new int[DeformableModel.PartCount];
+    public readonly int[] DrawnLods = new int[DeformableModel.PartCount];
 
-    public int[] Accessories = new int[MaxAccessories];
-    public HardpointSummary[] AccessoryHardpoints = Arrays.New<HardpointSummary>(MaxAccessories);
+    public readonly EngineInstance?[] Accessories = new EngineInstance?[MaxAccessories];
+    public readonly HardpointSummary[] AccessoryHardpoints = Arrays.New<HardpointSummary>(MaxAccessories);
     public int AccessoryCount;
     public CharacterHotspot Hotspot;
 
@@ -35,9 +37,9 @@ public class CharacterObject : SupportObject
 
     public CharacterVendor Vendor;
 
-    public HardpointSummary Hardpoints = new();
+    public readonly HardpointSummary Hardpoints = new();
 
-    public CharacterPart[] Parts = Arrays.New<CharacterPart>(MaxFoundParts);
+    public readonly CharacterPart[] Parts = Arrays.New<CharacterPart>(MaxFoundParts);
 
     public ScriptSequence? Sequence;
     public string? ScriptName;
@@ -67,10 +69,8 @@ public class CharacterObject : SupportObject
 
     public const string BaseRunByLine = "$BGCS_Base_Run_By";
 
-    public static bool HasCostume(in Costume costume)
-    {
-        return costume.Head != 0 || costume.Body != 0 || costume.LeftHand != 0 || costume.RightHand != 0 || costume.AccessoryCount > 0;
-    }
+    public static bool HasCostume(in Costume costume) =>
+        costume.Head != 0 || costume.Body != 0 || costume.LeftHand != 0 || costume.RightHand != 0 || costume.AccessoryCount > 0;
 
     public static CharacterObject Create(CharacterProperties properties, CharacterPlacementInfo? place, int index, RoomObject? room, bool unplaced, Csys csys)
     {
@@ -83,12 +83,9 @@ public class CharacterObject : SupportObject
         return new CharacterObject(room, description);
     }
 
-    public static Csys RelativeCsys(Csys viewpoint, Csys frame)
-    {
-        return Csys.Multiply(frame, viewpoint.GetInverse());
-    }
+    public static Csys RelativeCsys(Csys viewpoint, Csys frame) => Csys.Multiply(frame, viewpoint.GetInverse());
 
-    public static void StartBehavior(CharacterObject character, RoomObject room, CharacterPlacementInfo? place, uint behaviorId, ScriptSequenceCallback? callback)
+    public static void StartBehavior(CharacterObject character, RoomObject room, CharacterPlacementInfo? place, uint behaviorId, Action<bool>? callback)
     {
         RoomId roomId = room.Room;
         string? name = null;
@@ -98,8 +95,7 @@ public class CharacterObject : SupportObject
         }
 
         MirrorDatabase<ScriptBehavior>? behaviors = LocationController.Instance.GetScriptBehaviors(roomId);
-        ScriptBehavior? behavior = behaviors != null ? behaviors.Find(behaviorId) : null;
-        if (behavior == null)
+        if ((behaviors != null ? behaviors.Find(behaviorId) : null) is not { } behavior)
         {
             return;
         }
@@ -131,20 +127,20 @@ public class CharacterObject : SupportObject
             }
         }
 
-        sequence.SetBindingMethod(binding);
-        sequence.UseLetterbox(true);
-        sequence.SetPlaceEntities(behavior.PlaceEntities);
+        sequence.BindingMethod = binding;
+        sequence.UsesLetterbox = true;
+        sequence.PlaceEntities = behavior.PlaceEntities;
         sequence.SetName(name);
-        sequence.SetCameraPriority(0);
-        sequence.SetFadeAmbience(true);
-        sequence.SetFadeMusic(true);
-        sequence.SetCallback(callback);
+        sequence.CameraPriority = 0;
+        sequence.FadeAmbience = true;
+        sequence.FadeMusic = true;
+        sequence.Callback = callback;
         sequence.Location = behavior.RelocateLocation;
         sequence.Skippable = behavior.Skippable;
         sequence.Rtc = behavior.Rtc;
 
         CharacterVendor vendor = character.Vendor;
-        sequence.SetTransition(vendor == CharacterVendor.Trader || vendor == CharacterVendor.ShipDealer || vendor == CharacterVendor.EquipmentDealer);
+        sequence.Transition = vendor == CharacterVendor.Trader || vendor == CharacterVendor.ShipDealer || vendor == CharacterVendor.EquipmentDealer;
         sequence.Start();
     }
 
@@ -155,7 +151,7 @@ public class CharacterObject : SupportObject
     internal static string s_lineBuffer = "";
 
     internal static bool SameBits(float first, float second) =>
-        global::System.BitConverter.SingleToUInt32Bits(first) == global::System.BitConverter.SingleToUInt32Bits(second);
+        BitConverter.SingleToUInt32Bits(first) == BitConverter.SingleToUInt32Bits(second);
 
     internal static bool SameBits(in Vector first, in Vector second) => SameBits(first.X, second.X) && SameBits(first.Y, second.Y) && SameBits(first.Z, second.Z);
 
@@ -164,24 +160,19 @@ public class CharacterObject : SupportObject
         SameBits(first.M10, second.M10) && SameBits(first.M11, second.M11) && SameBits(first.M12, second.M12) &&
         SameBits(first.M20, second.M20) && SameBits(first.M21, second.M21) && SameBits(first.M22, second.M22);
 
-    internal static void OnBehaviorEnded(CharacterObject character, bool aborted)
-    {
-        character.OpenVendorWindow();
-    }
+    internal static void OnBehaviorEnded(CharacterObject character, bool aborted) => character.OpenVendorWindow();
 
-    internal static string[] s_behaviorCursors = new string[] { "talk_blowoff", "talk_bribe", "talk_rumor", "talk_mission", "talk_info", "talk_story" };
+    internal static readonly string[] s_behaviorCursors = new string[] { "talk_blowoff", "talk_bribe", "talk_rumor", "talk_mission", "talk_info", "talk_story" };
 
     public CharacterObject(RoomObject? room, CharacterObjectDescription description) : base(room)
     {
-        Vendor = CharacterVendor.None;
-        Place = null;
         for (int partIndex = 0; partIndex < DrawnLods.Length; partIndex++)
         {
             DrawnLods[partIndex] = -1;
         }
         for (int accessoryIndex = 0; accessoryIndex < MaxAccessories; accessoryIndex++)
         {
-            Accessories[accessoryIndex] = -1;
+            Accessories[accessoryIndex] = null;
             AccessoryHardpoints[accessoryIndex].Clear();
         }
         AccessoryCount = 0;
@@ -199,29 +190,29 @@ public class CharacterObject : SupportObject
         Init(description);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (ScriptedState == ScriptedState.Taken)
         {
-            GameLog.Error("Character is being destroyed while still scripted, GAME IS ABOUT TO CRASH!!!");
+            Log.Error("Character is being destroyed while still scripted, GAME IS ABOUT TO CRASH!!!");
         }
         if (Sequence != null)
         {
             Sequence = null;
             Started = false;
-            HeapStrings.Free(ref ScriptName);
+            ScriptName = null;
         }
         for (int accessoryIndex = 0; accessoryIndex < AccessoryCount; accessoryIndex++)
         {
-            if (Accessories[accessoryIndex] != -1)
+            if (Accessories[accessoryIndex] != null)
             {
-                EngineHost.Engine.DestroyInstance(Accessories[accessoryIndex]);
-                Accessories[accessoryIndex] = -1;
+                Accessories[accessoryIndex]?.Destroy();
+                Accessories[accessoryIndex] = null;
             }
             AccessoryHardpoints[accessoryIndex].Destroy();
         }
         AccessoryCount = 0;
-        HeapStrings.FreeWide(ref Name);
+        Name = null;
         Hardpoints.Destroy();
         if (!UsesSharedModel)
         {
@@ -238,7 +229,7 @@ public class CharacterObject : SupportObject
         {
             AccessoryHardpoints[accessoryIndex].Delete();
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public void StopScript()
@@ -248,7 +239,7 @@ public class CharacterObject : SupportObject
             ScriptSequenceController.Instance.Destroy(Sequence);
             Sequence = null;
             Started = false;
-            HeapStrings.Free(ref ScriptName);
+            ScriptName = null;
         }
     }
 
@@ -260,7 +251,7 @@ public class CharacterObject : SupportObject
         }
 
         StopScript();
-        HeapStrings.Copy(ref ScriptName, script);
+        ScriptName = script;
         Sequence = CreateSequence(script, placeEntities);
         if (ScriptedState == ScriptedState.Own && Sequence != null)
         {
@@ -328,9 +319,8 @@ public class CharacterObject : SupportObject
             Model.CopyFrom(shared);
         }
 
-        int root = -1;
-        root = GetDeformable()?.Root ?? global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        if (root != -1)
+        EngineInstance? root = GetDeformable()?.Root;
+        if (root != null)
         {
             GetDeformable()?.SetPosition(description.Csys.Position);
             SetFloorHeight(description.Csys.Position.Y);
@@ -348,22 +338,22 @@ public class CharacterObject : SupportObject
             }
 
             List<ArchetypeClient.MaterialLibraryFile> materialLibraries = [];
-            foreach (string material in item.GetMaterials())
+            foreach (string material in item.Materials)
             {
                 materialLibraries.Add(new ArchetypeClient.MaterialLibraryFile(new UniqueCacheString(material), -1));
             }
             Accessories[accessoryIndex] = ModelLoader.LoadInstance(item.GetMesh(), null, materialLibraries, Materials);
             AccessoryHardpoints[accessoryIndex].AnalyzeInstance(Accessories[accessoryIndex]);
-            if (Accessories[accessoryIndex] != -1)
+            if (Accessories[accessoryIndex] != null)
             {
-                string? characterHardpoint = item.GetCharacterHardpoint();
-                string? accessoryHardpoint = item.GetAccessoryHardpoint();
+                string? characterHardpoint = item.CharacterHardpoint;
+                string? accessoryHardpoint = item.AccessoryHardpoint;
                 int parent = Hardpoints.FindName(characterHardpoint);
                 int child = AccessoryHardpoints[accessoryIndex].FindName(accessoryHardpoint);
                 if (parent != -1 && child != -1)
                 {
-                    EngineHost.Hardpoint.Connect(Hardpoints.GetInstance(parent), global::Liberty.Engine.Scene.PartName.FromName(characterHardpoint),
-                        AccessoryHardpoints[accessoryIndex].GetInstance(child), global::Liberty.Engine.Scene.PartName.FromName(accessoryHardpoint));
+                    EngineHost.Engine.Hardpoints.Connect(Hardpoints.GetInstance(parent), PartName.FromName(characterHardpoint),
+                        AccessoryHardpoints[accessoryIndex].GetInstance(child), PartName.FromName(accessoryHardpoint));
                 }
             }
         }
@@ -377,35 +367,27 @@ public class CharacterObject : SupportObject
         Name = null;
         if (Properties.IndividualName != StringId.None)
         {
-            ResourceStrings.LoadCopy(ref Name, Properties.IndividualName);
+            Name = ResourceStrings.LoadCopy(Properties.IndividualName);
         }
         else if (Properties.Name.Length != 0)
         {
-            HeapStrings.CopyWide(ref Name, Properties.Name);
+            Name = Properties.Name;
         }
 
         SkipUpdate = true;
         SetScript(Properties.Script, description.Unplaced);
-        if (Sequence != null)
-        {
-            Sequence.Advance(1.0f);
-        }
+        Sequence?.Advance(1.0f);
         float start = GameRandom.NextSingle();
         if (Sequence != null && start > 0.0f)
         {
             Sequence.Advance(start);
         }
-        SetRenderType(ThornRenderType.Model);
-        SetLightGroup(0);
-        SetSortGroup(0);
+        RenderType = ThornRenderType.Model;
+        LightGroup = 0;
+        SortGroup = 0;
     }
 
-    public override int GetInstance()
-    {
-        int root = -1;
-        root = GetDeformable()?.Root ?? global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        return root;
-    }
+    public override EngineInstance? GetInstance() => GetDeformable()?.Root;
 
     public override void SetFloorHeight(float height)
     {
@@ -428,8 +410,8 @@ public class CharacterObject : SupportObject
             SkipUpdate = true;
         }
 
-        Vector position = EngineHost.Engine.GetPosition(GetInstance());
-        Matrix3 orientation = EngineHost.Engine.GetOrientation(GetInstance());
+        Vector position = GetInstance()?.Position ?? default;
+        Matrix3 orientation = GetInstance()?.Orientation ?? Matrix3.Identity;
         if (!HasLast || !SameBits(position, LastPosition) || !SameBits(orientation, LastOrientation))
         {
             Dirty = true;
@@ -440,11 +422,11 @@ public class CharacterObject : SupportObject
 
         if (Motions != 0 || Aims != 0 || Dirty)
         {
-            EngineHost.Animation.UpdateInstance(GetInstance(), (float)deltaTime);
-            EngineHost.Engine.UpdateInstance(GetInstance(), (float)deltaTime);
+            EngineHost.Engine.Animation.UpdateInstance(GetInstance(), (float)deltaTime);
+            GetInstance()?.UpdateJoints();
         }
 
-        if (WindowManager.GetMouseOver() != null)
+        if (WindowManager.MouseOver != null)
         {
             Mouse.SetCursor("arrow", false);
             Hover = false;
@@ -455,7 +437,7 @@ public class CharacterObject : SupportObject
             using ToolTipInfo tip = new();
             tip.Id = WindowControl.ToolTipObjectId(this);
             tip.Text.CopyFrom(Name);
-            ScreenRectangle rect = Hotspot.GetRect();
+            ScreenRectangle rect = Hotspot.Rect;
             Vector tipPosition = MouseRay.ScreenToWorld(WindowManager.Camera, (float)rect.X, (float)(rect.Y - 30));
             tipPosition.Normalize();
             tip.Position = tipPosition;
@@ -465,13 +447,12 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public void UpdateLods(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void UpdateLods(IRenderCamera camera)
     {
         float distance = 1.0f;
-        int root = GetInstance();
-        if (root != -1)
+        if (GetInstance() is { } root)
         {
-            distance = (EngineHost.Engine.GetPosition(root) - camera.Position).Magnitude();
+            distance = (root.Position - camera.Position).Magnitude();
         }
         float fov = camera.FovX;
 
@@ -517,14 +498,14 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Objects) || !ClientConfig.IsOptionOn(ConfigOption.Characters) || ClientConfig.IsOptionOn(ConfigOption.LikePetal))
         {
             return;
         }
 
-        global::Liberty.Engine.Cameras.IRenderCamera roomCamera = RequiredOwnerRoom.RequiredCamera;
+        IRenderCamera roomCamera = RequiredOwnerRoom.RequiredCamera;
         Hotspot.UpdateRect(roomCamera);
         float radius = 0;
         Vector center = default;
@@ -534,8 +515,7 @@ public class CharacterObject : SupportObject
             return;
         }
 
-        int root = GetInstance();
-        if (root != -1)
+        if (GetInstance() is { } root)
         {
             UpdateLods(camera);
             float deltaTime = (float)FrameTiming.GetDelta();
@@ -575,7 +555,7 @@ public class CharacterObject : SupportObject
 
         ScriptSequence created = ScriptSequenceController.Instance.Create(RequiredOwnerRoom, false);
 
-        global::Liberty.Engine.Thorn.ThornPlayer? engine = ThornScripts.Load(script);
+        ThornPlayer? engine = ThornScripts.Load(script);
         Csys scriptCsys = ThornScripts.GetActorCsys(engine, null);
         Csys frame = new Csys();
         frame.SetIdentity();
@@ -587,15 +567,15 @@ public class CharacterObject : SupportObject
         }
         created.AddScript(script, SequenceScriptType.Next, frame, engine);
         created.Bindings.Add(this, null);
-        created.SetBindingMethod(ScriptBinding.FirstCharacter);
-        created.SetKeepScript(true);
-        created.SetLooping(true);
-        created.UseLetterbox(false);
-        created.SetPlaceEntities(placeEntities);
-        created.SetRestoreCamera(false);
-        created.SetFreezeTime(false);
-        created.SetCameraPriority(0);
-        created.SetCallback(null);
+        created.BindingMethod = ScriptBinding.FirstCharacter;
+        created.KeepScript = true;
+        created.Looping = true;
+        created.UsesLetterbox = false;
+        created.PlaceEntities = placeEntities;
+        created.RestoreCamera = false;
+        created.FreezeTime = false;
+        created.CameraPriority = 0;
+        created.Callback = null;
         if (placeName != null)
         {
             created.SetName(placeName);
@@ -620,7 +600,7 @@ public class CharacterObject : SupportObject
         {
             Sequence = null;
             Started = false;
-            HeapStrings.Free(ref ScriptName);
+            ScriptName = null;
         }
         else
         {
@@ -628,17 +608,14 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public void PlayScript(string? script, bool placeEntities)
-    {
-        SetScript(script, placeEntities);
-    }
+    public void PlayScript(string? script, bool placeEntities) => SetScript(script, placeEntities);
 
-    public int FindPart(string? name)
+    public EngineInstance? FindPart(string? name)
     {
         int slot = -1;
         for (int cacheIndex = 0; cacheIndex < MaxFoundParts; cacheIndex++)
         {
-            if (Parts[cacheIndex].Used && Parts[cacheIndex].Name != null && string.Equals(Parts[cacheIndex].Name, name, StringComparison.OrdinalIgnoreCase) && Parts[cacheIndex].Instance != -1)
+            if (Parts[cacheIndex].Used && Parts[cacheIndex].Name != null && string.Equals(Parts[cacheIndex].Name, name, StringComparison.OrdinalIgnoreCase) && Parts[cacheIndex].Instance != null)
             {
                 return Parts[cacheIndex].Instance;
             }
@@ -652,8 +629,9 @@ public class CharacterObject : SupportObject
             slot = 0;
         }
 
-        int instance = CompoundInstances.FindFirstName(GetInstance(), name);
-        if (instance != -1)
+        EngineInstance? root = GetInstance();
+        EngineInstance? instance = root == null ? null : CompoundInstances.FindFirstName(root, name);
+        if (instance != null)
         {
             CharacterPart part = Parts[slot];
             part.Instance = instance;
@@ -663,23 +641,23 @@ public class CharacterObject : SupportObject
         return instance;
     }
 
-    public void AddMotion(int motion)
+    public void AddMotion(ScriptInstance? motion)
     {
-        if (motion != -1)
+        if (motion != null)
         {
             Motions++;
         }
     }
 
-    public void RemoveMotion(int motion)
+    public void RemoveMotion(ScriptInstance? motion)
     {
-        if (motion != -1)
+        if (motion != null)
         {
             Motions--;
         }
     }
 
-    public void AddAim(global::Liberty.Rendering.Characters.ScriptLink? aim)
+    public void AddAim(ScriptLink? aim)
     {
         if (aim != null)
         {
@@ -687,7 +665,7 @@ public class CharacterObject : SupportObject
         }
     }
 
-    public void RemoveAim(global::Liberty.Rendering.Characters.ScriptLink? aim)
+    public void RemoveAim(ScriptLink? aim)
     {
         if (aim != null)
         {
@@ -709,7 +687,7 @@ public class CharacterObject : SupportObject
         else
         {
             s_lineBuffer = "";
-            GameLog.Error("Invalid gender for character, cannot find GCS voice profile message name");
+            Log.Error("Invalid gender for character, cannot find GCS voice profile message name");
         }
 
         if (string.Equals(line, BaseNameLine, StringComparison.OrdinalIgnoreCase))
@@ -731,7 +709,7 @@ public class CharacterObject : SupportObject
             s_lineBuffer += runBy;
             if (runBy.Length == 0)
             {
-                GameLog.Error(
+                Log.Error(
                     $"No BGCS_base_run_by specified for base {RequiredOwnerRoom.UniverseBase.GetNickname()}, cannot resolve voice profile message {line}");
             }
             return s_lineBuffer;
@@ -755,14 +733,11 @@ public class CharacterObject : SupportObject
             return s_lineBuffer;
         }
 
-        GameLog.Error($"Unknown GCS generic voice profile message {line}");
+        Log.Error($"Unknown GCS generic voice profile message {line}");
         return s_lineBuffer;
     }
 
-    public void UpdateHotspot()
-    {
-        Hotspot.Enabled = Properties.Behavior != -1 || Vendor != CharacterVendor.None;
-    }
+    public void UpdateHotspot() => Hotspot.Enabled = Properties.Behavior != -1 || Vendor != CharacterVendor.None;
 
     public override void OnHotspotEnter()
     {
@@ -788,8 +763,7 @@ public class CharacterObject : SupportObject
 
         if (Properties.Behavior != -1)
         {
-            ScriptBehavior? behavior = LocationController.Instance.RequireRoomState(RequiredOwnerRoom.Room).Behaviors.Find((uint)Properties.Behavior);
-            if (behavior != null)
+            if (LocationController.Instance.RequireRoomState(RequiredOwnerRoom.Room).Behaviors.Find((uint)Properties.Behavior) is { } behavior)
             {
                 if (!behavior.Skippable)
                 {

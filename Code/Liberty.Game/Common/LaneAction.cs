@@ -100,7 +100,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
 
         GameObject shipObject = RequiredShip.RequiredCommonObject;
         shipObject.EnableCollisions(false);
-        EquippedObjectOf(RequiredShip).SetControlExclusion(new ControlExclusion { Behavior = true, Scripted = true });
+        EquippedObjectOf(RequiredShip).ControlExclusion = new ControlExclusion { Behavior = true, Scripted = true };
         PhysicsSystem.IController.Register(this, shipObject);
         StartOrientation = new Quaternion(RequiredShip.GetOrientation());
         LanePosition = RequiredShip.GetPosition();
@@ -320,7 +320,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         GameObject shipObject = RequiredShip.RequiredCommonObject;
         if (shipObject is Ship)
         {
-            ((Ship)shipObject).SetTradelaneSpeed(laneSpeed);
+            ((Ship)shipObject).TradelaneSpeed = laneSpeed;
         }
         shipObject.BeamObject(ShipTransform.Translation, ShipTransform.Orientation, true);
     }
@@ -358,7 +358,7 @@ public class LaneAction : ObjectAction, PhysicsSystem.IController
         if (Ship.Get() != null)
         {
             EquippedObject eqobj = EquippedObjectOf(RequiredShip);
-            eqobj.SetControlExclusion(ControlExclusion.None);
+            eqobj.ControlExclusion = ControlExclusion.None;
             eqobj.EnableCollisions(true);
             if (!stopped)
             {

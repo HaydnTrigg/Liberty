@@ -29,16 +29,15 @@ public class ClientShield : ClientEquip
         LoadSounds();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ReleaseSounds();
-        base.Destruct();
+        base.Delete();
     }
 
     public virtual void LoadSounds()
     {
-        ArchetypeClient.ShieldGenerator? clientArchetype = ClientArchetype();
-        if (clientArchetype != null)
+        if (ClientArchetype() is { } clientArchetype)
         {
             if (!clientArchetype.ShieldCollapseSound.IsEmpty())
             {
@@ -93,7 +92,7 @@ public class ClientShield : ClientEquip
                         Messaging.Say(s_shieldFailed);
                     }
 
-                    Transform transform = EngineHost.Engine.GetTransform(((ShieldEquip)RequiredEquipment).GetRootIndex());
+                    Transform transform = ((ShieldEquip)RequiredEquipment).GetRootInstance()?.Transform ?? Transform.Identity;
                     if (ClientArchetype() is { } clientArchetype)
                     {
                         CreateEffectFactory.Basic.Create(clientArchetype.ShieldCollapseParticle, transform, RequiredEquipment.GetOwner().GetVelocity(),
@@ -116,7 +115,7 @@ public class ClientShield : ClientEquip
             case SetShieldInternalNotification shield:
                 if (shield.Online && RebuiltSound != null)
                 {
-                    PlaySoundAt(RebuiltSound, EngineHost.Engine.GetTransform(((ShieldEquip)RequiredEquipment).GetRootIndex()));
+                    PlaySoundAt(RebuiltSound, ((ShieldEquip)RequiredEquipment).GetRootInstance()?.Transform ?? Transform.Identity);
                 }
                 ((ClientEquippedObject)Owner).Notify(notification);
                 break;
@@ -143,10 +142,7 @@ public class ClientShield : ClientEquip
 
             EffectInstance instance = new EffectInstance();
             Owner.AddHitEffect(other.GetId(), effect, collision.Position, collision.Normal);
-            if (instance.Effect != null)
-            {
-                instance.Effect.SetStrength(RequiredEquipment.GetRelativeHealth());
-            }
+            instance.Effect?.SetStrength(RequiredEquipment.GetRelativeHealth());
             instance.Delete();
         }
     }
@@ -162,10 +158,7 @@ public class ClientShield : ClientEquip
 
             EffectInstance instance = new EffectInstance();
             Owner.AddHitEffect(((Munition)munition.RequiredCommonObject).GetOwner(), effect, collision.Position, collision.Normal);
-            if (instance.Effect != null)
-            {
-                instance.Effect.SetStrength(RequiredEquipment.GetRelativeHealth());
-            }
+            instance.Effect?.SetStrength(RequiredEquipment.GetRelativeHealth());
 
             ArchetypeClient.Munition clientMunition = (ArchetypeClient.Munition)archetype.RequiredClientObject;
             Owner.AddImpactEffect(clientMunition.GetHitEffect(), collision.Position, collision.Normal, munition.RequiredCommonObject.GetVelocity(),

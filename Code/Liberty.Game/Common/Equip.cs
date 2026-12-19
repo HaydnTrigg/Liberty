@@ -59,12 +59,8 @@ public class Equip
         this.Owner = owner;
         this.Id = id;
         this.archetype = archetype;
-        Active = false;
-        Destroyed = false;
         this.Temporary = temporary;
         this.Type = type;
-        ServerEquip = null;
-        ClientEquip = null;
     }
 
     protected virtual void Destruct()
@@ -111,16 +107,16 @@ public class Equip
         {
             return false;
         }
-        item.SetId(Id);
-        item.SetStatus(GetRelativeHealth());
-        item.SetArchetypeId(archetype.GetId());
+        item.Id = Id;
+        item.Status = GetRelativeHealth();
+        item.ArchetypeId = archetype.GetId();
         item.SetCount(1);
-        item.SetEquipped(true);
-        item.SetTemporary(Temporary);
+        item.Equipped = true;
+        item.Temporary = Temporary;
         return true;
     }
 
-    public virtual void GetStatus(EquipStatus status)
+    public virtual void GetStatus(ref EquipStatus status)
     {
         status.Destroyed = IsDestroyed();
         status.Active = IsActive();

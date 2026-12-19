@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Server;
 
 public class ControllerEntry
@@ -8,7 +10,7 @@ public class ControllerEntry
         Module = GameApi.DllLoadLibrary(dll);
         if (Module == null)
         {
-            GameLog.Error($"failed create DLL instance '{dll}' (make sure file exists)");
+            Log.Error($"failed create DLL instance '{dll}' (make sure file exists)");
         }
     }
 
@@ -38,11 +40,11 @@ public class ControllerEntry
         Module = null;
     }
 
-    public global::Liberty.Game.Content.ContentObject? Instance;
+    public ContentObject? Instance;
 
-    public global::Liberty.Game.Content.ContentObject RequiredInstance => Instance ?? throw new global::System.InvalidOperationException("The controller has no instance.");
+    public ContentObject RequiredInstance => Instance ?? throw new InvalidOperationException("The controller has no instance.");
 
-    public global::Liberty.Game.Content.ContentModule? Module;
+    public ContentModule? Module;
     public float HeartbeatInterval;
     public float TimeSinceHeartbeat;
     public uint Id;

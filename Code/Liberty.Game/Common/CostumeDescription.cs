@@ -24,8 +24,6 @@ public class CostumeDescription
 
     public CostumeDescription()
     {
-        Id = 0;
-        Gender = Gender.None;
         Parts = new Bodypart?[PartCount];
         AccessoryCount = 0;
     }
@@ -33,6 +31,6 @@ public class CostumeDescription
     public void SetPart(CostumePart type, Bodypart part)
     {
         Parts[(int)type] = part;
-        CostumeDescriptions.AdjustGender(ref Gender, part.GetGender());
+        CostumeDescriptions.AdjustGender(ref Gender, part.Gender);
     }
 }

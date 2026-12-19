@@ -4,7 +4,6 @@ public class MineLaunch
 {
     public MineLaunch()
     {
-        OwnerId = ObjectId.None;
         LauncherId = SubObjectIds.None;
     }
 

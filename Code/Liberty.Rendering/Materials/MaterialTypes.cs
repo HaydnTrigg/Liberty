@@ -7,10 +7,8 @@ namespace Liberty.Rendering.Materials;
 
 public static class MaterialTypes
 {
-    private static readonly Dictionary<string, Func<IMaterial>> s_types = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, Func<MaterialBase>> s_types = new(StringComparer.Ordinal)
     {
-        ["BatchedMaterial"] = () => new BatchedMaterial(),
-
         ["SinglePassMaterial"] = () => new SinglePassMaterial(),
         ["DcDtEcOcOt"] = () => new SinglePassMaterial(),
         ["DcDtEcOcOtTwo"] = () => new SinglePassTwoMaterial(),
@@ -58,5 +56,5 @@ public static class MaterialTypes
         [EyeMaterial.Type] = () => new EyeMaterial(),
     };
 
-    public static IMaterial? Create(string typeName) => s_types.TryGetValue(typeName, out Func<IMaterial>? create) ? create() : null;
+    public static MaterialBase? Create(string typeName) => s_types.TryGetValue(typeName, out Func<MaterialBase>? create) ? create() : null;
 }

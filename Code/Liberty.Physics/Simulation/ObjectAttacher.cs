@@ -1,48 +1,49 @@
 using System;
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
-internal class ObjectAttacher
+internal static class ObjectAttacher
 {
 	public static void AttachObject(RealObject parent, RealObject attachedObject,
 		float maxDistanceToParent)
 	{
 		if (maxDistanceToParent < 0.0f)
 		{
-			PhysicsTime time = parent.GetEnvironment().GetCurrentTime();
+			PhysicsTime time = parent.Environment.CurrentTime;
 			FloatPoint parentsMassCenter = default;
-			parent.GetCore().CalculatePositionAt(time, ref parentsMassCenter);
+			parent.PhysicalCore.CalculatePositionAt(time, ref parentsMassCenter);
 
 			FloatPoint attachedMassCenter = default;
-			attachedObject.GetCore().CalculatePositionAt(time, ref attachedMassCenter);
+			attachedObject.PhysicalCore.CalculatePositionAt(time, ref attachedMassCenter);
 
 			maxDistanceToParent = MathF.Sqrt(parentsMassCenter.SquaredDistanceTo(in attachedMassCenter));
 		}
 
-		if (parent.GetMovementState().IsSimulated())
+		if (parent.Flags.ObjectMovementState.IsSimulated())
 		{
-			if (!attachedObject.GetMovementState().IsSimulated())
+			if (!attachedObject.Flags.ObjectMovementState.IsSimulated())
 			{
 				attachedObject.ReviveObjectForSimulation();
 			}
 		}
 		else
 		{
-			if (attachedObject.GetMovementState().IsSimulated())
+			if (attachedObject.Flags.ObjectMovementState.IsSimulated())
 			{
 				parent.ReviveObjectForSimulation();
 			}
 		}
 
-		Core oldCore = attachedObject.GetCore();
+		Core oldCore = attachedObject.PhysicalCore;
 
 		ObjectCache objectCache = attachedObject.GetCacheObjectNoLock();
 		FloatQuaternion worldFromObjectRotation = objectCache.RotationWorldFromObject;
-		FloatPoint worldFromObjectShift = default; worldFromObjectShift.Set(in objectCache.WorldFromObject.GetPosition());
+		FloatPoint worldFromObjectShift = default; worldFromObjectShift.Set(in objectCache.WorldFromObject.Translation);
 
-		Core newCore = parent.GetCore();
+		Core newCore = parent.PhysicalCore;
 
 		float radius = maxDistanceToParent + oldCore.UpperLimitRadius;
 		if (radius > newCore.UpperLimitRadius)
@@ -56,17 +57,13 @@ internal class ObjectAttacher
 			newCore.MaxSurfaceDeviation = maxSurfaceDeviation;
 		}
 
-		{
-			attachedObject.UnlinkContactPoints(true);
-			oldCore.UnlinkObjectAndMaybeDestroy(attachedObject);
-			attachedObject.PhysicalCore = newCore;
-			attachedObject.FrictionCore = newCore;
-			attachedObject.OriginalCore = newCore;
-			newCore.LinkObject(attachedObject);
-		}
-		{
-			attachedObject.Flags.ObjectMovementState = parent.GetMovementState();
-		}
+		attachedObject.UnlinkContactPoints(true);
+		oldCore.UnlinkObjectAndMaybeDestroy(attachedObject);
+		attachedObject.PhysicalCore = newCore;
+		attachedObject.FrictionCore = newCore;
+		attachedObject.OriginalCore = newCore;
+		newCore.LinkObject(attachedObject);
+		attachedObject.Flags.ObjectMovementState = parent.Flags.ObjectMovementState;
 
 		RepositionObjectInParentSpace(null, attachedObject, in worldFromObjectRotation, in worldFromObjectShift);
 
@@ -77,17 +74,15 @@ internal class ObjectAttacher
 	{
 		attachedObject.UnlinkContactPoints(true);
 
-		PhysicsEnvironment environment = attachedObject.GetEnvironment();
-		Core? oldCore = attachedObject.GetCore();
+		PhysicsEnvironment environment = attachedObject.Environment;
+		Core? oldCore = attachedObject.PhysicalCore;
 
 		FloatQuaternion worldFromObjectRotation = default;
 		FloatPoint positionWorld = default;
 
-		{
-			ObjectCache objectCache = attachedObject.GetCacheObjectNoLock();
-			worldFromObjectRotation = objectCache.RotationWorldFromObject;
-			positionWorld.Set(in objectCache.WorldFromObject.GetPosition());
-		}
+		ObjectCache objectCache = attachedObject.GetCacheObjectNoLock();
+		worldFromObjectRotation = objectCache.RotationWorldFromObject;
+		positionWorld.Set(in objectCache.WorldFromObject.Translation);
 
 		FloatPoint speedWorld = default;
 		oldCore.GetSurfaceSpeedWorld(in positionWorld, ref speedWorld);
@@ -95,57 +90,48 @@ internal class ObjectAttacher
 		FloatPoint rotationSpeedCore = default;
 		rotationSpeedCore.Set(in oldCore.RotationSpeed);
 
-		float coreShiftLength = attachedObject.GetShiftCoreFromObject().Length();
+		float coreShiftLength = attachedObject.ShiftCoreFromObject.Length();
 
-		if (realObjectTemplate.GetNoCollisionGroupIdentifier().Length != 0)
+		if (realObjectTemplate.NoCollisionGroupIdentifier.Length != 0)
 		{
-			attachedObject.NoCollisionGroupIdentifier = realObjectTemplate.GetNoCollisionGroupIdentifier();
+			attachedObject.NoCollisionGroupIdentifier = realObjectTemplate.NoCollisionGroupIdentifier;
 		}
 		bool oldCoreSimulated = oldCore.MovementState.IsSimulated();
+		int oldObjectCount = oldCore.Objects.Count;
+		oldCore.UnlinkObjectAndMaybeDestroy(attachedObject);
+		if (oldObjectCount <= 1) oldCore = null;
+		if (oldCore != null)
 		{
-			int oldObjectCount = oldCore.Objects.Count();
-			oldCore.UnlinkObjectAndMaybeDestroy(attachedObject);
-			if (oldObjectCount <= 1) oldCore = null;
-			if (oldCore != null)
-			{
-				oldCore.ValuesChangedRecalculateRedundants();
-			}
+			oldCore.ValuesChangedRecalculateRedundants();
 		}
+		attachedObject.Flags.ObjectMovementState = MovementType.NotSimulated;
+		attachedObject.PhysicalCore = new Core(attachedObject, in worldFromObjectRotation, in positionWorld, physicallyUnmovable: false);
+
+		attachedObject.FrictionCore = attachedObject.PhysicalCore;
+		attachedObject.OriginalCore = attachedObject.PhysicalCore;
+
+		if (realObjectTemplate.DefaultMaterial != null)
 		{
-			attachedObject.Flags.ObjectMovementState = MovementType.NotSimulated;
-			attachedObject.PhysicalCore = new Core(attachedObject, in worldFromObjectRotation, in positionWorld, physicallyUnmovable: false);
-
-			attachedObject.FrictionCore = attachedObject.PhysicalCore;
-			attachedObject.OriginalCore = attachedObject.PhysicalCore;
-
-			if (realObjectTemplate.DefaultMaterial != null)
-			{
-				attachedObject.DefaultMaterial = realObjectTemplate.DefaultMaterial;
-			}
-
-			if (realObjectTemplate.ClientData != null)
-			{
-				attachedObject.ClientData = realObjectTemplate.ClientData;
-			}
-
-			attachedObject.ExtraRadius = realObjectTemplate.ExtraRadius;
-			attachedObject.InitializeObjectCore(environment, realObjectTemplate);
+			attachedObject.DefaultMaterial = realObjectTemplate.DefaultMaterial;
 		}
+
+		attachedObject.ExtraRadius = realObjectTemplate.ExtraRadius;
+		attachedObject.InitializeObjectCore(environment, realObjectTemplate);
 
 		if (oldCoreSimulated)
 		{
-			attachedObject.GetCore().FireEventObjectFrozen();
+			attachedObject.PhysicalCore.FireEventObjectFrozen();
 			attachedObject.EnsureInSimulationNow();
 
-			attachedObject.GetCore().Speed.Set(in speedWorld);
-			attachedObject.GetCore().RotationSpeed.Set(in rotationSpeedCore);
+			attachedObject.PhysicalCore.Speed.Set(in speedWorld);
+			attachedObject.PhysicalCore.RotationSpeed.Set(in rotationSpeedCore);
 
-			float deltaTimeTillNextPsi = environment.GetNextPsiTime() - environment.GetCurrentTime();
-			HullList128 activeHullManagers = new HullList128();
-			Core newCore = attachedObject.GetCore();
+			float deltaTimeTillNextPsi = environment.TimeOfNextPsi - environment.CurrentTime;
+			List<HullManagerBase> activeHullManagers = new(128);
+			Core newCore = attachedObject.PhysicalCore;
 			if (!newCore.PhysicallyUnmovable)
 			{
-				HullManager hullManager = attachedObject.GetHullManager();
+				HullManager hullManager = attachedObject.HullManager;
 				hullManager.JumpAddHull(coreShiftLength, 0.0f);
 
 				SimulationEvent simulationEvent = new SimulationEvent(environment, deltaTimeTillNextPsi);
@@ -182,13 +168,11 @@ internal class ObjectAttacher
 		worldFromParent.MultiplyTransform(in parentFromAttached, ref worldFromAttached);
 
 		TransformMatrix worldFromCore = default;
-		{
-			PhysicsTime currentTime = attachedObject.GetEnvironment().GetCurrentTime();
-			FloatQuaternion worldFromCoreRotation = default;
-			attachedObject.GetCore().CalculateRotationAt(currentTime, ref worldFromCoreRotation);
-			worldFromCoreRotation.GetRotationMatrix(ref worldFromCore);
-			attachedObject.GetCore().CalculatePositionAt(currentTime, ref worldFromCore.Translation);
-		}
+		PhysicsTime currentTime = attachedObject.Environment.CurrentTime;
+		FloatQuaternion worldFromCoreRotation = default;
+		attachedObject.PhysicalCore.CalculateRotationAt(currentTime, ref worldFromCoreRotation);
+		worldFromCoreRotation.GetRotationMatrix(ref worldFromCore);
+		attachedObject.PhysicalCore.CalculatePositionAt(currentTime, ref worldFromCore.Translation);
 
 		TransformMatrix attachedFromCore = default; worldFromAttached.InverseMultiplyTransform(in worldFromCore, ref attachedFromCore);
 
@@ -197,7 +181,7 @@ internal class ObjectAttacher
 		float hullJump = 0.01f;
 		float centerMovement = 0.0f;
 
-		HullManager hullManager = attachedObject.GetHullManager();
+		HullManager hullManager = attachedObject.HullManager;
 		hullManager.JumpAddHull(hullJump, centerMovement);
 
 		ObjectCacheManager.InvalidCacheObject(attachedObject);

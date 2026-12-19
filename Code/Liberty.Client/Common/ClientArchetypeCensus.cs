@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Client.Common;
@@ -7,7 +8,7 @@ public static class ClientArchetypeCensus
     public class Kind
     {
         public string? Name;
-        public required global::System.Action<Archetype.IArchetypeEnumerator> Enumerate;
+        public required Action<Archetype.IArchetypeEnumerator> Enumerate;
     }
 
     public static void Write(CensusWriter census)
@@ -273,10 +274,7 @@ public static class ClientArchetypeCensus
 
     public class ArchetypeEnumerator : Archetype.IArchetypeEnumerator
     {
-        public ArchetypeEnumerator(global::System.Action<Archetype.Root> function)
-        {
-            this.Function = function;
-        }
+        public ArchetypeEnumerator(Action<Archetype.Root> function) => this.Function = function;
 
         public bool Enumerate(Archetype.Root archetype)
         {
@@ -284,10 +282,10 @@ public static class ClientArchetypeCensus
             return true;
         }
 
-        public global::System.Action<Archetype.Root> Function;
+        public Action<Archetype.Root> Function;
     }
 
-    internal static void ForEachArchetype(global::System.Action<Archetype.IArchetypeEnumerator> enumerate, global::System.Action<Archetype.Root> function)
+    internal static void ForEachArchetype(Action<Archetype.IArchetypeEnumerator> enumerate, Action<Archetype.Root> function)
     {
         ArchetypeEnumerator enumerator = new(function);
         enumerate(enumerator);

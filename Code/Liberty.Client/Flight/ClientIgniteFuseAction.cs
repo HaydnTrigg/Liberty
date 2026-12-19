@@ -2,10 +2,7 @@ namespace Liberty.Client.Flight;
 
 public class ClientIgniteFuseAction : ClientFuseAction
 {
-    public ClientIgniteFuseAction()
-    {
-        Loaded = false;
-    }
+    public ClientIgniteFuseAction() => Loaded = false;
 
     public override FuseAction Clone()
     {

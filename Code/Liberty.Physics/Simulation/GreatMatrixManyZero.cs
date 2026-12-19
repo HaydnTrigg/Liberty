@@ -12,10 +12,8 @@ internal class GreatMatrixManyZero
 	public float[] DesiredVector = [];
 	public float[] ResultVector = [];
 
-	public void CalculateAlignedRowLength()
-	{
+	public void CalculateAlignedRowLength() =>
 		AlignedRowLength = (int)((uint)(Columns + AlignedRowOperations.BlockSize - 1) & AlignedRowOperations.BlockMask);
-	}
 
 	public const float StaticFrictionTestEpsilon = 0.00001f;
 

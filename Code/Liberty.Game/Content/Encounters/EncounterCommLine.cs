@@ -37,9 +37,6 @@ public class EncounterCommLine : GcsPlayerLine
 
     public EncounterCommLine() : base(null)
     {
-        Speaker = EncounterCommReceiver.None;
-        Audience = EncounterCommReceiver.None;
-        Ready = false;
     }
 
     public override GcsCopyableLine CloneLine()

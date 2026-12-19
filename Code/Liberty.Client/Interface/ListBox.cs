@@ -62,9 +62,9 @@ public class ListBox : Window3D
 
     private IFont RequiredListFont => ListFont ?? throw new InvalidOperationException("The list box has no font.");
 
-    public CharacterSet.CharacterInfo?[] Values = new CharacterSet.CharacterInfo?[MaxItems];
+    public readonly CharacterSet.CharacterInfo?[] Values = new CharacterSet.CharacterInfo?[MaxItems];
 
-    public StringReference[] Items = Arrays.New<StringReference>(MaxItems);
+    public readonly StringReference[] Items = Arrays.New<StringReference>(MaxItems);
 
     public int Top;
 
@@ -117,13 +117,13 @@ public class ListBox : Window3D
         SetValue(index, value);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         for (int itemIndex = MaxItems - 1; itemIndex >= 0; itemIndex--)
         {
             Items[itemIndex].Delete();
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -167,9 +167,9 @@ public class ListBox : Window3D
         ScreenPoint screenOrigin = Font.ToScreen(origin);
         ScreenPoint linePosition = screenOrigin;
         ScreenPoint extent = Font.SizeToScreen(Width, Height, origin.Z);
-        int maxWidth = DoubleToInt(global::System.Math.Floor(extent.X));
+        int maxWidth = DoubleToInt(Math.Floor(extent.X));
 
-        global::System.Span<float> textPosition = stackalloc float[2];
+        Span<float> textPosition = stackalloc float[2];
         int last = Top + Lines;
         if (last > Count)
         {
@@ -192,8 +192,7 @@ public class ListBox : Window3D
 
             if (Items[itemIndex].Value is { } line)
             {
-                string? text = line.GetText();
-                if (text != null)
+                if (line.GetText() is { } text)
                 {
                     TextSize size = RequiredListFont.GetSize(text, -1);
                     int cut = 0;

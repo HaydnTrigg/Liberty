@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Network;
 
-[global::System.Flags]
+[Flags]
 internal enum SetReputationFlags : byte
 {
     Affiliation = 0x01,

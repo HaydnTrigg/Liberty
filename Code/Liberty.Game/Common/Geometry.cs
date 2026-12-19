@@ -1,8 +1,10 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public static class Geometry
 {
-    public class Sphere
+    public struct Sphere
     {
         public Sphere()
         {
@@ -20,12 +22,6 @@ public static class Geometry
 
     public class Plane
     {
-        public Plane()
-        {
-            Normal = new Vector(0.0f, 0.0f, 0.0f);
-            Offset = 0.0f;
-        }
-
         public PlaneSide Classify(in Vector point, float sphereRadius)
         {
             float distance = Distance(point);
@@ -169,10 +165,10 @@ public static class Geometry
         {
             bool outside = false;
 
-            float beyondX = global::System.MathF.Abs(point.X) - Extent.X;
+            float beyondX = MathF.Abs(point.X) - Extent.X;
             if (beyondX >= 0.0f)
             {
-                closest.X = (float)global::System.Math.CopySign((double)Extent.X, (double)point.X);
+                closest.X = (float)Math.CopySign((double)Extent.X, (double)point.X);
                 outside = true;
             }
             else
@@ -180,10 +176,10 @@ public static class Geometry
                 closest.X = point.X;
             }
 
-            float beyondY = global::System.MathF.Abs(point.Y) - Extent.Y;
+            float beyondY = MathF.Abs(point.Y) - Extent.Y;
             if (beyondY >= 0.0f)
             {
-                closest.Y = (float)global::System.Math.CopySign((double)Extent.Y, (double)point.Y);
+                closest.Y = (float)Math.CopySign((double)Extent.Y, (double)point.Y);
                 outside = true;
             }
             else
@@ -191,10 +187,10 @@ public static class Geometry
                 closest.Y = point.Y;
             }
 
-            float beyondZ = global::System.MathF.Abs(point.Z) - Extent.Z;
+            float beyondZ = MathF.Abs(point.Z) - Extent.Z;
             if (beyondZ >= 0.0f)
             {
-                closest.Z = (float)global::System.Math.CopySign((double)Extent.Z, (double)point.Z);
+                closest.Z = (float)Math.CopySign((double)Extent.Z, (double)point.Z);
                 outside = true;
             }
             else
@@ -208,20 +204,20 @@ public static class Geometry
                 {
                     if (beyondX >= beyondZ)
                     {
-                        closest.X = (float)global::System.Math.CopySign((double)Extent.X, (double)point.X);
+                        closest.X = (float)Math.CopySign((double)Extent.X, (double)point.X);
                     }
                     else
                     {
-                        closest.Z = (float)global::System.Math.CopySign((double)Extent.Z, (double)point.Z);
+                        closest.Z = (float)Math.CopySign((double)Extent.Z, (double)point.Z);
                     }
                 }
                 else if (beyondY >= beyondZ)
                 {
-                    closest.Y = (float)global::System.Math.CopySign((double)Extent.Y, (double)point.Y);
+                    closest.Y = (float)Math.CopySign((double)Extent.Y, (double)point.Y);
                 }
                 else
                 {
-                    closest.Z = (float)global::System.Math.CopySign((double)Extent.Z, (double)point.Z);
+                    closest.Z = (float)Math.CopySign((double)Extent.Z, (double)point.Z);
                 }
             }
             return outside;
@@ -260,7 +256,7 @@ public static class Geometry
         {
             Scaled = Transform.Orientation;
             Radii = ellipsoidRadii;
-            global::System.Span<float> scales = [Radii.X * Radii.X, Radii.Y * Radii.Y, Radii.Z * Radii.Z];
+            Span<float> scales = [Radii.X * Radii.X, Radii.Y * Radii.Y, Radii.Z * Radii.Z];
             for (int column = 0; column < 3; column++)
             {
                 for (int row = 0; row < 3; row++)
@@ -291,7 +287,7 @@ public static class Geometry
             double numerator = denominator * (radiusXSquared * (radiusYSquared * radiusZSquared));
             if (numerator > 0.0001)
             {
-                return (float)(global::System.Math.Sqrt(numerator) / denominator);
+                return (float)(Math.Sqrt(numerator) / denominator);
             }
             return 0.0f;
         }
@@ -334,7 +330,7 @@ public static class Geometry
         float discriminant = linearTerm * linearTerm - (relative.MagnitudeSquared() - sphere.Radius * sphere.Radius) * quadraticTerm;
         if (discriminant > 0.0)
         {
-            float root = global::System.MathF.Sqrt(discriminant);
+            float root = MathF.Sqrt(discriminant);
             float inverse = (float)(1.0 / quadraticTerm);
             float entryFraction = (-linearTerm - root) * inverse;
             float exitFraction = (root - linearTerm) * inverse;
@@ -425,10 +421,10 @@ public static class Geometry
     {
         Vector start = Matrix3.TransposeMultiply(box.Transform.Orientation, segment.Start - box.Transform.Translation);
         Vector end = Matrix3.TransposeMultiply(box.Transform.Orientation, segment.End - box.Transform.Translation);
-        global::System.Span<float> half = [(float)(box.Size.X * 0.5), (float)(box.Size.Y * 0.5),
+        Span<float> half = [(float)(box.Size.X * 0.5), (float)(box.Size.Y * 0.5),
             (float)(box.Size.Z * 0.5)];
-        if (global::System.Math.Abs((double)start.X) < half[0] && global::System.Math.Abs((double)start.Y) < half[1] &&
-            global::System.Math.Abs((double)start.Z) < half[2])
+        if (Math.Abs((double)start.X) < half[0] && Math.Abs((double)start.Y) < half[1] &&
+            Math.Abs((double)start.Z) < half[2])
         {
             point = segment.Start;
             return true;
@@ -459,14 +455,14 @@ public static class Geometry
         float deltaY = end.Y - start.Y;
         if (discriminant > 0.0f)
         {
-            float root = global::System.MathF.Sqrt(discriminant);
+            float root = MathF.Sqrt(discriminant);
             float entryFraction = (-linearTerm - root) / (quadraticTerm + quadraticTerm);
             float exitFraction = (root - linearTerm) / (quadraticTerm + quadraticTerm);
-            if (entryFraction >= 0.0 && entryFraction <= nearest && global::System.Math.Abs((double)(deltaY * entryFraction + start.Y)) <= half)
+            if (entryFraction >= 0.0 && entryFraction <= nearest && Math.Abs((double)(deltaY * entryFraction + start.Y)) <= half)
             {
-                nearest = exitFraction >= 0.0 && exitFraction <= entryFraction && global::System.Math.Abs((double)(exitFraction * deltaY + start.Y)) <= half ? exitFraction : entryFraction;
+                nearest = exitFraction >= 0.0 && exitFraction <= entryFraction && Math.Abs((double)(exitFraction * deltaY + start.Y)) <= half ? exitFraction : entryFraction;
             }
-            else if (exitFraction >= 0.0 && exitFraction <= nearest && global::System.Math.Abs((double)(deltaY * exitFraction + start.Y)) <= half)
+            else if (exitFraction >= 0.0 && exitFraction <= nearest && Math.Abs((double)(deltaY * exitFraction + start.Y)) <= half)
             {
                 nearest = exitFraction;
             }
@@ -474,7 +470,7 @@ public static class Geometry
         else if (discriminant == 0.0f)
         {
             float touchFraction = -linearTerm / (quadraticTerm + quadraticTerm);
-            if (touchFraction >= 0.0 && touchFraction <= nearest && global::System.Math.Abs((double)(deltaY * touchFraction + start.Y)) <= half)
+            if (touchFraction >= 0.0 && touchFraction <= nearest && Math.Abs((double)(deltaY * touchFraction + start.Y)) <= half)
             {
                 nearest = touchFraction;
             }
@@ -500,11 +496,11 @@ public static class Geometry
         }
     }
 
-    internal static void IntersectBoxFace(in Vector start, in Vector end, in Vector direction, global::System.ReadOnlySpan<float> half, int axis, ref float nearest)
+    internal static void IntersectBoxFace(in Vector start, in Vector end, in Vector direction, ReadOnlySpan<float> half, int axis, ref float nearest)
     {
-        global::System.Span<float> startCoordinates = stackalloc float[3];
+        Span<float> startCoordinates = stackalloc float[3];
         start.CopyTo(startCoordinates);
-        global::System.Span<float> directionCoordinates = stackalloc float[3];
+        Span<float> directionCoordinates = stackalloc float[3];
         direction.CopyTo(directionCoordinates);
         float toFace;
         if (directionCoordinates[axis] > 0.0f)
@@ -532,11 +528,11 @@ public static class Geometry
         if (faceFraction < nearest)
         {
             Vector hit = start + (end - start) * faceFraction;
-            global::System.Span<float> hitCoordinates = stackalloc float[3];
+            Span<float> hitCoordinates = stackalloc float[3];
             hit.CopyTo(hitCoordinates);
             int firstOtherAxis = (axis + 1) % 3;
             int secondOtherAxis = (axis + 2) % 3;
-            if (global::System.Math.Abs((double)hitCoordinates[firstOtherAxis]) < half[firstOtherAxis] && global::System.Math.Abs((double)hitCoordinates[secondOtherAxis]) < half[secondOtherAxis])
+            if (Math.Abs((double)hitCoordinates[firstOtherAxis]) < half[firstOtherAxis] && Math.Abs((double)hitCoordinates[secondOtherAxis]) < half[secondOtherAxis])
             {
                 nearest = faceFraction;
             }
@@ -545,12 +541,12 @@ public static class Geometry
 
     internal static float Diagonal(float x, float y, float z)
     {
-        return global::System.MathF.Sqrt(x * x + y * y + z * z);
+        return MathF.Sqrt(x * x + y * y + z * z);
     }
 
     internal static float CylinderBoundingRadius(double radius, double height)
     {
-        return (float)global::System.Math.Sqrt(radius * radius + height * height * 0.25);
+        return (float)Math.Sqrt(radius * radius + height * height * 0.25);
     }
 
     internal static bool TryNormalize(ref Vector vector)
@@ -585,7 +581,7 @@ public static class Geometry
 
     internal static bool FrustumCullEllipsoid(Geometry.Frustum frustum, Geometry.ScaledEllipsoid ellipsoid)
     {
-        global::System.Span<PlaneSide> sides = stackalloc PlaneSide[6];
+        Span<PlaneSide> sides = stackalloc PlaneSide[6];
         for (int side = 0; side < 6; side++)
         {
             sides[side] = ellipsoid.Classify(frustum.GetPlane(side));
@@ -609,7 +605,7 @@ public static class Geometry
 
         if (cutsLeft != cutsRight)
         {
-            float half = (float)(global::System.Math.Tan(frustum.HorizontalFov * 0.5) * frustum.FarDistance);
+            float half = (float)(Math.Tan(frustum.HorizontalFov * 0.5) * frustum.FarDistance);
             Vector edge = frustum.Transform.Translation + back * depth;
             float angle;
             if (cutsLeft)
@@ -625,7 +621,7 @@ public static class Geometry
             for (int step = 1; step < EdgeSteps; step++)
             {
                 float turn = step * angle / EdgeSteps;
-                plane.Set(edge, new Vector(global::System.MathF.Sin(turn), 0.0f, -global::System.MathF.Cos(turn)));
+                plane.Set(edge, new Vector(MathF.Sin(turn), 0.0f, -MathF.Cos(turn)));
                 if (ellipsoid.Classify(plane) == PlaneSide.Front)
                 {
                     return true;
@@ -635,7 +631,7 @@ public static class Geometry
 
         if (cutsTop != cutsBottom)
         {
-            float half = (float)(global::System.Math.Tan(frustum.VerticalFov * 0.5) * frustum.FarDistance);
+            float half = (float)(Math.Tan(frustum.VerticalFov * 0.5) * frustum.FarDistance);
             Vector edge = frustum.Transform.Translation + back * depth;
             float angle;
             if (cutsTop)
@@ -651,7 +647,7 @@ public static class Geometry
             for (int step = 1; step < EdgeSteps; step++)
             {
                 float turn = step * angle / EdgeSteps;
-                plane.Set(edge, new Vector(0.0f, global::System.MathF.Sin(turn), -global::System.MathF.Cos(turn)));
+                plane.Set(edge, new Vector(0.0f, MathF.Sin(turn), -MathF.Cos(turn)));
                 if (ellipsoid.Classify(plane) == PlaneSide.Front)
                 {
                     return true;

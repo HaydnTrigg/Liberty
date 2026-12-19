@@ -8,7 +8,6 @@ public class GcsScanEvent : GcsEvent
     {
         this.Kind = kind;
         Scanner = scanner;
-        LootTaker = ObjectId.None;
     }
 
     public GcsScanEvent(SystemInfo? system, GcsEventKind kind, ObjectId scanner, ObjectId target, ObjectId lootTaker) : base(system)

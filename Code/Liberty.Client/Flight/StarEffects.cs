@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Files;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -8,7 +11,7 @@ public static class StarEffects
 {
     public class Star
     {
-        public static ShapeMap Shapes = new();
+        public static readonly ShapeMap Shapes = new();
 
         public SpaceObject SolarObject;
 
@@ -49,9 +52,9 @@ public static class StarEffects
         public float ScreenRadius;
 
         internal static bool s_drawParts = true;
-        internal static bool s_drawSpines = true;
-        internal static bool s_drawGlow = true;
-        internal static bool s_drawLensFlare = true;
+        internal static readonly bool s_drawSpines = true;
+        internal static readonly bool s_drawGlow = true;
+        internal static readonly bool s_drawLensFlare = true;
 
         public Star(ClientSolar solar)
         {
@@ -75,13 +78,11 @@ public static class StarEffects
             LensGlow.SetDetail(s_sunDetail);
         }
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             CenterPart = null;
             LensFlare.Delete();
         }
-
-        public void Delete() => Destruct();
 
         public virtual void Load(string file, string name)
         {
@@ -186,7 +187,7 @@ public static class StarEffects
             }
         }
 
-        public virtual void DrawParts(global::Liberty.Engine.Cameras.IRenderCamera camera, float alpha, float size)
+        public virtual void DrawParts(IRenderCamera camera, float alpha, float size)
         {
             if (!s_drawParts)
             {
@@ -209,10 +210,7 @@ public static class StarEffects
             Vector upAxis = Vector.Cross(right, view);
             float partSize = Scale * size;
             GlowPart.Draw(position, partSize, upAxis, right, alpha);
-            if (CenterPart != null)
-            {
-                CenterPart.Draw(position, partSize, upAxis, right, alpha * alpha);
-            }
+            CenterPart?.Draw(position, partSize, upAxis, right, alpha * alpha);
 
             engineCamera.SetClip(nearClip, farClip);
             OpenGl.SetCamera(camera);
@@ -221,15 +219,11 @@ public static class StarEffects
             OpenGl.Enable(GlCapability.CullFace);
         }
 
-        public virtual void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
-        {
-            DrawParts(camera, 1.0f, 1.0f);
-        }
+        public virtual void Draw(IRenderCamera camera) => DrawParts(camera, 1.0f, 1.0f);
 
-        public float GetOcclusion(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public float GetOcclusion(IRenderCamera camera)
         {
-            ClientGameObject? player = Space.GetPlayer();
-            if (player != null)
+            if (Space.GetPlayer() is { } player)
             {
                 bool inLane = false;
                 player.IsUsingTradelane(ref inLane);
@@ -242,14 +236,14 @@ public static class StarEffects
             Vector from = camera.Position;
             Vector starPosition = SolarObject.GetPosition();
             Vector point = default;
-            foreach (INebula? nebula in CurrentSystem.GetNebulae())
+            foreach (Nebulae.Nebula? nebula in CurrentSystem.GetNebulae())
             {
                 if (nebula.RequiredZone.Intersect(from, starPosition, ref point))
                 {
                     return 1.0f;
                 }
             }
-            foreach (AsteroidField? asteroidField in AsteroidFields.GetAll())
+            foreach (AsteroidField? asteroidField in AsteroidFields.All)
             {
                 if (asteroidField.RequiredZone.Intersect(from, starPosition, ref point))
                 {
@@ -259,7 +253,7 @@ public static class StarEffects
             return 0.0f;
         }
 
-        public virtual void DrawFirst(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public virtual void DrawFirst(IRenderCamera camera)
         {
             if (!ClientConfig.IsOptionOn(ConfigOption.Effects) || !ClientConfig.IsOptionOn(ConfigOption.Sun) || !ClientConfig.IsOptionOn(ConfigOption.SunEffects))
             {
@@ -310,7 +304,7 @@ public static class StarEffects
                 ScreenDepth = 0.1f;
             }
             ScreenRadius = camera.HorizontalProjectionConstant * camera.ZNear * (Scale / ScreenDepth);
-            global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+            ViewPane pane = camera.Pane;
             int width = pane.Right - pane.Left + 1;
             int height = pane.Bottom - pane.Top + 1;
             if (ViewPosition.Z >= 0.0f)
@@ -320,10 +314,7 @@ public static class StarEffects
             OpenGl.Ortho((float)pane.Left, (float)pane.Right, (float)pane.Bottom, (float)pane.Top, -1.0f, 0.0f);
 
             Vector point = ScreenPoint;
-            bool OnScreen(float margin)
-            {
-                return point.X > -margin && width + margin > point.X && point.Y > -margin && height + margin > point.Y;
-            }
+            bool OnScreen(float margin) => point.X > -margin && width + margin > point.X && point.Y > -margin && height + margin > point.Y;
 
             float glowSize = LensGlow.RadiusScale * ScreenRadius * 2.0f;
             if (glowSize < 50.0f)
@@ -374,7 +365,7 @@ public static class StarEffects
             OpenGl.SetCamera(camera);
         }
 
-        public virtual void DrawSecond(global::Liberty.Engine.Cameras.IRenderCamera camera, float alpha)
+        public virtual void DrawSecond(IRenderCamera camera, float alpha)
         {
             if (s_sunDetail <= 0.0f)
             {
@@ -384,10 +375,10 @@ public static class StarEffects
             if (alpha * Visibility > 0.0f && ViewPosition.Z < 0.0f)
             {
                 OpenGl.Enable(GlCapability.Blend);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.One);
                 OpenGl.Disable(GlCapability.CullFace);
                 OpenGl.Disable(GlCapability.DepthTest);
-                global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+                ViewPane pane = camera.Pane;
                 OpenGl.Ortho((float)pane.Left, (float)pane.Right, (float)pane.Bottom, (float)pane.Top, -1.0f, 0.0f);
                 if (s_drawLensFlare)
                 {
@@ -400,10 +391,7 @@ public static class StarEffects
             }
         }
 
-        public Vector GetCenter()
-        {
-            return SolarObject.GetPosition();
-        }
+        public Vector GetCenter() => SolarObject.GetPosition();
 
         public float GetRadius()
         {
@@ -412,61 +400,40 @@ public static class StarEffects
         }
     }
 
-    public static List<StarEffects.Star> GetStars()
-    {
-        return s_stars;
-    }
-
     public static StarEffects.Star Create(ClientSolar solar)
     {
         StarEffects.Star star = new(solar);
-        s_stars.Add(star);
+        Stars.Add(star);
         return star;
     }
 
     public static void DestroyAll()
     {
-        foreach (StarEffects.Star star in s_stars)
+        foreach (StarEffects.Star star in Stars)
         {
             star.Delete();
         }
-        s_stars.Clear();
+        Stars.Clear();
     }
 
     public static void LoadShapes()
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, "solar\\StarArch.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path("solar\\StarArch.ini");
         if (RenderHost.Started)
         {
-            uint allow;
-            RenderHost.Pipeline.GetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, out allow);
-            RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, 1u);
-            StarEffects.Star.Shapes.Load(path, null);
-            RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow);
+            StarEffects.Star.Shapes.Load(path);
         }
     }
 
-    public static void UnloadShapes()
-    {
-        StarEffects.Star.Shapes.Unload();
-    }
+    public static void UnloadShapes() => StarEffects.Star.Shapes.Unload();
 
-    internal static List<StarEffects.Star> s_stars = [];
+    public static List<StarEffects.Star> Stars { get; internal set; } = [];
 
     internal static float s_sunDetail;
 
-    internal static bool HasTextureAlpha(Shape? shape)
-    {
-        PixelFormatId format = new PixelFormatId();
-        if (shape != null && RenderHost.Pipeline.GetTextureFormat(shape.GetPipelineHandle(0), out format.Format) == global::Liberty.Graphics.GraphicsResult.Ok)
-        {
-            return format.IsCompressed() || format.HasAlpha();
-        }
-        return false;
-    }
+    internal static bool HasTextureAlpha(Shape? shape) => PixelFormats.HasAlpha(shape?.GetPipelineHandle(0).Format ?? PixelFormat.Unknown);
 
-    internal static SectionLoadResult ReadSection(string file, string? section, string? nickname, global::System.Action<IniFileReader> read)
+    internal static SectionLoadResult ReadSection(string file, string? section, string? nickname, Action<IniFileReader> read)
     {
         IniFileReader ini = new();
         if (!ini.Open(file))
@@ -515,7 +482,7 @@ public static class StarEffects
             detail = 1.0f;
         }
         s_sunDetail = detail;
-        foreach (StarEffects.Star star in s_stars)
+        foreach (StarEffects.Star star in Stars)
         {
             star.LensGlow.SetDetail(detail);
         }

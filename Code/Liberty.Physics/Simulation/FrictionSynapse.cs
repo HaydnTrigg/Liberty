@@ -1,5 +1,6 @@
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Simulation;
 
@@ -8,15 +9,10 @@ internal class FrictionSynapse
 	public FrictionSynapse? Next, Previous;
 	public RealObject OwnerObject;
 
-	protected ContactPoint ControllingContactPoint;
-	protected SynapsePolygonStatus Status;
+	public readonly ContactPoint ContactPoint;
+	public readonly SynapsePolygonStatus Status;
 
 	public CompactEdge Edge;
-
-	public RealObject GetObject() { return OwnerObject; }
-	public FrictionSynapse? GetNext() { return Next; }
-	public ContactPoint GetContactPoint() { return ControllingContactPoint; }
-	public SynapsePolygonStatus GetStatus() { return Status; }
 
 	public void RemoveFromObject()
 	{
@@ -27,7 +23,7 @@ internal class FrictionSynapse
 		}
 		else
 		{
-			OwnerObject._frictionSynapses = GetNext();
+			OwnerObject.FrictionSynapses = Next;
 		}
 	}
 
@@ -37,37 +33,34 @@ internal class FrictionSynapse
 		SynapsePolygonStatus status)
 	{
 		OwnerObject = realObject;
-		ControllingContactPoint = contactPoint;
-		Next = realObject._frictionSynapses;
+		ContactPoint = contactPoint;
+		Next = realObject.FrictionSynapses;
 		Previous = null;
 		if (Next != null) Next.Previous = this;
-		realObject._frictionSynapses = this;
+		realObject.FrictionSynapses = this;
 
 		Status = status;
 		Edge = edge;
 	}
 
-	public int GetMaterialIndex()
-	{
-		return this.Edge.GetTriangle().GetMaterialIndex();
-	}
+	public int MaterialIndex => Edge.Triangle.MaterialIndex;
 
 	public bool IsSameAs(RealSynapse otherSynapse)
 	{
 		FrictionSynapse thisSynapse = this;
 
-		SynapsePolygonStatus synapseStatus = thisSynapse.GetStatus();
-		if (synapseStatus != otherSynapse.GetStatus()) return false;
+		SynapsePolygonStatus synapseStatus = thisSynapse.Status;
+		if (synapseStatus != otherSynapse.Status) return false;
 
 		switch (synapseStatus)
 		{
 			case SynapsePolygonStatus.Point:
 			{
-				CompactLedge thisLedge = thisSynapse.Edge.GetCompactLedge();
-				CompactLedge otherLedge = otherSynapse.Edge.GetCompactLedge();
+				CompactLedge thisLedge = thisSynapse.Edge.CompactLedge;
+				CompactLedge otherLedge = otherSynapse.Edge.CompactLedge;
 				if (thisLedge != otherLedge) return false;
 
-				if (thisSynapse.Edge.GetStartPointIndex() != otherSynapse.Edge.GetStartPointIndex())
+				if (thisSynapse.Edge.StartPointIndex != otherSynapse.Edge.StartPointIndex)
 				{
 					return false;
 				}
@@ -75,7 +68,7 @@ internal class FrictionSynapse
 			}
 			case SynapsePolygonStatus.Triangle:
 			{
-				if (thisSynapse.Edge.GetTriangle() == otherSynapse.Edge.GetTriangle())
+				if (thisSynapse.Edge.Triangle == otherSynapse.Edge.Triangle)
 				{
 					return true;
 				}
@@ -88,7 +81,7 @@ internal class FrictionSynapse
 				return true;
 			case SynapsePolygonStatus.Edge:
 			{
-				if (thisSynapse.Edge == otherSynapse.Edge || thisSynapse.Edge.GetOpposite() == otherSynapse.Edge)
+				if (thisSynapse.Edge == otherSynapse.Edge || thisSynapse.Edge.Opposite == otherSynapse.Edge)
 				{
 					return true;
 				}
@@ -98,7 +91,7 @@ internal class FrictionSynapse
 				}
 			}
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
 	}
 }

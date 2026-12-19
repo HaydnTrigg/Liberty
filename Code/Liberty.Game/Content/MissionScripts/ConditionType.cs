@@ -7,7 +7,7 @@ public sealed class ConditionType
 {
     public required string Name { get; init; }
 
-    public required global::System.Func<MissionBase, TriggerCondition> Create { get; init; }
+    public required Func<MissionBase, TriggerCondition> Create { get; init; }
 
     public ImmutableArray<Type> Events { get; init; }
 }

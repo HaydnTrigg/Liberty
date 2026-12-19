@@ -33,12 +33,7 @@ public class MarketGoodInfo
 
     public MarketGoodInfo()
     {
-        GoodId = GoodId.None;
         Price = 1.0f;
-        Minimum = 0;
-        Stock = 0;
-        Transaction = TransactionType.BuysAndSells;
-        RequiredLevel = 0.0f;
         RequiredReputation = -1.0f;
     }
 }

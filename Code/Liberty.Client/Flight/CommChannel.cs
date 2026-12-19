@@ -4,8 +4,8 @@ public class CommChannel
 {
     public readonly RadioInbox Inbox;
     internal readonly CommSpeaker _speaker;
-    public int Priority = 0;
-    public bool Playing = false;
+    public int Priority;
+    public bool Playing;
 
     internal CommChannel(RadioInbox inbox, CommSpeaker speaker)
     {

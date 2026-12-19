@@ -10,9 +10,9 @@ public class ScriptEventSound
 
     public uint End;
 
-    public bool Loop = false;
+    public bool Loop;
 
-    public bool Spatial = false;
+    public bool Spatial;
 
     public ArchetypeClient.SoundArchetype RequiredArchetype => Archetype ?? throw new InvalidOperationException("The event has no sound archetype.");
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Systems;
@@ -81,7 +82,7 @@ public class GcsPhantomHandler : GcsHandler
     {
         ObjectTypeSet baseTypes = [ObjectType.Station, ObjectType.Capital];
         const int MaxObjects = 64;
-        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
+        Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
         StarSystems.ScanObjects(system, objects, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f, baseTypes, ref count);
 

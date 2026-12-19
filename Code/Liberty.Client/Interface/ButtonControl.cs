@@ -2,18 +2,19 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Client.Flight;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Interface;
 
 public class ButtonControl : WindowControl
 {
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Pressed)
         {
             WindowManager.ReleaseCapture(this);
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public StringId SecondToolTip;
@@ -68,26 +69,10 @@ public class ButtonControl : WindowControl
 
     public ButtonControl()
     {
-        Hover = false;
-        Flash = false;
-        Inside = false;
-        Pressed = false;
-        NoColorChange = false;
-        Selected = false;
-        NoMeshRender = false;
-        DrawDisabled = false;
-        SecondToolTip = StringId.None;
-        Event = UserCommand.None;
-        SoundId = InterfaceSoundId.SelectItem;
-        UseCustomColor = false;
         Enabled = true;
         PressHighlight = true;
         HoverBlink = true;
-        DrawWire = false;
-        Angle = 0.0f;
-        Rotate = false;
         RotationSpeed = 180.0f;
-        Icon = null;
     }
 
     public virtual void Click()
@@ -111,15 +96,9 @@ public class ButtonControl : WindowControl
         }
     }
 
-    public void NotifyLeave()
-    {
-        NotifyParent(ControlNotification.MouseLeave, 0);
-    }
+    public void NotifyLeave() => NotifyParent(ControlNotification.MouseLeave, 0);
 
-    public void FindIcon()
-    {
-        Icon = ButtonIcons.Find(ModelFile);
-    }
+    public void FindIcon() => Icon = ButtonIcons.Find(ModelFile);
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
@@ -306,8 +285,8 @@ public class ButtonControl : WindowControl
                 Angle += 360.0f;
             }
 
-            EngineHost.Engine.SetOrientation(Object.GetInstance(), OrientationMatrices.FromYawPitchRoll(new Vector(0.0f, Angle, 0.0f)));
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
+            Object.Instance?.Orientation = OrientationMatrices.FromYawPitchRoll(new Vector(0.0f, Angle, 0.0f));
+            Object.Instance?.UpdateJoints();
         }
 
         Rgba color;
@@ -344,7 +323,7 @@ public class ButtonControl : WindowControl
         {
             if (Rotate && Hover)
             {
-                if (Object.GetInstance() != -1)
+                if (Object.Instance != null)
                 {
                     Object.SetColor(color);
                     Object.Draw(WindowManager.Camera, false, 1.0f);
@@ -357,10 +336,10 @@ public class ButtonControl : WindowControl
         }
         OpenGl.Disable(GlCapability.DepthTest);
 
-        if ((NoMeshRender || DrawWire) && Object.GetInstance() != -1)
+        if ((NoMeshRender || DrawWire) && Object.Instance != null)
         {
             WireColor = Rgba.ToArgb(wire);
-            Wireframe.Draw(WindowManager.Camera, Object.GetInstance(), true, wire, true, 1.0f);
+            Wireframe.Draw(WindowManager.Camera, Object.Instance, true, wire, true, 1.0f);
         }
         OpenGl.Disable(GlCapability.DepthTest);
 
@@ -371,10 +350,10 @@ public class ButtonControl : WindowControl
     {
         HardpointFound = true;
         base.MoveTo(position + GetHardpointPosition());
-        if (Object.GetInstance() != -1)
+        if (Object.Instance != null)
         {
-            EngineHost.Engine.SetPosition(Object.GetInstance(), Offset + Transform.Translation);
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
+            Object.Instance?.Position = Offset + Transform.Translation;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -382,10 +361,10 @@ public class ButtonControl : WindowControl
     {
         HardpointFound = true;
         Transform.Orientation = orientation * GetHardpointOrientation();
-        if (Object.GetInstance() != -1)
+        if (Object.Instance != null)
         {
-            EngineHost.Engine.SetOrientation(Object.GetInstance(), Transform.Orientation);
-            EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
+            Object.Instance?.Orientation = Transform.Orientation;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -502,25 +481,11 @@ public class ButtonControl : WindowControl
         return false;
     }
 
-    public override void SetRotate(bool rotate)
-    {
-        this.Rotate = rotate;
-    }
+    public override void SetRotate(bool rotate) => this.Rotate = rotate;
 
-    public override void SetDrawWire(bool drawWire)
-    {
-        this.DrawWire = drawWire;
-    }
+    public override void SetDrawWire(bool drawWire) => this.DrawWire = drawWire;
 
-    public override void SetDrawDisabled(bool drawDisabled)
-    {
-        this.DrawDisabled = drawDisabled;
-    }
-
-    public void SetNoMeshRender(bool noMeshRender)
-    {
-        this.NoMeshRender = noMeshRender;
-    }
+    public override void SetDrawDisabled(bool drawDisabled) => this.DrawDisabled = drawDisabled;
 
     public override void SetCustomColor(Rgba color, bool use)
     {
@@ -528,10 +493,7 @@ public class ButtonControl : WindowControl
         UseCustomColor = use;
     }
 
-    public override void SetSelected(bool selected)
-    {
-        this.Selected = selected;
-    }
+    public override void SetSelected(bool selected) => this.Selected = selected;
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -555,9 +517,9 @@ public class ButtonControl : WindowControl
         tip.TextId = ToolTip;
         tip.Id = (int)ToolTip;
         tip.Command = Event;
-        if (Object.GetInstance() != -1)
+        if (Object.Instance != null)
         {
-            tip.Position = EngineHost.Engine.GetTransform(Object.GetInstance()).Translation;
+            tip.Position = (Object.Instance?.Transform ?? Transform.Identity).Translation;
         }
         else
         {
@@ -576,16 +538,16 @@ public class ButtonControl : WindowControl
             radius = button.Icon.Scale;
             if (radius == 0.0f)
             {
-                EngineHost.Engine.GetInstanceBoundingSphere(button.Object.GetInstance(),
-                    out radius, out _, recurse: false);
+                radius = -1.0f;
+                button.Object.Instance?.GetBoundingSphere(out radius, out _, recurse: false);
             }
         }
         float size = radius * 1.4142135f;
 
-        Vector position = button.Object.GetInstance() != -1 ? button.Object.GetPosition()
+        Vector position = button.Object.Instance != null ? button.Object.GetPosition()
             : button.GetPosition();
 
-        if (!ButtonIcons.Draw(button.Icon, position, color, size, 0, 0.0f) && button.Object.GetInstance() != -1)
+        if (!ButtonIcons.Draw(button.Icon, position, color, size, 0, 0.0f) && button.Object.Instance != null)
         {
             button.Object.SetColor(color);
             button.Object.Draw(WindowManager.Camera, false, 1.0f);
@@ -625,25 +587,23 @@ public class ButtonControl : WindowControl
 
     internal static void PlaceModel(WindowControl control)
     {
-        if (control.Object.GetInstance() != -1)
+        if (control.Object.Instance != null)
         {
-            EngineHost.Engine.SetPosition(control.Object.GetInstance(), control.Offset + control.Transform.Translation);
-            EngineHost.Engine.UpdateInstance(control.Object.GetInstance(), 0);
+            control.Object.Instance?.Position = control.Offset + control.Transform.Translation;
+            control.Object.Instance?.UpdateJoints();
         }
     }
 
     internal static void PlaceSecondModel(ToggleButtonControl button)
     {
-        int instance = button.SecondModel.GetInstance();
-        if (instance != -1)
+        if (button.SecondModel.Instance is { } instance)
         {
-            EngineHost.Engine.SetPosition(instance, button.Offset + button.Transform.Translation);
-            EngineHost.Engine.UpdateInstance(instance, 0);
-            if (button.Object.GetInstance() != -1)
+            instance.Position = button.Offset + button.Transform.Translation;
+            instance.UpdateJoints();
+            if (button.Object.Instance is EngineInstance model)
             {
-                EngineHost.Engine.SetOrientation(instance,
-                    EngineHost.Engine.GetTransform(button.Object.GetInstance()).Orientation);
-                EngineHost.Engine.UpdateInstance(instance, 0);
+                instance.Orientation = model.Transform.Orientation;
+                instance?.UpdateJoints();
             }
         }
         button.UpdateHardpoint();
@@ -654,7 +614,7 @@ public class ButtonControl : WindowControl
         using ToolTipInfo tip = new();
         tip.TextId = toolTip;
         tip.Id = (int)toolTip;
-        tip.Position = EngineHost.Engine.GetTransform(button.Object.Instance).Translation;
+        tip.Position = (button.Object.Instance?.Transform ?? Transform.Identity).Translation;
         tip.Offset = button.Size;
         tip.HasPosition = true;
         Liberty.Client.Screens.ToolTip.RequestTip(tip);

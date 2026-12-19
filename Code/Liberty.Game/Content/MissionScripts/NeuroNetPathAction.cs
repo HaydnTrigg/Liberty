@@ -19,8 +19,6 @@ public class NeuroNetPathAction : TriggerAction
 
     public NeuroNetPathAction(MissionBase mission) : base(mission)
     {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        System = SystemId.None;
     }
 
     public override void Read(IniFileReader ini)

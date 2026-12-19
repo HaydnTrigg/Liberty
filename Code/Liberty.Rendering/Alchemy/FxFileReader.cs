@@ -12,91 +12,59 @@ internal sealed class FxFileReader(byte[] data)
 
     private int _position;
 
-    public static FxFileReader? Open(UtfArchive archive, UtfEntry directory, string section)
+    public static FxFileReader? Open(UtfEntry directory, string section)
     {
-        if (archive.Find(section, directory) is not { IsDirectory: true } folder)
+        if (directory.Directory(section) is not UtfEntry folder)
         {
             return null;
         }
-        if (archive.Find(section, folder) is not { IsDirectory: false } file)
+        if (folder.File(section) is not UtfEntry file)
         {
             Log.Error("Couldn't create write chunk\n");
             return new FxFileReader([]);
         }
         byte[] bytes = new byte[file.Size];
-        int read = archive.Read(file, bytes, 0);
+        int read = file.Read(bytes);
         return new FxFileReader(read == bytes.Length ? bytes : bytes.AsSpan(0, Math.Max(read, 0)).ToArray());
     }
 
-    public bool Read(Span<byte> buffer)
-    {
-        int count = Math.Min(buffer.Length, data.Length - _position);
-        data.AsSpan(_position, count).CopyTo(buffer);
-        _position += count;
-        return count == buffer.Length;
-    }
+    public byte ReadByte() => Take(1)[0];
 
-    public bool ReadByte(out byte value)
-    {
-        Span<byte> bytes = new byte[1];
-        bool succeeded = Read(bytes);
-        value = bytes[0];
-        return succeeded;
-    }
+    public ushort ReadUInt16() => BinaryPrimitives.ReadUInt16LittleEndian(Take(2));
 
-    public bool ReadUInt16(out ushort value)
-    {
-        Span<byte> bytes = new byte[2];
-        bool succeeded = Read(bytes);
-        value = BinaryPrimitives.ReadUInt16LittleEndian(bytes);
-        return succeeded;
-    }
+    public uint ReadUInt32() => BinaryPrimitives.ReadUInt32LittleEndian(Take(4));
 
-    public bool ReadUInt32(out uint value)
-    {
-        Span<byte> bytes = new byte[4];
-        bool succeeded = Read(bytes);
-        value = BinaryPrimitives.ReadUInt32LittleEndian(bytes);
-        return succeeded;
-    }
+    public int ReadInt32() => (int)ReadUInt32();
 
-    public bool ReadInt32(out int value)
-    {
-        bool succeeded = ReadUInt32(out uint bits);
-        value = (int)bits;
-        return succeeded;
-    }
+    public float ReadSingle() => BitConverter.UInt32BitsToSingle(ReadUInt32());
 
-    public bool ReadSingle(out float value)
+    public string? ReadString()
     {
-        bool succeeded = ReadUInt32(out uint bits);
-        value = BitConverter.UInt32BitsToSingle(bits);
-        return succeeded;
-    }
-
-    public bool ReadString(out string text)
-    {
-        text = "";
-        if (!ReadUInt16(out ushort length))
-        {
-            return false;
-        }
-        if (length == 0)
-        {
-            return true;
-        }
+        ushort length = ReadUInt16();
         if (length > StringCapacity)
         {
-            return false;
+            return null;
         }
-        byte[] bytes = new byte[length];
-        bool result = Read(bytes);
-        int end = Array.IndexOf(bytes, (byte)0);
-        text = Encoding.Latin1.GetString(bytes, 0, end < 0 ? bytes.Length : end);
+        ReadOnlySpan<byte> bytes = Take(length);
+        int end = bytes.IndexOf((byte)0);
+        string text = Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
         if ((length & 1) != 0)
         {
-            return ReadByte(out _);
+            Take(1);
         }
-        return result;
+        return text;
     }
+
+    private ReadOnlySpan<byte> Take(int count)
+    {
+        if (data.Length - _position < count)
+        {
+            _position = data.Length;
+            throw new EndOfDataException();
+        }
+        _position += count;
+        return data.AsSpan(_position - count, count);
+    }
+
+    internal sealed class EndOfDataException : Exception;
 }

@@ -1,18 +1,22 @@
+using System;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
+
 namespace Liberty.Client.Images;
 
 public class BigImageDescription
 {
-    public global::Liberty.Graphics.RenderPipeline? RenderPipeline;
-    public global::Liberty.Graphics.Textures.TextureLibrary? TextureLibrary;
-    public global::Liberty.Graphics.PixelFormat DestinationFormat;
-    public global::Liberty.Graphics.PixelFormat SourceFormat;
+    public RenderPipeline? RenderPipeline;
+    public TextureLibrary? TextureLibrary;
+    public PixelFormat DestinationFormat;
+    public PixelFormat SourceFormat;
     public byte[]? Bits;
     public int Width;
     public int Height;
     public int Stride;
     public BigImageRenderCallback? RenderCallback;
 
-    public BigImageDescription(global::Liberty.Graphics.RenderPipeline? renderPipeline, global::Liberty.Graphics.Textures.TextureLibrary? textureLibrary, ref global::Liberty.Graphics.PixelFormat destinationFormat, global::System.Span<byte> bits, ref global::Liberty.Graphics.PixelFormat sourceFormat, int width, int height, int stride, BigImageRenderCallback? renderCallback)
+    public BigImageDescription(RenderPipeline? renderPipeline, TextureLibrary? textureLibrary, ref PixelFormat destinationFormat, Span<byte> bits, ref PixelFormat sourceFormat, int width, int height, int stride, BigImageRenderCallback? renderCallback)
     {
         RenderPipeline = renderPipeline;
         TextureLibrary = textureLibrary;

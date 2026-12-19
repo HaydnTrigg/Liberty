@@ -12,28 +12,28 @@ internal class MinDistance : MinDistanceBase
 	public MinDistance? Next;
 	public MinDistance? Previous;
 
-	public RealSynapse GetSynapse(int synapseIndex) { return (RealSynapse)Synapses[synapseIndex]; }
-	public RealSynapse GetSortedSynapse(int sortedIndex) { return (RealSynapse)Synapses[SynapsesSwapped ? 1 - sortedIndex : sortedIndex]; }
-	public float GetCollisionDistance() { return MinDistanceSettings.Instance.CollisionDistances[CollisionDistanceSelector]; }
+	public RealSynapse GetSynapse(int synapseIndex) => (RealSynapse)Synapses[synapseIndex];
+	public RealSynapse GetSortedSynapse(int sortedIndex) => (RealSynapse)Synapses[SynapsesSwapped ? 1 - sortedIndex : sortedIndex];
+	public float CollisionDistance => MinDistanceSettings.Instance.CollisionDistances[CollisionDistanceSelector];
 
-	public virtual bool IsRecursive() { return false; }
+	public virtual bool IsRecursive() => false;
 
-	public PhysicsEnvironment GetEnvironment() { return GetSynapse(0).GetObject().GetEnvironment(); }
+	public PhysicsEnvironment Environment => GetSynapse(0).LinkedObject.Environment;
 
 	private static bool IsCollisionEvent(CollisionType eventType) => eventType is CollisionType.None or CollisionType.PointPointCollision or
 		CollisionType.PointFaceCollision or CollisionType.PointEdgeCollision or CollisionType.EdgeEdgeCollision;
 
 	protected internal virtual void MinDistanceRescuePush()
 	{
-		RealObject firstObject = GetSynapse(0).GetObject();
-		RealObject secondObject = GetSynapse(1).GetObject();
+		RealObject firstObject = GetSynapse(0).LinkedObject;
+		RealObject secondObject = GetSynapse(1).LinkedObject;
 
-		firstObject.GetEnvironment().GetAnomalyManager().InterPenetration(this, firstObject, secondObject);
+		firstObject.Environment.AnomalyManager.InterPenetration(this, firstObject, secondObject);
 	}
 
 	public MinDistanceRecalculationType RecalculateInvalidMinDistance()
 	{
-		int timeCode = this.GetEnvironment().GetCurrentTimeCode();
+		int timeCode = this.Environment.CurrentTimeCode;
 		if (RecalculationTimeCode == timeCode)
 		{
 			return MinDistanceRecalculationType.AlreadyCalculated;
@@ -57,7 +57,7 @@ internal class MinDistance : MinDistanceBase
 		}
 		else if (result != MinDistanceRecalculationType.EndlessLoop)
 		{
-			throw PhysicsLog.FatalError();
+			throw new UnreachableException();
 		}
 
 		if (this.Function == MinDistanceFunction.Phantom ||
@@ -71,7 +71,7 @@ internal class MinDistance : MinDistanceBase
 
 	public MinDistanceRecalculationType RecalculateMinDistance()
 	{
-		int timeCode = this.GetEnvironment().GetCurrentTimeCode();
+		int timeCode = this.Environment.CurrentTimeCode;
 		if (RecalculationTimeCode == timeCode)
 		{
 			return MinDistanceRecalculationType.AlreadyCalculated;
@@ -101,7 +101,7 @@ internal class MinDistance : MinDistanceBase
 			}
 			else if (result != MinDistanceRecalculationType.EndlessLoop)
 			{
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 			}
 
 			if (this.Function == MinDistanceFunction.Phantom ||
@@ -131,15 +131,15 @@ internal class MinDistance : MinDistanceBase
 
 	public MinDistance(PhysicsEnvironment environment, ICollisionDelegator delegator) : base(delegator)
 	{
-		SerialNumber = environment.GetNextSerialNumber();
+		SerialNumber = environment.NextSerialNumber();
 		RecalculationTimeCode = 0;
 	}
 
-	protected override void Destruct()
+	public override void Delete()
 	{
-		PhysicsEnvironment environment = GetMinDistanceSynapse(0).GetObject().GetEnvironment();
+		PhysicsEnvironment environment = GetMinDistanceSynapse(0).LinkedObject.Environment;
 
-		MinDistanceManager manager = environment.GetMinDistanceManager();
+		MinDistanceManager manager = environment.MinDistanceManager;
 		MinDistance minDistance = (MinDistance)this;
 		if (IsInPhantomSet)
 		{
@@ -163,12 +163,12 @@ internal class MinDistance : MinDistanceBase
 				break;
 		}
 
-		minDistance.GetSynapse(0).GetObject().GetSurfaceManager().RemoveReferenceToLedge();
-		minDistance.GetSynapse(1).GetObject().GetSurfaceManager().RemoveReferenceToLedge();
+		minDistance.GetSynapse(0).LinkedObject.SurfaceManager.RemoveReferenceToLedge();
+		minDistance.GetSynapse(1).LinkedObject.SurfaceManager.RemoveReferenceToLedge();
 
 		Delegator.CollisionIsGoingToBeDeletedEvent(this);
 
-		base.Destruct();
+		base.Delete();
 	}
 
 	public void InitializeMinDistance(RealObject firstObject, RealObject secondObject, CompactEdge firstEdge, CompactEdge secondEdge)
@@ -176,14 +176,14 @@ internal class MinDistance : MinDistanceBase
 		RealSynapse firstSynapse = this.GetSynapse(0);
 		RealSynapse secondSynapse = this.GetSynapse(1);
 
-		switch (secondObject.GetObjectType())
+		switch (secondObject.Type)
 		{
 			case ObjectType.Polygon:
 				secondSynapse.InitializeSynapse(secondObject, secondEdge, SynapsePolygonStatus.Point);
-				secondObject.GetSurfaceManager().AddReferenceToLedge();
+				secondObject.SurfaceManager.AddReferenceToLedge();
 				break;
 			case ObjectType.Ball:
-				if (firstObject.GetObjectType() == ObjectType.Ball)
+				if (firstObject.Type == ObjectType.Ball)
 				{
 					if (firstObject.SerialNumber < secondObject.SerialNumber)
 					{
@@ -197,26 +197,26 @@ internal class MinDistance : MinDistanceBase
 				secondSynapse.InitializeSynapse(secondObject, secondEdge, SynapsePolygonStatus.Ball);
 				break;
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
-		switch (firstObject.GetObjectType())
+		switch (firstObject.Type)
 		{
 			case ObjectType.Polygon:
 				firstSynapse.InitializeSynapse(firstObject, firstEdge, SynapsePolygonStatus.Point);
-				firstObject.GetSurfaceManager().AddReferenceToLedge();
+				firstObject.SurfaceManager.AddReferenceToLedge();
 				break;
 			case ObjectType.Ball:
 				firstSynapse.InitializeSynapse(firstObject, firstEdge, SynapsePolygonStatus.Ball);
 				break;
 			default:
-				throw PhysicsLog.FatalError();
+				throw new UnreachableException();
 		}
 
-		this.SumExtraRadius = firstObject.GetExtraRadius() + secondObject.GetExtraRadius();
+		this.SumExtraRadius = firstObject.ExtraRadius + secondObject.ExtraRadius;
 
-		MinDistanceManager manager = firstObject.GetEnvironment().GetMinDistanceManager();
+		MinDistanceManager manager = firstObject.Environment.MinDistanceManager;
 
-		if (firstObject.GetControllerPhantom() != null || secondObject.GetControllerPhantom() != null)
+		if (firstObject.ControllerPhantom != null || secondObject.ControllerPhantom != null)
 		{
 			this.Function = MinDistanceFunction.Phantom;
 			manager.InsertAndRecalculatePhantomMinDistance(this);
@@ -237,55 +237,49 @@ internal class MinDistance : MinDistanceBase
 	{
 		RealSynapse firstSynapse = GetSortedSynapse(0);
 		RealSynapse secondSynapse = GetSortedSynapse(1);
-		Core firstCore = firstSynapse.GetCore();
-		Core secondCore = secondSynapse.GetCore();
-		PhysicsEnvironment environment = GetEnvironment();
+		Core firstCore = firstSynapse.LinkedObject.PhysicalCore;
+		Core secondCore = secondSynapse.LinkedObject.PhysicalCore;
+		PhysicsEnvironment environment = Environment;
 
 		MinDistanceEventSolver eventSolver = new MinDistanceEventSolver { TargetMinDistance = this };
-		{
-			eventSolver.SumMaxSurfaceRotationSpeed = firstCore.MaxSurfaceRotationSpeed + secondCore.MaxSurfaceRotationSpeed;
-			eventSolver.WorstCaseSpeed = eventSolver.SumMaxSurfaceRotationSpeed + firstCore.CurrentSpeed + secondCore.CurrentSpeed + 2.0f * NumericLimits.FloatEpsilon;
-		}
+		eventSolver.SumMaxSurfaceRotationSpeed = firstCore.MaxSurfaceRotationSpeed + secondCore.MaxSurfaceRotationSpeed;
+		eventSolver.WorstCaseSpeed = eventSolver.SumMaxSurfaceRotationSpeed + firstCore.CurrentSpeed + secondCore.CurrentSpeed + 2.0f * NumericLimits.FloatEpsilon;
 
 		if (this.MinListIndex != MinList.Unused)
 		{
-			TimeManager timeManager = environment.GetTimeManager();
+			TimeManager timeManager = environment.TimeManager;
 			timeManager.RemoveEvent(this);
 			this.MinListIndex = MinList.Unused;
 		}
 
-		{
-			float collisionDistance = this.GetCollisionDistance();
-			float hullCheckLength = collisionDistance + environment.GetDeltaPsiTime() * eventSolver.WorstCaseSpeed * 2.1f;
-			MinDistanceManager manager = environment.GetMinDistanceManager();
+		float collisionDistance = this.CollisionDistance;
+		float hullCheckLength = collisionDistance + environment.DeltaPsiTime * eventSolver.WorstCaseSpeed * 2.1f;
+		MinDistanceManager manager = environment.MinDistanceManager;
 
-			if (GetLength() > hullCheckLength)
+		if (Length > hullCheckLength)
+		{
+			if (allowHullConversion)
 			{
-				if (allowHullConversion)
-				{
-					manager.RemoveExactMinDistance(this);
-					MinDistanceManager.InsertHullMinDistance(this, GetLength() - collisionDistance);
-				}
-				return;
+				manager.RemoveExactMinDistance(this);
+				MinDistanceManager.InsertHullMinDistance(this, Length - collisionDistance);
 			}
+			return;
 		}
 
-		{
-			eventSolver.ProjectedCenterSpeed = secondCore.Speed.DotProduct(in ContactPlane) - firstCore.Speed.DotProduct(in ContactPlane);
+		eventSolver.ProjectedCenterSpeed = secondCore.Speed.DotProduct(in ContactPlane) - firstCore.Speed.DotProduct(in ContactPlane);
 
-			float firstProjectedRotationSpeed = ContactPlane.DotProduct(in firstCore.RotationAxisWorldSpace);
-			firstProjectedRotationSpeed *= firstProjectedRotationSpeed;
-			firstProjectedRotationSpeed = MathF.Sqrt(1.001f - firstProjectedRotationSpeed) * firstCore.MaxSurfaceRotationSpeed;
+		float firstProjectedRotationSpeed = ContactPlane.DotProduct(in firstCore.RotationAxisWorldSpace);
+		firstProjectedRotationSpeed *= firstProjectedRotationSpeed;
+		firstProjectedRotationSpeed = MathF.Sqrt(1.001f - firstProjectedRotationSpeed) * firstCore.MaxSurfaceRotationSpeed;
 
-			float secondProjectedRotationSpeed = ContactPlane.DotProduct(in secondCore.RotationAxisWorldSpace);
-			secondProjectedRotationSpeed *= secondProjectedRotationSpeed;
-			secondProjectedRotationSpeed = MathF.Sqrt(1.001f - secondProjectedRotationSpeed) * secondCore.MaxSurfaceRotationSpeed;
-			eventSolver.MaxCollisionSpeed = firstProjectedRotationSpeed + secondProjectedRotationSpeed + eventSolver.ProjectedCenterSpeed;
-			eventSolver.CurrentTime = environment.GetCurrentTime();
-			eventSolver.MaxTime = environment.GetNextPsiTime();
-		}
+		float secondProjectedRotationSpeed = ContactPlane.DotProduct(in secondCore.RotationAxisWorldSpace);
+		secondProjectedRotationSpeed *= secondProjectedRotationSpeed;
+		secondProjectedRotationSpeed = MathF.Sqrt(1.001f - secondProjectedRotationSpeed) * secondCore.MaxSurfaceRotationSpeed;
+		eventSolver.MaxCollisionSpeed = firstProjectedRotationSpeed + secondProjectedRotationSpeed + eventSolver.ProjectedCenterSpeed;
+		eventSolver.CurrentTime = environment.CurrentTime;
+		eventSolver.MaxTime = environment.TimeOfNextPsi;
 
-		float length = GetLength();
+		float length = Length;
 
 		if (eventSolver.MaxCollisionSpeed < MinDistanceSettings.Instance.SpeedAfterKeeperDistance)
 		{
@@ -297,7 +291,7 @@ internal class MinDistance : MinDistanceBase
 
 		float timeToNextPsi = eventSolver.MaxTime - eventSolver.CurrentTime;
 		float maxApproach = timeToNextPsi * eventSolver.MaxCollisionSpeed;
-		float safetyDistance = this.GetCollisionDistance() + maxApproach;
+		float safetyDistance = this.CollisionDistance + maxApproach;
 
 		if (length >= safetyDistance)
 		{
@@ -336,49 +330,45 @@ internal class MinDistance : MinDistanceBase
 					{
 						if (distanceAboveRealCollision >= NumericLimits.DoubleResolution)
 						{
-							nextEventTime = environment.GetCurrentTime() + distanceAboveRealCollision / eventSolver.WorstCaseSpeed +
-								(MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-4f) * environment.GetDeltaPsiTime();
+							nextEventTime = environment.CurrentTime + distanceAboveRealCollision / eventSolver.WorstCaseSpeed +
+								(MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-4f) * environment.DeltaPsiTime;
 						}
 						else
 						{
-							nextEventTime = environment.GetCurrentTime() + (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-3f)
-								* environment.GetDeltaPsiTime();
+							nextEventTime = environment.CurrentTime + (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-3f)
+								* environment.DeltaPsiTime;
 						}
 					}
 					else
 					{
 						if (distanceAboveRealCollision >= NumericLimits.DoubleResolution)
 						{
-							nextEventTime = environment.GetCurrentTime() + 0.1f * distanceAboveRealCollision / eventSolver.WorstCaseSpeed
-								+ (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-7f) * environment.GetDeltaPsiTime();
+							nextEventTime = environment.CurrentTime + 0.1f * distanceAboveRealCollision / eventSolver.WorstCaseSpeed
+								+ (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-7f) * environment.DeltaPsiTime;
 						}
 						else
 						{
-							nextEventTime = environment.GetCurrentTime() + (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-5f)
-								* environment.GetDeltaPsiTime();
+							nextEventTime = environment.CurrentTime + (MinDistanceSettings.Instance.EventQueueMinDeltaTimeBase * 1e-5f)
+								* environment.DeltaPsiTime;
 						}
 					}
 
-					if (nextEventTime - environment.GetNextPsiTime() >= 0.0f)
+					if (nextEventTime - environment.TimeOfNextPsi >= 0.0f)
 						return;
 				}
 			}
 
-			TimeManager eventTimeManager = environment.GetTimeManager();
+			TimeManager eventTimeManager = environment.TimeManager;
 
-			{
-				float eventTime = nextEventTime - eventTimeManager.BaseTime;
-				this.MinListIndex = (int)eventTimeManager.EventsByTime.Add(this, eventTime);
-			}
+			float eventTime = nextEventTime - eventTimeManager.BaseTime;
+			this.MinListIndex = (int)eventTimeManager.EventsByTime.Add(this, eventTime);
 
 			this.NextEventType = eventSolver.EventTypeOut;
 		}
 	}
 
-	protected internal void HullManagerIsReset(float hullTimeShift, float centerHullTimeShift)
-	{
+	protected internal void HullManagerIsReset(float hullTimeShift, float centerHullTimeShift) =>
 		SumAngularHullTime += hullTimeShift - centerHullTimeShift;
-	}
 
 	protected internal void MinDistanceHullLimitExceededEvent(float hullIntrusionValue)
 	{
@@ -392,20 +382,20 @@ internal class MinDistance : MinDistanceBase
 		RealSynapse firstSynapse = GetSortedSynapse(0);
 		RealSynapse secondSynapse = GetSortedSynapse(1);
 
-		RealObject firstObject = firstSynapse.GetObject();
-		RealObject secondObject = secondSynapse.GetObject();
-		HullManager firstHullManager = firstObject.GetHullManager();
-		HullManager secondHullManager = secondObject.GetHullManager();
+		RealObject firstObject = firstSynapse.LinkedObject;
+		RealObject secondObject = secondSynapse.LinkedObject;
+		HullManager firstHullManager = firstObject.HullManager;
+		HullManager secondHullManager = secondObject.HullManager;
 
-		Core firstCore = firstObject.GetCore();
+		Core firstCore = firstObject.PhysicalCore;
 
-		Core secondCore = secondObject.GetCore();
+		Core secondCore = secondObject.PhysicalCore;
 
-		PhysicsTime currentTime = firstObject.GetEnvironment().GetCurrentTime();
+		PhysicsTime currentTime = firstObject.Environment.CurrentTime;
 		FloatPoint firstCenter = default; firstCore.CalculatePositionAt(currentTime, ref firstCenter);
 		FloatPoint secondCenter = default; secondCore.CalculatePositionAt(currentTime, ref secondCenter);
 
-		FloatPoint centerDifference = default; centerDifference.Subtract(in firstCenter, in secondCenter);
+		FloatPoint centerDifference = firstCenter - secondCenter;
 
 		float firstSpeed = firstCore.CurrentSpeed + firstCore.MaxSurfaceRotationSpeed + NumericLimits.DoubleEpsilon;
 		float secondSpeed = secondCore.CurrentSpeed + secondCore.MaxSurfaceRotationSpeed + NumericLimits.DoubleEpsilon;
@@ -422,10 +412,10 @@ internal class MinDistance : MinDistanceBase
 			float sumAngularHullTime = firstAngularHullTime + secondAngularHullTime;
 			float angularMovement = sumAngularHullTime - this.SumAngularHullTime;
 
-			float estimatedDistance = this.GetLength() - angularMovement - deltaCenterDistance + hullIntrusionValue;
+			float estimatedDistance = this.Length - angularMovement - deltaCenterDistance + hullIntrusionValue;
 			const float LookAheadFactor = 6.0f;
 
-			if (estimatedDistance > totalSpeed * firstObject.GetEnvironment().GetDeltaPsiTime() * LookAheadFactor)
+			if (estimatedDistance > totalSpeed * firstObject.Environment.DeltaPsiTime * LookAheadFactor)
 			{
 				this.SumAngularHullTime = sumAngularHullTime;
 				this.ContactDotCenterDifference = newContactDotCenterDifference;
@@ -435,13 +425,13 @@ internal class MinDistance : MinDistanceBase
 				float firstHullDistance = distanceFactor * firstSpeed;
 				float secondHullDistance = distanceFactor * secondSpeed;
 
-				firstSynapse.GetHullManager().UpdateSynapse(firstSynapse, currentTime, firstHullDistance);
-				secondSynapse.GetHullManager().UpdateSynapse(secondSynapse, currentTime, secondHullDistance);
+				firstSynapse.LinkedObject.HullManager.UpdateSynapse(firstSynapse, currentTime, firstHullDistance);
+				secondSynapse.LinkedObject.HullManager.UpdateSynapse(secondSynapse, currentTime, secondHullDistance);
 				return;
 			}
 		}
 
-		MinDistanceManager manager = firstObject.GetEnvironment().GetMinDistanceManager();
+		MinDistanceManager manager = firstObject.Environment.MinDistanceManager;
 		manager.RemoveHullMinDistance(this);
 
 		if (this.Function != MinDistanceFunction.Phantom)
@@ -464,8 +454,8 @@ internal class MinDistance : MinDistanceBase
 		{
 			if (IsCollisionEvent(minDistance.NextEventType))
 			{
-				float length = minDistance.GetLength();
-				float impactDistance = this.GetCollisionDistance() + MinDistanceSettings.Instance.MinDistanceChangeForceDistance;
+				float length = minDistance.Length;
+				float impactDistance = this.CollisionDistance + MinDistanceSettings.Instance.MinDistanceChangeForceDistance;
 				if (length < impactDistance)
 				{
 					s_currentImpactMinDistance = minDistance;
@@ -522,24 +512,22 @@ internal class MinDistance : MinDistanceBase
 			hasNewContact = false;
 			return null;
 		}
+		if (!wasGenerated)
 		{
-			if (!wasGenerated)
+			Debug.Assert(firstFrictionInfo != null);
+			associatedFrictionSystem = firstFrictionInfo.OwnerSystem;
+			hasNewContact = false;
+			if (recalculateFrictionValues)
 			{
-				Debug.Assert(firstFrictionInfo != null);
-				associatedFrictionSystem = firstFrictionInfo.OwnerSystem;
-				hasNewContact = false;
-				if (recalculateFrictionValues)
-				{
-					contactPoint.RecalculateFrictionValues();
-					contactPoint.ReadMaterialsForContactSituation(contactPoint.GetContactInfo());
-				}
-				return contactPoint;
+				contactPoint.RecalculateFrictionValues();
+				contactPoint.ReadMaterialsForContactSituation(contactPoint.ContactInfo);
 			}
+			return contactPoint;
 		}
 		if (recalculateFrictionValues)
 		{
 			contactPoint.RecalculateFrictionValues();
-			contactPoint.ReadMaterialsForContactSituation(contactPoint.GetContactInfo());
+			contactPoint.ReadMaterialsForContactSituation(contactPoint.ContactInfo);
 		}
 
 		hasNewContact = true;
@@ -637,7 +625,7 @@ internal class MinDistance : MinDistanceBase
 	public virtual void DoImpact()
 	{
 		PhysicsEnvironment environment;
-		environment = GetEnvironment();
+		environment = Environment;
 
 		RealObject[] objects = new RealObject[2];
 
@@ -651,14 +639,14 @@ internal class MinDistance : MinDistanceBase
 
 		for (int objectIndex = 0; objectIndex < 2; objectIndex++)
 		{
-			Core core = objects[objectIndex].GetCore();
+			Core core = objects[objectIndex].PhysicalCore;
 			if (core.MovementState.IsSimulated())
 			{
 				core.SynchronizeWithRotationZ();
 			}
 		}
 
-		environment._minDistanceEventTimestampReference++;
+		environment.MinDistanceEventTimestampReference++;
 
 		LongTermImpactSolver.DoImpactOfTwoObjects(this, objects[0], objects[1]);
 	}

@@ -4,8 +4,6 @@ public class VignetteShipChoice
 {
     public VignetteShipChoice()
     {
-        Rank = 0;
-        Count = 0;
     }
 
     public VignetteShipChoice(int rank, int count)

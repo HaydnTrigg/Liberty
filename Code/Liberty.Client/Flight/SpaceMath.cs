@@ -1,11 +1,13 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public static class SpaceMath
 {
     public static float HeadingAngle(float x, float y)
     {
-        float absoluteX = global::System.MathF.Abs(x);
-        float absoluteY = global::System.MathF.Abs(y);
+        float absoluteX = MathF.Abs(x);
+        float absoluteY = MathF.Abs(y);
         if (x == 0.0f && y == 0.0f)
         {
             return 0.0f;
@@ -13,7 +15,7 @@ public static class SpaceMath
 
         if (absoluteX > absoluteY)
         {
-            float angle = global::System.MathF.Atan(y / absoluteX);
+            float angle = MathF.Atan(y / absoluteX);
             if (x > 0.0f)
             {
                 return angle - MathConstants.HalfPi;
@@ -21,7 +23,7 @@ public static class SpaceMath
             return MathConstants.HalfPi - angle;
         }
 
-        float heading = global::System.MathF.Atan(-(x / absoluteY));
+        float heading = MathF.Atan(-(x / absoluteY));
         if (y < 0.0f)
         {
             if (heading > 0.0f)

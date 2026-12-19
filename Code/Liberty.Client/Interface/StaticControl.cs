@@ -1,5 +1,10 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Graphics;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Interface;
 
@@ -17,24 +22,13 @@ public class StaticControl : WindowControl
 
     public bool ZClear;
 
-    public EngineCamera Camera = new();
+    public readonly EngineCamera Camera = new();
 
     public Rgba MeshColor = new();
 
     public Rgba WireColor = new();
 
     public float ForceRadius;
-
-    public StaticControl()
-    {
-        NoMeshRender = false;
-        NoWireRender = false;
-        NoColoring = false;
-        ForceRadius = 0.0f;
-        CustomColors = false;
-        RenderToWindow = false;
-        ZClear = false;
-    }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
@@ -57,10 +51,10 @@ public class StaticControl : WindowControl
                 else if (ini.IsValue("offset"))
                 {
                     Offset = ini.GetVector();
-                    if (Object.Instance != -1)
+                    if (Object.Instance != null)
                     {
-                        EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-                        EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+                        Object.Instance?.Transform = new Transform(Offset + Transform.Translation);
+                        Object.Instance?.UpdateJoints();
                     }
                 }
                 else if (ini.IsValue("hardpoint"))
@@ -69,8 +63,7 @@ public class StaticControl : WindowControl
                     HardpointTransform = Transform.Identity;
                     if (parent != null)
                     {
-                        WindowControl? control = parent.AsControl();
-                        if (control != null)
+                        if (parent.AsControl() is { } control)
                         {
                             HardpointFound = control.GetHardpointTransform(ini.GetValueString(), ref HardpointTransform);
                         }
@@ -129,10 +122,10 @@ public class StaticControl : WindowControl
         }
         this.Size = size;
         Offset = position;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
-            EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Transform = new Transform(Offset + Transform.Translation);
+            Object.Instance?.UpdateJoints();
         }
 
         if (hardpoint != null)
@@ -141,8 +134,7 @@ public class StaticControl : WindowControl
             HardpointTransform = Transform.Identity;
             if (Parent != null)
             {
-                WindowControl? control = Parent.AsControl();
-                if (control != null)
+                if (Parent.AsControl() is { } control)
                 {
                     HardpointFound = control.GetHardpointTransform(hardpoint, ref HardpointTransform);
                 }
@@ -168,7 +160,7 @@ public class StaticControl : WindowControl
         }
 
         EngineLight.DisableAll();
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Rgba color;
             Rgba wire;
@@ -190,15 +182,16 @@ public class StaticControl : WindowControl
                 color = new Rgba(255, 255, 255, 255);
             }
 
-            EngineHost.Engine.GetInstanceBoundingSphere(Object.Instance, out float radius, out _);
+            float radius = -1.0f;
+            Object.Instance?.GetBoundingSphere(out radius, out _);
             float scale = 1.0f;
             if (ForceRadius != 0.0f)
             {
                 scale = ForceRadius / radius;
             }
 
-            global::Liberty.Engine.Cameras.IRenderCamera? view = WindowManager.Camera;
-            global::System.Span<int> viewport = stackalloc int[4];
+            IRenderCamera? view = WindowManager.Camera;
+            Span<int> viewport = stackalloc int[4];
             Vector position = default;
             if (RenderToWindow)
             {
@@ -206,7 +199,7 @@ public class StaticControl : WindowControl
                 position = Object.GetPosition();
 
                 Vector screen = default;
-                global::Liberty.Engine.Cameras.ViewPane pane = new();
+                ViewPane pane = new();
                 WindowManager.Camera.PointToScreen(ref screen.X, ref screen.Y, ref screen.Z, position - Size);
                 pane.Left = FloatToInt(screen.X);
                 pane.Bottom = FloatToInt(screen.Y);
@@ -232,7 +225,7 @@ public class StaticControl : WindowControl
                 }
 
                 Object.SetPosition(s_renderToWindowPosition);
-                EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+                Object.Instance?.UpdateJoints();
                 Camera.SetPane(pane);
                 Camera.SetClip(WindowManager.Camera.NearClip, WindowManager.Camera.FarClip);
                 Camera.SetFovY(RenderToWindowFovY);
@@ -252,12 +245,12 @@ public class StaticControl : WindowControl
                 else if (ZClear)
                 {
                     OpenGl.Enable(GlCapability.DepthTest);
-                    RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-                    RenderHost.Pipeline.SetZWriteEnable(true);
+                    RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+                    RenderHost.Pipeline.States.ZWriteEnable = true;
                     Transform modifier = Transform.Identity;
                     modifier.Orientation.Scale(scale);
                     RenderHost.Renderer.RenderInstance(view, Object.Instance, 1.0f,
-                        new global::Liberty.Rendering.Meshes.RenderOptions { LocalScale = true }, modifier, null);
+                        new RenderOptions { LocalScale = true }, modifier, null);
                 }
                 else
                 {
@@ -293,10 +286,10 @@ public class StaticControl : WindowControl
     {
         Matrix3 modelOrientation = orientation * GetHardpointOrientation();
         Transform.Orientation = modelOrientation;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
-            EngineHost.Engine.SetOrientation(Object.Instance, modelOrientation);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Orientation = modelOrientation;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -319,16 +312,16 @@ public class StaticControl : WindowControl
         this.NoColoring = noColoring;
     }
 
-    public void SetInstance(int instance)
+    public void SetInstance(EngineInstance? instance)
     {
         Object.Release();
         Object.Instance = instance;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Transform instanceTransform = Transform.Identity;
             instanceTransform.Translation = Offset + Transform.Translation;
-            EngineHost.Engine.SetTransform(Object.Instance, instanceTransform);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance.Transform = instanceTransform;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -342,11 +335,11 @@ public class StaticControl : WindowControl
     public override void MoveTo(in Vector position)
     {
         Transform.Translation = GetHardpointPosition() + position;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Vector modelPosition = Transform.Translation + Offset;
-            EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Position = modelPosition;
+            Object.Instance?.UpdateJoints();
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -359,9 +352,9 @@ public class StaticControl : WindowControl
         using ToolTipInfo tip = new();
         tip.TextId = ToolTip;
         tip.Id = (int)ToolTip;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
-            tip.Position = EngineHost.Engine.GetTransform(Object.Instance).Translation;
+            tip.Position = (Object.Instance?.Transform ?? Transform.Identity).Translation;
         }
         else
         {

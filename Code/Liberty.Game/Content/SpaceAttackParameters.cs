@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using static System.FormattableString;
 
@@ -13,17 +14,13 @@ public class SpaceAttackParameters : RandomEncounterParameters
     public float TimeMin;
     public float Time;
     public SystemZone? Zone;
-    public SystemZone RequiredZone => Zone ?? throw new System.InvalidOperationException("The attack has no zone.");
+    public SystemZone RequiredZone => Zone ?? throw new InvalidOperationException("The attack has no zone.");
 
     public SpaceAttackParameters()
     {
-        Activation = AttackActivation.None;
-        Location = new Vector(0.0f, 0.0f, 0.0f);
         LocationRadiusSquared = 2500 * 2500;
         TimeMax = 300.0f;
         TimeMin = 180.0f;
-        Time = 0.0f;
-        Zone = null;
     }
 
     public override void Dump(TextWriter file)

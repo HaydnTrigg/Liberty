@@ -16,24 +16,14 @@ public class TextBlock
             line.AddRef();
         }
 
-        protected virtual void Destruct()
-        {
-            String.Release();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => String.Release();
 
         public Font.String String;
 
         public bool Number;
     }
 
-    protected virtual void Destruct()
-    {
-        Clear();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Clear();
 
     public void SetMaxWidth(uint width)
     {
@@ -64,11 +54,11 @@ public class TextBlock
         }
     }
 
-    public WString Text = new();
+    public readonly WString Text = new();
 
     public uint MaxLines;
 
-    public List<TextBlock.Line> Lines = [];
+    public readonly List<TextBlock.Line> Lines = [];
     public IFont? Font;
 
     public TextSize Size = new();
@@ -81,7 +71,7 @@ public class TextBlock
 
     internal const uint MaxLayoutLines = 1024;
 
-    internal static void WrapText(IFont font, string text, float width, global::System.Span<string> lines, ref int count, int maxLines)
+    internal static void WrapText(IFont font, string text, float width, Span<string> lines, ref int count, int maxLines)
     {
         StringBuilder line = new();
         int position = 0;
@@ -167,10 +157,7 @@ public class TextBlock
     public TextBlock()
     {
         MaxLines = 0x7FFF;
-        Font = null;
-        FontGeneration = 0;
         MaxWidth = 0x7FFF;
-        Wrap = false;
     }
 
     public void Clear()
@@ -207,14 +194,14 @@ public class TextBlock
 
     public void SetSize(float size, float distance)
     {
-        float depth = global::System.MathF.Abs(distance);
+        float depth = MathF.Abs(distance);
         if (depth < 0.001f)
         {
             depth = 1.0f;
         }
 
         float width = WindowManager.Camera.PixelsPerUnitX / WindowManager.Camera.NearClip * (WindowManager.Camera.NearClip / depth) * size;
-        SetMaxWidth((uint)DoubleToInt(global::System.Math.Floor(width + 0.5)));
+        SetMaxWidth((uint)DoubleToInt(Math.Floor(width + 0.5)));
     }
 
     public Font.String GetLine(uint index, bool number)

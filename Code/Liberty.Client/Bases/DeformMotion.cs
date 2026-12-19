@@ -1,19 +1,14 @@
+using Liberty.Engine.Scene.Animation;
+using Liberty.Engine.Thorn;
+
 namespace Liberty.Client.Bases;
 
 public class DeformMotion
 {
-    public int Instance;
+    public ScriptInstance? Instance;
 
     public uint Id;
 
-    public int EventId;
+    public ThornMotionEvent? Event;
     public bool Active;
-
-    public DeformMotion()
-    {
-        Instance = -1;
-        Id = 0;
-        EventId = -1;
-        Active = false;
-    }
 }

@@ -20,22 +20,19 @@ public class MissionObjectiveWindow : WindowControl
 
     public MissionObjectiveWindow()
     {
-        _phaseTime = 0.0f;
-        _holding = false;
         _fadingIn = true;
         _holdTime = 2.5f;
-        _objectiveKept = false;
         Instance = this;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Instance = null;
         if (NeuroNetStoryStar.Objectives().Count == 0 && WindowManager.Find("MissionLogMoveToNNWindow") == null)
         {
             WindowManager.CreateWindow("MissionLogMoveToNNWindow", "MissionLogMoveToNNWindow", null, null);
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -68,10 +65,7 @@ public class MissionObjectiveWindow : WindowControl
         WindowManager.Destroy(this);
     }
 
-    private bool IsHidden()
-    {
-        return (NeuroNet.IsUnavailable() || FrameTiming.IsGameSuspended()) && WindowManager.Find("NeuroNetMissionMessage") == null;
-    }
+    private bool IsHidden() => (NeuroNet.IsUnavailable() || FrameTiming.IsGameSuspended()) && WindowManager.Find("NeuroNetMissionMessage") == null;
 
     public override void Update()
     {

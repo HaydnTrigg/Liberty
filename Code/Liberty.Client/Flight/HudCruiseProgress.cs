@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
@@ -13,9 +14,9 @@ public class HudCruiseProgress : WindowControl, IHudItem
 
     public HudItemState ItemState { get; } = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
-        base.Destruct();
+        base.Delete();
         ItemState.Delete();
     }
 
@@ -40,8 +41,8 @@ public class HudCruiseProgress : WindowControl, IHudItem
             StringId.None, TextAlignment.Center, StringId.None, true);
         Text.Block.SetWrap(true);
         SetOffset(new Vector(0.0f, 0.0f, -1.0f));
-        ResourceStrings.Load(IdsCruiseCharging, ref ChargingText, 48);
-        ResourceStrings.Load(IdsCruiseDisrupted, ref DisruptedText, 48);
+        ChargingText = ResourceStrings.Load(IdsCruiseCharging, 48);
+        DisruptedText = ResourceStrings.Load(IdsCruiseDisrupted, 48);
         return base.Setup(parent, setup);
     }
 
@@ -52,13 +53,11 @@ public class HudCruiseProgress : WindowControl, IHudItem
         if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.Hud))
             return;
         ClientGameObject? player = Space.GetPlayer();
-        if (player == null || !Mouse.IsEnabled() || Letterbox.IsOn())
+        if (player == null || !Mouse.IsEnabled || Letterbox.IsOn())
             return;
-        Ship? ship = Ship.Cast(player.Link.CommonObject);
-        if (ship == null)
+        if (Ship.Cast(player.Link.CommonObject) is not { } ship)
             return;
-        EngineEquip? engine = EngineEquip.Cast(ship.EquipManager.FindFirst(EquipType.Engine));
-        if (engine == null)
+        if (EngineEquip.Cast(ship.EquipManager.FindFirst(EquipType.Engine)) is not { } engine)
             return;
 
         if (!engine.CruiseEngaged)
@@ -77,7 +76,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
             ChargeShown = false;
             Text.KeepPlace(false, false);
             Text.SetCustomColor(InterfaceColors.Red, true);
-            buffer = $"{DisruptedText} - {FloatToInt(global::System.MathF.Ceiling(-elapsed))}";
+            buffer = $"{DisruptedText} - {FloatToInt(MathF.Ceiling(-elapsed))}";
             Text.ReplaceText(buffer);
             Text.Draw();
         }
@@ -94,7 +93,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
 
     public override void Update()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null)
+        if (Mouse.IsEnabled && Space.GetPlayer() != null)
         {
             SetHidden(false);
             Active = true;
@@ -106,7 +105,7 @@ public class HudCruiseProgress : WindowControl, IHudItem
 
     public override void UpdateDisabled()
     {
-        if (Mouse.IsEnabled() && Space.GetPlayer() != null)
+        if (Mouse.IsEnabled && Space.GetPlayer() != null)
             SetHidden(false);
         base.UpdateDisabled();
     }

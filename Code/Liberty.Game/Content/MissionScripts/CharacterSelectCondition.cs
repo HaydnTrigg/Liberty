@@ -7,7 +7,6 @@ public class CharacterSelectCondition : TriggerCondition
 {
     public CharacterSelectCondition(MissionBase mission) : base(mission)
     {
-        Location = RoomId.None;
         Fixture = "";
         Base = BaseId.None;
     }

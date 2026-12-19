@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Text;
 
 namespace Liberty.Files.Utf;
 
@@ -14,6 +17,7 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
     private const int AttributesField = 8;
     private const int DataOffsetField = 16;
     private const int SizeField = 28;
+    private const uint DirectoryAttribute = 0x10;
 
     internal UtfEntry(UtfArchive archive, int offset)
     {
@@ -21,7 +25,7 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
         Offset = offset;
     }
 
-    public UtfArchive Archive { get; }
+    internal UtfArchive Archive { get; }
 
     public int Offset { get; }
 
@@ -29,9 +33,79 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
 
     public uint Attributes => Archive.ReadUInt32(Offset, AttributesField);
 
-    public bool IsDirectory => (Attributes & FileAttribute.Directory) != 0;
+    public bool IsDirectory => (Attributes & DirectoryAttribute) != 0;
 
     public uint Size => Archive.ReadUInt32(Offset, SizeField);
+
+    public IEnumerable<UtfEntry> Children => Archive.Children(this);
+
+    public UtfEntry? Child(string path) => Archive.Find(path, this);
+
+    public UtfEntry? Directory(string name) => Child(name) is { IsDirectory: true } entry ? entry : null;
+
+    public UtfEntry? File(string name) => Child(name) is { IsDirectory: false } entry ? entry : null;
+
+    public int Read(Span<byte> buffer, long offset = 0) => Archive.Read(this, buffer, offset);
+
+    public byte[]? ReadAll(string name)
+    {
+        if (File(name) is not UtfEntry file)
+        {
+            return null;
+        }
+        byte[] data = GC.AllocateUninitializedArray<byte>((int)file.Size);
+        return file.Read(data) == data.Length ? data : null;
+    }
+
+    public bool Read<T>(string name, ref T value) where T : unmanaged
+    {
+        T read = default;
+        if (File(name) is not UtfEntry file || file.Read(MemoryMarshal.AsBytes(new Span<T>(ref read))) != Unsafe.SizeOf<T>())
+        {
+            return false;
+        }
+        value = read;
+        return true;
+    }
+
+    public bool ReadArray<T>(string name, out T[] values) where T : unmanaged
+    {
+        values = [];
+        if (File(name) is not UtfEntry file)
+        {
+            return false;
+        }
+        uint count = file.Size / (uint)Unsafe.SizeOf<T>();
+        if (count != 0)
+        {
+            values = new T[count];
+            Span<byte> bytes = MemoryMarshal.AsBytes(values.AsSpan());
+            if (file.Read(bytes) != bytes.Length)
+            {
+                values = [];
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public string? ReadString(string name, int maximum)
+    {
+        if (File(name) is not UtfEntry file)
+        {
+            return null;
+        }
+        byte[] bytes = new byte[Math.Min(file.Size, (uint)maximum - 1)];
+        return file.Read(bytes) == bytes.Length ? CString(bytes) : null;
+    }
+
+    public UtfEntry? OpenDirectory() => IsDirectory ? this : Archive.ReadNested(this)?.Root;
+
+    public static string CString(ReadOnlySpan<byte> bytes)
+    {
+        int end = bytes.IndexOf((byte)0);
+        return Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
+    }
 
     internal int NameOffset => (int)Archive.ReadUInt32(Offset, NameOffsetField);
 
@@ -50,7 +124,7 @@ public readonly struct UtfEntry : IEquatable<UtfEntry>
         }
         for (int index = 0; index < name.Length; index++)
         {
-            if (FileNames.ToLower((char)name[index]) != FileNames.ToLower(text[index]))
+            if (AsciiCase.ToLower((char)name[index]) != AsciiCase.ToLower(text[index]))
             {
                 return false;
             }

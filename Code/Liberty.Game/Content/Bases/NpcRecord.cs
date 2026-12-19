@@ -67,7 +67,7 @@ public class NpcRecord : NpcCharacter
             {
                 int missionIndex = GameRandom.ElementIndex(Missions);
                 ArchetypeId ship = ArchetypeId.None;
-                Player.GetShipId(player.GetClient(), ref ship);
+                Player.GetShipId(player.Client, ref ship);
                 if (missionIndex == -1 || ship == ArchetypeId.None)
                 {
                     break;

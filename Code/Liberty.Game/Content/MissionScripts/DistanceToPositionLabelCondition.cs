@@ -10,8 +10,6 @@ public class DistanceToPositionLabelCondition : TriggerCondition
 {
     public DistanceToPositionLabelCondition(MissionBase mission) : base(mission)
     {
-        Inside = false;
-        Duration = 0.0f;
         Label.Id = 0;
     }
 

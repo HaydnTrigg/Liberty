@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Text;
 using Liberty.Engine.Mathematics;
 
 namespace Liberty.Engine.Thorn;
@@ -41,8 +40,7 @@ public sealed class OrientationSplinePath : SplinePath
             return;
         }
 
-        byte[] bytes = Encoding.Latin1.GetBytes(text);
-        bool closed = IsClosed(bytes);
+        bool closed = IsClosed(text);
 
         List<Vector> points = [];
         List<Quaternion> orientations = [];
@@ -50,13 +48,13 @@ public sealed class OrientationSplinePath : SplinePath
         int next = 0;
         do
         {
-            if (ParseVector(bytes, ref next, out Vector point))
+            if (ParseVector(text, ref next, out Vector point))
             {
                 points.Add(point);
                 if (readOrientations)
                 {
                     int start = next;
-                    if (ParseQuaternion(bytes, ref next, out Quaternion orientation))
+                    if (ParseQuaternion(text, ref next, out Quaternion orientation))
                     {
                         orientations.Add(orientation);
                     }

@@ -1,7 +1,12 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Liberty.Client.Interface;
+using Liberty.Files;
+using Liberty.Graphics;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Common;
 
@@ -27,7 +32,7 @@ public static class Font
 
         public abstract void SetShadow(bool shadow);
 
-        public abstract void Draw(global::System.ReadOnlySpan<float> position, float leftCutoff, float rightCutoff);
+        public abstract void Draw(ReadOnlySpan<float> position, float leftCutoff, float rightCutoff);
     }
 
     public abstract class NumberString : Font.String
@@ -35,14 +40,11 @@ public static class Font
         public abstract void Print(string text);
     }
 
-    public static Font.String CreateString()
-    {
-        return new RenderedString();
-    }
+    public static Font.String CreateString() => new RenderedString();
 
     public static ScreenPoint SizeToScreen(float width, float height, float distance)
     {
-        float depth = global::System.MathF.Abs(distance);
+        float depth = MathF.Abs(distance);
         if (depth < 0.001f)
         {
             depth = 1.0f;
@@ -68,15 +70,10 @@ public static class Font
         return screen;
     }
 
-    public static void SetColor(in Rgba color)
-    {
-        s_textColor = color;
-    }
+    public static void SetColor(in Rgba color) => s_textColor = color;
 
-    public static IFont RequireFont(string nickname)
-    {
-        return FindFont(nickname) ?? throw new InvalidOperationException($"There is no font named {nickname}.");
-    }
+    public static IFont RequireFont(string nickname) =>
+        FindFont(nickname) ?? throw new InvalidOperationException($"There is no font named {nickname}.");
 
     public static IFont? FindFont(string? nickname)
     {
@@ -91,10 +88,9 @@ public static class Font
         return null;
     }
 
-    public static void ReadFile(string? file, global::Liberty.Files.FileSystems.FileSystem? fileSystem)
+    public static void ReadFile(string? file)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, fileSystem);
+        string path = DataFolder.Path(file);
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
@@ -137,7 +133,7 @@ public static class Font
             description.FixedHeight = fixedHeight;
             if (!newFont.Init(description))
             {
-                GameLog.Error($"failed to create FONT font {nickname}");
+                Log.Error($"failed to create FONT font {nickname}");
             }
         }
     }
@@ -161,17 +157,16 @@ public static class Font
         OpenGl.PushProjection();
         OpenGl.OrthoScreen();
 
-        global::Liberty.Graphics.StateValue magnificationFilter, minificationFilter;
-        RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, out magnificationFilter);
-        RenderHost.Pipeline.GetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, out minificationFilter);
-        RenderHost.Pipeline.SetMagnificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
-        RenderHost.Pipeline.SetMinificationFilter(0, global::Liberty.Graphics.TextureFilter.Point);
+        TextureFilter magnificationFilter = RenderHost.Pipeline.Stage(0).MagnificationFilter;
+        TextureFilter minificationFilter = RenderHost.Pipeline.Stage(0).MinificationFilter;
+        RenderHost.Pipeline.Stage(0).MagnificationFilter = TextureFilter.Point;
+        RenderHost.Pipeline.Stage(0).MinificationFilter = TextureFilter.Point;
 
-        global::Liberty.Graphics.ScopedRenderState depthFunctionState = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
-        global::Liberty.Graphics.ScopedRenderState depthWriteState = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+        ScopedState<CompareFunction> depthFunctionState = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.Always);
+        ScopedState<bool> depthWriteState = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
         QuadCache.Flush(RenderHost.Pipeline, s_quadGroup);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MagnificationFilter, magnificationFilter);
-        RenderHost.Pipeline.SetStageState(0, global::Liberty.Graphics.StageState.MinificationFilter, minificationFilter);
+        RenderHost.Pipeline.Stage(0).MagnificationFilter = magnificationFilter;
+        RenderHost.Pipeline.Stage(0).MinificationFilter = minificationFilter;
         OpenGl.PopProjection();
 
         depthWriteState.Dispose();
@@ -211,31 +206,14 @@ public static class Font
     internal const uint BitmapSize = 256;
     internal static readonly Rgba s_shadowColor = new(8, 8, 8, 255);
 
-    private const int BitmapRgbCompression = 0;
-    private const int DibRgbColors = 0;
-    private const int TextAlignLeft = 0;
-    private const int TextAlignTop = 0;
     private const int BlackColor = 0x000000;
     private const int WhiteColor = 0xFFFFFF;
-    private const int TransparentBackground = 1;
-    private const int OpaqueTextBackground = 2;
-    private const int FontWeightBold = 700;
-    private const int FontWeightNormal = 400;
-    private const int DefaultCharacterSet = 1;
-    private const int TrueTypeOutputPrecision = 4;
-    private const int DefaultClipPrecision = 0;
-    private const int AntialiasedQuality = 4;
-    private const int DefaultPitch = 0;
-    private const int AnyFontFamily = 0;
 
     internal static int s_generation = 1;
     internal static Rgba s_textColor = new();
     internal static QuadGroup s_quadGroup = new("font");
 
-    internal static uint QuadColor(in Rgba color)
-    {
-        return (uint)(s_textColor.A << 24 | color.R << 16 | color.G << 8 | color.B);
-    }
+    internal static uint QuadColor(in Rgba color) => (uint)(s_textColor.A << 24 | color.R << 16 | color.G << 8 | color.B);
 
     internal static uint NextPowerOfTwo(uint value)
     {
@@ -261,47 +239,47 @@ public static class Font
             Height = BitmapSize;
             Bits = new ushort[Width * Height];
             Format = default;
-            Format.bmiHeader.biSize = (uint)global::System.Runtime.CompilerServices.Unsafe.SizeOf<global::Liberty.Platform.Interop.Gdi.BitmapInfoHeader>();
+            Format.bmiHeader.biSize = (uint)Unsafe.SizeOf<Gdi.BitmapInfoHeader>();
             Format.bmiHeader.biBitCount = 16;
             Format.bmiHeader.biPlanes = 1;
-            Format.bmiHeader.biCompression = BitmapRgbCompression;
+            Format.bmiHeader.biCompression = Gdi.BitmapCompression.Rgb;
             Format.bmiHeader.biSizeImage = Width * Height * sizeof(ushort);
             Format.bmiHeader.biWidth = (int)Width;
             Format.bmiHeader.biHeight = -(int)Height;
 
-            nint screenContext = global::Liberty.Platform.Interop.Gdi.GetDC(0);
-            DeviceContext = global::Liberty.Platform.Interop.Gdi.CreateCompatibleDC(screenContext);
-            BitmapHandle = global::Liberty.Platform.Interop.Gdi.CreateCompatibleBitmap(screenContext, (int)Width, (int)Height);
-            global::Liberty.Platform.Interop.Gdi.GetDibBits(DeviceContext, BitmapHandle, 0, 1, ref Format, DibRgbColors);
-            global::Liberty.Platform.Interop.Gdi.ReleaseDC(0, screenContext);
+            nint screenContext = Gdi.GetDC(0);
+            DeviceContext = Gdi.CreateCompatibleDC(screenContext);
+            BitmapHandle = Gdi.CreateCompatibleBitmap(screenContext, (int)Width, (int)Height);
+            Gdi.GetDibBits(DeviceContext, BitmapHandle, 0, 1, ref Format);
+            Gdi.ReleaseDC(0, screenContext);
 
-            PreviousBitmap = global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, BitmapHandle);
-            global::Liberty.Platform.Interop.Gdi.SetTextAlign(DeviceContext, TextAlignLeft | TextAlignTop);
-            global::Liberty.Platform.Interop.Gdi.SetBkColor(DeviceContext, BlackColor);
-            global::Liberty.Platform.Interop.Gdi.SetBkMode(DeviceContext, TransparentBackground);
-            global::Liberty.Platform.Interop.Gdi.SetTextColor(DeviceContext, WhiteColor);
+            PreviousBitmap = Gdi.SelectObject(DeviceContext, BitmapHandle);
+            Gdi.SetTextAlign(DeviceContext, Gdi.TextAlign.TopLeft);
+            Gdi.SetBkColor(DeviceContext, BlackColor);
+            Gdi.SetBkMode(DeviceContext, Gdi.BackgroundMode.Transparent);
+            Gdi.SetTextColor(DeviceContext, WhiteColor);
         }
 
         public void Release()
         {
             Bits = null;
             Format = default;
-            global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, PreviousBitmap);
-            global::Liberty.Platform.Interop.Gdi.DeleteObject(BitmapHandle);
-            global::Liberty.Platform.Interop.Gdi.DeleteDC(DeviceContext);
+            Gdi.SelectObject(DeviceContext, PreviousBitmap);
+            Gdi.DeleteObject(BitmapHandle);
+            Gdi.DeleteDC(DeviceContext);
         }
 
         public nint BitmapHandle;
         public nint PreviousBitmap;
         [AllowNull]
         public ushort[] Bits { get => field ?? throw new InvalidOperationException("There is no text bitmap."); private set; }
-        public global::Liberty.Platform.Interop.Gdi.BitmapInfo Format;
+        public Gdi.BitmapInfo Format;
         public nint DeviceContext;
         public uint Width;
         public uint Height;
     }
 
-    internal static TextBitmap s_bitmap = new();
+    internal static readonly TextBitmap s_bitmap = new();
 
     public class TextureTile
     {
@@ -327,14 +305,14 @@ public static class Font
             return total;
         }
 
-        public uint Handle = 0;
-        public uint Width = 0;
-        public uint Height = 0;
-        public uint TextHeight = 0;
-        public uint TextX = 0;
-        public uint TextY = 0;
-        public uint UsedWidth = 0;
-        public uint UsedHeight = 0;
+        public PipelineTexture Handle = PipelineTexture.None;
+        public uint Width;
+        public uint Height;
+        public uint TextHeight;
+        public uint TextX;
+        public uint TextY;
+        public uint UsedWidth;
+        public uint UsedHeight;
         internal TextureTile? _nextInRow;
         internal TextureTile? _firstOfNextRow;
     }
@@ -354,12 +332,12 @@ public static class Font
             }
 
             TextureTile tile = new TextureTile();
-            PixelFormatId format = new PixelFormatId(16, 5, 5, 5, 1);
             tile.Width = NextPowerOfTwo(width);
             tile.Height = NextPowerOfTwo(height);
-            if (RenderHost.Pipeline.CreateTexture((int)tile.Width, (int)tile.Height, format.Format, 1, out tile.Handle) != global::Liberty.Graphics.GraphicsResult.Ok)
+            tile.Handle = RenderHost.Pipeline.CreateTexture((int)tile.Width, (int)tile.Height, PixelFormat.A1R5G5B5, 1);
+            if (tile.Handle == PipelineTexture.None)
             {
-                GameLog.Warning("TilePool: failed to create texture");
+                Log.Warning("TilePool: failed to create texture");
                 return null;
             }
 
@@ -390,32 +368,27 @@ public static class Font
             {
                 if (RenderHost.Started)
                 {
-                    RenderHost.Pipeline.DestroyTexture(tile.Handle);
+                    tile.Handle.Dispose();
                 }
             }
 
             _free.Clear();
         }
 
-        internal List<TextureTile> _free = [];
+        internal readonly List<TextureTile> _free = [];
     }
 
-    internal static TilePool s_tilePool = new();
+    internal static readonly TilePool s_tilePool = new();
 
-    public class ScopedSelectObject : global::System.IDisposable
+    public class ScopedSelectObject : IDisposable
     {
         public ScopedSelectObject(nint deviceContext, nint @object)
         {
             this.DeviceContext = deviceContext;
-            Previous = global::Liberty.Platform.Interop.Gdi.SelectObject(deviceContext, @object);
+            Previous = Gdi.SelectObject(deviceContext, @object);
         }
 
-        protected virtual void Destruct()
-        {
-            global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, Previous);
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Gdi.SelectObject(DeviceContext, Previous);
 
         public void Dispose() => Delete();
 
@@ -425,23 +398,15 @@ public static class Font
 
     public class RenderedString : Font.String
     {
-        public RenderedString()
-        {
-            SetShadowColor(s_shadowColor);
-        }
+        public RenderedString() => SetShadowColor(s_shadowColor);
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             ReleaseTextures();
             Text.Destroy();
         }
 
-        public void Delete() => Destruct();
-
-        public override void AddRef()
-        {
-            ++ReferenceCount;
-        }
+        public override void AddRef() => ++ReferenceCount;
 
         public override void Release()
         {
@@ -462,15 +427,9 @@ public static class Font
             }
         }
 
-        public override IFont? GetFont()
-        {
-            return Font;
-        }
+        public override IFont? GetFont() => Font;
 
-        public override string? GetText()
-        {
-            return Text.Value;
-        }
+        public override string? GetText() => Text.Value;
 
         public override void SetText(string? text)
         {
@@ -507,10 +466,7 @@ public static class Font
             SetShadow(true);
         }
 
-        public override void SetShadow(bool shadow)
-        {
-            Shadow = shadow;
-        }
+        public override void SetShadow(bool shadow) => Shadow = shadow;
 
         public void ReleaseTextures()
         {
@@ -555,14 +511,14 @@ public static class Font
             return false;
         }
 
-        public WString Text = new();
+        public readonly WString Text = new();
         public IFont? Font;
         public int ReferenceCount = 1;
         internal TextureTile? _textures;
         public TextSize Size = new();
-        public int SizeGeneration = 0;
+        public int SizeGeneration;
         public Rgba ShadowColor = new();
-        public bool Shadow = false;
+        public bool Shadow;
 
         public void Render(bool exact)
         {
@@ -598,8 +554,7 @@ public static class Font
                     TextureTile? previous = null;
                     for (int widthLeft = (int)grid.Width; widthLeft > 0; widthLeft -= (int)s_bitmap.Width)
                     {
-                        TextureTile? tile = s_tilePool.Get((uint)widthLeft < s_bitmap.Width ? (uint)widthLeft : s_bitmap.Width, tileHeight);
-                        if (tile == null)
+                        if (s_tilePool.Get((uint)widthLeft < s_bitmap.Width ? (uint)widthLeft : s_bitmap.Width, tileHeight) is not { } tile)
                         {
                             s_tilePool.Release(first);
                             return;
@@ -650,42 +605,29 @@ public static class Font
                     held.UsedWidth = tileWidth;
                     held.UsedHeight = tileHeight;
 
-                    global::Liberty.Platform.Interop.Rect rect = new global::Liberty.Platform.Interop.Rect { Left = 0, Top = 0, Right = (int)tileWidth, Bottom = (int)tileHeight };
-                    if (!global::Liberty.Platform.Interop.Gdi.ExtTextOut(s_bitmap.DeviceContext, -(int)held.TextX, -(int)held.TextY, OpaqueTextBackground, rect, Require(Text.ToString()), (int)Text.Length()))
+                    Rect rect = new Rect { Left = 0, Top = 0, Right = (int)tileWidth, Bottom = (int)tileHeight };
+                    if (!Gdi.ExtTextOut(s_bitmap.DeviceContext, -(int)held.TextX, -(int)held.TextY, Gdi.TextOutOptions.Opaque, rect, Require(Text.Value), (int)Text.Length()))
                     {
-                        GameLog.Warning("RenderedString: ExtTextOutW failed.");
+                        Log.Warning("RenderedString: ExtTextOutW failed.");
                         succeeded = false;
                     }
                     else if (succeeded)
                     {
-                        global::Liberty.Platform.Interop.Gdi.SelectObject(s_bitmap.DeviceContext, s_bitmap.PreviousBitmap);
-                        global::Liberty.Platform.Interop.Gdi.GetDibBits(s_bitmap.DeviceContext, s_bitmap.BitmapHandle, 0, s_bitmap.Height, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(new global::System.Span<ushort>(s_bitmap.Bits)), ref s_bitmap.Format, DibRgbColors);
-                        global::Liberty.Platform.Interop.Gdi.SelectObject(s_bitmap.DeviceContext, s_bitmap.BitmapHandle);
+                        Gdi.SelectObject(s_bitmap.DeviceContext, s_bitmap.PreviousBitmap);
+                        Gdi.GetDibBits(s_bitmap.DeviceContext, s_bitmap.BitmapHandle, 0, s_bitmap.Height, MemoryMarshal.AsBytes(new Span<ushort>(s_bitmap.Bits)), ref s_bitmap.Format);
+                        Gdi.SelectObject(s_bitmap.DeviceContext, s_bitmap.BitmapHandle);
 
                         ushort[] source = s_bitmap.Bits;
-                        int sourceIndex = 0;
-                        global::Liberty.Graphics.LockedLevel locked = default;
-                        if (RenderHost.Pipeline.LockTexture(held.Handle, 0, out locked) == global::Liberty.Graphics.GraphicsResult.Ok)
+                        ushort[] pixels = new ushort[tileWidth * tileHeight];
+                        for (int pixel = 0; pixel < pixels.Length; pixel++)
                         {
-                            global::System.Span<byte> bytes = locked.Bytes;
-                            int destination = 0;
-                            for (uint pixelRow = 0; pixelRow < tileHeight; pixelRow++)
-                            {
-                                global::System.Span<ushort> pixels = global::System.Runtime.InteropServices.MemoryMarshal.Cast<byte, ushort>(bytes.Slice(destination));
-                                for (uint pixelColumn = 0; pixelColumn < tileWidth; pixelColumn++)
-                                {
-                                    pixels[(int)pixelColumn] = (ushort)(source[sourceIndex + (int)pixelColumn] | ((source[sourceIndex + (int)pixelColumn] != 0 ? 1 : 0) << 15));
-                                }
-
-                                sourceIndex += (int)s_bitmap.Width;
-                                destination += (int)locked.Pitch;
-                            }
-
-                            RenderHost.Pipeline.UnlockTexture(held.Handle, 0);
+                            ushort value = source[pixel / (int)tileWidth * (int)s_bitmap.Width + pixel % (int)tileWidth];
+                            pixels[pixel] = (ushort)(value | (value != 0 ? 1 << 15 : 0));
                         }
-                        else
+                        PixelRectangle area = new() { Right = (int)tileWidth, Bottom = (int)tileHeight };
+                        if (!held.Handle.Upload(area, MemoryMarshal.AsBytes<ushort>(pixels), (int)tileWidth * sizeof(ushort)))
                         {
-                            GameLog.Warning("RenderedString: Could not lock texture.");
+                            Log.Warning("RenderedString: Could not lock texture.");
                             succeeded = false;
                         }
                     }
@@ -700,7 +642,7 @@ public static class Font
             }
         }
 
-        public override void Draw(global::System.ReadOnlySpan<float> position, float leftCutoff, float rightCutoff)
+        public override void Draw(ReadOnlySpan<float> position, float leftCutoff, float rightCutoff)
         {
             if (!ClientConfig.IsOptionOn(ConfigOption.Text))
             {
@@ -713,12 +655,12 @@ public static class Font
             }
 
             float offset = (float)((DisplayManager.ScreenWidth > 800 ? 1 : 0) + 1);
-            global::System.Span<float> origin = stackalloc float[] { global::System.MathF.Floor(position[0]), global::System.MathF.Floor(position[1]) };
+            Span<float> origin = stackalloc float[] { MathF.Floor(position[0]), MathF.Floor(position[1]) };
             TextSize textSize = GetSize();
             int clipLeft = 0;
             int clipRight = DisplayManager.ScreenWidth - 1;
-            int cutLeft = DoubleToInt(global::System.Math.Floor((double)leftCutoff));
-            int cutRight = DoubleToInt(global::System.Math.Floor((double)rightCutoff));
+            int cutLeft = DoubleToInt(Math.Floor((double)leftCutoff));
+            int cutRight = DoubleToInt(Math.Floor((double)rightCutoff));
             if (cutRight > 0 || cutLeft > 0)
             {
                 clipRight = FloatToInt(origin[0] - cutLeft + textSize.Width - cutRight);
@@ -784,17 +726,9 @@ public static class Font
 
     public class NumberGlyphs
     {
-        public NumberGlyphs(IFont font)
-        {
-            this.OwnerFont = font;
-        }
+        public NumberGlyphs(IFont font) => this.OwnerFont = font;
 
-        protected virtual void Destruct()
-        {
-            Reset();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Reset();
 
         public int Release()
         {
@@ -831,9 +765,9 @@ public static class Font
         }
 
         internal RenderedString? _string;
-        public int WidthsGeneration = 0;
-        public int[] Widths = new int[NumberCharCount + 1];
-        public QuadRect[] Uv = new QuadRect[NumberCharCount];
+        public int WidthsGeneration;
+        public readonly int[] Widths = new int[NumberCharCount + 1];
+        public readonly QuadRect[] Uv = new QuadRect[NumberCharCount];
         public IFont OwnerFont;
         public int ReferenceCount = 1;
 
@@ -861,15 +795,13 @@ public static class Font
                 return;
             }
 
-            RenderedString? rendered = GetString();
-            if (rendered == null)
+            if (GetString() is not { } rendered)
             {
                 return;
             }
 
             WidthsGeneration = s_generation;
-            TextureTile? texture = rendered.GetTextures(false);
-            if (texture == null)
+            if (rendered.GetTextures(false) is not { } texture)
             {
                 return;
             }
@@ -893,12 +825,9 @@ public static class Font
 
     public class GlyphNumberString : Font.NumberString
     {
-        public GlyphNumberString()
-        {
-            SetShadowColor(s_shadowColor);
-        }
+        public GlyphNumberString() => SetShadowColor(s_shadowColor);
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             if (_glyphs != null)
             {
@@ -906,12 +835,7 @@ public static class Font
             }
         }
 
-        public void Delete() => Destruct();
-
-        public override void AddRef()
-        {
-            ++ReferenceCount;
-        }
+        public override void AddRef() => ++ReferenceCount;
 
         public override void Release()
         {
@@ -936,15 +860,9 @@ public static class Font
             }
         }
 
-        public override IFont? GetFont()
-        {
-            return Font;
-        }
+        public override IFont? GetFont() => Font;
 
-        public override string? GetText()
-        {
-            return "";
-        }
+        public override string? GetText() => "";
 
         public override void SetText(string? text)
         {
@@ -956,21 +874,18 @@ public static class Font
             SetShadow(true);
         }
 
-        public override void SetShadow(bool shadow)
-        {
-            Shadow = shadow;
-        }
+        public override void SetShadow(bool shadow) => Shadow = shadow;
 
-        public List<byte> GlyphIndices = [];
+        public readonly List<byte> GlyphIndices = [];
         public IFont? Font;
         public int ReferenceCount = 1;
         public Rgba ShadowColor = new();
-        public bool Shadow = false;
-        public int SizeGeneration = 0;
+        public bool Shadow;
+        public int SizeGeneration;
         public TextSize Size = new();
         internal NumberGlyphs? _glyphs;
 
-        public override void Draw(global::System.ReadOnlySpan<float> position, float leftCutoff, float rightCutoff)
+        public override void Draw(ReadOnlySpan<float> position, float leftCutoff, float rightCutoff)
         {
             if (GlyphIndices.Count == 0)
             {
@@ -982,28 +897,25 @@ public static class Font
                 _glyphs = GetNumberGlyphs(Font);
             }
 
-            NumberGlyphs? entry = _glyphs;
-            if (entry == null)
+            if (_glyphs is not { } entry)
             {
                 return;
             }
 
-            RenderedString? rendered = entry.GetString();
-            if (rendered == null)
+            if (entry.GetString() is not { } rendered)
             {
                 return;
             }
 
-            TextureTile? texture = rendered.GetTextures(false);
-            if (texture == null)
+            if (rendered.GetTextures(false) is not { } texture)
             {
                 return;
             }
 
             QuadCache.SetGroup(s_quadGroup);
             float offset = (float)((DisplayManager.ScreenWidth > 800 ? 1 : 0) + 1);
-            float startX = (float)(global::System.Math.Floor((double)position[0]) - 0.5);
-            float startY = (float)(global::System.Math.Floor((double)position[1]) - 0.5);
+            float startX = (float)(Math.Floor((double)position[0]) - 0.5);
+            float startY = (float)(Math.Floor((double)position[1]) - 0.5);
             QuadImage image = new QuadImage();
             image.Texture = texture.Handle;
             QuadCache.Batch batch = QuadCache.GetBatch(image, QuadBlend.Alpha, true);
@@ -1058,9 +970,9 @@ public static class Font
             }
         }
 
-        private static bool s_printNumbersReady = false;
+        private static bool s_printNumbersReady;
 
-        private static sbyte[] s_printNumberIndex = new sbyte[256];
+        private static readonly sbyte[] s_printNumberIndex = new sbyte[256];
 
         public override void Print(string text)
         {
@@ -1107,11 +1019,9 @@ public static class Font
                     _glyphs = GetNumberGlyphs(Font);
                 }
 
-                NumberGlyphs? entry = _glyphs;
-                if (entry != null)
+                if (_glyphs is { } entry)
                 {
-                    RenderedString? rendered = entry.GetString();
-                    if (rendered != null)
+                    if (entry.GetString() is { } rendered)
                     {
                         Size.Height = rendered.GetSize().Height;
                         foreach (byte charIndex in GlyphIndices)
@@ -1126,8 +1036,8 @@ public static class Font
         }
     }
 
-    internal static WString s_numberText = new("-.0123456789MK%/");
-    internal static Dictionary<IFont, NumberGlyphs> s_numberGlyphs = [];
+    internal static readonly WString s_numberText = new("-.0123456789MK%/");
+    internal static readonly Dictionary<IFont, NumberGlyphs> s_numberGlyphs = [];
 
     internal static NumberGlyphs? GetNumberGlyphs(IFont? font)
     {
@@ -1160,30 +1070,19 @@ public static class Font
     public class Description
     {
         public string? Face;
-        public float FixedHeight = 0.0f;
-        public bool Bold = false;
-        public bool Italic = false;
-        public bool Underline = false;
+        public float FixedHeight;
+        public bool Bold;
+        public bool Italic;
+        public bool Underline;
     }
 
     public class GdiFont : IFont
     {
-        protected virtual void Destruct()
-        {
-            Release();
-        }
+        public virtual void Delete() => Release();
 
-        public void Delete() => Destruct();
+        public string GetNickname() => Nickname;
 
-        public string GetNickname()
-        {
-            return Nickname;
-        }
-
-        public float GetFixedHeight()
-        {
-            return FixedHeight;
-        }
+        public float GetFixedHeight() => FixedHeight;
 
         public nint GetFontHandle()
         {
@@ -1202,10 +1101,7 @@ public static class Font
             return GetPixelHeight();
         }
 
-        public int GetPixelHeight()
-        {
-            return PixelHeight;
-        }
+        public int GetPixelHeight() => PixelHeight;
 
         public void Release()
         {
@@ -1227,7 +1123,7 @@ public static class Font
         public void CharWidth(uint character, ref int width)
         {
             width = 0;
-            global::Liberty.Platform.Interop.Gdi.GetCharWidth32(DeviceContext, character, character, out width);
+            Gdi.GetCharWidth(DeviceContext, character, out width);
         }
 
         public float GetRatio(int pixelHeight, int screenWidth)
@@ -1245,22 +1141,22 @@ public static class Font
                 FontHandleGeneration = s_generation;
                 float pixels = GetFixedHeight() * DisplayManager.ScreenHeight;
                 int offset = GetOffset();
-                MakeFont(DoubleToInt(global::System.Math.Floor(offset + pixels + 0.5)));
+                MakeFont(DoubleToInt(Math.Floor(offset + pixels + 0.5)));
             }
         }
 
         public string Nickname = "";
         public string Name = "";
         public string Face = "";
-        public float FixedHeight = 0.0f;
-        public int PixelHeight = 0;
+        public float FixedHeight;
+        public int PixelHeight;
         public nint DeviceContext;
-        public global::Liberty.Platform.Interop.Gdi.Logfont Logfont;
+        public Gdi.Logfont Logfont;
         public nint FontHandle;
-        public int FontHandleHeight = 0;
-        public global::Liberty.Platform.Interop.Gdi.TextMetric Metrics;
-        public int FontHandleGeneration = 0;
-        public Dictionary<int, int> HeightOffsetsByScreenWidth = [];
+        public int FontHandleHeight;
+        public Gdi.TextMetric Metrics;
+        public int FontHandleGeneration;
+        public readonly Dictionary<int, int> HeightOffsetsByScreenWidth = [];
 
         internal bool Init(Description description)
         {
@@ -1268,21 +1164,11 @@ public static class Font
 
             Face = description.Face ?? "";
 
-            Logfont = default;
-            Logfont.lfWeight = description.Bold ? FontWeightBold : FontWeightNormal;
-            Logfont.lfCharSet = DefaultCharacterSet;
-            Logfont.lfOutPrecision = TrueTypeOutputPrecision;
-            Logfont.lfClipPrecision = DefaultClipPrecision;
-            Logfont.lfQuality = AntialiasedQuality;
-            Logfont.lfPitchAndFamily = DefaultPitch | AnyFontFamily;
-            Logfont.LfFaceName = Face;
-            Logfont.lfItalic = (byte)(description.Italic ? 1 : 0);
-            Logfont.lfUnderline = (byte)(description.Underline ? 1 : 0);
-            Logfont.lfStrikeOut = 0;
+            Logfont = Gdi.Logfont.Antialiased(Face, 0, description.Bold, description.Italic, description.Underline);
 
             if (DeviceContext == 0)
             {
-                DeviceContext = global::Liberty.Platform.Interop.Gdi.CreateCompatibleDC(0);
+                DeviceContext = Gdi.CreateCompatibleDC(0);
             }
 
             FixedHeight = description.FixedHeight;
@@ -1301,31 +1187,31 @@ public static class Font
                     return;
                 }
 
-                global::Liberty.Platform.Interop.Gdi.DeleteObject(FontHandle);
+                Gdi.DeleteObject(FontHandle);
                 FontHandle = 0;
             }
 
             Logfont.lfHeight = pixelHeight;
-            FontHandle = global::Liberty.Platform.Interop.Gdi.CreateFontIndirect(Logfont);
+            FontHandle = Gdi.CreateFontIndirect(Logfont);
             if (FontHandle == 0)
             {
-                GameLog.Error($"failed to create font {Nickname} height={pixelHeight}");
+                Log.Error($"failed to create font {Nickname} height={pixelHeight}");
                 return;
             }
 
             FontHandleHeight = pixelHeight;
-            global::Liberty.Platform.Interop.Gdi.SelectObject(DeviceContext, FontHandle);
-            global::Liberty.Platform.Interop.Gdi.GetTextMetrics(DeviceContext, out Metrics);
+            Gdi.SelectObject(DeviceContext, FontHandle);
+            Gdi.GetTextMetrics(DeviceContext, out Metrics);
             FontHandleGeneration = s_generation;
         }
 
         public int FindOffset(float fixedHeight, int screenWidth, int screenHeight, float targetRatio)
         {
             int offset = 0;
-            int pixels = DoubleToInt(global::System.Math.Floor(screenHeight * fixedHeight + 0.5));
+            int pixels = DoubleToInt(Math.Floor(screenHeight * fixedHeight + 0.5));
             float ratio = GetRatio(pixels, screenWidth);
             int step = ratio > targetRatio ? -1 : 1;
-            while (global::System.Math.Abs((double)(ratio - targetRatio)) > 0.001 && (uint)GetHeight() <= (uint)(pixels + offset))
+            while (Math.Abs((double)(ratio - targetRatio)) > 0.001 && (uint)GetHeight() <= (uint)(pixels + offset))
             {
                 ratio = GetRatio(pixels + step + offset, screenWidth);
                 if (step > 0)
@@ -1368,7 +1254,7 @@ public static class Font
 
             bool hadFont = FontHandle != 0;
             int previousHeight = FontHandleHeight;
-            int pixels = DoubleToInt(global::System.Math.Floor(FixedHeight * 600.0f + 0.5));
+            int pixels = DoubleToInt(Math.Floor(FixedHeight * 600.0f + 0.5));
             float target = GetRatio(pixels, 800);
             int offset = FindOffset(FixedHeight, DisplayManager.ScreenWidth, DisplayManager.ScreenHeight, target);
             HeightOffsetsByScreenWidth[DisplayManager.ScreenWidth] = offset;
@@ -1389,20 +1275,20 @@ public static class Font
             }
 
             nint context = DeviceContext;
-            nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
+            nint previousObject = Gdi.SelectObject(context, FontHandle);
             if (length == -1)
             {
                 length = text.Length;
             }
 
-            global::Liberty.Platform.Interop.Gdi.Size size;
+            Gdi.Size size;
             TextSize result = new TextSize(0, 0);
-            if (global::Liberty.Platform.Interop.Gdi.GetTextExtentPoint32(DeviceContext, text, length, out size))
+            if (Gdi.GetTextExtentPoint32(DeviceContext, text, length, out size))
             {
                 result = new TextSize((uint)size.cx, (uint)size.cy);
             }
 
-            global::Liberty.Platform.Interop.Gdi.SelectObject(context, previousObject);
+            Gdi.SelectObject(context, previousObject);
             return result;
         }
 
@@ -1410,18 +1296,18 @@ public static class Font
         {
             Validate();
             nint context = DeviceContext;
-            nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
+            nint previousObject = Gdi.SelectObject(context, FontHandle);
             int width = 0;
             CharWidth(character, ref width);
-            global::Liberty.Platform.Interop.Gdi.SelectObject(context, previousObject);
+            Gdi.SelectObject(context, previousObject);
             return (float)width;
         }
 
-        public void GetWidths(string text, int length, global::System.Span<int> widths)
+        public void GetWidths(string text, int length, Span<int> widths)
         {
             Validate();
             nint context = DeviceContext;
-            nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
+            nint previousObject = Gdi.SelectObject(context, FontHandle);
             if (length == -1)
             {
                 length = text.Length;
@@ -1434,7 +1320,7 @@ public static class Font
                 widths[charIndex] = width;
             }
 
-            global::Liberty.Platform.Interop.Gdi.SelectObject(context, previousObject);
+            Gdi.SelectObject(context, previousObject);
         }
 
         public int CountFit(uint width, string text, int length)
@@ -1444,7 +1330,7 @@ public static class Font
             uint used = 0;
             uint chars = length == -1 ? (uint)text.Length : (uint)length;
             nint context = DeviceContext;
-            nint previousObject = global::Liberty.Platform.Interop.Gdi.SelectObject(context, FontHandle);
+            nint previousObject = Gdi.SelectObject(context, FontHandle);
             for (uint charIndex = 0; charIndex < chars && used < width; charIndex++)
             {
                 int charWidth = 0;
@@ -1458,10 +1344,10 @@ public static class Font
                 used += (uint)charWidth;
             }
 
-            global::Liberty.Platform.Interop.Gdi.SelectObject(context, previousObject);
+            Gdi.SelectObject(context, previousObject);
             return count;
         }
     }
 
-    internal static List<GdiFont> s_fonts = [];
+    internal static readonly List<GdiFont> s_fonts = [];
 }

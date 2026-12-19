@@ -1,26 +1,26 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Graphics;
+using Liberty.Graphics.Textures;
 using Liberty.Platform;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Flight;
 
 public class HudReceiver : Window3D, IHudItem
 {
-    public override void UpdateDisabled()
-    {
-        Update();
-    }
+    public override void UpdateDisabled() => Update();
 
-    internal CommSpeaker _playerSpeaker = new();
-    internal CommSpeaker _otherSpeaker = new();
+    internal readonly CommSpeaker _playerSpeaker = new();
+    internal readonly CommSpeaker _otherSpeaker = new();
     internal CommChannel _playerChannel;
     internal CommChannel _otherChannel;
-    public LibraryTexture Backdrop = new();
+    public readonly LibraryTexture Backdrop = new();
     public Matrix3 HeadRotation;
     public Vector MaleOffset;
     public Vector FemaleOffset;
-    public GameCamera HeadCamera = new();
+    public readonly GameCamera HeadCamera = new();
     public EngineLight? HeadLight;
     public Window3D? LowEndButton;
 
@@ -41,37 +41,32 @@ public class HudReceiver : Window3D, IHudItem
         return @object != null && @object.Id == id;
     }
 
-    public static bool IsSpeakerShown()
-    {
-        return s_instance != null && s_instance._playerSpeaker._view.Shown && !Letterbox.IsOn();
-    }
+    public static bool IsSpeakerShown() => s_instance != null && s_instance._playerSpeaker._view.Shown && !Letterbox.IsOn();
 
     public static void PreloadHead(in Costume costume)
     {
         if (s_instance != null && CommHeadCache.Instance().GetOrCreate(costume) == null)
         {
-            GameLog.Warning($"Failed to load costume {costume.Body}/{costume.Head}");
+            Log.Warning($"Failed to load costume {costume.Body}/{costume.Head}");
         }
     }
 
-    public static LibraryTexture StaticTexture = new();
+    public static readonly LibraryTexture StaticTexture = new();
     public static StaticBlendMode StaticBlend = StaticBlendMode.AlphaAdditive;
 
     internal const byte StaticIntensity = 255;
 
-    internal static CommDucking s_ducking = new();
+    internal static readonly CommDucking s_ducking = new();
 
     internal static HudReceiver? s_instance;
 
-    internal static bool IsCostumeEmpty(in Costume costume)
-    {
-        return costume.Head == 0 && costume.Body == 0 && costume.LeftHand == 0 && costume.RightHand == 0 &&
+    internal static bool IsCostumeEmpty(in Costume costume) =>
+        costume.Head == 0 && costume.Body == 0 && costume.LeftHand == 0 && costume.RightHand == 0 &&
             costume.AccessoryCount == 0;
-    }
 
-    internal static void DrawStatic(global::Liberty.Platform.Interop.Rect rect)
+    internal static void DrawStatic(Rect rect)
     {
-        if (StaticTexture.Texture == 0)
+        if (StaticTexture.Texture == TextureObject.None)
         {
             StaticTexture.Load("static");
         }
@@ -84,33 +79,33 @@ public class HudReceiver : Window3D, IHudItem
         switch (StaticBlend)
         {
             case StaticBlendMode.Alpha:
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
                 break;
 
             case StaticBlendMode.AlphaAdditive:
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.One);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.One);
                 break;
 
             case StaticBlendMode.ColorSquared:
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceColor, BlendFactor.InverseSourceAlpha);
                 break;
 
             case StaticBlendMode.ColorSquaredAdditive:
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.One);
+                OpenGl.BlendFunction(BlendFactor.SourceColor, BlendFactor.One);
                 break;
 
             case StaticBlendMode.Premultiplied:
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceAlpha);
                 break;
 
             case StaticBlendMode.HalfAdditive:
                 OpenGl.Color3ub(0x80, 0x80, 0x80);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+                OpenGl.BlendFunction(BlendFactor.One, BlendFactor.One);
                 break;
 
             case StaticBlendMode.Opaque:
                 OpenGl.Disable(GlCapability.Blend);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceColor, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+                OpenGl.BlendFunction(BlendFactor.SourceColor, BlendFactor.InverseSourceColor);
                 break;
 
             default:
@@ -148,8 +143,8 @@ public class HudReceiver : Window3D, IHudItem
             }
             if (ini.IsValue("speaker_offset"))
             {
-                GameLog.Warning(
-                    $"speaker_offset is obsolete in hud ini file {ini.GetFileName()}, " +
+                Log.Warning(
+                    $"speaker_offset is obsolete in hud ini file {ini.FileName}, " +
                     "use male_speaker_offset or female_speaker_offset instead");
             }
             else if (ini.IsValue("male_speaker_offset"))
@@ -214,7 +209,7 @@ public class HudReceiver : Window3D, IHudItem
         }
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.Destroy(LowEndButton);
         Backdrop.Release();
@@ -227,7 +222,7 @@ public class HudReceiver : Window3D, IHudItem
         _otherSpeaker.Delete();
         _playerSpeaker.Delete();
         ItemState.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public virtual bool Keep()
@@ -261,10 +256,7 @@ public class HudReceiver : Window3D, IHudItem
         UpdateChannel(_playerChannel, delta);
         UpdateChannel(_otherChannel, delta);
         float level = s_ducking.Fade(delta);
-        if (_otherChannel._speaker != null)
-        {
-            _otherChannel._speaker.DuckingLevel = level;
-        }
+        _otherChannel._speaker?.DuckingLevel = level;
         _playerSpeaker.Update(delta, HeadCamera);
     }
 
@@ -275,7 +267,7 @@ public class HudReceiver : Window3D, IHudItem
             return;
         }
 
-        uint texture = Backdrop.GetPipelineHandle(0);
+        PipelineTexture texture = Backdrop.GetPipelineHandle(0);
         CommView view = _playerSpeaker._view;
         if (view.Shown)
         {
@@ -305,8 +297,7 @@ public class HudReceiver : Window3D, IHudItem
     public int GetPriority(RadioMessage message)
     {
         int highest = -100;
-        VoiceProfile? profile = VoiceProfile.Find(message.Voice);
-        if (profile != null)
+        if (VoiceProfile.Find(message.Voice) is { } profile)
         {
             for (int lineIndex = 0; lineIndex < message.LineCount; lineIndex++)
             {
@@ -338,8 +329,7 @@ public class HudReceiver : Window3D, IHudItem
             return true;
         }
 
-        EquippedObject? @object = EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, ObjectKind.Any));
-        if (@object == null)
+        if (EquippedObject.Cast(ObjectDatabase.FindById(message.Sender, ObjectKind.Any)) is not { } @object)
         {
             return false;
         }
@@ -394,10 +384,9 @@ public class HudReceiver : Window3D, IHudItem
 
     internal void Play(CommChannel channel, RadioMessage message)
     {
-        VoiceProfile? profile = VoiceProfile.Find(message.Voice);
-        if (profile == null)
+        if (VoiceProfile.Find(message.Voice) is not { } profile)
         {
-            GameLog.Warning($"invalid VOICE id ({message.Voice}) attempted to speak");
+            Log.Warning($"invalid VOICE id ({message.Voice}) attempted to speak");
             return;
         }
 

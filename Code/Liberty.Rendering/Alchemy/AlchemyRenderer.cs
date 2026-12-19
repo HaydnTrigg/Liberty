@@ -13,16 +13,14 @@ public sealed class AlchemyRenderer
 
     private readonly FxAppearance?[] _queueHeads = new FxAppearance?[QueueCount];
     private readonly FxAppearance?[] _queueTails = new FxAppearance?[QueueCount];
-    private readonly StateValue[] _savedStates = new StateValue[6];
+    private RenderStates _saved;
     private Transform _parentTransform = Transform.Identity;
     private bool _drawing;
-    private readonly Func<TextureLibrary?> _textureSource;
-    private TextureLibrary? _textures;
 
-    public AlchemyRenderer(AlchemyOptions options, RenderPipeline pipeline, Func<TextureLibrary?> textures)
+    public AlchemyRenderer(AlchemyOptions options, RenderPipeline pipeline, TextureLibrary textures)
     {
         Pipeline = pipeline;
-        _textureSource = textures;
+        Textures = textures;
         BasicPool = new FxPool<BasicParticle>(options.BasicPool);
         EffectParticlePool = new FxPool<EffectParticle>(options.ParticlePool);
         RectPool = new FxPool<RectParticle>(options.RectPool);
@@ -61,12 +59,9 @@ public sealed class AlchemyRenderer
 
     public bool Batching { get; set; }
 
-    public uint VertexBuffer { get; private set; }
-
     internal RenderPipeline Pipeline { get; }
 
-    internal TextureLibrary Textures => _textures ??= _textureSource() ??
-        throw new InvalidOperationException("Alchemy: the texture library is not there yet.");
+    internal TextureLibrary Textures { get; }
 
     internal int MaxVertices { get; }
 
@@ -105,33 +100,6 @@ public sealed class AlchemyRenderer
         FxNode node = new();
         node.Initialize(this, "FxNode");
         return node;
-    }
-
-    public bool CreateVertexBuffer()
-    {
-        if (VertexBuffer != 0)
-        {
-            Pipeline.DestroyVertexBuffer(VertexBuffer);
-            VertexBuffer = 0;
-        }
-        VertexFormat format = VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1;
-        if (Pipeline.CreateVertexBuffer(format, (uint)MaxVertices, dynamic: true, out uint buffer) < 0)
-        {
-            Log.Error("Alchemy unable to create Vertex Buffer.  Effects will not work");
-            ReleaseVertexBuffer();
-            return false;
-        }
-        VertexBuffer = buffer;
-        return true;
-    }
-
-    public void ReleaseVertexBuffer()
-    {
-        if (VertexBuffer != 0)
-        {
-            Pipeline.DestroyVertexBuffer(VertexBuffer);
-        }
-        VertexBuffer = 0;
     }
 
     private static FxNode? NextInWalk(FxNode node, FxNode root)
@@ -336,22 +304,13 @@ public sealed class AlchemyRenderer
             Log.Warning("AlchemyRenderer.End must be called before Begin.");
             return false;
         }
-        if (Pipeline.SelectVertexBuffer(VertexBuffer) < 0 && !CreateVertexBuffer())
-        {
-            return false;
-        }
         _drawing = true;
         if (Batching)
         {
             Array.Clear(_queueHeads);
             Array.Clear(_queueTails);
         }
-        Pipeline.GetRenderState(RenderState.CullMode, out _savedStates[0]);
-        Pipeline.GetRenderState(RenderState.Lighting, out _savedStates[4]);
-        Pipeline.GetRenderState(RenderState.ZWriteEnable, out _savedStates[5]);
-        Pipeline.GetRenderState(RenderState.AlphaBlendEnable, out _savedStates[1]);
-        Pipeline.GetRenderState(RenderState.SourceBlend, out _savedStates[2]);
-        Pipeline.GetRenderState(RenderState.DestinationBlend, out _savedStates[3]);
+        _saved = Pipeline.States;
         SetDefaultRenderState();
         return true;
     }
@@ -368,32 +327,33 @@ public sealed class AlchemyRenderer
         {
             FlushBatches();
         }
-        Pipeline.SetRenderState(RenderState.CullMode, _savedStates[0]);
-        Pipeline.SetRenderState(RenderState.Lighting, _savedStates[4]);
-        Pipeline.SetRenderState(RenderState.ZWriteEnable, _savedStates[5]);
-        Pipeline.SetRenderState(RenderState.AlphaBlendEnable, _savedStates[1]);
-        Pipeline.SetRenderState(RenderState.SourceBlend, _savedStates[2]);
-        Pipeline.SetRenderState(RenderState.DestinationBlend, _savedStates[3]);
+        ref RenderStates states = ref Pipeline.States;
+        states.CullMode = _saved.CullMode;
+        states.Lighting = _saved.Lighting;
+        states.ZWriteEnable = _saved.ZWriteEnable;
+        states.AlphaBlendEnable = _saved.AlphaBlendEnable;
+        states.SourceBlend = _saved.SourceBlend;
+        states.DestinationBlend = _saved.DestinationBlend;
     }
 
     private void SetDefaultRenderState()
     {
-        Pipeline.SetLighting(false);
-        Pipeline.SetZWriteEnable(false);
-        Pipeline.SetAlphaBlendEnable(true);
-        Pipeline.SetCullMode(CullMode.None);
-        Pipeline.SetColorOperation(0, TextureOperation.Modulate);
-        Pipeline.SetColorArgument1(0, TextureArgument.Texture);
-        Pipeline.SetColorArgument2(0, TextureArgument.Diffuse);
-        Pipeline.SetAlphaOperation(0, TextureOperation.Modulate);
-        Pipeline.SetAlphaArgument1(0, TextureArgument.Texture);
-        Pipeline.SetAlphaArgument2(0, TextureArgument.Diffuse);
-        Pipeline.SetTextureCoordinateIndex(0, 0);
-        Pipeline.SetTextureAddressU(0, TextureAddress.Clamp);
-        Pipeline.SetTextureAddressV(0, TextureAddress.Clamp);
-        Pipeline.SetColorOperation(1, TextureOperation.Disable);
-        Pipeline.SetAlphaOperation(1, TextureOperation.Disable);
-        Pipeline.SetTexture(1, 0);
+        Pipeline.States.Lighting = false;
+        Pipeline.States.ZWriteEnable = false;
+        Pipeline.States.AlphaBlendEnable = true;
+        Pipeline.States.CullMode = CullMode.None;
+        Pipeline.Stage(0).ColorOperation = TextureOperation.Modulate;
+        Pipeline.Stage(0).ColorArgument1 = TextureArgument.Texture;
+        Pipeline.Stage(0).ColorArgument2 = TextureArgument.Diffuse;
+        Pipeline.Stage(0).AlphaOperation = TextureOperation.Modulate;
+        Pipeline.Stage(0).AlphaArgument1 = TextureArgument.Texture;
+        Pipeline.Stage(0).AlphaArgument2 = TextureArgument.Diffuse;
+        Pipeline.Stage(0).TextureCoordinateIndex = 0;
+        Pipeline.Stage(0).AddressU = TextureAddress.Clamp;
+        Pipeline.Stage(0).AddressV = TextureAddress.Clamp;
+        Pipeline.Stage(1).ColorOperation = TextureOperation.Disable;
+        Pipeline.Stage(1).AlphaOperation = TextureOperation.Disable;
+        Pipeline.SetTexture(1, PipelineTexture.None);
     }
 
     internal void AddToBatch(FxBatchQueue queue, FxAppearance appearance)

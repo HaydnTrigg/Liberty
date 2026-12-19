@@ -4,7 +4,6 @@ public class DamageRootAction : ServerFuseAction
 {
     public DamageRootAction()
     {
-        Hitpoints = 0;
         Relative = true;
     }
 

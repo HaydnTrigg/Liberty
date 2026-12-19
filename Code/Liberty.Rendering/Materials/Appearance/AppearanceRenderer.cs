@@ -1,8 +1,5 @@
 using System;
-using System.Buffers.Binary;
-using System.Collections.Generic;
 using Liberty.Engine.Cameras;
-using Liberty.Engine.Components;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 using Liberty.Files;
@@ -12,7 +9,7 @@ using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Materials.Appearance;
 
-public sealed class AppearanceRenderer : IMaterialInstances
+public sealed class AppearanceRenderer
 {
     private static readonly string[] s_materialNames =
     [
@@ -44,18 +41,18 @@ public sealed class AppearanceRenderer : IMaterialInstances
 
     private static readonly int[] s_quadCorners = [0, 1, 2, 3, 0, 2];
 
-    private readonly IEngineServices _engine;
     private readonly MaterialServices _services;
     private readonly RenderManager _renderer;
     private readonly VMeshWire? _wires;
     private readonly BackdropCamera _cameraProxy = new();
-    private readonly IMaterial?[] _materials = new IMaterial?[s_materialNames.Length];
+    private readonly MaterialBase?[] _materials = new MaterialBase?[s_materialNames.Length];
 
-    private readonly Dictionary<nint, AppearanceValue> _values = [];
+    private static readonly ComponentSlot<AppearanceValue> s_values = new();
 
-    public AppearanceRenderer(IEngineServices engine, MaterialServices services, RenderManager renderer, VMeshWire? wires)
+    private ShadowVertex[] _shadowVertices = [];
+
+    public AppearanceRenderer(MaterialServices services, RenderManager renderer, VMeshWire? wires)
     {
-        _engine = engine;
         _services = services;
         _renderer = renderer;
         _wires = wires;
@@ -77,48 +74,47 @@ public sealed class AppearanceRenderer : IMaterialInstances
             }
             else
             {
-                library.RemoveMaterial(0, DacomCrc.Compute(name));
+                library.RemoveMaterial(DacomCrc.Compute(name));
             }
         }
-        library.DefineGlobalOption(GlobalMaterialOption.HudAnimation, 1);
     }
 
-    public void SetValue(nint instance, AppearanceValue value)
+    public void SetValue(EngineInstance? instance, AppearanceValue value)
     {
-        if (instance == -1)
+        if (instance == null)
         {
             return;
         }
-        _values[instance] = value;
+        instance.Set(s_values, value);
     }
 
-    public bool GetValue(nint instance, out AppearanceValue value)
+    public bool GetValue(EngineInstance? instance, out AppearanceValue value)
     {
         value = default;
-        return instance != -1 && _values.TryGetValue(instance, out value);
+        return EngineInstance.Live(instance) is EngineInstance live && live.TryGet(s_values, out value);
     }
 
-    public void Restore(nint instance)
+    public void Restore(EngineInstance? instance)
     {
-        if (instance == -1)
+        if (instance == null)
         {
             return;
         }
-        _values.Remove(instance);
+        instance.Clear(s_values);
     }
 
-    public IMaterial? GetMaterial(AppearanceMaterial type) => (uint)type < (uint)_materials.Length ? _materials[(int)type] : null;
+    public MaterialBase? GetMaterial(AppearanceMaterial type) => (uint)type < (uint)_materials.Length ? _materials[(int)type] : null;
 
-    public void RenderBackdrop(IRenderCamera camera, nint instance)
+    public void RenderBackdrop(IRenderCamera camera, EngineInstance? instance)
     {
         _cameraProxy.Begin(camera, true, false, Pipeline);
         _renderer.RenderInstance(_cameraProxy, instance, 1.0f, default, null, _materials[(int)AppearanceMaterial.Backdrop]);
         _cameraProxy.End(Pipeline);
     }
 
-    public void RenderStarsphere(IRenderCamera camera, nint instance)
+    public void RenderStarsphere(IRenderCamera camera, EngineInstance? instance)
     {
-        using ScopedRenderState ambient = ScopedRenderState.SetAmbient(Pipeline, 0xFFFFFFFF);
+        using ScopedState<uint> ambient = new(ref Pipeline.States.Ambient, 0xFFFFFFFF);
         _cameraProxy.Begin(camera, false, true, Pipeline);
         _renderer.RenderInstance(_cameraProxy, instance, 1.0f, new RenderOptions { Lod = LodMode.Current }, null, _materials[(int)AppearanceMaterial.Starsphere]);
         _cameraProxy.End(Pipeline);
@@ -130,11 +126,11 @@ public sealed class AppearanceRenderer : IMaterialInstances
     public void RenderCharacterShadows(IRenderCamera camera, ReadOnlySpan<AppearanceInstance> instances) =>
         DrawShadows(camera, instances, false, true, false, false);
 
-    public bool TryGetRootValue(nint instance, out AppearanceValue value) => GetValue(_engine.GetRoot(instance), out value);
+    public bool TryGetRootValue(EngineInstance? instance, out AppearanceValue value) => GetValue(EngineInstance.Live(instance)?.Root, out value);
 
-    public bool TryGetAppearanceColor(nint instance, out AppearanceColor color)
+    public bool TryGetAppearanceColor(EngineInstance? instance, out AppearanceColor color)
     {
-        if (_engine.GetUserObject(instance) is IAppearanceColor source)
+        if (EngineInstance.Live(instance)?.ColorSource is IAppearanceColor source)
         {
             color = source.AppearanceColor;
             return true;
@@ -143,40 +139,39 @@ public sealed class AppearanceRenderer : IMaterialInstances
         return false;
     }
 
-    public IWireframe? FindWireframe(nint instance) => instance == -1 ? null : _wires?.QueryInstance(instance);
+    public VMeshWireframe? FindWireframe(EngineInstance? instance) => _wires?.QueryInstance(instance);
 
-    public IMeshEdges? FindMeshEdges(nint instance) => instance == -1 ? null : _renderer.QueryInstance(instance, typeof(IMeshEdges)) as IMeshEdges;
+    public IMesh? FindMesh(EngineInstance? instance) => _renderer.InstanceMesh(instance);
 
     private void DrawShadows(IRenderCamera camera, ReadOnlySpan<AppearanceInstance> instances, bool useBounds, bool lift, bool grow, bool fade)
     {
         RenderPipeline pipeline = Pipeline;
-        pipeline.QueryAbility(DeviceAbility.DepthBias, out uint supported);
-        if (supported == 0 || instances.Length == 0)
+        if (!pipeline.Abilities.DepthBias || instances.Length == 0)
         {
             return;
         }
 
         ShadowTexture shadow = new();
         shadow.Initialize(_services.Textures);
-        if (shadow.Texture == 0)
+        if (shadow.Texture == PipelineTexture.None)
         {
             shadow.Release();
             return;
         }
 
-        MaterialStates.SetRenderStates(pipeline, MaterialStates.RenderUnlitAlphaBlend);
+        MaterialStates.Unlit(ref pipeline.States, true);
         pipeline.SetModelView(camera.InverseTransform);
 
         {
-            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(pipeline, CompareFunction.LessEqual);
-            using ScopedRenderState cullMode = ScopedRenderState.SetCullMode(pipeline, CullMode.None);
-            using ScopedRenderState zBias = ScopedRenderState.SetZBias(pipeline, 4);
-            using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(pipeline, false);
+            using ScopedState<CompareFunction> zFunction = new(ref pipeline.States.ZFunction, CompareFunction.LessEqual);
+            using ScopedState<CullMode> cullMode = new(ref pipeline.States.CullMode, CullMode.None);
+            using ScopedState<uint> zBias = new(ref pipeline.States.ZBias, 4);
+            using ScopedState<bool> zWriteEnable = new(ref pipeline.States.ZWriteEnable, false);
 
-            pipeline.SetTextureCoordinateIndex(0, 0);
+            pipeline.Stage(0).TextureCoordinateIndex = 0;
             pipeline.SetTexture(0, shadow.Texture);
-            MaterialStates.SetStageStates(pipeline, 0, MaterialStates.StageModulateCurrent);
-            MaterialStates.SetStageStates(pipeline, 1, MaterialStates.StageDisable);
+            MaterialStates.ModulateCurrent(ref pipeline.Stage(0));
+            MaterialStates.Disable(ref pipeline.Stage(1));
             DrawShadowQuads(pipeline, instances, useBounds, lift, grow, fade);
         }
         shadow.Release();
@@ -184,107 +179,92 @@ public sealed class AppearanceRenderer : IMaterialInstances
 
     private void DrawShadowQuads(RenderPipeline pipeline, ReadOnlySpan<AppearanceInstance> instances, bool useBounds, bool lift, bool grow, bool fade)
     {
-        if (pipeline.AcquireVertexBuffer(VertexFormat.Xyz | VertexFormat.Diffuse | VertexFormat.Texture1, (uint)(instances.Length * VerticesPerQuad), out VertexAcquire acquire) == GraphicsResult.Ok)
+        if (_shadowVertices.Length < instances.Length * VerticesPerQuad)
         {
-            VertexFormat format = acquire.VertexFormat;
-            int vertexSize = MaterialVertexFormat.SizeOf(format);
-            int colorOffset = MaterialVertexFormat.ColorOffset(format);
-            int mapOffset = MaterialVertexFormat.TextureCoordinateOffset(format);
-            Span<byte> memory = acquire.Data.Span[..(instances.Length * VerticesPerQuad * vertexSize)];
-            uint written = 0;
-            Span<float> box = new float[6];
-            Span<Vector> corners = new Vector[4];
+            _shadowVertices = new ShadowVertex[instances.Length * VerticesPerQuad];
+        }
+        uint written = 0;
+        Span<float> box = stackalloc float[6];
+        Span<Vector> corners = stackalloc Vector[4];
 
-            foreach (AppearanceInstance shadow in instances)
+        foreach (AppearanceInstance shadow in instances)
+        {
+            EngineInstance? instance = EngineInstance.Live(shadow.Instance);
+            Transform transform = instance?.Transform ?? Transform.Identity;
+            Vector center = transform.Translation;
+
+            if (!useBounds || instance == null || !_renderer.GetBoundingBox(instance.Archetype, 1.0f, box))
             {
-                Transform transform = _engine.GetTransform(shadow.Instance);
-                Vector center = transform.Translation;
-
-                nint archetype = _engine.GetArchetype(shadow.Instance);
-                if (!useBounds || archetype == -1 || !_renderer.GetBoundingBox(archetype, 1.0f, box))
-                {
-                    box[0] = ShadowDefaultX;
-                    box[1] = -ShadowDefaultX;
-                    box[2] = 0.0f;
-                    box[3] = ShadowDefaultBottom;
-                    box[4] = ShadowDefaultZ;
-                    box[5] = -ShadowDefaultZ;
-                    center += transform.Orientation.GetK() * ShadowDefaultOffset;
-                }
-
-                float height = shadow.FloorHeight;
-                if (lift)
-                {
-                    height += box[3];
-                }
-                float depth = center.Y - height;
-                if (depth < 0.0f)
-                {
-                    depth = 0.0f;
-                }
-                if (depth > ShadowMaxHeight)
-                {
-                    continue;
-                }
-
-                float depthFraction = depth / ShadowMaxHeight;
-                float scale = grow ? (float)(depthFraction * depthFraction * ShadowGrowFactor + ShadowGrowBase) : 1.0f;
-                float alpha = ShadowAlpha;
-                if (fade)
-                {
-                    alpha = ShadowFadeStart - depthFraction;
-                    if (alpha < 0.0f)
-                    {
-                        continue;
-                    }
-                    if (alpha > 1.0f)
-                    {
-                        alpha = 1.0f;
-                    }
-                }
-                if (!(alpha > 0.0f))
-                {
-                    continue;
-                }
-
-                uint color = ((uint)(int)(alpha * alpha * 255.0f) & 0xFF) << 24 | 0x00FFFFFF;
-
-                Vector forward = transform.Orientation.GetK();
-                double angle = MathF.Atan2(forward.X, forward.Z);
-                float scaledSine = (float)(Math.Sin(angle) * scale);
-                float scaledCosine = (float)(Math.Cos(angle) * scale);
-
-                float width = box[0] - box[1];
-                float length = box[4] - box[5];
-                float centerX = center.X + (float)(0.5 * width + box[1]);
-                float centerZ = center.Z + (float)(length * 0.5 + box[5]);
-                float widthCosine = width * scaledCosine;
-                float widthSine = width * scaledSine;
-                float lengthCosine = length * scaledCosine;
-                float lengthSine = length * scaledSine;
-
-                corners[0] = new Vector(centerX - widthCosine + lengthSine, height, centerZ + (widthSine + lengthCosine));
-                corners[1] = new Vector(centerX - widthCosine - lengthSine, height, (centerZ + widthSine) - lengthCosine);
-                corners[2] = new Vector(centerX + widthCosine - lengthSine, height, (centerZ - widthSine) - lengthCosine);
-                corners[3] = new Vector(centerX + widthCosine + lengthSine, height, (centerZ - widthSine) + lengthCosine);
-                foreach (int corner in s_quadCorners)
-                {
-                    Span<byte> vertex = memory[((int)written * vertexSize)..];
-                    BinaryPrimitives.WriteSingleLittleEndian(vertex, corners[corner].X);
-                    BinaryPrimitives.WriteSingleLittleEndian(vertex[4..], corners[corner].Y);
-                    BinaryPrimitives.WriteSingleLittleEndian(vertex[8..], corners[corner].Z);
-                    BinaryPrimitives.WriteUInt32LittleEndian(vertex[colorOffset..], color);
-                    BinaryPrimitives.WriteSingleLittleEndian(vertex[mapOffset..], s_cornerMapCoordinates[corner].U);
-                    BinaryPrimitives.WriteSingleLittleEndian(vertex[(mapOffset + 4)..], s_cornerMapCoordinates[corner].V);
-                    written++;
-                }
+                box[0] = ShadowDefaultX;
+                box[1] = -ShadowDefaultX;
+                box[2] = 0.0f;
+                box[3] = ShadowDefaultBottom;
+                box[4] = ShadowDefaultZ;
+                box[5] = -ShadowDefaultZ;
+                center += transform.Orientation.GetK() * ShadowDefaultOffset;
             }
 
-            pipeline.ReleaseVertexBuffer(acquire.VertexBuffer);
-            if (written > 0)
+            float height = shadow.FloorHeight;
+            if (lift)
             {
-                pipeline.DrawVertexBuffer(PrimitiveType.TriangleList, acquire.VertexBuffer, acquire.Offset, written);
+                height += box[3];
+            }
+            float depth = center.Y - height;
+            if (depth < 0.0f)
+            {
+                depth = 0.0f;
+            }
+            if (depth > ShadowMaxHeight)
+            {
+                continue;
+            }
+
+            float depthFraction = depth / ShadowMaxHeight;
+            float scale = grow ? (float)(depthFraction * depthFraction * ShadowGrowFactor + ShadowGrowBase) : 1.0f;
+            float alpha = ShadowAlpha;
+            if (fade)
+            {
+                alpha = ShadowFadeStart - depthFraction;
+                if (alpha < 0.0f)
+                {
+                    continue;
+                }
+                if (alpha > 1.0f)
+                {
+                    alpha = 1.0f;
+                }
+            }
+            if (!(alpha > 0.0f))
+            {
+                continue;
+            }
+
+            uint color = ((uint)(int)(alpha * alpha * 255.0f) & 0xFF) << 24 | 0x00FFFFFF;
+
+            Vector forward = transform.Orientation.GetK();
+            double angle = MathF.Atan2(forward.X, forward.Z);
+            float scaledSine = (float)(Math.Sin(angle) * scale);
+            float scaledCosine = (float)(Math.Cos(angle) * scale);
+
+            float width = box[0] - box[1];
+            float length = box[4] - box[5];
+            float centerX = center.X + (float)(0.5 * width + box[1]);
+            float centerZ = center.Z + (float)(length * 0.5 + box[5]);
+            float widthCosine = width * scaledCosine;
+            float widthSine = width * scaledSine;
+            float lengthCosine = length * scaledCosine;
+            float lengthSine = length * scaledSine;
+
+            corners[0] = new Vector(centerX - widthCosine + lengthSine, height, centerZ + (widthSine + lengthCosine));
+            corners[1] = new Vector(centerX - widthCosine - lengthSine, height, (centerZ + widthSine) - lengthCosine);
+            corners[2] = new Vector(centerX + widthCosine - lengthSine, height, (centerZ - widthSine) - lengthCosine);
+            corners[3] = new Vector(centerX + widthCosine + lengthSine, height, (centerZ - widthSine) + lengthCosine);
+            foreach (int corner in s_quadCorners)
+            {
+                _shadowVertices[written++] = new ShadowVertex(corners[corner], color, s_cornerMapCoordinates[corner].U, s_cornerMapCoordinates[corner].V);
             }
         }
+
+        pipeline.Draw<ShadowVertex>(PrimitiveType.TriangleList, ShadowVertex.Format, _shadowVertices, written);
     }
 }

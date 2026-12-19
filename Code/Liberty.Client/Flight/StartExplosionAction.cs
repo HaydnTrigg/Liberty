@@ -1,3 +1,5 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Flight;
 
 public class StartExplosionAction : ClientFuseAction
@@ -59,13 +61,12 @@ public class StartExplosionAction : ClientFuseAction
             Archetype.Explosion? explosion = Archetype.GetExplosion(Explosion);
             if (explosion != null && explosion.Process == ExplosionProcess.None)
             {
-                int parent = default;
-                global::Liberty.Engine.Scene.HardpointInfo placement = default;
-                if (Hierarchy.FindHardpointInObjectSpace(Owner.GetIndex(), Hardpoint, ref parent, ref placement))
+                EngineInstance? parent = null;
+                HardpointInfo placement = default;
+                if (Hierarchy.FindHardpointInObjectSpace(Owner.GetInstance(), Hardpoint, ref parent, ref placement))
                 {
                     Hierarchy.HardpointToWorld(parent, ref placement);
-                    ObjectAction? action = ExplosionAction.Create(explosion, Owner, placement.Orientation * PositionOffset + placement.Point);
-                    if (action != null)
+                    if (ExplosionAction.Create(explosion, Owner, placement.Orientation * PositionOffset + placement.Point) is { } action)
                     {
                         Owner.Actions.Add(action);
                     }

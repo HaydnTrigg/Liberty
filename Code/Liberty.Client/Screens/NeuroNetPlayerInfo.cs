@@ -4,6 +4,7 @@ using System.Linq;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Game.Common;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Screens;
 
@@ -16,16 +17,15 @@ public class NeuroNetPlayerInfo : WindowControl
 
     public NeuroNetPlayerInfo()
     {
-        FirstShownFaction = 0;
         ReputationGroupId libertyPolice = Reputation.GetId("li_p_grp");
         Player.SetVisitedState(libertyPolice.Value, VisitState.Seen | VisitState.Faction, true);
         s_openWindow = this;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         s_openWindow = null;
-        base.Destruct();
+        base.Delete();
     }
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The player information window has no controls."); set; }
@@ -196,8 +196,7 @@ public class NeuroNetPlayerInfo : WindowControl
         int capitals = 0;
         foreach (ShipTypeKills kill in statistics.Kills)
         {
-            Archetype.Ship? ship = Archetype.GetShip(kill.ShipArchetype);
-            if (ship == null)
+            if (Archetype.GetShip(kill.ShipArchetype) is not { } ship)
             {
                 continue;
             }
@@ -231,7 +230,7 @@ public class NeuroNetPlayerInfo : WindowControl
         Controls.StatisticValues[StatisticWorth].ReplaceText(NeuroNet.Text());
         if (statistics.MoneyToNextRank == int.MaxValue)
         {
-            ResourceStrings.Load(IdsUnlimited, ref text, NeuroNet.BufferSize);
+            text = ResourceStrings.Load(IdsUnlimited, NeuroNet.BufferSize);
         }
         else if (statistics.MoneyToNextRank > 0)
         {
@@ -239,7 +238,7 @@ public class NeuroNetPlayerInfo : WindowControl
         }
         else
         {
-            ResourceStrings.Load(IdsNone, ref text, NeuroNet.BufferSize);
+            text = ResourceStrings.Load(IdsNone, NeuroNet.BufferSize);
         }
         NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, text);
         Controls.StatisticValues[StatisticMoneyToNextRank].ReplaceText(NeuroNet.Text());
@@ -346,7 +345,7 @@ public class NeuroNetPlayerInfo : WindowControl
         ReputationGroupId affiliation = ReputationGroupId.None;
         if (!GameMode.IsSinglePlayer())
         {
-            int reputationId = Player.GetReputation();
+            int reputationId = Player.Reputation;
             Reputation.Vibe.GetAffiliation(reputationId, ref affiliation, false);
         }
         return affiliation;
@@ -355,15 +354,15 @@ public class NeuroNetPlayerInfo : WindowControl
     internal static void DimBar(StaticControl bar, float edge, float end)
     {
         Vector size = bar.Size;
-        RenderHost.Pipeline.SetZEnable(true);
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-        RenderHost.Pipeline.SetZWriteEnable(true);
+        RenderHost.Pipeline.States.ZEnable = true;
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+        RenderHost.Pipeline.States.ZWriteEnable = true;
 
         Liberty.Engine.Mathematics.Transform world = new Liberty.Engine.Mathematics.Transform(bar.Transform.Orientation, bar.Transform.Translation + bar.Offset);
         OpenGl.WorldTransform(null, world);
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceColor);
         OpenGl.Color4ub(0, 0, 0, 10);
         OpenGl.Begin(PrimitiveMode.Quads);
         OpenGl.Vertex3f(edge, size.Y, 0.001f);
@@ -372,8 +371,8 @@ public class NeuroNetPlayerInfo : WindowControl
         OpenGl.Vertex3f(end, size.Y, 0.001f);
         OpenGl.End();
 
-        RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
-        RenderHost.Renderer.RenderInstance(WindowManager.Camera, bar.Object.GetInstance(), 1.0f, default, null, null);
+        RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
+        RenderHost.Renderer.RenderInstance(WindowManager.Camera, bar.Object.Instance, 1.0f, default, null, null);
     }
 
     internal static void SetNumber(TextControl control, int value)

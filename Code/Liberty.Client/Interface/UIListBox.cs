@@ -2,9 +2,9 @@ namespace Liberty.Client.Interface;
 
 public class UIListBox : ListBox
 {
-    public float BoxWidth = 0.0f;
+    public float BoxWidth;
 
-    public float BoxHeight = 0.0f;
+    public float BoxHeight;
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {
@@ -29,8 +29,5 @@ public class UIListBox : ListBox
         Height = UIStaticText.ProjectedHeight(orientation, BoxHeight, transform.Translation.Z);
     }
 
-    public override void Draw()
-    {
-        base.Draw();
-    }
+    public override void Draw() => base.Draw();
 }

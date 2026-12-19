@@ -19,16 +19,6 @@ public class SceneInfo
     public uint Rtc;
     public List<SceneString> Strings = new();
 
-    public SceneInfo()
-    {
-        Autoplay = false;
-        Text = StringId.None;
-        MissionText = StringId.None;
-        RelocateLocation = RoomId.None;
-        StartRoom = RoomId.None;
-        Rtc = 0;
-    }
-
     public string? GetString(SceneStringId id)
     {
         foreach (SceneString line in Strings)

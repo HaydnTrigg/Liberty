@@ -12,6 +12,7 @@
 [Ee][Xx][Ee]-*/
 
 # Other
+launchSettings.json
 /[Dd][Aa][Tt][Aa]
 /Tools
 __pycache__/

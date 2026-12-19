@@ -25,8 +25,7 @@ internal sealed class PointEdgeCollisionSolver : Solver3D
 		secondWorldFromObject.TransformVector(in solver.EdgeDirectionObject, ref edgeDirectionWorld);
 		secondWorldFromObject.TransformVector(in solver.EdgePerpendicularObject, ref edgePerpendicularWorld);
 
-		FloatPoint pointToEdgeStart = default;
-		pointToEdgeStart.Subtract(in edgeStartWorld, in pointWorld);
+		FloatPoint pointToEdgeStart = edgeStartWorld - pointWorld;
 		FloatPoint crossProduct = default;
 		crossProduct.CalculateCrossProduct(in pointToEdgeStart, in edgeDirectionWorld);
 		float edgeDistance = crossProduct.Length();

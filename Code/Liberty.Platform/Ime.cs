@@ -30,9 +30,9 @@ public static class Ime
         Point caret = new() { X = area.X + (int)(x * scaleX), Y = area.Y + (int)(y * scaleY) };
         int bottom = area.Y + (int)((y + height) * scaleY);
 
-        CompositionForm composition = new() { Style = Imm32.StylePoint, CurrentPosition = caret };
+        Imm32.CompositionForm composition = new() { Style = Imm32.StylePoint, CurrentPosition = caret };
         Imm32.ImmSetCompositionWindow(context, composition);
-        CandidateForm candidates = new()
+        Imm32.CandidateForm candidates = new()
         {
             Index = 0,
             Style = Imm32.StyleExclude,

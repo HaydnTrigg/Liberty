@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Liberty.Client.Bases;
-using Liberty.Files.Text;
 using Liberty.Client.Common;
-using Liberty.Client.Interface;
 using Liberty.Client.Flight;
+using Liberty.Client.Interface;
+using Liberty.Files.Text;
 
 namespace Liberty.Client.Screens;
 
@@ -24,13 +25,10 @@ public class NeuroNetDealer : NeuroNetInventory
 
     public NeuroNetDealer()
     {
-        Inventory = null;
         Mode = DealerKind.Commodities;
         Quantity = 1;
         TradeInPending = false;
         NoneChosen = true;
-        HullPrice = 0;
-        TradeInValue = 0;
         IsDealer = true;
         Reputation = GetBaseFeeling();
         if (GameMode.IsSinglePlayer())
@@ -70,8 +68,7 @@ public class NeuroNetDealer : NeuroNetInventory
             Controls.MessageText.ReplaceTextIds(ids);
         else
         {
-            string pattern = "";
-            ResourceStrings.Load(ids, ref pattern, NeuroNet.BufferSize);
+            string pattern = ResourceStrings.Load(ids, NeuroNet.BufferSize);
             string text = ResourceFormat.FormatWide(pattern, value);
             Controls.MessageText.ReplaceText(text);
         }
@@ -98,8 +95,7 @@ public class NeuroNetDealer : NeuroNetInventory
             case DealerKind.Ships:
             {
                 FillList(Items.Equipment, false);
-                EquipmentItem? item = GetSelectedItem();
-                if (item != null)
+                if (GetSelectedItem() is { } item)
                     ShowInformation(item.GetArchetypeId(), StringId.None);
                 break;
             }
@@ -158,8 +154,7 @@ public class NeuroNetDealer : NeuroNetInventory
         {
             NoneChosen = !anyChosen;
             Quantity = 1;
-            EquipmentItem? item = RequiredInventory.GetSelectedItem();
-            if (item != null)
+            if (RequiredInventory.GetSelectedItem() is { } item)
                 Quantity = item.Count;
             Controls.QuantitySlider.SetScrollPosition(Quantity);
             ScratchText = $"{Quantity}";
@@ -190,11 +185,10 @@ public class NeuroNetDealer : NeuroNetInventory
                     buyableCount = GetBuyCount(good, ref reason);
                     if ((reason == BuyLimit.BuyAllowed || reason == BuyLimit.BuyNoMoney) && LocationController.Instance.CurrentBase != BaseId.None)
                     {
-                        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
-                        if (market != null)
+                        if (LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase) is { } market)
                         {
                             requiredLevel = market.GetRequiredLevel(good);
-                            int level = (int)Player.GetRankLevel();
+                            int level = (int)Player.RankLevel;
                             float requiredReputation = market.GetRequiredReputation(good);
                             if (GameMode.IsSinglePlayer() && level >= 0 && level < 999 && level < requiredLevel)
                             {
@@ -244,8 +238,7 @@ public class NeuroNetDealer : NeuroNetInventory
                         ArchetypeId archetypeId = item.GetArchetypeId();
                         if (archetypeId == RepairItems.NanobotsId || archetypeId == RepairItems.BatteriesId)
                         {
-                            Archetype.Ship? ship = Archetype.GetShip(Inventory.Items.ShipArchetypeId);
-                            if (ship != null)
+                            if (Archetype.GetShip(Inventory.Items.ShipArchetypeId) is { } ship)
                             {
                                 if (archetypeId == RepairItems.NanobotsId)
                                 {
@@ -343,7 +336,7 @@ public class NeuroNetDealer : NeuroNetInventory
                 if ((Mode == DealerKind.Commodities || Mode == DealerKind.Equipment) && Inventory != null)
                 {
                     EquipmentItem? item = Inventory.GetSelectedItem();
-                    if (item != null && item.GetTemporary())
+                    if (item != null && item.Temporary)
                         ShowMessage(IdsCannotSellMissionCargo, 0);
                 }
                 Archetype.Equipment? archetype = Archetype.GetEquipment(ChosenArchetypeId);
@@ -381,14 +374,13 @@ public class NeuroNetDealer : NeuroNetInventory
             if (Controls.ShipPrice != null)
                 Controls.ShipPrice.ReplaceText(ScratchText);
             int price = HullPrice - TradeInValue - leftItemsValue + takenItemsValue;
-            if (Controls.ShipBuyProblem != null && price > Player.GetCash())
+            if (Controls.ShipBuyProblem != null && price > Player.Cash)
             {
                 Controls.RequiredContinueButton.Hide();
                 Controls.RequiredContinueText.Hide();
-                price -= Player.GetCash();
+                price -= Player.Cash;
                 FormatNumber(ref ScratchText, price, NeuroNetInventory.IdsCurrencySymbol);
-                string pattern = "";
-                ResourceStrings.Load(IdsNeedMoreCredits, ref pattern, NeuroNet.BufferSize);
+                string pattern = ResourceStrings.Load(IdsNeedMoreCredits, NeuroNet.BufferSize);
                 string text = ResourceFormat.FormatWide(pattern, ScratchText);
                 Controls.ShipBuyProblem.ReplaceText(text);
             }
@@ -425,10 +417,7 @@ public class NeuroNetDealer : NeuroNetInventory
         }
     }
 
-    public override void CreateControls()
-    {
-        Controls = new ControlSet(this);
-    }
+    public override void CreateControls() => Controls = new ControlSet(this);
 
     public void ResetTradeIn()
     {
@@ -453,8 +442,7 @@ public class NeuroNetDealer : NeuroNetInventory
         GoodId good = GetChosenGood();
         if (good != GoodId.None && (ShownCategory == InventoryCategory.Weapons || ShownCategory == InventoryCategory.Equipment))
         {
-            string? hardpoint = RequiredInventory.Items.RequiredShipView.FindFreeHardpoint(good, false);
-            if (hardpoint != null)
+            if (RequiredInventory.Items.RequiredShipView.FindFreeHardpoint(good, false) is { } hardpoint)
                 RequiredInventory.FreeHardpoint = (CacheString)hardpoint;
         }
     }
@@ -538,7 +526,7 @@ public class NeuroNetDealer : NeuroNetInventory
                 }
                 if (control == Controls.ContinueButton && Inventory != null)
                 {
-                    if (Player.GetShipArchetype() == ArchetypeId.None)
+                    if (Player.ShipArchetype == ArchetypeId.None)
                     {
                         NeuroNet.CloseWindow();
                         return true;
@@ -560,7 +548,7 @@ public class NeuroNetDealer : NeuroNetInventory
                             {
                                 NeuroNetDealer dealer = RequiredInventory.Dealer;
                                 int count = dealer.Quantity;
-                                item.SetEquipped(false);
+                                item.Equipped = false;
                                 if (dealer.Items.Add(item, count, true))
                                     RequiredInventory.Items.Remove(item, count);
                                 RequiredInventory.Deselect();
@@ -589,8 +577,7 @@ public class NeuroNetDealer : NeuroNetInventory
                     {
                         ChooseRow(rowIndex);
                         ShowShip = false;
-                        if (Inventory != null)
-                            Inventory.Deselect();
+                        Inventory?.Deselect();
                     }
                 }
                 InventoryCategory category = InventoryCategory.All;
@@ -612,8 +599,7 @@ public class NeuroNetDealer : NeuroNetInventory
                 if (category != InventoryCategory.All)
                 {
                     SelectCategory(category, true);
-                    if (Inventory != null)
-                        Inventory.SelectCategory(ShownCategory, true);
+                    Inventory?.SelectCategory(ShownCategory, true);
                 }
                 return false;
             }
@@ -662,13 +648,11 @@ public class NeuroNetDealer : NeuroNetInventory
         UpdateRows(rowCount);
         if (rowCount != ListedRowCount)
         {
-            if (ScrollBar != null)
-                ScrollBar.SetScrollRange(0, (int)(rowCount - 1));
+            ScrollBar?.SetScrollRange(0, (int)(rowCount - 1));
             if (FirstShownRow != 0 && FirstShownRow + RowsPerPage > rowCount)
             {
                 FirstShownRow = rowCount > (uint)RowsPerPage ? rowCount - RowsPerPage : 0;
-                if (ScrollBar != null)
-                    ScrollBar.SetScrollPosition((int)FirstShownRow);
+                ScrollBar?.SetScrollPosition((int)FirstShownRow);
             }
             ListedRowCount = rowCount;
             ListGoods();
@@ -694,7 +678,7 @@ public class NeuroNetDealer : NeuroNetInventory
         if (market == null)
             return false;
         float requiredLevel = market.GetRequiredLevel(good);
-        int level = (int)Player.GetRankLevel();
+        int level = (int)Player.RankLevel;
         if (market.GetRequiredReputation(good) > Reputation)
             return false;
         if (level >= 0 && level < 999 && level < requiredLevel && GameMode.IsSinglePlayer())
@@ -716,9 +700,8 @@ public class NeuroNetDealer : NeuroNetInventory
         {
             good.Buyable = CanBuy(good.Entry.GoodId);
             string name = "";
-            Archetype.Equipment? archetype = Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId));
-            if (archetype != null)
-                ResourceStrings.Load(archetype.IdsName, ref name, 64);
+            if (Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId)) is { } archetype)
+                name = ResourceStrings.Load(archetype.IdsName, 64);
             named.Add((good, name));
         }
         goods.Clear();
@@ -737,8 +720,7 @@ public class NeuroNetDealer : NeuroNetInventory
             entry.SortedLast = false;
             entry.Price = (float)GetPriceWithAmmo(good.Entry.GoodId);
             good.Buyable = CanBuy(good.Entry.GoodId);
-            Archetype.Equipment? archetype = Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId));
-            if (archetype != null)
+            if (Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId)) is { } archetype)
             {
                 entry.EquipmentClass = archetype.GetClassType();
                 if (entry.EquipmentClass == Archetype.ClassType.Gun)
@@ -801,7 +783,7 @@ public class NeuroNetDealer : NeuroNetInventory
     public int GetBuyCount(GoodId good, ref BuyLimit reason)
     {
         reason = BuyLimit.BuyAllowed;
-        if (Player.GetShipArchetype() == ArchetypeId.None)
+        if (Player.ShipArchetype == ArchetypeId.None)
         {
             reason = BuyLimit.BuyNoShip;
             return 0;
@@ -814,7 +796,7 @@ public class NeuroNetDealer : NeuroNetInventory
         if (stock == null || stock.Count <= 0)
             return 0;
         uint price = (uint)GetPriceWithAmmo(stock.Entry.GoodId);
-        int buyCount = price != 0 ? (int)((uint)Player.GetCash() / price) : stock.Count;
+        int buyCount = price != 0 ? (int)((uint)Player.Cash / price) : stock.Count;
         if (buyCount <= 0)
         {
             reason = BuyLimit.BuyNoMoney;
@@ -856,8 +838,7 @@ public class NeuroNetDealer : NeuroNetInventory
             }
             else
             {
-                Archetype.Ship? ship = Archetype.GetShip(Player.GetShipArchetype());
-                if (ship != null)
+                if (Archetype.GetShip(Player.ShipArchetype) is { } ship)
                 {
                     if (archetypeId == RepairItems.NanobotsId)
                     {
@@ -883,8 +864,7 @@ public class NeuroNetDealer : NeuroNetInventory
         if (RequiredInventory.ShownCategory == InventoryCategory.Ammo && reason == BuyLimit.BuyAllowed)
         {
             int ammoRoom = GameConstants.MaxPlayerAmmo;
-            EquipmentItem? held = RequiredInventory.Items.Equipment.FindMatchingCargo(archetypeId, 0, 1.0f);
-            if (held != null)
+            if (RequiredInventory.Items.Equipment.FindMatchingCargo(archetypeId, 0, 1.0f) is { } held)
                 ammoRoom -= held.Count;
             if (buyCount > ammoRoom)
                 buyCount = ammoRoom;
@@ -909,7 +889,7 @@ public class NeuroNetDealer : NeuroNetInventory
         int takenItemsValue = InventoryItems.GetItemsValue(RequiredInventory.Items.Equipment,
             RequiredInventory.Items.OwnerMark, RequiredInventory.OpeningEquipment);
         int cost = HullPrice - TradeInValue - leftItemsValue + takenItemsValue;
-        if (Player.GetCash() < cost)
+        if (Player.Cash < cost)
         {
             Messaging.Say(VoiceLine("not_enough_money"));
             return;
@@ -917,13 +897,13 @@ public class NeuroNetDealer : NeuroNetInventory
 
         EquipmentItemList equipment = RequiredInventory.Items.Equipment.Clone();
         ArchetypeId ship = Items.ShipArchetypeId;
-        List<CollisionGroupState> groups = [.. Player.GetCollisionGroups()];
-        foreach (ref CollisionGroupState group in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(groups))
+        List<CollisionGroupState> groups = [.. Player.CollisionGroups];
+        foreach (ref CollisionGroupState group in CollectionsMarshal.AsSpan(groups))
             group.Health = 1.0f;
         Player.RequestCollisionGroups(groups);
         Items.Reset();
         RequiredInventory.Items.Reset();
-        Player.RequestSetCash(Player.GetCash() - cost);
+        Player.RequestSetCash(Player.Cash - cost);
         Player.RequestEquipment(equipment);
         Player.RequestShipArchetype(ship);
         Player.RequestHullStatus(1.0f);
@@ -940,14 +920,12 @@ public class NeuroNetDealer : NeuroNetInventory
 
         Items.ShipArchetypeId = ArchetypeId.None;
         ShownCategory = RequiredInventory.ShownCategory;
-        GoodInfo? package = GoodList.FindById(good);
-        if (package == null)
+        if (GoodList.FindById(good) is not { } package)
             return;
         GoodInfo hull = GoodList.Require(package.HullGoodId);
         Items.ShipArchetypeId = hull.ShipArchetypeId;
         Items.SetShip(package.Loadout, false);
-        LocationMarket? market = LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase);
-        if (market != null)
+        if (LocationController.Instance.GetMarket(LocationController.Instance.CurrentBase) is { } market)
             HullPrice = FloatToInt(market.GetPrice(hull.GoodId));
     }
 
@@ -1083,18 +1061,15 @@ public class NeuroNetDealer : NeuroNetInventory
             switch (window.Mode)
             {
                 case DealerKind.Commodities:
-                    if (ResourceStrings.Load(IdsCommodityTrader, ref dealerKind, 64) == 0)
-                        dealerKind = "";
+                    dealerKind = ResourceStrings.Load(IdsCommodityTrader, 64);
                     helpIds = IdsCommodityHelp;
                     break;
                 case DealerKind.Ships:
-                    if (ResourceStrings.Load(IdsCargoTransfer, ref dealerKind, 64) == 0)
-                        dealerKind = "";
-                    helpIds = Player.GetShipArchetype() != ArchetypeId.None ? IdsTransferHelp : IdsNoCreditsForShipHelp;
+                    dealerKind = ResourceStrings.Load(IdsCargoTransfer, 64);
+                    helpIds = Player.ShipArchetype != ArchetypeId.None ? IdsTransferHelp : IdsNoCreditsForShipHelp;
                     break;
                 case DealerKind.Equipment:
-                    if (ResourceStrings.Load(IdsEquipmentDealer, ref dealerKind, 64) == 0)
-                        dealerKind = "";
+                    dealerKind = ResourceStrings.Load(IdsEquipmentDealer, 64);
                     helpIds = IdsEquipmentHelp;
                     break;
             }
@@ -1107,11 +1082,8 @@ public class NeuroNetDealer : NeuroNetInventory
             {
                 if (window.Mode != DealerKind.Ships)
                 {
-                    string baseNameText = "";
-                    string pattern = "";
-                    if (ResourceStrings.Load(baseName, ref baseNameText, 64) == 0)
-                        baseNameText = "";
-                    ResourceStrings.Load(NeuroNetShipTrader.IdsWelcome, ref pattern, 63);
+                    string baseNameText = ResourceStrings.Load(baseName, 64);
+                    string pattern = ResourceStrings.Load(NeuroNetShipTrader.IdsWelcome, 63);
                     string text = ResourceFormat.FormatWide(pattern, baseNameText, dealerKind);
                     text = text.ToUpperInvariant();
                     WelcomeText.ReplaceText(text);
@@ -1201,7 +1173,7 @@ public class NeuroNetDealer : NeuroNetInventory
                     new Vector(0.134f, 0.026f, 0.0f), false, IdsProceedToTransferTip, UserCommand.None);
                 ContinueText = window.CreateText("ContinueText", "ButtonText", new Vector(0.643f, -0.4816f, 0.0f), null, 0.265f, 0.06f,
                     IdsContinue, TextAlignment.Center, StringId.None, false);
-                if (Player.GetShipArchetype() != ArchetypeId.None)
+                if (Player.ShipArchetype != ArchetypeId.None)
                 {
                     BackButton = window.CreateButtonControl("BackToShipDealer", "Interface\\neuronet\\inventory\\INV_goback.3db",
                         null, "ui_select_item", null, new Vector(1.21f, -0.04f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f),

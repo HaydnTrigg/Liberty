@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Liberty.Client.Flight;
 
 public class ObjectList
@@ -21,10 +23,7 @@ public class ObjectList
             else if (@object.Next == null)
             {
                 Tail = @object.Previous;
-                if (Tail != null)
-                {
-                    Tail.Next = null;
-                }
+                Tail?.Next = null;
             }
             else
             {
@@ -33,6 +32,11 @@ public class ObjectList
             }
             @object.Previous = null;
             @object.Next = null;
+            @object.List = null;
+            if (_byId.TryGetValue(@object.ListedId, out ClientGameObject? listed) && listed == @object)
+            {
+                _byId.Remove(@object.ListedId);
+            }
             Count--;
         }
     }
@@ -40,13 +44,7 @@ public class ObjectList
     public int Count;
     public ClientGameObject? Head;
     public ClientGameObject? Tail;
-
-    public ObjectList()
-    {
-        Count = 0;
-        Head = null;
-        Tail = null;
-    }
+    private readonly Dictionary<ObjectId, ClientGameObject> _byId = [];
 
     public ClientGameObject? Next(ref ClientGameObject? @object)
     {
@@ -72,21 +70,26 @@ public class ObjectList
         }
         Tail = @object;
         @object.Next = null;
+        @object.List = this;
+        @object.ListedId = @object.GetId();
+        if (@object.ListedId != ObjectId.None)
+        {
+            _byId.TryAdd(@object.ListedId, @object);
+        }
         Count++;
     }
 
-    public void Remove(ClientGameObject? @object)
-    {
-        Unlink(@object);
-    }
+    public ClientGameObject? Find(ObjectId id) => _byId.GetValueOrDefault(id);
 
-    public void RemoveAll(MetaList<ClientGameObject>? keep, bool destroy)
+    public void Remove(ClientGameObject? @object) => Unlink(@object);
+
+    public void RemoveAll(List<ClientGameObject>? keep, bool destroy)
     {
         ClientGameObject? @object = Head;
         while (@object != null)
         {
             ClientGameObject? following = @object.Next;
-            if (keep == null || !IsKept(keep, @object))
+            if (keep == null || !keep.Contains(@object))
             {
                 Unlink(@object);
                 if (destroy)
@@ -119,18 +122,5 @@ public class ObjectList
             }
             @object = following;
         }
-    }
-
-    internal static bool IsKept(MetaList<ClientGameObject> keep, ClientGameObject? @object)
-    {
-        MetaNode<ClientGameObject>? node = null;
-        while (keep.Traverse(ref node))
-        {
-            if (node.Data == @object)
-            {
-                return true;
-            }
-        }
-        return false;
     }
 }

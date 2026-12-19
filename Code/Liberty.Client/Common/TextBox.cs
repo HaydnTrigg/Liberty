@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Common;
 
 public class TextBox
@@ -12,36 +14,20 @@ public class TextBox
     public void Draw(Font.String line, float left, float right)
     {
         TextSize size = line.GetSize();
-        global::System.Span<float> position = stackalloc float[2];
-        switch (HorizontalAlign)
+        Span<float> position = stackalloc float[2];
+        position[0] = HorizontalAlign switch
         {
-            case TextAlignment.Center:
-                position[0] = (Width - size.Width) * 0.5f + X;
-                break;
+            TextAlignment.Center => (Width - size.Width) * 0.5f + X,
+            TextAlignment.Far => Width + X - size.Width,
+            _ => X,
+        };
 
-            case TextAlignment.Far:
-                position[0] = Width + X - size.Width;
-                break;
-
-            default:
-                position[0] = X;
-                break;
-        }
-
-        switch (VerticalAlign)
+        position[1] = VerticalAlign switch
         {
-            case TextAlignment.Center:
-                position[1] = (Height - size.Height) * 0.5f + Y;
-                break;
-
-            case TextAlignment.Far:
-                position[1] = Height + Y - size.Height;
-                break;
-
-            default:
-                position[1] = Y;
-                break;
-        }
+            TextAlignment.Center => (Height - size.Height) * 0.5f + Y,
+            TextAlignment.Far => Height + Y - size.Height,
+            _ => Y,
+        };
 
         line.Draw(position, left, right);
     }

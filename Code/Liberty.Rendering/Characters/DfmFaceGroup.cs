@@ -1,10 +1,11 @@
+using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Characters;
 
 public sealed class DfmFaceGroup
 {
-    public IMaterial? Material { get; set; }
+    public MaterialBase? Material { get; set; }
 
     public int MinVertex { get; set; }
 
@@ -14,14 +15,14 @@ public sealed class DfmFaceGroup
 
     public int UVBone { get; set; } = -1;
 
-    internal void Render(IDeformableGraphics? graphics, DeformablePart part, MaterialContext context, int startIndex, UVBoneContext? uvContext)
+    internal void Render(DeformablePart part, MaterialContext context, int startIndex, UVBoneContext? uvContext)
     {
-        int vertexCount = 0;
         if (Material is { } material && Indices.Length != 0)
         {
-            vertexCount = MaxVertex - MinVertex + 1;
             context.ComponentContext = uvContext;
-            graphics?.DrawFaceGroup(part, material, context, MinVertex, vertexCount, startIndex, Indices.Length);
+            context.VertexBuffer = part.VertexBuffer;
+            context.IndexBuffer = part.IndexBuffer;
+            material.Submit(context, PrimitiveType.TriangleList, MinVertex, MaxVertex - MinVertex + 1, startIndex, Indices.Length, new DrawOptions { Prebound = true });
         }
     }
 }

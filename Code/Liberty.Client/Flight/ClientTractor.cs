@@ -8,9 +8,9 @@ namespace Liberty.Client.Flight;
 
 public class ClientTractor : ClientEquip
 {
-    public EffectInstance Beam = new();
+    public readonly EffectInstance Beam = new();
 
-    public EffectInstance Operating = new();
+    public readonly EffectInstance Operating = new();
 
     public EffectArchetype? OperatingEffect;
 
@@ -42,40 +42,25 @@ public class ClientTractor : ClientEquip
 
     public ClientTractor(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        OperatingEffect = null;
-        CompleteSound = null;
-
         if (!RequiredClientArchetype.OperatingEffect.IsEmpty())
         {
             OperatingEffect = EffectArchetype.Find(RequiredClientArchetype.OperatingEffect.Id);
-            if (OperatingEffect != null)
-            {
-                OperatingEffect.AddRef();
-            }
+            OperatingEffect?.AddRef();
         }
         if (!RequiredClientArchetype.TractorCompleteSound.IsEmpty())
         {
             CompleteSound = ArchetypeClient.IniSound.Find(RequiredClientArchetype.TractorCompleteSound);
-            if (CompleteSound != null)
-            {
-                CompleteSound.AddRef();
-            }
+            CompleteSound?.AddRef();
         }
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
-        if (OperatingEffect != null)
-        {
-            OperatingEffect.Release();
-        }
-        if (CompleteSound != null)
-        {
-            CompleteSound.Release();
-        }
+        OperatingEffect?.Release();
+        CompleteSound?.Release();
         Operating.Delete();
         Beam.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)
@@ -92,7 +77,7 @@ public class ClientTractor : ClientEquip
                 if (OperatingEffect != null)
                 {
                     Transform transform = Transform.Identity;
-                    CreateEffectFactory.Basic.Create(OperatingEffect, Owner, Owner.GetIndex(), transform, Operating);
+                    CreateEffectFactory.Basic.Create(OperatingEffect, Owner, Owner.GetInstance(), transform, Operating);
                 }
                 break;
 
@@ -117,7 +102,7 @@ public class ClientTractor : ClientEquip
             case TractorArmFailedNotification failed:
                 if (Owner == Space.GetPlayer() && RequiredTractor.CountActiveArms() == 1)
                 {
-                    SayFailure(failed.Arm.GetErrorCode());
+                    SayFailure(failed.Arm.ErrorCode);
                 }
                 break;
 
@@ -136,11 +121,10 @@ public class ClientTractor : ClientEquip
         }
 
         TractorEquip equipment = RequiredTractor;
-        TractorArm? arm = equipment.GetTractorArm(item);
-        if (arm != null)
+        if (equipment.GetTractorArm(item) is { } arm)
         {
             Loot? loot = arm.GetTarget();
-            int unitsLeft = loot != null ? (int)(loot.GetUnits() - count) : 0;
+            int unitsLeft = loot != null ? (int)(loot.Units - count) : 0;
             if (unitsLeft > 0)
             {
                 return;

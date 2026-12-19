@@ -1,22 +1,20 @@
-using Liberty.Files;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class CloakMaterial : StandardMaterial
 {
-    private static readonly MaterialOption[] s_optionTable = StandardOptions(MaterialOptionType.Float4);
-
     public override string TypeName => "CloakMaterial";
 
     public override bool IsTranslucent => true;
 
     public override bool AppliesPerPrimitive => true;
 
-    protected override MaterialOption[] Options => s_optionTable;
+    protected override bool VerifyStates() => true;
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel) => true;
+    protected override void LoadAmbient(MaterialReader reader) => reader.Color4("Ac", ref Material.Ambient);
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         float alpha = 1.0f;
         if (context != null && RootValue.TryGetFloat(Services, context.Instance, out float value))
@@ -26,7 +24,7 @@ public sealed class CloakMaterial : StandardMaterial
 
         if (context?.Material != null)
         {
-            GroupMaterial.Apply(context);
+            context.RequiredMaterial.Apply(context);
             Pipeline.GetMaterial(out Material);
             alpha *= Material.Diffuse.W;
         }
@@ -39,29 +37,27 @@ public sealed class CloakMaterial : StandardMaterial
         Pipeline.SetMaterial(Material);
 
         AlphaBlend = alpha < 1.0f;
-        SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        return true;
+        MaterialStates.Lit(ref Pipeline.States, AlphaBlend);
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
         if (context?.Material != null)
         {
-            GroupMaterial.Unapply(context);
+            context.RequiredMaterial.Unapply(context);
         }
-        return true;
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (context.Material == null)
         {
-            return true;
+            return;
         }
         if (AlphaBlend)
         {
             options = options with { NoAlphaTest = true };
         }
-        return GroupMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        context.RequiredMaterial.Render(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 }

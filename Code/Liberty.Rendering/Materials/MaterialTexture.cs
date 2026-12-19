@@ -5,9 +5,9 @@ namespace Liberty.Rendering.Materials;
 
 public sealed class MaterialTexture
 {
-    public string? Name;
+    public string? Name = MaterialBase.TextureNone;
 
-    public uint Reference = TextureLibrary.InvalidId;
+    public TextureReference Reference = TextureReference.None;
 
     public TextureFrame Frame;
 
@@ -18,4 +18,6 @@ public sealed class MaterialTexture
     public TextureAddress AddressV = TextureAddress.Wrap;
 
     public bool StaticFrame;
+
+    public static MaterialTexture Clamped() => new() { AddressU = TextureAddress.Clamp, AddressV = TextureAddress.Clamp };
 }

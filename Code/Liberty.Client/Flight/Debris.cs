@@ -1,10 +1,11 @@
+using Liberty.Engine.Cameras;
+
 namespace Liberty.Client.Flight;
 
 public class Debris : ClientGameObject
 {
     public Debris() : base(ObjectKind.Object)
     {
-        DebrisExplosion = null;
         LifetimeLeft = 0.0f;
         Visible = true;
     }
@@ -30,15 +31,12 @@ public class Debris : ClientGameObject
         RequiredCommonObject.Open(archetype);
     }
 
-    public override bool FindCommonObject(ObjectId id)
-    {
-        return false;
-    }
+    public override bool FindCommonObject(ObjectId id) => false;
 
-    public override ObjectLod GetLod(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod? forced)
+    public override ObjectLod GetLod(IRenderCamera camera, ObjectLod? forced)
     {
         ObjectLod lod = base.GetLod(camera, forced);
-        if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
+        if (lod.Visibility < Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
         {
             Visible = false;
         }
@@ -70,7 +68,7 @@ public class Debris : ClientGameObject
         Debris debris = new Debris();
         ((ICommonObjectLink)debris).SetCommonObject(part);
         debris.Initialize(type);
-        ObjectDatabase.Add(debris, false);
+        ObjectDatabase.Add(debris);
         return debris;
     }
 
@@ -91,7 +89,7 @@ public class Debris : ClientGameObject
         PhysicsSystem.MakePhysical(commonObject, parameters);
 
         debris.Initialize(type);
-        ObjectDatabase.Add(debris, false);
+        ObjectDatabase.Add(debris);
         return debris;
     }
 
@@ -120,7 +118,7 @@ public class Debris : ClientGameObject
             Vector center = RequiredCommonObject.Physical != null ? RequiredCommonObject.GetCenterOfMass() : GetPosition();
             Transform transform = new Transform(OrientationMatrices.Look(GetVelocity()), center);
             transform = GetTransform().Inverse() * transform;
-            CreateEffectFactory.Basic.Create(type.Trail, this, GetIndex(), transform, null);
+            CreateEffectFactory.Basic.Create(type.Trail, this, GetInstance(), transform, null);
         }
 
         if (RequiredCommonObject.Physical != null)

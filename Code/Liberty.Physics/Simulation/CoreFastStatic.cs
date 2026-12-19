@@ -1,31 +1,29 @@
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
 internal class CoreFastStatic
 {
-	public bool FastPilingAllowedFlag;
+	public bool FastPilingAllowed;
 	public bool PhysicallyUnmovable;
 	public bool IsInReviveList;
 	public bool RotationInertiasAreEqual;
 	public float UpperLimitRadius;
 	public float MaxSurfaceDeviation;
-	internal FloatPoint _rotationInertia;
+	public FloatPoint RotationInertia;
 
 	public FloatPoint RotationSpeedDampFactor;
 
-	internal FloatPoint _inverseRotationInertia;
+	public FloatPoint InverseRotationInertia;
 
 	public float SpeedDampFactor;
 	public float InverseObjectDiameter;
 
-	public ObjectList Objects = new ObjectList();
+	public List<RealObject> Objects = new(1);
 
 	public CoreFrictionInfo FrictionInfo;
 
-	public ref readonly FloatPoint GetInverseMasses() { return ref _inverseRotationInertia; }
-	public float GetMass() { return _rotationInertia.HesseValue; }
-	public ref readonly FloatPoint GetRotationInertia() { return ref _rotationInertia; }
-	public ref readonly FloatPoint GetInverseRotationInertia() { return ref _inverseRotationInertia; }
-	public float GetInverseMass() { return _inverseRotationInertia.HesseValue; }
+	public float Mass => RotationInertia.HesseValue;
+	public float InverseMass => InverseRotationInertia.HesseValue;
 }

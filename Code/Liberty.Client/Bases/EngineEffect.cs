@@ -1,45 +1,49 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
+using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Bases;
 
 public class EngineEffect
 {
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Effect.Stop();
+        Instance = null;
     }
 
-    public void Delete() => Destruct();
-
-    public void SetSparam(float sparam)
-    {
-        if (Effect.Effect != null)
-        {
-            Effect.Effect.SetParameter(sparam);
-        }
-    }
+    public void SetSparam(float sparam) => Effect.Effect?.SetParameter(sparam);
 
     public void Finish()
     {
-        if (Effect.Effect != null)
-        {
-            Effect.Effect.RemoveEmitters();
-        }
+        Effect.Effect?.RemoveEmitters();
         Finishing = true;
         Lifetime = 0.0f;
     }
 
-    public AlchemyEffect Effect = new();
+    public readonly AlchemyEffect Effect = new();
 
-    public int Instance = -1;
+    public EngineInstance? Instance
+    {
+        get => _instance;
+        set
+        {
+            _instance?.Destroyed -= InstanceDestroyedHandler;
+            _instance = EngineInstance.Live(value);
+            _instance?.Destroyed += InstanceDestroyedHandler;
+        }
+    }
 
-    public Csys Frame = new();
+    private EngineInstance? _instance;
 
-    public bool Finishing = false;
+    public readonly Csys Frame = new();
 
-    public float Lifetime = 0.0f;
+    public bool Finishing;
 
-    public void Start(ArchetypeId engine, float time, int part, in Vector position, in Matrix3 orientation)
+    public float Lifetime;
+
+    public void Start(ArchetypeId engine, float time, EngineInstance? part, in Vector position, in Matrix3 orientation)
     {
         Effect.Stop();
         Instance = part;
@@ -54,8 +58,7 @@ public class EngineEffect
             IdString flame = equipment.RequireClientObject<ArchetypeClient.Engine>().FlameEffect;
             if (!flame.IsEmpty())
             {
-                EffectArchetype? effectArchetype = EffectArchetype.Find(flame.Id);
-                if (effectArchetype != null)
+                if (EffectArchetype.Find(flame.Id) is { } effectArchetype)
                 {
                     if (Effect.Start(effectArchetype.VisualEffect))
                     {
@@ -65,7 +68,7 @@ public class EngineEffect
                 }
                 else
                 {
-                    GameLog.Error($"Cannot load engine flame effect ID={flame.Id}, name={flame.GetString()}");
+                    Log.Error($"Cannot load engine flame effect ID={flame.Id}, name={flame.GetString()}");
                 }
             }
         }
@@ -74,14 +77,13 @@ public class EngineEffect
 
     public void Update(float deltaTime)
     {
-        global::Liberty.Rendering.Alchemy.FxEffect? effect = Effect.GetEffect();
-        if (effect == null)
+        if (Effect.Effect is not { } effect)
         {
             return;
         }
 
-        Transform transform = EngineHost.Engine.GetTransform(Instance) * Frame.GetTransform();
-        effect.SetTransform(global::Liberty.Rendering.Alchemy.FxTransformSelector.World, transform);
+        Transform transform = (Instance?.Transform ?? Transform.Identity) * Frame.GetTransform();
+        effect.SetTransform(FxTransformSelector.World, transform);
         effect.UpdateTransforms();
         effect.Update(deltaTime);
         if (!Finishing)
@@ -99,5 +101,15 @@ public class EngineEffect
         {
             Effect.Stop();
         }
+    }
+
+    private Action<EngineInstance>? _instanceDestroyed;
+
+    private Action<EngineInstance> InstanceDestroyedHandler => _instanceDestroyed ??= InstanceDestroyed;
+
+    private void InstanceDestroyed(EngineInstance instance)
+    {
+        Frame.SetTransform(instance.Transform * Frame.GetTransform());
+        _instance = null;
     }
 }

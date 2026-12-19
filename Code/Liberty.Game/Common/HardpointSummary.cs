@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -6,8 +8,8 @@ public class HardpointSummary
 {
     private int _count;
     private string?[] _names = [];
-    private global::Liberty.Engine.Scene.HardpointInfo[] _infos = [];
-    private int[] _instances = [];
+    private HardpointInfo[] _infos = [];
+    private EngineInstance?[] _instances = [];
     public HardpointSummary()
     {
         Clear();
@@ -32,7 +34,7 @@ public class HardpointSummary
     {
         for (int nameIndex = 0; nameIndex < _count; nameIndex++)
         {
-            HeapStrings.Free(ref _names[nameIndex]);
+            _names[nameIndex] = null;
         }
         _names = [];
         _infos = [];
@@ -50,12 +52,12 @@ public class HardpointSummary
         return _names[index];
     }
 
-    public global::Liberty.Engine.Scene.HardpointInfo GetInfo(int index)
+    public HardpointInfo GetInfo(int index)
     {
         return _infos[index];
     }
 
-    public int GetInstance(int index)
+    public EngineInstance? GetInstance(int index)
     {
         return _instances[index];
     }
@@ -73,19 +75,19 @@ public class HardpointSummary
         return index;
     }
 
-    public int FindNameInstance(string? name)
+    public EngineInstance? FindNameInstance(string? name)
     {
         int index = FindName(name);
         if (index != -1)
         {
             return _instances[index];
         }
-        return -1;
+        return null;
     }
 
-    public global::Liberty.Engine.Scene.HardpointInfo? GetInfoByName(string? name)
+    public HardpointInfo? GetInfoByName(string? name)
     {
-        global::Liberty.Engine.Scene.HardpointInfo? hardpointInfo = null;
+        HardpointInfo? hardpointInfo = null;
         for (int hardpointIndex = 0; hardpointIndex < _count; hardpointIndex++)
         {
             if (string.Equals(_names[hardpointIndex], name, StringComparison.OrdinalIgnoreCase))
@@ -96,50 +98,47 @@ public class HardpointSummary
         return hardpointInfo;
     }
 
-    private void CountHardpoints(int instance)
+    private void CountHardpoints(EngineInstance instance)
     {
         _count = 0;
-        foreach (int part in CompoundInstances.SelfAndParts(instance))
+        foreach (EngineInstance part in CompoundInstances.SelfAndParts(instance))
         {
-            int archetype = EngineHost.Engine.GetInstanceArchetype(part);
-            EngineHost.Hardpoint.EnumerateHardpoints(_ => _count++, archetype);
-            EngineHost.Engine.ReleaseArchetype(archetype);
+            _count += part.Archetype.HardpointNames.Count();
         }
     }
 
-    private void FillHardpoints(int instance)
+    private void FillHardpoints(EngineInstance instance)
     {
         int index = 0;
-        foreach (int part in CompoundInstances.SelfAndParts(instance))
+        foreach (EngineInstance part in CompoundInstances.SelfAndParts(instance))
         {
-            int archetype = EngineHost.Engine.GetInstanceArchetype(part);
-            EngineHost.Hardpoint.EnumerateHardpoints(name =>
+            EngineArchetype archetype = part.Archetype;
+            foreach (string name in archetype.HardpointNames)
             {
-                HeapStrings.Copy(ref _names[index], name);
-                if (EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(name), out global::Liberty.Engine.Scene.HardpointInfo hardpointInfo))
+                _names[index] = name;
+                if (archetype.TryGetHardpoint(PartName.FromName(name), out HardpointInfo hardpointInfo))
                 {
                     _infos[index] = hardpointInfo;
                 }
                 _instances[index] = part;
                 index++;
-            }, archetype);
-            EngineHost.Engine.ReleaseArchetype(archetype);
+            }
         }
     }
 
-    public void AnalyzeInstance(int instance)
+    public void AnalyzeInstance(EngineInstance? instance)
     {
         Destroy();
-        if (instance != -1)
+        if (instance != null)
         {
             CountHardpoints(instance);
             _names = new string?[_count];
-            _infos = new global::Liberty.Engine.Scene.HardpointInfo[_count];
-            _instances = new int[_count];
+            _infos = new HardpointInfo[_count];
+            _instances = new EngineInstance?[_count];
             for (int hardpointIndex = 0; hardpointIndex < _count; hardpointIndex++)
             {
                 _names[hardpointIndex] = null;
-                _instances[hardpointIndex] = -1;
+                _instances[hardpointIndex] = null;
             }
             FillHardpoints(instance);
         }

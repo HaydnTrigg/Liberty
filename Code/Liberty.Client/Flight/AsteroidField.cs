@@ -1,7 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Files;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Flight;
 
@@ -10,60 +19,50 @@ public class AsteroidField
     public void SetZone(Universe.Zone? zone)
     {
         Zone = zone;
-        if (CommonField != null)
-        {
-            CommonField.SetZone(zone);
-        }
+        CommonField?.SetZone(zone);
     }
 
     public bool TestPlacement;
     public CommonAsteroids.AsteroidField? CommonField;
-    public SortedDictionary<uint, ClientAsteroid.AsteroidCube> Cubes = [];
+    public readonly Dictionary<uint, ClientAsteroid.AsteroidCube> Cubes = [];
+    private static readonly List<uint> s_emptyCubes = [];
     public Universe.Zone? Zone;
     internal Universe.Zone RequiredZone => Zone ?? throw new InvalidOperationException("The asteroid field has no zone.");
     public int CubeSize;
     public int FillDistance;
     public float EmptyCubeFrequency;
     public bool Loaded;
-    public global::Liberty.Graphics.VertexBufferDescription VertexDescription = new();
-    public global::Liberty.Rendering.Materials.IMaterial? Material;
+    public readonly VertexBufferDescription VertexDescription = new();
+    public MaterialBase? Material;
     public FieldVertex[]? Vertices;
+    private PipelineVertexBuffer _vertexBuffer = PipelineVertexBuffer.None;
     public ushort[]? Indices;
     public uint IndexCount;
-    public global::Liberty.Files.PrimitiveType PrimitiveType;
+    public PrimitiveType PrimitiveType;
     public Vector DiffuseColor;
     public Vector AmbientColor;
     public float MaxAlpha;
-    public global::Liberty.Client.Common.Rgb AmbientIncrease;
+    public Rgb AmbientIncrease;
     public bool ContainsFog;
-    public INebula? Nebula;
+    public Nebulae.Nebula? Nebula;
     public float ExclusionTimer;
     public Exclusion.AsteroidExclusionZoneManager? Exclusions;
-    public ShapeMap Shapes = new();
+    public readonly ShapeMap Shapes = new();
     public bool HasBand;
-    public PieceGroup Band = new();
+    public readonly PieceGroup Band = new();
     public bool HasExclusionBands;
-    public List<PieceGroup> ExclusionBands = [];
+    public readonly List<PieceGroup> ExclusionBands = [];
     public int ExclusionBandPieceCount;
     public bool HasBillboards;
-    public AsteroidBillboards Billboards = new();
+    public readonly AsteroidBillboards Billboards = new();
     public bool NebulaLookupPending;
-    public List<DynamicAsteroidManager> Managers = [];
+    public readonly List<DynamicAsteroidManager> Managers = [];
     public float DetailScale;
     public bool PiecesEnabled;
 
-    internal static float s_exclusionInterval = 0.5f;
+    internal static readonly float s_exclusionInterval = 0.5f;
 
-    internal static bool s_drawPieces = true;
-    internal static bool s_cullCubes = true;
-    internal static bool s_fadeCubes = true;
-    internal static bool s_freezeCubes = false;
-    internal static bool s_noDrawCubes = false;
-
-    internal static int CubeCoordinate(float coordinate)
-    {
-        return FloatToInt(coordinate > 0.0f ? coordinate + 0.1f : coordinate - 0.1f);
-    }
+    internal static int CubeCoordinate(float coordinate) => FloatToInt(coordinate > 0.0f ? coordinate + 0.1f : coordinate - 0.1f);
 
     internal static void Widen(int value, ref int low, ref int high)
     {
@@ -88,7 +87,7 @@ public class AsteroidField
         }
         else
         {
-            GameLog.Error("no common asteroid field created for the client asteroid field");
+            Log.Error("no common asteroid field created for the client asteroid field");
         }
         CubeSize = 400;
         FillDistance = 1200;
@@ -116,7 +115,7 @@ public class AsteroidField
         NebulaLookupPending = true;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         if (CommonField != null)
         {
@@ -129,6 +128,7 @@ public class AsteroidField
         }
         Vertices = null;
         Indices = null;
+        AsteroidRendering.Release(ref _vertexBuffer);
         Shapes.Unload();
         foreach (PieceGroup? group in ExclusionBands)
         {
@@ -150,13 +150,10 @@ public class AsteroidField
         }
     }
 
-    public void Delete() => Destruct();
-
     public void Load(string? file)
     {
         IniFileReader ini = new();
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
         CubeSize = 250;
         EmptyCubeFrequency = 0.0f;
         int lod = 0;
@@ -167,7 +164,7 @@ public class AsteroidField
         TestPlacement = false;
         if (Zone == null)
         {
-            GameLog.Error($"Asteroid field ({file}) must be hooked up to a zone");
+            Log.Error($"Asteroid field ({file}) must be hooked up to a zone");
         }
         foreach (PieceGroup? group in ExclusionBands)
         {
@@ -193,7 +190,7 @@ public class AsteroidField
                     {
                         if (ini.IsValue("file"))
                         {
-                            Shapes.Load(GamePaths.GetFullFileName(ini.GetValueString()), null);
+                            Shapes.Load(DataFolder.FullPath(ini.GetValueString()));
                         }
                     }
                 }
@@ -284,7 +281,7 @@ public class AsteroidField
                             Universe.Zone? bandZone = Universe.GetZone(name);
                             if (bandZone == null)
                             {
-                                GameLog.Error(
+                                Log.Error(
                                     $"Exband (exclusion zone band) linked to missing Zone ({name})");
                             }
                             else
@@ -320,7 +317,7 @@ public class AsteroidField
                             Universe.Zone? managerZone = Universe.GetZone(name);
                             if (managerZone == null)
                             {
-                                GameLog.Error(
+                                Log.Error(
                                     $"DynamicAsteroids, linked to missing Zone ({name})");
                             }
                             else
@@ -342,13 +339,13 @@ public class AsteroidField
             {
                 ini.SetState(fileStart);
                 CommonField.Load(ini, CubeSize);
-                CommonField.SetFillDistance(FloatToInt(FillDistance * DetailScale));
-                CommonField.SetEmptyFrequency(EmptyCubeFrequency);
-                Exclusions = CommonField.GetExclusionManager();
+                CommonField.FillDistance = FloatToInt(FillDistance * DetailScale);
+                CommonField.EmptyFrequency = EmptyCubeFrequency;
+                Exclusions = CommonField.ExclusionManager;
             }
             else
             {
-                GameLog.Error(
+                Log.Error(
                     $"client asteroid field ({file}) must be connected to common asteroid field before calling load");
             }
 
@@ -374,7 +371,7 @@ public class AsteroidField
         }
         else
         {
-            GameLog.Error($"asteroid field ini file ({file}) could not be opened");
+            Log.Error($"asteroid field ini file ({file}) could not be opened");
         }
 
         int nextPieceNumber = 0;
@@ -418,27 +415,18 @@ public class AsteroidField
         {
             foreach (CommonAsteroids.CubeAsteroid asteroid in CommonField.CubeArrangement.Asteroids)
             {
-                global::Liberty.Rendering.Meshes.IMesh? mesh;
-                global::Liberty.Rendering.Meshes.IRenderableMesh? renderable;
-                int index = asteroid.RequiredArchetype.EngineIndex;
-                if (AsteroidRendering.QueryArchetype(index, out mesh) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                EngineArchetype? index = asteroid.RequiredArchetype.EngineArchetype;
+                if (RenderHost.Renderer.Part(index) is not IMesh mesh)
                 {
-                    GameLog.Error($"no mesh for asteroid archetype ({asteroid.RequiredArchetype.Nickname.GetString()})");
-                }
-                if (mesh == null)
-                {
+                    Log.Error($"no mesh for asteroid archetype ({asteroid.RequiredArchetype.Nickname.GetString()})");
                     continue;
                 }
 
-                mesh.LockFaceGroup(0);
-                if (Material == null)
-                {
-                    mesh.GetFaceGroupMaterial(out Material);
-                }
-                mesh.GetFaceGroupPrimitiveType(out PrimitiveType);
-                mesh.UnlockFaceGroup();
+                MeshFaceGroup faceGroup = mesh.FaceGroup(0);
+                Material ??= faceGroup.Material;
+                PrimitiveType = faceGroup.PrimitiveType;
 
-                RenderHost.Renderer.GetArchetypeLodCount(index, out int lodCount);
+                int lodCount = RenderHost.Renderer.LodCount(index);
                 if (lod + 1 > lodCount)
                 {
                     lod = lodCount - 1;
@@ -449,13 +437,10 @@ public class AsteroidField
                 }
                 RenderHost.Renderer.SetArchetypeLod(index, lod);
 
-                if (AsteroidRendering.QueryArchetype(index, out renderable) < global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                if (RenderHost.Renderer.Part(index) is not IMesh renderable)
                 {
-                    GameLog.Error(
+                    Log.Error(
                         $"no renderable mesh for asteroid archetype ({asteroid.RequiredArchetype.Nickname.GetString()})");
-                }
-                if (renderable == null)
-                {
                     continue;
                 }
 
@@ -464,11 +449,11 @@ public class AsteroidField
                 buffers.VertexCount = (uint)renderable.VertexCount;
                 buffers.Vertices = new FieldVertex[buffers.VertexCount];
                 vertexCount += (int)buffers.VertexCount;
-                renderable.CopyVertices(global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(buffers.Vertices)),
+                renderable.CopyVertices(MemoryMarshal.AsBytes(MemoryExtensions.AsSpan(buffers.Vertices)),
                     FieldVertex.Format, 0, (int)buffers.VertexCount);
                 buffers.IndexCount = (uint)renderable.IndexCount;
                 buffers.Indices = new ushort[buffers.IndexCount];
-                renderable.CopyIndices(global::System.MemoryExtensions.AsSpan(buffers.Indices, 0, (int)buffers.IndexCount), (int)buffers.IndexCount);
+                renderable.CopyIndices(buffers.Indices);
                 totalIndices += (int)buffers.IndexCount;
                 for (uint vertexIndex = 0; vertexIndex < buffers.VertexCount; vertexIndex++)
                 {
@@ -481,16 +466,17 @@ public class AsteroidField
         }
         if (Material == null)
         {
-            GameLog.Warning($"no material found for asteroids in field ({file})");
+            Log.Warning($"no material found for asteroids in field ({file})");
         }
 
+        AsteroidRendering.Release(ref _vertexBuffer);
         Vertices = new FieldVertex[vertexCount];
         Indices = new ushort[totalIndices];
         int baseVertex = 0;
         int indexOffset = 0;
         foreach (MeshBuffers buffers in meshes)
         {
-            global::System.Array.Copy(buffers.Vertices, 0, Vertices, baseVertex, (int)buffers.VertexCount);
+            Array.Copy(buffers.Vertices, 0, Vertices, baseVertex, (int)buffers.VertexCount);
             for (uint indexNumber = 0; indexNumber < buffers.IndexCount; indexNumber++)
             {
                 Indices[(uint)indexOffset + indexNumber] = (ushort)(buffers.Indices[indexNumber] + baseVertex);
@@ -502,7 +488,7 @@ public class AsteroidField
         IndexCount = (uint)totalIndices;
     }
 
-    public void Update(global::Liberty.Engine.Cameras.IRenderCamera camera, float deltaTime)
+    public void Update(IRenderCamera camera, float deltaTime)
     {
         if (NebulaLookupPending && Zone != null)
         {
@@ -520,10 +506,7 @@ public class AsteroidField
         if (ExclusionTimer > s_exclusionInterval || ((EngineCamera)camera).Cut)
         {
             ExclusionTimer = 0.0f;
-            if (Exclusions != null)
-            {
-                Exclusions.Sort(position);
-            }
+            Exclusions?.Sort(position);
         }
 
         if (ClientConfig.IsOptionOn(ConfigOption.Objects) && CommonField != null)
@@ -537,17 +520,25 @@ public class AsteroidField
                     CommonAsteroids.AsteroidCube? commonCube = CommonField.FindCube(marker.CubeId);
                     if (commonCube == null)
                     {
-                        GameLog.Warning("no common asteroid cube found");
+                        Log.Warning("no common asteroid cube found");
                     }
                 }
                 cube.Update(marker);
             }
 
-            foreach ((uint cubeId, ClientAsteroid.AsteroidCube cube) in Cubes.Where(entry => entry.Value.Asteroids.Count == 0).ToList())
+            foreach ((uint cubeId, ClientAsteroid.AsteroidCube cube) in Cubes)
             {
-                cube.Delete();
-                Cubes.Remove(cubeId);
+                if (cube.Asteroids.Count == 0)
+                {
+                    s_emptyCubes.Add(cubeId);
+                }
             }
+            foreach (uint cubeId in s_emptyCubes)
+            {
+                Cubes.Remove(cubeId, out ClientAsteroid.AsteroidCube? cube);
+                cube?.Delete();
+            }
+            s_emptyCubes.Clear();
 
             foreach (DynamicAsteroidManager? manager in Managers)
             {
@@ -574,7 +565,7 @@ public class AsteroidField
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void Draw(IRenderCamera camera)
     {
         bool lit = false;
         Vector position = camera.Position;
@@ -604,7 +595,7 @@ public class AsteroidField
         }
     }
 
-    public void SetLights(global::Liberty.Engine.Cameras.IRenderCamera camera, float distance)
+    public void SetLights(IRenderCamera camera, float distance)
     {
         Vector offset = camera.Orientation.GetK() * distance;
         float fogAmount = 1.0f;
@@ -613,7 +604,7 @@ public class AsteroidField
             if (CameraNebula.Current != null && CameraNebula.State != NebulaView.None)
             {
                 Nebula = CameraNebula.Current;
-                fogAmount = CameraNebula.Current.GetFogAmount();
+                fogAmount = CameraNebula.Current.FogAmount;
             }
             else
             {
@@ -622,7 +613,7 @@ public class AsteroidField
         }
         CurrentSystem.LightObject(offset + camera.Position, 250.0f, camera, Nebula, fogAmount, true);
 
-        global::Liberty.Client.Common.Rgb color = default;
+        Rgb color = default;
         byte[] ambient = new byte[3];
         EngineLight.GetAmbient(ambient);
         color.R = ambient[0];
@@ -637,7 +628,7 @@ public class AsteroidField
         EngineLight.SetAmbient(color);
     }
 
-    public void DrawPiece(global::Liberty.Engine.Cameras.IRenderCamera camera, int piece)
+    public void DrawPiece(IRenderCamera camera, int piece)
     {
         int terrain = ClientConfig.GetOption(ConfigOption.AsteroidExt);
         if (!(HasBand || HasExclusionBands) || terrain == 0 || !ClientConfig.IsOptionOn(ConfigOption.Effects) || terrain >= 3 || !PiecesEnabled)
@@ -649,48 +640,40 @@ public class AsteroidField
         float nearClip = camera.ZNear;
         float farClip = camera.ZFar;
         engineCamera.SetClip(nearClip, CameraDistances.MaxZFar);
-        if (s_drawPieces)
+        OpenGl.Disable(GlCapability.Lighting);
+        OpenGl.Disable(GlCapability.CullFace);
+        OpenGl.DepthMask(false);
+        OpenGl.Disable(GlCapability.DepthTest);
+        OpenGl.Enable(GlCapability.Blend);
+        OpenGl.SetCamera(camera);
+        OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
+        uint alphaReference = RenderHost.Pipeline.States.AlphaReference;
+        RenderHost.Pipeline.States.AlphaReference = 5;
+        if (piece < Band.FirstPiece + Band.PieceCount)
         {
-            OpenGl.Disable(GlCapability.Lighting);
-            OpenGl.Disable(GlCapability.CullFace);
-            OpenGl.DepthMask(false);
-            OpenGl.Disable(GlCapability.DepthTest);
-            OpenGl.Enable(GlCapability.Blend);
-            OpenGl.SetCamera(camera);
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
-            global::Liberty.Graphics.StateValue alphaReference = default;
-            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-            RenderHost.Pipeline.SetAlphaReference(5);
-            if (piece < Band.FirstPiece + Band.PieceCount)
+            Band.DrawPiece(piece);
+        }
+        else
+        {
+            foreach (PieceGroup? group in ExclusionBands)
             {
-                Band.DrawPiece(piece);
-            }
-            else
-            {
-                foreach (PieceGroup? group in ExclusionBands)
+                if (piece >= group.FirstPiece && piece < group.FirstPiece + group.PieceCount)
                 {
-                    if (piece >= group.FirstPiece && piece < group.FirstPiece + group.PieceCount)
-                    {
-                        group.DrawPiece(piece);
-                        break;
-                    }
+                    group.DrawPiece(piece);
+                    break;
                 }
             }
-            OpenGl.Disable(GlCapability.Blend);
-            OpenGl.Enable(GlCapability.DepthTest);
-            OpenGl.DepthMask(true);
-            OpenGl.Enable(GlCapability.CullFace);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
         }
+        OpenGl.Disable(GlCapability.Blend);
+        OpenGl.Enable(GlCapability.DepthTest);
+        OpenGl.DepthMask(true);
+        OpenGl.Enable(GlCapability.CullFace);
+        RenderHost.Pipeline.States.AlphaReference = alphaReference;
         engineCamera.SetClip(nearClip, farClip);
         OpenGl.SetCamera(camera);
     }
 
-    private static Matrix3 s_drawCubesFrozenOrientation;
-
-    private static Vector s_drawCubesFrozenPosition;
-
-    public void DrawCubes(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void DrawCubes(IRenderCamera camera)
     {
         if (CommonField == null || TestPlacement)
         {
@@ -700,30 +683,17 @@ public class AsteroidField
         Transform view = camera.InverseTransform;
         float fovX = camera.FovX * MathConstants.Pi / 180.0f;
         float fovY = camera.FovY * MathConstants.Pi / 180.0f;
-        float sineX = global::System.MathF.Sin(MathConstants.Pi / 2 - fovX);
-        float cosineX = global::System.MathF.Cos(MathConstants.Pi / 2 - fovX);
-        float sineY = global::System.MathF.Sin(MathConstants.Pi / 2 - fovY);
-        float cosineY = global::System.MathF.Cos(MathConstants.Pi / 2 - fovY);
+        float sineX = MathF.Sin(MathConstants.Pi / 2 - fovX);
+        float cosineX = MathF.Cos(MathConstants.Pi / 2 - fovX);
+        float sineY = MathF.Sin(MathConstants.Pi / 2 - fovY);
+        float cosineY = MathF.Cos(MathConstants.Pi / 2 - fovY);
         Matrix3 orientation = camera.Orientation;
         Vector cameraPosition = camera.Position;
 
-        Vector axisX, axisY, axisZ, position;
-        if (s_freezeCubes)
-        {
-            axisX = s_drawCubesFrozenOrientation.GetI();
-            axisY = s_drawCubesFrozenOrientation.GetJ();
-            axisZ = s_drawCubesFrozenOrientation.GetK();
-            position = s_drawCubesFrozenPosition;
-        }
-        else
-        {
-            s_drawCubesFrozenOrientation = orientation;
-            s_drawCubesFrozenPosition = cameraPosition;
-            axisX = orientation.GetI();
-            axisY = orientation.GetJ();
-            axisZ = orientation.GetK();
-            position = cameraPosition;
-        }
+        Vector axisX = orientation.GetI();
+        Vector axisY = orientation.GetJ();
+        Vector axisZ = orientation.GetK();
+        Vector position = cameraPosition;
 
         Vector left = axisX * -sineX - axisZ * cosineX;
         Vector right = axisX * sineX - axisZ * cosineX;
@@ -732,8 +702,8 @@ public class AsteroidField
 
         float reach = CubeSize * 1.25f;
         Vector behind = position + axisZ * reach;
-        float tangentX = global::System.MathF.Tan(fovX);
-        float tangentY = global::System.MathF.Tan(fovY);
+        float tangentX = MathF.Tan(fovX);
+        float tangentY = MathF.Tan(fovY);
         double distance = FillDistance * DetailScale;
         int halfWidth = DoubleToInt(tangentX * distance);
         int halfHeight = DoubleToInt(tangentY * distance);
@@ -746,7 +716,7 @@ public class AsteroidField
         Vector across = axisX * (float)halfWidth;
         Vector upward = axisY * (float)halfHeight;
         Vector farCenter = ahead + position;
-        global::System.Span<Vector> corners = stackalloc Vector[4]
+        Span<Vector> corners = stackalloc Vector[4]
         {
             farCenter + across + upward,
             farCenter + across - upward,
@@ -761,21 +731,19 @@ public class AsteroidField
             Widen(CubeCoordinate(cube.Z), ref minZ, ref maxZ);
         }
 
-        global::Liberty.Graphics.StateValue alphaReference = default;
-        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
+        uint alphaReference = RenderHost.Pipeline.States.AlphaReference;
         bool blending = MaxAlpha < 1.0f;
         bool translucent = MaxAlpha < 1.0f;
-        global::Liberty.Graphics.StateValue depthWrite = default;
-        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out depthWrite);
+        bool depthWrite = RenderHost.Pipeline.States.ZWriteEnable;
         if (translucent)
         {
-            RenderHost.Pipeline.SetZWriteEnable(false);
+            RenderHost.Pipeline.States.ZWriteEnable = false;
             EngineLight.DisableAll();
-            global::Liberty.Client.Common.Rgb white = new global::Liberty.Client.Common.Rgb { R = 255, G = 255, B = 255 };
+            Rgb white = new Rgb { R = 255, G = 255, B = 255 };
             EngineLight.SetAmbient(white);
         }
 
-        global::Liberty.Graphics.Material material = default;
+        Material material = default;
         material.Diffuse.X = DiffuseColor.X;
         material.Diffuse.Y = DiffuseColor.Y;
         material.Diffuse.Z = DiffuseColor.Z;
@@ -796,7 +764,6 @@ public class AsteroidField
         uint cameraCube = CommonAsteroids.ComputeCubeId(CommonField.ClosestCubePosition(cameraPosition));
         bool cameraCubeDrawn = false;
         bool vertexBufferPending = true;
-        global::Liberty.Graphics.VertexAcquire buffer = default;
 
         double depth = 0.0;
 
@@ -809,43 +776,40 @@ public class AsteroidField
                     Vector center = CommonField.ClosestCubePosition(new Vector((float)cubeX, (float)cubeY,
                         (float)cubeZ));
                     Vector offset = center - behind;
-                    if (s_cullCubes)
+                    depth = Math.Abs(Vector.Dot(offset, -axisZ));
+                    if (depth > fadeEnd)
                     {
-                        depth = global::System.Math.Abs(Vector.Dot(offset, -axisZ));
-                        if (depth > fadeEnd)
+                        continue;
+                    }
+                    double inverseDepth = 1.0 / depth;
+                    float horizontal = (float)(Vector.Dot(offset, axisX) * inverseDepth);
+                    if (!(MathF.Abs(horizontal) <= tangentX))
+                    {
+                        if (horizontal > 0.0f)
+                        {
+                            if (Vector.Dot(left, offset) < 0.0f)
+                            {
+                                continue;
+                            }
+                        }
+                        else if (Vector.Dot(right, offset) < 0.0f)
                         {
                             continue;
                         }
-                        double inverseDepth = 1.0 / depth;
-                        float horizontal = (float)(Vector.Dot(offset, axisX) * inverseDepth);
-                        if (!(global::System.MathF.Abs(horizontal) <= tangentX))
+                    }
+                    float vertical = (float)(Vector.Dot(offset, axisY) * inverseDepth);
+                    if (!(MathF.Abs(vertical) <= tangentY))
+                    {
+                        if (vertical > 0.0f)
                         {
-                            if (horizontal > 0.0f)
-                            {
-                                if (Vector.Dot(left, offset) < 0.0f)
-                                {
-                                    continue;
-                                }
-                            }
-                            else if (Vector.Dot(right, offset) < 0.0f)
+                            if (Vector.Dot(bottom, offset) < 0.0f)
                             {
                                 continue;
                             }
                         }
-                        float vertical = (float)(Vector.Dot(offset, axisY) * inverseDepth);
-                        if (!(global::System.MathF.Abs(vertical) <= tangentY))
+                        else if (Vector.Dot(top, offset) < 0.0f)
                         {
-                            if (vertical > 0.0f)
-                            {
-                                if (Vector.Dot(bottom, offset) < 0.0f)
-                                {
-                                    continue;
-                                }
-                            }
-                            else if (Vector.Dot(top, offset) < 0.0f)
-                            {
-                                continue;
-                            }
+                            continue;
                         }
                     }
                     if (!(RequiredZone.GetImmersion(center) > 0.001f))
@@ -881,20 +845,20 @@ public class AsteroidField
                     if (vertexBufferPending)
                     {
                         vertexBufferPending = false;
-                        if (AsteroidRendering.FillVertexBuffer(VertexDescription, ref buffer) < global::Liberty.Graphics.GraphicsResult.Ok)
+                        if (!AsteroidRendering.PrepareVertexBuffer(ref _vertexBuffer, Vertices, VertexDescription.VertexCount))
                         {
-                            GameLog.Warning("Vertex buffer copy in asteroid field failed");
+                            Log.Warning("Vertex buffer copy in asteroid field failed");
                             return;
                         }
-                        if (Material != null)
+                        if (Material is { IsBatched: false })
                         {
                             Material.Apply(null);
                         }
-                        RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+                        RenderHost.Pipeline.States.ColorVertex = false;
                         AsteroidRendering.SetLitStates(MaxAlpha < 1.0);
                     }
 
-                    AsteroidRendering.SetWorldTransform(view, new Transform(orientation, center));
+                    PipelineExtensions.SetObjectTransform(RenderHost.Pipeline, view, new Transform(orientation, center), true);
 
                     if (fadeStart < depth)
                     {
@@ -918,28 +882,22 @@ public class AsteroidField
                         material.Diffuse.W = MaxAlpha;
                     }
 
-                    if (s_fadeCubes)
+                    if (1.0 > material.Diffuse.W)
                     {
-                        if (1.0 > material.Diffuse.W)
+                        if (!blending)
                         {
-                            if (!blending)
-                            {
-                                AsteroidRendering.SetLitStates(true);
-                                blending = true;
-                            }
+                            AsteroidRendering.SetLitStates(true);
+                            blending = true;
                         }
-                        else
-                        {
-                            AsteroidRendering.SetLitStates(false);
-                            blending = false;
-                        }
+                    }
+                    else
+                    {
+                        AsteroidRendering.SetLitStates(false);
+                        blending = false;
                     }
                     RenderHost.Pipeline.SetMaterial(material);
-                    if (!s_noDrawCubes)
-                    {
-                        RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, buffer.VertexBuffer, buffer.Offset, (uint)VertexDescription.VertexCount,
-                            Indices, IndexCount);
-                    }
+                    RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, _vertexBuffer, 0, (uint)VertexDescription.VertexCount,
+                        Indices, IndexCount);
                 }
             }
         }
@@ -963,52 +921,43 @@ public class AsteroidField
             {
                 if (vertexBufferPending)
                 {
-                    if (AsteroidRendering.FillVertexBuffer(VertexDescription, ref buffer) < global::Liberty.Graphics.GraphicsResult.Ok)
+                    if (!AsteroidRendering.PrepareVertexBuffer(ref _vertexBuffer, Vertices, VertexDescription.VertexCount))
                     {
-                        GameLog.Warning("Vertex buffer copy in asteroid field failed");
+                        Log.Warning("Vertex buffer copy in asteroid field failed");
                         return;
                     }
-                    if (Material != null)
+                    if (Material is { IsBatched: false })
                     {
                         Material.Apply(null);
                     }
-                    RenderStateLists.Apply(RenderHost.Pipeline, RenderStateLists.NoVertexColor);
+                    RenderHost.Pipeline.States.ColorVertex = false;
                     AsteroidRendering.SetLitStates(MaxAlpha < 1.0);
                 }
 
-                AsteroidRendering.SetWorldTransform(view, new Transform(orientation, center));
+                PipelineExtensions.SetObjectTransform(RenderHost.Pipeline, view, new Transform(orientation, center), true);
 
                 material.Diffuse.W = MaxAlpha;
-                if (s_fadeCubes)
+                if (1.0 > material.Diffuse.W)
                 {
-                    if (1.0 > material.Diffuse.W)
+                    if (!blending)
                     {
-                        if (!blending)
-                        {
-                            AsteroidRendering.SetLitStates(true);
-                        }
+                        AsteroidRendering.SetLitStates(true);
                     }
-                    else
-                    {
-                        AsteroidRendering.SetLitStates(false);
-                    }
+                }
+                else
+                {
+                    AsteroidRendering.SetLitStates(false);
                 }
                 RenderHost.Pipeline.SetMaterial(material);
-                if (!s_noDrawCubes)
-                {
-                    RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, buffer.VertexBuffer, buffer.Offset, (uint)VertexDescription.VertexCount,
-                        Indices, IndexCount);
-                }
+                RenderHost.Pipeline.DrawIndexedVertexBuffer(PrimitiveType, _vertexBuffer, 0, (uint)VertexDescription.VertexCount,
+                    Indices, IndexCount);
             }
         }
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, depthWrite);
+        RenderHost.Pipeline.States.AlphaReference = alphaReference;
+        RenderHost.Pipeline.States.ZWriteEnable = depthWrite;
     }
 
-    public int GetPieceCount()
-    {
-        return ExclusionBandPieceCount + Band.PieceCount;
-    }
+    public int GetPieceCount() => ExclusionBandPieceCount + Band.PieceCount;
 
     public Vector GetPiecePosition(int piece)
     {
@@ -1023,7 +972,7 @@ public class AsteroidField
                 return group.GetPiecePosition(piece);
             }
         }
-        GameLog.Warning("bad piece number supplied to AsteroidField.GetPiecePosition");
+        Log.Warning("bad piece number supplied to AsteroidField.GetPiecePosition");
         return new Vector(0.0f, 0.0f, 0.0f);
     }
 
@@ -1040,7 +989,7 @@ public class AsteroidField
                 return group.GetPieceRadius(piece);
             }
         }
-        GameLog.Warning("bad piece number supplied to AsteroidField.GetPieceRadius");
+        Log.Warning("bad piece number supplied to AsteroidField.GetPieceRadius");
         return 1.0f;
     }
 
@@ -1049,17 +998,14 @@ public class AsteroidField
         DetailScale = (1.0f - detail) * 0.65f + detail;
         if (Loaded && CommonField != null)
         {
-            CommonField.SetFillDistance(FloatToInt(FillDistance * DetailScale));
+            CommonField.FillDistance = FloatToInt(FillDistance * DetailScale);
             if (HasBillboards)
             {
                 float closest = FillDistance * DetailScale;
                 Billboards.SetRange(closest, CubeSize * 1.25f + closest);
                 Billboards.SetIntensity(detail);
             }
-            if (Exclusions != null)
-            {
-                Exclusions.SetMaxClientAsteroidExclusionDistance(FillDistance * DetailScale * 1.25f);
-            }
+            Exclusions?.SetMaxClientAsteroidExclusionDistance(FillDistance * DetailScale * 1.25f);
             foreach (DynamicAsteroidManager? manager in Managers)
             {
                 manager.SetDetail(detail);

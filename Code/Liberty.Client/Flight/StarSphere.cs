@@ -1,14 +1,12 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Rendering.Materials.Appearance;
 
 namespace Liberty.Client.Flight;
 
 public class StarSphere
 {
-    public StarSphere()
-    {
-        LoadedDetail = 0;
-        WantedDetail = 3;
-    }
+    public StarSphere() => WantedDetail = 3;
 
     public void Update()
     {
@@ -80,17 +78,17 @@ public class StarSphere
         LoadedDetail = 0;
     }
 
-    public StarSphereModel Nebulae = new();
+    public readonly StarSphereModel Nebulae = new();
 
-    public StarSphereModel BasicStars = new();
+    public readonly StarSphereModel BasicStars = new();
 
-    public StarSphereModel ComplexStars = new();
+    public readonly StarSphereModel ComplexStars = new();
 
     public int LoadedDetail;
 
     public int WantedDetail;
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public void Draw(IRenderCamera? camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Background))
         {
@@ -99,8 +97,7 @@ public class StarSphere
 
         Update();
 
-        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = RenderHost.Appearance;
-        if (appearance == null)
+        if (RenderHost.Appearance is not { } appearance)
         {
             return;
         }

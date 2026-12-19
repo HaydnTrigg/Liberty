@@ -9,14 +9,6 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class VignetteStage
 {
-    public VignetteStage()
-    {
-        DestroySolars = false;
-        Assassinate = false;
-        DestroyShips = false;
-        LootItem = false;
-    }
-
     protected virtual void Destruct()
     {
     }
@@ -239,7 +231,7 @@ public class VignetteStage
         {
             return false;
         }
-        if (exactRank && (choice.Rank == 0 || global::System.Math.Abs(archetype.Level - choice.Rank) >= 2))
+        if (exactRank && (choice.Rank == 0 || Math.Abs(archetype.Level - choice.Rank) >= 2))
         {
             return false;
         }

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Liberty.Game.Content;
 using Liberty.Game.Server.Space;
 
@@ -78,7 +80,7 @@ public static class Player
             return;
         }
 
-        foreach (EquipmentItem item in ServerModule.Current.Players[client].GetEquipmentDescriptionList().Equip)
+        foreach (EquipmentItem item in ServerModule.Current.Players[client].EquipmentDescriptionList.Equip)
         {
             if (!item.IsEquipped())
             {
@@ -103,7 +105,7 @@ public static class Player
         }
 
         value = PlayerData.ShipValue * shipGood.Price;
-        foreach (EquipmentItem item in ServerModule.Current.Players[client].GetEquipmentDescriptionList().Equip)
+        foreach (EquipmentItem item in ServerModule.Current.Players[client].EquipmentDescriptionList.Equip)
         {
             if (!item.GetArchetypeId().IsValid)
             {
@@ -217,7 +219,7 @@ public static class Player
         foreach (EquipmentItem item in equipment.Equip)
         {
             list.Equip.Add(item.Clone());
-            list.Equip[^1].SetId(SubObjectIds.None);
+            list.Equip[^1].Id = SubObjectIds.None;
         }
         player.SetEquipment(list);
     }
@@ -253,9 +255,9 @@ public static class Player
             return;
         }
 
-        SetMissionMessage message = new SetMissionMessage();
+        SetMissionMessagePacket message = new();
         message.Text.CopyFrom(text);
-        message.Type = type;
+        message.Kind = type;
 
         PlayerData player = ServerModule.Current.Players[client];
         if (type == MissionMessageType.Failed)
@@ -273,7 +275,7 @@ public static class Player
         }
     }
 
-    public static void SetMissionObjectives(ClientId client, uint missionId, global::System.ReadOnlySpan<Player.MissionObjective> objectives, uint count, FormattedText title, MissionKind missionType, FormattedText text)
+    public static void SetMissionObjectives(ClientId client, uint missionId, ReadOnlySpan<Player.MissionObjective> objectives, uint count, FormattedText title, MissionKind missionType, FormattedText text)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {
@@ -294,10 +296,6 @@ public static class Player
         }
 
         ServerModule.Current.Client.SendSetMissionObjectives(client, packet);
-        foreach (MissionObjectiveText objective in packet.Objectives)
-        {
-            objective.Delete();
-        }
     }
 
     public static void SetMissionObjectiveState(ClientId client, uint missionId, int objective, ObjectiveState state)
@@ -391,7 +389,7 @@ public static class Player
         }
     }
 
-    public static void GetGroupMembers(ClientId client, global::System.Collections.Generic.List<ClientId> members)
+    public static void GetGroupMembers(ClientId client, List<ClientId> members)
     {
         if (!ServerModule.Current.Players.IsLoggedIn(client))
         {

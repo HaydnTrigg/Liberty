@@ -53,7 +53,7 @@ internal class MutualEnergizer
 	private static void GetRotationInertia(Core core, ref FloatPoint rotationDirectionObjectSpace, ref float rotationInertia, ref float inverseRotationInertia)
 	{
 		FloatPoint weightedDirection = default;
-		weightedDirection.SetPairwiseProduct(in rotationDirectionObjectSpace, in core.GetRotationInertia());
+		weightedDirection.SetPairwiseProduct(in rotationDirectionObjectSpace, in core.RotationInertia);
 		rotationInertia = weightedDirection.Length();
 		if (rotationInertia < NumericLimits.DoubleEpsilon)
 		{
@@ -79,38 +79,32 @@ internal class MutualEnergizer
 			this.Cores[0] = firstCore;
 		}
 
-		{
-			_translationDirectionWorldSpace.Subtract(in Cores[1].Speed, in Cores[0].Speed);
-			_translationSpeedPotential = _translationDirectionWorldSpace.GetLengthAndNormalize();
-		}
-		{
-			FloatPoint firstRotationWorldSpace = default; Cores[0].WorldFromCoreLastPsi.TransformVector(in Cores[0].RotationSpeed, ref firstRotationWorldSpace);
-			FloatPoint secondRotationWorldSpace = default; Cores[1].WorldFromCoreLastPsi.TransformVector(in Cores[1].RotationSpeed, ref secondRotationWorldSpace);
-			FloatPoint rotationDifferenceWorldSpace = default; rotationDifferenceWorldSpace.Subtract(in secondRotationWorldSpace, in firstRotationWorldSpace);
+		_translationDirectionWorldSpace.Subtract(in Cores[1].Speed, in Cores[0].Speed);
+		_translationSpeedPotential = _translationDirectionWorldSpace.GetLengthAndNormalize();
+		FloatPoint firstRotationWorldSpace = default; Cores[0].WorldFromCoreLastPsi.TransformVector(in Cores[0].RotationSpeed, ref firstRotationWorldSpace);
+		FloatPoint secondRotationWorldSpace = default; Cores[1].WorldFromCoreLastPsi.TransformVector(in Cores[1].RotationSpeed, ref secondRotationWorldSpace);
+		FloatPoint rotationDifferenceWorldSpace = secondRotationWorldSpace - firstRotationWorldSpace;
 
-			_rotationSpeedPotential = rotationDifferenceWorldSpace.GetLengthAndNormalize();
-			Cores[0].WorldFromCoreLastPsi.InverseTransformVector(in rotationDifferenceWorldSpace, ref _rotationDirectionsObjectSpace[0]);
-			rotationDifferenceWorldSpace.Multiply(-1.0f);
-			Cores[1].WorldFromCoreLastPsi.InverseTransformVector(in rotationDifferenceWorldSpace, ref _rotationDirectionsObjectSpace[1]);
+		_rotationSpeedPotential = rotationDifferenceWorldSpace.GetLengthAndNormalize();
+		Cores[0].WorldFromCoreLastPsi.InverseTransformVector(in rotationDifferenceWorldSpace, ref _rotationDirectionsObjectSpace[0]);
+		rotationDifferenceWorldSpace.Multiply(-1.0f);
+		Cores[1].WorldFromCoreLastPsi.InverseTransformVector(in rotationDifferenceWorldSpace, ref _rotationDirectionsObjectSpace[1]);
 
-			GetRotationInertia(Cores[0], ref _rotationDirectionsObjectSpace[0], ref _rotationInertia[0], ref _inverseRotationInertia[0]);
-			GetRotationInertia(Cores[1], ref _rotationDirectionsObjectSpace[1], ref _rotationInertia[1], ref _inverseRotationInertia[1]);
-		}
+		GetRotationInertia(Cores[0], ref _rotationDirectionsObjectSpace[0], ref _rotationInertia[0], ref _inverseRotationInertia[0]);
+		GetRotationInertia(Cores[1], ref _rotationDirectionsObjectSpace[1], ref _rotationInertia[1], ref _inverseRotationInertia[1]);
+		_translationInertia[1] = Cores[1].Mass;
+		_inverseTranslationInertia[1] = Cores[1].InverseMass;
+		if (Cores[0].PhysicallyUnmovable)
 		{
-			_translationInertia[1] = Cores[1].GetMass();
-			_inverseTranslationInertia[1] = Cores[1].GetInverseMass();
-			if (Cores[0].PhysicallyUnmovable)
-			{
-				_translationInertia[0] = 10000 * _translationInertia[1];
-				_inverseTranslationInertia[0] = _inverseTranslationInertia[1] * (1.0f / 10000.0f);
-				_rotationInertia[0] = 10000 * _rotationInertia[1];
-				_inverseRotationInertia[0] = _inverseRotationInertia[1] * (1.0f / 10000.0f);
-			}
-			else
-			{
-				_translationInertia[0] = Cores[0].GetMass();
-				_inverseTranslationInertia[0] = Cores[0].GetInverseMass();
-			}
+			_translationInertia[0] = 10000 * _translationInertia[1];
+			_inverseTranslationInertia[0] = _inverseTranslationInertia[1] * (1.0f / 10000.0f);
+			_rotationInertia[0] = 10000 * _rotationInertia[1];
+			_inverseRotationInertia[0] = _inverseRotationInertia[1] * (1.0f / 10000.0f);
+		}
+		else
+		{
+			_translationInertia[0] = Cores[0].Mass;
+			_inverseTranslationInertia[0] = Cores[0].InverseMass;
 		}
 	}
 

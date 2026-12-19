@@ -1,17 +1,18 @@
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Client.Flight;
 
 public class ClientRunningLight : ClientEquip
 {
-    public EffectInstance Light = new();
+    public readonly EffectInstance Light = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Light.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public ClientRunningLight(Equip equipment, ClientGameObject owner) : base(equipment, owner)
@@ -55,7 +56,7 @@ public class ClientRunningLight : ClientEquip
     {
         LightEquip lightEquipment = (LightEquip)RequiredEquipment;
         FlashLight flash = new FlashLight(Owner == Space.GetPlayer());
-        global::Liberty.Engine.Scene.HardpointInfo placement = default;
+        HardpointInfo placement = default;
         if (lightEquipment.GetHardpointInfo(ref placement))
         {
             flash.Attach(Owner, lightEquipment.GetParentConnector(false), new Transform(placement.Orientation, placement.Point));

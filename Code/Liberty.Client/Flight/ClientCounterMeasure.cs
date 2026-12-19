@@ -28,8 +28,5 @@ public class ClientCounterMeasure : ClientProjectile
         UpdateCommonObject(deltaTime);
     }
 
-    public override void UpdateZone(float deltaTime)
-    {
-        FindZoneOnce();
-    }
+    public override void UpdateZone(float deltaTime) => FindZoneOnce();
 }

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Files;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Interface;
 
@@ -13,8 +15,7 @@ public static class ButtonIcons
             return false;
         }
 
-        RenderHost.Textures.GetFrame(icon.Shape.Texture, 0, out global::Liberty.Graphics.Textures.TextureFrame frame);
-        QuadImage image = QuadImage.FromFrame(frame);
+        QuadImage image = QuadImage.FromFrame(icon.Shape.Texture.Frame(0));
 
         float left = icon.TextureU + Edge;
         float top = icon.TextureV + Edge;
@@ -52,8 +53,8 @@ public static class ButtonIcons
 
     public static void Flush()
     {
-        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
-        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+        using ScopedState<CompareFunction> zFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.Always);
+        using ScopedState<bool> zWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
         QuadCache.Flush(RenderHost.Pipeline, s_quadGroup);
     }
 
@@ -92,13 +93,13 @@ public static class ButtonIcons
         census.Integer("count", s_icons.Count);
     }
 
-    internal static List<ButtonIcon> s_icons = [];
+    internal static readonly List<ButtonIcon> s_icons = [];
 
-    internal static ShapeMap s_shapes = new();
+    internal static readonly ShapeMap s_shapes = new();
 
     internal static QuadGroup s_quadGroup = new("buttons");
 
-    internal static bool s_loaded = false;
+    internal static bool s_loaded;
 
     internal const float Edge = (float)(1.0f / 256.0f);
 
@@ -106,14 +107,13 @@ public static class ButtonIcons
     {
         s_loaded = true;
 
-        s_shapes.Load("Interface\\ButtonTextures.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        s_shapes.Load("Interface\\ButtonTextures.ini");
         Shape? montage32 = s_shapes.FindShape("Montage32");
         Shape? montage64 = s_shapes.FindShape("Montage64");
         Shape? targetingElements = s_shapes.FindShape("HUD_targetingelement");
         Shape? talkElements = s_shapes.FindShape("HUD_talkelement");
 
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, "interface\\ButtonMontage.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path("interface\\ButtonMontage.ini");
 
         IniFileReader ini = new();
         if (!ini.Open(path))

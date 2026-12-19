@@ -1,5 +1,12 @@
+using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Liberty.Files;
+using Liberty.Files.Text;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
 
@@ -61,7 +68,7 @@ public class PlayerDatabase
         return MessageOfTheDay;
     }
 
-    public global::System.Collections.Generic.IEnumerable<ClientId> ClientIds
+    public IEnumerable<ClientId> ClientIds
     {
         get
         {
@@ -79,8 +86,8 @@ public class PlayerDatabase
     public bool MultipleCharacters;
     public PlayerAccount ServerAccount = new();
     public string MessageOfTheDay = "";
-    public global::System.Collections.Generic.Dictionary<string, Account> AccountsByCharacterFile = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
-    public global::System.Collections.Generic.Dictionary<string, Account> Accounts = new(global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance);
+    public Dictionary<string, Account> AccountsByCharacterFile = new(AsciiLowerCaseComparer.Instance);
+    public Dictionary<string, Account> Accounts = new(AsciiLowerCaseComparer.Instance);
 
     public string ReadCharacterName(string file)
     {
@@ -123,31 +130,31 @@ public class PlayerDatabase
         using SaveGameWriter? writer = SaveGameWriter.Open(path);
         if (writer == null)
         {
-            GameLog.Warning($"Failed to open '{path}' for writing.");
+            Log.Warning($"Failed to open '{path}' for writing.");
             return false;
         }
 
-        string file = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath), "NewPlayer.fl");
+        string file = Path.Join(Path.GetDirectoryName(Environment.ProcessPath), "NewPlayer.fl");
         byte[]? player = PlayerFiles.ReadSaveGame(file);
         if (player == null)
         {
-            GameLog.Warning($"Failed to open '{file}' for reading.");
+            Log.Warning($"Failed to open '{file}' for reading.");
             writer.Close();
             PlayerFiles.DeleteFile(path);
             return false;
         }
-        int playerEnd = global::System.Array.IndexOf(player, (byte)0);
+        int playerEnd = Array.IndexOf(player, (byte)0);
         writer.WriteData(player, playerEnd >= 0 ? playerEnd : player.Length);
 
-        file = PlayerFiles.MakePath(global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.GetFileName(), ServerModule.Current._initialWorld, null);
+        file = PlayerFiles.MakePath(DataFolder.Root, ServerModule.Current._initialWorld, null);
         byte[] world;
         try
         {
-            world = PlayerFiles.TextModeBytes(global::System.IO.File.ReadAllBytes(file));
+            world = PlayerFiles.TextModeBytes(File.ReadAllBytes(file));
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            GameLog.Warning($"Failed to open '{file}' for reading.");
+            Log.Warning($"Failed to open '{file}' for reading.");
             writer.Close();
             PlayerFiles.DeleteFile(path);
             return false;
@@ -155,14 +162,6 @@ public class PlayerDatabase
         writer.WriteData(world, world.Length);
         writer.Close();
         return true;
-    }
-
-    public PlayerDatabase()
-    {
-        MaxPlayers = 0;
-        ServerId = 0;
-        CreateAccounts = false;
-        MultipleCharacters = false;
     }
 
     public void Free()
@@ -197,41 +196,41 @@ public class PlayerDatabase
             bool opened = true;
             try
             {
-                using global::System.IO.FileStream config = new(file, global::System.IO.FileMode.Open, global::System.IO.FileAccess.Read,
-                    global::System.IO.FileShare.ReadWrite);
+                using FileStream config = new(file, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite);
                 config.ReadAtLeast(read, read.Length, throwOnEndOfStream: false);
             }
-            catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 opened = false;
             }
 
             if (!opened)
             {
-                GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64 ^ global::System.Environment.ProcessId));
+                GameRandom.Seed(unchecked((int)Environment.TickCount64 ^ Environment.ProcessId));
                 uint magic = RandomUInt32();
                 ServerId = RandomUInt32() ^ RandomUInt32();
                 ServerAccount.GenerateAccount("SERVER");
                 byte[] config = new byte[2 * sizeof(uint) + 2 * AccountStringSize];
-                global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(config, magic);
-                global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(global::System.MemoryExtensions.AsSpan(config, sizeof(uint)), ServerId);
+                BinaryPrimitives.WriteUInt32LittleEndian(config, magic);
+                BinaryPrimitives.WriteUInt32LittleEndian(MemoryExtensions.AsSpan(config, sizeof(uint)), ServerId);
                 AccountStringBytes(ServerAccount.GetAccountNameString()).CopyTo(config, 2 * sizeof(uint));
                 AccountStringBytes(ServerAccount.GetAccountNameSignatureString()).CopyTo(config, 2 * sizeof(uint) + AccountStringSize);
                 try
                 {
-                    global::System.IO.File.WriteAllBytes(file, config);
+                    File.WriteAllBytes(file, config);
                 }
-                catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
-                    GameLog.Error($"cannot create {file}");
+                    Log.Error($"cannot create {file}");
                     break;
                 }
                 continue;
             }
 
-            ServerId = global::System.BitConverter.ToUInt32(read, sizeof(uint));
-            ServerAccount.LoadAccountFromStrings(AccountString(global::System.MemoryExtensions.AsSpan(read, 2 * sizeof(uint), AccountStringSize)),
-                AccountString(global::System.MemoryExtensions.AsSpan(read, 2 * sizeof(uint) + AccountStringSize, AccountStringSize)));
+            ServerId = BitConverter.ToUInt32(read, sizeof(uint));
+            ServerAccount.LoadAccountFromStrings(AccountString(MemoryExtensions.AsSpan(read, 2 * sizeof(uint), AccountStringSize)),
+                AccountString(MemoryExtensions.AsSpan(read, 2 * sizeof(uint) + AccountStringSize, AccountStringSize)));
             if (ServerAccount.VerifyAccount())
             {
                 break;
@@ -239,7 +238,7 @@ public class PlayerDatabase
             PlayerFiles.DeleteFile(file);
         }
 
-        GameRandom.Seed(unchecked((int)global::System.Environment.TickCount64));
+        GameRandom.Seed(unchecked((int)Environment.TickCount64));
 
         foreach (string folder in PlayerFiles.ListFolder(accountsPath, "*", null, ListKind.Folders))
         {
@@ -281,22 +280,22 @@ public class PlayerDatabase
     public bool CreateAccount(ref string name)
     {
         string directory = PlayerFiles.GetAccountPath(name);
-        if (global::System.IO.Path.Exists(directory))
+        if (Path.Exists(directory))
         {
             return false;
         }
         GamePaths.CreateDirectory(directory);
-        if (!global::System.IO.Path.Exists(directory))
+        if (!Path.Exists(directory))
         {
             return false;
         }
 
         try
         {
-            global::System.IO.File.WriteAllBytes(PlayerFiles.MakePath(directory, "name", null),
-                global::Liberty.Game.Text.ToUtf16(PlayerFiles.Scramble(name, PlayerFiles.NameKey)));
+            File.WriteAllBytes(PlayerFiles.MakePath(directory, "name", null),
+                Text.ToUtf16(PlayerFiles.Scramble(name, PlayerFiles.NameKey)));
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             DeleteAccount(ref name);
             return false;
@@ -328,9 +327,9 @@ public class PlayerDatabase
         }
         try
         {
-            global::System.IO.Directory.Delete(directory, recursive: false);
+            Directory.Delete(directory, recursive: false);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
 
@@ -374,7 +373,7 @@ public class PlayerDatabase
     {
         for (PlayerData? player = NextActivePlayer(null); player != null; player = NextActivePlayer(player))
         {
-            if (!MultipleCharacters && global::Liberty.Files.Text.AsciiLowerCaseComparer.Instance.Equals(player.AccountName, request.Account))
+            if (!MultipleCharacters && AsciiLowerCaseComparer.Instance.Equals(player.AccountName, request.Account))
             {
                 return LoginResponseCode.InUse;
             }
@@ -382,9 +381,11 @@ public class PlayerDatabase
         return LoadUserData(request, client);
     }
 
+    public int ActiveCount => Slots.Count(player => player.Client != ClientId.None);
+
     public PlayerData? NextActivePlayer(PlayerData? player)
     {
-        int next = player == null ? 0 : global::System.Array.IndexOf(Slots, player) + 1;
+        int next = player == null ? 0 : Array.IndexOf(Slots, player) + 1;
         while (next < Slots.Length)
         {
             if (Slots[next].Client != ClientId.None)
@@ -400,7 +401,7 @@ public class PlayerDatabase
     {
         string directory = PlayerFiles.GetAccountPath(request.Account);
 
-        if (!global::System.IO.Path.Exists(directory))
+        if (!Path.Exists(directory))
         {
             if (!request.NewAccount || !CreateRequestedAccount(request))
             {
@@ -426,7 +427,7 @@ public class PlayerDatabase
 
         if (GameMode.IsSinglePlayer())
         {
-            if (!global::System.IO.Path.Exists(directory))
+            if (!Path.Exists(directory))
             {
                 GamePaths.CreateDirectory(directory);
             }
@@ -603,18 +604,18 @@ public class PlayerDatabase
             return;
         }
 
-        string path = global::System.IO.Path.Join(global::System.IO.Path.GetDirectoryName(global::System.Environment.ProcessPath), "CheatMessage.txt");
+        string path = Path.Join(Path.GetDirectoryName(Environment.ProcessPath), "CheatMessage.txt");
 
         byte[] bytes;
         try
         {
-            bytes = global::System.IO.File.ReadAllBytes(path);
+            bytes = File.ReadAllBytes(path);
         }
-        catch (global::System.Exception exception) when (exception is global::System.IO.IOException or global::System.UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return;
         }
-        string text = global::Liberty.Game.Text.FromUtf16(bytes);
+        string text = Text.FromUtf16(bytes);
         if (text.Length != 0)
         {
             ServerModule.Current._cheatMessage = FixedField.Text(text, CheatMessageMaxLength);
@@ -640,14 +641,14 @@ public class PlayerDatabase
     internal static byte[] AccountStringBytes(string? text)
     {
         byte[] bytes = new byte[AccountStringSize];
-        byte[] ansi = global::System.Text.Encoding.Latin1.GetBytes(text ?? "");
-        global::System.Array.Copy(ansi, bytes, global::System.Math.Min(ansi.Length, bytes.Length));
+        byte[] ansi = Encoding.Latin1.GetBytes(text ?? "");
+        Array.Copy(ansi, bytes, Math.Min(ansi.Length, bytes.Length));
         return bytes;
     }
 
-    internal static string AccountString(global::System.ReadOnlySpan<byte> bytes)
+    internal static string AccountString(ReadOnlySpan<byte> bytes)
     {
-        int end = global::System.MemoryExtensions.IndexOf(bytes, (byte)0);
-        return global::System.Text.Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
+        int end = MemoryExtensions.IndexOf(bytes, (byte)0);
+        return Encoding.Latin1.GetString(end < 0 ? bytes : bytes[..end]);
     }
 }

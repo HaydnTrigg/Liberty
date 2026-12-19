@@ -1,23 +1,23 @@
 namespace Liberty.Game.Server;
 
-public class BurnFusePacket
+public class BurnFusePacket() : Packet(PacketType.BurnFuse)
 {
-    public BurnFusePacket()
-    {
-        Inflictor = ObjectId.None;
-        Object = ObjectId.None;
-        FuseId = 0;
-        SubObject = SubObjectIds.None;
-        Time = 0.0f;
-        Lifetime = -1.0f;
-        Ignite = true;
-    }
-
     public ObjectId Inflictor;
     public ObjectId Object;
     public uint FuseId;
-    public ushort SubObject;
+    public ushort SubObject = SubObjectIds.None;
     public float Time;
-    public float Lifetime;
-    public bool Ignite;
+    public float Lifetime = -1.0f;
+    public bool Ignite = true;
+
+    protected override void Transfer()
+    {
+        Transfer(ref Inflictor);
+        Transfer(ref Object);
+        Transfer(ref FuseId);
+        Transfer(ref SubObject);
+        Transfer(ref Time);
+        Transfer(ref Lifetime);
+        Transfer(ref Ignite);
+    }
 }

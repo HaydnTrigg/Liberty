@@ -6,7 +6,6 @@ public class SetpointInfo
 {
     public string? Name;
 
-
     public Csys Csys = new();
     public SetpointProperties Properties = new();
 
@@ -31,7 +30,7 @@ public class SetpointInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref Name);
+        Name = null;
         Clear();
     }
 }

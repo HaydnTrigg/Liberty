@@ -61,7 +61,7 @@ public class VignetteDestroySolarsStage : VignetteStage
         FriendlyShipsAfter30S = false;
     }
 
-    private static readonly ImmutableArray<(uint id, global::System.Action<VignetteDestroySolarsStage>? set)> s_decisions =
+    private static readonly ImmutableArray<(uint id, Action<VignetteDestroySolarsStage>? set)> s_decisions =
     [
         new(NicknameId.Create("big_solar"), stage => stage.BigSolar = true),
         new(NicknameId.Create("pk_big_solar"), stage => stage.PkBigSolar = true),
@@ -86,7 +86,7 @@ public class VignetteDestroySolarsStage : VignetteStage
             return false;
         }
 
-        foreach ((uint id, global::System.Action<VignetteDestroySolarsStage>? set) in s_decisions)
+        foreach ((uint id, Action<VignetteDestroySolarsStage>? set) in s_decisions)
         {
             if (node.Nickname.Id == id)
             {

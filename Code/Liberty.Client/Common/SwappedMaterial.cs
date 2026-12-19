@@ -1,26 +1,19 @@
 using System;
+using Liberty.Files.Utf;
+using Liberty.Graphics.Textures;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Common;
 
 public class SwappedMaterial
 {
-    public string? GetMaterial()
-    {
-        return _materialName;
-    }
-
     private void ReleaseTextures()
     {
-        if (_ownTextureId != 0)
-        {
-            RenderHost.Textures.ReleaseTexture(_ownTextureId);
-            _ownTextureId = 0;
-        }
-        if (_swappedTextureId != 0)
-        {
-            RenderHost.Textures.ReleaseTexture(_swappedTextureId);
-            _swappedTextureId = 0;
-        }
+        _ownTexture.Dispose();
+        _ownTexture = TextureLease.None;
+        _swappedTexture.Dispose();
+        _swappedTexture = TextureLease.None;
     }
 
     private void Restore()
@@ -33,66 +26,56 @@ public class SwappedMaterial
         }
     }
 
-    private string? _materialName;
+    public string? Material { get; private set; }
 
     private string? _ownTextureName;
 
-    private uint _ownTextureId;
+    private TextureLease _ownTexture = TextureLease.None;
 
-    private uint _swappedTextureId;
+    private TextureLease _swappedTexture = TextureLease.None;
     private bool _swapped;
 
-    public SwappedMaterial()
-    {
-        Reset();
-    }
+    public SwappedMaterial() => Reset();
 
     public void Reset()
     {
-        _materialName = null;
+        Material = null;
         _ownTextureName = null;
-        _ownTextureId = 0;
-        _swappedTextureId = 0;
+        _ownTexture = TextureLease.None;
+        _swappedTexture = TextureLease.None;
         _swapped = false;
     }
 
-    protected virtual void Destruct()
-    {
-        Release();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Release();
 
     public void Release()
     {
         Restore();
-        HeapStrings.Free(ref _materialName);
-        HeapStrings.Free(ref _ownTextureName);
+        Material = null;
+        _ownTextureName = null;
         ReleaseTextures();
         Reset();
     }
 
     private bool Load()
     {
-        global::Liberty.Rendering.Materials.IMaterial? material = FindMaterial(Require(_materialName));
-        if (material == null)
+        if (FindMaterial(Require(Material)) is not { } material)
         {
             return false;
         }
 
-        bool found = ForEachTextureOption(material, (uint optionIndex, global::Liberty.Rendering.Materials.MaterialOptionValue value) =>
+        if (material.DiffuseTexture is MaterialTexture texture)
         {
-            HeapStrings.Copy(ref _ownTextureName, value.Text);
-            uint id = global::Liberty.Engine.Components.DacomCrc.Compute(Require(_ownTextureName));
-            global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures.GetTextureIdByCrc(id, true, out uint foundId);
-            if (result == global::Liberty.Graphics.GraphicsResult.Ok)
+            _ownTextureName = texture.Name;
+            TextureLease found = RenderHost.Textures.Acquire(DacomCrc.Compute(Require(_ownTextureName)));
+            if (found != TextureLease.None)
             {
-                _ownTextureId = foundId;
+                _ownTexture = found;
             }
-        });
-        if (!found)
+        }
+        else
         {
-            GameLog.Error($"Cannot find Dt_name parameter in material {GetMaterial()}");
+            Log.Error($"Cannot find Dt_name parameter in material {Material}");
         }
 
         return true;
@@ -100,29 +83,27 @@ public class SwappedMaterial
 
     private void SetTexture(string? name)
     {
-        global::Liberty.Rendering.Materials.IMaterial? material = FindMaterial(Require(_materialName));
-        if (material == null)
+        if (FindMaterial(Require(Material)) is not { } material)
         {
-            GameLog.Error($"cannot find material name {GetMaterial()}");
+            Log.Error($"cannot find material name {Material}");
             return;
         }
 
-        bool found = ForEachTextureOption(material, (uint optionIndex, global::Liberty.Rendering.Materials.MaterialOptionValue value) =>
+        if (material.DiffuseTexture is MaterialTexture texture)
         {
-            value.Text = name;
-            material.SetOptionValue((int)optionIndex, value);
-        });
-        if (!found)
+            texture.Name = name;
+        }
+        else
         {
-            GameLog.Error($"Cannot find Dt_name parameter in material {GetMaterial()}");
+            Log.Error($"Cannot find Dt_name parameter in material {Material}");
         }
 
-        material.Verify(0, 1.0f);
+        material.Verify();
     }
 
     public bool SetMaterial(string name)
     {
-        HeapStrings.Copy(ref _materialName, name);
+        Material = name;
         bool result = Load();
         _swapped = false;
         return result;
@@ -132,66 +113,33 @@ public class SwappedMaterial
     {
         Restore();
 
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-        DataFiles.CreateFileSystem(file, ref fileSystem, "UTF");
+        using UtfArchive? archive = DataFiles.OpenArchive(file);
         ArgumentNullException.ThrowIfNull(name);
-        uint id = global::Liberty.Engine.Components.DacomCrc.Compute(name);
-        uint found;
-        if (RenderHost.Textures.LoadTexture(fileSystem, name) != global::Liberty.Graphics.GraphicsResult.Ok)
+        uint id = DacomCrc.Compute(name);
+        TextureSet library = TextureSet.None;
+        if (!RenderHost.Textures.LoadTexture(archive?.Root, name))
         {
-            uint library;
-            RenderHost.Textures.LoadLibrary(fileSystem, out library);
-            if (RenderHost.Textures.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                _swappedTextureId = found;
-            }
-            RenderHost.Textures.FreeLibrary(library);
+            library = RenderHost.Textures.LoadLibrary(archive?.Root);
         }
-        else
+        TextureLease found = RenderHost.Textures.Acquire(id);
+        if (found != TextureLease.None)
         {
-            if (RenderHost.Textures.GetTextureIdByCrc(id, true, out found) == global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                _swappedTextureId = found;
-            }
+            _swappedTexture = found;
         }
-        DataFiles.ReleaseFileSystem(ref fileSystem);
+        library.Dispose();
 
         SetTexture(name);
         _swapped = true;
     }
 
-    public static bool ForEachTextureOption(global::Liberty.Rendering.Materials.IMaterial material, global::System.Action<uint, global::Liberty.Rendering.Materials.MaterialOptionValue> use)
-    {
-        uint optionCount;
-        optionCount = (uint)material.OptionCount;
-
-        bool found = false;
-        for (uint optionIndex = 0; optionIndex < optionCount; optionIndex++)
-        {
-            global::Liberty.Rendering.Materials.MaterialOption option;
-            material.GetOption((int)optionIndex, out option);
-            if (string.CompareOrdinal(option.Name, "Dt_name") == 0)
-            {
-                global::Liberty.Rendering.Materials.MaterialOptionValue value;
-                material.GetOptionValue((int)optionIndex, out value);
-                if (value.Type == global::Liberty.Rendering.Materials.MaterialOptionType.TextureName)
-                {
-                    use(optionIndex, value);
-                    found = true;
-                }
-            }
-        }
-        return found;
-    }
-
-    internal static global::Liberty.Rendering.Materials.IMaterial? FindMaterial(string name)
+    internal static MaterialBase? FindMaterial(string name)
     {
         uint count;
-        count = (uint)RenderHost.Batcher.GetMaterialCount(0);
+        count = (uint)RenderHost.Materials.MaterialCount;
 
         for (uint materialIndex = 0; materialIndex < count; materialIndex++)
         {
-            global::Liberty.Rendering.Materials.IMaterial found = ListedMaterial((int)materialIndex);
+            MaterialBase found = ListedMaterial((int)materialIndex);
             if (found.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
             {
                 return found;
@@ -200,6 +148,6 @@ public class SwappedMaterial
         return null;
     }
 
-    private static global::Liberty.Rendering.Materials.IMaterial ListedMaterial(int index) =>
-        RenderHost.Batcher.GetMaterial(0, index) ?? throw new InvalidOperationException($"The batcher has no material {index}.");
+    private static MaterialBase ListedMaterial(int index) =>
+        RenderHost.Materials.GetMaterial(index) ?? throw new InvalidOperationException($"The batcher has no material {index}.");
 }

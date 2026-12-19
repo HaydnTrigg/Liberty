@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using Liberty.Files;
 
 namespace Liberty.Game.Server.Space;
 
@@ -56,13 +59,8 @@ public static class AsteroidFields
 
         public AsteroidMine()
         {
-            Phantom = null;
-            ShipsInside = 0;
-            LastShipDirection = new Vector(0.0f, 0.0f, 0.0f);
-            Explosion = null;
             TimeSinceExplosion = 1.0f;
             RechargeTime = 1.0f;
-            ExplosionOffset = 0.0f;
         }
 
         protected override void Destruct()
@@ -95,8 +93,8 @@ public static class AsteroidFields
 
             Archetype.Asteroid archetype = (Archetype.Asteroid)CommonSimpleObject().GetArchetype();
             Explosion = Archetype.GetExplosion(archetype.ExplosionArchetype);
-            ExplosionOffset = archetype.GetExplosionOffset();
-            RechargeTime = archetype.GetRechargeTime();
+            ExplosionOffset = archetype.ExplosionOffset;
+            RechargeTime = archetype.RechargeTime;
             TimeSinceExplosion = RechargeTime;
         }
 
@@ -153,16 +151,9 @@ public static class AsteroidFields
     {
         public CommonAsteroids.AsteroidSystem? CommonSystem;
 
-        public global::System.Collections.Generic.List<AsteroidFields.Field> Fields = new();
+        public List<AsteroidFields.Field> Fields = new();
         public SystemId SystemId;
         public int ReferenceCount;
-
-        public SystemFields()
-        {
-            CommonSystem = null;
-            SystemId = SystemId.None;
-            ReferenceCount = 0;
-        }
 
         protected virtual void Destruct()
         {
@@ -183,8 +174,7 @@ public static class AsteroidFields
         public void Load(string? file)
         {
             IniFileReader ini = new IniFileReader();
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            string path = DataFolder.Path(file);
             if (!ini.Open(path))
             {
                 return;
@@ -219,12 +209,12 @@ public static class AsteroidFields
                 Universe.Zone? zone = Universe.GetZone(zoneName);
                 if (zone == null)
                 {
-                    GameLog.Error($"AsteroidField linked to missing Zone ({zoneName})");
+                    Log.Error($"AsteroidField linked to missing Zone ({zoneName})");
                     continue;
                 }
 
                 CommonAsteroids.AsteroidField? commonField = CommonAsteroids.CreateAsteroidField(SystemId);
-                AsteroidFields.Field serverField = new(commonField ?? throw new System.InvalidOperationException("The system's asteroids are not loaded."));
+                AsteroidFields.Field serverField = new(commonField ?? throw new InvalidOperationException("The system's asteroids are not loaded."));
                 Fields.Add(serverField);
                 serverField.System = SystemId;
                 serverField.CommonField.SetZone(zone);
@@ -273,11 +263,6 @@ public static class AsteroidFields
 
     public class Cube
     {
-        public Cube()
-        {
-            System = SystemId.None;
-        }
-
         public SystemId System;
 
         public SortedDictionary<uint, ServerObject> Asteroids = new();
@@ -319,7 +304,7 @@ public static class AsteroidFields
             if (marker.Mine)
             {
                 AsteroidFields.AsteroidMine mine = (AsteroidFields.AsteroidMine)starSystem.CreateAsteroidMine(marker.ObjectId);
-                mine.Initialize(((Archetype.Asteroid)mine.CommonSimpleObject().GetArchetype()).GetDetectRadius(), System);
+                mine.Initialize(((Archetype.Asteroid)mine.CommonSimpleObject().GetArchetype()).DetectRadius, System);
                 @object = mine;
             }
             else
@@ -336,13 +321,14 @@ public static class AsteroidFields
         {
             CommonField = commonField;
             commonField.AddReference();
-            CubeSize = commonField.GetCubeSize();
+            CubeSize = commonField.CubeSize;
             System = SystemId.None;
         }
 
         public readonly CommonAsteroids.AsteroidField CommonField;
 
-        public SortedDictionary<uint, AsteroidFields.Cube> Cubes = new();
+        public Dictionary<uint, AsteroidFields.Cube> Cubes = [];
+        private static readonly List<uint> s_empty = [];
         public int CubeSize;
         public SystemId System;
 
@@ -350,7 +336,7 @@ public static class AsteroidFields
         {
             CommonField.Release();
 
-            foreach (AsteroidFields.Cube cube in global::System.Linq.Enumerable.Reverse(Cubes.Values))
+            foreach (AsteroidFields.Cube cube in Enumerable.Reverse(Cubes.Values))
             {
                 cube.Delete();
             }
@@ -362,8 +348,7 @@ public static class AsteroidFields
         public void Load(string? file)
         {
             IniFileReader ini = new IniFileReader();
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            string path = DataFolder.Path(file);
             if (!ini.Open(path))
             {
                 return;
@@ -399,8 +384,8 @@ public static class AsteroidFields
 
             ini.SetState(state);
             CommonField.Load(ini, CubeSize);
-            CommonField.SetFillDistance(fillDistance);
-            CommonField.SetEmptyFrequency((float)emptyCubeFrequency);
+            CommonField.FillDistance = fillDistance;
+            CommonField.EmptyFrequency = (float)emptyCubeFrequency;
         }
 
         public void Update()
@@ -420,7 +405,7 @@ public static class AsteroidFields
                 cube.Update(marker);
             }
 
-            List<uint> empty = new();
+            List<uint> empty = s_empty;
             foreach ((uint id, AsteroidFields.Cube cube) in Cubes)
             {
                 if (cube.Asteroids.Count == 0)
@@ -433,6 +418,7 @@ public static class AsteroidFields
             {
                 Cubes.Remove(id);
             }
+            empty.Clear();
         }
     }
 

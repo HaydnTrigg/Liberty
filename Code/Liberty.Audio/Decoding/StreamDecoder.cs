@@ -42,42 +42,24 @@ internal sealed class StreamDecoder
 
     public int FrameBytes => Channels * BitsPerSample / 8;
 
-    public static StreamDecoder? Open(byte[] file, out string? failure)
-    {
-        failure = null;
-        WaveFile? wave = WaveFile.Parse(file);
-        if (wave == null)
-        {
-            failure = "not a wave file";
-            return null;
-        }
-        if (wave.FormatTag != WaveFile.PcmFormat && wave.FormatTag != WaveFile.Mp3Format)
-        {
-            failure = $"format 0x{wave.FormatTag:X} is not PCM or MPEG Layer III";
-            return null;
-        }
-        if (wave.Channels is < 1 or > SourcePcm.MaxChannels || wave.SamplesPerSecond <= 0)
-        {
-            failure = $"{wave.Channels} channels at {wave.SamplesPerSecond} Hz";
-            return null;
-        }
-        return new StreamDecoder(file, wave);
-    }
+    public bool Ended { get; private set; }
 
-    public int Read(Span<byte> destination, out bool endOfStream)
+    public static StreamDecoder? Open(byte[] file, string name) => WaveFile.Open(file, name) is WaveFile wave ? new StreamDecoder(file, wave) : null;
+
+    public int Read(Span<byte> destination)
     {
-        endOfStream = false;
+        Ended = false;
         long limit = _wave.FactSamples is int samples ? (long)(uint)samples * FrameBytes : long.MaxValue;
         int total = 0;
         while (total < destination.Length)
         {
             if (_passBytes >= limit)
             {
-                endOfStream = true;
+                Ended = true;
                 break;
             }
 
-            int bytesRead = ReadDecoded(destination[total..], out bool end);
+            int bytesRead = ReadDecoded(destination[total..]);
             if (_skipRemaining > 0)
             {
                 int skip = Math.Min(bytesRead, _skipRemaining);
@@ -91,9 +73,9 @@ internal sealed class StreamDecoder
             }
             _passBytes += bytesRead;
             total += bytesRead;
-            if (end || _passBytes >= limit)
+            if (Ended || _passBytes >= limit)
             {
-                endOfStream = true;
+                Ended = true;
                 break;
             }
         }
@@ -114,15 +96,14 @@ internal sealed class StreamDecoder
         }
     }
 
-    private int ReadDecoded(Span<byte> destination, out bool endOfStream)
+    private int ReadDecoded(Span<byte> destination)
     {
-        endOfStream = false;
         if (_mp3Decoder == null)
         {
             int count = Math.Min(destination.Length, _dataEnd - _position);
             _file.AsSpan(_position, count).CopyTo(destination);
             _position += count;
-            endOfStream = _position >= _dataEnd;
+            Ended = _position >= _dataEnd;
             return count;
         }
 
@@ -140,7 +121,7 @@ internal sealed class StreamDecoder
             }
             if (_position >= _dataEnd)
             {
-                endOfStream = true;
+                Ended = true;
                 break;
             }
             int samples = _mp3Decoder.DecodeFrame(_file.AsSpan(_position, _dataEnd - _position), _frame, out Mp3Decoder.FrameInfo info);

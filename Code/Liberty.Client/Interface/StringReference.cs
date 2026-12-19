@@ -4,14 +4,11 @@ namespace Liberty.Client.Interface;
 
 public class StringReference
 {
-    public StringReference()
-    {
-        Value = null;
-    }
+    public StringReference() => Value = null;
 
     public Font.String? Value;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         if (Value != null)
         {
@@ -19,6 +16,4 @@ public class StringReference
             Value = null;
         }
     }
-
-    public void Delete() => Destruct();
 }

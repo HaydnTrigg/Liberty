@@ -1,26 +1,16 @@
+using Liberty.Engine.Thorn;
+
 namespace Liberty.Client.Flight;
 
-public class CameraTransformControl : GeoTransformControl
+public class CameraTransformControl : ThornControl
 {
-    public override void SetPosition(Vector value)
-    {
-        Position = value;
-    }
+    public override void SetPosition(Vector value) => Position = value;
 
-    public override void SetOrientation(Matrix3 value)
-    {
-        Orientation = value;
-    }
+    public override void SetOrientation(Matrix3 value) => Orientation = value;
 
-    public override void GetPosition(ref Vector value)
-    {
-        value = Position;
-    }
+    public override Vector GetPosition(Vector value) => Position;
 
-    public override void GetOrientation(ref Matrix3 value)
-    {
-        value = Orientation;
-    }
+    public override Matrix3 GetOrientation(Matrix3 value) => Orientation;
 
     public Vector Position;
     public Matrix3 Orientation;

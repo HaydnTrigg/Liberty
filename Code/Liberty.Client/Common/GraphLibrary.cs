@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Platform;
 
 namespace Liberty.Client.Common;
 
@@ -14,7 +15,7 @@ public static class GraphLibrary
         }
         else
         {
-            GameLog.Warning($"GraphLibrary: failed to find '{nickname}'");
+            Log.Warning($"GraphLibrary: failed to find '{nickname}'");
         }
 
         return graph;
@@ -66,7 +67,7 @@ public static class GraphLibrary
                     {
                         if (count == MaxPoints)
                         {
-                            GameLog.Warning($"GraphLibrary: '{nickname}' has more than {MaxPoints} points");
+                            Log.Warning($"GraphLibrary: '{nickname}' has more than {MaxPoints} points");
                             continue;
                         }
 
@@ -94,8 +95,7 @@ public static class GraphLibrary
                     continue;
                 }
 
-                LibraryGraph? graph = CreateGraph(nickname);
-                if (graph != null)
+                if (CreateGraph(nickname) is { } graph)
                 {
                     Graph.CurveData curve = new Graph.CurveData();
                     curve.Type = type;
@@ -163,22 +163,11 @@ public static class GraphLibrary
             Curve.Points = null;
         }
 
-        protected virtual void Destruct()
-        {
-            FreePoints();
-        }
+        public virtual void Delete() => FreePoints();
 
-        public void Delete() => Destruct();
+        public override string GetName() => Nickname;
 
-        public override string GetName()
-        {
-            return Nickname;
-        }
-
-        public override void AddRef()
-        {
-            ++ReferenceCount;
-        }
+        public override void AddRef() => ++ReferenceCount;
 
         public bool Init(string nickname)
         {
@@ -204,17 +193,17 @@ public static class GraphLibrary
         {
             if (Curve.Points == null || count != Curve.Count)
             {
-                global::System.Array.Resize(ref Curve.Points, (int)count);
+                Array.Resize(ref Curve.Points, (int)count);
                 Curve.Count = count;
             }
         }
 
         public string Nickname = "";
-        public Graph.CurveData Curve = new();
+        public readonly Graph.CurveData Curve = new();
 
         public Graph.Range InputRange;
 
-        public int ReferenceCount = 0;
+        public int ReferenceCount;
 
         public override void Release()
         {
@@ -250,7 +239,7 @@ public static class GraphLibrary
 
             if (!same)
             {
-                global::System.MemoryExtensions.AsSpan(curve.Points, 0, (int)curve.Count).CopyTo(Curve.Points);
+                MemoryExtensions.AsSpan(curve.Points, 0, (int)curve.Count).CopyTo(Curve.Points);
             }
 
             InputRange.Low = InputRange.High = Curve.RequiredPoints[0].Input;
@@ -340,12 +329,9 @@ public static class GraphLibrary
         }
     }
 
-    internal static List<LibraryGraph> s_graphs = [];
+    internal static readonly List<LibraryGraph> s_graphs = [];
 
-    internal static void ReportError(string? text, string? caption)
-    {
-        global::Liberty.Platform.Interop.User32.MessageBoxW(0, text, caption, 0);
-    }
+    internal static void ReportError(string? text, string? caption) => MessageBox.Show(0, text, caption, MessageBoxStyle.Ok);
 
     internal static Graph.ElementType ParseElementType(string? value)
     {

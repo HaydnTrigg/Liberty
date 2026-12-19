@@ -8,8 +8,5 @@ public class WatchedObject : Watcher<ClientSimple>
     {
     }
 
-    public bool Equal(WatchedObject other)
-    {
-        return Get() == other.Get();
-    }
+    public bool Equal(WatchedObject other) => Get() == other.Get();
 }

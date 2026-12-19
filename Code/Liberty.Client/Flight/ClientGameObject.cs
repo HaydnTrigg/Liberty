@@ -3,12 +3,19 @@ using System.Collections.Generic;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 using Liberty.Game.Server.Space;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Materials.Appearance;
+using Liberty.Rendering.Meshes;
 
 namespace Liberty.Client.Flight;
 
 public abstract class ClientGameObject : LinkedSpaceObject
 {
+    public override ref LinkedSpaceObject? WrapperOf(GameObject common) => ref common.ClientWrapper;
+
     public ArchetypeClient.Root RequiredClientArchetype => RequiredCommonObject.GetArchetype().RequireClientObject<ArchetypeClient.Root>();
 
     public ClientId OwnerPlayer()
@@ -23,19 +30,13 @@ public abstract class ClientGameObject : LinkedSpaceObject
         return simple != null ? simple.GetId() : ObjectId.None;
     }
 
-    public virtual bool IsFused()
-    {
-        return Fused;
-    }
+    public virtual bool IsFused() => Fused;
 
-    public virtual bool IsVanished()
-    {
-        return Vanished;
-    }
+    public virtual bool IsVanished() => Vanished;
 
     public abstract bool FindCommonObject(ObjectId id);
 
-    public virtual INebula? GetZone(ref float immersion)
+    public virtual Nebulae.Nebula? GetZone(ref float immersion)
     {
         immersion = ZoneImmersion;
         return Zone;
@@ -50,40 +51,33 @@ public abstract class ClientGameObject : LinkedSpaceObject
 
     public ClientGameObject? Next;
     public ClientGameObject? Previous;
+    public ObjectId ListedId;
+    public ObjectList? List;
     public ObjectKind Kind;
-    public ActionDatabase Actions = new();
-    public EffectList Effects = new();
+    public readonly ActionDatabase Actions = new();
+    public readonly EffectList Effects = new();
     public float ZoneTimer;
-    public INebula? Zone;
+    public Nebulae.Nebula? Zone;
     public float ZoneImmersion;
     public Archetype.Explosion? Explosion;
     public bool Vanished;
     public bool Fused;
     public bool TextLaidOut;
-    public TextBlock Text = new();
+    public readonly TextBlock Text = new();
     public int TextScreenWidth;
-    public List<ObjectSound> HitSounds = [];
-    public Effect?[] HitEffects = new Effect?[HitEffectSlots];
+    public readonly List<ObjectSound> HitSounds = [];
+    public readonly Effect?[] HitEffects = new Effect?[HitEffectSlots];
     public Standing Standing;
     public int CallsUntilAttitudeLookup;
     public bool Scanned;
 
     public ClientGameObject(ObjectKind kind)
     {
-        Next = null;
-        Previous = null;
         this.Kind = kind;
         ZoneTimer = 0.0f;
         Zone = null;
         ZoneImmersion = 0.0f;
-        Explosion = null;
-        Vanished = false;
-        Fused = false;
-        TextLaidOut = false;
-        TextScreenWidth = 0;
-        Standing = Standing.Neutral;
         CallsUntilAttitudeLookup = -1;
-        Scanned = false;
     }
 
     protected override void Destruct()
@@ -123,16 +117,13 @@ public abstract class ClientGameObject : LinkedSpaceObject
         base.Destruct();
     }
 
-    public virtual void MakeCommonObject(Archetype.Root archetype)
-    {
-        CreateCommonObject(GameObject.Class.Object, archetype);
-    }
+    public virtual void MakeCommonObject(Archetype.Root archetype) => CreateCommonObject(GameObject.Class.Object, archetype);
 
     public void CreateCommonObject(GameObject.Class objectClass, Archetype.Root archetype)
     {
         ((ICommonObjectLink)this).SetCommonObject(GameObject.Alloc(objectClass));
         archetype.CreateInstance(((ICommonObjectLink)this).GetCommonObject());
-        EngineHost.Engine.UpdateInstance(RequiredCommonObject.Index, 0.0f);
+        RequiredCommonObject.Instance?.UpdateJoints();
     }
 
     public virtual void OnCreated()
@@ -147,7 +138,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
             }
             else
             {
-                GameLog.Warning($"Archtype({RequiredCommonObject.GetArchetype().Nickname.GetString()}) explosion_arch({explosionArchetype.GetString()}) not found.");
+                Log.Warning($"Archtype({RequiredCommonObject.GetArchetype().Nickname.GetString()}) explosion_arch({explosionArchetype.GetString()}) not found.");
             }
         }
 
@@ -159,17 +150,11 @@ public abstract class ClientGameObject : LinkedSpaceObject
         }
     }
 
-    public void SetOwnerPlayer(ClientId client)
-    {
-        ((SimpleObject)RequiredCommonObject).SetOwnerPlayer(client);
-    }
+    public void SetOwnerPlayer(ClientId client) => ((SimpleObject)RequiredCommonObject).SetOwnerPlayer(client);
 
-    public virtual float GetRadius(ref Vector center)
-    {
-        return RequiredCommonObject.HierarchyRadius(ref center);
-    }
+    public virtual float GetRadius(ref Vector center) => RequiredCommonObject.HierarchyRadius(ref center);
 
-    public virtual ObjectLod GetLod(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod? forced)
+    public virtual ObjectLod GetLod(IRenderCamera camera, ObjectLod? forced)
     {
         if (forced != null && forced.Visibility != Engine.Cameras.Visibility.Undetermined)
         {
@@ -181,7 +166,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
         Vector view = camera.InverseTransform.RotateTranslate(center);
 
         ObjectLod lod = new ObjectLod(camera.ObjectVisibility(view, radius), LodLevel.NotDrawn);
-        if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
+        if (lod.Visibility < Visibility.PartiallyVisible)
         {
             return lod;
         }
@@ -208,11 +193,11 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public virtual ObjectLod Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, ObjectLod lod, global::Liberty.Rendering.Materials.IMaterial? appearance)
+    public virtual ObjectLod Draw(IRenderCamera camera, ObjectLod lod, MaterialBase? appearance)
     {
         PreDraw();
         lod = GetLod(camera, lod);
-        if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
+        if (lod.Visibility < Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
         {
             return lod;
         }
@@ -223,42 +208,42 @@ public abstract class ClientGameObject : LinkedSpaceObject
         }
         SetLights(camera);
 
-        global::Liberty.Rendering.Meshes.LodMode lodMode;
+        LodMode lodMode;
         if (this != Space.GetPlayer())
         {
-            lodMode = global::Liberty.Rendering.Meshes.LodMode.Relative;
+            lodMode = LodMode.Relative;
         }
         else
         {
-            if (LodRanges.GetScale() <= 0.75f)
+            if (LodRanges.Scale <= 0.75f)
             {
-                InstanceLods.Force(GetIndex(), 1, null);
-                lodMode = global::Liberty.Rendering.Meshes.LodMode.Current;
+                InstanceLods.Force(GetInstance(), 1, null);
+                lodMode = LodMode.Current;
             }
             else
             {
-                lodMode = global::Liberty.Rendering.Meshes.LodMode.MostDetailed;
+                lodMode = LodMode.MostDetailed;
             }
         }
-        global::Liberty.Rendering.Meshes.RenderOptions options = new()
+        RenderOptions options = new()
         {
             Lod = lodMode,
-            SkipCulling = lod.Visibility == global::Liberty.Engine.Cameras.Visibility.FullyVisible && lod.Level <= LodLevel.Near,
+            SkipCulling = lod.Visibility == Visibility.FullyVisible && lod.Level <= LodLevel.Near,
         };
 
-        int index = GetIndex();
+        EngineInstance? index = GetInstance();
         string environmentMap = RequiredClientArchetype.EnvmapMaterial.Value;
         if (PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.UseEnvironmentMaps) > 0.0f && lod.Level < LodLevel.BeyondRenderDistance && appearance == null &&
             environmentMap.Length != 0)
         {
-            if (EngineAppearance.GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial.EnvironmentMap, ref appearance))
+            if (EngineAppearance.GetMaterial(AppearanceMaterial.EnvironmentMap, ref appearance))
             {
-                EngineAppearance.SetValue(index, new global::Liberty.Rendering.Materials.Appearance.AppearanceValue(0, environmentMap));
+                EngineAppearance.SetValue(index, new AppearanceValue(0, environmentMap));
             }
         }
 
-        global::Liberty.Engine.Cameras.Visibility drawn = RenderHost.Renderer.RenderInstance(camera, index, 1.0f, options, null, appearance);
-        if (drawn >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
+        Visibility drawn = RenderHost.Renderer.RenderInstance(camera, index, 1.0f, options, null, appearance);
+        if (drawn >= Visibility.PartiallyVisible)
         {
             RenderHost.Batcher.Flush(true);
         }
@@ -266,7 +251,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
         return new ObjectLod(drawn, LodLevel.NotDrawn);
     }
 
-    public virtual void SetLights(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public virtual void SetLights(IRenderCamera? camera)
     {
         Vector center = default;
         float radius = GetRadius(ref center);
@@ -337,7 +322,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
         hit.Target = other.GetId();
         hit.TargetSubObject = otherSubObject;
         hit.Damage = damage;
-        ClientMain.Server.ObjectCollision(hit);
+        ClientMain.Server.ObjectCollision(hit, Player.ClientId);
     }
 
     public void AddHitEffect(ObjectId attacker, EffectArchetype? archetype, in Vector position, in Vector normal)
@@ -387,7 +372,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
                 ref readonly Transform world = ref RequiredCommonObject.GetTransform();
                 Vector localPosition = world.InverseRotateTranslate(position);
                 Vector localNormal = Matrix3.TransposeMultiply(world.Orientation, normal);
-                effect.Attach(this, GetIndex(), DirectionTransform(RequiredCommonObject.GetTransform(), localNormal, localPosition));
+                effect.Attach(this, GetInstance(), DirectionTransform(RequiredCommonObject.GetTransform(), localNormal, localPosition));
             }
         }
         if (archetype.SoundEffect != null)
@@ -413,13 +398,12 @@ public abstract class ClientGameObject : LinkedSpaceObject
         Vector localVelocity = Matrix3.TransposeMultiply(world.Orientation, velocity);
         Vector direction = Vector.Reflection(localNormal, -localVelocity);
         Transform transform = DirectionTransform(RequiredCommonObject.GetTransform(), direction, localPosition);
-        CreateEffectFactory.Basic.Create(archetype, this, GetIndex(), transform, instance);
+        CreateEffectFactory.Basic.Create(archetype, this, GetInstance(), transform, instance);
     }
 
     public virtual void PlayHitSound(ObjectId attacker, ArchetypeClient.SoundArchetype sound, in Vector position)
     {
-        ArchetypeClient.SoundArchetype? lodSound = sound.GetLodSound();
-        if (lodSound == null)
+        if (sound.GetLodSound() is not { } lodSound)
         {
             return;
         }
@@ -448,7 +432,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
         if (source == null)
         {
             source = new Sound.Source3D();
-            source.Attach(GetIndex(), Transform.Identity);
+            source.Attach(GetInstance(), Transform.Identity);
             HitSounds.Add(new ObjectSound { Attacker = attacker, Source = source });
         }
 
@@ -482,7 +466,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
                 break;
 
             default:
-                GameLog.Error("Invalid DestroyType!");
+                Log.Error("Invalid DestroyType!");
                 break;
         }
     }
@@ -535,10 +519,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public override int GetFormationFollowerCount()
-    {
-        return 0;
-    }
+    public override int GetFormationFollowerCount() => 0;
 
     public override void SetFollowLeader(SpaceObject? leader)
     {
@@ -556,7 +537,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
+    public override void FireWeapons(ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
     {
     }
 
@@ -568,10 +549,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public override ObjectResult TractorSingle(ushort tractor, SpaceObject? @object, ClientId client)
-    {
-        return ObjectResult.NotSupported;
-    }
+    public override ObjectResult TractorSingle(ushort tractor, SpaceObject? @object, ClientId client) => ObjectResult.NotSupported;
 
     public override void SetGunTarget(ushort gun, SpaceObject? target, ushort subObject, ClientId client)
     {
@@ -593,10 +571,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public override ObjectResult UseItem(ushort id, uint count, ClientId client)
-    {
-        return ObjectResult.NotSupported;
-    }
+    public override ObjectResult UseItem(ushort id, uint count, ClientId client) => ObjectResult.NotSupported;
 
     public override void RequestEvent(ShipRequest type, ObjectId target, ObjectId nextRing, bool noTimeout, IRequestCallback? callback)
     {
@@ -606,10 +581,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
     {
     }
 
-    public override ObjectResult GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant)
-    {
-        return ObjectResult.NotSupported;
-    }
+    public override ObjectResult GoTradelane(ReadOnlySpaceObject? entrance, ReadOnlySpaceObject? exit, bool instant) => ObjectResult.NotSupported;
 
     public override void StopTradelane()
     {
@@ -642,25 +614,7 @@ public abstract class ClientGameObject : LinkedSpaceObject
         return Standing;
     }
 
-    public bool GetScanned()
-    {
-        return Scanned;
-    }
-
-    public void SetScanned(bool value)
-    {
-        Scanned = value;
-    }
-
-    public TextBlock GetText()
-    {
-        return Text;
-    }
-
-    public bool TextValid()
-    {
-        return TextScreenWidth == DisplayManager.ScreenWidth && TextLaidOut;
-    }
+    public bool TextValid() => TextScreenWidth == DisplayManager.ScreenWidth && TextLaidOut;
 
     public void SetTextValid(bool valid)
     {

@@ -4,7 +4,6 @@ public class NewsItem
 {
     public NewsItem()
     {
-        FirstStoryState = StoryState.Base0Rank;
         LastStoryState = StoryState.End;
     }
 

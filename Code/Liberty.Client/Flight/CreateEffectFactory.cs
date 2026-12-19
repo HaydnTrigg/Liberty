@@ -1,11 +1,13 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Platform;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
-public abstract class CreateEffectFactory
+public sealed class CreateEffectFactory(Func<Effect?> createEffect, Func<Sound.Source?> createSound)
 {
-    public bool Create(in IdString name, SpaceObject? owner, int engineInstance, in Transform transform, EffectInstance? instance)
+    public bool Create(in IdString name, SpaceObject? owner, EngineInstance? engineInstance, in Transform transform, EffectInstance? instance)
     {
         bool made = false;
         if (!name.IsEmpty())
@@ -25,14 +27,8 @@ public abstract class CreateEffectFactory
         return made;
     }
 
-    public abstract Effect? CreateEffect();
-
-    public abstract Sound.Source? CreateSound();
-
-    public abstract GameLight? CreateLight();
-
-    public static BasicEffectFactory Basic = new();
-    public static CameraEffectFactory Camera = new();
+    public static readonly CreateEffectFactory Basic = new(() => new ParticleEffect(EffectType.None), () => new Sound.Source3D());
+    public static readonly CreateEffectFactory Camera = new(() => new CameraFlash(), () => new Sound.Source(true));
 
     public bool Setup(EffectInstance instance, EffectArchetype archetype)
     {
@@ -60,7 +56,7 @@ public abstract class CreateEffectFactory
             instance.Light.SetFalloff(archetype.LightRadius);
             if (!instance.Light.Enable())
             {
-                GameLog.Warning($"couldnt open light for {archetype.Nickname.GetString()}");
+                Log.Warning($"couldnt open light for {archetype.Nickname.GetString()}");
                 instance.Light.Release();
                 instance.Light = null;
             }
@@ -73,7 +69,7 @@ public abstract class CreateEffectFactory
         return instance.Alive();
     }
 
-    public bool Create(EffectArchetype? archetype, SpaceObject? owner, int engineInstance, in Transform transform, EffectInstance? instance)
+    public bool Create(EffectArchetype? archetype, SpaceObject? owner, EngineInstance? engineInstance, in Transform transform, EffectInstance? instance)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Effects) || archetype == null)
         {
@@ -83,25 +79,22 @@ public abstract class CreateEffectFactory
         EffectInstance parts = new EffectInstance(archetype, null, null, null);
         if (ClientConfig.IsOptionOn(ConfigOption.Particles) && archetype.VisualEffect != null && archetype.VisualEffect.Nickname.Value.Length != 0)
         {
-            parts.Effect = CreateEffect();
+            parts.Effect = createEffect();
         }
         if (archetype.SoundEffect != null)
         {
-            parts.Sound = CreateSound();
+            parts.Sound = createSound();
         }
         if (archetype.LightRadius > 0.0f)
         {
-            parts.Light = CreateLight();
+            parts.Light = new GameLight();
         }
 
         parts.Attach(owner, engineInstance, transform);
 
         Setup(parts, archetype);
 
-        if (instance != null)
-        {
-            instance.CopyFrom(parts);
-        }
+        instance?.CopyFrom(parts);
         if (owner != null)
         {
             ((ClientGameObject)owner).Effects.Add(parts);
@@ -120,15 +113,15 @@ public abstract class CreateEffectFactory
         EffectInstance parts = new EffectInstance(archetype, null, null, null);
         if (ClientConfig.IsOptionOn(ConfigOption.Particles) && archetype.VisualEffect != null && archetype.VisualEffect.Nickname.Value.Length != 0)
         {
-            parts.Effect = CreateEffect();
+            parts.Effect = createEffect();
         }
         if (archetype.SoundEffect != null)
         {
-            parts.Sound = CreateSound();
+            parts.Sound = createSound();
         }
         if (archetype.LightRadius > 0.0f)
         {
-            parts.Light = CreateLight();
+            parts.Light = new GameLight();
         }
 
         parts.SetTransform(transform);
@@ -140,10 +133,7 @@ public abstract class CreateEffectFactory
             return false;
         }
 
-        if (instance != null)
-        {
-            instance.CopyFrom(parts);
-        }
+        instance?.CopyFrom(parts);
         parts.Delete();
         return true;
     }

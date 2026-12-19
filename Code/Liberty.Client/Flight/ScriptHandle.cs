@@ -1,33 +1,23 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Flight;
 
 public class ScriptHandle
 {
-    public ScriptHandle()
-    {
-        Handle = -1;
-    }
+    public virtual void Delete() => Release();
 
-    protected virtual void Destruct()
-    {
-        Release();
-    }
-
-    public void Delete() => Destruct();
-
-    public void Create(Liberty.Engine.Scene.Animation.ScriptSet? scripts, int root, string? name)
-    {
-        Handle = EngineHost.Animation.CreateScriptInstance(scripts, root, name);
-    }
+    public void Create(Liberty.Engine.Scene.Animation.ScriptSet? scripts, EngineInstance? root, string? name) =>
+        Handle = scripts?.CreateInstance(root, name);
 
     public void Release()
     {
-        if (Handle != -1)
+        if (Handle != null)
         {
-            EngineHost.Animation.ScriptStop(Handle);
-            EngineHost.Animation.ReleaseScriptInstance(Handle);
-            Handle = -1;
+            Handle?.Stop();
+            Handle?.Dispose();
+            Handle = null;
         }
     }
 
-    public int Handle;
+    public Liberty.Engine.Scene.Animation.ScriptInstance? Handle;
 }

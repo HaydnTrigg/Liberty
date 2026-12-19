@@ -1,19 +1,14 @@
+using Liberty.Audio;
 using Liberty.Client.Audio;
+using Liberty.Files.Utf;
 
 namespace Liberty.Client.Common;
 
 public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
 {
-    public VoiceMessage(ArchetypeClient.VoiceArchetype voice)
-    {
-        Handle = -1;
-        this.Voice = voice;
-        Priority = 0;
-        Attenuation = 0;
-        ReferenceCount = 0;
-    }
+    public VoiceMessage(ArchetypeClient.VoiceArchetype voice) => this.Voice = voice;
 
-    public int Handle;
+    public SoundArchetype? Loaded;
     public ArchetypeClient.VoiceArchetype Voice;
     public sbyte Priority;
     public sbyte Attenuation;
@@ -22,42 +17,29 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
     public void CopyFrom(VoiceMessage other)
     {
         Nickname = other.Nickname;
-        Handle = other.Handle;
+        Loaded = other.Loaded;
         Voice = other.Voice;
         Priority = other.Priority;
         Attenuation = other.Attenuation;
         ReferenceCount = other.ReferenceCount;
     }
 
-    public override int GetHandle()
-    {
-        return Handle;
-    }
+    public override SoundArchetype? GetLoaded() => Loaded;
 
-    public override string GetFile()
-    {
-        return Voice.GetFile(Nickname.Id);
-    }
+    public override string GetFile() => Voice.GetFile(Nickname.Id);
 
-    public override SoundClass GetSoundType()
-    {
-        return SoundClass.Voice;
-    }
+    public override SoundClass GetSoundType() => SoundClass.Voice;
 
     public override bool AddRef()
     {
-        if (Handle == -1)
+        if (Loaded == null)
         {
-            global::Liberty.Files.FileSystems.FileSystem? utfFile = Voice.Open();
-            Handle = CreateHandle(this, utfFile);
-            if (utfFile != null)
-            {
-                utfFile.Release();
-            }
+            using UtfArchive? archive = Voice.Open();
+            Loaded = Load(this, archive);
         }
 
         ReferenceCount++;
-        return Handle != -1;
+        return Loaded != null;
     }
 
     public override int Release()
@@ -67,57 +49,30 @@ public class VoiceMessage : ArchetypeClient.VoiceMessageArchetype
             ReferenceCount--;
         }
 
-        if (ReferenceCount <= 0 && Handle != -1)
+        if (ReferenceCount <= 0 && Loaded != null)
         {
-            ClientSoundManager.Current.DestroyArchetype(Handle);
-            Handle = -1;
+            ClientSoundManager.Current.DestroyArchetype(Loaded);
+            Loaded = null;
         }
 
         return ReferenceCount;
     }
 
-    public override int GetReferenceCount()
-    {
-        return ReferenceCount;
-    }
+    public override int GetReferenceCount() => ReferenceCount;
 
-    public override int GetAttenuation()
-    {
-        return Attenuation;
-    }
+    public override int GetAttenuation() => Attenuation;
 
-    public override float GetMinDistance()
-    {
-        return -1.0f;
-    }
+    public override float GetMinDistance() => -1.0f;
 
-    public override float GetMaxDistance()
-    {
-        return -1.0f;
-    }
+    public override float GetMaxDistance() => -1.0f;
 
-    public override bool IsStreamed()
-    {
-        return false;
-    }
+    public override bool IsStreamed() => false;
 
-    public override bool Is2dSound()
-    {
-        return true;
-    }
+    public override bool Is2dSound() => true;
 
-    public override float GetPitch()
-    {
-        return 0.0f;
-    }
+    public override float GetPitch() => 0.0f;
 
-    public override ArchetypeClient.SoundArchetype? GetLodSound()
-    {
-        return this;
-    }
+    public override ArchetypeClient.SoundArchetype? GetLodSound() => this;
 
-    public override int GetPriority()
-    {
-        return Priority;
-    }
+    public override int GetPriority() => Priority;
 }

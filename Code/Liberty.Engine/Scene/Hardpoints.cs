@@ -1,100 +1,75 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Engine.Mathematics;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Scene;
 
-public sealed class Hardpoints(SceneEngine engine) : IEngineComponent
+public sealed class Hardpoints : IEngineComponent
 {
-    private readonly Dictionary<int, List<Hardpoint>> _archetypes = [];
-    private SceneEngine Engine { get; } = engine;
+    private static readonly ComponentSlot<List<Hardpoint>> s_hardpoints = new();
 
-    public bool Initialize(SceneEngine sceneEngine) => true;
-
-    public void CreateArchetype(int archetype, FileSystem files)
+    public void CreateArchetype(EngineArchetype archetype, UtfEntry root)
     {
+        if (root.Directory("Hardpoints") is not UtfEntry types)
+        {
+            return;
+        }
+
         List<Hardpoint>? hardpoints = null;
-
-        if (!files.SetCurrentDirectory("Hardpoints"))
+        foreach (UtfEntry type in types.Children)
         {
-            return;
-        }
-
-        nint typeSearch = files.FindFirst("*", out FindData typeFound);
-        if (typeSearch == FileSystem.InvalidHandle)
-        {
-            return;
-        }
-
-        do
-        {
-            if (!files.SetCurrentDirectory(typeFound.Name))
+            if (!type.IsDirectory)
             {
-                Log.Warning($"Hardpoints.CreateArchetype: '{typeFound.Name}' has old hardpoint layout.");
+                Log.Warning($"Hardpoints.CreateArchetype: '{type.Name}' has old hardpoint layout.");
                 continue;
             }
 
-            nint search = files.FindFirst("*.*", out FindData found);
-            if (search != FileSystem.InvalidHandle)
+            foreach (UtfEntry point in type.Children)
             {
-                do
+                if (!point.IsDirectory)
                 {
-                    if (!files.SetCurrentDirectory(found.Name))
-                    {
-                        continue;
-                    }
-
-                    if (hardpoints == null && !_archetypes.TryGetValue(archetype, out hardpoints))
-                    {
-                        hardpoints = [];
-                        _archetypes.Add(archetype, hardpoints);
-                    }
-
-                    Hardpoint hardpoint = new(PartName.FromName(found.Name));
-                    hardpoints.Add(hardpoint);
-
-                    ref HardpointInfo info = ref hardpoint.Info;
-                    info.Type = GetJointType(typeFound.Name);
-
-                    switch (info.Type)
-                    {
-                        case JointType.Revolute:
-                        case JointType.Prismatic:
-                            SceneFiles.ReadValue(files, "Axis", ref info.Axis);
-                            SceneFiles.ReadValue(files, "Min", ref info.Min);
-                            SceneFiles.ReadValue(files, "Max", ref info.Max);
-                            SceneFiles.ReadValue(files, "Position", ref info.Point);
-                            SceneFiles.ReadValue(files, "Orientation", ref info.Orientation);
-                            break;
-                        case JointType.Fixed:
-                            SceneFiles.ReadValue(files, "Position", ref info.Point);
-                            SceneFiles.ReadValue(files, "Orientation", ref info.Orientation);
-                            break;
-                        default:
-                            Log.Warning("Hardpoint: unknown hardpoint type, probably random garbage");
-                            break;
-                    }
-
-                    files.SetCurrentDirectory("..");
+                    continue;
                 }
-                while (files.FindNext(search, out found));
 
-                files.FindClose(search);
+                if (hardpoints == null && !archetype.TryGet(s_hardpoints, out hardpoints))
+                {
+                    hardpoints = [];
+                    archetype.Set(s_hardpoints, hardpoints);
+                }
+
+                Hardpoint hardpoint = new(PartName.FromName(point.Name));
+                hardpoints.Add(hardpoint);
+
+                ref HardpointInfo info = ref hardpoint.Info;
+                info.Type = GetJointType(type.Name);
+
+                switch (info.Type)
+                {
+                    case JointType.Revolute:
+                    case JointType.Prismatic:
+                        point.Read("Axis", ref info.Axis);
+                        point.Read("Min", ref info.Min);
+                        point.Read("Max", ref info.Max);
+                        point.Read("Position", ref info.Point);
+                        point.Read("Orientation", ref info.Orientation);
+                        break;
+                    case JointType.Fixed:
+                        point.Read("Position", ref info.Point);
+                        point.Read("Orientation", ref info.Orientation);
+                        break;
+                    default:
+                        Log.Warning("Hardpoint: unknown hardpoint type, probably random garbage");
+                        break;
+                }
             }
-
-            files.SetCurrentDirectory("..");
         }
-        while (files.FindNext(typeSearch, out typeFound));
-
-        files.FindClose(typeSearch);
-        files.SetCurrentDirectory("..");
     }
 
-    public bool RetrieveHardpointInfo(int archetype, PartName name, out HardpointInfo info)
+    internal static bool TryGet(EngineArchetype archetype, PartName name, out HardpointInfo info)
     {
-        if (_archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
+        if (archetype.TryGet(s_hardpoints, out List<Hardpoint>? hardpoints))
         {
             foreach (Hardpoint hardpoint in hardpoints)
             {
@@ -109,31 +84,26 @@ public sealed class Hardpoints(SceneEngine engine) : IEngineComponent
         return false;
     }
 
-    public void EnumerateHardpoints(Action<string> callback, int archetype)
+    internal static IEnumerable<string> NamesOf(EngineArchetype archetype)
     {
-        if (_archetypes.TryGetValue(archetype, out List<Hardpoint>? hardpoints))
+        if (archetype.TryGet(s_hardpoints, out List<Hardpoint>? hardpoints))
         {
             foreach (Hardpoint hardpoint in hardpoints)
             {
-                callback(hardpoint.Label);
+                yield return hardpoint.Label;
             }
         }
     }
 
-    public HardpointConnectResult Connect(int parent, PartName parentHardpoint, int child, PartName childHardpoint)
+    public HardpointConnectResult Connect(EngineInstance? parent, PartName parentHardpoint, EngineInstance? child, PartName childHardpoint)
     {
-        SceneEngine scene = Engine;
-        int parentArchetype;
-        int childArchetype = SceneEngine.InvalidIndex;
         HardpointConnectResult result;
 
-        if ((parentArchetype = scene.GetInstanceArchetype(parent)) == SceneEngine.InvalidIndex ||
-            !RetrieveHardpointInfo(parentArchetype, parentHardpoint, out HardpointInfo parentInfo))
+        if (parent is not { IsDestroyed: false } || !parent.Archetype.TryGetHardpoint(parentHardpoint, out HardpointInfo parentInfo))
         {
             result = HardpointConnectResult.ParentHardpointNotFound;
         }
-        else if ((childArchetype = scene.GetInstanceArchetype(child)) == SceneEngine.InvalidIndex ||
-            !RetrieveHardpointInfo(childArchetype, childHardpoint, out HardpointInfo childInfo))
+        else if (child is not { IsDestroyed: false } || !child.Archetype.TryGetHardpoint(childHardpoint, out HardpointInfo childInfo))
         {
             result = HardpointConnectResult.ChildHardpointNotFound;
         }
@@ -167,31 +137,16 @@ public sealed class Hardpoints(SceneEngine engine) : IEngineComponent
                     break;
             }
 
-            if (scene.CreateJoint(parent, child, joint))
+            if (parent?.Attach(child, joint) == true)
             {
                 result = HardpointConnectResult.Ok;
             }
         }
 
-        scene.ReleaseArchetype(childArchetype);
-        scene.ReleaseArchetype(parentArchetype);
-
         return result;
     }
 
-    public void DestroyArchetype(int archetype) => _archetypes.Remove(archetype);
-
-    public void CreateInstance(int instance, int archetype)
-    {
-    }
-
-    public void DestroyInstance(int instance)
-    {
-    }
-
-    public void UpdateInstance(int instance, float seconds)
-    {
-    }
+    public void DestroyArchetype(EngineArchetype archetype) => archetype.Clear(s_hardpoints);
 
     private static JointType GetJointType(string name)
     {

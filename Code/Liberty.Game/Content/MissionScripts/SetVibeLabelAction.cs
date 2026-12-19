@@ -12,8 +12,6 @@ public class SetVibeLabelAction : TriggerAction
 
     public SetVibeLabelAction(MissionBase mission) : base(mission)
     {
-        Min = 0.0f;
-        Max = 0.0f;
     }
 
     public override void Read(IniFileReader ini)

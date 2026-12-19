@@ -7,11 +7,9 @@ namespace Liberty.Client.Screens;
 
 public class TradeEquipmentListLine : IControlOwner
 {
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
-
-    public void Delete() => Destruct();
 
     public void Clear()
     {
@@ -50,13 +48,11 @@ public class TradeEquipmentListLine : IControlOwner
     public TradeEquipmentListLine(TradeEquipmentList? owner, WindowControl parent, in Vector position)
     {
         this.Owner = owner;
-        Item = null;
-        Shown = false;
         Vector zero = new Vector(0.0f, 0.0f, 0.0f);
         Vector infoFramePosition = new Vector(position.X + 0.029f, position.Y, position.Z);
         if (owner != null && owner.HasInfocardButtons)
         {
-            InfocardButton = parent.CreateButtonControl(new NeuroNetTrade.ControlName("InfoCard").ToString(),
+            InfocardButton = parent.CreateButtonControl(new NeuroNetTrade.ControlName("InfoCard").Text,
                 "interface\\multiplayer\\trade\\TRADE_question.3db", "interface\\multiplayer\\trade\\TRADE_question.3db",
                 null, null, infoFramePosition + new Vector(0.119f, 0.021f, 0.0f), null, zero, false, false, StringId.None, StringId.None, UserCommand.None);
             InfocardButton.UserObject = this;
@@ -66,26 +62,26 @@ public class TradeEquipmentListLine : IControlOwner
         }
         else
             InfocardButton = null;
-        InfoFrame = parent.CreateButtonControl(new NeuroNetTrade.ControlName("InfoFrame").ToString(),
+        InfoFrame = parent.CreateButtonControl(new NeuroNetTrade.ControlName("InfoFrame").Text,
             "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db",
             "interface\\multiplayer\\trade\\TRADE_plyr_item_info.3db", null, null, infoFramePosition, null, zero, true, false, StringId.None, StringId.None, UserCommand.None);
         InfoFrame.UserObject = this;
         InfoFrame.Size.Set(InfoFrame.Object);
-        IconFrame = parent.CreateButtonControl(new NeuroNetTrade.ControlName("IconFrame").ToString(),
+        IconFrame = parent.CreateButtonControl(new NeuroNetTrade.ControlName("IconFrame").Text,
             "interface\\multiplayer\\trade\\TRADE_item_view.3db", "interface\\multiplayer\\trade\\TRADE_item_view.3db",
             null, null, infoFramePosition - new Vector(0.175f, 0.0f, 0.0f), null, zero, true, false, StringId.None, StringId.None, UserCommand.None);
         IconFrame.UserObject = this;
         IconFrame.DrawWire = true;
         IconFrame.Size.Set(IconFrame.Object);
-        IconMesh = parent.CreateStatic(new NeuroNetTrade.ControlName("IconMesh").ToString(), "interface\\multiplayer\\trade\\TRADE_item_view.3db",
+        IconMesh = parent.CreateStatic(new NeuroNetTrade.ControlName("IconMesh").Text, "interface\\multiplayer\\trade\\TRADE_item_view.3db",
             infoFramePosition - new Vector(0.175f, 0.0f, 0.0f), null, zero, false, false, false, true, false, true, 100);
         IconMesh.UserObject = this;
         IconMesh.Size.Set(IconMesh.Object);
-        ItemName = parent.CreateText(new NeuroNetTrade.ControlName("ItemName").ToString(), "ItemName", infoFramePosition - new Vector(0.01f, 0.0f, 0.0f), null,
+        ItemName = parent.CreateText(new NeuroNetTrade.ControlName("ItemName").Text, "ItemName", infoFramePosition - new Vector(0.01f, 0.0f, 0.0f), null,
             0.23f, 0.066f, StringId.None, TextAlignment.Near, StringId.None, false);
-        ItemCount = parent.CreateText(new NeuroNetTrade.ControlName("ItemCount").ToString(), "ItemName", infoFramePosition + new Vector(0.03f, -0.01f, 0.0f), null,
+        ItemCount = parent.CreateText(new NeuroNetTrade.ControlName("ItemCount").Text, "ItemName", infoFramePosition + new Vector(0.03f, -0.01f, 0.0f), null,
             0.19f, 0.025f, StringId.None, TextAlignment.Far, StringId.None, false);
-        CargoBar = parent.MakeChild<CargoBarControl>(new NeuroNetTrade.ControlName("CargoBar").ToString(), "CargoBarControl");
+        CargoBar = parent.MakeChild<CargoBarControl>(new NeuroNetTrade.ControlName("CargoBar").Text, "CargoBarControl");
         CargoBar.Size = new Vector(0.0264f, 0.0032f, 0.0f);
         CargoBar.Offset = infoFramePosition - new Vector(0.176f, 0.0272f, 0.0f);
         CargoBar.Capacity = 100.0f;
@@ -102,8 +98,7 @@ public class TradeEquipmentListLine : IControlOwner
         CargoBar.Hide();
         ItemName.Hide();
         ItemCount.Hide();
-        if (InfocardButton != null)
-            InfocardButton.Hide();
+        InfocardButton?.Hide();
     }
 
     public void Show()
@@ -116,8 +111,7 @@ public class TradeEquipmentListLine : IControlOwner
         CargoBar.Show();
         ItemName.Show();
         ItemCount.Show();
-        if (InfocardButton != null)
-            InfocardButton.Hide();
+        InfocardButton?.Hide();
     }
 
     public void Highlight(bool enabled)
@@ -135,8 +129,7 @@ public class TradeEquipmentListLine : IControlOwner
         InfoFrame.ZOrder = order;
         CargoBar.ZOrder = order;
         ItemCount.ZOrder = order;
-        if (InfocardButton != null)
-            InfocardButton.ZOrder = order;
+        InfocardButton?.ZOrder = order;
     }
 
     public void SetItem(EquipmentItem item)
@@ -146,8 +139,7 @@ public class TradeEquipmentListLine : IControlOwner
         {
             IconMesh.SetModel("equipment\\models\\commodities\\nn_icons\\COMMOD_credits.3db", null);
             ItemName.ReplaceTextIds(ResourceStrings.IdsCreditsPrefix);
-            if (InfocardButton != null)
-                InfocardButton.Hide();
+            InfocardButton?.Hide();
             CargoBar.Used = 0.0f;
         }
         else

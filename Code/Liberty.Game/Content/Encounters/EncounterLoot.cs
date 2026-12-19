@@ -4,13 +4,7 @@ public class EncounterLoot : EncounterObject
 {
     public EncounterLoot()
     {
-        Owner = ObjectId.None;
-        Count = 0;
-        Kind = EncounterPartKind.None;
-        Goal = LootGoal.None;
-        CarrierClient = ClientId.None;
         CargoId = SubObjectIds.None;
-        Good = GoodId.None;
     }
 
     public ObjectId Owner;

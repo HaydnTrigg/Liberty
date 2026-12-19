@@ -1,7 +1,9 @@
+using System;
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
 using Liberty.Client.Screens;
 using Liberty.Game.Server;
+using Liberty.Network;
 
 namespace Liberty.Client;
 
@@ -31,8 +33,8 @@ public static class ListServer
             GameMode.SetMultiplayer(true);
         }
         LoadingProgress.Refresh();
-        ClientMain.Server = ServerConnect.GetServer();
-        ClientMain.ChatServer = ServerConnect.GetChatServer();
+        ClientMain.Server = ServerConnect.Server;
+        ClientMain.ChatServer = ServerConnect.ChatServer;
         if (!ClientMain.HasServer)
         {
             return false;
@@ -46,7 +48,7 @@ public static class ListServer
         startup.AllowPvp = true;
         startup.MultipleCharacters = true;
         startup.IniPath = iniFile;
-        startup.Port = global::Liberty.Network.HostSession.DefaultServerPort;
+        startup.Port = Protocol.DefaultServerPort;
         return ClientMain.Server.Startup(startup);
     }
 
@@ -108,7 +110,7 @@ public static class ListServer
 
     public static void LoadSettings(string file)
     {
-        global::System.Guid guid = default;
+        Guid guid = default;
         bool hasGuid = false;
         IniFileReader ini = new IniFileReader();
         ini.Open(file);
@@ -148,7 +150,7 @@ public static class ListServer
         }
         if (hasGuid)
         {
-            LoginManager.Instance.SetApplicationGuid(ref guid);
+            LoginManager.Instance.SetApplicationGuid(guid);
         }
     }
 
@@ -206,10 +208,7 @@ public static class ListServer
         return false;
     }
 
-    public static void HandleConnectError(global::Liberty.Network.ConnectResult error)
-    {
-        LoginManager.ConnectError = error;
-    }
+    public static void HandleConnectError(ConnectResult error) => LoginManager.ConnectError = error;
 
     internal const int StartupMaxPlayers = 1;
     private const uint LocalServerDllSize = 32;

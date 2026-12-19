@@ -19,13 +19,9 @@ internal class RealSynapse : Synapse
 		UpdateSynapse(edge, status);
 	}
 
-	public Core GetCore() { return LinkedObject.PhysicalCore; }
+	public RealSynapse? GetNext() => (RealSynapse?)Next;
 
-	public HullManager GetHullManager() { return GetObject().GetHullManager(); }
-
-	public RealSynapse? GetNext() { return (RealSynapse?)Next; }
-
-	public MinDistance GetMinDistance() { return (MinDistance)GetOwnerMinDistance(); }
+	public MinDistance GetMinDistance() => (MinDistance)OwnerMinDistance;
 
 	protected internal void RemoveExactSynapseFromObject()
 	{
@@ -36,19 +32,19 @@ internal class RealSynapse : Synapse
 		}
 		else
 		{
-			LinkedObject._exactSynapses = GetNext();
+			LinkedObject.ExactSynapses = GetNext();
 		}
 	}
 
 	protected internal void InsertExactSynapseInObject()
 	{
-		this.Next = LinkedObject._exactSynapses;
+		this.Next = LinkedObject.ExactSynapses;
 		if (this.Next != null)
 		{
 			this.Next.Previous = this;
 		}
 		this.Previous = null;
-		LinkedObject._exactSynapses = this;
+		LinkedObject.ExactSynapses = this;
 	}
 
 	protected internal void RemoveInvalidSynapseFromObject()
@@ -60,29 +56,26 @@ internal class RealSynapse : Synapse
 		}
 		else
 		{
-			LinkedObject._invalidSynapses = GetNext();
+			LinkedObject.InvalidSynapses = GetNext();
 		}
 	}
 
 	protected internal void InsertInvalidSynapseInObject()
 	{
-		this.Next = LinkedObject._invalidSynapses;
+		this.Next = LinkedObject.InvalidSynapses;
 		if (this.Next != null)
 		{
 			this.Next.Previous = this;
 		}
 		this.Previous = null;
-		LinkedObject._invalidSynapses = this;
+		LinkedObject.InvalidSynapses = this;
 	}
 
 	public float InsertInHullManager(float relativeHullTime)
 	{
-		PhysicsTime time = LinkedObject.GetEnvironment().GetCurrentTime();
-		return LinkedObject.ToReal().GetHullManager().InsertSynapse(this, time, relativeHullTime);
+		PhysicsTime time = LinkedObject.Environment.CurrentTime;
+		return LinkedObject.ToReal().HullManager.InsertSynapse(this, time, relativeHullTime);
 	}
 
-	public float InsertLazyInHullManager(float relativeHullTime)
-	{
-		return LinkedObject.ToReal().GetHullManager().InsertLazySynapse(this, relativeHullTime);
-	}
+	public float InsertLazyInHullManager(float relativeHullTime) => LinkedObject.ToReal().HullManager.InsertLazySynapse(this, relativeHullTime);
 }

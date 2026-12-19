@@ -5,7 +5,6 @@ public class CargoItemFinder : GameApi.CargoEnumerator
     public CargoItemFinder(GoodId good)
     {
         this.Good = good;
-        Found = false;
         Id = SubObjectIds.None;
     }
 

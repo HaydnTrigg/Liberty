@@ -13,6 +13,5 @@
     <ProjectReference Include="..\Liberty.Platform\Liberty.Platform.csproj" />
     <ProjectReference Include="..\Liberty.Files\Liberty.Files.csproj" />
     <ProjectReference Include="..\Liberty.Network\Liberty.Network.csproj" />
-    <ProjectReference Include="..\Liberty.Physics\Liberty.Physics.csproj" />
   </ItemGroup>
 </Project>

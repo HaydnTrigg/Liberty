@@ -3,12 +3,6 @@ namespace Liberty.Game.Content;
 
 public class MissionCreateInfo
 {
-    public MissionCreateInfo()
-    {
-        Creator = null;
-        Parameters = null;
-    }
-
     public void ReturnToCreator()
     {
         if (Creator != null)

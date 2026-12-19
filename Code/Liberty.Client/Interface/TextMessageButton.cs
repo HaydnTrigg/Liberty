@@ -2,24 +2,18 @@ namespace Liberty.Client.Interface;
 
 public class TextMessageButton : TextWindow
 {
-    public TextMessageButton()
-    {
-        Message = 0;
-    }
+    public TextMessageButton() => Message = 0;
 
     public override bool OnMouseButton(WindowEvent mouseEvent)
     {
-        if (mouseEvent.Type == WindowEventType.Pressed && mouseEvent.Key == -1 && Parent != null)
+        if (mouseEvent.Type == WindowEventType.Pressed && mouseEvent.Key == KeyMap.KeyButton0 && Parent != null)
         {
             return Parent.HandleCommand(WindowCommand.TextMessageButtonClicked, null, Message);
         }
         return false;
     }
 
-    public override void OnMouseEnter(in Vector mouse)
-    {
-        InterfaceSound.PlayRollover();
-    }
+    public override void OnMouseEnter(in Vector mouse) => InterfaceSound.PlayRollover();
 
     public int Message;
 

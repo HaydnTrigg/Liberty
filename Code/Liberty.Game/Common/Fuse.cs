@@ -35,11 +35,6 @@ public class Fuse
         return DeathFuse;
     }
 
-    public float GetLifetime()
-    {
-        return Lifetime;
-    }
-
     public ref readonly IdString GetName()
     {
         return ref Name;
@@ -251,7 +246,7 @@ public class Fuse
             {
                 Actions.RemoveAt(index);
                 action.Randomize();
-                if (AddAction(action.GetTriggerTime(), action) <= index)
+                if (AddAction(action.TriggerTime, action) <= index)
                 {
                     index++;
                 }

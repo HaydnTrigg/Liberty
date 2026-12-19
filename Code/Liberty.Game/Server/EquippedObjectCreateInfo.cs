@@ -6,14 +6,8 @@ public class EquippedObjectCreateInfo
 {
     public EquippedObjectCreateInfo()
     {
-        Id = ObjectId.None;
-        ArchetypeId = ArchetypeId.None;
-        Base = BaseId.None;
         Vibe = -1;
-        VoiceId = 0;
         HitPoints = -1;
-        Loadout = 0;
-        Flagged = false;
     }
 
     public virtual void Clear()

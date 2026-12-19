@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Files.FileSystems;
+using Liberty.Files;
+using Liberty.Files.Utf;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
@@ -35,7 +38,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
     public float FloorHeight { get; private set; }
 
-    public int Root => _parts.Length == 0 || !_parts[0].HasSkeleton ? SceneEngine.InvalidIndex : _parts[0].Skeleton.Root;
+    public EngineInstance? Root => _parts.Length == 0 || !_parts[0].HasSkeleton ? null : _parts[0].Skeleton.Root;
 
     private Transform RootTransform => _parts[0].Skeleton.Bones[0].Transform;
 
@@ -46,21 +49,15 @@ public sealed class DeformableObject : IAnimationEventHandler
         return new Quaternion(new Vector(0, 1, 0), angle);
     }
 
-    private static int ReadFractions(FileSystem file, float[] fractions)
+    private static int ReadFractions(UtfEntry levels, float[] fractions)
     {
-        nint handle = file.OpenChild(SceneFiles.Describe("Fractions"));
-        if (handle == FileSystem.InvalidHandle)
+        if (levels.File("Fractions") is not UtfEntry fractionsFile)
         {
             return 0;
         }
 
-        uint count = file.GetSize(handle, out _) / sizeof(float);
-        int fractionCount = (int)Math.Min((uint)fractions.Length, count);
-
-        byte[] bytes = new byte[fractionCount * sizeof(float)];
-        file.Read(handle, bytes, out uint read);
-        Buffer.BlockCopy(bytes, 0, fractions, 0, (int)Math.Min(read, (uint)bytes.Length) / sizeof(float) * sizeof(float));
-        file.CloseHandle(handle);
+        int fractionCount = (int)Math.Min((uint)fractions.Length, fractionsFile.Size / sizeof(float));
+        fractionsFile.Read(MemoryMarshal.AsBytes(fractions.AsSpan(0, fractionCount)));
         return fractionCount;
     }
 
@@ -77,8 +74,6 @@ public sealed class DeformableObject : IAnimationEventHandler
             DeformPartDescription description = descriptions[partIndex];
 
             string? name = description.FileName;
-            FileSystem? parent = null;
-
             if (name == null)
             {
                 if (description.Meshes.Length == 0 || description.Meshes[0].MeshName is not string meshName)
@@ -86,49 +81,29 @@ public sealed class DeformableObject : IAnimationEventHandler
                     return false;
                 }
                 name = meshName;
-                parent = description.Meshes[0].MeshParent;
             }
 
-            FileSystem? file;
-            GeneralResult opened = parent != null
-                ? parent.CreateInstance(SceneFiles.Describe(name), out file)
-                : FileSystemFactory.Create(SceneFiles.Describe(name), out file);
-            if (opened != GeneralResult.Ok || file == null)
+            using UtfArchive? archive = DataFolder.OpenArchive(name);
+            if (archive == null || !CreatePart(_parts[partIndex], description, name, archive.Root))
             {
                 return false;
             }
-
-            try
-            {
-                if (!CreatePart(_parts[partIndex], description, name, file))
-                {
-                    return false;
-                }
-            }
-            finally
-            {
-                file.Release();
-            }
         }
 
-        Hardpoints? hardpoints = _engine.GetComponent<Hardpoints>();
-        if (hardpoints == null)
-        {
-            Log.Warning("Deform: Unable to acquire IID_IHardpoint, unable to continue");
-        }
-        Dictionary<uint, (int First, int Second)> pairs = [];
+        Hardpoints hardpoints = _engine.Hardpoints;
+        Dictionary<uint, (EngineInstance? First, EngineInstance? Second)> pairs = [];
         EnumerateHardpoints((bone, hardpoint) =>
         {
             uint crc = PartName.FromName(hardpoint).Crc;
-            (int first, int second) = pairs.TryGetValue(crc, out (int, int) pair) ? pair : (SceneEngine.InvalidIndex, SceneEngine.InvalidIndex);
-            if (first == SceneEngine.InvalidIndex)
+            (EngineInstance? first, EngineInstance? second) = pairs.TryGetValue(crc, out (EngineInstance?, EngineInstance?) pair) ? pair : (null, null);
+            if (first == null)
             {
                 first = bone;
             }
             else
             {
                 second = bone;
-                if (hardpoints == null || hardpoints.Connect(first, PartName.FromName(hardpoint), second, PartName.FromName(hardpoint)) != HardpointConnectResult.Ok)
+                if (hardpoints.Connect(first, PartName.FromName(hardpoint), second, PartName.FromName(hardpoint)) != HardpointConnectResult.Ok)
                 {
                     Log.Error($"Deformable: create: cannot connect parts {hardpoint}<->{hardpoint}");
                 }
@@ -142,17 +117,17 @@ public sealed class DeformableObject : IAnimationEventHandler
             for (int boneIndex = 1; boneIndex < skeleton.NextBone; boneIndex++)
             {
                 BoneInstance bone = skeleton.Bones[boneIndex];
-                if (_engine.GetInstanceParent(bone.Index) == SceneEngine.InvalidIndex)
+                if (bone.Instance?.Parent == null)
                 {
-                    _engine.DestroyInstance(bone.Index);
-                    bone.Index = SceneEngine.InvalidIndex;
+                    bone.Instance?.Destroy();
+                    bone.Instance = null;
                 }
             }
         }
         return true;
     }
 
-    private bool CreatePart(DeformablePart part, DeformPartDescription description, string name, FileSystem file)
+    private bool CreatePart(DeformablePart part, DeformPartDescription description, string name, UtfEntry root)
     {
         int slash = name.LastIndexOf('\\');
         string fileName = slash >= 0 ? name[(slash + 1)..] : name;
@@ -160,7 +135,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         string baseName = dot >= 0 ? fileName[..dot] : fileName;
 
         SkeletonArchetype skeletonArchetype = new(_engine);
-        if (!skeletonArchetype.Load("skel_" + baseName, file))
+        if (!skeletonArchetype.Load("skel_" + baseName, root))
         {
             Log.Warning("couldnt load skeleton");
             skeletonArchetype.Release();
@@ -172,7 +147,8 @@ public sealed class DeformableObject : IAnimationEventHandler
         float[] fractions = new float[MaximumPartMeshes];
         Array.Fill(fractions, 1.0f);
 
-        int lodCount = file.SetCurrentDirectory("MultiLevel") ? ReadFractions(file, fractions) : 1;
+        UtfEntry? levels = root.Directory("MultiLevel");
+        int lodCount = levels is UtfEntry multiLevel ? ReadFractions(multiLevel, fractions) : 1;
         if (lodCount > description.MeshCount)
         {
             lodCount = description.MeshCount;
@@ -186,49 +162,37 @@ public sealed class DeformableObject : IAnimationEventHandler
         }
         else
         {
-            uint level = 0;
-            nint search = file.FindFirst("Mesh*", out FindData found);
-            if (search != FileSystem.InvalidHandle)
+            UtfEntry[] found = [.. (levels ?? root).Children.Where(entry => entry.Name.StartsWith("Mesh", StringComparison.OrdinalIgnoreCase))];
+            for (uint level = 0; level < found.Length; level++)
             {
-                do
+                if (level == 0)
                 {
-                    if (level == 0)
+                    if (description.SkipFirstLod)
                     {
-                        if (description.SkipFirstLod)
-                        {
-                            continue;
-                        }
-                    }
-                    else if (description.SkipHighLods)
-                    {
-                        break;
-                    }
-
-                    if (file.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? meshFile) == GeneralResult.Ok && meshFile != null)
-                    {
-                        string meshName = baseName + (char)('0' + level);
-                        bool dynamic = level < description.DynamicLodCount;
-
-                        DeformableMesh? mesh = _component.CreateMesh(skeleton, meshFile, meshName, dynamic);
-                        meshFile.Release();
-                        if (mesh != null)
-                        {
-                            description.Meshes[meshes.Count].LodFraction = fractions[level < MaximumPartMeshes ? level : MaximumPartMeshes - 1];
-                            meshes.Add(mesh);
-                            if (meshes.Count >= lodCount)
-                            {
-                                break;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        meshFile?.Release();
+                        continue;
                     }
                 }
-                while (++level != 0 && file.FindNext(search, out found));
+                else if (description.SkipHighLods)
+                {
+                    break;
+                }
 
-                file.FindClose(search);
+                if (found[level].OpenDirectory() is UtfEntry meshFile)
+                {
+                    string meshName = baseName + (char)('0' + level);
+                    bool dynamic = level < description.DynamicLodCount;
+
+                    DeformableMesh? mesh = _component.CreateMesh(skeleton, meshFile, meshName, dynamic);
+                    if (mesh != null)
+                    {
+                        description.Meshes[meshes.Count].LodFraction = fractions[level < MaximumPartMeshes ? level : MaximumPartMeshes - 1];
+                        meshes.Add(mesh);
+                        if (meshes.Count >= lodCount)
+                        {
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -251,9 +215,9 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         if (_parts.Length != 0)
         {
-            int root = Root;
+            EngineInstance? root = Root;
 
-            List<int> loose = [];
+            List<EngineInstance> loose = [];
             foreach (DeformablePart part in _parts)
             {
                 if (part.HasSkeleton)
@@ -262,16 +226,16 @@ public sealed class DeformableObject : IAnimationEventHandler
                 }
             }
 
-            if (root != SceneEngine.InvalidIndex)
+            if (root != null)
             {
-                _engine.DestroyInstance(root);
+                root?.Destroy();
             }
 
-            foreach (int instance in loose)
+            foreach (EngineInstance instance in loose)
             {
                 if (instance != root)
                 {
-                    _engine.DestroyInstance(instance);
+                    instance?.Destroy();
                 }
             }
 
@@ -323,7 +287,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         return first;
     }
 
-    public void Render(IRenderCamera camera, IMaterial? material)
+    public void Render(IRenderCamera camera, MaterialBase? material)
     {
         Visibility visibility = Visibility.Undetermined;
 
@@ -348,23 +312,23 @@ public sealed class DeformableObject : IAnimationEventHandler
             visibility = partIndex == 0 ? partVisibility : CombineVisibility(visibility, partVisibility);
         }
 
-        if (visibility >= Visibility.PartiallyVisible && _component.Graphics != null)
+        if (visibility >= Visibility.PartiallyVisible)
         {
-            Visibility childVisibility = _component.Graphics.RenderInstance(camera, Root, 1.0f,
-                new Meshes.RenderOptions { SkipCulling = true, Lod = Meshes.LodMode.Relative }, material);
+            Visibility childVisibility = _component.Renderer.RenderInstance(camera, Root, 1.0f,
+                new Meshes.RenderOptions { SkipCulling = true, Lod = Meshes.LodMode.Relative }, null, material);
             visibility = CombineVisibility(visibility, childVisibility);
         }
     }
 
-    public int StartMotion(ScriptSet? set, string scriptName, float startTime, float transitionDuration, float timeScale = 1.0f,
-        float weight = 1.0f, AnimationOptions options = default, float heading = -1.0f, nint motionUserData = 0)
+    public ScriptInstance? StartMotion(ScriptSet? set, string scriptName, float startTime, float transitionDuration, float timeScale = 1.0f,
+        float weight = 1.0f, AnimationOptions options = default, float heading = -1.0f)
     {
-        int result = -1;
+        ScriptInstance? result = null;
 
         Update();
 
-        int instance = _animation.CreateScriptInstance(set, Root, scriptName, this, motionUserData);
-        if (instance == -1)
+        ScriptInstance? instance = set?.CreateInstance(Root, scriptName, this);
+        if (instance == null)
         {
             return result;
         }
@@ -376,7 +340,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         Vector offset = new(0, 0, 0);
         if (startTime > 0)
         {
-            if (_animation.GetRootOffset(instance, out Vector rootOffset, options, startTime, timeScale, transitionDuration, weight, scale))
+            if (instance.GetRootOffset(out Vector rootOffset, options, startTime, timeScale, transitionDuration, weight, scale))
             {
                 offset = rootOffset;
                 offset.Z = 0;
@@ -388,7 +352,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             }
         }
 
-        float animationHeight = _animation.GetScriptStartHeight(set, scriptName, out float scriptStartHeight) ? scale * scriptStartHeight : _lastHeight;
+        float animationHeight = set?.TryGetStartHeight(scriptName, out float scriptStartHeight) == true ? scale * scriptStartHeight : _lastHeight;
 
         float startHeight = FloorHeight + animationHeight;
         Vector heightPosition = offset + new Vector(position.X, startHeight, position.Z);
@@ -397,14 +361,14 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         Transform start = new(new Matrix3(headingQuaternion), heightPosition);
 
-        if (0 <= _animation.ScriptStart(instance, options, startTime, timeScale, transitionDuration, weight, scale, start))
+        if (0 <= instance.Start(options, startTime, timeScale, transitionDuration, weight, scale, start))
         {
             _activeScripts.Add(new ScriptLink { Instance = instance });
             result = instance;
         }
         else
         {
-            _animation.ReleaseScriptInstance(instance);
+            instance.Dispose();
         }
         return result;
     }
@@ -418,7 +382,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         _activeScripts.Clear();
     }
 
-    public void StopSingleMotion(int instance)
+    public void StopSingleMotion(ScriptInstance? instance)
     {
         for (int scriptIndex = 0; scriptIndex < _activeScripts.Count; scriptIndex++)
         {
@@ -447,9 +411,9 @@ public sealed class DeformableObject : IAnimationEventHandler
                     remove = true;
                 }
             }
-            else if (_animation.ScriptIsDone(link.Instance))
+            else if (link.Instance?.IsDone == true)
             {
-                _animation.ReleaseScriptInstance(link.Instance);
+                link.Instance?.Dispose();
                 remove = true;
             }
 
@@ -485,9 +449,9 @@ public sealed class DeformableObject : IAnimationEventHandler
 
             float animationHeight;
             float heightChange;
-            if (_animation.GetScriptStartHeight(link.Instance, out float scriptStartHeight))
+            if (link.Instance is ScriptInstance script && script.TryGetStartHeight(out float scriptStartHeight))
             {
-                _animation.GetRootData(link.Instance, out _, out Vector offset);
+                script.GetRootData(out _, out Vector offset);
                 heightChange = offset.Y;
                 animationHeight = scriptStartHeight;
             }
@@ -504,7 +468,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             adjusted.Y = desiredHeight;
             newPosition = adjusted;
 
-            _animation.ChangeScriptPosition(link.Instance, adjusted);
+            link.Instance?.ChangePosition(adjusted);
             changed = true;
         }
 
@@ -513,7 +477,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             newPosition.Y = _lastHeight + FloorHeight;
         }
 
-        _engine.SetPosition(Root, newPosition);
+        Root?.Position = newPosition;
     }
 
     public void SetOrientation(in Matrix3 orientation)
@@ -522,11 +486,11 @@ public sealed class DeformableObject : IAnimationEventHandler
         {
             if (!link.IsAim)
             {
-                _animation.ChangeScriptOrientation(link.Instance, orientation);
+                link.Instance?.ChangeOrientation(orientation);
             }
         }
 
-        _engine.SetOrientation(Root, orientation);
+        Root?.Orientation = orientation;
     }
 
     public void SetFloorHeight(float height)
@@ -545,9 +509,9 @@ public sealed class DeformableObject : IAnimationEventHandler
             float heightChange;
             float currentHeight;
             float animationHeight;
-            if (_animation.GetScriptStartHeight(link.Instance, out float scriptStartHeight))
+            if (link.Instance is ScriptInstance script && script.TryGetStartHeight(out float scriptStartHeight))
             {
-                _animation.GetRootData(link.Instance, out Vector absolute, out Vector offset);
+                script.GetRootData(out Vector absolute, out Vector offset);
                 currentHeight = absolute.Y;
                 heightChange = offset.Y;
                 animationHeight = scriptStartHeight;
@@ -565,7 +529,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             float difference = desiredHeight - currentHeight;
             if (Math.Abs(difference) > FloatEpsilon)
             {
-                _animation.AdjustStartPosition(link.Instance, new Vector(0, difference, 0));
+                link.Instance?.AdjustStartPosition(new Vector(0, difference, 0));
             }
         }
     }
@@ -578,22 +542,18 @@ public sealed class DeformableObject : IAnimationEventHandler
         return _activeScripts.Count;
     }
 
-    public void EnumerateHardpoints(Action<int, string> callback)
+    public void EnumerateHardpoints(Action<EngineInstance?, string> callback)
     {
-        Hardpoints? hardpoints = _engine.GetComponent<Hardpoints>();
-        if (hardpoints == null)
-        {
-            Log.Warning("Deform: Unable to acquire IID_IHardpoint, unable to continue");
-            return;
-        }
-
         foreach (DeformablePart part in _parts)
         {
             SkeletonInstance skeleton = part.Skeleton;
             for (int boneIndex = 0; boneIndex < skeleton.NextBone; boneIndex++)
             {
-                int bone = skeleton.Bones[boneIndex].Index;
-                hardpoints.EnumerateHardpoints(name => callback(bone, name), skeleton.Archetype.Bones[boneIndex].Archetype);
+                EngineInstance? bone = skeleton.Bones[boneIndex].Instance;
+                foreach (string name in skeleton.Archetype.Bones[boneIndex].Archetype?.HardpointNames ?? [])
+                {
+                    callback(bone, name);
+                }
             }
         }
     }
@@ -644,15 +604,14 @@ public sealed class DeformableObject : IAnimationEventHandler
 
     public ScriptLink? StartAim(AimDescription description, float transitionDuration)
     {
-        int root = Root;
+        EngineInstance? root = Root;
 
-        List<int> chain = [];
+        List<EngineInstance> chain = [];
         bool childOffset = false;
 
-        for (int instance = description.EndEffector; instance != description.Root; instance = _engine.GetInstanceParent(instance))
+        for (EngineInstance? instance = description.EndEffector; instance != description.Root; instance = instance.Parent)
         {
-            JointInfo? joint = instance != SceneEngine.InvalidIndex ? _engine.GetJointInfo(instance) : null;
-            if (joint is not JointInfo info)
+            if (instance?.JointInfo is not JointInfo info)
             {
                 Log.Warning("DeformableObject.StartAim: root is not above the end effector -- exiting");
                 return null;
@@ -669,8 +628,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         for (int chainIndex = 0; chainIndex < chain.Count; chainIndex++)
         {
-            _animation.IsInstanceExcluded(chain[chainIndex], out bool blocked);
-            if (blocked)
+            if (_animation.IsInstanceExcluded(chain[chainIndex]))
             {
                 while (chainIndex-- > 0)
                 {
@@ -688,7 +646,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         {
             Log.Warning($"too many joints specified for ik event. {chain.Count} / {IKScriptLink.MaximumJoints}");
 
-            foreach (int joint in chain)
+            foreach (EngineInstance joint in chain)
             {
                 _animation.IncludeInstance(joint);
             }
@@ -696,9 +654,9 @@ public sealed class DeformableObject : IAnimationEventHandler
         }
 
         chain.Reverse();
-        int[] joints = [.. chain];
+        EngineInstance[] joints = [.. chain];
 
-        IKScriptLink aim = new(_engine, _animation, description, joints, childOffset);
+        IKScriptLink aim = new(_animation, description, joints, childOffset);
         ScriptLink link = new() { Aim = aim };
         _activeScripts.Add(link);
 
@@ -708,7 +666,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             Options = new() { Overlay = description.Overlay },
         };
 
-        Span<float> state = new float[Pose.FloatCount];
+        Span<float> state = stackalloc float[Pose.FloatCount];
         for (int jointIndex = 0; jointIndex < joints.Length; jointIndex++)
         {
             Target target = new() { Type = TargetType.Joint, Instance = joints[jointIndex] };
@@ -718,7 +676,7 @@ public sealed class DeformableObject : IAnimationEventHandler
             _animation.Start(channel, parameters);
 
             Quaternion.Identity.CopyTo(state);
-            _engine.GetJointState(joints[jointIndex], state);
+            joints[jointIndex].GetJointState(state);
             aim.PreferredOrientations[jointIndex] = new Matrix3(Quaternion.From(state));
         }
 
@@ -734,7 +692,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         aim.Done = true;
 
-        for (int instance = aim.EndEffector; instance != aim.Root && instance != SceneEngine.InvalidIndex; instance = _engine.GetInstanceParent(instance))
+        for (EngineInstance? instance = aim.EndEffector; instance != aim.Root && instance != null; instance = instance.Parent)
         {
             _animation.IncludeInstance(instance);
         }
@@ -744,7 +702,7 @@ public sealed class DeformableObject : IAnimationEventHandler
     {
         foreach (ScriptLink link in _activeScripts)
         {
-            if (!link.IsAim && _animation.ScriptContainsChannel(link.Instance, channel))
+            if (!link.IsAim && link.Instance?.ContainsChannel(channel) == true)
             {
                 return link;
             }
@@ -752,11 +710,7 @@ public sealed class DeformableObject : IAnimationEventHandler
         return null;
     }
 
-    void IAnimationEventHandler.OnEvent(nint userSupplied, ReadOnlySpan<AnimationEvent> events)
-    {
-    }
-
-    void IAnimationEventHandler.OnLoop(ChannelObject channel, ref Transform transform, nint userSupplied)
+    void IAnimationEventHandler.OnLoop(ChannelObject channel, ref Transform transform)
     {
         if (FindScript(channel) is not ScriptLink link)
         {
@@ -765,7 +719,7 @@ public sealed class DeformableObject : IAnimationEventHandler
 
         Vector position = transform.Translation;
 
-        float animationHeight = _animation.GetScriptStartHeight(link.Instance, out float scriptStartHeight) ? scriptStartHeight : _lastHeight;
+        float animationHeight = link.Instance is ScriptInstance script && script.TryGetStartHeight(out float scriptStartHeight) ? scriptStartHeight : _lastHeight;
 
         float height = FloorHeight + animationHeight;
 

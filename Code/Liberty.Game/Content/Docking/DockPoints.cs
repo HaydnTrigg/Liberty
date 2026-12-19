@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Players;
@@ -56,7 +57,7 @@ public static class DockPoints
 
             case TerminalType.Ring:
             {
-                bool overLandingPad = global::System.MathF.Abs(point.X - position.X) < 10.0 && global::System.MathF.Abs(point.Z - position.Z) < 10.0;
+                bool overLandingPad = MathF.Abs(point.X - position.X) < 10.0 && MathF.Abs(point.Z - position.Z) < 10.0;
                 if (overLandingPad)
                 {
                     return true;
@@ -64,7 +65,7 @@ public static class DockPoints
 
                 Transform bay = new(orientation, point);
                 Vector farEnd = bay.RotateTranslate(new Vector(0.0f, 0.0f, -5000.0f));
-                bool onApproachLine = global::System.MathF.Abs(5000.0f - ((position - farEnd).Magnitude() + (position - point).Magnitude())) < 25.0;
+                bool onApproachLine = MathF.Abs(5000.0f - ((position - farEnd).Magnitude() + (position - point).Magnitude())) < 25.0;
                 if (onApproachLine)
                 {
                     return true;
@@ -172,7 +173,7 @@ public static class DockPoints
         {
             if (player != null)
             {
-                if (player.GetMission() != 0 && !mayDock)
+                if (player.Mission != 0 && !mayDock)
                 {
                     Player.SendNeuralNetMessage(player.Client, GameApi.GetNicknameId("dock_disallowed"));
                 }

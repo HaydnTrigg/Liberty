@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common;
 
-public abstract class ObjectAction : Node<ObjectAction>
+public abstract class ObjectAction
 {
     public abstract bool Update(float delta);
 

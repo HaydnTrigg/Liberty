@@ -1,6 +1,6 @@
 namespace Liberty.Game.Server;
 
-public enum DestroyType
+public enum DestroyType : byte
 {
     Vanish,
     Fuse,

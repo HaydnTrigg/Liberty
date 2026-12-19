@@ -3,31 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Files;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Common;
 
 public static class Mouse
 {
-    public static global::Liberty.Platform.Interop.Point Position = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
-    public static int Wheel = 0;
-    public static bool LeftDown = false;
-    public static bool RightDown = false;
-    public static bool MiddleDown = false;
+    public static Point Position = new Point { X = 0, Y = 0 };
+    public static int Wheel;
+    public static bool LeftDown;
+    public static bool RightDown;
+    public static bool MiddleDown;
 
-    public static bool IsEnabled()
-    {
-        return s_enabled;
-    }
-
-    public static void SetEnabled(bool enabled)
-    {
-        s_enabled = enabled;
-    }
-
-    public static bool IsArrowCursor()
-    {
-        return s_currentCursor != null && string.Equals(s_currentCursor.Name, "Arrow", StringComparison.OrdinalIgnoreCase);
-    }
+    public static bool IsArrowCursor() => s_currentCursor != null && string.Equals(s_currentCursor.Name, "Arrow", StringComparison.OrdinalIgnoreCase);
 
     public static void SetCursor(string? name, bool remember)
     {
@@ -49,7 +40,7 @@ public static class Mouse
         Cursor? cursor = FindCursor(name);
         if (cursor == null && name != null && name.Length != 0 && !string.Equals(name, "DEFAULT", StringComparison.OrdinalIgnoreCase))
         {
-            GameLog.Warning($"missing cursor ({name})");
+            Log.Warning($"missing cursor ({name})");
         }
 
         if (cursor != s_currentCursor)
@@ -64,8 +55,8 @@ public static class Mouse
 
     public static void LoadCursors()
     {
-        s_cursorShapes.Load("mouse.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
-        ReadCursors("mouse.ini", global::Liberty.Files.FileSystems.DataFolder.Files);
+        s_cursorShapes.Load("mouse.ini");
+        ReadCursors("mouse.ini");
         s_cursorsLoaded = true;
         SetCursor("DEFAULT", false);
     }
@@ -111,78 +102,73 @@ public static class Mouse
         RightDown = state.RightDown;
         MiddleDown = state.MiddleDown;
 
-        if (!IsEnabled())
+        if (!IsEnabled)
         {
             return;
         }
 
-        if (s_currentCursor != null)
-        {
-            s_currentCursor.Update(s_cursorShapes, (float)FrameTiming.GetTotalTime());
-        }
+        s_currentCursor?.Update(s_cursorShapes, (float)FrameTiming.TotalTime);
 
         if (!ClientConfig.IsOptionOn(ConfigOption.Interface) || !ClientConfig.IsOptionOn(ConfigOption.DrawMouse))
         {
             return;
         }
 
-        Cursor? cursor = s_currentCursor;
-        if (cursor == null)
+        if (s_currentCursor is not { } cursor)
         {
             return;
         }
 
-        Shape? shape = cursor.Shape;
-        if (shape == null)
+        if (cursor.Shape is not { } shape)
         {
             return;
         }
 
         OpenGl.OrthoScreen();
-        using global::Liberty.Graphics.ScopedRenderState depthEnableState = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
-        using global::Liberty.Graphics.ScopedRenderState cullModeState = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
-        using global::Liberty.Graphics.ScopedRenderState alphaTestState = global::Liberty.Graphics.ScopedRenderState.SetAlphaTestEnable(RenderHost.Pipeline, false);
+        using ScopedState<bool> depthEnableState = new(ref RenderHost.Pipeline.States.ZEnable, false);
+        using ScopedState<CullMode> cullModeState = new(ref RenderHost.Pipeline.States.CullMode, CullMode.None);
+        using ScopedState<bool> alphaTestState = new(ref RenderHost.Pipeline.States.AlphaTestEnable, false);
         OpenGl.BindTexture(shape.GetPipelineHandle(0));
 
         using ScopedTextureClamp clamp = new ScopedTextureClamp();
 
         OpenGl.Color4ubv(stackalloc byte[] { cursor.Red, cursor.Green, cursor.Blue, cursor.Alpha });
 
-        global::Liberty.Graphics.BlendFactor sourceBlend = global::Liberty.Graphics.BlendFactor.One;
-        global::Liberty.Graphics.BlendFactor destinationBlend = global::Liberty.Graphics.BlendFactor.Zero;
+        BlendFactor sourceBlend = BlendFactor.One;
+        BlendFactor destinationBlend = BlendFactor.Zero;
         switch (cursor.Blend)
         {
             case CursorBlend.Additive:
-                sourceBlend = global::Liberty.Graphics.BlendFactor.One;
-                destinationBlend = global::Liberty.Graphics.BlendFactor.One;
+                sourceBlend = BlendFactor.One;
+                destinationBlend = BlendFactor.One;
                 break;
 
             case CursorBlend.InverseColor:
-                sourceBlend = global::Liberty.Graphics.BlendFactor.One;
-                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceColor;
+                sourceBlend = BlendFactor.One;
+                destinationBlend = BlendFactor.InverseSourceColor;
                 break;
 
             case CursorBlend.AlphaAdditive:
-                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
-                destinationBlend = global::Liberty.Graphics.BlendFactor.One;
+                sourceBlend = BlendFactor.SourceAlpha;
+                destinationBlend = BlendFactor.One;
                 break;
 
             case CursorBlend.Alpha:
-                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
-                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceAlpha;
+                sourceBlend = BlendFactor.SourceAlpha;
+                destinationBlend = BlendFactor.InverseSourceAlpha;
                 break;
 
             case CursorBlend.AlphaInverseColor:
-                sourceBlend = global::Liberty.Graphics.BlendFactor.SourceAlpha;
-                destinationBlend = global::Liberty.Graphics.BlendFactor.InverseSourceColor;
+                sourceBlend = BlendFactor.SourceAlpha;
+                destinationBlend = BlendFactor.InverseSourceColor;
                 break;
         }
 
-        using global::Liberty.Graphics.ScopedRenderState sourceBlendState = global::Liberty.Graphics.ScopedRenderState.SetSourceBlend(RenderHost.Pipeline, sourceBlend);
-        using global::Liberty.Graphics.ScopedRenderState destinationBlendState = global::Liberty.Graphics.ScopedRenderState.SetDestinationBlend(RenderHost.Pipeline, destinationBlend);
-        using global::Liberty.Graphics.ScopedRenderState alphaBlendState = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, cursor.Blend != CursorBlend.None);
+        using ScopedState<BlendFactor> sourceBlendState = new(ref RenderHost.Pipeline.States.SourceBlend, sourceBlend);
+        using ScopedState<BlendFactor> destinationBlendState = new(ref RenderHost.Pipeline.States.DestinationBlend, destinationBlend);
+        using ScopedState<bool> alphaBlendState = new(ref RenderHost.Pipeline.States.AlphaBlendEnable, cursor.Blend != CursorBlend.None);
 
-        global::System.Span<float> corners = stackalloc float[8];
+        Span<float> corners = stackalloc float[8];
         if (cursor.GetCorners(corners, Position.X, Position.Y))
         {
             OpenGl.Begin(PrimitiveMode.Quads);
@@ -198,10 +184,8 @@ public static class Mouse
         }
     }
 
-    public static void SetWindowActive(bool active, int width, int height, bool fullscreen)
-    {
+    public static void SetWindowActive(bool active, int width, int height, bool fullscreen) =>
         global::Liberty.Platform.Input.Mouse.SetArea(active, width, height, fullscreen);
-    }
 
     public static void CensusCursors(CensusWriter census)
     {
@@ -233,14 +217,11 @@ public static class Mouse
     }
 
     internal const uint MaxCursors = 20;
-    internal static bool s_enabled = true;
+    public static bool IsEnabled { get; internal set; } = true;
 
     public class MouseSpeedOption : PerformanceOptions.CallbackClass
     {
-        public MouseSpeedOption() : base("mouse_speed")
-        {
-            NameTextId = (StringId)1501;
-        }
+        public MouseSpeedOption() : base("mouse_speed") => NameTextId = (StringId)1501;
 
         public override void Apply(float value)
         {
@@ -285,34 +266,34 @@ public static class Mouse
         public string Name = "";
         public Shape? Shape;
         public string ShapeName = "";
-        public float HotspotX = 0.0f;
-        public float HotspotY = 0.0f;
+        public float HotspotX;
+        public float HotspotY;
         public byte Red = 255;
         public byte Green = 255;
         public byte Blue = 255;
         public byte Alpha = 255;
         public CursorBlend Blend = CursorBlend.Additive;
         public float Scale = 1.0f;
-        public float Angle = 0.0f;
-        public float Spin = 0.0f;
-        public uint FrameCount = 0;
-        public uint ShownFrame = 0;
-        public float FramesPerSecond = 0.0f;
+        public float Angle;
+        public float Spin;
+        public uint FrameCount;
+        public uint ShownFrame;
+        public float FramesPerSecond;
         public string AnimationName = "";
 
-        public bool GetCorners(global::System.Span<float> corners, int screenX, int screenY)
+        public bool GetCorners(Span<float> corners, int screenX, int screenY)
         {
             float screenScale = DisplayManager.ScreenWidth / 800.0f;
             if (Shape == null)
             {
-                GameLog.Warning($"missing shape ({Name})");
+                Log.Warning($"missing shape ({Name})");
                 return false;
             }
 
             float width = (float)Shape.Width;
             float height = (float)Shape.Height;
-            float sine = (float)global::System.Math.Sin(Angle) * Scale * screenScale;
-            float cosine = (float)global::System.Math.Cos(Angle) * Scale * screenScale;
+            float sine = (float)Math.Sin(Angle) * Scale * screenScale;
+            float cosine = (float)Math.Cos(Angle) * Scale * screenScale;
             float originX = screenX - cosine * HotspotX + sine * HotspotY;
             float originY = screenY - sine * HotspotX - cosine * HotspotY;
 
@@ -345,7 +326,7 @@ public static class Mouse
                 Shape = shapes.FindShape(ShapeName);
                 if (Shape == null)
                 {
-                    GameLog.Warning($"missing cursor shape ({ShapeName})");
+                    Log.Warning($"missing cursor shape ({ShapeName})");
                 }
             }
 
@@ -360,20 +341,17 @@ public static class Mouse
     {
         public MouseEvent()
         {
-            Moved = false;
-            Button = 0;
         }
 
-        private static int[] s_buttonKeys = new int[] { KeyMap.KeyButton0, KeyMap.KeyButton1, KeyMap.KeyButton2, KeyMap.KeyButton3, KeyMap.KeyButton4, KeyMap.KeyButton5, KeyMap.KeyButton6, KeyMap.KeyButton7, KeyMap.KeyWheel };
+        private static readonly VirtualKey[] s_buttonKeys = new VirtualKey[] { KeyMap.KeyButton0, KeyMap.KeyButton1, KeyMap.KeyButton2, KeyMap.KeyButton3, KeyMap.KeyButton4, KeyMap.KeyButton5, KeyMap.KeyButton6, KeyMap.KeyButton7, KeyMap.KeyWheel };
 
         public MouseEvent(int button, bool pressed, bool doubleClick)
         {
-            Moved = false;
             this.Button = button;
 
             if ((uint)button >= 9)
             {
-                Key = 0;
+                Key = VirtualKey.None;
             }
             else
             {
@@ -388,11 +366,11 @@ public static class Mouse
         public int Button;
     }
 
-    internal static bool s_cursorsLoaded = false;
+    internal static bool s_cursorsLoaded;
     internal static Cursor? s_currentCursor;
     internal static string s_defaultCursorName = "";
-    internal static List<Cursor> s_cursors = [];
-    internal static ShapeMap s_cursorShapes = new();
+    internal static readonly List<Cursor> s_cursors = [];
+    internal static readonly ShapeMap s_cursorShapes = new();
 
     internal static Cursor? FindCursor(string? name)
     {
@@ -422,7 +400,7 @@ public static class Mouse
     {
         if (s_cursors.Count >= MaxCursors)
         {
-            GameLog.Warning($"too many cursors, {name} skipped");
+            Log.Warning($"too many cursors, {name} skipped");
             return null;
         }
 
@@ -432,17 +410,9 @@ public static class Mouse
         return cursor;
     }
 
-    internal static void ReadCursors(string file, global::Liberty.Files.FileSystems.FileSystem? directory)
+    internal static void ReadCursors(string file)
     {
-        string path;
-        if (directory != null)
-        {
-            path = Path.Join(directory.GetFileName(), file);
-        }
-        else
-        {
-            path = file;
-        }
+        string path = DataFolder.Path(file);
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
@@ -528,9 +498,9 @@ public static class Mouse
         {
             KeyMap.SendEvent(UserCommand.Move, false);
         }
-        else if (@event.Key != 0 && !KeyMap.MouseEvent(@event) && @event.Button == 0 && @event.Down)
+        else if (@event.Key != VirtualKey.None && !KeyMap.MouseEvent(@event) && @event.Button == 0 && @event.Down)
         {
-            NeuroNet.OnClick(WindowMessages.LeftButtonDown);
+            NeuroNet.OnClick(WindowMessage.LeftButtonDown);
         }
     }
 }

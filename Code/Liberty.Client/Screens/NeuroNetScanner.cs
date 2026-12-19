@@ -1,23 +1,21 @@
+using System;
 using Liberty.Client.Common;
-using Liberty.Client.Interface;
 using Liberty.Client.Flight;
+using Liberty.Client.Interface;
 
 namespace Liberty.Client.Screens;
 
 public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
 {
-    public override bool IsScanner()
-    {
-        return true;
-    }
+    public override bool IsScanner() => true;
 
-    public EquipmentItemList Cargo = new();
+    public readonly EquipmentItemList Cargo = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Cargo.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -30,18 +28,9 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
             {
                 Title.ReplaceTextIds(IdsScannerTitle);
             }
-            if (JettisonButton != null)
-            {
-                JettisonButton.Hide();
-            }
-            if (CashText != null)
-            {
-                CashText.Hide();
-            }
-            if (CargoLabel != null)
-            {
-                CargoLabel.Hide();
-            }
+            JettisonButton?.Hide();
+            CashText?.Hide();
+            CargoLabel?.Hide();
             if (FullCargoBar != null)
             {
                 FullCargoBar.Hide();
@@ -81,10 +70,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
         if (listedCount != ListedRowCount)
         {
             SelectedRow = -1;
-            if (ScrollBar != null)
-            {
-                ScrollBar.SetScrollRange(0, (int)(listedCount - 1));
-            }
+            ScrollBar?.SetScrollRange(0, (int)(listedCount - 1));
             if (FirstShownRow != 0 && FirstShownRow + VisibleRows > listedCount)
             {
                 if (listedCount > VisibleRows)
@@ -95,10 +81,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
                 {
                     FirstShownRow = 0;
                 }
-                if (ScrollBar != null)
-                {
-                    ScrollBar.SetScrollPosition((int)(FirstShownRow * 10));
-                }
+                ScrollBar?.SetScrollPosition((int)(FirstShownRow * 10));
             }
             ListedRowCount = listedCount;
             Update();
@@ -106,7 +89,7 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
 
         foreach (WindowControl? damage in RowDamage)
         {
-            (damage ?? throw new global::System.InvalidOperationException("A row has no damage bar.")).Hide();
+            (damage ?? throw new InvalidOperationException("A row has no damage bar.")).Hide();
         }
 
         if (SelectedRow == -1)
@@ -174,14 +157,12 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
             return;
         }
 
-        Window3D? window = WindowManager.CreateWindow("NN_Scanner", "NN_Scanner", null, null);
-        if (window == null)
+        if (WindowManager.CreateWindow("NN_Scanner", "NN_Scanner", null, null) is not { } window)
         {
             return;
         }
 
-        NeuroNetScanner? scanner = (NeuroNetScanner?)window.AsControl();
-        if (scanner != null)
+        if ((NeuroNetScanner?)window.AsControl() is { } scanner)
         {
             scanner.MoveTo(s_scannerPosition);
             scanner.SetCargo(cargo, shipArchetypeId);
@@ -196,10 +177,8 @@ public class NeuroNetScanner : NeuroNetInventory, Event.IHandler
 
     internal const uint VisibleRows = 5;
 
-    internal static bool MayOpen()
-    {
-        return Space.GetPlayer() != null && WindowManager.Find("NeuroNetMissionMessage") == null &&
+    internal static bool MayOpen() =>
+        Space.GetPlayer() != null && WindowManager.Find("NeuroNetMissionMessage") == null &&
             WindowManager.Find("NN_Trade") == null && !NeuroNet.IsWindowOpen() && !WindowManager.NeuroNetDialogOpen &&
             !FrameTiming.IsSuspended() && !Letterbox.IsOn();
-    }
 }

@@ -6,6 +6,7 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Files;
 using Liberty.Files.Text;
 using Liberty.Game.Common;
 
@@ -13,7 +14,6 @@ namespace Liberty.Client.Screens;
 
 public class NeuroNetHelp : WindowControl
 {
-
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The information window has no controls."); set; }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -22,11 +22,9 @@ public class NeuroNetHelp : WindowControl
         bool hasTarget = false;
         if (!Player.IsDocked())
         {
-            Ship? ship = Ship.Cast(Space.GetPlayer());
-            if (ship != null)
+            if (Ship.Cast(Space.GetPlayer()) is { } ship)
             {
-                SpaceObject? target = ship.GetTarget();
-                if (target != null)
+                if (ship.GetTarget() is { } target)
                 {
                     targetId = target.GetId();
                     hasTarget = true;
@@ -39,8 +37,7 @@ public class NeuroNetHelp : WindowControl
         Controls = new ControlSet(this);
         if (hasTarget)
         {
-            ClientGameObject? target = ObjectDatabase.FindById(targetId, ObjectKind.Any);
-            if (target != null)
+            if (ObjectDatabase.FindById(targetId, ObjectKind.Any) is { } target)
             {
                 ShowObject(target);
             }
@@ -48,7 +45,7 @@ public class NeuroNetHelp : WindowControl
         else
         {
             StringId systemName = StringId.None;
-            Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
+            Universe.StarSystem? system = Universe.GetSystem(Player.System);
             if (system != null)
             {
                 systemName = system.GetName();
@@ -63,12 +60,10 @@ public class NeuroNetHelp : WindowControl
                 {
                     string format = "";
                     int systemNameOffset = NeuroNet.BufferSize / 2;
-                    ResourceStrings.Load(NeuroNetArrivalText.IdsArrivalPlace, ref format, 64);
-                    string baseNameText = "";
-                    ResourceStrings.Load(baseName, ref baseNameText, NeuroNet.BufferSize / 2);
+                    format = ResourceStrings.Load(NeuroNetArrivalText.IdsArrivalPlace, 64);
+                    string baseNameText = ResourceStrings.Load(baseName, NeuroNet.BufferSize / 2);
                     NeuroNet.Write(NeuroNet.BufferCharacters, 0, NeuroNet.BufferSize / 2, baseNameText);
-                    string systemNameText = "";
-                    ResourceStrings.Load(systemName, ref systemNameText, NeuroNet.BufferSize / 2);
+                    string systemNameText = ResourceStrings.Load(systemName, NeuroNet.BufferSize / 2);
                     NeuroNet.Write(NeuroNet.BufferCharacters, systemNameOffset, NeuroNet.BufferSize / 2, systemNameText);
                     NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize,
                         ResourceFormat.FormatWide(format, NeuroNet.Buffer(), NeuroNet.Read(NeuroNet.BufferCharacters, systemNameOffset)));
@@ -99,22 +94,19 @@ public class NeuroNetHelp : WindowControl
             }
             else
             {
-                ClientGameObject? player = Space.GetPlayer();
-                if (player != null)
+                if (Space.GetPlayer() is { } player)
                 {
-                    string buffer = "";
-                    ResourceStrings.Load(systemName, ref buffer, NeuroNet.BufferSize);
+                    string buffer = ResourceStrings.Load(systemName, NeuroNet.BufferSize);
                     NeuroNet.Write(NeuroNet.BufferCharacters, 0, NeuroNet.BufferSize, buffer);
                     NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Buffer());
-                    ResourceStrings.Load(HudObjectText.IdsSystemSeparator, ref buffer, NeuroNet.BufferSize);
+                    buffer = ResourceStrings.Load(HudObjectText.IdsSystemSeparator, NeuroNet.BufferSize);
                     NeuroNet.Write(NeuroNet.BufferCharacters, 0, NeuroNet.BufferSize, buffer);
                     NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Text() + NeuroNet.Buffer());
                     NeuroNetNavMap.GetGridSquare(player.GetPosition(), ref buffer);
                     NeuroNet.Write(NeuroNet.BufferCharacters, 0, NeuroNet.BufferSize, buffer);
                     NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Text() + NeuroNet.Buffer());
                     AppendNeuroNetText(list);
-                    Universe.Zone? zone = NeuroNetNavMap.FindZone(Universe.RequireSystem(Player.GetSystem()), player.GetPosition(), true, false);
-                    if (zone != null)
+                    if (NeuroNetNavMap.FindZone(Universe.RequireSystem(Player.System), player.GetPosition(), true, false) is { } zone)
                     {
                         AppendText(list, "\n\n");
                         RichText.ReadInfocard(zone.GetName(), list);
@@ -160,8 +152,7 @@ public class NeuroNetHelp : WindowControl
         {
             return;
         }
-        SimpleObject? simple = SimpleObject.Cast(@object.Link.CommonObject);
-        if (simple == null)
+        if (SimpleObject.Cast(@object.Link.CommonObject) is not { } simple)
         {
             return;
         }
@@ -180,8 +171,7 @@ public class NeuroNetHelp : WindowControl
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Text() + name);
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Text().ToUpperInvariant());
             Controls.Title.ReplaceText(NeuroNet.Text());
-            string loaded = "";
-            ResourceStrings.Load(IdsNoInformation, ref loaded, NeuroNet.BufferSize);
+            string loaded = ResourceStrings.Load(IdsNoInformation, NeuroNet.BufferSize);
             NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, loaded);
             AppendNeuroNetText(list);
         }
@@ -274,8 +264,7 @@ public class NeuroNetHelp : WindowControl
                     }
                     else
                     {
-                        MissionObjective? objective = Player.GetObjective(index);
-                        if (objective != null)
+                        if (Player.GetObjective(index) is { } objective)
                         {
                             string formatted = "";
                             objective.Text.Format(ref formatted, NeuroNet.BufferSize);
@@ -290,14 +279,11 @@ public class NeuroNetHelp : WindowControl
             if (type == ObjectType.Loot)
             {
                 Controls.Title.ReplaceText(NeuroNet.Text());
-                Loot? loot = Loot.Cast(@object.Link.CommonObject);
-                if (loot != null)
+                if (Loot.Cast(@object.Link.CommonObject) is { } loot)
                 {
-                    Archetype.Equipment? contents = loot.ContentsArchetype();
-                    if (contents != null)
+                    if (loot.ContentsArchetype() is { } contents)
                     {
-                        GoodInfo? good = GoodList.FindByArchetype(contents.GetId());
-                        if (good != null)
+                        if (GoodList.FindByArchetype(contents.GetId()) is { } good)
                         {
                             infocard = good.IdsInfo;
                         }
@@ -318,8 +304,7 @@ public class NeuroNetHelp : WindowControl
                 RichText.ReadInfocard(infocard, list);
             }
 
-            EquippedObject? equippedObject = EquippedObject.Cast(@object.Link.CommonObject);
-            if (equippedObject != null)
+            if (EquippedObject.Cast(@object.Link.CommonObject) is { } equippedObject)
             {
                 StringId factionInfocard = StringId.None;
                 Reputation.Vibe.GetInfocard(equippedObject.GetVibe(), ref factionInfocard);
@@ -362,7 +347,7 @@ public class NeuroNetHelp : WindowControl
         }
         list.Nodes.Add(new RdlEntry(new StyleNode(TextStyle.Text)));
         LocationMarket market = new();
-        market.Init(baseData.GetPriceVariance(), baseData);
+        market.Init(baseData.PriceVariance, baseData);
 
         if (includeShips)
         {
@@ -374,8 +359,7 @@ public class NeuroNetHelp : WindowControl
             {
                 GoodInfo? packageInfo = GoodList.FindById(package.Entry.GoodId);
                 GoodInfo? hull = packageInfo != null ? GoodList.FindById(packageInfo.HullGoodId) : null;
-                Archetype.Ship? ship = hull != null ? Archetype.GetShip(hull.ShipArchetypeId) : null;
-                if (ship == null)
+                if ((hull != null ? Archetype.GetShip(hull.ShipArchetypeId) : null) is not { } ship)
                 {
                     continue;
                 }
@@ -520,8 +504,8 @@ public class NeuroNetHelp : WindowControl
         public StringId Infocard;
     }
 
-    internal static List<MissionCreatedSolar> s_missionCreatedSolars = [];
-    internal static bool s_missionCreatedSolarsRead = false;
+    internal static readonly List<MissionCreatedSolar> s_missionCreatedSolars = [];
+    internal static bool s_missionCreatedSolarsRead;
 
     internal static void ReadMissionCreatedSolars()
     {
@@ -531,8 +515,7 @@ public class NeuroNetHelp : WindowControl
         }
         s_missionCreatedSolarsRead = true;
 
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, "Universe\\MissionCreatedSolars.ini", null);
+        string path = DataFolder.Path("Universe\\MissionCreatedSolars.ini");
         IniFileReader ini = new();
         if (!ini.Open(path))
         {
@@ -596,8 +579,7 @@ public class NeuroNetHelp : WindowControl
 
     internal static void AppendString(StringId stringId)
     {
-        string buffer = "";
-        ResourceStrings.Load(stringId, ref buffer, NeuroNet.BufferSize);
+        string buffer = ResourceStrings.Load(stringId, NeuroNet.BufferSize);
         NeuroNet.Write(NeuroNet.BufferCharacters, 0, NeuroNet.BufferSize, buffer);
         NeuroNet.Write(NeuroNet.TextCharacters, 0, NeuroNet.BufferSize, NeuroNet.Text() + NeuroNet.Buffer());
     }
@@ -610,7 +592,8 @@ public class NeuroNetHelp : WindowControl
 
     internal static void LoadName(StringId stringId, ref string text)
     {
-        if (ResourceStrings.Load(stringId, ref text, 128) == 0)
+        text = ResourceStrings.Load(stringId, 128);
+        if (text.Length == 0)
         {
             text = "";
         }
@@ -641,10 +624,9 @@ public class NeuroNetHelp : WindowControl
         foreach (LocationMarketGood good in goods)
         {
             string name = "";
-            Archetype.Equipment? equipment = Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId));
-            if (equipment != null)
+            if (Archetype.GetEquipment(GoodList.GetArchetypeId(good.Entry.GoodId)) is { } equipment)
             {
-                ResourceStrings.Load(equipment.IdsName, ref name, 64);
+                name = ResourceStrings.Load(equipment.IdsName, 64);
             }
             named.Add((good, name));
         }

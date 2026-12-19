@@ -1,183 +1,152 @@
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
 
 namespace Liberty.Physics.Simulation;
 
 internal class PhantomController
 {
-	internal RealObject _realObject;
-	internal float _exitPolicyExtraRadius;
-	internal VectorList<IPhantomListener> _listeners = new VectorList<IPhantomListener>();
-	internal ActiveSet<MinDistanceBase> _setOfMinDistances;
-	private IntrudingObjectSet? _intruders;
-
-	public ActiveSet<RealObject> GetIntrudingObjects() { return _intruders?.Objects ?? throw new InvalidOperationException("The phantom keeps no set of intruding objects."); }
-	public ActiveSet<MinDistanceBase> GetIntrudingMinDistances() { return _setOfMinDistances; }
-	public RealObject GetObject() { return _realObject; }
+	public readonly RealObject PhantomObject;
+	public const float ExitPolicyExtraRadius = 0.5f;
+	internal PhysicsCollisionState? CollisionState;
+	internal IPhysicsPhantomUser? User;
+	public readonly SerialSet<MinDistanceBase> IntrudingMinDistances;
+	private ValueHashStore<int>? _intruderMinDistanceCounts;
 
 	public bool FullCollision;
 
-	public void AddPhantomListener(IPhantomListener listener)
+	public void Delete()
 	{
-		_listeners.Add(listener);
-	}
+		PhantomObject.ControllerPhantom = null;
+		_intruderMinDistanceCounts?.Delete();
+		_intruderMinDistanceCounts = null;
 
-	public void RemovePhantomListener(IPhantomListener listener)
-	{
-		_listeners.Remove(listener);
-	}
-
-	public void Delete() => Destruct();
-
-	protected virtual void Destruct()
-	{
-		for (int listenerIndex = _listeners.Count() - 1; listenerIndex >= 0; listenerIndex--)
-		{
-			IPhantomListener listener = _listeners.ElementAt(listenerIndex);
-			listener.PhantomIsGoingToBeDeletedEvent();
-		}
-		_realObject._controllerPhantom = null;
-		_intruders?.MinDistanceCounts.Delete();
-		_intruders?.Objects.Delete();
-		_intruders = null;
-
-		_setOfMinDistances.Delete();
+		IntrudingMinDistances.Delete();
 	}
 
 	internal void MinDistanceEnteredVolume(MinDistance minDistance)
 	{
-		_setOfMinDistances.AddElement(minDistance);
+		IntrudingMinDistances.AddElement(minDistance);
 
-		if (_intruders != null)
+		if (_intruderMinDistanceCounts != null)
 		{
 			RealObject otherObject;
-			if (minDistance.GetSynapse(0).GetObject() == _realObject)
+			if (minDistance.GetSynapse(0).LinkedObject == PhantomObject)
 			{
-				otherObject = minDistance.GetSynapse(1).GetObject();
+				otherObject = minDistance.GetSynapse(1).LinkedObject;
 			}
 			else
 			{
-				otherObject = minDistance.GetSynapse(0).GetObject();
+				otherObject = minDistance.GetSynapse(0).LinkedObject;
 			}
-			int minDistanceCount = _intruders.MinDistanceCounts.Find(otherObject);
+			int minDistanceCount = _intruderMinDistanceCounts.Find(otherObject);
 			if (minDistanceCount != 0)
 			{
-				_intruders.MinDistanceCounts.ChangeValue(otherObject, (minDistanceCount + 1));
+				_intruderMinDistanceCounts.ChangeValue(otherObject, (minDistanceCount + 1));
 			}
 			else
 			{
-				_intruders.MinDistanceCounts.Add(otherObject, 1);
-				_intruders.Objects.AddElement(otherObject);
+				_intruderMinDistanceCounts.Add(otherObject, 1);
+				if (otherObject.ClientData != null)
+				{
+					User?.ObjectEntered(otherObject.ClientData);
+				}
 			}
 		}
 
-		for (int listenerIndex = _listeners.Count() - 1; listenerIndex >= 0; listenerIndex--)
-		{
-			IPhantomListener listener = _listeners.ElementAt(listenerIndex);
-			listener.MinDistanceEnteredVolume(this, minDistance);
-		}
+		CollisionState?.MinDistanceEnteredVolume(this, minDistance);
 	}
 
 	internal void MinDistanceLeftVolume(MinDistance minDistance)
 	{
-		_setOfMinDistances.RemoveElement(minDistance);
-		if (_intruders != null)
+		IntrudingMinDistances.RemoveElement(minDistance);
+		if (_intruderMinDistanceCounts != null)
 		{
 			RealObject otherObject;
-			if (minDistance.GetSynapse(0).GetObject() == _realObject)
+			if (minDistance.GetSynapse(0).LinkedObject == PhantomObject)
 			{
-				otherObject = minDistance.GetSynapse(1).GetObject();
+				otherObject = minDistance.GetSynapse(1).LinkedObject;
 			}
 			else
 			{
-				otherObject = minDistance.GetSynapse(0).GetObject();
+				otherObject = minDistance.GetSynapse(0).LinkedObject;
 			}
-			int minDistanceCount = _intruders.MinDistanceCounts.Find(otherObject);
+			int minDistanceCount = _intruderMinDistanceCounts.Find(otherObject);
 			if (minDistanceCount > 1)
 			{
-				_intruders.MinDistanceCounts.ChangeValue(otherObject, (minDistanceCount - 1));
+				_intruderMinDistanceCounts.ChangeValue(otherObject, (minDistanceCount - 1));
 			}
 			else
 			{
-				_intruders.MinDistanceCounts.Remove(otherObject);
-				_intruders.Objects.RemoveElement(otherObject);
+				_intruderMinDistanceCounts.Remove(otherObject);
+				if (otherObject.ClientData != null)
+				{
+					User?.ObjectLeft(otherObject.ClientData);
+				}
 			}
 		}
 
-		for (int listenerIndex = _listeners.Count() - 1; listenerIndex >= 0; listenerIndex--)
-		{
-			IPhantomListener listener = _listeners.ElementAt(listenerIndex);
-			listener.MinDistanceLeftVolume(this, minDistance);
-		}
+		CollisionState?.MinDistanceLeftVolume(this, minDistance);
 	}
 
-	internal PhantomController(RealObject realObject, PhantomTemplate phantomTemplate)
+	internal PhantomController(RealObject realObject, bool manageIntrudingObjects, bool fullCollision)
 	{
-		_setOfMinDistances = new ActiveSet<MinDistanceBase>(16);
+		IntrudingMinDistances = new SerialSet<MinDistanceBase>(16);
 
-		_realObject = realObject;
-		if (phantomTemplate.ManageIntrudingObjects)
+		PhantomObject = realObject;
+		if (manageIntrudingObjects)
 		{
-			_intruders = new IntrudingObjectSet();
+			_intruderMinDistanceCounts = new ValueHashStore<int>(16);
 		}
 
-		if (_realObject.GetMovementState() == MovementType.Static)
+		if (PhantomObject.Flags.ObjectMovementState == MovementType.Static)
 		{
-			_realObject.SetMovementState(MovementType.StaticPhantom);
-			_realObject.GetEnvironment().GetMinDistanceManager().RecheckOctreeElement(_realObject);
+			PhantomObject.Flags.ObjectMovementState = MovementType.StaticPhantom;
+			PhantomObject.Environment.MinDistanceManager.RecheckOctreeElement(PhantomObject);
 		}
 
-		_exitPolicyExtraRadius = phantomTemplate.ExitPolicyExtraRadius;
-		FullCollision = phantomTemplate.FullCollision;
+		FullCollision = fullCollision;
 
+		for (RealSynapse? synapse = PhantomObject.InvalidSynapses; synapse != null; synapse = synapse.GetNext())
 		{
-			RealSynapse? synapse;
-			for (synapse = _realObject._invalidSynapses; synapse != null; synapse = synapse.GetNext())
+			MinDistance minDistance = synapse.GetMinDistance();
+			minDistance.Function = MinDistanceFunction.Phantom;
+
+			MinDistanceEnteredVolume(minDistance);
+			minDistance.IsInPhantomSet = true;
+		}
+
+		for (RealSynapse? synapse = PhantomObject.ExactSynapses; synapse != null; synapse = synapse.GetNext())
+		{
+			MinDistance minDistance = synapse.GetMinDistance();
+			minDistance.Function = MinDistanceFunction.Phantom;
+
+			if (minDistance.Length < 0.0f)
 			{
-				MinDistance minDistance = synapse.GetMinDistance();
-				minDistance.Function = MinDistanceFunction.Phantom;
-
 				MinDistanceEnteredVolume(minDistance);
 				minDistance.IsInPhantomSet = true;
 			}
-		}
-
-		{
-			RealSynapse? synapse;
-			for (synapse = _realObject._exactSynapses; synapse != null; synapse = synapse.GetNext())
+			else
 			{
-				MinDistance minDistance = synapse.GetMinDistance();
-				minDistance.Function = MinDistanceFunction.Phantom;
-
-				if (minDistance.GetLength() < 0.0f)
-				{
-					MinDistanceEnteredVolume(minDistance);
-					minDistance.IsInPhantomSet = true;
-				}
-				else
-				{
-					minDistance.IsInPhantomSet = false;
-				}
+				minDistance.IsInPhantomSet = false;
 			}
 		}
 
+		HullManager hullManager = PhantomObject.HullManager;
+		MinList sortedSynapses = hullManager.SortedSynapses;
+
+		MinListEnumerator listenerEnumerator = new MinListEnumerator(sortedSynapses);
+		HullListener? listener;
+		while ((listener = (HullListener?)listenerEnumerator.GetNextElement()) != null)
 		{
-			HullManager hullManager = _realObject.GetHullManager();
-			MinList sortedSynapses = hullManager.GetSortedSynapses();
+			if (listener.GetHullElementType() != HullElementType.Polygon) continue;
+			RealSynapse synapse = (RealSynapse)listener;
 
-			MinListEnumerator listenerEnumerator = new MinListEnumerator(sortedSynapses);
-			HullListener? listener;
-			while ((listener = (HullListener?)listenerEnumerator.GetNextElement()) != null)
+			MinDistance minDistance = synapse.GetMinDistance();
+			if (minDistance.Function == MinDistanceFunction.Collision)
 			{
-				if (listener.GetHullElementType() != HullElementType.Polygon) continue;
-				RealSynapse synapse = (RealSynapse)listener;
-
-				MinDistance minDistance = synapse.GetMinDistance();
-				if (minDistance.Function == MinDistanceFunction.Collision)
-				{
-					minDistance.Function = MinDistanceFunction.Phantom;
-				}
+				minDistance.Function = MinDistanceFunction.Phantom;
 			}
 		}
 	}

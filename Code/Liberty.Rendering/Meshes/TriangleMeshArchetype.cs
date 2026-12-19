@@ -2,26 +2,42 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
 using Liberty.Engine.Meshes;
+using Liberty.Engine.Scene;
 using Liberty.Files;
+using Liberty.Files.Profile;
+using Liberty.Files.Utf;
 using Liberty.Graphics;
 using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
-public sealed class TriangleMeshArchetype : IMaterialHookUp, IMesh, IRenderableMesh
+public sealed class TriangleMeshArchetype : MeshPart, IMesh
 {
+    private static readonly bool s_tristrips = ProfileFile.Dacom.Section("TriMesh").GetBool("Tristrips", true);
+    private static readonly ComponentSlot<TriangleMeshInstance> s_instances = new();
+
     private readonly MaterialLibrary? _library;
-    private int _locked = -1;
-    private ushort[]? _lockedAngleIndices;
     private Vector[]? _edgePoints;
 
-    internal TriangleMeshArchetype(TriangleMeshData data, MaterialLibrary library)
+    private TriangleMeshArchetype(TriangleMeshData data, MaterialLibrary library)
         : this(data, data.HasFaceGroups ? library : null, [.. data.FaceGroups.Select(group => new TriangleMeshFaceGroup(group))])
     {
         HookUp();
+    }
+
+    internal static TriangleMeshArchetype? Load(UtfEntry directory, MaterialLibrary library) =>
+        TriangleMeshData.Load(directory, s_tristrips) is TriangleMeshData data ? new TriangleMeshArchetype(data, library) : null;
+
+    internal static void UpdateInstance(EngineInstance instance, float seconds)
+    {
+        if (instance.TryGet(s_instances, out TriangleMeshInstance? mesh))
+        {
+            mesh.Update(seconds);
+        }
     }
 
     private TriangleMeshArchetype(TriangleMeshData data, MaterialLibrary? library, List<TriangleMeshFaceGroup> faceGroups)
@@ -48,33 +64,69 @@ public sealed class TriangleMeshArchetype : IMaterialHookUp, IMesh, IRenderableM
 
     internal List<TriangleMeshFaceGroup> FaceGroups { get; private set; }
 
-    void IMaterialHookUp.HookUp()
+    public override Vector Centroid => Data.GetCentroid();
+
+    public override void GetBoundingBox(Span<float> box) => Data.GetBoundingBox(box);
+
+    internal override void CreateInstance(EngineInstance instance)
     {
-        HookUp();
+        if (!instance.TryGet(s_instances, out _))
+        {
+            instance.Set(s_instances, new TriangleMeshInstance(this, instance));
+            Data.GetBoundingSphere(out Vector center, out float radius);
+            instance.SetBoundingSphere(radius, center, recurse: false);
+        }
     }
 
-    public bool HookUp()
+    internal override void DestroyInstance(EngineInstance instance) => instance.Clear(s_instances);
+
+    internal override bool Select(EngineInstance instance)
     {
-        if (_library == null)
+        if (!instance.TryGet(s_instances, out TriangleMeshInstance? mesh))
         {
             return false;
         }
-        bool failed = false;
+        mesh.Archetype = this;
+        return true;
+    }
+
+    internal override void HookUp(EngineInstance instance)
+    {
+        if (instance.TryGet(s_instances, out TriangleMeshInstance? mesh))
+        {
+            mesh.Archetype.HookUp();
+        }
+    }
+
+    internal override IMesh? InstanceMesh(EngineInstance instance) => instance.TryGet(s_instances, out TriangleMeshInstance? mesh) ? mesh.Archetype : null;
+
+    internal override void Render(RenderPipeline pipeline, IRenderCamera camera, EngineInstance instance, RenderOptions options, Transform? modifier, MaterialBase? material)
+    {
+        if (instance.TryGet(s_instances, out TriangleMeshInstance? mesh))
+        {
+            mesh.Render(pipeline, camera, SortedDraw(options), modifier, material);
+        }
+    }
+
+    public override void HookUp()
+    {
+        if (_library == null)
+        {
+            return;
+        }
         foreach (TriangleMeshFaceGroup group in FaceGroups)
         {
             group.Material = group.Data.MaterialId != 0 ? _library.FindMaterial(group.Data.MaterialId) : null;
-            failed |= group.Material == null;
             group.RenderOrder = group.Material switch
             {
                 null => FaceGroupPass.NoMaterial,
                 { IsTwoSided: true } => FaceGroupPass.TwoSided,
                 { DrawsOpacityPass: false } => FaceGroupPass.NoOpacityPass,
-                { IsTranslucent: true } or BatchedMaterial => FaceGroupPass.Translucent,
+                { IsTranslucent: true } or { IsBatched: true } => FaceGroupPass.Translucent,
                 _ => FaceGroupPass.Opacity,
             };
         }
         FaceGroups = [.. FaceGroups.OrderBy(group => group.RenderOrder)];
-        return !failed;
     }
 
     public int VertexCount => Data.VertexCount;
@@ -94,136 +146,21 @@ public sealed class TriangleMeshArchetype : IMaterialHookUp, IMesh, IRenderableM
 
     public int FaceGroupCount => FaceGroups.Count;
 
-    public bool LockFaceGroup(int faceGroup)
+    public MeshFaceGroup FaceGroup(int faceGroup)
     {
-        if (_locked >= 0 || (uint)faceGroup >= (uint)FaceGroups.Count)
+        if ((uint)faceGroup >= (uint)FaceGroups.Count)
         {
-            return false;
+            return new MeshFaceGroup(default, null, MeshEdges.None);
         }
-        _locked = faceGroup;
-        return true;
-    }
-
-    public void UnlockFaceGroup()
-    {
-        if (_locked < 0)
-        {
-            return;
-        }
-        _lockedAngleIndices = null;
-        _locked = -1;
-    }
-
-    public void GetFaceGroupPrimitiveType(out PrimitiveType primitiveType)
-    {
-        primitiveType = _locked >= 0 ? FaceGroups[_locked].PrimitiveType : default;
-    }
-
-    public void GetFaceGroupMaterial(out IMaterial? material)
-    {
-        material = _locked >= 0 && FaceGroups[_locked].Data.MaterialId != 0 ? FaceGroups[_locked].Material : null;
-    }
-
-    public GraphicsResult LockFaceGroupData(bool angles) =>
-        _locked < 0 ? GraphicsResult.Failed : HasEdges(FaceGroups[_locked], angles) ? GraphicsResult.Ok : GraphicsResult.NotFound;
-
-    public void LockFaceGroupIndices()
-    {
-        if (_locked < 0 || _lockedAngleIndices != null || !HasEdges(FaceGroups[_locked], angles: true))
-        {
-            return;
-        }
-        _lockedAngleIndices = GC.AllocateUninitializedArray<ushort>((FaceGroups[_locked].Data.EdgeIndices?.Length ?? 0) / 2);
-        for (int edgeIndex = 0; edgeIndex < _lockedAngleIndices.Length; edgeIndex++)
-        {
-            _lockedAngleIndices[edgeIndex] = (ushort)edgeIndex;
-        }
-    }
-
-    public void GetFaceGroupData(MeshElement element, out Array? data, out int count)
-    {
-        (data, count) = (null, 0);
-        if (_locked < 0)
-        {
-            return;
-        }
-        TriangleMeshFaceGroupData group = FaceGroups[_locked].Data;
-        if (element == MeshElement.EdgeAngles && group.EdgeAngles != null)
-        {
-            (data, count) = (group.EdgeAngles, (group.EdgeIndices?.Length ?? 0) / 2);
-        }
-        else if (element == MeshElement.Edges && group.EdgeIndices != null)
-        {
-            (data, count) = (Data.Points.Data, Data.Points.Count);
-        }
-    }
-
-    public void GetFaceGroupIndices(MeshElement element, out ushort[]? indices, out int count)
-    {
-        (indices, count) = (null, 0);
-        if (_locked < 0)
-        {
-            return;
-        }
-        TriangleMeshFaceGroup group = FaceGroups[_locked];
-        (indices, count) = element switch
-        {
-            MeshElement.Edges => (group.Data.EdgeIndices, group.Data.EdgeIndices?.Length ?? 0),
-            MeshElement.EdgeAngles => (_lockedAngleIndices, (group.Data.EdgeIndices?.Length ?? 0) / 2),
-            _ => (null, 0),
-        };
-    }
-
-    GraphicsResult IMesh.LockFaceGroup(int faceGroup) => LockFaceGroup(faceGroup) ? GraphicsResult.Ok : GraphicsResult.Failed;
-
-    void IMesh.UnlockFaceGroup()
-    {
-        UnlockFaceGroup();
-    }
-
-    void IMesh.GetFaceGroupPrimitiveType(out PrimitiveType primitiveType)
-    {
-        GetFaceGroupPrimitiveType(out primitiveType);
-    }
-
-    void IMesh.GetFaceGroupMaterial(out IMaterial? material)
-    {
-        GetFaceGroupMaterial(out material);
-    }
-
-    void IMesh.GetFaceGroupData<T>(MeshElement element, out ReadOnlySpan<T> data, out uint count)
-    {
-        GetFaceGroupData(element, out Array? array, out int itemCount);
-        data = array switch
-        {
-            byte[] bytes => MemoryMarshal.Cast<byte, T>(bytes),
-            float[] floats => MemoryMarshal.Cast<float, T>(floats),
-            _ => default,
-        };
-        count = (uint)itemCount;
-    }
-
-    void IMesh.GetFaceGroupIndices(MeshElement element, out ReadOnlySpan<ushort> indices, out uint count)
-    {
-        GetFaceGroupIndices(element, out ushort[]? array, out int itemCount);
-        indices = array;
-        count = (uint)itemCount;
-    }
-
-    void IRenderableMesh.CopyVertices(Span<byte> destination, VertexFormat vertexFormat, int start, int count)
-    {
-        CopyVertices(destination, vertexFormat, start, count);
-    }
-
-    void IRenderableMesh.CopyIndices(Span<ushort> destination, int count)
-    {
-        CopyIndices(destination.Slice(0, count));
+        TriangleMeshFaceGroup group = FaceGroups[faceGroup];
+        TriangleMeshFaceGroupData data = group.Data;
+        MeshEdges edges = data.EdgeIndices is ushort[] indices && data.EdgeAngles is float[] angles
+            ? new MeshEdges(angles.AsMemory(0, indices.Length / 2), EdgePoints, indices)
+            : MeshEdges.None;
+        return new MeshFaceGroup(group.PrimitiveType, group.Material, edges);
     }
 
     internal Vector[] EdgePoints => _edgePoints ??= MemoryMarshal.Cast<byte, Vector>(Data.Points.Data.AsSpan(0, Data.Points.Count * 12)).ToArray();
-
-    private static bool HasEdges(TriangleMeshFaceGroup group, bool angles) =>
-        group.Data.EdgeIndices != null && (!angles || group.Data.EdgeAngles != null);
 
     private static VertexItem Item(TriangleMeshItem source) => new(source.Data, source.Size, source.Size, source.Indices, source.Count);
 

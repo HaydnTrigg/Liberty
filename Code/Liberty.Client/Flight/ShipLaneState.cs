@@ -15,23 +15,15 @@ public class ShipLaneState
         public bool Exited;
     }
 
-    public ShipLaneState()
-    {
-        Lane = null;
-        Progress = default;
-    }
-
     public TradeLane? Lane;
 
-    public EffectInstance LaneEffect = new();
-    public EffectInstance TunnelEffect = new();
+    public readonly EffectInstance LaneEffect = new();
+    public readonly EffectInstance TunnelEffect = new();
     public ShipLaneState.LaneProgress Progress;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         TunnelEffect.Delete();
         LaneEffect.Delete();
     }
-
-    public void Delete() => Destruct();
 }

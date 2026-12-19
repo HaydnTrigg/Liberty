@@ -1,3 +1,6 @@
+using System;
+using Liberty.Engine.Cameras;
+
 namespace Liberty.Game.Common;
 
 public struct ScreenRectangle
@@ -92,7 +95,7 @@ public struct ScreenRectangle
 
     public override readonly int GetHashCode()
     {
-        return IsEmpty() ? 0 : global::System.HashCode.Combine(X, Y, Width, Height);
+        return IsEmpty() ? 0 : HashCode.Combine(X, Y, Width, Height);
     }
 
     public static bool operator !=(ScreenRectangle first, ScreenRectangle second)
@@ -101,9 +104,9 @@ public struct ScreenRectangle
         return different && (first.HasArea() || second.HasArea());
     }
 
-    public static global::Liberty.Engine.Cameras.ViewPane ToViewPane(in ScreenRectangle rectangle)
+    public static ViewPane ToViewPane(in ScreenRectangle rectangle)
     {
-        global::Liberty.Engine.Cameras.ViewPane result = new global::Liberty.Engine.Cameras.ViewPane();
+        ViewPane result = new ViewPane();
         result.Left = rectangle.Leftmost();
         result.Top = rectangle.Topmost();
         result.Right = rectangle.Rightmost();

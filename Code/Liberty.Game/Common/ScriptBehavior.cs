@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public class ScriptBehavior
@@ -64,11 +66,11 @@ public class ScriptBehavior
         RelocateLocation = other.RelocateLocation;
         StartRoom = other.StartRoom;
         BindCharacter = other.BindCharacter;
-        global::System.Array.Copy(other.Characters, Characters, Characters.Length);
-        global::System.Array.Copy(other.Fixtures, Fixtures, Fixtures.Length);
+        Array.Copy(other.Characters, Characters, Characters.Length);
+        Array.Copy(other.Fixtures, Fixtures, Fixtures.Length);
         CharacterCount = other.CharacterCount;
-        global::System.Array.Copy(other.ScriptLines, ScriptLines, ScriptLines.Length);
-        global::System.Array.Copy(other.ScriptLineTypes, ScriptLineTypes, ScriptLineTypes.Length);
+        Array.Copy(other.ScriptLines, ScriptLines, ScriptLines.Length);
+        Array.Copy(other.ScriptLineTypes, ScriptLineTypes, ScriptLineTypes.Length);
         ScriptLineCount = other.ScriptLineCount;
         OfferKind = other.OfferKind;
         User = other.User;
@@ -88,13 +90,13 @@ public class ScriptBehavior
         RelocateLocation = description.RelocateLocation;
         StartRoom = description.StartRoom;
         BindCharacter = description.BindCharacter;
-        CharacterCount = global::System.Math.Min(description.CharacterCount, 32);
+        CharacterCount = Math.Min(description.CharacterCount, 32);
         for (int characterIndex = 0; characterIndex < CharacterCount; characterIndex++)
         {
             Characters[characterIndex] = description.Characters[characterIndex];
             Fixtures[characterIndex] = description.Fixtures[characterIndex] ?? "";
         }
-        ScriptLineCount = global::System.Math.Min(description.StringCount, 32);
+        ScriptLineCount = Math.Min(description.StringCount, 32);
         for (int stringIndex = 0; stringIndex < ScriptLineCount; stringIndex++)
         {
             ScriptLines[stringIndex] = description.Strings[stringIndex] ?? "";

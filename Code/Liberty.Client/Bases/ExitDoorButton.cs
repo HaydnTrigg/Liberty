@@ -4,9 +4,9 @@ namespace Liberty.Client.Bases;
 
 public class ExitDoorButton : RoomButton
 {
-    public ExitDoorState State = ExitDoorState.Idle;
+    public ExitDoorState State;
 
-    public bool Launch = false;
+    public bool Launch;
 
     public float Time;
 
@@ -17,7 +17,7 @@ public class ExitDoorButton : RoomButton
             State = ExitDoorState.FadingOut;
             Time = 0.0f;
             ScreenFade.Fade(1.0f, (float)(1.0 / ScreenFade.Duration));
-            Mouse.SetEnabled(false);
+            Mouse.IsEnabled = false;
             LocationController.Instance.PlayRoomSounds(Location);
         }
     }
@@ -35,7 +35,7 @@ public class ExitDoorButton : RoomButton
             if (Time >= ScreenFade.Duration)
             {
                 State = ExitDoorState.FadedOut;
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
                 ScreenFade.SetAlpha(1.0f);
             }
         }
@@ -47,8 +47,7 @@ public class ExitDoorButton : RoomButton
             }
             else
             {
-                ShipObject? ship = ShipObject.GetPlayer();
-                if (ship != null)
+                if (ShipObject.GetPlayer() is { } ship)
                 {
                     ship.Launch();
                 }

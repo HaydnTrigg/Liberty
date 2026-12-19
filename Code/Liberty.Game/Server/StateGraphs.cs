@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server;
@@ -48,7 +49,7 @@ public static class StateGraphs
         string content = "";
         if (!DataFiles.Read(file, ref content))
         {
-            GameLog.Error("StateGraphs: unable to load state graph definitions");
+            Log.Error("StateGraphs: unable to load state graph definitions");
             return;
         }
 
@@ -58,12 +59,12 @@ public static class StateGraphs
         string NextWord() => wordIndex < words.Length ? words[wordIndex++] : "";
 
         NextWord();
-        int graphCount = LeadingNumber.Integer(NextWord());
+        int graphCount = Numbers.ParseClampedInt(NextWord());
         NextWord();
-        int behaviorCount = LeadingNumber.Integer(NextWord());
+        int behaviorCount = Numbers.ParseClampedInt(NextWord());
         if (behaviorCount != BehaviorTypes.Count)
         {
-            GameLog.Error("StateGraphs: state graph definitions don't sync with current behavior list, need to re-save state_graph.ini");
+            Log.Error("StateGraphs: state graph definitions don't sync with current behavior list, need to re-save state_graph.ini");
             return;
         }
 
@@ -77,7 +78,7 @@ public static class StateGraphs
             {
                 for (int nextBehavior = 0; nextBehavior < BehaviorTypes.Count; nextBehavior++)
                 {
-                    graph.Weights[currentBehavior][nextBehavior] = (float)LeadingNumber.Real(NextWord());
+                    graph.Weights[currentBehavior][nextBehavior] = (float)Numbers.ParseDouble(NextWord());
                 }
             }
             graph.Id = graphIndex;

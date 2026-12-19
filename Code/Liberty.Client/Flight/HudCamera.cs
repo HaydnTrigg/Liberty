@@ -2,29 +2,22 @@ using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Platform;
 
 namespace Liberty.Client.Flight;
 
 public class HudCamera : GameCamera, Event.IHandler
 {
-    public override bool IsFinished()
-    {
-        return Target.Get() == null;
-    }
+    public override bool IsFinished() => Target.Get() == null;
 
-    public override SoundViewMode GetSoundViewMode()
-    {
-        return SoundViewMode.Cockpit;
-    }
+    public override SoundViewMode GetSoundViewMode() => SoundViewMode.Cockpit;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Event.IHandler.Destruct(this);
-        base.Destruct();
-    }
-
-    public HudCamera()
-    {
+        base.Delete();
     }
 
     public override void SetTarget(SpaceObject? @object)
@@ -34,13 +27,7 @@ public class HudCamera : GameCamera, Event.IHandler
         Hud.SetTarget(ship != null && ship.Kind == ObjectKind.Ship ? ship : null);
     }
 
-    public override void SetViewPane(global::Liberty.Engine.Cameras.ViewPane pane)
-    {
-        base.SetViewPane(pane);
-        Hud.SetPane();
-    }
-
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
+    public override bool Activate(ViewPane pane)
     {
         Hud.SetButtonsShown(true);
         KeyMap.ActivateMap("IDR_COCKPIT");
@@ -53,6 +40,7 @@ public class HudCamera : GameCamera, Event.IHandler
 
     public override void Deactivate()
     {
+        ((Event.IHandler)this).RemoveAll();
         KeyMap.DeactivateMap("IDR_COCKPIT");
         Hud.SetButtonsShown(false);
         base.Deactivate();
@@ -67,14 +55,14 @@ public class HudCamera : GameCamera, Event.IHandler
             {
                 if (!FrameTiming.IsSuspended())
                 {
-                    Mouse.SetEnabled(false);
+                    Mouse.IsEnabled = false;
                     if (!Letterbox.IsOn())
                         Letterbox.Set(1.0f, 3.0f);
                 }
             }
             else
             {
-                Mouse.SetEnabled(true);
+                Mouse.IsEnabled = true;
                 if (Letterbox.IsOn())
                     Letterbox.Set(0.0f, 3.0f);
             }
@@ -84,12 +72,10 @@ public class HudCamera : GameCamera, Event.IHandler
             WindowManager.NeuroNetDialogOpen))
             s_firing = false;
 
-        Vector aim = HudTargetableObjects.Required.GetAim();
+        Vector aim = HudTargetableObjects.Required.Aim;
         if (ship != null)
         {
-            EquipTraverser traverser = new EquipTraverser(EquipType.Gun);
-            for (GunEquip? gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)); gun != null;
-                gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)))
+            foreach (GunEquip gun in ship.EquipManager.Equipment(EquipType.Gun))
                 gun.SetTargetPoint(aim);
         }
 
@@ -102,11 +88,9 @@ public class HudCamera : GameCamera, Event.IHandler
             }
             else
             {
-                global::System.Span<ushort> guns = stackalloc ushort[MaxAimGuns];
+                Span<ushort> guns = stackalloc ushort[MaxAimGuns];
                 uint count = 0;
-                EquipTraverser traverser = new EquipTraverser(EquipType.Gun);
-                for (GunEquip? gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)); gun != null;
-                    gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)))
+                foreach (GunEquip gun in ship.EquipManager.Equipment(EquipType.Gun))
                 {
                     if (count < MaxAimGuns && gun.MunitionArchetype().Seeker == Archetype.Munition.SeekerType.None && gun.IsActive())
                         guns[(int)count++] = gun.GetId();
@@ -134,7 +118,7 @@ public class HudCamera : GameCamera, Event.IHandler
             s_lookRamp = 1.0f < ramp ? 1.0f : ramp;
         }
 
-        if ((global::Liberty.Platform.Keyboard.GetKeyState(VirtualKeys.Shift) & global::Liberty.Platform.Keyboard.KeyDownState) != 0)
+        if (Keyboard.IsDown(VirtualKey.Shift))
         {
             SpaceObject? other = null;
             RequiredTarget.GetTarget(ref other);
@@ -143,7 +127,7 @@ public class HudCamera : GameCamera, Event.IHandler
                 Vector direction = other.GetPosition() - RequiredTarget.GetPosition();
                 direction.Normalize();
                 Vector back = -RequiredTarget.GetOrientation().GetK();
-                float scale = (float)((1.0 - global::System.MathF.Pow(Vector.Dot(back, direction), LookTargetExponent)) * 1.5);
+                float scale = (float)((1.0 - MathF.Pow(Vector.Dot(back, direction), LookTargetExponent)) * 1.5);
                 look *= 1.0f < scale ? 1.0f : scale < 0.1f ? 0.1f : scale;
             }
         }
@@ -170,27 +154,27 @@ public class HudCamera : GameCamera, Event.IHandler
                 command.Event = @event;
                 break;
             case UserCommand.XRotate:
-                s_lookKeysPositive.X = KeyMap.GetState().Down ? 1.0f : 0.0f;
+                s_lookKeysPositive.X = KeyMap.State.Down ? 1.0f : 0.0f;
                 break;
             case UserCommand.XUnrotate:
-                s_lookKeysNegative.X = KeyMap.GetState().Down ? -1.0f : 0.0f;
+                s_lookKeysNegative.X = KeyMap.State.Down ? -1.0f : 0.0f;
                 break;
             case UserCommand.YRotate:
-                s_lookKeysPositive.Y = KeyMap.GetState().Down ? 1.0f : 0.0f;
+                s_lookKeysPositive.Y = KeyMap.State.Down ? 1.0f : 0.0f;
                 break;
             case UserCommand.YUnrotate:
-                s_lookKeysNegative.Y = KeyMap.GetState().Down ? -1.0f : 0.0f;
+                s_lookKeysNegative.Y = KeyMap.State.Down ? -1.0f : 0.0f;
                 break;
             case UserCommand.ZRotate:
-                s_lookKeysPositive.Z = KeyMap.GetState().Down ? 1.0f : 0.0f;
+                s_lookKeysPositive.Z = KeyMap.State.Down ? 1.0f : 0.0f;
                 break;
             case UserCommand.ZUnrotate:
-                s_lookKeysNegative.Z = KeyMap.GetState().Down ? -1.0f : 0.0f;
+                s_lookKeysNegative.Z = KeyMap.State.Down ? -1.0f : 0.0f;
                 break;
             case UserCommand.FireWeapons:
                 if (!Mouse.IsArrowCursor())
                 {
-                    s_firing = KeyMap.GetState().Down;
+                    s_firing = KeyMap.State.Down;
                     s_firingStarted = true;
                 }
                 break;
@@ -204,29 +188,26 @@ public class HudCamera : GameCamera, Event.IHandler
         if (command.Event == UserCommand.None)
             return false;
         ClientGameObject? @object = (ClientGameObject?)Target.Get();
-        ClientShip? ship = @object != null && @object.Kind == ObjectKind.Ship ? (ClientShip)@object : null;
-        if (ship == null)
+        if ((@object != null && @object.Kind == ObjectKind.Ship ? (ClientShip)@object : null) is not { } ship)
             return false;
         ship.KeyCommand(command);
         return true;
     }
 
-    public override void FilterKeyCommand()
+    public override void Render()
     {
-        if (!WindowManager.NeuroNetDialogOpen)
+        if (Target.Get() != null)
         {
-            Hud.KeyCommand();
+            RenderOwn();
+            if (ClientConfig.IsOptionOn(ConfigOption.Hud))
+            {
+                OpenGl.Clear(color: false, depth: true);
+            }
+            RenderHud();
         }
     }
 
-    public override bool HandleKeyEvent(global::System.ReadOnlySpan<UserCommand> @event)
-    {
-        if (WindowManager.NeuroNetDialogOpen)
-            return false;
-        return Hud.KeyEvent();
-    }
-
-    public override void Render()
+    protected void RenderHud()
     {
         if (Target.Get() != null && ClientConfig.IsOptionOn(ConfigOption.Interface) && ClientConfig.IsOptionOn(ConfigOption.Hud))
         {
@@ -244,8 +225,7 @@ public class HudCamera : GameCamera, Event.IHandler
                 ShakeAngle = 0.0f;
         }
 
-        ClientShip? ship = (ClientShip?)(ClientGameObject?)Target.Get();
-        if (ship != null)
+        if ((ClientShip?)(ClientGameObject?)Target.Get() is { } ship)
         {
             if (ship.HullHit)
             {
@@ -285,14 +265,14 @@ public class HudCamera : GameCamera, Event.IHandler
     internal const float ShieldHitShake = 0.005f;
     internal const float LookRampPerSecond = 2.0f;
     internal const float LookTargetExponent = 2.0f;
-    internal static float s_visitTimer = 0.0f;
-    internal static bool s_firing = false;
-    internal static bool s_firingStarted = false;
-    internal static float s_lookRamp = 0.0f;
-    internal static Vector s_lookKeysPositive = new(0.0f, 0.0f, 0.0f);
-    internal static Vector s_lookKeysNegative = new(0.0f, 0.0f, 0.0f);
-    internal static Vector s_lastLookKeys = new(0.0f, 0.0f, 0.0f);
-    internal static Vector s_lastLook = new(0.0f, 0.0f, 0.0f);
+    internal static float s_visitTimer;
+    internal static bool s_firing;
+    internal static bool s_firingStarted;
+    internal static float s_lookRamp;
+    internal static Vector s_lookKeysPositive;
+    internal static Vector s_lookKeysNegative;
+    internal static Vector s_lastLookKeys;
+    internal static Vector s_lastLook;
 
     internal static void UpdateVisited()
     {
@@ -303,8 +283,7 @@ public class HudCamera : GameCamera, Event.IHandler
             return;
         s_visitTimer -= 1.0f;
 
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
             return;
         Vector position = player.GetPosition();
 
@@ -315,7 +294,7 @@ public class HudCamera : GameCamera, Event.IHandler
             for (uint foundIndex = 0; foundIndex < found.Size(); foundIndex++)
             {
                 Solar solar = (Solar)((ClientGameObject)found.Require(foundIndex)).RequiredCommonObject;
-                VisitState visit = solar.GetVisitValue();
+                VisitState visit = solar.VisitValue;
                 if (visit.HasFlag(VisitState.Seen) || visit.HasFlag(VisitState.Never))
                     continue;
                 float radius = solar.GetRadius();
@@ -329,8 +308,7 @@ public class HudCamera : GameCamera, Event.IHandler
             }
         }
 
-        SpatialPartition<Universe.Zone>? tree = Universe.RequireSystem(Player.GetSystem()).GetZoneTree();
-        if (tree != null)
+        if (Universe.RequireSystem(Player.System).GetZoneTree() is { } tree)
         {
             SpatialPartition<Universe.Zone>.QueryResult zones = new SpatialPartition<Universe.Zone>.QueryResult();
             if (tree.Query(new Geometry.Sphere(position, ZoneRange), zones) > 0)
@@ -347,19 +325,18 @@ public class HudCamera : GameCamera, Event.IHandler
 
         Ship ship = (Ship)player.RequiredCommonObject;
         float range = HudContactList.DefaultScannerRange;
-        Equip? scanner = ship.EquipManager.FindFirst(EquipType.Scanner);
-        if (scanner != null)
+        if (ship.EquipManager.FindFirst(EquipType.Scanner) is { } scanner)
             range = ((ScannerEquip)scanner).GetRadarRange();
         for (ClientGameObject? @object = ObjectDatabase.First(ObjectKind.Ship); @object != null; @object = @object.Next)
         {
-            if (@object.GetScanned() || @object == player)
+            if (@object.Scanned || @object == player)
                 continue;
             Ship other = (Ship)@object.RequiredCommonObject;
             if (other.IsCloaked())
                 continue;
             if ((other.GetPosition() - position).MagnitudeSquared() < range * range)
             {
-                @object.SetScanned(true);
+                @object.Scanned = true;
                 ReputationGroupId affiliation = default;
                 if (Reputation.Vibe.GetAffiliation(other.GetVibe(), ref affiliation, false))
                 {
@@ -372,15 +349,15 @@ public class HudCamera : GameCamera, Event.IHandler
         }
     }
 
-    public static float ShakeAngle = 0.0f;
+    public static float ShakeAngle;
 
     internal const double CockpitAspect = 1.333;
 
     internal static void FindCockpit(SpaceObject ship, ref Vector position, ref Matrix3 orientation)
     {
-        int part = 0;
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-        if (Hierarchy.FindHardpointInParentSpace(ship.GetIndex(), "HpCockpit", ref part, ref hardpoint))
+        EngineInstance? part = null;
+        HardpointInfo hardpoint = default;
+        if (Hierarchy.FindHardpointInParentSpace(ship.GetInstance(), "HpCockpit", ref part, ref hardpoint))
         {
             position = hardpoint.Point;
             orientation = hardpoint.Orientation;
@@ -394,20 +371,14 @@ public class HudCamera : GameCamera, Event.IHandler
 
     internal static void CheckAspect(EngineCamera camera)
     {
-        float aspect = global::System.MathF.Tan(camera.FovX * MathConstants.DegreesToRadians) / global::System.MathF.Tan(camera.FovY * MathConstants.DegreesToRadians);
-        if (global::System.Math.Abs(aspect - CockpitAspect) >= 0.05)
+        float aspect = MathF.Tan(camera.FovX * MathConstants.DegreesToRadians) / MathF.Tan(camera.FovY * MathConstants.DegreesToRadians);
+        if (Math.Abs(aspect - CockpitAspect) >= 0.05)
         {
-            GameLog.Warning(System.FormattableString.Invariant($"cockpit aspect ({aspect:F6}) is not PC-compatible?"));
+            Log.Warning(System.FormattableString.Invariant($"cockpit aspect ({aspect:F6}) is not PC-compatible?"));
         }
     }
 
-    internal static Ship? TargetShip(SpaceObject? target)
-    {
-        return target != null ? Ship.Cast((ClientGameObject)target) : null;
-    }
+    internal static Ship? TargetShip(SpaceObject? target) => target != null ? Ship.Cast((ClientGameObject)target) : null;
 
-    internal static bool InJumpTunnel(ClientShip ship)
-    {
-        return ship.JumpState == JumpState.OutTunnel || ship.JumpState == JumpState.InTunnel;
-    }
+    internal static bool InJumpTunnel(ClientShip ship) => ship.JumpState == JumpState.OutTunnel || ship.JumpState == JumpState.InTunnel;
 }

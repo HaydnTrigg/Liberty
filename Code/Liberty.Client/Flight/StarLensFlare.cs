@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
 public class StarLensFlare
 {
-    public List<StarFlareBead> Beads = [];
+    public readonly List<StarFlareBead> Beads = [];
 
     public string ShapeName = "";
 
@@ -15,15 +16,12 @@ public class StarLensFlare
 
     public float MaxRadius = 800.0f;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
 
-    public void Delete() => Destruct();
-
-    public SectionLoadResult Load(string file, string? nickname)
-    {
-        return StarEffects.ReadSection(file, "lens_flare", nickname, (IniFileReader ini) =>
+    public SectionLoadResult Load(string file, string? nickname) =>
+        StarEffects.ReadSection(file, "lens_flare", nickname, (IniFileReader ini) =>
         {
             if (ini.IsValue("bead"))
             {
@@ -49,15 +47,14 @@ public class StarLensFlare
                 ShapeName = ini.GetValueString() ?? "";
             }
         });
-    }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, StarEffects.Star star, float alpha)
+    public void Draw(IRenderCamera camera, StarEffects.Star star, float alpha)
     {
         if (Shape == null)
         {
             Shape = StarEffects.Star.Shapes.FindShape(ShapeName);
         }
-        global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+        ViewPane pane = camera.Pane;
         Vector point = star.ScreenPoint;
         Vector middle = new Vector((float)((pane.Left + pane.Right) * 0.5), (float)((pane.Top + pane.Bottom) * 0.5), 0.0f);
         float visible = (float)(1.0 - (1.0 - star.Visibility) * (1.0 - star.Visibility));

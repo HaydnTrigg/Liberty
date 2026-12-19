@@ -4,11 +4,7 @@ public class ShipCreateInfo : EquippedObjectCreateInfo
 {
     public ShipCreateInfo()
     {
-        OwnerPlayer = ClientId.None;
-        Rank = 0;
         PlayerVibe = -1;
-        GroupId = 0;
-        UsingTradelane = false;
     }
 
     public override void Clear()

@@ -93,16 +93,10 @@ public class NpcShipInfo : NpcDirectivesInfo
 
     public NpcShipInfo()
     {
-        Loadout = 0;
-        Position = new Vector(0.0f, 0.0f, 0.0f);
         StateGraph = -1;
-        Voice = 0;
         DespawnTime = ContentTime.NotSet;
         DespawnTimer = NpcDespawnTime.InWing;
         DockIndex = -1;
-        SpawnObject = ObjectId.None;
-        CreationType = NpcCreationType.Population;
-        Level = 0;
 
         Orientation = Matrix3.Identity;
     }

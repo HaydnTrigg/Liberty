@@ -1,21 +1,17 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Common;
 
 public static class MaterialHookups
 {
-    public static void HookUp(global::System.Func<object?> query)
+    public static void HookUpArchetype(EngineArchetype? archetype)
     {
-        global::Liberty.Rendering.Meshes.IMaterialHookUp? hookup = query() as global::Liberty.Rendering.Meshes.IMaterialHookUp;
-        if (hookup != null)
+        if (archetype is { IsCompound: true })
         {
-            hookup.HookUp();
-        }
-    }
-
-    public static void HookUpArchetype(int archetype)
-    {
-        if (EngineHost.Engine.IsArchetypeCompound(archetype))
-        {
-            EngineHost.Engine.EnumerateArchetypeParts(archetype, (parent, part) => HookUpPart(part));
+            foreach (ArchetypePart part in archetype.Parts)
+            {
+                HookUpArchetypeLods(part.Archetype);
+            }
         }
         else
         {
@@ -23,47 +19,36 @@ public static class MaterialHookups
         }
     }
 
-    public static void HookUpInstance(int instance)
+    public static void HookUpInstance(EngineInstance? instance)
     {
         HookUpInstanceLods(instance);
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, -1, recurse: false);
-            child != -1; child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        if (instance == null)
+        {
+            return;
+        }
+        foreach (EngineInstance child in instance.Children)
         {
             HookUpInstanceLods(child);
         }
     }
 
-    internal static void HookUpArchetypeLods(int archetype)
+    internal static void HookUpArchetypeLods(EngineArchetype? archetype)
     {
-        int count = 0;
-        RenderHost.Renderer.GetArchetypeLodCount(archetype, out count);
+        int count = RenderHost.Renderer.LodCount(archetype);
         for (int level = 0; level < count; level++)
         {
             RenderHost.Renderer.SetArchetypeLod(archetype, count - level - 1);
-            MaterialHookups.HookUp(() =>
-            {
-                return RenderHost.Renderer.QueryArchetype(archetype, typeof(global::Liberty.Rendering.Meshes.IMaterialHookUp));
-            });
+            RenderHost.Renderer.Part(archetype)?.HookUp();
         }
     }
 
-    internal static bool HookUpPart(int part)
+    internal static void HookUpInstanceLods(EngineInstance? instance)
     {
-        HookUpArchetypeLods(part);
-        return true;
-    }
-
-    internal static void HookUpInstanceLods(int instance)
-    {
-        int count = 0;
-        RenderHost.Renderer.GetInstanceLodCount(instance, out count);
+        int count = RenderHost.Renderer.LodCount(instance);
         for (int level = 0; level < count; level++)
         {
             RenderHost.Renderer.SetInstanceLod(instance, count - level - 1);
-            MaterialHookups.HookUp(() =>
-            {
-                return RenderHost.Renderer.QueryInstance(instance, typeof(global::Liberty.Rendering.Meshes.IMaterialHookUp));
-            });
+            RenderHost.Renderer.HookUp(instance);
         }
     }
 }

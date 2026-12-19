@@ -1,3 +1,6 @@
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
+
 namespace Liberty.Client.Common;
 
 public static class ScreenFade
@@ -10,14 +13,14 @@ public static class ScreenFade
 
     public static float Duration = ScreenFade.DefaultDuration;
 
-    internal static readonly Vector s_black = new(0.0f, 0.0f, 0.0f);
+    internal static readonly Vector s_black;
     internal static float s_rate = 1.0f / Duration;
     internal static Vector s_color = s_black;
-    internal static float s_alpha = 1.0f;
+    public static float Alpha { get; internal set; } = 1.0f;
     internal static bool s_fading = true;
-    internal static float s_target = 0.0f;
+    public static float Target { get; internal set; }
 
-    internal static bool s_firstFrame = false;
+    internal static bool s_firstFrame;
 
     internal static void Reset()
     {
@@ -29,30 +32,17 @@ public static class ScreenFade
 
     internal static void Start(float target)
     {
-        s_target = target;
+        Target = target;
         s_fading = true;
         s_firstFrame = true;
         s_rate = 1.0f / Duration;
     }
 
-    public static bool IsCovered()
-    {
-        return s_alpha >= CoveredAlpha;
-    }
-
-    public static float GetAlpha()
-    {
-        return s_alpha;
-    }
-
-    public static float GetTarget()
-    {
-        return s_target;
-    }
+    public static bool IsCovered() => Alpha >= CoveredAlpha;
 
     public static void Fade(float target, float rate)
     {
-        s_target = target;
+        Target = target;
         s_fading = true;
         s_rate = rate;
         s_firstFrame = true;
@@ -60,8 +50,8 @@ public static class ScreenFade
 
     public static void SetAlpha(float alpha)
     {
-        s_target = alpha;
-        s_alpha = alpha;
+        Target = alpha;
+        Alpha = alpha;
         Reset();
     }
 
@@ -130,21 +120,21 @@ public static class ScreenFade
             return;
         }
 
-        if (s_alpha < s_target)
+        if (Alpha < Target)
         {
-            s_alpha += s_rate * seconds;
-            if (s_alpha >= s_target)
+            Alpha += s_rate * seconds;
+            if (Alpha >= Target)
             {
-                s_alpha = s_target;
+                Alpha = Target;
                 s_fading = false;
             }
         }
-        else if (s_alpha > s_target)
+        else if (Alpha > Target)
         {
-            s_alpha -= s_rate * seconds;
-            if (s_alpha <= s_target)
+            Alpha -= s_rate * seconds;
+            if (Alpha <= Target)
             {
-                s_alpha = s_target;
+                Alpha = Target;
                 s_fading = false;
             }
         }
@@ -154,9 +144,9 @@ public static class ScreenFade
         }
     }
 
-    public static void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public static void Draw(IRenderCamera? camera)
     {
-        float alpha = s_alpha;
+        float alpha = Alpha;
         if (alpha <= 0.0f)
         {
             return;
@@ -171,7 +161,7 @@ public static class ScreenFade
         else
         {
             OpenGl.Enable(GlCapability.Blend);
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
         }
 
         OpenGl.Disable(GlCapability.CullFace);
@@ -181,7 +171,7 @@ public static class ScreenFade
         int paneLeft, paneTop, paneRight, paneBottom;
         if (camera != null)
         {
-            global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+            ViewPane pane = camera.Pane;
             paneLeft = pane.Left;
             paneTop = pane.Top;
             paneRight = pane.Right;

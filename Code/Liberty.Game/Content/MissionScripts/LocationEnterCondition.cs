@@ -4,8 +4,6 @@ public class LocationEnterCondition : TriggerCondition
 {
     public LocationEnterCondition(MissionBase mission) : base(mission)
     {
-        Location = RoomId.None;
-        Base = BaseId.None;
     }
 
     public RoomId Location;

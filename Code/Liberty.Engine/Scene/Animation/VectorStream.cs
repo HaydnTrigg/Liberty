@@ -7,11 +7,7 @@ public sealed class VectorStream : ChannelObject
 {
     private readonly float[] _lastResult = new float[Vector.FloatCount];
 
-    internal VectorStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
-    {
-    }
-
-    internal VectorStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
+    internal VectorStream(ChannelArchetype? archetype, IVirtualChannel? control) : base(archetype, control)
     {
     }
 

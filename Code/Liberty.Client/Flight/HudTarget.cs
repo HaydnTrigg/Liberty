@@ -4,14 +4,17 @@ using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common;
 using Liberty.Game.Common.Ai;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
 public class HudTarget : HudTargetBase, IButtonScaler
 {
-    public ushort PartId(SortedDictionary<ushort, int> list, int index)
+    public ushort PartId(SortedDictionary<ushort, EngineInstance?> list, int index)
     {
         ListParts(list);
         int position = 0;
@@ -35,14 +38,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
     public ButtonControl CommButton;
     public ButtonControl RequestGroupButton;
     public WindowControl CloseButton;
-    public RenderDisplayList TradeRequestTitle = new();
-    public SubObjectFlash Flash = new();
+    public readonly RenderDisplayList TradeRequestTitle = new();
+    public readonly SubObjectFlash Flash = new();
     public float DetailsTimer;
     public bool HadObject;
-    public SortedDictionary<ushort, int> Parts = [];
+    public readonly SortedDictionary<ushort, EngineInstance?> Parts = [];
     public int PartIndex;
     public int PartCount;
-    public List<string> Hardpoints = [];
+    public readonly List<string> Hardpoints = [];
     public int ScanPointCount;
     public int ScanNextHardpoint;
     public bool ScannerOpen;
@@ -50,7 +53,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
     public Vector ScanTo;
     public float ScanTime;
     public bool ScanRestart;
-    public Vector[] ScanTrail = new Vector[ScanTrailLength];
+    public readonly Vector[] ScanTrail = new Vector[ScanTrailLength];
     public int ScanTrailCount;
     public StaticControl MinimizedFrame;
     public ButtonControl ContactListButton;
@@ -95,14 +98,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
     internal static void StopTrade()
     {
-        ClientMain.Server.StopTradeRequest(Player.ClientId);
+        ClientMain.Server.StopTradeRequest(Player.ClientId, Player.ClientId);
         ClientMain.Server.TerminateTrade(Player.ClientId, TradeResult.Stopped);
         TradeRequestSent = false;
     }
 
     public static HudTarget? Current;
     public static HudTarget Required => Current ?? throw new InvalidOperationException("There is no target window.");
-    public static bool TradeRequestSent = false;
+    public static bool TradeRequestSent;
 
     private static readonly UserCommand[] s_handledEvents = new UserCommand[]
     {
@@ -148,11 +151,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
         FirstUpdate = true;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Current = null;
         TradeRequestTitle.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     [MemberNotNull(nameof(NameText), nameof(SubTargetText), nameof(ScanButton), nameof(TractorButton),
@@ -281,7 +284,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     ClientGameObject? player = Space.GetPlayer();
                     if (player != null && ShownObject.Get() != null)
                     {
-                        ClientMain.Server.Hail(player.GetId(), RequiredShownObject.GetId(), Player.GetSystem());
+                        ClientMain.Server.Hail(player.GetId(), RequiredShownObject.GetId(), Player.ClientId);
                     }
                     return true;
                 }
@@ -329,8 +332,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         SpaceObject? targetTarget = VerifyTarget();
         if (targetTarget != null && ItemState.Target.Get() is { } watched)
         {
-            ClientSimple? @object = (ClientSimple?)ObjectDatabase.FindById(targetTarget.GetId(), ObjectKind.Ship);
-            if (@object != null)
+            if ((ClientSimple?)ObjectDatabase.Find(targetTarget, ObjectKind.Ship) is { } @object)
             {
                 Ship? other = Ship.Cast(@object.Link.CommonObject);
                 if (other != null && other.CloakPercentage >= 1.0f)
@@ -363,8 +365,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             ClientGameObject? player = Space.GetPlayer();
             if (player != null && Ship.Cast(player) is { } own)
             {
-                BehaviorManager? behavior = own.GetBehaviorInterface();
-                if (behavior != null)
+                if (own.GetBehaviorInterface() is { } behavior)
                 {
                     formation = behavior.CurrentBehavior == BehaviorType.Formation;
                 }
@@ -475,7 +476,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         base.Update();
         if (ship != null && ShownObject.Get() != null)
         {
-            ushort subTarget = ship.GetSubTarget();
+            ushort subTarget = ship.SubTarget;
             bool changed = subTarget != Flash.SubObject;
             Flash.Update((float)FrameTiming.GetDelta(), subTarget);
             if (IsOpen && changed)
@@ -546,8 +547,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     if (Rank != RankShown)
                     {
                         RankShown = Rank;
-                        string text = "";
-                        ResourceStrings.Load(IdsLevel, ref text, NeuroNet.BufferSize);
+                        string text = ResourceStrings.Load(IdsLevel, NeuroNet.BufferSize);
                         text += $" {FloatToInt(Rank)}";
                         RankText.ReplaceText(text);
                     }
@@ -569,8 +569,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         bool hideScan = true;
         if (loot == null && ship != null && player != null)
         {
-            Ship? own = Ship.Cast(player);
-            if (own != null)
+            if (Ship.Cast(player) is { } own)
             {
                 ScannerEquip? scanner = ScannerEquip.Cast(own.EquipManager.FindFirst(EquipType.Scanner));
                 if (scanner != null && distance <= scanner.ScannerArchetype().CargoScanRange)
@@ -621,13 +620,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return false;
         }
         ClientGameObject? player = Space.GetPlayer();
-        ClientShip? playerShip = player != null ? ClientShip.Cast(player) : null;
-        if (playerShip == null)
+        if ((player != null ? ClientShip.Cast(player) : null) is not { } playerShip)
         {
             return false;
         }
-        Ship? ship = Ship.Cast(player);
-        if (ship == null)
+        if (Ship.Cast(player) is not { } ship)
         {
             return false;
         }
@@ -640,8 +637,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
             case UserCommand.PreviousEnemy:
             {
-                SpaceObject? enemy = ship.PreviousEnemy();
-                if (enemy != null)
+                if (ship.PreviousEnemy() is { } enemy)
                 {
                     playerShip.TargetObject(enemy, SubObjectIds.None);
                 }
@@ -649,8 +645,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             case UserCommand.NextEnemy:
             {
-                SpaceObject? enemy = ship.NextEnemy();
-                if (enemy != null)
+                if (ship.NextEnemy() is { } enemy)
                 {
                     playerShip.TargetObject(enemy, SubObjectIds.None);
                 }
@@ -658,8 +653,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             case UserCommand.ClosestEnemy:
             {
-                SpaceObject? enemy = playerShip.FindNearestEnemy();
-                if (enemy != null)
+                if (playerShip.FindNearestEnemy() is { } enemy)
                 {
                     playerShip.TargetObject(enemy, SubObjectIds.None);
                 }
@@ -668,8 +662,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
             case UserCommand.TractorBeam:
             {
-                Ship? watched = Ship.Cast(WatchedObject());
-                if (watched != null)
+                if (Ship.Cast(WatchedObject()) is { } watched)
                 {
                     playerShip.TractorObject(watched.GetTarget());
                 }
@@ -745,11 +738,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
             case UserCommand.GroupInvite:
             {
                 Ship? watched = Ship.Cast(WatchedObject());
-                SpaceObject? @object = watched != null ? watched.GetTarget() : null;
-                if (@object != null)
+                if ((watched != null ? watched.GetTarget() : null) is { } @object)
                 {
-                    Ship? other = Ship.Cast(@object.GetCommonObject());
-                    if (other != null)
+                    if (Ship.Cast(@object.GetCommonObject()) is { } other)
                     {
                         ClientId owner = other.OwnerPlayer;
                         if (owner != ClientId.None)
@@ -769,8 +760,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
                     {
                         ClientMain.Server.RequestTrade(Player.ClientId, simple.OwnerPlayer);
                         TradeRequestSent = true;
-                        RenderDisplayList? name = Chat.GetMemberName(simple.GetOwnerPlayer());
-                        if (name != null)
+                        if (Chat.GetMemberName(simple.GetOwnerPlayer()) is { } name)
                         {
                             RenderDisplayList line = Chat.NewLogLine();
                             foreach (RdlEntry node in TradeRequestTitle.Nodes)
@@ -928,15 +918,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
     public SpaceObject? VerifyTarget()
     {
-        Ship? ship = Ship.Cast(WatchedObject());
-        if (ship == null)
+        if (Ship.Cast(WatchedObject()) is not { } ship)
         {
             return null;
         }
         ship.VerifyTarget();
         if (ShownObject.Get() != null)
         {
-            ClientGameObject? @object = ObjectDatabase.FindById(RequiredShownObject.GetId(), ObjectKind.Any);
+            ClientGameObject? @object = ObjectDatabase.Find(RequiredShownObject, ObjectKind.Any);
             if (@object == null || @object.IsVanished())
             {
                 ItemState.RequiredTarget.SetTarget(null, SubObjectIds.None, Player.ClientId);
@@ -960,8 +949,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             return;
         }
-        EquippedObject? @object = EquippedObject.Cast(simple);
-        if (@object == null)
+        if (EquippedObject.Cast(simple) is not { } @object)
         {
             return;
         }
@@ -985,7 +973,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
             return;
         }
 
-        global::System.Span<int> viewport = stackalloc int[4];
+        Span<int> viewport = stackalloc int[4];
         OpenGl.GetViewport(viewport);
         SetView(ClientConfig.IsOptionOn(ConfigOption.TargetWindowLock), -0.0125f);
         SimpleObject? simple = SimpleObject.Cast(ViewObject());
@@ -1020,8 +1008,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             return;
         }
-        SimpleObject? simple = SimpleObject.Cast(ViewObject());
-        if (simple == null)
+        if (SimpleObject.Cast(ViewObject()) is not { } simple)
         {
             return;
         }
@@ -1030,7 +1017,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
         string typeName = "";
         if (HudObjectInfo.IsUnvisitedSolar(simple))
         {
-            if (ResourceStrings.Load(HudObjectInfo.GetTypeName(simple), ref typeName, 128) == 0)
+            typeName = ResourceStrings.Load(HudObjectInfo.GetTypeName(simple), 128);
+            if (typeName.Length == 0)
             {
                 typeName = "";
             }
@@ -1085,7 +1073,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
         string group = "";
         if (HudObjectInfo.IsUnvisitedSolar(simple))
         {
-            if (ResourceStrings.Load(HudObjectInfo.GetTypeName(simple), ref typeName, 128) == 0)
+            typeName = ResourceStrings.Load(HudObjectInfo.GetTypeName(simple), 128);
+            if (typeName.Length == 0)
             {
                 typeName = "";
             }
@@ -1114,7 +1103,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
                 StringId ids = ship.GetGroupName();
                 if (ids != StringId.None)
                 {
-                    if (ResourceStrings.Load(ids, ref typeName, 128) == 0)
+                    typeName = ResourceStrings.Load(ids, 128);
+                    if (typeName.Length == 0)
                     {
                         typeName = "";
                     }
@@ -1123,8 +1113,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             if (!named)
             {
-                string objectName = "";
-                if (ResourceStrings.Load(ObjectNames.GetNameResourceId(simple), ref objectName, 128) == 0)
+                string objectName = ResourceStrings.Load(ObjectNames.GetNameResourceId(simple), 128);
+                if (objectName.Length == 0)
                 {
                     objectName = "";
                 }
@@ -1141,18 +1131,11 @@ public class HudTarget : HudTargetBase, IButtonScaler
     {
         Flash.SubObject = SubObjectIds.None;
         Window3D? scanner = WindowManager.Find("NN_Scanner");
-        if (scanner != null)
-        {
-            scanner.HandleCommand(WindowCommand.Hide, null, 0);
-        }
+        scanner?.HandleCommand(WindowCommand.Hide, null, 0);
 
         if (ShownObject.Get() != null)
         {
-            NeuroNetHelp? help = (NeuroNetHelp?)WindowManager.Find("NN_Help");
-            if (help != null)
-            {
-                help.ShowObject(ViewObject());
-            }
+            ((NeuroNetHelp?)WindowManager.Find("NN_Help"))?.ShowObject(ViewObject());
 
             if (ItemState.Target.Get() != null)
             {
@@ -1165,17 +1148,13 @@ public class HudTarget : HudTargetBase, IButtonScaler
             PartCount = ListParts(Parts);
 
             Hardpoints.Clear();
-            int instance = RequiredShownObject.GetIndex();
-            int archetype = EngineHost.Engine.GetInstanceArchetype(instance);
-            EngineHost.Engine.ReleaseArchetype(archetype);
-            EngineHost.Hardpoint.EnumerateHardpoints(Hardpoints.Add, archetype);
-            int child = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            while ((child = EngineHost.Engine.GetInstanceChildNext(RequiredShownObject.GetIndex(), child)) !=
-                global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            if (RequiredShownObject.GetInstance() is EngineInstance instance)
             {
-                archetype = EngineHost.Engine.GetInstanceArchetype(child);
-                EngineHost.Engine.ReleaseArchetype(archetype);
-                EngineHost.Hardpoint.EnumerateHardpoints(Hardpoints.Add, archetype);
+                Hardpoints.AddRange(instance.Archetype.HardpointNames);
+                foreach (EngineInstance child in instance.Descendants)
+                {
+                    Hardpoints.AddRange(child.Archetype.HardpointNames);
+                }
             }
             ScanPointCount = Hardpoints.Count;
             ScanNextHardpoint = 0;
@@ -1205,15 +1184,13 @@ public class HudTarget : HudTargetBase, IButtonScaler
         {
             return;
         }
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object == null)
+        if (EquippedObject.Cast(ViewObject()) is not { } @object)
         {
             return;
         }
 
         StringId ids;
-        CollisionGroupInstance? group = @object.CollisionGroupManager.FindById(Flash.SubObject);
-        if (group != null)
+        if (@object.CollisionGroupManager.FindById(Flash.SubObject) is { } group)
         {
             ids = NeuroNet.GetPartName(group.GetCollisionGroupType());
         }
@@ -1226,8 +1203,8 @@ public class HudTarget : HudTargetBase, IButtonScaler
             }
             ids = equipment.GetArchetype().IdsName;
         }
-        string buffer = "";
-        if (ResourceStrings.Load(ids, ref buffer, 128) == 0)
+        string buffer = ResourceStrings.Load(ids, 128);
+        if (buffer.Length == 0)
         {
             buffer = "";
         }
@@ -1293,27 +1270,24 @@ public class HudTarget : HudTargetBase, IButtonScaler
         }
     }
 
-    public int ListParts(SortedDictionary<ushort, int> parts)
+    public int ListParts(SortedDictionary<ushort, EngineInstance?> parts)
     {
         parts.Clear();
-        EquippedObject? @object = EquippedObject.Cast(ViewObject());
-        if (@object != null)
+        if (EquippedObject.Cast(ViewObject()) is { } @object)
         {
             CollisionGroupTraverser groups = new();
             for (CollisionGroupInstance? group = @object.CollisionGroupManager.Traverse(groups); group != null;
                  group = @object.CollisionGroupManager.Traverse(groups))
             {
-                parts[group.GetId()] = group.GetRootIndex();
+                parts[group.GetId()] = group.GetRootInstance();
             }
 
-            EquipTraverser equips = new((EquipType.Attached & ~EquipType.Shield));
-            for (Equip? equipment = @object.EquipManager.Traverse(equips); equipment != null;
-                 equipment = @object.EquipManager.Traverse(equips))
+            foreach (Equip equipment in @object.EquipManager.Equipment(EquipType.Attached & ~EquipType.Shield))
             {
                 AttachedEquip attached = (AttachedEquip)equipment;
                 if (attached.IsConnected() && attached.GetArchetype().IdsName != StringId.None)
                 {
-                    parts[attached.GetId()] = attached.GetRootIndex();
+                    parts[attached.GetId()] = attached.GetRootInstance();
                 }
             }
         }
@@ -1332,14 +1306,14 @@ public class HudTarget : HudTargetBase, IButtonScaler
             ScanNextHardpoint = 0;
         }
 
-        int instance = 0;
-        global::Liberty.Engine.Scene.HardpointInfo hardpoint = default;
-        if (!Hierarchy.FindHardpointInObjectSpace(RequiredShownObject.GetIndex(), Hardpoints[index], ref instance, ref hardpoint) || instance == -1)
+        EngineInstance? instance = null;
+        HardpointInfo hardpoint = default;
+        if (!Hierarchy.FindHardpointInObjectSpace(RequiredShownObject.GetInstance(), Hardpoints[index], ref instance, ref hardpoint) || instance == null)
         {
             return;
         }
 
-        Vector world = EngineHost.Engine.GetTransform(instance).RotateTranslate(hardpoint.Point);
+        Vector world = instance.Transform.RotateTranslate(hardpoint.Point);
         if (!Camera.VectorToScreen(ref point, world))
         {
             point.X = Camera.CenterX;
@@ -1347,7 +1321,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         }
         else
         {
-            global::Liberty.Engine.Cameras.ViewPane pane = Camera.Pane;
+            ViewPane pane = Camera.Pane;
             point.X -= pane.Left;
             point.Y -= pane.Top;
         }
@@ -1379,15 +1353,15 @@ public class HudTarget : HudTargetBase, IButtonScaler
         float progress = ScanTime / ScanStepTime;
         Vector delta = ScanTo - ScanFrom;
         Vector point = default;
-        point.X = global::System.MathF.Floor(delta.X * progress + ScanFrom.X + 0.49999f);
-        point.Y = global::System.MathF.Floor(delta.Y * progress + ScanFrom.Y + 0.49999f);
+        point.X = MathF.Floor(delta.X * progress + ScanFrom.X + 0.49999f);
+        point.Y = MathF.Floor(delta.Y * progress + ScanFrom.Y + 0.49999f);
         point.Z = 0.0f;
 
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.OrthoCamera(Camera);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+        OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
         Rgba red = new(255, 0, 0, 128);
         OpenGl.Color4ubv(stackalloc byte[] { red.R, red.G, red.B, red.A });
         OpenGl.Begin(PrimitiveMode.Lines);
@@ -1417,14 +1391,9 @@ public class HudTarget : HudTargetBase, IButtonScaler
         }
         else
         {
-            global::System.Array.Copy(ScanTrail, 1, ScanTrail, 0, ScanTrailLength - 1);
+            Array.Copy(ScanTrail, 1, ScanTrail, 0, ScanTrailLength - 1);
             ScanTrail[9] = point;
         }
-    }
-
-    public void SetMode(TargetWindowMode value)
-    {
-        Mode = value;
     }
 
     public TargetWindowMode GetMode(bool now)
@@ -1442,8 +1411,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
 
     public void ScanCargo()
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
@@ -1464,8 +1432,7 @@ public class HudTarget : HudTargetBase, IButtonScaler
         if (player.ScanCargo(@object, cargo) == ObjectResult.Ok)
         {
             ArchetypeId archetypeId = ArchetypeId.None;
-            GameObject? commonObject = @object.GetCommonObject();
-            if (commonObject != null)
+            if (@object.GetCommonObject() is { } commonObject)
             {
                 archetypeId = commonObject.GetArchetype().GetId();
             }

@@ -1,6 +1,9 @@
 using Liberty.Game.Server.Space;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System;
+using System.IO;
+using System.Linq;
 
 namespace Liberty.Game.Server;
 
@@ -8,10 +11,6 @@ public static class Controllers
 {
     public class CreateParameters
     {
-        public CreateParameters()
-        {
-        }
-
         protected virtual void Destruct()
         {
         }
@@ -48,10 +47,12 @@ public static class Controllers
         {
             ControllerEntry controller = entry.Clone();
             ServerModule.Current._pendingControllers.Add(controller);
+            ServerModule.Current._controllerIndex[id] = controller;
             if (!controller.CreateInstance(id, name, parameters))
             {
                 controller.Unload();
                 ServerModule.Current._pendingControllers.RemoveAt(ServerModule.Current._pendingControllers.Count - 1);
+                ServerModule.Current._controllerIndex.Remove(id);
                 return 0;
             }
         }
@@ -62,6 +63,7 @@ public static class Controllers
             {
                 node.Value.Unload();
                 ServerModule.Current._controllers.Remove(node);
+                ServerModule.Current._controllerIndex.Remove(id);
                 return 0;
             }
         }
@@ -136,6 +138,7 @@ public static class Controllers
         {
             node.Value.Unload();
             ServerModule.Current._controllers.Remove(node);
+            ServerModule.Current._controllerIndex.Remove(node.Value.Id);
         }
         ServerModule.Current._destroyedControllers.Clear();
 
@@ -148,7 +151,7 @@ public static class Controllers
                 controller.TimeSinceHeartbeat += delta;
                 if (controller.TimeSinceHeartbeat >= controller.HeartbeatInterval)
                 {
-                    double beats = global::System.Math.Floor(controller.TimeSinceHeartbeat / controller.HeartbeatInterval);
+                    double beats = Math.Floor(controller.TimeSinceHeartbeat / controller.HeartbeatInterval);
                     float time = (float)(beats * controller.HeartbeatInterval);
                     controller.RequiredInstance.HandleMessage(new HeartbeatMessage { Seconds = time });
                     controller.TimeSinceHeartbeat -= time;
@@ -196,7 +199,7 @@ public static class Controllers
                     Controllers.Priority priority = Controllers.Priority.PriorityNormal;
                     foreach (PriorityName entry in s_priorityNames)
                     {
-                        if (string.Equals(entry.Name, order, global::System.StringComparison.OrdinalIgnoreCase))
+                        if (string.Equals(entry.Name, order, StringComparison.OrdinalIgnoreCase))
                         {
                             priority = entry.Priority;
                             break;
@@ -216,7 +219,7 @@ public static class Controllers
         {
             nodes.Add(node);
         }
-        foreach (LinkedListNode<ControllerEntry> node in global::System.Linq.Enumerable.OrderBy(nodes, node => node.Value.Id))
+        foreach (LinkedListNode<ControllerEntry> node in Enumerable.OrderBy(nodes, node => node.Value.Id))
         {
             ServerModule.Current._controllers.Remove(node);
             ServerModule.Current._controllers.AddLast(node);
@@ -231,9 +234,9 @@ public static class Controllers
 
     public static bool IsModule(string? dll, string module)
     {
-        string file = global::System.IO.Path.GetFileName(dll ?? "");
-        return file.Equals(module, global::System.StringComparison.OrdinalIgnoreCase) ||
-            file.Equals(module + ".dll", global::System.StringComparison.OrdinalIgnoreCase);
+        string file = Path.GetFileName(dll ?? "");
+        return file.Equals(module, StringComparison.OrdinalIgnoreCase) ||
+            file.Equals(module + ".dll", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static readonly ImmutableArray<PriorityName> s_priorityNames =
@@ -247,21 +250,7 @@ public static class Controllers
 
     internal static ControllerEntry? FindController(uint id)
     {
-        foreach (ControllerEntry controller in ServerModule.Current._controllers)
-        {
-            if (controller.Id == id)
-            {
-                return controller;
-            }
-        }
-        foreach (ControllerEntry controller in ServerModule.Current._pendingControllers)
-        {
-            if (controller.Id == id)
-            {
-                return controller;
-            }
-        }
-        return null;
+        return ServerModule.Current._controllerIndex.GetValueOrDefault(id);
     }
 
     internal static LinkedListNode<ControllerEntry> AddController(ControllerEntry entry)
@@ -271,7 +260,9 @@ public static class Controllers
         {
             position = position.Next;
         }
-        return position != null ? ServerModule.Current._controllers.AddBefore(position, entry.Clone()) : ServerModule.Current._controllers.AddLast(entry.Clone());
+        LinkedListNode<ControllerEntry> node = position != null ? ServerModule.Current._controllers.AddBefore(position, entry.Clone()) : ServerModule.Current._controllers.AddLast(entry.Clone());
+        ServerModule.Current._controllerIndex[node.Value.Id] = node.Value;
+        return node;
     }
 
     internal static void EndSending()

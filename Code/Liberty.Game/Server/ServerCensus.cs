@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using Liberty.Files;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Space;
 
@@ -20,8 +23,8 @@ public static class ServerCensus
 
     internal static string DataRelative(string path)
     {
-        string directory = global::Liberty.Files.FileSystems.DataFolder.Files != null ? global::Liberty.Files.FileSystems.DataFolder.Files.GetFileName() : "";
-        if (directory.Length != 0 && path.StartsWith(directory, global::System.StringComparison.OrdinalIgnoreCase))
+        string directory = DataFolder.Root;
+        if (directory.Length != 0 && path.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
         {
             return path.Substring(directory.Length).TrimStart('\\', '/');
         }
@@ -40,10 +43,10 @@ public static class ServerCensus
             using CensusScope scope = new(census, $"system 0x{id:x8}");
             census.Hex("id", system.GetSystem() is { } universeSystem ? universeSystem.GetId().Value : 0);
             census.Flag("started", system.Started);
-            census.Integer("ships", system.Ships.Count());
-            census.Integer("solars", system.Solars.Count());
-            census.Integer("loot", system.Loot.Count());
-            census.Integer("asteroids", system.Asteroids.Count());
+            census.Integer("ships", system.Ships.Count);
+            census.Integer("solars", system.Solars.Count);
+            census.Integer("loot", system.Loot.Count);
+            census.Integer("asteroids", system.Asteroids.Count);
         }
         using CensusScope listScope = new(census, "system");
         census.Integer("count", ServerModule.Current._systemMap.Count);
@@ -51,7 +54,7 @@ public static class ServerCensus
 
     internal static string? ActionName(FuseAction action)
     {
-        global::System.Type type = action.GetType();
+        Type type = action.GetType();
         if (type == typeof(IgniteFuseAction))
         {
             return "ignite_fuse";
@@ -104,7 +107,7 @@ public static class ServerCensus
         CensusWriter? census = CensusWriter.Create(path);
         if (census == null)
         {
-            GameLog.Error($"cannot write the census to '{path}'");
+            Log.Error($"cannot write the census to '{path}'");
             return false;
         }
 
@@ -114,13 +117,13 @@ public static class ServerCensus
         }
 
         bool complete = true;
-        if (global::Liberty.Game.Content.ContentModule.IsLoaded)
+        if (ContentModule.IsLoaded)
         {
             ContentCensus.Write(census);
         }
         else
         {
-            GameLog.Error("Content.dll is not loaded or has no census");
+            Log.Error("Content.dll is not loaded or has no census");
             complete = false;
         }
 
@@ -130,7 +133,7 @@ public static class ServerCensus
 
         if (!census.Close())
         {
-            GameLog.Error($"cannot write the census to '{path}'");
+            Log.Error($"cannot write the census to '{path}'");
             return false;
         }
         return complete;
@@ -202,7 +205,7 @@ public static class ServerCensus
             }
         }
 
-        global::System.Collections.Generic.SortedDictionary<uint, ServerFuse> fuses = ServerFuseDatabase.GetFuses();
+        SortedDictionary<uint, ServerFuse> fuses = ServerFuseDatabase.GetFuses();
         foreach ((uint id, ServerFuse fuse) in fuses)
         {
             using CensusScope scope = new(census, $"fuse 0x{id:x8}");
@@ -225,7 +228,7 @@ public static class ServerCensus
                 census.Real("at_t", action.TriggerTime);
                 census.Real("at_t_max", action.TriggerTimeMax);
 
-                global::System.Type type = action.GetType();
+                Type type = action.GetType();
                 if (type == typeof(IgniteFuseAction))
                 {
                     IgniteFuseAction ignite = (IgniteFuseAction)action;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files;
+using Liberty.Files.Utf;
 
 namespace Liberty.Client.Common;
 
@@ -18,32 +20,24 @@ public static class AlchemyLibraries
             return loaded.Id;
         }
 
-        if (RenderHost.Alchemy == null)
+        if (!RenderHost.Started)
         {
             return -1;
         }
 
-        global::Liberty.Files.FileSystems.FileSystem? libraryFile = null;
-        try
+        using UtfArchive? archive = DataFolder.OpenArchive(file.Value);
+        if (archive == null)
         {
-            var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out libraryFile) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
-            {
-                GameLog.Error($"Failed to load {(string)file}.");
-                return -1;
-            }
-
-            RenderHost.Alchemy.Nodes.Read(libraryFile);
-            RenderHost.RequiredAlchemy.Runtime.EffectLibrary.Read(libraryFile);
-
-            int id = s_nextId++;
-            s_libraries.Add(file.Value, new LoadedLibrary { ReferenceCount = 1, Id = id });
-            return id;
+            Log.Error($"Failed to load {(string)file}.");
+            return -1;
         }
-        finally
-        {
-            libraryFile?.Release();
-        }
+
+        RenderHost.Alchemy.Nodes.Read(archive.Root);
+        RenderHost.Alchemy.Runtime.EffectLibrary.Read(archive.Root);
+
+        int id = s_nextId++;
+        s_libraries.Add(file.Value, new LoadedLibrary { ReferenceCount = 1, Id = id });
+        return id;
     }
 
     public static void Release(int id)
@@ -60,7 +54,7 @@ public static class AlchemyLibraries
                 int referenceCount = --entry.ReferenceCount;
                 if (referenceCount < 0)
                 {
-                    GameLog.Error($"{name} ref count < 0!");
+                    Log.Error($"{name} ref count < 0!");
                 }
                 return;
             }
@@ -73,7 +67,7 @@ public static class AlchemyLibraries
         {
             if (entry.ReferenceCount > 0)
             {
-                GameLog.Warning($"AlchemyLibraries.Shutdown: {name} has {entry.ReferenceCount} dangling references.");
+                Log.Warning($"AlchemyLibraries.Shutdown: {name} has {entry.ReferenceCount} dangling references.");
             }
         }
 
@@ -86,6 +80,6 @@ public static class AlchemyLibraries
         public int Id;
     }
 
-    internal static Dictionary<string, LoadedLibrary> s_libraries = new(StringComparer.OrdinalIgnoreCase);
+    internal static readonly Dictionary<string, LoadedLibrary> s_libraries = new(StringComparer.OrdinalIgnoreCase);
     internal static int s_nextId = 1;
 }

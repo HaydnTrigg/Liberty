@@ -1,6 +1,6 @@
 using Liberty.Engine.Meshes;
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
@@ -9,7 +9,7 @@ internal sealed class TriangleMeshFaceGroup(TriangleMeshFaceGroupData data)
 {
     public TriangleMeshFaceGroupData Data { get; } = data;
 
-    public IMaterial? Material { get; set; }
+    public MaterialBase? Material { get; set; }
 
     public FaceGroupPass RenderOrder { get; set; } = FaceGroupPass.NoMaterial;
 

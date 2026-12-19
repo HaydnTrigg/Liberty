@@ -39,10 +39,7 @@ public class EffectKindList
             else if (link.Previous == null)
             {
                 Head = link.Next;
-                if (Head != null)
-                {
-                    Head.Previous = null;
-                }
+                Head?.Previous = null;
             }
             else
             {

@@ -2,11 +2,6 @@ namespace Liberty.Game.Server.Space;
 
 public class RemoteObject
 {
-    public RemoteObject()
-    {
-        Created = false;
-    }
-
     public required ServerObject Object;
 
     public IRemotePhysicsSimulation Simulation = new RemotePhysicsSimulationState();

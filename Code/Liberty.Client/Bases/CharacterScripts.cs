@@ -1,26 +1,23 @@
+using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Files.Utf;
 
 namespace Liberty.Client.Bases;
 
 public class CharacterScripts
 {
-    public List<string> Paths = [];
+    public readonly List<string> Paths = [];
 
-    public Dictionary<uint, CharacterScript> Scripts = [];
+    public readonly Dictionary<uint, CharacterScript> Scripts = [];
 
-    public List<CharacterScript> Requests = [];
+    public readonly List<CharacterScript> Requests = [];
 
     public Liberty.Engine.Scene.Animation.ScriptSet? ScriptSet;
 
-    public CharacterScripts()
-    {
-        ClearSet();
-    }
+    public CharacterScripts() => ClearSet();
 
-    public void ClearSet()
-    {
-        ScriptSet = null;
-    }
+    public void ClearSet() => ScriptSet = null;
 
     public void Shutdown()
     {
@@ -30,33 +27,27 @@ public class CharacterScripts
         ScriptSet = null;
     }
 
-    public CharacterScript? Find(uint id)
-    {
-        return Scripts.GetValueOrDefault(id);
-    }
+    public CharacterScript? Find(uint id) => Scripts.GetValueOrDefault(id);
 
     public Liberty.Engine.Scene.Animation.ScriptSet? LoadScripts(uint id)
     {
-        CharacterScript? script = Find(id);
-        if (script == null)
+        if (Find(id) is not { } script)
         {
             return null;
         }
 
         if (script.ReferenceCount == 0)
         {
-            global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
             string path = script.Path;
-            DataFiles.CreateFileSystem(path, ref fileSystem, null);
-            if (fileSystem != null)
+            using UtfArchive? archive = DataFiles.OpenArchive(path);
+            if (archive != null)
             {
                 string name = script.Name;
-                EngineHost.Animation.LoadScripts(ScriptSet, fileSystem, new[] { name });
-                DataFiles.ReleaseFileSystem(ref fileSystem);
+                ScriptSet?.LoadSubset(archive.Root, new[] { name });
             }
             else
             {
-                GameLog.Warning($"Failed to open {path}");
+                Log.Warning($"Failed to open {path}");
             }
         }
         script.ReferenceCount++;
@@ -69,19 +60,13 @@ public class CharacterScripts
         if (script != null && --script.ReferenceCount == 0)
         {
             string name = script.Name;
-            EngineHost.Animation.RemoveScripts(ScriptSet, new[] { name });
+            ScriptSet?.UnloadSubset(new[] { name });
         }
     }
 
-    public Liberty.Engine.Scene.Animation.ScriptSet? LoadScripts(string? name)
-    {
-        return LoadScripts(NicknameId.Create(name));
-    }
+    public Liberty.Engine.Scene.Animation.ScriptSet? LoadScripts(string? name) => LoadScripts(NicknameId.Create(name));
 
-    public void ReleaseScripts(string? name)
-    {
-        ReleaseScripts(NicknameId.Create(name));
-    }
+    public void ReleaseScripts(string? name) => ReleaseScripts(NicknameId.Create(name));
 
     public void AddScript(string name, string path)
     {
@@ -106,7 +91,7 @@ public class CharacterScripts
 
     public void Init(CostumeDescriptions costumes)
     {
-        ScriptSet = EngineHost.Animation.CreateEmptyScriptSetArchetype();
+        ScriptSet = EngineHost.Engine.Animation.CreateScriptSet();
         foreach (var directory in costumes.Animations)
         {
             string path = directory;
@@ -116,24 +101,21 @@ public class CharacterScripts
             }
 
             Paths.Add(path);
-            global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-            DataFiles.CreateFileSystem(path, ref fileSystem, null);
-            if (fileSystem != null)
+            using UtfArchive? archive = DataFiles.OpenArchive(path);
+            if (archive != null)
             {
-                EngineHost.Animation.EnumerateScriptsInFile(name => AddScript(name, path), fileSystem);
-                DataFiles.ReleaseFileSystem(ref fileSystem);
+                ScriptSet.EnumerateScripts(name => AddScript(name, path), archive.Root);
             }
             else
             {
-                GameLog.Warning($"Failed to open {path}");
+                Log.Warning($"Failed to open {path}");
             }
         }
     }
 
     public void RequestScripts(string? name)
     {
-        CharacterScript? script = Find(NicknameId.Create(name));
-        if (script != null)
+        if (Find(NicknameId.Create(name)) is { } script)
         {
             Requests.Add(script);
         }
@@ -169,36 +151,25 @@ public class CharacterScripts
 
             if (count > 0)
             {
-                global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
                 string directory = path;
-                DataFiles.CreateFileSystem(directory, ref fileSystem, null);
-                if (fileSystem != null)
+                using UtfArchive? archive = DataFiles.OpenArchive(directory);
+                if (archive != null)
                 {
-                    EngineHost.Animation.LoadScripts(ScriptSet, fileSystem, new global::System.ArraySegment<string?>(names, 0, count));
-                    DataFiles.ReleaseFileSystem(ref fileSystem);
+                    ScriptSet?.LoadSubset(archive.Root, new ArraySegment<string?>(names, 0, count));
                 }
                 else
                 {
-                    GameLog.Warning($"Failed to open {directory}");
+                    Log.Warning($"Failed to open {directory}");
                 }
             }
         }
     }
 
-    public static CharacterScripts Get()
-    {
-        return Instance();
-    }
+    public static CharacterScripts Get() => Instance();
 
-    public static void LoadScriptPaths()
-    {
-        Instance().Init(CostumeDescriptions.Required);
-    }
+    public static void LoadScriptPaths() => Instance().Init(CostumeDescriptions.Required);
 
-    public static void ShutdownInstance()
-    {
-        Instance().Shutdown();
-    }
+    public static void ShutdownInstance() => Instance().Shutdown();
 
     public static void LoadDefaultScripts()
     {
@@ -215,10 +186,7 @@ public class CharacterScripts
         {
             script.ReferenceCount = 0;
         }
-        if (EngineHost.HasAnimation)
-        {
-            manager.ScriptSet = EngineHost.Animation.CreateEmptyScriptSetArchetype();
-        }
+        manager.ScriptSet = EngineHost.Engine.Animation.CreateScriptSet();
     }
 
     internal static CharacterScripts? s_instance;

@@ -1,7 +1,7 @@
 using System;
 namespace Liberty.Game.Content;
 
-public sealed class CountedReference<T> : global::System.IDisposable where T : class, IReferenceCounted
+public sealed class CountedReference<T> : IDisposable where T : class, IReferenceCounted
 {
     public CountedReference()
     {

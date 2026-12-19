@@ -13,10 +13,10 @@ internal ref struct DiffHash<TComparer, TBase, TSearch>
 
 	public DiffHash(IndexedVectorList<TBase> baseVector, Span<short> buffer, int bufferSize, TSearch reference)
 	{
-		if (bufferSize <= baseVector.Count())
+		if (bufferSize <= baseVector.Count)
 		{
 			int allocatedSize = bufferSize;
-			while (allocatedSize <= (baseVector.Count() << 1)) allocatedSize <<= 1;
+			while (allocatedSize <= (baseVector.Count << 1)) allocatedSize <<= 1;
 			HashMask = allocatedSize - 1;
 			HashToVectorIndex = new short[allocatedSize];
 		}
@@ -33,18 +33,16 @@ internal ref struct DiffHash<TComparer, TBase, TSearch>
 			HashToVectorIndex[2 * pairIndex + 1] = -1;
 		}
 
+		for (int vectorIndex = BaseVector.Count - 1; vectorIndex >= 0; vectorIndex--)
 		{
-			for (int vectorIndex = BaseVector.Count() - 1; vectorIndex >= 0; vectorIndex--)
+			TBase element = BaseVector[vectorIndex];
+			for (int slot = TComparer.CalculateHashIndex(element, reference); ; slot++)
 			{
-				TBase element = BaseVector.ElementAt(vectorIndex);
-				for (int slot = TComparer.CalculateHashIndex(element, reference); ; slot++)
+				slot &= HashMask;
+				if (HashToVectorIndex[slot] == -1)
 				{
-					slot &= HashMask;
-					if (HashToVectorIndex[slot] == -1)
-					{
-						HashToVectorIndex[slot] = (short)vectorIndex;
-						break;
-					}
+					HashToVectorIndex[slot] = (short)vectorIndex;
+					break;
 				}
 			}
 		}
@@ -60,14 +58,14 @@ internal ref struct DiffHash<TComparer, TBase, TSearch>
 			{
 				return null;
 			}
-			TBase baseElement = BaseVector.ElementAt(vectorIndex);
+			TBase baseElement = BaseVector[vectorIndex];
 			if (!TComparer.AreEqual(baseElement, search))
 			{
 				continue;
 			}
 			if (vectorIndex > FoundCount)
 			{
-				TBase firstUnfound = BaseVector.ElementAt(FoundCount);
+				TBase firstUnfound = BaseVector[FoundCount];
 				for (int unfoundSlot = TComparer.CalculateHashIndex(firstUnfound, reference); ; unfoundSlot++)
 				{
 					unfoundSlot &= HashMask;

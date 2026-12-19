@@ -43,10 +43,10 @@ public class Offer
         case BribeOffer bribe:
             {
                 int cash = 0;
-                Player.InspectCash(player.GetClient(), ref cash);
+                Player.InspectCash(player.Client, ref cash);
                 if ((uint)cash >= bribe.Cost)
                 {
-                    Player.AdjustCash(player.GetClient(), -(int)bribe.Cost);
+                    Player.AdjustCash(player.Client, -(int)bribe.Cost);
                     Empathy.ApplyBribe(player.GetReputation(), bribe.Reputation, bribe.Faction, true);
                     BaseSupport.NotifyBribe(player);
                 }
@@ -73,7 +73,7 @@ public class Offer
                     message.Id = controller;
                     message.Type = OfferResponseType.None;
                     message.Accepted = true;
-                    message.Client = player.GetClient();
+                    message.Client = player.Client;
                     Controllers.SendMessage(controller, message);
                 }
             }
@@ -82,10 +82,10 @@ public class Offer
         case KnowRecord know:
             {
                 int cash = 0;
-                Player.InspectCash(player.GetClient(), ref cash);
+                Player.InspectCash(player.Client, ref cash);
                 if ((uint)cash >= know.Cost)
                 {
-                    Player.AdjustCash(player.GetClient(), -(int)know.Cost);
+                    Player.AdjustCash(player.Client, -(int)know.Cost);
                     player.Learn(know.Knowledge);
                 }
                 else

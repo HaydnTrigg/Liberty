@@ -1,47 +1,27 @@
 using System;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Interface;
 
 public class WindowControl : Window3D, IDataViewOwner
 {
-    public override WindowControl? AsControl()
-    {
-        return this;
-    }
+    public override WindowControl? AsControl() => this;
 
-    public Vector GetPosition()
-    {
-        return Transform.Translation + Offset;
-    }
+    public Vector GetPosition() => Transform.Translation + Offset;
 
     public void GetParentHardpoint(string? name, ref Transform hardpoint)
     {
         hardpoint = Transform.Identity;
-        if (Parent != null)
-        {
-            WindowControl? control = Parent.AsControl();
-            if (control != null)
-            {
-                control.GetHardpointTransform(name, ref hardpoint);
-            }
-        }
+        Parent?.AsControl()?.GetHardpointTransform(name, ref hardpoint);
     }
 
-    public void NotifyParent(ControlNotification message, int value)
-    {
-        if (Parent != null)
-        {
-            WindowControl? control = Parent.AsControl();
-            if (control != null)
-            {
-                control.HandleMessage(message, AsControl(), value);
-            }
-        }
-    }
+    public void NotifyParent(ControlNotification message, int value) => Parent?.AsControl()?.HandleMessage(message, AsControl(), value);
 
-    public Object3D Object = new();
+    public readonly Object3D Object = new();
 
     public Vector Offset;
 
@@ -71,20 +51,19 @@ public class WindowControl : Window3D, IDataViewOwner
 
     private const int ObjectToolTipIdFlag = 0x40000000;
 
-    private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<object, global::System.Runtime.CompilerServices.StrongBox<long>> s_toolTipNumbers = new();
+    private static readonly ConditionalWeakTable<object, StrongBox<long>> s_toolTipNumbers = new();
 
     private static long s_toolTipObjects;
 
     public static int ToolTipObjectId(object item, int offset = 0)
     {
-        global::System.Diagnostics.Debug.Assert(offset >= 0 && offset < ToolTipIdStride);
+        Debug.Assert(offset >= 0 && offset < ToolTipIdStride);
         long number = s_toolTipNumbers.GetValue(item, static _ => new(++s_toolTipObjects)).Value;
         return (int)(ObjectToolTipIdFlag | ((number * ToolTipIdStride + offset) & (ObjectToolTipIdFlag - 1)));
     }
 
     public WindowControl()
     {
-        Offset = new Vector(0.0f, 0.0f, 0.0f);
         Size = new WindowSize(0.0f, 0.0f, 0.0f);
         HasCapture = false;
         ZEnable = false;
@@ -96,7 +75,7 @@ public class WindowControl : Window3D, IDataViewOwner
         Hardpoint = "";
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (HasCapture)
         {
@@ -113,7 +92,7 @@ public class WindowControl : Window3D, IDataViewOwner
         }
         base.OnClose();
         Object.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void OnClose()
@@ -130,7 +109,7 @@ public class WindowControl : Window3D, IDataViewOwner
 
     public virtual void SetModel(string file, string? materials)
     {
-        if (Object.Instance != -1 && string.Equals(ModelFile, file, global::System.StringComparison.OrdinalIgnoreCase))
+        if (Object.Instance != null && string.Equals(ModelFile, file, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -141,10 +120,10 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             Object.Load(file, materials, false);
         }
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
-            EngineHost.Engine.SetTransform(Object.Instance, new Transform(Offset + Transform.Translation));
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Transform = new Transform(Offset + Transform.Translation);
+            Object.Instance?.UpdateJoints();
         }
         UpdateHardpoint();
     }
@@ -168,8 +147,8 @@ public class WindowControl : Window3D, IDataViewOwner
                 Offset = ini.GetVector();
                 if (Object.IsValid())
                 {
-                    EngineHost.Engine.SetPosition(Object.GetInstance(), Offset + Transform.Translation);
-                    EngineHost.Engine.UpdateInstance(Object.GetInstance(), 0);
+                    Object.Instance?.Position = Offset + Transform.Translation;
+                    Object.Instance?.UpdateJoints();
                 }
             }
             else if (ini.IsValue("mouse_size"))
@@ -192,7 +171,7 @@ public class WindowControl : Window3D, IDataViewOwner
 
         while (ini.ReadHeader())
         {
-            string name = ini.GetHeader();
+            string name = ini.Header;
             while (ini.ReadValue())
             {
                 if (ini.IsValue("class_name"))
@@ -210,11 +189,7 @@ public class WindowControl : Window3D, IDataViewOwner
         this.Offset = offset;
         for (Window3D? window = Child; window != null; window = window.Next)
         {
-            WindowControl? control = window.AsControl();
-            if (control != null)
-            {
-                control.MoveHardpoint(delta);
-            }
+            window.AsControl()?.MoveHardpoint(delta);
         }
 
         MoveTo(Parent != null ? Parent.Transform.Translation : Transform.Translation);
@@ -243,7 +218,7 @@ public class WindowControl : Window3D, IDataViewOwner
         Transform mouseArea = Transform.Identity;
         if (Object.IsValid())
         {
-            mouseArea = EngineHost.Engine.GetTransform(Object.Instance);
+            mouseArea = Object.Instance?.Transform ?? Transform.Identity;
         }
         else
         {
@@ -254,10 +229,7 @@ public class WindowControl : Window3D, IDataViewOwner
         return mouseArea;
     }
 
-    public override bool HitTest(in Vector mouse)
-    {
-        return HitTestOwn(mouse);
-    }
+    public override bool HitTest(in Vector mouse) => HitTestOwn(mouse);
 
     public bool HitTestOwn(in Vector mouse)
     {
@@ -267,8 +239,7 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             if (Parent != null)
             {
-                WindowControl? control = Parent.AsControl();
-                if (control != null)
+                if (Parent.AsControl() is { } control)
                 {
                     control.HandleMessage(ControlNotification.MouseOver, AsControl(), 0);
                     if (ToolTip == StringId.None ||
@@ -294,10 +265,7 @@ public class WindowControl : Window3D, IDataViewOwner
         Liberty.Client.Screens.ToolTip.RequestTip(tip);
     }
 
-    public override bool OnMouseButton(WindowEvent mouseEvent)
-    {
-        return OnMouseButtonOwn(mouseEvent);
-    }
+    public override bool OnMouseButton(WindowEvent mouseEvent) => OnMouseButtonOwn(mouseEvent);
 
     public bool OnMouseButtonOwn(WindowEvent mouseEvent)
     {
@@ -305,7 +273,7 @@ public class WindowControl : Window3D, IDataViewOwner
         {
             return true;
         }
-        return HitTest(WindowManager.GetMousePosition());
+        return HitTest(WindowManager.MousePosition);
     }
 
     public void DrawModel()
@@ -347,11 +315,11 @@ public class WindowControl : Window3D, IDataViewOwner
     public override void MoveTo(in Vector position)
     {
         Transform.Translation = position;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Vector modelPosition = Transform.Translation + Offset;
-            EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Position = modelPosition;
+            Object.Instance?.UpdateJoints();
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -364,8 +332,8 @@ public class WindowControl : Window3D, IDataViewOwner
         Transform.Orientation = orientation;
         if (Object.IsValid())
         {
-            EngineHost.Engine.SetOrientation(Object.Instance, orientation);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Orientation = orientation;
+            Object.Instance?.UpdateJoints();
         }
         for (Window3D? window = Child; window != null; window = window.Next)
         {
@@ -377,18 +345,13 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         for (Window3D? window = Child; window != null; window = window.Next)
         {
-            WindowControl? control = window.AsControl();
-            if (control != null)
-            {
-                control.UpdateHardpoint();
-            }
+            window.AsControl()?.UpdateHardpoint();
         }
 
         if (Parent != null)
         {
             HardpointTransform = Transform.Identity;
-            WindowControl? control = Parent.AsControl();
-            if (control != null)
+            if (Parent.AsControl() is { } control)
             {
                 HardpointFound = control.GetHardpointTransform(Hardpoint, ref HardpointTransform);
             }
@@ -400,9 +363,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         if (Object.IsValid())
         {
-            int archetype = EngineHost.Engine.GetInstanceArchetype(Object.Instance);
-            EngineHost.Engine.ReleaseArchetype(archetype);
-            if (EngineHost.Hardpoint.RetrieveHardpointInfo(archetype, global::Liberty.Engine.Scene.PartName.FromName(hardpoint), out global::Liberty.Engine.Scene.HardpointInfo foundHardpoint))
+            if (Object.Instance.Archetype.TryGetHardpoint(PartName.FromName(hardpoint), out HardpointInfo foundHardpoint))
             {
                 hardpointTransform = new Transform(foundHardpoint.Orientation, foundHardpoint.Point);
                 hardpointTransform.Translation += Offset;
@@ -430,11 +391,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
         for (Window3D? window = Child; window != null; window = window.Next)
         {
-            WindowControl? control = window.AsControl();
-            if (control != null)
-            {
-                control.SetShown(!hidden);
-            }
+            window.AsControl()?.SetShown(!hidden);
         }
 
         if (hidden)
@@ -448,10 +405,7 @@ public class WindowControl : Window3D, IDataViewOwner
     }
 
     public T MakeChild<T>(string? name, string type, IWindowSetup? setup = null)
-        where T : Window3D
-    {
-        return WindowManager.RequireNewWindow<T>(name, type, this, setup);
-    }
+        where T : Window3D => WindowManager.RequireNewWindow<T>(name, type, this, setup);
 
     public ButtonControl CreateButtonControl(string? name, string? model, string? secondMesh, string? sound, string? eventName, in Vector offset, string? hardpoint, in Vector size, bool noMeshRender, bool noColorChange, StringId toolTip, StringId secondToolTip, UserCommand @event)
     {
@@ -539,11 +493,11 @@ public class WindowControl : Window3D, IDataViewOwner
     public virtual void SetModelOffset(Vector offset)
     {
         this.Offset = offset;
-        if (Object.Instance != -1)
+        if (Object.Instance != null)
         {
             Vector modelPosition = offset + Transform.Translation;
-            EngineHost.Engine.SetPosition(Object.Instance, modelPosition);
-            EngineHost.Engine.UpdateInstance(Object.Instance, 0);
+            Object.Instance?.Position = modelPosition;
+            Object.Instance?.UpdateJoints();
         }
     }
 
@@ -567,10 +521,7 @@ public class WindowControl : Window3D, IDataViewOwner
     {
     }
 
-    public virtual int GetScrollPosition()
-    {
-        return 0;
-    }
+    public virtual int GetScrollPosition() => 0;
 
     public virtual void ReplaceText(string? text)
     {
@@ -604,20 +555,11 @@ public class WindowControl : Window3D, IDataViewOwner
     {
     }
 
-    public virtual void SetToolTip(StringId ids)
-    {
-        ToolTip = ids;
-    }
+    public virtual void SetToolTip(StringId ids) => ToolTip = ids;
 
-    public virtual void MoveHardpoint(in Vector delta)
-    {
-        HardpointTransform.Translation += delta;
-    }
+    public virtual void MoveHardpoint(in Vector delta) => HardpointTransform.Translation += delta;
 
-    public virtual bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
-    {
-        return false;
-    }
+    public virtual bool HandleMessage(ControlNotification message, WindowControl? sender, int value) => false;
 
     public virtual Matrix3 GetHardpointOrientation()
     {
@@ -651,7 +593,7 @@ public class WindowControl : Window3D, IDataViewOwner
         UIScroll scroll = MakeChild<UIScroll>(name, "UIScroll", description);
         scroll.SetOrigin(position);
         scroll.SetScrollValue(0.0f);
-        scroll.SetHorizontal(horizontal);
+        scroll.Horizontal = horizontal;
         return scroll;
     }
 
@@ -668,7 +610,7 @@ public class WindowControl : Window3D, IDataViewOwner
         UICycle cycle = MakeChild<UICycle>(name, "UICycle", description);
         cycle.SetOrigin(position);
         cycle.SetScrollValue(0.0f);
-        cycle.SetHorizontal(horizontal);
+        cycle.Horizontal = horizontal;
         return cycle;
     }
 

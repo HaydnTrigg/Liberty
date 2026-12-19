@@ -1,10 +1,12 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
+using Microsoft.Win32.SafeHandles;
 
 namespace Liberty.Files.Utf;
 
-public sealed class UtfArchive
+public sealed class UtfArchive : IDisposable
 {
     private const uint Signature = 'U' | ('T' << 8) | ('F' << 16) | (' ' << 24);
     private const uint Version = 0x101;
@@ -17,25 +19,57 @@ public sealed class UtfArchive
     private const int DataStartField = 36;
     private const uint RootNameOffset = 1;
 
-    private readonly IFileSource _source;
-    private readonly byte[] _directory;
-    private readonly byte[] _names;
-    private readonly uint _dataStart;
+    private readonly SafeFileHandle _handle;
+    private readonly long _start;
+    private readonly long _length;
+    private readonly bool _ownsHandle;
+    private byte[] _directory = [];
+    private byte[] _names = [];
+    private uint _dataStart;
 
-    private UtfArchive(IFileSource source, byte[] directory, byte[] names, uint dataStart)
+    private UtfArchive(SafeFileHandle handle, long start, long length, bool ownsHandle)
     {
-        _source = source;
-        _directory = directory;
-        _names = names;
-        _dataStart = dataStart;
+        _handle = handle;
+        _start = start;
+        _length = length;
+        _ownsHandle = ownsHandle;
     }
 
     public UtfEntry Root => new(this, 0);
 
-    internal static UtfArchive? Read(IFileSource source)
+    public static UtfArchive? Open(string path)
+    {
+        SafeFileHandle handle;
+        try
+        {
+            handle = File.OpenHandle(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+        UtfArchive? archive = new UtfArchive(handle, 0, RandomAccess.GetLength(handle), true).ReadDirectory();
+        if (archive == null)
+        {
+            handle.Dispose();
+        }
+        return archive;
+    }
+
+    internal UtfArchive? ReadNested(UtfEntry entry) => new UtfArchive(_handle, _start + DataOffset(entry), entry.Size, false).ReadDirectory();
+
+    public void Dispose()
+    {
+        if (_ownsHandle)
+        {
+            _handle.Dispose();
+        }
+    }
+
+    private UtfArchive? ReadDirectory()
     {
         Span<byte> header = new byte[HeaderSize];
-        if (source.ReadAt(0, header) != HeaderSize ||
+        if (ReadAt(0, header) != HeaderSize ||
             BinaryPrimitives.ReadUInt32LittleEndian(header) != Signature ||
             BinaryPrimitives.ReadUInt32LittleEndian(header[VersionField..]) != Version)
         {
@@ -47,21 +81,18 @@ public sealed class UtfArchive
         uint namesSize = BinaryPrimitives.ReadUInt32LittleEndian(header[NamesSizeField..]);
         uint dataStart = BinaryPrimitives.ReadUInt32LittleEndian(header[DataStartField..]);
 
-        byte[] directory = new byte[directorySize];
-        if (source.ReadAt(directoryOffset, directory) != directory.Length || directory.Length < UtfEntry.RecordSize ||
-            BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(UtfEntry.NameOffsetField)) != RootNameOffset)
+        _directory = new byte[directorySize];
+        if (ReadAt(directoryOffset, _directory) != _directory.Length || _directory.Length < UtfEntry.RecordSize ||
+            BinaryPrimitives.ReadUInt32LittleEndian(_directory.AsSpan(UtfEntry.NameOffsetField)) != RootNameOffset)
         {
             return null;
         }
-        byte[] names = new byte[namesSize];
-        if (source.ReadAt(namesOffset, names) != names.Length)
-        {
-            return null;
-        }
-        return new UtfArchive(source, directory, names, dataStart);
+        _names = new byte[namesSize];
+        _dataStart = dataStart;
+        return ReadAt(namesOffset, _names) == _names.Length ? this : null;
     }
 
-    public UtfEntry? Find(string path, UtfEntry from)
+    internal UtfEntry? Find(string path, UtfEntry from)
     {
         ReadOnlySpan<char> rest = path;
         if (rest.Length > 0 && rest[0] == '\\')
@@ -103,7 +134,7 @@ public sealed class UtfArchive
         return null;
     }
 
-    public IEnumerable<UtfEntry> Children(UtfEntry directory)
+    internal IEnumerable<UtfEntry> Children(UtfEntry directory)
     {
         if (!directory.IsDirectory)
         {
@@ -115,10 +146,22 @@ public sealed class UtfArchive
         }
     }
 
-    public int Read(UtfEntry entry, Span<byte> buffer, long offset)
+    internal int Read(UtfEntry entry, Span<byte> buffer, long offset)
     {
         long count = Math.Clamp(entry.Size - offset, 0, buffer.Length);
-        return count == 0 ? 0 : _source.ReadAt(DataOffset(entry) + offset, buffer[..(int)count]);
+        return count == 0 ? 0 : ReadAt(DataOffset(entry) + offset, buffer[..(int)count]);
+    }
+
+    internal int ReadAt(long offset, Span<byte> buffer)
+    {
+        try
+        {
+            return RandomAccess.Read(_handle, buffer[..(int)Math.Clamp(_length - offset, 0, buffer.Length)], _start + offset);
+        }
+        catch (IOException)
+        {
+            return -1;
+        }
     }
 
     internal long DataOffset(UtfEntry entry) => (long)entry.DataOffset + _dataStart;

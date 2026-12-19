@@ -22,18 +22,15 @@ public class NeuroNetPause : WindowControl, Event.IHandler
 
     public bool MouseShownBeforePause;
     public bool DestroyPending;
-    public PauseAction[] ButtonActions = new PauseAction[ButtonCount];
+    public readonly PauseAction[] ButtonActions = new PauseAction[ButtonCount];
 
-    public NeuroNetPause()
-    {
-        DestroyPending = false;
-    }
+    public NeuroNetPause() => DestroyPending = false;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         KeyMap.RemoveHandler(this);
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The pause menu has no controls."); set; }
@@ -157,9 +154,9 @@ public class NeuroNetPause : WindowControl, Event.IHandler
     public override void Update()
     {
         base.Update();
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
-            Mouse.SetEnabled(true);
+            Mouse.IsEnabled = true;
         }
         if (DestroyPending)
         {
@@ -221,8 +218,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
             {
                 FrameTiming.Suspend(true);
                 Close();
-                Window3D? window = WindowManager.CreateWindow("NN_Preferences", "NN_Preferences", null, new PreferencesSetup(InGame: true));
-                if (window != null)
+                if (WindowManager.CreateWindow("NN_Preferences", "NN_Preferences", null, new PreferencesSetup(InGame: true)) is { } window)
                 {
                     ((WindowControl)window).CaptureMouse();
                 }
@@ -230,7 +226,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
                 break;
             }
             case PauseAction.Quit:
-                ResourceStrings.Load(ResourceStrings.IdsQuitToMainMenu, ref text, 1024);
+                text = ResourceStrings.Load(ResourceStrings.IdsQuitToMainMenu, 1024);
                 NeuroNetLoadSave.Confirm(this, text, null);
                 break;
             case PauseAction.SelectCharacter:
@@ -240,7 +236,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
                 break;
             case PauseAction.LeaveServer:
                 Intro.SetReturnMode(IntroReturnMode.ServerList);
-                ResourceStrings.Load(IdsConfirmLeaveServer, ref text, 1024);
+                text = ResourceStrings.Load(IdsConfirmLeaveServer, 1024);
                 NeuroNetLoadSave.Confirm(this, text, null);
                 break;
         }
@@ -256,15 +252,15 @@ public class NeuroNetPause : WindowControl, Event.IHandler
     public static bool Suspend()
     {
         FrameTiming.Suspend(true);
-        bool mouseShown = Mouse.IsEnabled();
-        Mouse.SetEnabled(true);
+        bool mouseShown = Mouse.IsEnabled;
+        Mouse.IsEnabled = true;
         return mouseShown;
     }
 
     public static void Resume(bool mouseShown)
     {
         FrameTiming.Suspend(false);
-        Mouse.SetEnabled(mouseShown);
+        Mouse.IsEnabled = mouseShown;
     }
 
     public static void Open()
@@ -273,7 +269,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
         {
             return;
         }
-        if (Mouse.IsEnabled() && !Player.IsDocked() && Space.GetPlayer() == null)
+        if (Mouse.IsEnabled && !Player.IsDocked() && Space.GetPlayer() == null)
         {
             return;
         }
@@ -282,8 +278,7 @@ public class NeuroNetPause : WindowControl, Event.IHandler
             return;
         }
 
-        NeuroNetPause? window = (NeuroNetPause?)WindowManager.CreateWindow("NN_Pause", "NN_Pause", null, null);
-        if (window != null)
+        if ((NeuroNetPause?)WindowManager.CreateWindow("NN_Pause", "NN_Pause", null, null) is { } window)
         {
             Vector position = new Vector(0.0f, 0.0f, 0.0f);
             window.ShowAt(position);

@@ -7,7 +7,7 @@ namespace Liberty.Rendering.Characters;
 
 public sealed class BoneInstance : IInstanceHandler
 {
-    public int Index { get; set; } = SceneEngine.InvalidIndex;
+    public EngineInstance? Instance { get; set; }
 
     [AllowNull]
     public BoneArchetype Archetype
@@ -26,17 +26,17 @@ public sealed class BoneInstance : IInstanceHandler
 
     public void Update(in Transform worldToRoot) => Skin = worldToRoot * (Transform * Archetype.BoneToRoot);
 
-    public void InitializeInstance(int instance) => Index = instance;
+    public void InitializeInstance(EngineInstance instance) => Instance = instance;
 
-    public void CreateInstance(int instance)
+    public void CreateInstance()
     {
     }
 
-    public void DestroyInstance(int instance)
+    public void DestroyInstance()
     {
     }
 
-    public void SetPosition(int instance, in Vector position)
+    public void SetPosition(in Vector position)
     {
         Transform.Translation = position;
         if (Tracked)
@@ -45,9 +45,9 @@ public sealed class BoneInstance : IInstanceHandler
         }
     }
 
-    public Vector GetPosition(int instance) => Transform.Translation;
+    public ref readonly Vector GetPosition() => ref Transform.Translation;
 
-    public void SetOrientation(int instance, in Matrix3 orientation)
+    public void SetOrientation(in Matrix3 orientation)
     {
         Transform.Orientation = orientation;
         if (Tracked)
@@ -56,9 +56,9 @@ public sealed class BoneInstance : IInstanceHandler
         }
     }
 
-    public Matrix3 GetOrientation(int instance) => Transform.Orientation;
+    public ref readonly Matrix3 GetOrientation() => ref Transform.Orientation;
 
-    public void SetTransform(int instance, in Transform transform)
+    public void SetTransform(in Transform transform)
     {
         Transform = transform;
         if (Tracked)
@@ -67,19 +67,17 @@ public sealed class BoneInstance : IInstanceHandler
         }
     }
 
-    public Transform GetTransform(int instance) => Transform;
+    public ref readonly Transform GetTransform() => ref Transform;
 
-    public void GetCenteredRadius(int instance, out float radius, out Vector center)
+    public BoundingSphere Bounds
     {
-        radius = 0;
-        center = new Vector(0, 0, 0);
+        get => default;
+        set
+        {
+        }
     }
 
-    public void SetCenteredRadius(int instance, float radius, in Vector center)
-    {
-    }
-
-    public bool JointChanged(int instance)
+    public bool JointChanged()
     {
         if (Changed)
         {

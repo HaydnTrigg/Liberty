@@ -4,7 +4,7 @@ public class EngineNozzle
 {
     public ushort ArchetypeGroup;
 
-    public EffectReference Flame = new();
+    public readonly EffectReference Flame = new();
 
-    public EffectReference Trail = new();
+    public readonly EffectReference Trail = new();
 }

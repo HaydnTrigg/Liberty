@@ -58,7 +58,7 @@ public class DodgeMissileIdea : BaseIdea
             {
                 Vector toMissile = TurnHelper.Normalized(missile.GetPosition() - Pilot.OwnShip.GetCenter());
                 Vector side = default;
-                if (global::System.Math.Abs((double)Vector.Dot(toMissile, Pilot.OwnShip.GetOrientation().GetK())) < EvadeDotLimit)
+                if (Math.Abs((double)Vector.Dot(toMissile, Pilot.OwnShip.GetOrientation().GetK())) < EvadeDotLimit)
                 {
                     side = Vector.Cross(toMissile, Pilot.OwnShip.GetOrientation().GetK());
                 }
@@ -81,7 +81,7 @@ public class DodgeMissileIdea : BaseIdea
             case DodgeMissileStyle.Nudge:
             {
                 Vector missileDirection = TurnHelper.Normalized(missile.GetPosition() - Pilot.OwnShip.GetCenter());
-                if (global::System.Math.Abs((double)Vector.Dot(missileDirection, Pilot.OwnShip.GetOrientation().GetK())) > EvadeDotLimit)
+                if (Math.Abs((double)Vector.Dot(missileDirection, Pilot.OwnShip.GetOrientation().GetK())) > EvadeDotLimit)
                 {
                     Pilot.Thrust.SetNudgeVector(TurnHelper.Normalized(Vector.Cross(missileDirection, Pilot.OwnShip.GetOrientation().GetJ())));
                 }

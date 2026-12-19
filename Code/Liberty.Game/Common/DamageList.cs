@@ -5,29 +5,6 @@ namespace Liberty.Game.Common;
 
 public class DamageList
 {
-    public DamageList()
-    {
-        Destroyed = false;
-        Cause = DamageCause.Unknown;
-        InflictorId = ObjectId.None;
-        InflictorOwnerPlayer = ClientId.None;
-    }
-
-    public DamageCause GetCause()
-    {
-        return Cause;
-    }
-
-    public ObjectId GetInflictorId()
-    {
-        return InflictorId;
-    }
-
-    public ClientId GetInflictorOwnerPlayer()
-    {
-        return InflictorOwnerPlayer;
-    }
-
     public bool IsDestroyed()
     {
         return Destroyed;
@@ -36,26 +13,6 @@ public class DamageList
     public bool IsInflictorAPlayer()
     {
         return InflictorOwnerPlayer != ClientId.None;
-    }
-
-    public void SetCause(DamageCause newCause)
-    {
-        Cause = newCause;
-    }
-
-    public void SetDestroyed(bool newDestroyed)
-    {
-        Destroyed = newDestroyed;
-    }
-
-    public void SetInflictorId(ObjectId id)
-    {
-        InflictorId = id;
-    }
-
-    public void SetInflictorOwnerPlayer(ClientId player)
-    {
-        InflictorOwnerPlayer = player;
     }
 
     public List<DamageEntry> DamageEntries = [];

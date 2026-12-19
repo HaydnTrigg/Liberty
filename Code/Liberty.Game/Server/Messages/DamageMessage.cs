@@ -2,19 +2,6 @@ namespace Liberty.Game.Server.Messages;
 
 public sealed class DamageMessage : ControllerMessage
 {
-    public DamageMessage()
-    {
-        Object = ObjectId.None;
-        System = SystemId.None;
-        Inflictor = ObjectId.None;
-        EquipmentType = EquipType.None;
-        GroupType = CollisionGroupType.None;
-        Cause = DamageCause.Unknown;
-        Damage = 0.0f;
-        RelativeDamage = 0.0f;
-        RelativeHealth = 0.0f;
-    }
-
     public ObjectId Object;
     public SystemId System;
     public ObjectId Inflictor;

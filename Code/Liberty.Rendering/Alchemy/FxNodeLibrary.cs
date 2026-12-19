@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Liberty.Files.Ini;
 using Liberty.Files.Utf;
 using Liberty.Graphics;
@@ -57,56 +56,55 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         return true;
     }
 
-    public void Read(Liberty.Files.FileSystems.FileSystem? files)
+    public void Read(UtfEntry? directory)
     {
-        if (files is UtfFileSystem utf)
-        {
-            Read(utf.Archive, utf.CurrentEntry);
-        }
-    }
-
-    public void Read(UtfArchive archive, UtfEntry directory)
-    {
-        FxFileReader? file = FxFileReader.Open(archive, directory, Section);
-        if (file == null || !file.ReadSingle(out float version) || !file.ReadInt32(out int count))
+        if ((directory is UtfEntry found ? FxFileReader.Open(found, Section) : null) is not FxFileReader file)
         {
             return;
         }
-        bool result = true;
-        for (int index = 0; index < count; index++)
+        try
         {
-            result = file.ReadString(out string className);
-            if (!result)
+            float version = file.ReadSingle();
+            int count = file.ReadInt32();
+            for (int index = 0; index < count; index++)
             {
-                break;
+                if (file.ReadString() is not string className)
+                {
+                    return;
+                }
+                if (className == "FxColideField")
+                {
+                    className = "FxCollideField";
+                }
+                if (!FxNodeClasses.TryCreate(className, out FxNode? node))
+                {
+                    Log.Error($"Unable to create instance of node \"{className}\". Aborting node library load.\n");
+                    return;
+                }
+                if (node == null)
+                {
+                    Log.Error($"Node class \"{className}\" is not an FxNode. Aborting node library load.\n");
+                    return;
+                }
+                node.Initialize(renderer, className);
+                FxNodeProperties properties = node.Properties;
+                bool complete = ReadProperties(file, properties, version);
+                string? name = properties.Name;
+                if (string.IsNullOrEmpty(name))
+                {
+                    Log.Warning("This node has empty name. Alchemy give new name for this node.");
+                    name = MakeUniqueName("unnamed");
+                    properties.SetName(name);
+                }
+                Add(name, node);
+                if (!complete)
+                {
+                    return;
+                }
             }
-            if (className == "FxColideField")
-            {
-                className = "FxCollideField";
-            }
-            if (!FxNodeClasses.TryCreate(className, out FxNode? node))
-            {
-                Log.Error($"Unable to create instance of node \"{className}\". Aborting node library load.\n");
-                result = false;
-                break;
-            }
-            if (node == null)
-            {
-                Log.Error($"Node class \"{className}\" is not an FxNode. Aborting node library load.\n");
-                result = false;
-                break;
-            }
-            node.Initialize(renderer, className);
-            FxNodeProperties properties = node.Properties;
-            ReadProperties(file, properties, version);
-            string? name = properties.Name;
-            if (string.IsNullOrEmpty(name))
-            {
-                Log.Warning("This node has empty name. Alchemy give new name for this node.");
-                name = MakeUniqueName("unnamed");
-                properties.SetName(name);
-            }
-            result = Add(name, node);
+        }
+        catch (FxFileReader.EndOfDataException)
+        {
         }
     }
 
@@ -125,7 +123,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
                 int mark = stem.LastIndexOf('#');
                 if (mark >= 0)
                 {
-                    number = Numbers.ParseInt(Encoding.Latin1.GetBytes(stem[(mark + 1)..]));
+                    number = Numbers.ParseInt(stem.AsSpan(mark + 1));
                     stem = stem[..mark];
                 }
             }
@@ -134,31 +132,35 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         return name;
     }
 
-    private static void ReadProperties(FxFileReader file, FxNodeProperties properties, float version)
+    private static bool ReadProperties(FxFileReader file, FxNodeProperties properties, float version)
     {
-        while (file.ReadUInt16(out ushort type) && type != 0)
+        try
         {
-            if (!file.ReadUInt32(out uint hash))
+            for (ushort type = file.ReadUInt16(); type != 0; type = file.ReadUInt16())
             {
-                break;
-            }
-            FxPropertyKey key = (FxPropertyKey)hash switch
-            {
-                FxPropertyKey.OldEmitterLodCurve => FxPropertyKey.EmitterLodCurve,
-                FxPropertyKey.OldBasicAppearanceLodCurve => FxPropertyKey.BasicAppearanceLodCurve,
-                _ => (FxPropertyKey)hash,
-            };
-            if (version == Version10)
-            {
-                type = (FxPropertyType)type switch
+                FxPropertyKey key = (FxPropertyKey)file.ReadUInt32() switch
                 {
-                    FxPropertyType.RampSingle => (ushort)FxPropertyType.RampSingleRamp,
-                    FxPropertyType.RampColor => (ushort)FxPropertyType.RampColorRamp,
-                    FxPropertyType.AnimatedSingle => (ushort)FxPropertyType.AnimatedSingleRamp,
-                    _ => type,
+                    FxPropertyKey.OldEmitterLodCurve => FxPropertyKey.EmitterLodCurve,
+                    FxPropertyKey.OldBasicAppearanceLodCurve => FxPropertyKey.BasicAppearanceLodCurve,
+                    FxPropertyKey hashed => hashed,
                 };
+                if (version == Version10)
+                {
+                    type = (FxPropertyType)type switch
+                    {
+                        FxPropertyType.RampSingle => (ushort)FxPropertyType.RampSingleRamp,
+                        FxPropertyType.RampColor => (ushort)FxPropertyType.RampColorRamp,
+                        FxPropertyType.AnimatedSingle => (ushort)FxPropertyType.AnimatedSingleRamp,
+                        _ => type,
+                    };
+                }
+                ReadProperty(file, properties, key, type, version);
             }
-            ReadProperty(file, properties, key, type, version);
+            return true;
+        }
+        catch (FxFileReader.EndOfDataException)
+        {
+            return false;
         }
     }
 
@@ -181,7 +183,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
                 break;
 
             case FxPropertyType.String:
-                if (file.ReadString(out string text))
+                if (file.ReadString() is string text)
                 {
                     properties.SetString(key, text);
                 }
@@ -190,7 +192,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             case FxPropertyType.RampSingleRamp:
             {
                 FxRampSingleRamp ramp = properties.GetRampSingleRamp(key) ?? new FxRampSingleRamp();
-                if (ReadCurveRamp(file, ramp, version, () => new FxRampSingle(), ReadRampSingle) >= 0)
+                if (ReadCurveRamp(file, ramp, version, () => new FxRampSingle(), ReadRampSingle))
                 {
                     for (int index = 0; index < ramp.KeyCount; index++)
                     {
@@ -207,7 +209,7 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
             case FxPropertyType.RampColorRamp:
             {
                 FxRampColorRamp ramp = properties.GetRampColorRamp(key) ?? new FxRampColorRamp();
-                if (ReadCurveRamp(file, ramp, version, () => new FxRampColor(), ReadRampColor) >= 0)
+                if (ReadCurveRamp(file, ramp, version, () => new FxRampColor(), ReadRampColor))
                 {
                     for (int index = 0; index < ramp.KeyCount; index++)
                     {
@@ -226,24 +228,15 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
                 break;
 
             case FxPropertyType.Blend:
-                if (file.ReadUInt32(out uint source) & file.ReadUInt32(out uint destination))
-                {
-                    properties.SetBlend(key, new FxBlendPair((BlendFactor)source, (BlendFactor)destination));
-                }
+                properties.SetBlend(key, new FxBlendPair((BlendFactor)file.ReadUInt32(), (BlendFactor)file.ReadUInt32()));
                 break;
 
             case FxPropertyType.Int:
-                if (file.ReadInt32(out int integer))
-                {
-                    properties.SetInt(key, integer);
-                }
+                properties.SetInt(key, file.ReadInt32());
                 break;
 
             case FxPropertyType.Float:
-                if (file.ReadSingle(out float number))
-                {
-                    properties.SetFloat(key, number);
-                }
+                properties.SetFloat(key, file.ReadSingle());
                 break;
 
             case FxPropertyType.Transform:
@@ -256,136 +249,97 @@ public sealed class FxNodeLibrary(AlchemyRenderer renderer)
         }
     }
 
-    private static GraphicsResult ReadRampSingle(FxFileReader file, FxRampSingle curve)
+    private static bool ReadRampSingle(FxFileReader file, FxRampSingle curve)
     {
         curve.Clear();
-        if (!file.ReadByte(out byte easing))
-        {
-            return GraphicsResult.FileError;
-        }
-        curve.Easing = (FxEasing)easing;
-        if (!file.ReadByte(out byte count))
-        {
-            return GraphicsResult.FileError;
-        }
+        curve.Easing = (FxEasing)file.ReadByte();
+        int count = file.ReadByte();
         for (int index = 0; index < count; index++)
         {
-            if (!file.ReadSingle(out float time) || !file.ReadSingle(out float value))
-            {
-                return GraphicsResult.FileError;
-            }
-            curve.AddKey(time, value);
+            float time = file.ReadSingle();
+            curve.AddKey(time, file.ReadSingle());
         }
-        return GraphicsResult.Ok;
+        return true;
     }
 
-    private static GraphicsResult ReadRampColor(FxFileReader file, FxRampColor curve)
+    private static bool ReadRampColor(FxFileReader file, FxRampColor curve)
     {
         curve.Clear();
-        if (!file.ReadByte(out byte easing))
-        {
-            return GraphicsResult.FileError;
-        }
-        curve.Easing = (FxEasing)easing;
-        if (!file.ReadByte(out byte count))
-        {
-            return GraphicsResult.FileError;
-        }
-        Span<byte> rgb = new byte[12];
+        curve.Easing = (FxEasing)file.ReadByte();
+        int count = file.ReadByte();
         for (int index = 0; index < count; index++)
         {
-            if (!file.ReadSingle(out float time) || !file.Read(rgb))
-            {
-                return GraphicsResult.FileError;
-            }
-            curve.AddKey(time, BitConverter.ToSingle(rgb), BitConverter.ToSingle(rgb[4..]), BitConverter.ToSingle(rgb[8..]));
+            float time = file.ReadSingle();
+            float red = file.ReadSingle();
+            float green = file.ReadSingle();
+            curve.AddKey(time, red, green, file.ReadSingle());
         }
-        return GraphicsResult.Ok;
+        return true;
     }
 
-    private static GraphicsResult ReadAnimatedSingle(FxFileReader file, FxAnimatedSingle curve)
+    private static bool ReadAnimatedSingle(FxFileReader file, FxAnimatedSingle curve)
     {
         curve.Clear();
-        if (!file.ReadSingle(out float defaultValue) || !file.ReadUInt16(out ushort extrapolation) || !file.ReadUInt16(out ushort count))
-        {
-            return GraphicsResult.FileError;
-        }
+        float defaultValue = file.ReadSingle();
+        ushort extrapolation = file.ReadUInt16();
+        ushort count = file.ReadUInt16();
         curve.DefaultValue = defaultValue;
-        Span<byte> key = new byte[12];
         for (int index = 0; index < count; index++)
         {
-            if (!file.ReadSingle(out float time) || !file.Read(key))
-            {
-                return GraphicsResult.FileError;
-            }
-            curve.AddKey(time, new FxAnimatedKey
-            {
-                Value = BitConverter.ToSingle(key),
-                SlopeIn = BitConverter.ToSingle(key[4..]),
-                SlopeOut = BitConverter.ToSingle(key[8..]),
-            });
+            float time = file.ReadSingle();
+            float value = file.ReadSingle();
+            float slopeIn = file.ReadSingle();
+            curve.AddKey(time, new FxAnimatedKey { Value = value, SlopeIn = slopeIn, SlopeOut = file.ReadSingle() });
         }
         if (!curve.SetExtrapolation(extrapolation) && extrapolation != 0)
         {
             Log.Warning("Failed to set non-zero loop type for animated single on load.\n");
-            return GraphicsResult.Failed;
+            return false;
         }
-        return GraphicsResult.Ok;
+        return true;
     }
 
-    private static GraphicsResult ReadCurveRamp<TCurve>(FxFileReader file, FxCurveRamp<TCurve> ramp, float version, Func<TCurve> makeCurve,
-        Func<FxFileReader, TCurve, GraphicsResult> readCurve) where TCurve : class
+    private static bool ReadCurveRamp<TCurve>(FxFileReader file, FxCurveRamp<TCurve> ramp, float version, Func<TCurve> makeCurve,
+        Func<FxFileReader, TCurve, bool> readCurve) where TCurve : class
     {
         ramp.Clear();
         if (version == Version10)
         {
             TCurve curve = makeCurve();
-            GraphicsResult result = readCurve(file, curve);
-            if (result < 0)
+            if (!readCurve(file, curve))
             {
-                return GraphicsResult.FileError;
+                return false;
             }
             ramp.AddKey(0.0f, curve);
-            return result;
+            return true;
         }
         if (version == Version11)
         {
-            if (!file.ReadByte(out byte easing))
-            {
-                return GraphicsResult.FileError;
-            }
-            ramp.Easing = (FxEasing)easing;
-            if (!file.ReadByte(out byte count))
-            {
-                return GraphicsResult.FileError;
-            }
+            ramp.Easing = (FxEasing)file.ReadByte();
+            int count = file.ReadByte();
             for (int index = 0; index < count; index++)
             {
                 TCurve curve = makeCurve();
-                if (!file.ReadSingle(out float parameter) || readCurve(file, curve) < 0)
+                float parameter = file.ReadSingle();
+                if (!readCurve(file, curve))
                 {
-                    return GraphicsResult.FileError;
+                    return false;
                 }
                 ramp.AddKey(parameter, curve);
             }
-            return GraphicsResult.Ok;
+            return true;
         }
         Log.Error("Unknown version");
-        return GraphicsResult.Failed;
+        return false;
     }
 
     private static void ReadTransform(FxFileReader file, FxAnimatedTransform transform, float version)
     {
-        Span<byte> header = new byte[4];
-        if (!file.Read(header))
-        {
-            return;
-        }
-        if ((header[3] & HasChannelsFlag) != 0)
+        if ((file.ReadUInt32() >> 24 & HasChannelsFlag) != 0)
         {
             for (int channel = 0; channel < FxAnimatedTransform.ChannelCount; channel++)
             {
-                if (ReadCurveRamp(file, transform.GetChannel(channel), version, () => new FxAnimatedSingle(), ReadAnimatedSingle) < 0)
+                if (!ReadCurveRamp(file, transform.GetChannel(channel), version, () => new FxAnimatedSingle(), ReadAnimatedSingle))
                 {
                     return;
                 }

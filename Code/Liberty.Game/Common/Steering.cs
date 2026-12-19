@@ -35,8 +35,6 @@ public class Steering : ISwitchableController
     public Steering(Ship owner)
     {
         Owner = owner;
-        Active = false;
-        AxisThrottle = new Vector(0.0f, 0.0f, 0.0f);
     }
 
     public void Activate(bool activate)

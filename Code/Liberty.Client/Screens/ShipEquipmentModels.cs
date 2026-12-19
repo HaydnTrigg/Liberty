@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Screens;
 
@@ -10,24 +12,19 @@ public class ShipEquipmentModels
 {
     public HardpointSummary? Hardpoints;
     public int HardpointCount;
-    public int[] MountedInstances = [];
-    public List<ModelLibraries?> MaterialLibraries = [];
-    public HardpointLights Lights = new();
+    public EngineInstance?[] MountedInstances = [];
+    public readonly List<ModelLibraries?> MaterialLibraries = [];
+    public readonly HardpointLights Lights = new();
 
     internal HardpointSummary RequiredHardpoints => Hardpoints ?? throw new InvalidOperationException("No ship's hardpoints are loaded.");
 
-    public ShipEquipmentModels()
-    {
-        Initialize();
-    }
+    public ShipEquipmentModels() => Initialize();
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Release();
         Lights.Delete();
     }
-
-    public void Delete() => Destruct();
 
     public void Initialize()
     {
@@ -46,38 +43,31 @@ public class ShipEquipmentModels
 
         for (int hardpointIndex = 0; hardpointIndex < HardpointCount; hardpointIndex++)
         {
-            if (MountedInstances[hardpointIndex] != -1)
+            if (MountedInstances[hardpointIndex] != null)
             {
-                EngineHost.Engine.DestroyInstance(MountedInstances[hardpointIndex]);
-                MountedInstances[hardpointIndex] = -1;
+                MountedInstances[hardpointIndex]?.Destroy();
+                MountedInstances[hardpointIndex] = null;
             }
         }
 
         Lights.Clear();
-        if (Hardpoints != null)
-        {
-            Hardpoints.Delete();
-        }
+        Hardpoints?.Delete();
         Initialize();
     }
 
-    public int GetInstance(int hardpointIndex)
-    {
-        return MountedInstances[hardpointIndex];
-    }
+    public EngineInstance? GetInstance(int hardpointIndex) => MountedInstances[hardpointIndex];
 
-    public void Load(int shipInstance)
+    public void Load(EngineInstance? shipInstance)
     {
         Hardpoints = new HardpointSummary();
         Hardpoints.AnalyzeInstance(shipInstance);
         HardpointCount = Hardpoints.GetCount();
-        MountedInstances = new int[HardpointCount];
-        Array.Fill(MountedInstances, -1);
+        MountedInstances = new EngineInstance?[HardpointCount];
     }
 
     public void Mount(int hardpointIndex, Archetype.Equipment archetype)
     {
-        if (MountedInstances[hardpointIndex] != -1)
+        if (MountedInstances[hardpointIndex] != null)
         {
             return;
         }
@@ -94,25 +84,25 @@ public class ShipEquipmentModels
         string? childHardpoint = good.ChildHardpoint;
         if (!string.IsNullOrEmpty(childHardpoint))
         {
-            EngineHost.Hardpoint.Connect(RequiredHardpoints.GetInstance(hardpointIndex), global::Liberty.Engine.Scene.PartName.FromName(RequiredHardpoints.GetName(hardpointIndex)),
-                MountedInstances[hardpointIndex], global::Liberty.Engine.Scene.PartName.FromName(childHardpoint));
+            EngineHost.Engine.Hardpoints.Connect(RequiredHardpoints.GetInstance(hardpointIndex), PartName.FromName(RequiredHardpoints.GetName(hardpointIndex)),
+                MountedInstances[hardpointIndex], PartName.FromName(childHardpoint));
         }
         else
         {
-            global::Liberty.Engine.Scene.JointInfo joint = new global::Liberty.Engine.Scene.JointInfo { Type = global::Liberty.Engine.Scene.JointType.Fixed };
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = RequiredHardpoints.GetInfo(hardpointIndex);
+            JointInfo joint = new JointInfo { Type = JointType.Fixed };
+            HardpointInfo hardpointInfo = RequiredHardpoints.GetInfo(hardpointIndex);
             joint.ChildPoint = hardpointInfo.Point;
             joint.RelativeOrientation = hardpointInfo.Orientation;
-            EngineHost.Engine.CreateJoint(RequiredHardpoints.GetInstance(hardpointIndex), MountedInstances[hardpointIndex], joint);
+            RequiredHardpoints.GetInstance(hardpointIndex)?.Attach(MountedInstances[hardpointIndex], joint);
         }
     }
 
     public void Unmount(int hardpointIndex)
     {
-        if (MountedInstances[hardpointIndex] != -1)
+        if (MountedInstances[hardpointIndex] != null)
         {
-            EngineHost.Engine.DestroyInstance(MountedInstances[hardpointIndex]);
-            MountedInstances[hardpointIndex] = -1;
+            MountedInstances[hardpointIndex]?.Destroy();
+            MountedInstances[hardpointIndex] = null;
         }
     }
 
@@ -157,13 +147,7 @@ public class ShipEquipmentModels
         }
     }
 
-    public void DrawLights(global::Liberty.Engine.Cameras.IRenderCamera camera)
-    {
-        Lights.Draw(camera);
-    }
+    public void DrawLights(IRenderCamera camera) => Lights.Draw(camera);
 
-    public void UpdateLights(float deltaTime)
-    {
-        Lights.Update(Hardpoints, deltaTime);
-    }
+    public void UpdateLights(float deltaTime) => Lights.Update(Hardpoints, deltaTime);
 }

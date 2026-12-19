@@ -1,5 +1,7 @@
 using System;
+using System.Numerics;
 using Liberty.Engine.Mathematics;
+using Vector = Liberty.Engine.Mathematics.Vector;
 using Liberty.Engine.Thorn;
 using Liberty.Files;
 using Liberty.Graphics;
@@ -9,86 +11,78 @@ namespace Liberty.Rendering;
 
 public static class PipelineExtensions
 {
-    public static void SetModelView(this RenderPipeline pipeline, in Transform transform) =>
-        SetTransform(pipeline, RenderPipeline.TransformKind.ModelView, transform);
+    public static void SetModelView(this RenderPipeline pipeline, in Transform transform) => pipeline.SetModelView(MatrixOf(transform));
 
-    public static void SetWorld(this RenderPipeline pipeline, in Transform transform) =>
-        SetTransform(pipeline, RenderPipeline.TransformKind.World, transform);
+    public static void SetWorld(this RenderPipeline pipeline, in Transform transform) => pipeline.SetWorld(MatrixOf(transform));
 
-    public static void SetView(this RenderPipeline pipeline, in Transform transform) =>
-        SetTransform(pipeline, RenderPipeline.TransformKind.View, transform);
+    public static void SetView(this RenderPipeline pipeline, in Transform transform) => pipeline.SetView(MatrixOf(transform));
 
-    public static void SetProjection(this RenderPipeline pipeline, in Matrix4 projection)
+    public static void SetObjectTransform(this RenderPipeline pipeline, in Transform worldToView, in Transform objectToWorld, bool setView, Transform? modifier = null)
     {
-        Span<float> values = new float[16];
-        projection.CopyTo(values);
-        pipeline.SetProjection(values);
-    }
-
-    public static void GetProjection(this RenderPipeline pipeline, out Matrix4 projection)
-    {
-        Span<float> values = new float[16];
-        pipeline.GetProjection(values);
-        projection = Matrix4.From(values);
-    }
-
-    public static GraphicsResult SetLight(this RenderPipeline pipeline, nuint key, in D3DLight light)
-    {
-        Light values = new()
+        if (pipeline.ViewSpaceLights)
         {
-            Type = light.Type,
-            Diffuse = new(light.Diffuse.R, light.Diffuse.G, light.Diffuse.B, light.Diffuse.A),
-            Specular = new(light.Specular.R, light.Specular.G, light.Specular.B, light.Specular.A),
-            Ambient = new(light.Ambient.R, light.Ambient.G, light.Ambient.B, light.Ambient.A),
-            Position = new(light.Position.X, light.Position.Y, light.Position.Z),
-            Direction = new(light.Direction.X, light.Direction.Y, light.Direction.Z),
-            Range = light.Range,
-            Falloff = light.Falloff,
-            ConstantAttenuation = light.ConstantAttenuation,
-            LinearAttenuation = light.LinearAttenuation,
-            QuadraticAttenuation = light.QuadraticAttenuation,
-            Theta = light.Theta,
-            Phi = light.Phi,
-        };
-        return pipeline.SetLight(key, values);
-    }
-
-    public static void UpdateLight(this RenderPipeline pipeline, nuint key, in D3DLight light)
-    {
-        if (pipeline.IsLight(key) == GraphicsResult.Ok)
+            pipeline.SetModelView(worldToView * (modifier is Transform adjust ? adjust * objectToWorld : objectToWorld));
+            return;
+        }
+        pipeline.SetWorld(objectToWorld);
+        if (setView)
         {
-            pipeline.SetLight(key, light);
+            pipeline.SetView(worldToView);
         }
     }
 
-    public static GraphicsResult AcquireVertices(this RenderPipeline pipeline, VertexBufferDescription vertices, int start, int count,
-        out VertexAcquire acquired)
+    public static Vector4 Project(this RenderPipeline pipeline, Vector point)
     {
-        GraphicsResult result = pipeline.AcquireVertexBuffer(vertices.Format, (uint)count, out acquired);
-        if (result == GraphicsResult.Ok)
+        Matrix4x4 projection = pipeline.Projection;
+        return new Vector4(point.X * projection.M11 + point.Y * projection.M21 + point.Z * projection.M31 + projection.M41,
+            point.X * projection.M12 + point.Y * projection.M22 + point.Z * projection.M32 + projection.M42,
+            point.X * projection.M13 + point.Y * projection.M23 + point.Z * projection.M33 + projection.M43,
+            point.X * projection.M14 + point.Y * projection.M24 + point.Z * projection.M34 + projection.M44);
+    }
+
+    public static Light PipelineValues(in D3DLight light) => new()
+    {
+        Type = light.Type,
+        Diffuse = new(light.Diffuse.R, light.Diffuse.G, light.Diffuse.B, light.Diffuse.A),
+        Specular = new(light.Specular.R, light.Specular.G, light.Specular.B, light.Specular.A),
+        Ambient = new(light.Ambient.R, light.Ambient.G, light.Ambient.B, light.Ambient.A),
+        Position = new(light.Position.X, light.Position.Y, light.Position.Z),
+        Direction = new(light.Direction.X, light.Direction.Y, light.Direction.Z),
+        Range = light.Range,
+        Falloff = light.Falloff,
+        ConstantAttenuation = light.ConstantAttenuation,
+        LinearAttenuation = light.LinearAttenuation,
+        QuadraticAttenuation = light.QuadraticAttenuation,
+        Theta = light.Theta,
+        Phi = light.Phi,
+    };
+
+    private static byte[] s_scratch = [];
+
+    public static Span<byte> ScratchVertices(VertexFormat format, int count)
+    {
+        int length = count * format.Size();
+        if (s_scratch.Length < length)
         {
-            CopyVertices(acquired, vertices, start, count);
-            pipeline.ReleaseVertexBuffer(acquired.VertexBuffer);
+            s_scratch = new byte[length];
         }
-        return result;
+        Span<byte> scratch = s_scratch.AsSpan(0, length);
+        scratch.Clear();
+        return scratch;
     }
 
-    public static Span<byte> CopyVertices(in VertexAcquire acquired, VertexBufferDescription vertices, int start, int count)
+    public static Span<byte> PackVertices(VertexBufferDescription vertices, int start, int count)
     {
-        Span<byte> memory = acquired.Data.Span[..(count * acquired.VertexFormat.Size())];
-        vertices.CopyTo(memory, acquired.VertexFormat, start, count);
-        return memory;
+        Span<byte> packed = ScratchVertices(vertices.Format, count);
+        vertices.CopyTo(packed, vertices.Format, start, count);
+        return packed;
     }
 
-    public static GraphicsResult DrawIndexedVertices(this RenderPipeline pipeline, PrimitiveType type, uint buffer, uint baseVertex, uint vertexCount,
-        ReadOnlySpan<ushort> indices) =>
-        pipeline.DrawIndexedVertexBuffer(type, buffer, baseVertex, vertexCount, indices, (uint)indices.Length);
-
-    private static void SetTransform(RenderPipeline pipeline, RenderPipeline.TransformKind kind, in Transform transform)
+    private static Matrix4x4 MatrixOf(in Transform transform)
     {
         ref readonly Matrix3 orientation = ref transform.Orientation;
         ref readonly Vector translation = ref transform.Translation;
-        ReadOnlySpan<float> values = [orientation.M00, orientation.M01, orientation.M02, orientation.M10, orientation.M11, orientation.M12, orientation.M20, orientation.M21, orientation.M22, translation.X, translation.Y, translation.Z];
-        pipeline.SetTransform(kind, values);
+        return new Matrix4x4(orientation.M00, orientation.M10, orientation.M20, 0, orientation.M01, orientation.M11, orientation.M21, 0,
+            orientation.M02, orientation.M12, orientation.M22, 0, translation.X, translation.Y, translation.Z, 1);
     }
 }

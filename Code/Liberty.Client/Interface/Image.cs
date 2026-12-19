@@ -1,26 +1,27 @@
 using System;
+using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Liberty.Client.Common;
+using Liberty.Client.Images;
+using Liberty.Files;
+using Liberty.Graphics;
+using Liberty.Platform.Interop;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Interface;
 
 public class Image : ImageBase
 {
-    public Image()
-    {
-    }
+    public BigImageBase? Picture;
 
-    public global::Liberty.Client.Images.BigImageBase? Picture;
-
-    protected override void Destruct()
+    public override void Delete()
     {
         Release();
-        base.Destruct();
+        base.Delete();
     }
 
-    public void Release()
-    {
-        Picture = null;
-    }
+    public void Release() => Picture = null;
 
     public bool LoadBmp(string? file)
     {
@@ -38,42 +39,49 @@ public class Image : ImageBase
         path += file;
 
         bool result = false;
-        nint bitmap = global::Liberty.Platform.Interop.Gdi.LoadImage(0, path, BitmapImageType, 0, 0, LoadFromFile | CreateDibSection);
+        nint bitmap = Gdi.LoadBitmapFile(path);
         if (bitmap == 0)
         {
             return false;
         }
 
-        if (global::Liberty.Platform.Interop.Gdi.GetObject(bitmap, out global::Liberty.Platform.Interop.Gdi.DibSection dib) == global::System.Runtime.CompilerServices.Unsafe.SizeOf<global::Liberty.Platform.Interop.Gdi.DibSection>() &&
-            (dib.dsBmih.biCompression == UncompressedRgb || dib.dsBmih.biCompression == BitFields) &&
+        if (Gdi.GetObject(bitmap, out Gdi.DibSection dib) == Unsafe.SizeOf<Gdi.DibSection>() &&
+            dib.dsBmih.biCompression is Gdi.BitmapCompression.Rgb or Gdi.BitmapCompression.BitFields &&
             (dib.dsBmih.biBitCount == 16 || dib.dsBmih.biBitCount == 24 || dib.dsBmih.biBitCount == 32))
         {
             int redBits = 8;
             int greenBits = 8;
             int blueBits = 8;
-            if (dib.dsBmih.biCompression != UncompressedRgb)
+            if (dib.dsBmih.biCompression != Gdi.BitmapCompression.Rgb)
             {
                 redBits = CountBits(dib.dsBitfields[0]);
                 greenBits = CountBits(dib.dsBitfields[1]);
                 blueBits = CountBits(dib.dsBitfields[2]);
             }
 
-            PixelFormatId sourceFormat = new(dib.dsBmih.biBitCount, (uint)redBits, (uint)greenBits, (uint)blueBits, 0);
-            PixelFormatId destinationFormat = new(32, 8, 8, 8, 0);
+            PixelFormat sourceFormat = (dib.dsBmih.biBitCount, redBits, greenBits, blueBits) switch
+            {
+                (16, 5, 6, 5) => PixelFormat.R5G6B5,
+                (16, 5, 5, 5) => PixelFormat.X1R5G5B5,
+                (24, 8, 8, 8) => PixelFormat.R8G8B8,
+                (32, 8, 8, 8) => PixelFormat.X8R8G8B8,
+                _ => PixelFormat.Unknown,
+            };
+            PixelFormat destinationFormat = PixelFormat.X8R8G8B8;
             byte[] bits = new byte[dib.dsBm.bmWidthBytes * dib.dsBm.bmHeight];
-            global::System.Runtime.InteropServices.Marshal.Copy(dib.dsBm.bmBits, bits, 0, bits.Length);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref destinationFormat.Format, bits, ref sourceFormat.Format, dib.dsBm.bmWidth,
+            Marshal.Copy(dib.dsBm.bmBits, bits, 0, bits.Length);
+            BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref destinationFormat, bits, ref sourceFormat, dib.dsBm.bmWidth,
                 dib.dsBm.bmHeight, dib.dsBm.bmWidthBytes, QuadCache.DrawImage);
-            if ((Picture = global::Liberty.Client.Images.BigImage.Create(imageDescription)) != null)
+            if ((Picture = BigImage.Create(imageDescription)) != null)
             {
                 result = true;
             }
             else
             {
-                GameLog.Error("Failed to create a BigImage from an image source!");
+                Log.Error("Failed to create a BigImage from an image source!");
             }
         }
-        global::Liberty.Platform.Interop.Gdi.DeleteObject(bitmap);
+        Gdi.DeleteObject(bitmap);
         return result;
     }
 
@@ -94,48 +102,28 @@ public class Image : ImageBase
             return true;
         }
 
-        global::Liberty.Files.FileSystems.OpenDescription folderDescription = new(s_tgaPath);
-        global::Liberty.Files.FileSystems.FileSystem? imagesFolder = null;
-        try
+        byte[]? view = DataFolder.ReadAllBytes(Path.Join(s_tgaPath, file));
+        if (view == null || view.Length < TgaHeader.Size || TgaHeader.Read(view).Pixels() > view.Length)
         {
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(folderDescription, out imagesFolder) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
-            {
-                return false;
-            }
-
-            using MappedFile map = new(Require(imagesFolder));
-            if (map.Open(file) < 0)
-            {
-                return false;
-            }
-
-            if (map.RequiredView.Length < TgaHeader.Size || TgaHeader.Read(map.RequiredView).Pixels() > map.RequiredView.Length)
-            {
-                return false;
-            }
-            TgaHeader header = TgaHeader.Read(map.View);
-            PixelFormatId sourceFormat = new();
-            header.GetFormat(sourceFormat);
-            if (sourceFormat.GetBits() < 32)
-            {
-                return false;
-            }
-
-            int stride = (int)(((sourceFormat.GetBits() + 7) >> 3) * (uint)header.Width);
-            PixelFormatId destinationFormat = new(32, 8, 8, 8, 8);
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref destinationFormat.Format, global::System.MemoryExtensions.AsSpan(map.View, header.Pixels()), ref sourceFormat.Format, header.Width,
-                header.Height, stride, QuadCache.DrawImage);
-            if ((Picture = global::Liberty.Client.Images.BigImage.Create(imageDescription)) == null)
-            {
-                GameLog.Error("Failed to create a BigImage from an image source!");
-                return false;
-            }
-            return true;
+            return false;
         }
-        finally
+        TgaHeader header = TgaHeader.Read(view);
+        PixelFormat sourceFormat = header.Format;
+        if (PixelFormats.Bits(sourceFormat) < 32)
         {
-            imagesFolder?.Release();
+            return false;
         }
+
+        int stride = (PixelFormats.Bits(sourceFormat) + 7) / 8 * header.Width;
+        PixelFormat destinationFormat = PixelFormat.A8R8G8B8;
+        BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref destinationFormat, MemoryExtensions.AsSpan(view, header.Pixels()), ref sourceFormat, header.Width,
+            header.Height, stride, QuadCache.DrawImage);
+        if ((Picture = BigImage.Create(imageDescription)) == null)
+        {
+            Log.Error("Failed to create a BigImage from an image source!");
+            return false;
+        }
+        return true;
     }
 
     public override void Draw()
@@ -147,18 +135,18 @@ public class Image : ImageBase
 
         OpenGl.OrthoScreen();
 
-        using global::Liberty.Graphics.ScopedRenderState cull = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
-        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
-        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
-        using global::Liberty.Graphics.ScopedRenderState zEnable = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
-        using global::Liberty.Graphics.ScopedRenderState sourceBlend = global::Liberty.Graphics.ScopedRenderState.SetSourceBlend(RenderHost.Pipeline, global::Liberty.Graphics.BlendFactor.SourceAlpha);
-        using global::Liberty.Graphics.ScopedRenderState destinationBlend = global::Liberty.Graphics.ScopedRenderState.SetDestinationBlend(RenderHost.Pipeline, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
-        using global::Liberty.Graphics.ScopedRenderState blend = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, true);
+        using ScopedState<CullMode> cull = new(ref RenderHost.Pipeline.States.CullMode, CullMode.None);
+        using ScopedState<CompareFunction> zFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.Always);
+        using ScopedState<bool> zWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
+        using ScopedState<bool> zEnable = new(ref RenderHost.Pipeline.States.ZEnable, false);
+        using ScopedState<BlendFactor> sourceBlend = new(ref RenderHost.Pipeline.States.SourceBlend, BlendFactor.SourceAlpha);
+        using ScopedState<BlendFactor> destinationBlend = new(ref RenderHost.Pipeline.States.DestinationBlend, BlendFactor.InverseSourceAlpha);
+        using ScopedState<bool> blend = new(ref RenderHost.Pipeline.States.AlphaBlendEnable, true);
 
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
+        MaterialStates.Modulate(ref RenderHost.Pipeline.Stage(0));
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
 
-        global::Liberty.Platform.Interop.Rect destination = default;
+        Rect destination = default;
         destination.Left = 0;
         destination.Right = DisplayManager.ScreenWidth;
         destination.Top = DisplayManager.ScreenHeight;
@@ -184,14 +172,4 @@ public class Image : ImageBase
     }
 
     internal static string s_tgaPath = "";
-
-    private const uint BitmapImageType = 0;
-
-    private const uint LoadFromFile = 0x0010;
-
-    private const uint CreateDibSection = 0x2000;
-
-    private const uint UncompressedRgb = 0;
-
-    private const uint BitFields = 3;
 }

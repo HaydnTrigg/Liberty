@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Content.RandomMissions;
 
 namespace Liberty.Game.Content;
@@ -96,7 +97,7 @@ public static class NpcNames
         StringId archetypeNameId = StringId.None;
         GameApi.GetShipNameId(name.ShipArchetype, ref archetypeNameId);
         callSign.AppendString(archetypeNameId);
-        callSign.AppendString(names.GetLargeShipDesignation());
+        callSign.AppendString(names.LargeShipDesignation);
         StringId shipName = StringId.None;
         names.PickLargeShipName(ref shipName, true);
         callSign.AppendString(shipName);
@@ -230,7 +231,7 @@ public static class NpcNames
         {
             value = value.Next;
         }
-        return value ?? throw new System.InvalidOperationException("The text lacks an argument.");
+        return value ?? throw new InvalidOperationException("The text lacks an argument.");
     }
 
     private static void AppendFormation(FormattedText name, FactionNames names, in NpcNameInfo info)

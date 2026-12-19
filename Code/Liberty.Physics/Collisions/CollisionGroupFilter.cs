@@ -2,7 +2,7 @@ using Liberty.Physics.Simulation;
 
 namespace Liberty.Physics.Collisions;
 
-internal class CollisionGroupFilter : ICollisionFilter
+internal class CollisionGroupFilter
 {
 	public bool CheckObjectsForCollisionDetection(RealObject firstObject, RealObject secondObject)
 	{
@@ -23,10 +23,5 @@ internal class CollisionGroupFilter : ICollisionFilter
 
 	public CollisionGroupFilter()
 	{
-	}
-
-	public virtual void EnvironmentWillBeDeleted()
-	{
-		return;
 	}
 }

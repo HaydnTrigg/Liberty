@@ -7,17 +7,16 @@ namespace Liberty.Audio;
 
 public sealed class PcmStream : IDisposable
 {
-    private const int BufferSamples = 8192;
+    private const int BufferBytes = 16384;
 
     private const int MaxQueuedBuffers = 64;
 
     private readonly Lock _sync = new();
-    private readonly AudioEngine _engine;
     private readonly Voice _voice;
-    private readonly int _channels;
+    private readonly int _frameBytes;
     private readonly int _rate;
-    private readonly Stack<short[]> _free = new();
-    private readonly Queue<short[]> _queued = new();
+    private readonly Stack<byte[]> _free = new();
+    private readonly Queue<byte[]> _queued = new();
     private long _framesWritten;
     private ulong _playedAtStart;
     private bool _started;
@@ -29,15 +28,9 @@ public sealed class PcmStream : IDisposable
         {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "1 or 2 channels");
         }
-        _engine = AudioEngine.Acquire() ?? throw new InvalidOperationException("There is no audio engine");
-        Voice? created = _engine.CreateVoice(channels, rate, SourcePcm.SampleBits);
-        if (created == null)
-        {
-            _engine.Release();
-            throw new InvalidOperationException($"No voice for {channels} channels at {rate} Hz");
-        }
-        _voice = created;
-        _channels = channels;
+        AudioEngine engine = AudioEngine.Current ?? throw new InvalidOperationException("There is no audio engine");
+        _voice = engine.CreateVoice(channels, rate, SourcePcm.SampleBits) ?? throw new InvalidOperationException($"No voice for {channels} channels at {rate} Hz");
+        _frameBytes = channels * sizeof(short);
         _rate = rate;
     }
 
@@ -51,7 +44,7 @@ public sealed class PcmStream : IDisposable
                 {
                     return TimeSpan.Zero;
                 }
-                long frames = _framesWritten - (long)_voice.State.SamplesPlayed;
+                long frames = _framesWritten - (long)_voice.SamplesPlayed;
                 return TimeSpan.FromSeconds((double)Math.Max(frames, 0) / _rate);
             }
         }
@@ -67,13 +60,16 @@ public sealed class PcmStream : IDisposable
                 {
                     return 0;
                 }
-                return (long)(_voice.State.SamplesPlayed - _playedAtStart);
+                return (long)(_voice.SamplesPlayed - _playedAtStart);
             }
         }
     }
 
-    public void Write(ReadOnlySpan<short> samples)
+    public TimeSpan PlayedTime => TimeSpan.FromSeconds((double)Played / _rate);
+
+    public void Write(ReadOnlySpan<byte> bytes)
     {
+        bytes = bytes[..(bytes.Length - bytes.Length % _frameBytes)];
         lock (_sync)
         {
             if (_disposed)
@@ -81,24 +77,24 @@ public sealed class PcmStream : IDisposable
                 return;
             }
             Reclaim();
-            while (!samples.IsEmpty)
+            while (!bytes.IsEmpty)
             {
                 if (_queued.Count >= MaxQueuedBuffers)
                 {
                     Log.Once(LogSeverity.Warning, "PcmStream full", $"PcmStream: {MaxQueuedBuffers} buffers queued, samples dropped");
                     return;
                 }
-                short[] buffer = _free.Count > 0 ? _free.Pop() : GC.AllocateArray<short>(BufferSamples, pinned: true);
-                int count = Math.Min(samples.Length, BufferSamples);
-                samples[..count].CopyTo(buffer);
-                if (!_voice.Submit(buffer, count * sizeof(short)))
+                byte[] buffer = _free.Count > 0 ? _free.Pop() : GC.AllocateArray<byte>(BufferBytes, pinned: true);
+                int count = Math.Min(bytes.Length, BufferBytes);
+                bytes[..count].CopyTo(buffer);
+                if (!_voice.Submit(buffer, count))
                 {
                     _free.Push(buffer);
                     return;
                 }
                 _queued.Enqueue(buffer);
-                _framesWritten += count / _channels;
-                samples = samples[count..];
+                _framesWritten += count / _frameBytes;
+                bytes = bytes[count..];
             }
         }
     }
@@ -111,7 +107,7 @@ public sealed class PcmStream : IDisposable
             {
                 return;
             }
-            _playedAtStart = _voice.State.SamplesPlayed;
+            _playedAtStart = _voice.SamplesPlayed;
             _voice.Start();
             _started = true;
         }
@@ -127,7 +123,6 @@ public sealed class PcmStream : IDisposable
             }
             _disposed = true;
             _voice.Dispose();
-            _engine.Release();
             _queued.Clear();
             _free.Clear();
         }

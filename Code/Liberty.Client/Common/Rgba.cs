@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Common;
 
 public struct Rgba
@@ -8,20 +10,11 @@ public struct Rgba
 
     public static implicit operator Rgb(Rgba color) => new Rgb { R = color.R, G = color.G, B = color.B };
 
-    public Rgba()
-    {
-        R = G = B = A = 0;
-    }
+    public Rgba() => R = G = B = A = 0;
 
-    public Rgba(byte red, byte green, byte blue, byte alpha)
-    {
-        SetRgba(red, green, blue, alpha);
-    }
+    public Rgba(byte red, byte green, byte blue, byte alpha) => SetRgba(red, green, blue, alpha);
 
-    public Rgba(in Vector color)
-    {
-        SetRgba(ClampByte(FloatToInt(color.X)), ClampByte(FloatToInt(color.Y)), ClampByte(FloatToInt(color.Z)), 255);
-    }
+    public Rgba(in Vector color) => SetRgba(ClampByte(FloatToInt(color.X)), ClampByte(FloatToInt(color.Y)), ClampByte(FloatToInt(color.Z)), 255);
 
     public void SetRgba(byte red, byte green, byte blue, byte alpha)
     {
@@ -39,10 +32,7 @@ public struct Rgba
         A = ClampByte(DoubleToInt(alpha * 255.0));
     }
 
-    public readonly Vector GetVector()
-    {
-        return new Vector(R * (1.0f / 255.0f), G * (1.0f / 255.0f), B * (1.0f / 255.0f));
-    }
+    public readonly Vector GetVector() => new Vector(R * (1.0f / 255.0f), G * (1.0f / 255.0f), B * (1.0f / 255.0f));
 
     public byte A;
 
@@ -55,15 +45,9 @@ public struct Rgba
         return (byte)value;
     }
 
-    public static byte ComponentToByte(float component)
-    {
-        return (byte)DoubleToInt(global::System.Math.Floor(component * 255.0 + 0.5));
-    }
+    public static byte ComponentToByte(float component) => (byte)DoubleToInt(Math.Floor(component * 255.0 + 0.5));
 
-    public static uint ToArgb(in Rgba color)
-    {
-        return (uint)((color.A << 24) | (color.R << 16) | (color.G << 8) | color.B);
-    }
+    public static uint ToArgb(in Rgba color) => (uint)((color.A << 24) | (color.R << 16) | (color.G << 8) | color.B);
 
     public static Rgba Scale(in Rgba color, float factor)
     {
@@ -75,8 +59,5 @@ public struct Rgba
         return result;
     }
 
-    public static Rgba FromArgb(uint color)
-    {
-        return new Rgba((byte)(color >> 16), (byte)(color >> 8), (byte)color, (byte)(color >> 24));
-    }
+    public static Rgba FromArgb(uint color) => new Rgba((byte)(color >> 16), (byte)(color >> 8), (byte)color, (byte)(color >> 24));
 }

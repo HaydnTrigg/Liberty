@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Liberty.Game.Server.Bases;
 using Liberty.Game.Server.Players;
@@ -21,17 +22,18 @@ public sealed class ServerModule
     internal string _dllPath = "";
     internal readonly LinkedList<ControllerEntry> _controllers = new();
     internal readonly List<ControllerEntry> _pendingControllers = new();
+    internal readonly Dictionary<uint, ControllerEntry> _controllerIndex = new();
     internal readonly List<LinkedListNode<ControllerEntry>> _destroyedControllers = new();
     internal int _sendingDepth = 0;
 
-    internal readonly global::System.Collections.Generic.LinkedList<ControllerTimer> _timers = new();
+    internal readonly LinkedList<ControllerTimer> _timers = new();
 
     internal uint _lastGroupId;
 
     internal readonly Timing.Delta _gameClock = new();
     internal double _startTime = 0.0;
     internal double _elapsedTime = 0.0;
-    internal readonly global::System.Collections.BitArray _reputationIds = new((int)Reputations.IdCount);
+    internal readonly BitArray _reputationIds = new((int)Reputations.IdCount);
     internal uint _lastReputationId = 0;
 
     internal IClient? _client;
@@ -89,20 +91,18 @@ public sealed class ServerModule
 
     internal readonly Dictionary<SystemId, AsteroidFields.SystemFields> _asteroidSystems = new();
 
-    internal readonly global::System.Collections.Generic.List<Phantom.Listener> _phantoms = new();
+    internal readonly List<Phantom.Listener> _phantoms = new();
     internal bool _phantomsUpdating;
 
     internal readonly ServerFuseDatabase _fuseDatabase = new();
 
     internal int _freeTerminal;
 
-    internal readonly Watcher<ServerObject> _lastFoundObject = new();
-
     internal readonly List<ServerShip> _jumpedShips = new();
 
     internal readonly List<HomelessObject> _homelessObjects = new();
 
-    internal readonly global::System.Collections.Generic.SortedDictionary<SystemId, StarSystem> _systemMap = new();
-    internal readonly global::System.Collections.Generic.Dictionary<ObjectId, ServerObject> _globalSolarMap = new();
-    internal readonly global::System.Collections.Generic.Dictionary<ObjectId, ServerObject> _globalNonSolarMap = new();
+    internal readonly SortedDictionary<SystemId, StarSystem> _systemMap = new();
+    internal readonly Dictionary<ObjectId, ServerObject> _globalSolarMap = new();
+    internal readonly Dictionary<ObjectId, ServerObject> _globalNonSolarMap = new();
 }

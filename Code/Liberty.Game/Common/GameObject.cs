@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using Liberty.Engine.Scene;
+using Liberty.Physics.World;
 
 namespace Liberty.Game.Common;
 
-public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsObjectUser, global::Liberty.Engine.Scene.IInstanceUserObject
+public class GameObject : EngineObject, IPhysicsObjectUser
 {
     private static long s_made;
 
-    public readonly long creationOrder = global::System.Threading.Interlocked.Increment(ref s_made);
+    public readonly long creationOrder = Interlocked.Increment(ref s_made);
 
     public sealed class CreationOrder : IComparer<GameObject?>
     {
@@ -53,7 +56,7 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
     public class PartInstance
     {
         public uint Part;
-        public int Instance;
+        public EngineInstance? Instance;
         public bool Shield;
 
         public PartInstance Clone()
@@ -125,7 +128,7 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         return GetPhysicalRadius(ref center);
     }
 
-    public uint InstanceToPart(int instance)
+    public uint InstanceToPart(EngineInstance? instance)
     {
         foreach (GameObject.PartInstance partInstance in Parts)
         {
@@ -149,13 +152,13 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         return false;
     }
 
-    bool global::Liberty.Physics.World.IPhysicsObjectUser.HasPart(uint part) => PartToInstance(part) != -1;
+    bool IPhysicsObjectUser.HasPart(uint part) => PartToInstance(part) != null;
 
-    public int PartToInstance(uint part)
+    public EngineInstance? PartToInstance(uint part)
     {
         if (Multipart == null)
         {
-            return Index;
+            return Instance;
         }
         foreach (GameObject.PartInstance partInstance in Parts)
         {
@@ -164,15 +167,15 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
                 return partInstance.Instance;
             }
         }
-        return -1;
+        return null;
     }
 
     public GameObject.Class ObjectClass;
     public SystemId System;
-    public global::Liberty.Physics.World.PhysicsBody? Physical;
-    public global::Liberty.Physics.World.PhysicsBody RequiredPhysical => Physical ?? throw new InvalidOperationException("The object is not in the physics simulation.");
+    public PhysicsBody? Physical;
+    public PhysicsBody RequiredPhysical => Physical ?? throw new InvalidOperationException("The object is not in the physics simulation.");
     public PhysicsArchetype.Part? SurfaceExtents;
-    public Liberty.Physics.World.PhysicsShape? Multipart;
+    public PhysicsShape? Multipart;
     public PhysicsSystem.ObjectController? Controller;
     public List<GameObject.PartInstance> Parts = [];
     public uint AnimTechnique;
@@ -182,27 +185,23 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
     public Archetype.Root? archetype;
     public uint ReferenceCount;
 
+    public LinkedSpaceObject? ServerWrapper;
+
+    public LinkedSpaceObject? ClientWrapper;
+
     protected GameObject(GameObject.Class objectClass = GameObject.Class.Object)
     {
         ObjectClass = objectClass;
-        System = SystemId.None;
-        Physical = null;
-        SurfaceExtents = null;
-        Multipart = null;
-        Controller = null;
         AnimTechnique = AnimOwnObject;
-        CollisionStateManager = null;
-        archetype = null;
-        ReferenceCount = 0;
     }
 
     protected override void Destruct()
     {
         ClassList(ObjectClass).Remove(this);
 
-        if (Index != -1)
+        if (Instance != null)
         {
-            EngineHost.Engine.DestroyInstance(Index);
+            Instance?.Destroy();
         }
 
         while (Phantoms.Count != 0)
@@ -279,23 +278,6 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         return null;
     }
 
-    public static GameObject? FindFirst(GameObject.Class objectClass)
-    {
-        s_findNode = ClassList(objectClass).First;
-        return FindNext();
-    }
-
-    public static GameObject? FindNext()
-    {
-        if (s_findNode == null)
-        {
-            return null;
-        }
-        GameObject? found = s_findNode.Value;
-        s_findNode = s_findNode.Next;
-        return found;
-    }
-
     public static void ReleaseAll()
     {
     }
@@ -315,9 +297,9 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         return count;
     }
 
-    protected override void DestroyInstance()
+    public override void DestroyInstance()
     {
-        Index = -1;
+        Instance = null;
         if (ReferenceCount == 1)
         {
             ReferenceCount = 0;
@@ -392,7 +374,7 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
     public void EnableCollisions(bool enable)
     {
         List<GameObject> objects = [this];
-        CollectAttached(this, GetIndex(), objects);
+        CollectAttached(this, Instance, objects);
 
         foreach (GameObject? @object in objects)
         {
@@ -409,8 +391,9 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         {
             return PhysicsSystem.GetBoundingRadius(this, false, ref center);
         }
-        float radius = 0.0f;
-        EngineHost.Engine.GetInstanceBoundingSphere(Index, out radius, out center);
+        float radius = -1.0f;
+        center = default;
+        Instance?.GetBoundingSphere(out radius, out center);
         center = Transform * center;
         return radius;
     }
@@ -460,8 +443,6 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
 
     internal static LinkedList<GameObject> s_equipmentList = [];
 
-    internal static LinkedListNode<GameObject>? s_findNode;
-
     internal static LinkedList<GameObject> ClassList(GameObject.Class objectClass)
     {
         switch (objectClass)
@@ -493,10 +474,13 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
         }
     }
 
-    internal static void CollectAttached(GameObject? @object, int index, List<GameObject> objects)
+    internal static void CollectAttached(GameObject? @object, EngineInstance? instance, List<GameObject> objects)
     {
-        int child = -1;
-        while ((child = EngineHost.Engine.GetInstanceChildNext(index, child, recurse: false)) != -1)
+        if (instance == null)
+        {
+            return;
+        }
+        foreach (EngineInstance child in instance.Children)
         {
             GameObject childObject = Hierarchy.RequireObject(child);
             if (childObject != @object)
@@ -505,7 +489,7 @@ public class GameObject : EngineObject, global::Liberty.Physics.World.IPhysicsOb
                 {
                     objects.Add(childObject);
                 }
-                CollectAttached(childObject, childObject.Index, objects);
+                CollectAttached(childObject, childObject.Instance, objects);
             }
             else
             {

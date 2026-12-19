@@ -24,10 +24,6 @@ public class InstantTradeLaneBehavior : Behavior, IRequestCallback
 
     public InstantTradeLaneBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        Granted = false;
-        InLane = false;
-        Ring = null;
-        NextRing = null;
     }
 
     private SpaceObject RequiredRing => Ring ?? throw new InvalidOperationException("The behavior has no lane ring.");

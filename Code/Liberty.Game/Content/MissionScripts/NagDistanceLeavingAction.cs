@@ -25,11 +25,8 @@ public class NagDistanceLeavingAction : TriggerAction
 
     public NagDistanceLeavingAction(MissionBase mission) : base(mission)
     {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        HasPosition = false;
         Distance = MissionNags.NagDistance;
         Failure = MissionBase.DefaultResultText;
-        InCombat = false;
         OutOfCombat = true;
     }
 

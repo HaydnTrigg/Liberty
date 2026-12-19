@@ -19,13 +19,7 @@ public class ServerMine : ServerProjectile, PhysicsSystem.IController, PhysicsSy
 
     public ServerMine()
     {
-        Phantom = null;
-        IntruderCount = 0;
-        Seeking = false;
-        TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
         Timer = float.MaxValue;
-        Triggered = false;
-        Killer = ObjectId.None;
     }
 
     protected override void Destruct()
@@ -50,7 +44,7 @@ public class ServerMine : ServerProjectile, PhysicsSystem.IController, PhysicsSy
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Mine);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
         CommonSimpleObject().Open(archetype);
     }
 
@@ -171,12 +165,12 @@ public class ServerMine : ServerProjectile, PhysicsSystem.IController, PhysicsSy
 
     public override void ProcessDamageHit(in DamageHit hit, DamageList damage)
     {
-        damage.SetDestroyed(true);
+        damage.Destroyed = true;
     }
 
     public override void ProcessMunitionImpact(MunitionImpact impact, DamageList damage)
     {
-        damage.SetDestroyed(true);
+        damage.Destroyed = true;
     }
 
     public virtual void Enter(GameObject @object)

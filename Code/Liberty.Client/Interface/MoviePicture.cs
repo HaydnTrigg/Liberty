@@ -1,23 +1,24 @@
 using Liberty.Client.Common;
+using Liberty.Client.Images;
+using Liberty.Files.FileSystems;
+using Liberty.Graphics;
+using Liberty.Platform.Interop;
+using Liberty.Rendering.Materials;
+using Liberty.Video;
 
 namespace Liberty.Client.Interface;
 
 public class MoviePicture
 {
-    public global::Liberty.Client.Images.UpdatableBigImageBase? Image;
+    public UpdatableBigImageBase? Image;
 
-    public int Width = 0;
+    public int Width;
 
-    public int Height = 0;
+    public int Height;
 
-    protected virtual void Destruct()
-    {
-        Image = null;
-    }
+    public virtual void Delete() => Image = null;
 
-    public void Delete() => Destruct();
-
-    public static global::Liberty.Platform.Interop.Rect Place(int width, int height)
+    public static Rect Place(int width, int height)
     {
         float scale = 1.0f;
         float scaleWidth = (float)DisplayManager.ScreenWidth / width;
@@ -32,7 +33,7 @@ public class MoviePicture
         }
         int drawnWidth = FloatToInt(width * scale);
         int drawnHeight = FloatToInt(height * scale);
-        global::Liberty.Platform.Interop.Rect destination = default;
+        Rect destination = default;
         destination.Left = (DisplayManager.ScreenWidth - drawnWidth) / 2;
         destination.Top = (DisplayManager.ScreenHeight - drawnHeight) / 2;
         destination.Right = destination.Left + drawnWidth;
@@ -40,9 +41,9 @@ public class MoviePicture
         return destination;
     }
 
-    public void Show(in global::Liberty.Video.VideoFrame frame)
+    public void Show(MovieFrame frame)
     {
-        PixelFormatId format = new(32, 8, 8, 8, 0);
+        PixelFormat format = PixelFormat.X8R8G8B8;
         byte[]? pixels = frame.Pixels;
         if (Image != null && (frame.Width != Width || frame.Height != Height))
         {
@@ -50,18 +51,18 @@ public class MoviePicture
         }
         if (Image == null)
         {
-            global::Liberty.Client.Images.BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.FindTextures(), ref format.Format, pixels, ref format.Format, frame.Width, frame.Height, frame.Stride,
+            BigImageDescription imageDescription = new(RenderHost.Pipeline, RenderHost.Textures, ref format, pixels, ref format, frame.Width, frame.Height, frame.Stride,
                 QuadCache.DrawImage);
-            global::Liberty.Client.Images.BigImage? instance = global::Liberty.Client.Images.BigImage.Create(imageDescription);
+            BigImage? instance = BigImage.Create(imageDescription);
             if (instance == null || (Image = instance) == null)
             {
-                GameLog.Error("Failed to create a BigImage for a movie!");
+                Log.Error("Failed to create a BigImage for a movie!");
                 return;
             }
             Width = frame.Width;
             Height = frame.Height;
         }
-        else if (Image.UpdateTextures(pixels, format.Format, (uint)Width, (uint)Height, frame.Stride) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+        else if (Image.UpdateTextures(pixels, format, (uint)Width, (uint)Height, frame.Stride) != GeneralResult.Ok)
         {
             return;
         }
@@ -75,15 +76,15 @@ public class MoviePicture
         OpenGl.Clear(color: true, depth: true);
         OpenGl.OrthoScreen();
 
-        using global::Liberty.Graphics.ScopedRenderState cull = global::Liberty.Graphics.ScopedRenderState.SetCullMode(RenderHost.Pipeline, global::Liberty.Graphics.CullMode.None);
-        using global::Liberty.Graphics.ScopedRenderState zFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.Always);
-        using global::Liberty.Graphics.ScopedRenderState zWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
-        using global::Liberty.Graphics.ScopedRenderState zEnable = global::Liberty.Graphics.ScopedRenderState.SetZEnable(RenderHost.Pipeline, false);
-        using global::Liberty.Graphics.ScopedRenderState blend = global::Liberty.Graphics.ScopedRenderState.SetAlphaBlendEnable(RenderHost.Pipeline, false);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(RenderHost.Pipeline, 1, RenderStateLists.DisabledStage);
+        using ScopedState<CullMode> cull = new(ref RenderHost.Pipeline.States.CullMode, CullMode.None);
+        using ScopedState<CompareFunction> zFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.Always);
+        using ScopedState<bool> zWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
+        using ScopedState<bool> zEnable = new(ref RenderHost.Pipeline.States.ZEnable, false);
+        using ScopedState<bool> blend = new(ref RenderHost.Pipeline.States.AlphaBlendEnable, false);
+        MaterialStates.Modulate(ref RenderHost.Pipeline.Stage(0));
+        MaterialStates.Disable(ref RenderHost.Pipeline.Stage(1));
 
-        global::Liberty.Platform.Interop.Rect destination = Place(Width, Height);
+        Rect destination = Place(Width, Height);
         Vector color = new(1.0f, 1.0f, 1.0f);
         Image.SetAlpha(1.0f);
         Image.SetColor(ref color);

@@ -3,30 +3,11 @@ namespace Liberty.Client.Interface;
 
 public class Window3D : LinkTree<Window3D>
 {
-    public Window3D()
-    {
-        Type = null;
-        NextCapture = null;
-        Active = false;
-        Visible = false;
-        IsClosed = false;
-        Pickable = true;
-        ZOrder = 0;
-        PickOrder = 0;
-        Layer = 0;
-    }
+    public Window3D() => Pickable = true;
 
-    protected virtual void Destruct()
-    {
-        OnCloseOwn();
-    }
+    public virtual void Delete() => OnCloseOwn();
 
-    public void Delete() => Destruct();
-
-    public virtual WindowControl? AsControl()
-    {
-        return null;
-    }
+    public virtual WindowControl? AsControl() => null;
 
     public virtual bool IsDescendantOf(Window3D? window)
     {
@@ -41,25 +22,13 @@ public class Window3D : LinkTree<Window3D>
         return false;
     }
 
-    public virtual bool HitTest(in Vector mouse)
-    {
-        return false;
-    }
+    public virtual bool HitTest(in Vector mouse) => false;
 
-    public virtual void MoveTo(in Vector position)
-    {
-        MoveToOwn(position);
-    }
+    public virtual void MoveTo(in Vector position) => MoveToOwn(position);
 
-    public void MoveToOwn(in Vector position)
-    {
-        Transform.Translation = position;
-    }
+    public void MoveToOwn(in Vector position) => Transform.Translation = position;
 
-    public virtual void TurnTo(in Matrix3 orientation)
-    {
-        Transform.Orientation = orientation;
-    }
+    public virtual void TurnTo(in Matrix3 orientation) => Transform.Orientation = orientation;
 
     public virtual void Place(in Transform placement)
     {
@@ -67,16 +36,10 @@ public class Window3D : LinkTree<Window3D>
         MoveTo(placement.Translation);
     }
 
-    public virtual bool Setup(Window3D? parent, IWindowSetup? setup)
-    {
-        return SetupOwn(parent);
-    }
+    public virtual bool Setup(Window3D? parent, IWindowSetup? setup) => SetupOwn(parent);
 
     protected static T RequireSetup<T>(IWindowSetup? setup)
-        where T : class, IWindowSetup
-    {
-        return (T)(setup ?? throw new InvalidOperationException($"The window needs a {typeof(T).Name}."));
-    }
+        where T : class, IWindowSetup => (T)(setup ?? throw new InvalidOperationException($"The window needs a {typeof(T).Name}."));
 
     public bool SetupOwn(Window3D? parent)
     {
@@ -88,10 +51,7 @@ public class Window3D : LinkTree<Window3D>
         return true;
     }
 
-    public virtual void OnClose()
-    {
-        OnCloseOwn();
-    }
+    public virtual void OnClose() => OnCloseOwn();
 
     public void OnCloseOwn()
     {
@@ -104,10 +64,7 @@ public class Window3D : LinkTree<Window3D>
         WindowManager.Close(this);
     }
 
-    public virtual void Update()
-    {
-        UpdateOwn();
-    }
+    public virtual void Update() => UpdateOwn();
 
     public void UpdateOwn()
     {
@@ -150,10 +107,7 @@ public class Window3D : LinkTree<Window3D>
     {
     }
 
-    public virtual bool OnMouseWheel()
-    {
-        return false;
-    }
+    public virtual bool OnMouseWheel() => false;
 
     public virtual bool OnMouseButton(WindowEvent mouseEvent)
     {
@@ -164,25 +118,13 @@ public class Window3D : LinkTree<Window3D>
         return false;
     }
 
-    public virtual bool OnKey(int key, in WindowKey state)
-    {
-        return false;
-    }
+    public virtual bool OnKey(VirtualKey key, in WindowKey state) => false;
 
-    public virtual bool OnCharacter()
-    {
-        return false;
-    }
+    public virtual bool OnCharacter() => false;
 
-    public virtual bool HandleCommand(WindowCommand command, WindowControl? sender, int value)
-    {
-        return false;
-    }
+    public virtual bool HandleCommand(WindowCommand command, WindowControl? sender, int value) => false;
 
-    public virtual int GetPickOrder()
-    {
-        return (int)PickOrder;
-    }
+    public virtual int GetPickOrder() => (int)PickOrder;
 
     public void Show()
     {
@@ -230,10 +172,7 @@ public class Window3D : LinkTree<Window3D>
 
     public uint Layer;
 
-    public virtual void Draw()
-    {
-        DrawOwn();
-    }
+    public virtual void Draw() => DrawOwn();
 
     public void DrawOwn()
     {

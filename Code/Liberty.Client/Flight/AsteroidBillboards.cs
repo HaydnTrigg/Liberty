@@ -1,6 +1,10 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Flight;
 
@@ -34,11 +38,9 @@ public class AsteroidBillboards
         Loaded = false;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
-
-    public void Delete() => Destruct();
 
     public float SphereRadius;
     public float SphereDistance;
@@ -65,17 +67,14 @@ public class AsteroidBillboards
     public float DistanceScale;
     public bool Loaded;
 
-    internal static VertexBatch s_rockBatch = new VertexBatch(global::Liberty.Platform.VertexFormat.Xyz | global::Liberty.Platform.VertexFormat.Diffuse | global::Liberty.Platform.VertexFormat.Texture1);
+    internal static readonly VertexBatch s_rockBatch = new();
 
     internal const float CornerLean = 1.0f;
     internal const float CornerWrap = 0.5f;
 
     internal const float ViewAngle = 0.6108652949333191f;
 
-    internal static bool RandomBool()
-    {
-        return GameRandom.NextSingle() > 0.5f;
-    }
+    internal static bool RandomBool() => GameRandom.NextSingle() > 0.5f;
 
     internal static float CornerLight(in Vector normal, in Vector axis, in Vector direction)
     {
@@ -141,7 +140,7 @@ public class AsteroidBillboards
         RockCount = FloatToInt(FullDensityCount * Density);
         if (RockCount <= 0)
         {
-            GameLog.Error("Billboard rock count is not > 0  If we have no rocks to draw, this instance should not exist");
+            Log.Error("Billboard rock count is not > 0  If we have no rocks to draw, this instance should not exist");
             Rocks = [];
             RockCount = 0;
             return;
@@ -164,12 +163,12 @@ public class AsteroidBillboards
         if (StartDistance > 0.0f)
         {
             float distance = DistanceScale * StartDistance;
-            double tangent = global::System.Math.Tan(ViewAngle);
+            double tangent = Math.Tan(ViewAngle);
             SphereRadius = (float)(distance * tangent / (1.0 - tangent));
             SphereDistance = SphereRadius + distance;
             FadeDistance = SphereRadius * FadePercent;
         }
-        if (Shape != null && RenderHost.Pipeline.IsTexture(Shape.GetPipelineHandle(0)) != global::Liberty.Graphics.GraphicsResult.Ok)
+        if (Shape != null && !Shape.GetPipelineHandle(0).IsLive)
         {
             Shape = null;
         }
@@ -189,14 +188,14 @@ public class AsteroidBillboards
         {
             return false;
         }
-        distance = global::System.MathF.Sqrt(distance);
+        distance = MathF.Sqrt(distance);
         offset = offset * (1.0f / distance);
         return distance - Zone.GetEdgeDistance(offset) <= reach;
     }
 
     public void LightCorners(in Vector position, in Vector normal, in Vector axisB, in Vector axisA, ref Vector centerColor, ref Vector colorA, ref Vector colorNegativeA, ref Vector colorB, ref Vector colorNegativeB)
     {
-        global::System.Span<EngineLight?> lights = new EngineLight?[GameLight.MaxNearbyLights];
+        Span<EngineLight?> lights = new EngineLight?[GameLight.MaxNearbyLights];
         int lightCount = GameLight.FindNear(lights, GameLight.MaxNearbyLights, position, 100.0f, false);
         byte[] rgb = new byte[3];
         EngineLight.GetAmbient(rgb);
@@ -238,18 +237,18 @@ public class AsteroidBillboards
         ColorMath.Saturate(ref centerColor);
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera, Exclusion.AsteroidExclusionZoneManager? exclusions, Exclusion.ExcludeObjectType excludeType)
+    public void Draw(IRenderCamera camera, Exclusion.AsteroidExclusionZoneManager? exclusions, Exclusion.ExcludeObjectType excludeType)
     {
         Vector position = camera.Position;
         Vector forward = -camera.Orientation.GetK();
         Vector center = position + forward * SphereDistance;
         Vector right = Vector.Cross(forward, UpAxis);
-        float inverseLength = (float)(1.0f / global::System.Math.Sqrt(right.X * right.X + right.Y * right.Y + right.Z * right.Z));
+        float inverseLength = (float)(1.0f / Math.Sqrt(right.X * right.X + right.Y * right.Y + right.Z * right.Z));
         right.X *= inverseLength;
         right.Y *= inverseLength;
         right.Z *= inverseLength;
         UpAxis = Vector.Cross(right, forward);
-        inverseLength = (float)(1.0f / global::System.Math.Sqrt(UpAxis.X * UpAxis.X + UpAxis.Y * UpAxis.Y + UpAxis.Z * UpAxis.Z));
+        inverseLength = (float)(1.0f / Math.Sqrt(UpAxis.X * UpAxis.X + UpAxis.Y * UpAxis.Y + UpAxis.Z * UpAxis.Z));
         UpAxis.X *= inverseLength;
         UpAxis.Y *= inverseLength;
         UpAxis.Z *= inverseLength;
@@ -271,17 +270,13 @@ public class AsteroidBillboards
         Vector CornerColor(BillboardRock rock)
         {
             int corner = (rock.Flips[0] ? 1 : 0) + (rock.Flips[1] ? 1 : 0) * 2;
-            switch (corner)
+            return corner switch
             {
-                case 1:
-                    return colorNegativeA;
-                case 2:
-                    return colorB;
-                case 3:
-                    return colorNegativeB;
-                default:
-                    return colorA;
-            }
+                1 => colorNegativeA,
+                2 => colorB,
+                3 => colorNegativeB,
+                _ => colorA,
+            };
         }
 
         if (Shape == null)
@@ -295,18 +290,17 @@ public class AsteroidBillboards
         double inverseFadeSquared = 1.0 / fadeSquared;
         double fadeStartSquared = sphereRadiusSquared - fadeSquared;
 
-        global::Liberty.Graphics.RenderPipeline? pipeline = RenderHost.Pipeline;
-        global::Liberty.Rendering.PipelineExtensions.SetModelView(pipeline, camera.InverseTransform);
-        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
-        global::Liberty.Graphics.StateValue alphaReference = default;
-        pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-        pipeline.SetAlphaReference(0x80);
+        RenderPipeline? pipeline = RenderHost.Pipeline;
+        PipelineExtensions.SetModelView(pipeline, camera.InverseTransform);
+        pipeline.States.CullMode = CullMode.None;
+        uint alphaReference = pipeline.States.AlphaReference;
+        pipeline.States.AlphaReference = 0x80;
         pipeline.SetTexture(0, Shape.GetPipelineHandle(0));
-        pipeline.SetTextureCoordinateIndex(0, 0);
-        RenderStateLists.ApplyToStage(pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(pipeline, 1, RenderStateLists.DisabledStage);
-        RenderStateLists.Apply(pipeline, RenderStateLists.VertexColor);
-        RenderStateLists.Apply(pipeline, RenderStateLists.UnlitOpaque);
+        pipeline.Stage(0).TextureCoordinateIndex = 0;
+        MaterialStates.Modulate(ref pipeline.Stage(0));
+        MaterialStates.Disable(ref pipeline.Stage(1));
+        MaterialStates.VertexColor(ref pipeline.States);
+        MaterialStates.Unlit(ref pipeline.States, false);
 
         bool Place(BillboardRock rock)
         {
@@ -332,7 +326,7 @@ public class AsteroidBillboards
         }
 
         int fadingCount = 0;
-        s_rockBatch.SetBuffers(pipeline, RenderHost.Pipeline);
+        s_rockBatch.Pipeline = pipeline;
         if (s_rockBatch.Begin(RockCount * 3))
         {
             for (int rockIndex = 0; rockIndex < RockCount; rockIndex++)
@@ -417,9 +411,9 @@ public class AsteroidBillboards
 
             if (fadingCount > 0)
             {
-                pipeline.SetZWriteEnable(false);
-                pipeline.SetAlphaReference(5);
-                RenderStateLists.Apply(pipeline, RenderStateLists.UnlitTranslucent);
+                pipeline.States.ZWriteEnable = false;
+                pipeline.States.AlphaReference = 5;
+                MaterialStates.Unlit(ref pipeline.States, true);
                 if (s_rockBatch.Begin(fadingCount * 3))
                 {
                     int drawnCount = 0;
@@ -432,7 +426,7 @@ public class AsteroidBillboards
                         }
                         if (++drawnCount > fadingCount)
                         {
-                            GameLog.Error("asteroid billboard render count mistake");
+                            Log.Error("asteroid billboard render count mistake");
                         }
                         else
                         {
@@ -444,13 +438,13 @@ public class AsteroidBillboards
             }
         }
 
-        s_rockBatch.SetBuffers(null, null);
-        pipeline.SetZWriteEnable(true);
-        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
-        pipeline.SetAlphaBlendEnable(false);
-        RenderStateLists.Apply(pipeline, RenderStateLists.NoVertexColor);
-        RenderStateLists.Apply(pipeline, RenderStateLists.LitOpaque);
+        s_rockBatch.Pipeline = null;
+        pipeline.States.ZWriteEnable = true;
+        pipeline.States.CullMode = CullMode.Clockwise;
+        pipeline.States.AlphaReference = alphaReference;
+        pipeline.States.AlphaBlendEnable = false;
+        pipeline.States.ColorVertex = false;
+        MaterialStates.Lit(ref pipeline.States, false);
     }
 
     public void DrawRock(BillboardRock rock, in Vector right, in Vector upward, in Vector color, in Vector centerColor)

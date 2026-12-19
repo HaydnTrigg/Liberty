@@ -2,18 +2,9 @@ namespace Liberty.Client.Flight;
 
 public static class SpaceRandom
 {
-    public static double NextFraction()
-    {
-        return GameRandom.NextSingle();
-    }
+    public static double NextFraction() => GameRandom.NextSingle();
 
-    public static float Range(float low, float high)
-    {
-        return (float)(low + (high - low) * NextFraction());
-    }
+    public static float Range(float low, float high) => (float)(low + (high - low) * NextFraction());
 
-    public static float NextBelow(float limit)
-    {
-        return GameRandom.NextSingle() * limit;
-    }
+    public static float NextBelow(float limit) => GameRandom.NextSingle() * limit;
 }

@@ -62,14 +62,14 @@ public class BaseSupport : ContentObject
                 }
                 else
                 {
-                    GameLog.Warning("BaseSupport: a player leaves a base he did not enter");
+                    Log.Warning("BaseSupport: a player leaves a base he did not enter");
                 }
 
                 if (@base != null)
                 {
                     if (BasePop.HasCharacters(arguments.Client))
                     {
-                        GameLog.Warning("BaseSupport: a player leaves a base with his bar characters still there");
+                        Log.Warning("BaseSupport: a player leaves a base with his bar characters still there");
                     }
                     @base.Unload();
                 }
@@ -177,7 +177,7 @@ public class BaseSupport : ContentObject
                 else if (response.Type == OfferResponseType.Character)
                 {
                     BaseInfo? @base = player.GetBase();
-                    RoomInfo? room = @base != null ? @base.FindRoom(player.GetRoomId()) : null;
+                    RoomInfo? room = @base != null ? @base.FindRoom(player.RoomId) : null;
                     if (room == null)
                     {
                         break;
@@ -203,13 +203,13 @@ public class BaseSupport : ContentObject
         int count = Gameflow.GetCharacterPlacementCount(location);
         for (int placementIndex = 0; placementIndex < count; placementIndex++)
         {
-            global::System.ReadOnlySpan<char> name = Gameflow.GetCharacterPlacementName(location, placementIndex);
+            ReadOnlySpan<char> name = Gameflow.GetCharacterPlacementName(location, placementIndex);
             int matchedParts = 0;
-            int offset = global::System.MemoryExtensions.IndexOfAnyExcept(name, '\\', '/');
+            int offset = MemoryExtensions.IndexOfAnyExcept(name, '\\', '/');
             int start = offset;
             while (start != -1)
             {
-                offset = global::System.MemoryExtensions.IndexOfAny(name[start..], '\\', '/');
+                offset = MemoryExtensions.IndexOfAny(name[start..], '\\', '/');
                 int end = offset == -1 ? -1 : start + offset;
                 string part = name.Slice(start, end == -1 ? name.Length - start : end - start).ToString();
                 start = end;
@@ -248,7 +248,7 @@ public class BaseSupport : ContentObject
 
                 if (start != -1)
                 {
-                    offset = global::System.MemoryExtensions.IndexOfAnyExcept(name[start..], '\\', '/');
+                    offset = MemoryExtensions.IndexOfAnyExcept(name[start..], '\\', '/');
                     start = offset == -1 ? -1 : start + offset;
                 }
             }
@@ -256,7 +256,7 @@ public class BaseSupport : ContentObject
     }
     public static void NotifyBribe(ContentPlayer player)
     {
-        if (ContentModule.Current._baseVisits.TryGetValue(player.GetClient(), out BaseVisit? visit))
+        if (ContentModule.Current._baseVisits.TryGetValue(player.Client, out BaseVisit? visit))
         {
             VendorMissions.ClearOffers(visit);
             VendorMissions.LoadOffers(player.RequiredBase, visit, player);
@@ -275,7 +275,7 @@ public class BaseSupport : ContentObject
         {
             return;
         }
-        RoomInfo? room = @base.FindRoom(player.GetRoomId());
+        RoomInfo? room = @base.FindRoom(player.RoomId);
         if (room == null)
         {
             return;
@@ -289,7 +289,7 @@ public class BaseSupport : ContentObject
 
     internal static void ShareRumor(ContentPlayer player, Character character, StringId text)
     {
-        RoomInfo? room = player.RequiredBase.FindRoom(player.GetRoomId());
+        RoomInfo? room = player.RequiredBase.FindRoom(player.RoomId);
         if (room == null)
         {
             return;

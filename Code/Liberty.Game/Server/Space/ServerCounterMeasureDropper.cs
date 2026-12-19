@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Notifications;
 
 namespace Liberty.Game.Server.Space;
@@ -19,7 +20,7 @@ public class ServerCounterMeasureDropper : ServerLauncher
         if (Owner.CommonSimpleObject().GetOwnerPlayer() == ClientId.None)
         {
             ushort id = RequiredEquipment.GetId();
-            Owner.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, null, ClientId.Local);
+            Owner.FireWeapons(new ReadOnlySpan<ushort>(in id), 1, null, ClientId.Local);
         }
     }
 

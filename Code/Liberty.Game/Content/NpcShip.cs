@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using Liberty.Game.Common.Ai;
@@ -17,31 +18,6 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
     public override bool IsNpcShip()
     {
         return true;
-    }
-
-    public ContentPlayer? GetHailedBy()
-    {
-        return HailedBy;
-    }
-
-    public double GetHailTime()
-    {
-        return HailTime;
-    }
-
-    public float GetDespawnTime()
-    {
-        return DespawnTime;
-    }
-
-    public void SetDespawnTime(float time)
-    {
-        DespawnTime = time;
-    }
-
-    public void SetDespawnTimer(float value)
-    {
-        DespawnTimer = value;
     }
 
     public bool HasLabel(uint label)
@@ -81,9 +57,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
 
     public NpcShip(NpcShipInfo info) : base(info)
     {
-        HailedBy = null;
         HailTime = -1.0;
-        Quiet = false;
         CreationType = info.CreationType;
         ReportCountdown = ReportCountdownStart;
         DespawnTime = info.DespawnTime;
@@ -107,7 +81,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             SpaceObjects.CargoDescription cargo = new();
             cargo.Count = good.Count;
             cargo.Good = good.Id;
-            ship.Cargo.Append(cargo);
+            ship.Cargo.Add(cargo);
         }
 
         ship.Costume = info.Costume;
@@ -303,10 +277,10 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
                     break;
             }
         }
-        Controllers.SendMessage(GetController(), message);
+        Controllers.SendMessage(Controller, message);
     }
 
-    private int GetFactionScanCargo(global::System.Span<ArchetypeId> cargo, int maxCount)
+    private int GetFactionScanCargo(Span<ArchetypeId> cargo, int maxCount)
     {
         FactionProperties? properties = FactionProperties.Find(RequiredReputation.GetAffiliation());
         if (properties == null)
@@ -367,7 +341,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
         ShipTetherMessage message = new();
         message.Ship = ship;
         message.Object = @object;
-        Controllers.SendMessage(GetController(), message);
+        Controllers.SendMessage(Controller, message);
     }
 
     public virtual void LeadObjectEvent(ObjectId @object, ShipAi.IContentCallback.LeadProgressType status, float distance, in Vector position)
@@ -456,7 +430,7 @@ public class NpcShip : NpcDirectives, ShipAi.IContentCallback
             NpcSystemExitMessage message = new();
             message.Ship = Id;
             message.System = System.GetId();
-            Controllers.SendMessage(GetController(), message);
+            Controllers.SendMessage(Controller, message);
         }
 
         Vector placedPosition = position ?? new Vector(0.0f, 0.0f, 0.0f);

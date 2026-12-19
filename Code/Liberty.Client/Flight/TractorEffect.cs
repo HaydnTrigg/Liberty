@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
@@ -9,20 +10,11 @@ public class TractorEffect : Effect
 {
     public TractorEffect() : base(EffectType.TractorBeam)
     {
-        Color = new Vector(0.0f, 0.0f, 0.0f);
-        LineShape = null;
-        BulbShape = null;
     }
 
-    public override bool IsActive()
-    {
-        return true;
-    }
+    public override bool IsActive() => true;
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
-    {
-        return true;
-    }
+    public override bool Update(float seconds, IRenderCamera camera) => true;
 
     [AllowNull]
     public ClientTractor Tractor { get => field ?? throw new InvalidOperationException("The beam has no tractor."); set; }
@@ -63,12 +55,9 @@ public class TractorEffect : Effect
         return tractor.TractorArchetype().MaxLength;
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
-    {
-        return Visible(camera);
-    }
+    public override bool UpdateVisibility(float seconds, IRenderCamera camera) => Visible(camera);
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override void Draw(IRenderCamera camera)
     {
         TractorEquip tractor = Tractor.RequiredTractor;
         if (!tractor.IsFunctioning())
@@ -97,8 +86,7 @@ public class TractorEffect : Effect
                 break;
             }
 
-            Loot? loot = arm.GetTarget();
-            if (loot == null)
+            if (arm.GetTarget() is not { } loot)
             {
                 continue;
             }
@@ -147,7 +135,7 @@ public class TractorEffect : Effect
                 for (int arcIndex = 0; arcIndex < 5; arcIndex++)
                 {
                     float aroundAngle = SpaceRandom.NextBelow(2 * MathConstants.Pi);
-                    Vector arcEnd = new Vector(global::System.MathF.Cos(aroundAngle) * global::System.MathF.Sin(angle), global::System.MathF.Sin(aroundAngle) * global::System.MathF.Sin(angle), global::System.MathF.Cos(angle));
+                    Vector arcEnd = new Vector(MathF.Cos(aroundAngle) * MathF.Sin(angle), MathF.Sin(aroundAngle) * MathF.Sin(angle), MathF.Cos(angle));
                     arcEnd = orientation * arcEnd + position;
 
                     beam.Start = end;

@@ -11,14 +11,14 @@ public class NeuroNetError : WindowControl, Event.IHandler
         WindowManager.ModalCount++;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.ModalCount--;
         WindowManager.SetFocus(null);
         KeyMap.RemoveHandler(this);
         FrameTiming.Unpause();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -49,9 +49,9 @@ public class NeuroNetError : WindowControl, Event.IHandler
         base.Draw();
     }
 
-    public override bool OnKey(int key, in WindowKey state)
+    public override bool OnKey(VirtualKey key, in WindowKey state)
     {
-        if (state.Down && (key == VirtualKeys.Escape || key == VirtualKeys.Return))
+        if (state.Down && (key == VirtualKey.Escape || key == VirtualKey.Return))
         {
             Close();
             return true;
@@ -59,10 +59,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
         return false;
     }
 
-    public override void ShowAt(Vector offset)
-    {
-        GeneralDialogs.ShowDialogAt(this, offset);
-    }
+    public override void ShowAt(Vector offset) => GeneralDialogs.ShowDialogAt(this, offset);
 
     public override bool HandleMessage(ControlNotification message, WindowControl? sender, int value)
     {
@@ -92,10 +89,7 @@ public class NeuroNetError : WindowControl, Event.IHandler
 
     public void Close()
     {
-        if (Parent != null)
-        {
-            Parent.HandleCommand(WindowCommand.ConfirmDeclined, null, 0);
-        }
+        Parent?.HandleCommand(WindowCommand.ConfirmDeclined, null, 0);
         NeuroNetPause.Resume(MouseShownBeforePause);
         ReleaseMouse();
         WindowManager.Destroy(this);

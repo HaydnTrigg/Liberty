@@ -1,3 +1,6 @@
+using System;
+using System.Runtime.InteropServices;
+
 namespace Liberty.Game.Network;
 
 public class CommonRequestPlayerStatsPacket : Packet
@@ -10,7 +13,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         SetType(PacketType.RequestPlayerStats);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize))
         {
@@ -60,7 +63,7 @@ public class CommonRequestPlayerStatsPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -99,8 +102,8 @@ public class CommonRequestPlayerStatsPacket : Packet
             return Cursor.Error;
         }
 
-        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(Stats.Kills, (int)killCount);
-        foreach (ref ShipTypeKills kill in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Stats.Kills))
+        CollectionsMarshal.SetCount(Stats.Kills, (int)killCount);
+        foreach (ref ShipTypeKills kill in CollectionsMarshal.AsSpan(Stats.Kills))
         {
             if (!ReadId(ref kill.ShipArchetype) ||
                 !ReadInt32(ref kill.Count))
@@ -108,8 +111,8 @@ public class CommonRequestPlayerStatsPacket : Packet
                 return Cursor.Error;
             }
         }
-        global::System.Runtime.InteropServices.CollectionsMarshal.SetCount(Stats.Feelings, (int)feelingCount);
-        foreach (ref ReputationRelation feeling in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Stats.Feelings))
+        CollectionsMarshal.SetCount(Stats.Feelings, (int)feelingCount);
+        foreach (ref ReputationRelation feeling in CollectionsMarshal.AsSpan(Stats.Feelings))
         {
             if (!ReadId(ref feeling.Group) ||
                 !ReadSingle(ref feeling.Feeling))

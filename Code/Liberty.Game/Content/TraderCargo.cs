@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.MetaBehaviors;
@@ -14,7 +15,7 @@ public static class TraderCargo
             return price;
         }
 
-        global::System.Span<uint> digits = stackalloc uint[16];
+        Span<uint> digits = stackalloc uint[16];
         int count = 0;
         uint scale = 1;
         for (uint rest = price; rest > 0; rest /= 10)

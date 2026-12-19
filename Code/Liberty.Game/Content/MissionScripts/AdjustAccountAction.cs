@@ -8,7 +8,6 @@ public class AdjustAccountAction : TriggerAction
 
     public AdjustAccountAction(MissionBase mission) : base(mission)
     {
-        Amount = 0;
     }
 
     public override void Read(IniFileReader ini)

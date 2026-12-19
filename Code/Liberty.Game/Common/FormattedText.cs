@@ -1,4 +1,6 @@
 using System;
+using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace Liberty.Game.Common;
 
@@ -108,9 +110,8 @@ public class FormattedText
             Index = index;
         }
 
-        public Argument(global::System.ReadOnlySpan<byte> flattened, ref int size)
+        public Argument(ReadOnlySpan<byte> flattened, ref int size)
         {
-            Next = null;
             size = ReadFlattened(flattened);
         }
 
@@ -138,14 +139,14 @@ public class FormattedText
             }
         }
 
-        public uint Flatten(global::System.Span<byte> buffer, uint size)
+        public uint Flatten(Span<byte> buffer, uint size)
         {
             if (GetFlattenedSize() > size)
             {
                 return 0;
             }
-            global::System.Span<byte> output = buffer;
-            global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output, (ushort)Type);
+            Span<byte> output = buffer;
+            BinaryPrimitives.WriteUInt16LittleEndian(output, (ushort)Type);
             output[2] = Index;
             uint written = 3;
             switch (Type)
@@ -156,26 +157,26 @@ public class FormattedText
                 case FormattedArgumentType.NavigationMarker:
                     {
                         NavigationMarker marker = RequiredMarker;
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], marker.System.Value);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[7..], (uint)marker.IdsName);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[11..], marker.Position.X);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[15..], marker.Position.Y);
-                        global::System.Buffers.Binary.BinaryPrimitives.WriteSingleLittleEndian(output[19..], marker.Position.Z);
+                        BinaryPrimitives.WriteUInt32LittleEndian(output[3..], marker.System.Value);
+                        BinaryPrimitives.WriteUInt32LittleEndian(output[7..], (uint)marker.IdsName);
+                        BinaryPrimitives.WriteSingleLittleEndian(output[11..], marker.Position.X);
+                        BinaryPrimitives.WriteSingleLittleEndian(output[15..], marker.Position.Y);
+                        BinaryPrimitives.WriteSingleLittleEndian(output[19..], marker.Position.Z);
                         written += NavigationMarker.Size;
                     }
                     break;
                 default:
-                    global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output[3..], Number);
+                    BinaryPrimitives.WriteUInt32LittleEndian(output[3..], Number);
                     written += sizeof(uint);
                     break;
             }
             return written;
         }
 
-        private int ReadFlattened(global::System.ReadOnlySpan<byte> flattened)
+        private int ReadFlattened(ReadOnlySpan<byte> flattened)
         {
-            global::System.ReadOnlySpan<byte> input = flattened;
-            Type = (FormattedArgumentType)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(input);
+            ReadOnlySpan<byte> input = flattened;
+            Type = (FormattedArgumentType)BinaryPrimitives.ReadUInt16LittleEndian(input);
             Index = input[2];
             switch (Type)
             {
@@ -187,35 +188,17 @@ public class FormattedText
                 case FormattedArgumentType.NavigationMarker:
                     {
                         NavigationMarker marker = new NavigationMarker();
-                        marker.System = new SystemId(global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]));
-                        marker.IdsName = (StringId)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[7..]);
-                        marker.Position = global::System.Runtime.InteropServices.MemoryMarshal.Read<Vector>(input[11..]);
+                        marker.System = new SystemId(BinaryPrimitives.ReadUInt32LittleEndian(input[3..]));
+                        marker.IdsName = (StringId)BinaryPrimitives.ReadUInt32LittleEndian(input[7..]);
+                        marker.Position = MemoryMarshal.Read<Vector>(input[11..]);
                         Marker = marker;
                         return 3 + NavigationMarker.Size;
                     }
                 default:
-                    Number = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input[3..]);
+                    Number = BinaryPrimitives.ReadUInt32LittleEndian(input[3..]);
                     return 3 + sizeof(uint);
             }
         }
-    }
-
-    public FormattedText()
-    {
-        Arguments = null;
-        StringId = StringId.None;
-        NavigationMarkers = 0;
-        Systems = 0;
-        Bases = 0;
-        Strings = 0;
-        Goods = 0;
-        Ints = 0;
-        ReputationInstances = 0;
-        ReputationGroups = 0;
-        Zones = 0;
-        FormattedTexts = 0;
-        Installations = 0;
-        Loots = 0;
     }
 
     public void Clear()
@@ -305,14 +288,14 @@ public class FormattedText
         Loots = 0;
     }
 
-    internal static int FlattenedSize(global::System.ReadOnlySpan<byte> flattened, uint size, int depth = 0)
+    internal static int FlattenedSize(ReadOnlySpan<byte> flattened, uint size, int depth = 0)
     {
         if (size < 6)
         {
             return -1;
         }
         ushort count;
-        count = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(flattened[4..]);
+        count = BinaryPrimitives.ReadUInt16LittleEndian(flattened[4..]);
         uint read = 6;
         for (int argumentIndex = 0; argumentIndex < count; argumentIndex++)
         {
@@ -320,7 +303,7 @@ public class FormattedText
             {
                 return -1;
             }
-            FormattedArgumentType type = (FormattedArgumentType)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(flattened[(int)read..]);
+            FormattedArgumentType type = (FormattedArgumentType)BinaryPrimitives.ReadUInt16LittleEndian(flattened[(int)read..]);
             read += 3;
             int bytes = sizeof(uint);
             if (type == FormattedArgumentType.Text)
@@ -484,16 +467,16 @@ public class FormattedText
         Arguments = copies;
     }
 
-    public int Flatten(global::System.Span<byte> buffer, uint size)
+    public int Flatten(Span<byte> buffer, uint size)
     {
         if (GetFlattenedSize() > size)
         {
             return 0;
         }
-        global::System.Span<byte> output = buffer;
+        Span<byte> output = buffer;
         uint left = size;
 
-        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(output, (uint)StringId);
+        BinaryPrimitives.WriteUInt32LittleEndian(output, (uint)StringId);
         output = output[4..];
         left -= 4;
 
@@ -502,7 +485,7 @@ public class FormattedText
         {
             count++;
         }
-        global::System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(output, count);
+        BinaryPrimitives.WriteUInt16LittleEndian(output, count);
         output = output[2..];
         left -= 2;
 
@@ -515,7 +498,7 @@ public class FormattedText
         return (int)(size - left);
     }
 
-    public int Unflatten(global::System.ReadOnlySpan<byte> buffer, uint size)
+    public int Unflatten(ReadOnlySpan<byte> buffer, uint size)
     {
         Clear();
         if (buffer.IsEmpty)
@@ -527,11 +510,11 @@ public class FormattedText
             return (int)size;
         }
 
-        global::System.ReadOnlySpan<byte> input = buffer;
-        StringId = (StringId)global::System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(input);
+        ReadOnlySpan<byte> input = buffer;
+        StringId = (StringId)BinaryPrimitives.ReadUInt32LittleEndian(input);
         input = input[4..];
         ushort count;
-        count = global::System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(input);
+        count = BinaryPrimitives.ReadUInt16LittleEndian(input);
         input = input[2..];
 
         Argument? link = null;

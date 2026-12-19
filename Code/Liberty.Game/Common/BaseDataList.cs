@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Files;
 
 namespace Liberty.Game.Common;
 
@@ -8,10 +9,6 @@ public class BaseDataList
     public List<BaseData> Bases = [];
     public Dictionary<BaseId, BaseData> BaseMap = [];
     public SortedDictionary<RoomId, RoomData> RoomMap = [];
-
-    public BaseDataList()
-    {
-    }
 
     protected virtual void Destruct()
     {
@@ -37,7 +34,7 @@ public class BaseDataList
             }
             else
             {
-                GameLog.Error($"No ini file for base {universeBase.GetId()}");
+                Log.Error($"No ini file for base {universeBase.GetId()}");
             }
         }
 
@@ -53,13 +50,12 @@ public class BaseDataList
 
     public void LoadMarketData(string? file)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
 
         IniFileReader ini = new IniFileReader();
         if (!ini.Open(path))
         {
-            GameLog.Error($"Cannot open market .ini file {path}");
+            Log.Error($"Cannot open market .ini file {path}");
             return;
         }
 
@@ -67,7 +63,7 @@ public class BaseDataList
         {
             if (!ini.IsHeader("BaseGood"))
             {
-                GameLog.Warning($"Unknown ini block [{ini.GetHeader()}] in market .ini file {path} - ignoring");
+                Log.Warning($"Unknown ini block [{ini.Header}] in market .ini file {path} - ignoring");
                 continue;
             }
 
@@ -80,7 +76,7 @@ public class BaseDataList
                     BaseId id = Universe.GetBaseId(name);
                     if (id == BaseId.None)
                     {
-                        GameLog.Warning($"base name {name} is unknown in market data file {path}");
+                        Log.Warning($"base name {name} is unknown in market data file {path}");
                     }
                     else
                     {
@@ -132,8 +128,8 @@ public class BaseDataList
                 {
                     string? value = ini.GetValueString();
                     string? name = ini.GetValueName();
-                    string? header = ini.GetHeader();
-                    GameLog.Warning($"Unknown ini data: [{header}]  {name} = {value} in market .ini file - ignoring");
+                    string? header = ini.Header;
+                    Log.Warning($"Unknown ini data: [{header}]  {name} = {value} in market .ini file - ignoring");
                 }
             }
         }
@@ -144,7 +140,7 @@ public class BaseDataList
     {
         if (!BaseMap.TryGetValue(@base, out BaseData? data))
         {
-            GameLog.Error($"Could not find base {(@base)}");
+            Log.Error($"Could not find base {(@base)}");
             return null;
         }
         return data;
@@ -154,7 +150,7 @@ public class BaseDataList
     {
         if (!RoomMap.TryGetValue(room, out RoomData? data))
         {
-            GameLog.Error($"Could not find room {room}");
+            Log.Error($"Could not find room {room}");
             return null;
         }
         return data;

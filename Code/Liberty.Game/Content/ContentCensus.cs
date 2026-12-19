@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
@@ -223,7 +224,7 @@ public static class ContentCensus
         }
     }
 
-    private static uint Bits(params global::System.ReadOnlySpan<bool> switches)
+    private static uint Bits(params ReadOnlySpan<bool> switches)
     {
         uint bits = 0;
         for (int bit = 0; bit < switches.Length; bit++)
@@ -238,7 +239,7 @@ public static class ContentCensus
         WriteReals(census, key, [weights.Left, weights.Right, weights.Up, weights.Down], 4);
     }
 
-    private static void WriteReals(CensusWriter census, string key, global::System.ReadOnlySpan<float> values, int count)
+    private static void WriteReals(CensusWriter census, string key, ReadOnlySpan<float> values, int count)
     {
         for (int valueIndex = 0; valueIndex < count; valueIndex++)
         {

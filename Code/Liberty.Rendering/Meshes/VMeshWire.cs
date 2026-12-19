@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Liberty.Engine.Meshes;
 using Liberty.Engine.Scene;
 using Liberty.Files.Utf;
@@ -7,15 +6,15 @@ using Liberty.Platform;
 
 namespace Liberty.Rendering.Meshes;
 
-public sealed class VMeshWire(IEngineServices engine, RenderPipeline pipeline, VMeshLibrary library)
+public sealed class VMeshWire(RenderPipeline pipeline, VMeshLibrary library) : IEngineComponent
 {
     private const string DirectoryName = "VMeshWire";
 
-    private readonly Dictionary<nint, VMeshWireframe> _archetypes = [];
+    private static readonly ComponentSlot<VMeshWireframe> s_wireframes = new();
 
-    public void CreateArchetype(nint archetype, UtfEntry directory)
+    public void CreateArchetype(EngineArchetype archetype, UtfEntry directory)
     {
-        if (MeshFile.Directory(directory, DirectoryName) is not UtfEntry wireDirectory)
+        if (directory.Directory(DirectoryName) is not UtfEntry wireDirectory)
         {
             return;
         }
@@ -24,16 +23,10 @@ public sealed class VMeshWire(IEngineServices engine, RenderPipeline pipeline, V
             Log.Error("VMeshWire.CreateArchetype: could not load the wire data; bad version?");
             return;
         }
-        _archetypes[archetype] = new VMeshWireframe(pipeline, library, data);
+        archetype.Set(s_wireframes, new VMeshWireframe(pipeline, library, data));
     }
 
-    public void DestroyArchetype(nint archetype) => _archetypes.Remove(archetype);
+    public void DestroyArchetype(EngineArchetype archetype) => archetype.Clear(s_wireframes);
 
-    public VMeshWireframe? QueryArchetype(nint archetype) => _archetypes.GetValueOrDefault(archetype);
-
-    public VMeshWireframe? QueryInstance(nint instance)
-    {
-        nint archetype = engine.GetArchetype(instance);
-        return archetype == -1 ? null : QueryArchetype(archetype);
-    }
+    public VMeshWireframe? QueryInstance(EngineInstance? instance) => EngineInstance.Live(instance) is EngineInstance live && live.Archetype.TryGet(s_wireframes, out VMeshWireframe? wireframe) ? wireframe : null;
 }

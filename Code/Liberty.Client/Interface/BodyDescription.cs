@@ -1,8 +1,9 @@
 using Liberty.Client.Common;
+using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Interface;
 
-public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescription
+public class BodyDescription : DeformDescription
 {
     public const int MaxParts = 8;
 
@@ -40,7 +41,6 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
     public void Set(int index, string? mesh)
     {
         Meshes[index].Name = mesh ?? "";
-        Meshes[index].Description.MeshParent = global::Liberty.Files.FileSystems.DataFolder.Files;
         Meshes[index].Description.MeshName = Meshes[index].Name;
         PartDescriptions[index].Meshes = [Meshes[index].Description];
         PartDescriptions[index].MeshCount = 1;
@@ -54,7 +54,6 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
         for (int partIndex = MaxParts - 1; partIndex > 0; partIndex--)
         {
             Meshes[partIndex].Name = Meshes[partIndex - 1].Name;
-            Meshes[partIndex].Description.MeshParent = Meshes[partIndex - 1].Description.MeshParent;
             Meshes[partIndex].Description.MeshName = Meshes[partIndex - 1].Description.MeshName;
             Meshes[partIndex].Description.LodFraction = Meshes[partIndex - 1].Description.LodFraction;
             PartDescriptions[partIndex].CopyFrom(PartDescriptions[partIndex - 1]);
@@ -63,9 +62,9 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
         }
     }
 
-    public global::Liberty.Rendering.Characters.DeformableObject? Create()
+    public DeformableObject? Create()
     {
-        global::Liberty.Rendering.Characters.DeformableObject? handle = null;
+        DeformableObject? handle = null;
         if (PartCount != 0)
         {
             ModelLibraries?[] libraries = new ModelLibraries?[MaxParts];
@@ -74,7 +73,7 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
             handle = RenderHost.Deformables.Create(Parts[..PartCount]);
             if (handle == null)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"BodyDescription: failed to create deformable with {PartCount} parts");
                 handle = null;
             }
@@ -84,7 +83,7 @@ public class BodyDescription : global::Liberty.Rendering.Characters.DeformDescri
         return handle;
     }
 
-    public BodyPartDescription[] PartDescriptions = Arrays.New<BodyPartDescription>(8);
+    public readonly BodyPartDescription[] PartDescriptions = Arrays.New<BodyPartDescription>(8);
 
-    public BodyPartMesh[] Meshes = Arrays.New<BodyPartMesh>(8);
+    public readonly BodyPartMesh[] Meshes = Arrays.New<BodyPartMesh>(8);
 }

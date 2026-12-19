@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ServerSetAddItemPacket : Packet
@@ -24,7 +26,7 @@ public class ServerSetAddItemPacket : Packet
         }
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         byte[] terminated = TerminatedAnsi(Hardpoint);
         if (!BeginWrite(buffer, maxSize) ||
@@ -43,7 +45,7 @@ public class ServerSetAddItemPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint combined = 0;

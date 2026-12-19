@@ -8,7 +8,6 @@ public class VignetteOfferLine
 {
     public VignetteOfferLine()
     {
-        StringId = StringId.None;
         GrammaticalNumber = GrammaticalNumber.Any;
     }
 

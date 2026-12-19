@@ -6,18 +6,17 @@ public sealed class HudIconMaterial : StandardMaterial
 
     public override bool AppliesPerPrimitive => true;
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
         if (context != null && Services.Instances?.TryGetAppearanceColor(context.Instance, out AppearanceColor color) == true)
         {
             Material.Ambient = color.Color;
             Material.Diffuse.W = color.Opacity;
         }
         Pipeline.SetMaterial(Material);
-        SetRenderStates(Material.Diffuse.W < 1.0f || AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        return true;
+        MaterialStates.Lit(ref Pipeline.States, Material.Diffuse.W < 1.0f || AlphaBlend);
     }
 }

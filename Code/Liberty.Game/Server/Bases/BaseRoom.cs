@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Liberty.Game.Server.Players;
 
 namespace Liberty.Game.Server.Bases;
@@ -30,7 +32,7 @@ public class BaseRoom
     internal RecordList<CharacterRecord> _characters = new();
     internal RecordList<BehaviorRecord> _behaviors = new();
     internal RecordList<AmbientScriptRecord> _ambients = new();
-    internal global::System.Collections.Generic.List<ClientId> _clients = new();
+    internal List<ClientId> _clients = new();
 
     public void AddPlayer(ClientId client)
     {
@@ -155,7 +157,7 @@ public class BaseRoom
         for (int placementIndex = 0; placementIndex < GetPlacementCount(); placementIndex++)
         {
             string? placement = _data.Placements[placementIndex].Name;
-            if (placement != null && string.Equals(placement, name, global::System.StringComparison.OrdinalIgnoreCase))
+            if (placement != null && string.Equals(placement, name, StringComparison.OrdinalIgnoreCase))
             {
                 return placementIndex;
             }

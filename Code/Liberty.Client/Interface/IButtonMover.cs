@@ -35,10 +35,7 @@ public interface IButtonMover
     {
     }
 
-    void Add(WindowControl window, in Vector from, in Vector target)
-    {
-        Moves.Add(new Move(window, from, target));
-    }
+    void Add(WindowControl window, in Vector from, in Vector target) => Moves.Add(new Move(window, from, target));
 
     void Begin(float duration)
     {
@@ -75,10 +72,7 @@ public interface IButtonMover
         }
     }
 
-    bool IsActive()
-    {
-        return Moving;
-    }
+    bool IsActive() => Moving;
 
     void Finish()
     {

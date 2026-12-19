@@ -6,6 +6,45 @@ namespace Liberty.Platform.Interop;
 
 public static unsafe partial class Gdi
 {
+    public enum BackgroundMode
+    {
+        Transparent = 1,
+        Opaque = 2,
+    }
+
+    public enum TextAlign : uint
+    {
+        TopLeft = 0,
+    }
+
+    [Flags]
+    public enum TextOutOptions : uint
+    {
+        None = 0,
+        Opaque = 0x2,
+    }
+
+    public enum RasterOperation : uint
+    {
+        SourceCopy = 0x00CC0020,
+    }
+
+    public enum BitmapCompression : uint
+    {
+        Rgb = 0,
+        BitFields = 3,
+    }
+
+    private const uint ImageBitmap = 0;
+    private const uint LoadFromFile = 0x0010;
+    private const uint LoadCreateDibSection = 0x2000;
+    private const uint DibRgbColors = 0;
+    private const int FontWeightNormal = 400;
+    private const int FontWeightBold = 700;
+    private const byte DefaultCharacterSet = 1;
+    private const byte TrueTypePrecision = 4;
+    private const byte AntialiasedQuality = 4;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct Size
     {
@@ -30,6 +69,18 @@ public static unsafe partial class Gdi
         public byte lfQuality;
         public byte lfPitchAndFamily;
         private FaceName faceName;
+
+        public static Logfont Antialiased(string face, int height, bool bold, bool italic, bool underline) => new()
+        {
+            lfHeight = height,
+            lfWeight = bold ? FontWeightBold : FontWeightNormal,
+            lfCharSet = DefaultCharacterSet,
+            lfOutPrecision = TrueTypePrecision,
+            lfQuality = AntialiasedQuality,
+            lfItalic = (byte)(italic ? 1 : 0),
+            lfUnderline = (byte)(underline ? 1 : 0),
+            LfFaceName = face,
+        };
 
         public string LfFaceName
         {
@@ -102,7 +153,7 @@ public static unsafe partial class Gdi
         public int biHeight;
         public ushort biPlanes;
         public ushort biBitCount;
-        public uint biCompression;
+        public BitmapCompression biCompression;
         public uint biSizeImage;
         public int biXPelsPerMeter;
         public int biYPelsPerMeter;
@@ -143,6 +194,11 @@ public static unsafe partial class Gdi
         }
     }
 
+    public const int BlackBrush = 4;
+
+    [LibraryImport("gdi32.dll")]
+    public static partial nint GetStockObject(int index);
+
     [LibraryImport("user32.dll")]
     public static partial nint GetDC(nint window);
 
@@ -166,54 +222,35 @@ public static unsafe partial class Gdi
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateSolidBrush(uint color);
 
-    public static void FillRect(nint deviceContext, in Rect rect, nint brush)
-    {
-        fixed (Rect* pointer = &rect)
-        {
-            FillRectImport(deviceContext, pointer, brush);
-        }
-    }
+    [LibraryImport("user32.dll")]
+    public static partial int FillRect(nint deviceContext, in Rect rect, nint brush);
 
-    public static int GetObject(nint handle, out DibSection section)
-    {
-        fixed (DibSection* pointer = &section)
-        {
-            *pointer = default;
-            return GetObjectW(handle, sizeof(DibSection), pointer);
-        }
-    }
+    public static int GetObject(nint handle, out DibSection section) => GetObjectW(handle, sizeof(DibSection), out section);
 
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateCompatibleBitmap(nint deviceContext, int width, int height);
 
-    public static nint CreateDibSection(nint deviceContext, in BitmapInfoHeader header, uint usage, out nint bits, nint section, uint offset)
-    {
-        BitmapInfo info = default;
-        info.bmiHeader = header;
-        nint pixels = 0;
-        nint bitmap = CreateDibSectionImport(deviceContext, &info, usage, &pixels, section, offset);
-        bits = pixels;
-        return bitmap;
-    }
+    public static nint CreateDibSection(nint deviceContext, in BitmapInfoHeader header, out nint bits) =>
+        CreateDIBSection(deviceContext, new BitmapInfo { bmiHeader = header }, DibRgbColors, out bits, 0, 0);
 
-    public static int GetDibBits(nint deviceContext, nint bitmap, uint start, uint lines, Span<byte> bits, ref BitmapInfo info, uint usage)
+    public static int GetDibBits(nint deviceContext, nint bitmap, uint start, uint lines, Span<byte> bits, ref BitmapInfo info)
     {
         fixed (byte* pixels = bits)
         {
-            return GetDibBitsCore(deviceContext, bitmap, start, lines, bits.IsEmpty ? null : pixels, ref info, usage);
+            return GetDibBitsCore(deviceContext, bitmap, start, lines, bits.IsEmpty ? null : pixels, ref info);
         }
     }
 
-    public static void GetDibBits(nint deviceContext, nint bitmap, uint start, uint lines, ref BitmapInfo info, uint usage) =>
-        GetDibBitsCore(deviceContext, bitmap, start, lines, null, ref info, usage);
+    public static void GetDibBits(nint deviceContext, nint bitmap, uint start, uint lines, ref BitmapInfo info) =>
+        GetDibBitsCore(deviceContext, bitmap, start, lines, null, ref info);
 
-    private static int GetDibBitsCore(nint deviceContext, nint bitmap, uint start, uint lines, byte* pixels, ref BitmapInfo info, uint usage)
+    private static int GetDibBitsCore(nint deviceContext, nint bitmap, uint start, uint lines, byte* pixels, ref BitmapInfo info)
     {
         const int HeaderAndColorTableSize = 40 + 256 * 4;
         byte* buffer = stackalloc byte[HeaderAndColorTableSize];
         new Span<byte>(buffer, HeaderAndColorTableSize).Clear();
         *(BitmapInfo*)buffer = info;
-        int result = GetDibBitsImport(deviceContext, bitmap, start, lines, pixels, buffer, usage);
+        int result = GetDIBits(deviceContext, bitmap, start, lines, pixels, buffer, DibRgbColors);
         info = *(BitmapInfo*)buffer;
         return result;
     }
@@ -221,92 +258,42 @@ public static unsafe partial class Gdi
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool StretchBlt(nint deviceContext, int x, int y, int width, int height, nint source, int sourceX, int sourceY,
-        int sourceWidth, int sourceHeight, uint operation);
+        int sourceWidth, int sourceHeight, RasterOperation operation);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool PrintWindow(nint window, nint deviceContext, uint flags);
 
-    public static nint LoadImage(nint instance, string name, uint type, int width, int height, uint flags)
-    {
-        fixed (char* text = name)
-        {
-            return LoadImageW(instance, text, type, width, height, flags);
-        }
-    }
+    public static nint LoadBitmapFile(string path) => LoadImageW(0, path, ImageBitmap, 0, 0, LoadFromFile | LoadCreateDibSection);
 
-    public static nint CreateFontIndirect(in Logfont font)
-    {
-        fixed (Logfont* pointer = &font)
-        {
-            return CreateFontIndirectA(pointer);
-        }
-    }
+    [LibraryImport("gdi32.dll", EntryPoint = "CreateFontIndirectA")]
+    public static partial nint CreateFontIndirect(in Logfont font);
 
-    public static void GetTextMetrics(nint deviceContext, out TextMetric metrics)
-    {
-        fixed (TextMetric* pointer = &metrics)
-        {
-            *pointer = default;
-            GetTextMetricsA(deviceContext, pointer);
-        }
-    }
+    [LibraryImport("gdi32.dll", EntryPoint = "GetTextMetricsA")]
+    public static partial int GetTextMetrics(nint deviceContext, out TextMetric metrics);
 
-    public static void GetCharWidth32(nint deviceContext, uint first, uint last, out int width)
-    {
-        if (first != last)
-        {
-            throw new ArgumentException("one character only", nameof(last));
-        }
-        int value = 0;
-        GetCharWidth32W(deviceContext, first, last, &value);
-        width = value;
-    }
+    public static int GetCharWidth(nint deviceContext, uint character, out int width) =>
+        GetCharWidth32W(deviceContext, character, character, out width);
 
-    public static bool GetTextExtentPoint32(nint deviceContext, string text, int count, out Size size)
-    {
-        Size extent = default;
-        bool result;
-        fixed (char* characters = text)
-        {
-            result = GetTextExtentPoint32W(deviceContext, characters, Math.Min(count, text.Length), &extent) != 0;
-        }
-        size = extent;
-        return result;
-    }
+    public static bool GetTextExtentPoint32(nint deviceContext, string text, int count, out Size size) =>
+        GetTextExtentPoint32W(deviceContext, text, Math.Min(count, text.Length), out size) != 0;
 
-    public static bool GetTextExtentExPoint(nint deviceContext, string text, int count, int maxExtent, out int fit)
-    {
-        Size extent = default;
-        int fitted = 0;
-        bool result;
-        fixed (char* characters = text)
-        {
-            result = GetTextExtentExPointW(deviceContext, characters, Math.Min(count, text.Length), maxExtent, &fitted, null, &extent) != 0;
-        }
-        fit = fitted;
-        return result;
-    }
+    public static bool GetTextExtentExPoint(nint deviceContext, string text, int count, int maxExtent, out int fit) =>
+        GetTextExtentExPointW(deviceContext, text, Math.Min(count, text.Length), maxExtent, out fit, null, out _) != 0;
 
-    public static void ExtTextOut(nint deviceContext, int x, int y, uint options, string text, int count)
-    {
-        fixed (char* characters = text)
-        {
-            ExtTextOutW(deviceContext, x, y, options, null, characters, (uint)Math.Min(count, text.Length), null);
-        }
-    }
+    public static void ExtTextOut(nint deviceContext, int x, int y, TextOutOptions options, string text, int count) =>
+        ExtTextOutW(deviceContext, x, y, options, null, text, (uint)Math.Min(count, text.Length), null);
 
-    public static bool ExtTextOut(nint deviceContext, int x, int y, uint options, in Rect rect, string text, int count)
+    public static bool ExtTextOut(nint deviceContext, int x, int y, TextOutOptions options, in Rect rect, string text, int count)
     {
         fixed (Rect* bounds = &rect)
-        fixed (char* characters = text)
         {
-            return ExtTextOutW(deviceContext, x, y, options, bounds, characters, (uint)Math.Min(count, text.Length), null) != 0;
+            return ExtTextOutW(deviceContext, x, y, options, bounds, text, (uint)Math.Min(count, text.Length), null) != 0;
         }
     }
 
     [LibraryImport("gdi32.dll")]
-    public static partial uint SetTextAlign(nint deviceContext, uint align);
+    public static partial uint SetTextAlign(nint deviceContext, TextAlign align);
 
     [LibraryImport("gdi32.dll")]
     public static partial uint SetTextColor(nint deviceContext, uint color);
@@ -315,18 +302,13 @@ public static unsafe partial class Gdi
     public static partial uint SetBkColor(nint deviceContext, uint color);
 
     [LibraryImport("gdi32.dll")]
-    public static partial int SetBkMode(nint deviceContext, int mode);
+    public static partial int SetBkMode(nint deviceContext, BackgroundMode mode);
 
     [LibraryImport("gdi32.dll")]
     public static partial nint CreateRectRgn(int left, int top, int right, int bottom);
 
-    public static nint CreateRectRgnIndirect(in Rect rect)
-    {
-        fixed (Rect* pointer = &rect)
-        {
-            return CreateRectRgnIndirectImport(pointer);
-        }
-    }
+    [LibraryImport("gdi32.dll")]
+    public static partial nint CreateRectRgnIndirect(in Rect rect);
 
     [LibraryImport("gdi32.dll")]
     public static partial int SelectClipRgn(nint deviceContext, nint region);
@@ -334,49 +316,30 @@ public static unsafe partial class Gdi
     [LibraryImport("gdi32.dll")]
     public static partial int GetClipRgn(nint deviceContext, nint region);
 
-    public static void GetRgnBox(nint region, out Rect rect)
-    {
-        Rect box = default;
-        GetRgnBoxImport(region, &box);
-        rect = box;
-    }
+    [LibraryImport("gdi32.dll")]
+    public static partial int GetRgnBox(nint region, out Rect rect);
 
-    [LibraryImport("user32.dll", EntryPoint = "FillRect")]
-    private static partial int FillRectImport(nint deviceContext, Rect* rect, nint brush);
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint LoadImageW(nint instance, string name, uint type, int width, int height, uint flags);
 
     [LibraryImport("gdi32.dll")]
-    private static partial int GetObjectW(nint handle, int size, void* buffer);
-
-    [LibraryImport("gdi32.dll", EntryPoint = "CreateDIBSection")]
-    private static partial nint CreateDibSectionImport(nint deviceContext, BitmapInfo* info, uint usage, nint* bits, nint section, uint offset);
-
-    [LibraryImport("gdi32.dll", EntryPoint = "GetDIBits")]
-    private static partial int GetDibBitsImport(nint deviceContext, nint bitmap, uint start, uint lines, void* bits, void* info, uint usage);
-
-    [LibraryImport("user32.dll")]
-    private static partial nint LoadImageW(nint instance, char* name, uint type, int width, int height, uint flags);
+    private static partial int GetObjectW(nint handle, int size, out DibSection section);
 
     [LibraryImport("gdi32.dll")]
-    private static partial nint CreateFontIndirectA(Logfont* font);
+    private static partial nint CreateDIBSection(nint deviceContext, in BitmapInfo info, uint usage, out nint bits, nint section, uint offset);
 
     [LibraryImport("gdi32.dll")]
-    private static partial int GetTextMetricsA(nint deviceContext, TextMetric* metrics);
+    private static partial int GetDIBits(nint deviceContext, nint bitmap, uint start, uint lines, void* bits, void* info, uint usage);
 
     [LibraryImport("gdi32.dll")]
-    private static partial int GetCharWidth32W(nint deviceContext, uint first, uint last, int* widths);
+    private static partial int GetCharWidth32W(nint deviceContext, uint first, uint last, out int width);
 
-    [LibraryImport("gdi32.dll")]
-    private static partial int GetTextExtentPoint32W(nint deviceContext, char* text, int count, Size* size);
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetTextExtentPoint32W(nint deviceContext, string text, int count, out Size size);
 
-    [LibraryImport("gdi32.dll")]
-    private static partial int GetTextExtentExPointW(nint deviceContext, char* text, int count, int maxExtent, int* fit, int* extents, Size* size);
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int GetTextExtentExPointW(nint deviceContext, string text, int count, int maxExtent, out int fit, int* extents, out Size size);
 
-    [LibraryImport("gdi32.dll")]
-    private static partial int ExtTextOutW(nint deviceContext, int x, int y, uint options, Rect* rect, char* text, uint count, int* spacing);
-
-    [LibraryImport("gdi32.dll", EntryPoint = "CreateRectRgnIndirect")]
-    private static partial nint CreateRectRgnIndirectImport(Rect* rect);
-
-    [LibraryImport("gdi32.dll", EntryPoint = "GetRgnBox")]
-    private static partial int GetRgnBoxImport(nint region, Rect* rect);
+    [LibraryImport("gdi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int ExtTextOutW(nint deviceContext, int x, int y, TextOutOptions options, Rect* rect, string text, uint count, int* spacing);
 }

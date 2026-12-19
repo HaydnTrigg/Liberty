@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Liberty.Game.Server;
 
 public class PlayerStats
@@ -10,8 +12,8 @@ public class PlayerStats
     public int Rank = 0;
     public int Worth = 0;
     public int MoneyToNextRank = 0;
-    public global::System.Collections.Generic.List<ShipTypeKills> Kills = new();
-    public global::System.Collections.Generic.List<ReputationRelation> Feelings = new();
+    public List<ShipTypeKills> Kills = new();
+    public List<ReputationRelation> Feelings = new();
 
     public void CopyFrom(PlayerStats other)
     {

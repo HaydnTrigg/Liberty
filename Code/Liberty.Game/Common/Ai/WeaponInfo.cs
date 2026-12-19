@@ -4,13 +4,9 @@ public class WeaponInfo
 {
     public WeaponInfo()
     {
-        AutoTurret = false;
-        Seeker = false;
-        Ready = false;
         Interval = 3.0f;
         Burst = 1.5f;
         Cycle = 0.5f;
-        Timer = 0.0f;
     }
 
     public void Update(float deltaTime)

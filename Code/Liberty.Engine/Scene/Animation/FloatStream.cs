@@ -7,11 +7,7 @@ public sealed class FloatStream : ChannelObject
     private readonly float[] _lastResult = new float[1];
     private JointType _targetJointType = JointType.None;
 
-    internal FloatStream(SceneEngine engine, ChannelArchetype archetype) : base(engine, archetype)
-    {
-    }
-
-    internal FloatStream(SceneEngine engine, IVirtualChannel control) : base(engine, control)
+    internal FloatStream(ChannelArchetype? archetype, IVirtualChannel? control) : base(archetype, control)
     {
     }
 
@@ -19,10 +15,10 @@ public sealed class FloatStream : ChannelObject
 
     internal override Span<float> Result => _lastResult;
 
-    internal override bool SetTarget(in Target newTarget, int newRoot)
+    internal override bool SetTarget(in Target newTarget, EngineInstance? newRoot)
     {
         bool result = base.SetTarget(newTarget, newRoot);
-        if (result && Engine.GetJointInfo(newTarget.Instance) is JointInfo info)
+        if (result && newTarget.Instance?.JointInfo is JointInfo info)
         {
             _targetJointType = info.Type;
         }

@@ -8,8 +8,6 @@ public class TradeLane
     {
         ForwardTime = -1.0f;
         BackwardTime = -1.0f;
-        AttackChance = 0.0f;
-        AttackTime = 0.0f;
     }
 
     public int FindRing(ObjectId ring)

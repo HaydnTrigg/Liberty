@@ -7,6 +7,7 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Screens;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client;
 
@@ -31,8 +32,6 @@ public static class PerformanceOptions
         public CallbackClass(string? name, PerformanceOptions.Callback? callback = null)
         {
             this.Name = name;
-            NameTextId = StringId.None;
-            Value = 0.0f;
             Applied = -1.0f;
             this.Callback = callback;
         }
@@ -45,15 +44,8 @@ public static class PerformanceOptions
             }
         }
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
-        }
-
-        public void Delete() => Destruct();
-
-        public void SetValue(float value)
-        {
-            Value = value;
         }
 
         public void Update()
@@ -75,102 +67,9 @@ public static class PerformanceOptions
     public const StringId RunInBackgroundTextId = (StringId)1695;
     public const StringId RunInBackgroundTipTextId = (StringId)1696;
 
-    public class EnumOptionHighDetailTextures : PerformanceOptions.CallbackClass
+    public class EnumOption(string? name, EnumOptionType slot) : CallbackClass(name)
     {
-        public const int Slot = (int)EnumOptionType.HighDetailTextures;
-
-        public EnumOptionHighDetailTextures(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionSoundLevelOfDetail : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.SoundLevelOfDetail;
-
-        public EnumOptionSoundLevelOfDetail(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionUseEnvironmentMaps : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.UseEnvironmentMaps;
-
-        public EnumOptionUseEnvironmentMaps(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionSoundMaxDistanceScale : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.SoundMaxDistanceScale;
-
-        public EnumOptionSoundMaxDistanceScale(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionUse3DSounds : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.Use3DSounds;
-
-        public EnumOptionUse3DSounds(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionUseDynamicCommHead : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.UseDynamicCommHead;
-
-        public EnumOptionUseDynamicCommHead(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
-    }
-
-    public class EnumOptionDifficultyScale : PerformanceOptions.CallbackClass
-    {
-        public const int Slot = (int)EnumOptionType.DifficultyScale;
-
-        public EnumOptionDifficultyScale(string? name) : base(name, null)
-        {
-        }
-
-        public override void Apply(float value)
-        {
-            s_enumValues[Slot] = value;
-        }
+        public override void Apply(float value) => s_enumValues[(int)slot] = value;
     }
 
     public static void WriteCensus(CensusWriter census)
@@ -197,35 +96,35 @@ public static class PerformanceOptions
     }
 
     internal const float PerfVersion = 5.0f;
-    internal static float[] s_enumValues = new float[(int)EnumOptionType.Count];
-    internal static int s_maxSubmittedSounds = 32;
+    internal static readonly float[] s_enumValues = new float[(int)EnumOptionType.Count];
+    public static int MaxSubmittedSounds { get; internal set; } = 32;
 
     internal static readonly List<CallbackClass> s_callbacks =
     [
-        new MaterialCallback("AtmosphereMaterialConfig", global::Liberty.Rendering.Materials.GlobalMaterialOption.Atmosphere) { NameTextId = (StringId)1481 },
-        new MaterialCallback("HUDAnimConfig", global::Liberty.Rendering.Materials.GlobalMaterialOption.HudAnimation) { NameTextId = (StringId)1630 },
+        new MaterialCallback("AtmosphereMaterialConfig", (materials, enabled) => materials.Atmosphere = enabled) { NameTextId = (StringId)1481 },
+        new MaterialCallback("HUDAnimConfig", (materials, enabled) => materials.HudAnimation = enabled) { NameTextId = (StringId)1630 },
         new LevelOfDetailOption { NameTextId = (StringId)1493 },
         new EnvironmentMapCallback { NameTextId = NeuroNetPreferences.IdsOptionEnvironmentMaps },
         new TextureDetailCallback { NameTextId = PlanetaryRings.PlanetRing.TextureDetailOption },
-        new PerformanceOptions.EnumOptionSoundMaxDistanceScale("sound_max_dist_scale") { NameTextId = (StringId)1914 },
+        new EnumOption("sound_max_dist_scale", EnumOptionType.SoundMaxDistanceScale) { NameTextId = (StringId)1914 },
         new SoundLevelOfDetailOption { NameTextId = (StringId)1915 },
-        new PerformanceOptions.EnumOptionUse3DSounds("USE_3D_SOUNDS") { NameTextId = (StringId)1918 },
+        new EnumOption("USE_3D_SOUNDS", EnumOptionType.Use3DSounds) { NameTextId = (StringId)1918 },
         new PerformanceOptions.CallbackClass("audio_music", Sound.SetMusicVolume) { NameTextId = NeuroNetPreferences.IdsOptionMusicVolume },
         new PerformanceOptions.CallbackClass("audio_ambient", Sound.SetAmbienceVolume) { NameTextId = NeuroNetPreferences.IdsOptionAmbientVolume },
         new PerformanceOptions.CallbackClass("audio_sfx", Sound.SetEffectsVolume) { NameTextId = NeuroNetPreferences.IdsOptionSoundEffectsVolume },
         new PerformanceOptions.CallbackClass("audio_interface", Sound.SetInterfaceVolume) { NameTextId = NeuroNetPreferences.IdsOptionInterfaceVolume },
         new PerformanceOptions.CallbackClass("audio_voice", Sound.SetVoiceVolume) { NameTextId = NeuroNetPreferences.IdsOptionVoiceVolume },
         new PerformanceOptions.CallbackClass("rtc_performance", RtcSlider.SetSlider) { NameTextId = (StringId)1622 },
-        new PerformanceOptions.CallbackClass("general_graphics", SetGeneralGraphics),
-        new PerformanceOptions.CallbackClass("advanced_graphics", SetAdvancedGraphics),
-        new PerformanceOptions.CallbackClass("default_graphics", SetDefaultGraphics),
+        new PerformanceOptions.CallbackClass("general_graphics"),
+        new PerformanceOptions.CallbackClass("advanced_graphics"),
+        new PerformanceOptions.CallbackClass("default_graphics"),
         new PerformanceOptions.CallbackClass("skip_transition_scripts", ScriptSequence.SetTransitionScripts) { NameTextId = (StringId)1495 },
-        new PerformanceOptions.CallbackClass("enable_tooltips", SetEnableTooltips) { NameTextId = (StringId)1400 },
-        new PerformanceOptions.CallbackClass("enable_rollover", SetEnableRollover) { NameTextId = (StringId)1401 },
-        new PerformanceOptions.CallbackClass("cockpit", SetCockpit) { NameTextId = (StringId)1498 },
-        new PerformanceOptions.EnumOptionUseDynamicCommHead("USE_DYNAMIC_COMM_HEAD") { NameTextId = (StringId)1585 },
-        new PerformanceOptions.EnumOptionDifficultyScale("DIFFICULTY_SCALE") { NameTextId = NeuroNetPreferences.IdsOptionDifficulty },
-        new PerformanceOptions.CallbackClass("autohide_maneuver_bar", SetAutohideManeuverBar) { NameTextId = (StringId)1555 },
+        new PerformanceOptions.CallbackClass("enable_tooltips") { NameTextId = (StringId)1400 },
+        new PerformanceOptions.CallbackClass("enable_rollover") { NameTextId = (StringId)1401 },
+        new PerformanceOptions.CallbackClass("cockpit") { NameTextId = (StringId)1498 },
+        new EnumOption("USE_DYNAMIC_COMM_HEAD", EnumOptionType.UseDynamicCommHead) { NameTextId = (StringId)1585 },
+        new EnumOption("DIFFICULTY_SCALE", EnumOptionType.DifficultyScale) { NameTextId = NeuroNetPreferences.IdsOptionDifficulty },
+        new PerformanceOptions.CallbackClass("autohide_maneuver_bar") { NameTextId = (StringId)1555 },
         new PerformanceOptions.CallbackClass("max_submitted_sounds", SetMaxSubmittedSounds) { NameTextId = NeuroNetPreferences.IdsOptionMaxSounds },
         new PerformanceOptions.CallbackClass("run_in_background", SetRunInBackground) { NameTextId = PerformanceOptions.RunInBackgroundTextId, Value = 1.0f },
         new PerformanceOptions.CallbackClass("dock_assist", SetDockAssist) { Value = 1.0f },
@@ -249,67 +148,26 @@ public static class PerformanceOptions
         return Path.Combine(directory, file);
     }
 
-    internal static void SetEnableTooltips(float value)
-    {
-    }
+    internal static void SetRunInBackground(float value) => ClientConfig.Current.RunInactive = value > 0.5;
 
-    internal static void SetEnableRollover(float value)
-    {
-    }
+    internal static void SetDockAssist(float value) => DockAssist.Enabled = value > 0.5;
 
-    internal static void SetCockpit(float value)
-    {
-    }
-
-    internal static void SetRunInBackground(float value)
-    {
-        ClientConfig.Current.RunInactive = value > 0.5;
-    }
-
-    internal static void SetDockAssist(float value)
-    {
-        DockAssist.Enabled = value > 0.5;
-    }
-
-    internal static void SetAutohideManeuverBar(float value)
-    {
-    }
-
-    internal static void SetMaxSubmittedSounds(float value)
-    {
-        s_maxSubmittedSounds = FloatToInt(value * 100.0f + 0.5f);
-    }
-
-    internal static void SetGeneralGraphics(float value)
-    {
-    }
-
-    internal static void SetAdvancedGraphics(float value)
-    {
-    }
-
-    internal static void SetDefaultGraphics(float value)
-    {
-    }
+    internal static void SetMaxSubmittedSounds(float value) => MaxSubmittedSounds = FloatToInt(value * 100.0f + 0.5f);
 
     public class MaterialCallback : PerformanceOptions.CallbackClass
     {
-        public MaterialCallback(string? name, global::Liberty.Rendering.Materials.GlobalMaterialOption option) : base(name, null)
-        {
-            this.Option = option;
-        }
+        public MaterialCallback(string? name, Action<MaterialLibrary, bool> set) : base(name, null) => this.Set = set;
 
         public override void Apply(float value)
         {
             if (RenderHost.Started)
             {
-                uint enabled = value > 0.999 ? 1u : 0u;
-                RenderHost.Batcher.SetGlobalOption(Option, enabled);
-                RenderHost.Batcher.UpdateLibrary(0, 0.0f);
+                Set(RenderHost.Materials, value > 0.999);
+                RenderHost.Materials.UpdateMaterials(0.0f);
             }
         }
 
-        public global::Liberty.Rendering.Materials.GlobalMaterialOption Option;
+        public Action<MaterialLibrary, bool> Set;
     }
 
     public class LevelOfDetailOption : PerformanceOptions.CallbackClass, Archetype.IArchetypeEnumerator
@@ -348,78 +206,46 @@ public static class PerformanceOptions
         }
     }
 
-    public class EnvironmentMapCallback : PerformanceOptions.EnumOptionUseEnvironmentMaps
+    public class EnvironmentMapCallback() : EnumOption("use_environment_maps", EnumOptionType.UseEnvironmentMaps)
     {
-        public EnvironmentMapCallback() : base("use_environment_maps")
-        {
-        }
-
         public override void Apply(float value)
         {
-            uint cubemaps = 0;
-            if (value > 0.0f && RenderHost.Started)
-            {
-                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.TextureCubeMaps, out cubemaps);
-            }
-            s_enumValues[(int)PerformanceOptions.EnumOptionType.UseEnvironmentMaps] = cubemaps != 0 ? value : 0.0f;
+            bool cubemaps = value > 0.0f && RenderHost.Started && RenderHost.Pipeline.Abilities.CubeMaps;
+            s_enumValues[(int)PerformanceOptions.EnumOptionType.UseEnvironmentMaps] = cubemaps ? value : 0.0f;
         }
     }
 
-    public class TextureDetailCallback : PerformanceOptions.EnumOptionHighDetailTextures
+    public class TextureDetailCallback() : EnumOption("high_detail_textures", EnumOptionType.HighDetailTextures)
     {
-        public TextureDetailCallback() : base("high_detail_textures")
-        {
-        }
-
         public override void Apply(float value)
         {
-            bool oldDevice = false;
-            uint ability = 0;
-            if (RenderHost.Started && RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.VertexShaderVersion, out ability) >= global::Liberty.Graphics.GraphicsResult.Ok)
-            {
-                oldDevice = (ability & 0xFFF00000) < 0x01100000;
-            }
-            bool highDetail = value > 0.6 && !oldDevice;
-            bool allow32Bit = value > 0.5;
+            bool highDetail = value > 0.6;
             bool detailTextures = value > 0.4;
             bool emissiveTextures = value > 0.3;
             if (RenderHost.Started)
             {
-                uint optionValue = detailTextures ? 1u : 0u;
-                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.GlobalMaterialOption.DetailTexture, optionValue);
-                optionValue = emissiveTextures ? 1u : 0u;
-                RenderHost.Batcher.SetGlobalOption(global::Liberty.Rendering.Materials.GlobalMaterialOption.EmissiveTexture, optionValue);
-                RenderHost.Batcher.UpdateLibrary(0, 0.0f);
+                RenderHost.Materials.DetailTexture = detailTextures;
+                RenderHost.Materials.EmissiveTexture = emissiveTextures;
+                RenderHost.Materials.UpdateMaterials(0.0f);
             }
-            if (RenderHost.FindTextures() != null)
-            {
-                RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, highDetail ? 0u : 0x80u);
-            }
-            base.Apply(highDetail ? 1.0f : 0.0f);
             if (RenderHost.Started)
             {
-                RenderHost.Pipeline.SetPipelineState(global::Liberty.Graphics.PipelineState.TextureAllow32Bit, allow32Bit ? 1u : 0u);
+                RenderHost.Textures.LodLoadMin = highDetail ? 0u : 0x80u;
             }
+            base.Apply(highDetail ? 1.0f : 0.0f);
         }
     }
 
-    public class SoundLevelOfDetailOption : PerformanceOptions.EnumOptionSoundLevelOfDetail
+    public class SoundLevelOfDetailOption() : EnumOption("sound_level_of_detail", EnumOptionType.SoundLevelOfDetail)
     {
-        public SoundLevelOfDetailOption() : base("sound_level_of_detail")
-        {
-        }
-
         public override void Apply(float value)
         {
             s_enumValues[(int)PerformanceOptions.EnumOptionType.SoundLevelOfDetail] = value;
-            ArchetypeClient.IniSound.SetLodLevel(FloatToInt(global::System.MathF.Floor((1.0f - value) * 2)));
+            ArchetypeClient.IniSound.SetLodLevel(FloatToInt(MathF.Floor((1.0f - value) * 2)));
         }
     }
 
-    public static float GetEnumOption(PerformanceOptions.EnumOptionType type)
-    {
-        return s_enumValues[(int)type];
-    }
+    public static float GetEnumOption(PerformanceOptions.EnumOptionType type) => s_enumValues[(int)type];
 
     public static PerformanceOptions.CallbackClass? FindCallback(string? name)
     {
@@ -445,26 +271,17 @@ public static class PerformanceOptions
         return null;
     }
 
-    public static PerformanceOptions.CallbackClass RequireCallback(string name)
-    {
-        return FindCallback(name) ?? throw new InvalidOperationException($"There is no performance option {name}.");
-    }
+    public static PerformanceOptions.CallbackClass RequireCallback(string name) =>
+        FindCallback(name) ?? throw new InvalidOperationException($"There is no performance option {name}.");
 
-    public static PerformanceOptions.CallbackClass RequireCallback(StringId idsName)
-    {
-        return FindCallback(idsName) ?? throw new InvalidOperationException($"There is no performance option named by string {idsName:d}.");
-    }
-
-    public static int GetMaxSubmittedSounds()
-    {
-        return s_maxSubmittedSounds;
-    }
+    public static PerformanceOptions.CallbackClass RequireCallback(StringId idsName) =>
+        FindCallback(idsName) ?? throw new InvalidOperationException($"There is no performance option named by string {idsName:d}.");
 
     public static bool Load(string file, DisplayMode? display)
     {
         string path = GetPath(file);
 
-        global::System.Array.Clear(s_enumValues);
+        Array.Clear(s_enumValues);
 
         bool upToDate = false;
         int count = 0;
@@ -509,14 +326,13 @@ public static class PerformanceOptions
                 }
                 while (ini.ReadValue() && upToDate)
                 {
-                    PerformanceOptions.CallbackClass? callback = FindCallback(ini.GetValueName());
-                    if (callback != null)
+                    if (FindCallback(ini.GetValueName()) is { } callback)
                     {
                         float value = ini.GetValueFloat(0);
                         read++;
                         if (value >= 0.0)
                         {
-                            callback.SetValue(value);
+                            callback.Value = value;
                         }
                         else
                         {

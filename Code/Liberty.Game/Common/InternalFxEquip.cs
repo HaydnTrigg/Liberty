@@ -1,3 +1,6 @@
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+
 namespace Liberty.Game.Common;
 
 public class InternalFxEquip : InternalEquip
@@ -9,12 +12,12 @@ public class InternalFxEquip : InternalEquip
         string animation = archetype.UseAnimation.Value;
         if (animation.Length != 0)
         {
-            Effect.Handle = EngineHost.Animation.CreateScriptInstance(owner.GetArchetype().GetScriptSet(), owner.GetIndex(),
+            Effect.Handle = owner.GetArchetype().GetScriptSet()?.CreateInstance(owner.Instance,
                 animation);
-            if (Effect.Handle != -1)
+            if (Effect.Handle != null)
             {
-                EngineHost.Animation.ScriptStart(Effect.Handle, new() { Loop = true },
-                    global::Liberty.Engine.Scene.Animation.AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
+                Effect.Handle?.Start(new() { Loop = true },
+                    AnimationTime.Current, 1.0f, 0.0f, 1.0f, 1.0f, null);
                 AnimationDatabase.Add(Effect.Handle);
             }
         }
@@ -34,12 +37,12 @@ public class InternalFxEquip : InternalEquip
 
     private void DestroyOwn()
     {
-        if (Effect.Handle != -1)
+        if (Effect.Handle != null)
         {
             AnimationDatabase.Remove(Effect.Handle);
-            EngineHost.Animation.ScriptStop(Effect.Handle);
-            EngineHost.Animation.ReleaseScriptInstance(Effect.Handle);
-            Effect.Handle = -1;
+            Effect.Handle?.Stop();
+            Effect.Handle?.Dispose();
+            Effect.Handle = null;
         }
         base.Destroy();
     }

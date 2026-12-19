@@ -6,16 +6,11 @@ namespace Liberty.Physics.Collisions;
 internal sealed class CompactLedge
 {
 	public const float BoundingBoxStepSize = (1.0f / 250.0f);
-
 	public const int BoundingBoxDirectionCount = 3;
 
 	private readonly FloatPoint[] _points;
 	private readonly int _firstPoint;
-
 	private readonly CompactTriangle[] _triangles;
-	private readonly int _triangleCount;
-
-	private int _clientData;
 	private CompactLedgeTreeNode? _ledgeTreeNode;
 	internal bool _hasChildren;
 
@@ -28,7 +23,7 @@ internal sealed class CompactLedge
 	{
 		_points = points;
 		_firstPoint = firstPoint;
-		_triangleCount = triangleCount;
+		TriangleCount = triangleCount;
 		_triangles = new CompactTriangle[allocatedTriangleCount];
 		for (int triangleIndex = 0; triangleIndex < allocatedTriangleCount; triangleIndex++)
 		{
@@ -36,54 +31,18 @@ internal sealed class CompactLedge
 		}
 	}
 
-	public ref FloatPoint GetPoint(int index) { return ref _points[_firstPoint + index]; }
+	public int TriangleCount { get; }
+	public int ClientData { get; internal set; }
+	public CompactTriangle FirstTriangle => _triangles[0];
+	public CompactLedgeTreeNode LedgeTreeNode => _ledgeTreeNode ?? throw new InvalidOperationException("The ledge is not a hull.");
 
-	internal int GetPointCount() { return _points.Length - _firstPoint; }
-
-	public CompactTriangle GetFirstTriangle() { return _triangles[0]; }
-
-	public CompactTriangle GetTriangle(int index) { return _triangles[index]; }
-
-
-	public bool IsTerminal() { return !_hasChildren; }
-
-	public CompactLedgeTreeNode GetLedgeTreeNode() { return _ledgeTreeNode ?? throw new InvalidOperationException("The ledge is not a hull."); }
+	public ref FloatPoint GetPoint(int index) => ref _points[_firstPoint + index];
+	public CompactTriangle GetTriangle(int index) => _triangles[index];
+	public bool IsTerminal() => !_hasChildren;
 
 	internal void SetLedgeTreeNode(CompactLedgeTreeNode node, int nodeOffset)
 	{
 		_ledgeTreeNode = node;
-		_clientData = nodeOffset;
-	}
-
-	internal void SetClientData(int clientData) { _clientData = clientData; }
-
-	public int GetTriangleCount() { return _triangleCount; }
-
-	public int GetClientData() { return _clientData; }
-
-	internal CompactLedge Clone()
-	{
-		CompactLedge copy = new CompactLedge(_triangleCount, _triangles.Length, _points.AsSpan(_firstPoint).ToArray(), 0);
-		copy._clientData = _clientData;
-		copy._ledgeTreeNode = _ledgeTreeNode;
-		copy._hasChildren = _hasChildren;
-		for (int triangleIndex = 0; triangleIndex < _triangles.Length; triangleIndex++)
-		{
-			CompactTriangle triangle = _triangles[triangleIndex];
-			CompactTriangle copyTriangle = copy._triangles[triangleIndex];
-			copyTriangle.SetPierceIndex(triangle.GetPierceIndex());
-			copyTriangle.SetMaterialIndex(triangle.GetMaterialIndex());
-			copyTriangle.SetIsVirtual(triangle.GetIsVirtual());
-			for (int edgeIndex = 0; edgeIndex < 3; edgeIndex++)
-			{
-				CompactEdge edge = triangle.GetEdge(edgeIndex);
-				CompactEdge copyEdge = copyTriangle.GetEdge(edgeIndex);
-				copyEdge.SetStartPointIndex(edge.GetStartPointIndex());
-				copyEdge.SetIsVirtual(edge.GetIsVirtual());
-				CompactEdge? opposite = edge.Opposite;
-				copyEdge.SetOpposite(opposite != null ? copy._triangles[opposite.GetTriangle().GetTriangleIndex()].GetEdge(opposite.GetEdgeIndex()) : null);
-			}
-		}
-		return copy;
+		ClientData = nodeOffset;
 	}
 }

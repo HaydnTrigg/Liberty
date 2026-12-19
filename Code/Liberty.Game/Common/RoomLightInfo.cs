@@ -1,10 +1,12 @@
+using Liberty.Engine.Thorn;
+
 namespace Liberty.Game.Common;
 
 public class RoomLightInfo
 {
     public Csys Csys = new();
     public Vector Direction;
-    public global::Liberty.Engine.Thorn.D3DLight D3dLight;
+    public D3DLight D3dLight;
     public byte LightGroup;
 
     public RoomLightInfo()

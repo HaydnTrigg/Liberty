@@ -2,7 +2,7 @@ namespace Liberty.Client.Interface;
 
 public class KeyBinding
 {
-    public int Key;
+    public VirtualKey Key;
 
     public KeyModifiers Modifiers;
 }

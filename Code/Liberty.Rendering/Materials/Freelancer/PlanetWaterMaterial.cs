@@ -1,63 +1,62 @@
 using System;
-using Liberty.Engine.Components;
+using System.Numerics;
 using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class PlanetWaterMaterial : StandardMaterial
 {
-    private IMaterialAnimation? _animation;
+    private MaterialAnimationInstance? _animation;
 
     public override string TypeName => "PlanetWaterMaterial";
 
     public override bool IsTranslucent => false;
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
-        if (Services.Animations is IMaterialAnimations animations)
+        if (Services.Animations is MaterialAnimation animations)
         {
-            _animation?.Release();
+            _animation?.Dispose();
             _animation = animations.CreateInstance(DacomCrc.Compute(Name));
         }
-        return base.Verify(maxPasses, maxDetailLevel);
+        return base.VerifyStates();
     }
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         base.Apply(context);
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        Span<float> transform = new float[16];
-        if (_animation != null && _animation.GetTransform(transform))
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
+        MaterialStates.Lit(ref Pipeline.States, AlphaBlend);
+        if (_animation != null && _animation.TryGetTransform(out Matrix4x4 transform))
         {
-            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
+            Pipeline.Stage(0).TextureTransformFlags = TextureTransformFlags.Count2;
             Pipeline.SetTextureTransform(0, transform);
         }
-        return true;
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
         if (_animation != null)
         {
-            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
+            Pipeline.Stage(0).TextureTransformFlags = TextureTransformFlags.Disable;
         }
-        return base.Unapply(context);
+        base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        using ScopedRenderState zWriteEnable = ScopedRenderState.SetZWriteEnable(Pipeline, false);
-        using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
-        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
+        using ScopedState<bool> zWriteEnable = new(ref Pipeline.States.ZWriteEnable, false);
+        using ScopedState<CompareFunction> zFunction = new(ref Pipeline.States.ZFunction, CompareFunction.LessEqual);
+        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 
     public override void Dispose()
     {
-        _animation?.Release();
+        _animation?.Dispose();
         _animation = null;
         base.Dispose();
     }

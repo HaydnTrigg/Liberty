@@ -34,7 +34,7 @@ public sealed class VMeshRef
 
     public static VMeshRef Read(UtfEntry directory)
     {
-        byte[]? bytes = MeshFile.Read(directory, FileName);
+        byte[]? bytes = directory.ReadAll(FileName);
         if (bytes == null || bytes.Length < RecordSize)
         {
             return new VMeshRef();

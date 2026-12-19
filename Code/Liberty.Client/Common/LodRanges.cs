@@ -1,19 +1,21 @@
+using System;
+using Liberty.Engine.Scene;
+using Liberty.Platform;
+
 namespace Liberty.Client.Common;
 
 public class LodRanges
 {
     public LodRanges()
     {
-        PartNameCrc = 0;
         MinSpecLod = 1;
-        Next = null;
-        foreach (ref float range in new global::System.Span<float>(Ranges))
+        foreach (ref float range in new Span<float>(Ranges))
         {
             range = -1.0f;
         }
     }
 
-    public float[] Ranges = new float[9];
+    public readonly float[] Ranges = new float[9];
 
     public uint PartNameCrc;
 
@@ -30,7 +32,7 @@ public class LodRanges
 
     public void CopyFrom(LodRanges other)
     {
-        global::System.Array.Copy(other.Ranges, Ranges, Ranges.Length);
+        Array.Copy(other.Ranges, Ranges, Ranges.Length);
         PartNameCrc = other.PartNameCrc;
         MinSpecLod = other.MinSpecLod;
         Next = other.Next;
@@ -39,18 +41,10 @@ public class LodRanges
     public static void SetOptions(bool minSpec, float scale)
     {
         s_useMinSpecLod = minSpec;
-        s_lodScale = scale;
+        Scale = scale;
     }
 
-    public static float GetScale()
-    {
-        return s_lodScale;
-    }
-
-    public static float ApplyList(int archetype, LodRanges lods, LodRanges? source)
-    {
-        return lods.Apply(archetype, source);
-    }
+    public static float ApplyList(EngineArchetype? archetype, LodRanges lods, LodRanges? source) => lods.Apply(archetype, source);
 
     public static bool ReadValue(IniFileReader ini, ref LodRanges? lod)
     {
@@ -98,7 +92,7 @@ public class LodRanges
             if (ini.IsValue("obj"))
             {
                 lod = new LodRanges();
-                lod.PartNameCrc = global::Liberty.Engine.Components.DacomCrc.Compute(ini.GetValueString());
+                lod.PartNameCrc = DacomCrc.Compute(ini.GetValueString());
             }
             else
             {
@@ -118,49 +112,39 @@ public class LodRanges
         return result;
     }
 
-    public static void FreeList(ref LodRanges? list)
+    public static LodRanges? CopyList(LodRanges? source)
     {
-        list = null;
-    }
-
-    public static void CopyList(ref LodRanges? list, LodRanges? source)
-    {
-        FreeList(ref list);
-
+        LodRanges? list = null;
         ref LodRanges? tail = ref list;
         for (; source != null; source = source.Next)
         {
             tail = source.Clone();
             tail = ref tail.Next;
         }
+        return list;
     }
 
     public const int MaxLods = 8;
 
-    internal static bool s_useMinSpecLod = false;
+    internal static bool s_useMinSpecLod;
 
-    internal static float s_lodScale = 1.0f;
+    public static float Scale { get; internal set; } = 1.0f;
 
     internal const double Tan35Degrees = 0.700208;
 
     internal const float FarRangeLimit = 15000.0f;
 
-    internal static bool s_tooManyLodsReported = false;
+    internal static bool s_tooManyLodsReported;
 
-    internal static bool ApplyToPart(int parent, int part, LodCallbackData lodData)
+    internal static void ApplyToPart(EngineArchetype? parent, EngineArchetype part, LodCallbackData lodData)
     {
-        int count = 0;
-        RenderHost.Renderer.GetArchetypeLodCount(part, out count);
+        int count = RenderHost.Renderer.LodCount(part);
         if (count == 0)
         {
-            return true;
+            return;
         }
 
-        string? name = EngineHost.Engine.GetArchetypePartName(parent, part);
-        if (name == null)
-        {
-            name = "Root";
-        }
+        string name = parent?.GetPartName(part) ?? "Root";
 
         if (count > MaxLods)
         {
@@ -168,12 +152,12 @@ public class LodRanges
             {
                 s_tooManyLodsReported = true;
                 string text = $"number of lods({count}) in mesh exceeded max lods({MaxLods}) for {name}";
-                GameLog.Error($"{text}");
+                Log.Error($"{text}");
             }
             count = MaxLods;
         }
 
-        uint crc = global::Liberty.Engine.Components.DacomCrc.Compute(name);
+        uint crc = DacomCrc.Compute(name);
         LodRanges? lod;
         for (lod = lodData.Lods; lod != null; lod = lod.Next)
         {
@@ -184,7 +168,7 @@ public class LodRanges
         }
         if (lod == null)
         {
-            return true;
+            return;
         }
 
         float nearRange = (float)(lod.Ranges[0] * lodData.Scale * Tan35Degrees);
@@ -194,14 +178,14 @@ public class LodRanges
             firstLevel = count;
         }
         float farthest = lod.Ranges[count];
-        bool capFarRanges = farthest < FarRangeLimit && s_lodScale * farthest > FarRangeLimit;
+        bool capFarRanges = farthest < FarRangeLimit && Scale * farthest > FarRangeLimit;
 
         int level;
         for (level = 0; level < firstLevel; level++)
         {
             if (lod.Ranges[level + 1] < 0.0f)
             {
-                GameLog.Warning("top lod specified more than the number of lods in the file???");
+                Log.Warning("top lod specified more than the number of lods in the file???");
                 break;
             }
             RenderHost.Renderer.SetArchetypeLodRange(part, level, 0.0f, 0.0f);
@@ -230,11 +214,9 @@ public class LodRanges
                 nearRange = farRange;
             }
         }
-
-        return true;
     }
 
-    public float Apply(int archetype, LodRanges? source)
+    public float Apply(EngineArchetype? archetype, LodRanges? source)
     {
         if (source != null && source != this)
         {
@@ -249,7 +231,7 @@ public class LodRanges
             }
         }
 
-        if (archetype == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (archetype == null)
         {
             return -1.0f;
         }
@@ -258,15 +240,18 @@ public class LodRanges
         lodData.Lods = this;
         lodData.MaxRange = -1.0f;
         lodData.FirstLevel = s_useMinSpecLod ? MinSpecLod : 0;
-        lodData.Scale = s_lodScale;
+        lodData.Scale = Scale;
 
-        if (EngineHost.Engine.IsArchetypeCompound(archetype))
+        if (archetype.IsCompound)
         {
-            EngineHost.Engine.EnumerateArchetypeParts(archetype, (parent, part) => ApplyToPart(parent, part, lodData));
+            foreach (ArchetypePart part in archetype.Parts)
+            {
+                ApplyToPart(archetype, part.Archetype, lodData);
+            }
         }
         else
         {
-            ApplyToPart(global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, archetype, lodData);
+            ApplyToPart(null, archetype, lodData);
         }
         return lodData.MaxRange;
     }

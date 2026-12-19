@@ -1,14 +1,15 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class PathfindRay
 {
+    private readonly PhysicsSystem.RayHit[] _hits = Arrays.New<PhysicsSystem.RayHit>(8);
+
+    private readonly PhysicsSystem.RayHit[] _firstHit = Arrays.New<PhysicsSystem.RayHit>(1);
+
     public class Hit
     {
-        public Hit()
-        {
-            SecondsLeft = 0.0f;
-        }
-
         public float SecondsLeft;
         public Vector Position;
         public Vector Normal;
@@ -16,11 +17,6 @@ public class PathfindRay
 
     public class Memory
     {
-        public Memory()
-        {
-            SearchStart = 0;
-        }
-
         public PathfindRay.Hit[] Hits = Arrays.New<PathfindRay.Hit>(25);
         public int SearchStart;
 
@@ -130,13 +126,12 @@ public class PathfindRay
     public PathfindRay(BehaviorManager manager)
     {
         Manager = manager;
-        SpinTime = 0.0f;
         Vector lowCorner = default;
         Vector highCorner = default;
         manager.RequiredOwner.GetArchetypeExtents(ref lowCorner, ref highCorner);
         NoseDistance = -lowCorner.Z;
-        float widthX = global::System.MathF.Abs(highCorner.X - lowCorner.X);
-        float widthY = global::System.MathF.Abs(highCorner.Y - lowCorner.Y);
+        float widthX = MathF.Abs(highCorner.X - lowCorner.X);
+        float widthY = MathF.Abs(highCorner.Y - lowCorner.Y);
         Width = widthX < widthY ? widthY : widthX;
     }
 
@@ -183,8 +178,8 @@ public class PathfindRay
         }
 
         float spread = RayLength / range * Width;
-        Vector rayEnd = origin + orientation * new Vector(global::System.MathF.Cos(angle) * spread, spread * global::System.MathF.Sin(angle), -RayLength);
-        PhysicsSystem.RayHit[] hits = Arrays.New<PhysicsSystem.RayHit>(8);
+        Vector rayEnd = origin + orientation * new Vector(MathF.Cos(angle) * spread, spread * MathF.Sin(angle), -RayLength);
+        PhysicsSystem.RayHit[] hits = _hits;
         int hitCount = PhysicsSystem.FindRayCollisions(System, origin, rayEnd, hits);
         ObjectType ownType = ObjectType.None;
         ship.QueryObjectType(ref ownType);
@@ -219,14 +214,14 @@ public class PathfindRay
         if (!inRange)
         {
             if (Blockage.HoldTime <= 0.0f && hasDestination &&
-                PhysicsSystem.FindRayCollisions(System, origin, destination, Arrays.New<PhysicsSystem.RayHit>(1)) > 0)
+                PhysicsSystem.FindRayCollisions(System, origin, destination, _firstHit) > 0)
             {
                 Vector forward = -orientation.GetK();
                 Vector toDestination = destination - origin;
                 toDestination.Normalize();
                 float cosine = Vector.Dot(toDestination, forward);
                 Vector direction = toDestination;
-                if (global::System.MathF.Abs(cosine) <= 0.98f)
+                if (MathF.Abs(cosine) <= 0.98f)
                 {
                     direction = new Matrix3(GetRotation(Vector.Cross(forward, toDestination), (1.0f - cosine) * DestinationTurnPerCosine)) * forward;
                 }
@@ -244,8 +239,8 @@ public class PathfindRay
         {
             float probeRadius = probeSpread * GameRandom.NextSingle();
             float probeAngle = GameRandom.NextSingle() * (2.0f * MathConstants.Pi);
-            Vector point = orientation * new Vector(global::System.MathF.Cos(probeAngle) * probeRadius, global::System.MathF.Sin(probeAngle) * probeRadius, -range) + origin;
-            PhysicsSystem.RayHit[] probeHits = Arrays.New<PhysicsSystem.RayHit>(1);
+            Vector point = orientation * new Vector(MathF.Cos(probeAngle) * probeRadius, MathF.Sin(probeAngle) * probeRadius, -range) + origin;
+            PhysicsSystem.RayHit[] probeHits = _firstHit;
             if (PhysicsSystem.FindRayCollisions(System, origin, point, probeHits) > 0)
             {
                 Hit slot = HitMemory.ClaimHit();
@@ -275,7 +270,7 @@ public class PathfindRay
 
         float awayCosine = Vector.Dot(heading, Blockage.Direction);
         Vector steering = heading;
-        if (global::System.MathF.Abs(awayCosine) <= 0.999f)
+        if (MathF.Abs(awayCosine) <= 0.999f)
         {
             float turn = (1.0f - awayCosine) * TurnPerCosine;
             if (awayCosine > 0.0f)
@@ -346,8 +341,8 @@ public class PathfindRay
     {
         Quaternion rotation = new Quaternion();
         float halfAngle = angle * 0.5f;
-        rotation.W = global::System.MathF.Cos(halfAngle);
-        Vector vectorPart = axis * (global::System.MathF.Sin(halfAngle) / axis.Magnitude());
+        rotation.W = MathF.Cos(halfAngle);
+        Vector vectorPart = axis * (MathF.Sin(halfAngle) / axis.Magnitude());
         rotation.X = vectorPart.X;
         rotation.Y = vectorPart.Y;
         rotation.Z = vectorPart.Z;

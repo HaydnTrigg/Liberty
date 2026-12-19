@@ -24,10 +24,7 @@ public class ClientMine : ClientProjectile
         UpdateCommonObject(deltaTime);
     }
 
-    public override void UpdateZone(float deltaTime)
-    {
-        FindZoneOnce();
-    }
+    public override void UpdateZone(float deltaTime) => FindZoneOnce();
 
     public override void HitByMunition(CollisionContact collision, ushort subObject, ClientGameObject? munition)
     {

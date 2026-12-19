@@ -1,5 +1,9 @@
 using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
+using Liberty.Rendering;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Flight;
 
@@ -12,12 +16,9 @@ public class BeamEffect : Effect
         return Radius;
     }
 
-    public override bool IsActive()
-    {
-        return true;
-    }
+    public override bool IsActive() => true;
 
-    public static PrimitiveBuilder<PipelineVertex> Builder = new();
+    public static readonly PrimitiveBuilder<PipelineVertex> Builder = new();
     public BeamArchetype? BeamLook;
     public bool Shown;
     public bool Hit;
@@ -29,10 +30,6 @@ public class BeamEffect : Effect
 
     public BeamEffect(EffectType kind) : base(kind)
     {
-        BeamLook = null;
-        Shown = false;
-        Hit = false;
-        PlayerShot = false;
         Radius = 50.0f;
         Elapsed = -1.0f;
         FadeTimeLeft = -1.0f;
@@ -40,10 +37,10 @@ public class BeamEffect : Effect
         s_aliveCount++;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         s_aliveCount--;
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool StartEffect(EffectArchetype? archetype)
@@ -56,8 +53,7 @@ public class BeamEffect : Effect
         }
 
         Kind = EffectType.CodeProjectileEffect;
-        EffectTypeInfo? effectType = EffectTypes.Get(Kind);
-        if (effectType != null)
+        if (EffectTypes.Get(Kind) is { } effectType)
         {
             Priority = effectType.Priority;
         }
@@ -68,7 +64,7 @@ public class BeamEffect : Effect
             s_texture = ShapeMap.Effects.FindShape("code_beam");
             if (s_texture == null)
             {
-                GameLog.Warning("texture ( code_beam ) for BeamEffect not found");
+                Log.Warning("texture ( code_beam ) for BeamEffect not found");
                 base.Stop();
                 return false;
             }
@@ -91,11 +87,11 @@ public class BeamEffect : Effect
         }
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public override bool UpdateVisibility(float seconds, IRenderCamera camera)
     {
         if (s_texture != null)
         {
-            if (Priority >= EffectSystem.GetMinimumPriority())
+            if (Priority >= EffectSystem.MinimumPriority)
             {
                 Vector center = default;
                 float radius = GetSphere(ref center);
@@ -104,12 +100,12 @@ public class BeamEffect : Effect
                 if (depth + radius > camera.ZNear)
                 {
                     EffectTypeInfo effectType = EffectTypes.Require(Kind);
-                    float distance = (effectType.DrawDistanceRange[1] - effectType.DrawDistanceRange[0]) * (1.0f - EffectSystem.GetMinimumPriority()) + effectType.DrawDistanceRange[0];
+                    float distance = (effectType.DrawDistanceRange[1] - effectType.DrawDistanceRange[0]) * (1.0f - EffectSystem.MinimumPriority) + effectType.DrawDistanceRange[0];
                     if (depth - radius < distance)
                     {
                         EngineCamera engineCamera = (EngineCamera)camera;
-                        Shown = radius >= global::System.MathF.Abs(view.X) * engineCamera.Right.X + view.Z * engineCamera.Right.Z &&
-                            radius >= global::System.MathF.Abs(view.Y) * engineCamera.Top.Y + view.Z * engineCamera.Top.Z;
+                        Shown = radius >= MathF.Abs(view.X) * engineCamera.Right.X + view.Z * engineCamera.Right.Z &&
+                            radius >= MathF.Abs(view.Y) * engineCamera.Top.Y + view.Z * engineCamera.Top.Z;
                     }
                 }
             }
@@ -121,7 +117,7 @@ public class BeamEffect : Effect
         return Shown;
     }
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool Update(float seconds, IRenderCamera? camera)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
@@ -150,38 +146,37 @@ public class BeamEffect : Effect
         return true;
     }
 
-    public static void DrawBatch(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public static void DrawBatch(IRenderCamera camera)
     {
-        global::Liberty.Graphics.RenderPipeline? pipeline = RenderHost.Pipeline;
-        pipeline.SetTextureCoordinateIndex(0, 0);
-        RenderStateLists.ApplyToStage(pipeline, 0, RenderStateLists.ModulateStage);
-        RenderStateLists.ApplyToStage(pipeline, 1, RenderStateLists.DisabledStage);
-        RenderStateLists.Apply(pipeline, RenderStateLists.VertexColor);
+        RenderPipeline? pipeline = RenderHost.Pipeline;
+        pipeline.Stage(0).TextureCoordinateIndex = 0;
+        MaterialStates.Modulate(ref pipeline.Stage(0));
+        MaterialStates.Disable(ref pipeline.Stage(1));
+        MaterialStates.VertexColor(ref pipeline.States);
         pipeline.SetTexture(0, Require(s_texture).GetPipelineHandle(0));
-        pipeline.SetClipping(true);
-        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
-        pipeline.SetZEnable(true);
-        pipeline.SetZWriteEnable(false);
-        pipeline.SetAlphaBlendEnable(true);
-        pipeline.SetSourceBlend(global::Liberty.Graphics.BlendFactor.One);
-        pipeline.SetDestinationBlend(global::Liberty.Graphics.BlendFactor.One);
-        global::Liberty.Graphics.StateValue lighting;
-        pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Lighting, out lighting);
-        pipeline.SetLighting(false);
-        global::Liberty.Rendering.PipelineExtensions.SetModelView(pipeline, camera.InverseTransform);
+        pipeline.States.Clipping = true;
+        pipeline.States.CullMode = CullMode.None;
+        pipeline.States.ZEnable = true;
+        pipeline.States.ZWriteEnable = false;
+        pipeline.States.AlphaBlendEnable = true;
+        pipeline.States.SourceBlend = BlendFactor.One;
+        pipeline.States.DestinationBlend = BlendFactor.One;
+        bool lighting = pipeline.States.Lighting;
+        pipeline.States.Lighting = false;
+        PipelineExtensions.SetModelView(pipeline, camera.InverseTransform);
 
         Builder.SetPipeline(pipeline);
         Builder.EndIndexed();
         Builder.SetPipeline(null);
 
-        pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Lighting, lighting);
-        pipeline.SetAlphaBlendEnable(false);
-        pipeline.SetZWriteEnable(true);
-        pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
-        RenderStateLists.Apply(pipeline, RenderStateLists.NoVertexColor);
+        pipeline.States.Lighting = lighting;
+        pipeline.States.AlphaBlendEnable = false;
+        pipeline.States.ZWriteEnable = true;
+        pipeline.States.CullMode = CullMode.Clockwise;
+        pipeline.States.ColorVertex = false;
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(IRenderCamera? camera)
     {
         Shown = false;
         if (!ClientConfig.IsOptionOn(ConfigOption.Particles))
@@ -436,15 +431,10 @@ public class BeamEffect : Effect
         }
     }
 
-    public void SetHit(bool hitSomething)
-    {
-        Hit = hitSomething;
-    }
-
     internal const float FadeTime = 0.3f;
     internal static Shape? s_texture;
     private BeamArchetype RequiredLook => BeamLook ?? throw new InvalidOperationException("The beam effect has no look.");
-    internal static int s_aliveCount = 0;
+    internal static int s_aliveCount;
 
     internal static void TextureRange(bool first, float firstStart, float firstEnd, float secondStart, float secondEnd, ref float start, ref float end)
     {

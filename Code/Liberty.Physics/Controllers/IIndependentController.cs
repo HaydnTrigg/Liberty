@@ -1,11 +1,12 @@
 using Liberty.Physics.Simulation;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Controllers;
 
 internal interface IIndependentController : IController
 {
-	public static readonly VectorList<Core> EmptyList = new VectorList<Core>();
+	public static readonly List<Core> EmptyList = new List<Core>();
 
-	VectorList<Core> IController.GetAssociatedControlledCores() { return EmptyList; }
+	List<Core> IController.GetAssociatedControlledCores() { return EmptyList; }
 }

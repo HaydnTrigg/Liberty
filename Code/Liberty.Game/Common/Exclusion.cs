@@ -28,8 +28,6 @@ public static class Exclusion
         {
             Zone = zone;
             Distance = 10000000.0f;
-            ExcludeBillboards = false;
-            ExcludeDynamicAsteroids = false;
             EmptyCubeFrequency = -1.0f;
             BillboardCount = -1.0f;
         }
@@ -275,11 +273,6 @@ public static class Exclusion
 
     public class NebulaExclusionZone
     {
-        public IdString GetZoneShellName()
-        {
-            return ZoneShellName;
-        }
-
         public readonly Universe.Zone Zone;
 
         public float Distance;
@@ -317,13 +310,13 @@ public static class Exclusion
         {
             if (Zone.GetShape() != ZoneShape.Sphere)
             {
-                GameLog.Error($"DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n {Zone.GetId()} is not a sphere zone");
+                Log.Error($"DATA ERROR: nebula exclusion zones may only be SPHERE shaped\n {Zone.GetId()} is not a sphere zone");
             }
 
             float immersion = nebulaZone.GetImmersion(Zone.GetPosition());
             if (!(immersion >= 1.0f))
             {
-                GameLog.Error($"DATA ERROR: nebula exclusion zone ({Zone.GetId()}) is not fully inside nebula zone ({nebulaZone.GetId()})");
+                Log.Error($"DATA ERROR: nebula exclusion zone ({Zone.GetId()}) is not fully inside nebula zone ({nebulaZone.GetId()})");
             }
             return immersion > 0.0f;
         }
@@ -337,10 +330,6 @@ public static class Exclusion
     public class NebulaExclusionZoneManager : Exclusion.ExclusionZoneManager
     {
         public List<Exclusion.NebulaExclusionZone> Zones = [];
-
-        public NebulaExclusionZoneManager()
-        {
-        }
 
         protected virtual void Destruct()
         {
@@ -365,11 +354,11 @@ public static class Exclusion
             bool inside = Back().CheckInside(nebulaZone);
             if (zone.GetEdgeFraction() <= 0.0f)
             {
-                GameLog.Error($"DATA ERROR: edge fraction must be added to exclusion zone {zone.GetId()} inorder for transitions to work");
+                Log.Error($"DATA ERROR: edge fraction must be added to exclusion zone {zone.GetId()} inorder for transitions to work");
             }
             if (!inside)
             {
-                GameLog.Error($"DATA ERROR: exclusion zone {zone.GetId()} not inside nebula");
+                Log.Error($"DATA ERROR: exclusion zone {zone.GetId()} not inside nebula");
             }
         }
 

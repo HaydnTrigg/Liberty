@@ -1,3 +1,6 @@
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+
 namespace Liberty.Client.Flight;
 
 public class ModelAnimations
@@ -6,20 +9,10 @@ public class ModelAnimations
     public string?[] Names = [];
     public float[] Durations = [];
     public Liberty.Engine.Scene.Animation.ScriptSet? Scripts;
-    public Liberty.Engine.Scene.Animation.ScriptSet? EnumeratedScriptSet;
-    public int NextScriptIndex;
 
-    public ModelAnimations()
-    {
-        Initialize();
-    }
+    public ModelAnimations() => Initialize();
 
-    protected virtual void Destruct()
-    {
-        Release();
-    }
-
-    public void Delete() => Destruct();
+    public virtual void Delete() => Release();
 
     public void Initialize()
     {
@@ -27,15 +20,13 @@ public class ModelAnimations
         Names = [];
         Durations = [];
         Scripts = null;
-        EnumeratedScriptSet = null;
-        NextScriptIndex = 0;
     }
 
     public void Release()
     {
         for (int scriptIndex = 0; scriptIndex < Count; scriptIndex++)
         {
-            HeapStrings.Free(ref Names[scriptIndex]);
+            Names[scriptIndex] = null;
         }
         Names = [];
         Durations = [];
@@ -59,39 +50,30 @@ public class ModelAnimations
     public void SetScripts(Liberty.Engine.Scene.Animation.ScriptSet? scriptSet)
     {
         Scripts = scriptSet;
-        EnumeratedScriptSet = scriptSet;
         if (scriptSet != null)
         {
-            Count = 0;
-            EngineHost.Animation.EnumerateScripts(_ => Count++, scriptSet);
+            Count = scriptSet.Scripts.Count;
             Names = new string?[Count];
             Durations = new float[Count];
-            NextScriptIndex = 0;
-            EngineHost.Animation.EnumerateScripts(AddScript, EnumeratedScriptSet);
+            int index = 0;
+            foreach (string name in scriptSet.Names)
+            {
+                Names[index] = name;
+                Durations[index++] = scriptSet.Duration(name);
+            }
         }
-        EnumeratedScriptSet = null;
-        NextScriptIndex = 0;
     }
 
-    public int CreateScriptInstance(int rootInstance, int scriptIndex)
-    {
-        return EngineHost.Animation.CreateScriptInstance(Scripts, rootInstance, Names[scriptIndex]);
-    }
+    public ScriptInstance? CreateScriptInstance(EngineInstance? rootInstance, int scriptIndex) =>
+        Scripts?.CreateInstance(rootInstance, Names[scriptIndex]);
 
-    public void ReleaseScript(ref int script)
+    public void ReleaseScript(ref ScriptInstance? script)
     {
-        if (script != -1)
+        if (script != null)
         {
-            EngineHost.Animation.ScriptStop(script);
-            EngineHost.Animation.ReleaseScriptInstance(script);
-            script = -1;
+            script.Stop();
+            script.Dispose();
+            script = null;
         }
-    }
-
-    private void AddScript(string name)
-    {
-        HeapStrings.Copy(ref Names[NextScriptIndex], name);
-        Durations[NextScriptIndex] = EngineHost.Animation.GetDuration(EnumeratedScriptSet, name);
-        NextScriptIndex++;
     }
 }

@@ -38,17 +38,9 @@ public class MissionDistanceNag : MissionNag
     public MissionDistanceNag(MissionBase mission)
     {
         Mission = mission;
-        Target = ObjectId.None;
         Distance = 2000.0f;
         FailureText = MissionBase.DefaultResultText;
-        TargetPosition = new Vector(0.0f, 0.0f, 0.0f);
-        LastPlayerPosition = new Vector(0.0f, 0.0f, 0.0f);
-        HasPosition = false;
-        InCombat = false;
         OutOfCombat = true;
-        IsMissionAreaNag = false;
-        TimerId = 0;
-        IsTimerRunning = false;
         NagsLeft = MissionNags.NagCount;
 
         Events.Add(typeof(HeartbeatMessage));

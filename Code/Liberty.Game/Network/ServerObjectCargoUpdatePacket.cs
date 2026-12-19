@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ServerObjectCargoUpdatePacket : Packet
@@ -14,7 +16,7 @@ public class ServerObjectCargoUpdatePacket : Packet
         SetType(PacketType.ObjectCargoUpdate);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteId(Object) ||
@@ -29,7 +31,7 @@ public class ServerObjectCargoUpdatePacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadId(ref Object) ||

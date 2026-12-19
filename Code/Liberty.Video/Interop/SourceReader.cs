@@ -3,43 +3,41 @@ using Liberty.Platform.Interop;
 
 namespace Liberty.Video.Interop;
 
-internal sealed unsafe class SourceReader(nint pointer) : ComObject(pointer), IComObject<SourceReader>
+internal sealed unsafe class SourceReader(nint pointer) : ComObject(pointer)
 {
-    public static Guid Iid => new("70ae66f2-c809-4e4f-8915-bdcb406b7993");
-
-    public static SourceReader Wrap(nint pointer) => new(pointer);
-
     private const int SetStreamSelectionSlot = 4;
     private const int GetCurrentMediaTypeSlot = 6;
     private const int SetCurrentMediaTypeSlot = 7;
     private const int ReadSampleSlot = 9;
 
-    public int SetStreamSelection(uint stream, bool selected) =>
-        ((delegate* unmanaged[Stdcall]<nint, uint, int, int>)Method(SetStreamSelectionSlot))(Pointer, stream, selected ? 1 : 0);
+    public bool Select(ReaderStream stream, bool selected) =>
+        ((delegate* unmanaged[Stdcall]<nint, ReaderStream, int, int>)Method(SetStreamSelectionSlot))(Pointer, stream, selected ? 1 : 0) >= 0;
 
-    public int GetCurrentMediaType(uint stream, out Attributes? mediaType)
+    public Attributes GetCurrentMediaType(ReaderStream stream)
     {
-        nint type = 0;
-        int result = ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(GetCurrentMediaTypeSlot))(Pointer, stream, &type);
-        mediaType = Com.Wrap<Attributes>(type);
-        return result;
+        nint type;
+        MediaFoundation.Check(((delegate* unmanaged[Stdcall]<nint, ReaderStream, nint*, int>)Method(GetCurrentMediaTypeSlot))(Pointer, stream, &type), nameof(GetCurrentMediaType));
+        return new Attributes(type);
     }
 
-    public int SetCurrentMediaType(uint stream, Attributes mediaType) =>
-        ((delegate* unmanaged[Stdcall]<nint, uint, void*, nint, int>)Method(SetCurrentMediaTypeSlot))(Pointer, stream, null, mediaType.Pointer);
+    public bool SetCurrentMediaType(ReaderStream stream, Attributes mediaType) =>
+        ((delegate* unmanaged[Stdcall]<nint, ReaderStream, void*, nint, int>)Method(SetCurrentMediaTypeSlot))(Pointer, stream, null, mediaType.Pointer) >= 0;
 
-    public int ReadSample(uint stream, out uint actualStream, out uint flags, out long time, out Sample? sample)
+    public Sample? ReadSample(ReaderStream stream, out ReaderFlags flags, out TimeSpan time)
     {
-        uint actual = 0;
-        uint readFlags = 0;
-        long timestamp = 0;
-        nint read = 0;
-        int result = ((delegate* unmanaged[Stdcall]<nint, uint, uint, uint*, uint*, long*, nint*, int>)Method(ReadSampleSlot))(
-            Pointer, stream, 0, &actual, &readFlags, &timestamp, &read);
-        actualStream = actual;
-        flags = readFlags;
-        time = timestamp;
-        sample = Com.Wrap<Sample>(read);
-        return result;
+        uint actual;
+        ReaderFlags read;
+        long timestamp;
+        nint sample;
+        int result = ((delegate* unmanaged[Stdcall]<nint, ReaderStream, uint, uint*, ReaderFlags*, long*, nint*, int>)Method(ReadSampleSlot))(
+            Pointer, stream, 0, &actual, &read, &timestamp, &sample);
+        MediaFoundation.Check(result, nameof(ReadSample));
+        if (read.HasFlag(ReaderFlags.Error))
+        {
+            throw new MovieException("the reader reported a stream error");
+        }
+        flags = read;
+        time = TimeSpan.FromTicks(timestamp);
+        return sample == 0 ? null : new Sample(sample);
     }
 }

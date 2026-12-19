@@ -5,16 +5,15 @@ namespace Liberty.Client.Flight;
 
 public class DamageArrow
 {
-    public Object3D Model = new();
+    public readonly Object3D Model = new();
     public float LightLeft;
 
     public DamageArrow(string? file, float angle)
     {
-        LightLeft = 0.0f;
         Model.Load(file, null, true);
-        if (Model.Instance == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (Model.Instance == null)
         {
-            GameLog.Error($"HUD_DamageIndicator is missing: {file}.");
+            Log.Error($"HUD_DamageIndicator is missing: {file}.");
             return;
         }
         Transform transform = Transform.Identity;
@@ -24,16 +23,14 @@ public class DamageArrow
         Model.UpdateInstance();
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
-        if (Model.Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (Model.Instance != null)
         {
             Model.Release();
         }
         Model.Delete();
     }
-
-    public void Delete() => Destruct();
 
     public void Draw(in Rgba baseColor)
     {

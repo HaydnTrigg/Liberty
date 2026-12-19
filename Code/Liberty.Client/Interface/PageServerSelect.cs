@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
 using Liberty.Files.Text;
 using Liberty.Game.Common;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Interface;
 
@@ -11,10 +13,7 @@ public class PageServerSelect : UIPage.MasterWindow
 {
     public class ServerRowData : UIFastTable.CountedRowData
     {
-        public ServerRowData(ServerInfo server)
-        {
-            this.Server = server.Clone();
-        }
+        public ServerRowData(ServerInfo server) => this.Server = server.Clone();
 
         public ServerInfo Server = new();
     }
@@ -41,9 +40,7 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public PageServerSelect() : base(null)
     {
-        Description = Loader.GetPage();
-        NextState = IntroState.None;
-        First = 0;
+        Description = Loader.Page;
         SortColumn = ColumnLogin;
         Selected = NoServer;
         for (int column = 0; column < ColumnCount; column++)
@@ -62,7 +59,7 @@ public class PageServerSelect : UIPage.MasterWindow
             foreach (TextRenderContext.Image? image in new TextRenderContext.Image?[] { SortImage, SortImageAscending, Locked, Skull,
                 GrayLocked, GraySkull, BlueLocked, BlueSkull })
             {
-                Controls.Table.GetContext().DestroyImage(image);
+                Controls.Table.TextContext.DestroyImage(image);
             }
         }
         base.OnClose();
@@ -93,21 +90,20 @@ public class PageServerSelect : UIPage.MasterWindow
 
         float height = (uint)Font.RequireFont("Normal").GetHeight() * 0.002f;
         Controls.Version.Initialize("Normal", new Vector(0.32f, -0.35f, -1.0f), null, 0.25f, height, StringId.None, TextAlignment.Center, StringId.None, false);
-        string format = "";
-        ResourceStrings.Load(ResourceStrings.IdsVersionFormat, ref format, 256);
+        string format = ResourceStrings.Load(ResourceStrings.IdsVersionFormat, 256);
         string text = ResourceFormat.FormatWide(format, (int)(byte)(ClientMain.ClientVersion >> 24), (int)((ClientMain.ClientVersion >> 16) & 0xFF));
         Controls.Version.ReplaceText(text);
         Controls.Version.Hide();
         ((Event.IHandler)this).Add(UserCommand.Cancel);
 
-        SortImage = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\uppip.bmp");
-        SortImageAscending = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\DownPip.bmp");
-        Locked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\Locked.bmp");
-        Skull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\Skull.bmp");
-        GrayLocked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\GrayLocked.bmp");
-        GraySkull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\GraySkull.bmp");
-        BlueLocked = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\BlueLocked.bmp");
-        BlueSkull = Controls.Table.GetContext().CreateImage("interface\\intro\\images\\BlueSkull.bmp");
+        SortImage = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\uppip.bmp");
+        SortImageAscending = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\DownPip.bmp");
+        Locked = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\Locked.bmp");
+        Skull = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\Skull.bmp");
+        GrayLocked = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\GrayLocked.bmp");
+        GraySkull = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\GraySkull.bmp");
+        BlueLocked = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\BlueLocked.bmp");
+        BlueSkull = Controls.Table.TextContext.CreateImage("interface\\intro\\images\\BlueSkull.bmp");
         Controls.Connect.Tip.TextId = IdsConnectTip;
         Controls.MainMenu.Tip.TextId = ResourceStrings.IdsBackToMainMenuTip;
         Controls.SetFilter.Tip.TextId = IdsFilterTip;
@@ -139,18 +135,14 @@ public class PageServerSelect : UIPage.MasterWindow
         {
             Headers[column].Nodes.Clear();
             RichText.ReadInfocard(s_serverHeadings[column], Headers[column]);
-            ToolTipInfo? tip = Controls.Table.GetCellTip(0, (uint)column);
-            if (tip != null)
-            {
-                tip.TextId = s_serverTips[column];
-            }
+            Controls.Table.GetCellTip(0, (uint)column)?.TextId = s_serverTips[column];
         }
         Controls.Table.SetLineColor(InterfaceColors.LightBlueAlpha);
-        Controls.Table.SetResizable(true);
-        Controls.Table.SetSingleLine(true);
+        Controls.Table.ResizeColumns = true;
+        Controls.Table.SingleLine = true;
         Controls.Table.SetHeaderRows(1);
         Controls.Table.SetBorder(false, false, false, true);
-        Controls.Table.SetSelectionBar(false);
+        Controls.Table.SelectionBar = false;
         Controls.Table.SetMargins(2, 2);
         Controls.Scroll.SetColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
         Controls.Scroll.SetHotColors(InterfaceColors.LightBlueAlpha, InterfaceColors.LightBlueAlpha);
@@ -203,11 +195,9 @@ public class PageServerSelect : UIPage.MasterWindow
         return true;
     }
 
-    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected)
-    {
+    public void SetCell(uint row, uint column, RenderDisplayList list, bool active, bool isSelected) =>
         Intro.SetTableCell(Controls.Table, row, column, list, active, isSelected, SortColumn, Ascending[column], SortImage,
             SortImageAscending);
-    }
 
     public void ShowHeadings()
     {
@@ -223,10 +213,10 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void FreezeButtons(bool frozen)
     {
-        Controls.Connect.SetFrozen(frozen);
-        Controls.MainMenu.SetFrozen(frozen);
-        Controls.SetFilter.SetFrozen(frozen);
-        Controls.Refresh.SetFrozen(frozen);
+        Controls.Connect.Frozen = frozen;
+        Controls.MainMenu.Frozen = frozen;
+        Controls.SetFilter.Frozen = frozen;
+        Controls.Refresh.Frozen = frozen;
     }
 
     public void HideWindows()
@@ -341,8 +331,8 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void Fill()
     {
-        global::System.Collections.Generic.List<ServerInfo> servers = new();
-        global::System.Func<ServerInfo, ServerInfo, bool> compare = (Ascending[SortColumn] ? s_serverLess[SortColumn] : s_serverGreater[SortColumn]).Invoke;
+        List<ServerInfo> servers = new();
+        Func<ServerInfo, ServerInfo, bool> compare = (Ascending[SortColumn] ? s_serverLess[SortColumn] : s_serverGreater[SortColumn]).Invoke;
         LoginManager.Instance.GetServerList(servers, compare, Filter);
         Controls.Table.ClearSelection();
         int count = servers.Count;
@@ -351,7 +341,7 @@ public class PageServerSelect : UIPage.MasterWindow
         int page = rows - 1;
         Controls.Scroll.SetPage((float)page);
         Controls.Scroll.SetStep(1.0f);
-        First = FloatToInt(Controls.Scroll.GetScrollValue());
+        First = FloatToInt(Controls.Scroll.ScrollPosition);
         if (count > page && !Closing)
         {
             Controls.Scroll.Show();
@@ -451,10 +441,7 @@ public class PageServerSelect : UIPage.MasterWindow
         data.Release();
     }
 
-    public PageServerSelect.ServerRowData? RowData(uint row)
-    {
-        return (PageServerSelect.ServerRowData?)Controls.Table.RequireRow(row).Data.Target;
-    }
+    public PageServerSelect.ServerRowData? RowData(uint row) => (PageServerSelect.ServerRowData?)Controls.Table.RequireRow(row).Data.Target;
 
     public void RefreshServers()
     {
@@ -475,8 +462,7 @@ public class PageServerSelect : UIPage.MasterWindow
         uint row = 0;
         if (Controls.Table.GetSelection(ref row))
         {
-            PageServerSelect.ServerRowData? data = RowData(row);
-            if (data == null)
+            if (RowData(row) is not { } data)
             {
                 return false;
             }
@@ -487,8 +473,7 @@ public class PageServerSelect : UIPage.MasterWindow
         {
             return false;
         }
-        ServerInfo? server = LoginManager.Instance.FindServer(Selected);
-        if (server == null)
+        if (LoginManager.Instance.FindServer(Selected) is not { } server)
         {
             return false;
         }
@@ -507,7 +492,7 @@ public class PageServerSelect : UIPage.MasterWindow
                     SetTips(false);
                     if (!ServerFilter.RunDialog(this, Filter))
                     {
-                        global::Liberty.Platform.Interop.User32.PostQuitMessage(0);
+                        User32.PostQuitMessage(0);
                         return false;
                     }
                     SetTips(true);
@@ -573,8 +558,7 @@ public class PageServerSelect : UIPage.MasterWindow
                     uint row = 0;
                     if (Controls.Table.GetSelection(ref row))
                     {
-                        PageServerSelect.ServerRowData? data = RowData(row);
-                        if (data != null)
+                        if (RowData(row) is { } data)
                         {
                             ShowDetails(data.Server, data.Server.Id != old);
                             Selected = data.Server.Id;
@@ -630,11 +614,7 @@ public class PageServerSelect : UIPage.MasterWindow
         {
             Controls.Table.ClearCell(row, column);
         }
-        UIFastTable.Row? tableRow = Controls.Table.GetRow(row);
-        if (tableRow != null)
-        {
-            tableRow.Data.CopyFrom(null);
-        }
+        Controls.Table.GetRow(row)?.Data.CopyFrom(null);
     }
 
     public void ShowDetails(ServerInfo server, bool changed)
@@ -688,13 +668,13 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public void SetTips(bool value)
     {
-        Controls.Table.SetHasTip(value);
-        Controls.Connect.SetHasTip(value);
-        Controls.MainMenu.SetHasTip(value);
-        Controls.SetFilter.SetHasTip(value);
-        Controls.ServerDetails.SetHasTip(value);
-        Controls.Legend.SetHasTip(false);
-        Controls.Refresh.SetHasTip(value);
+        Controls.Table.HasTip = value;
+        Controls.Connect.HasTip = value;
+        Controls.MainMenu.HasTip = value;
+        Controls.SetFilter.HasTip = value;
+        Controls.ServerDetails.HasTip = value;
+        Controls.Legend.HasTip = false;
+        Controls.Refresh.HasTip = value;
     }
 
     public void Close()
@@ -716,14 +696,14 @@ public class PageServerSelect : UIPage.MasterWindow
     {
         if (!LoginManager.Instance.SetServer(server))
         {
-            GameLog.Error("Internal error: invalid server data.");
+            Log.Error("Internal error: invalid server data.");
             return false;
         }
 
         string password = "";
         if (server.RequiresPassword && !GeneralDialogs.AskText(IdsPasswordPrompt, ref password))
         {
-            GameLog.Notice("Password cancelled.");
+            Log.Notice("Password cancelled.");
             return false;
         }
         LoginManager.Instance.ServerPassword = password;
@@ -731,7 +711,7 @@ public class PageServerSelect : UIPage.MasterWindow
         {
             return true;
         }
-        GameLog.Notice("Failed to connect to the server.");
+        Log.Notice("Failed to connect to the server.");
         return false;
     }
 
@@ -749,7 +729,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return true;
     }
 
-    public UIPage.PageLoader Loader = new();
+    public readonly UIPage.PageLoader Loader = new();
 
     public IntroState NextState;
 
@@ -800,35 +780,35 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public int First;
 
-    public RenderDisplayList[] Headers = Arrays.New<RenderDisplayList>(8);
+    public readonly RenderDisplayList[] Headers = Arrays.New<RenderDisplayList>(8);
 
-    public RenderDisplayList DetailsHeading = new();
+    public readonly RenderDisplayList DetailsHeading = new();
 
-    public RenderDisplayList NotesHeading = new();
+    public readonly RenderDisplayList NotesHeading = new();
 
-    public RenderDisplayList PingNotAsked = new();
+    public readonly RenderDisplayList PingNotAsked = new();
 
-    public RenderDisplayList PingNoAnswer = new();
+    public readonly RenderDisplayList PingNoAnswer = new();
 
-    public RenderDisplayList YesText = new();
+    public readonly RenderDisplayList YesText = new();
 
-    public RenderDisplayList NoText = new();
+    public readonly RenderDisplayList NoText = new();
 
-    public RenderDisplayList PasswordText = new();
+    public readonly RenderDisplayList PasswordText = new();
 
-    public RenderDisplayList NoNewPlayersText = new();
+    public readonly RenderDisplayList NoNewPlayersText = new();
 
-    public RenderDisplayList TitleText = new();
+    public readonly RenderDisplayList TitleText = new();
 
-    public RenderDisplayList SubtitleText = new();
+    public readonly RenderDisplayList SubtitleText = new();
 
-    public RenderDisplayList LegendSkullText = new();
+    public readonly RenderDisplayList LegendSkullText = new();
 
-    public RenderDisplayList LegendLockedText = new();
+    public readonly RenderDisplayList LegendLockedText = new();
 
-    public RenderDisplayList LanText = new();
+    public readonly RenderDisplayList LanText = new();
 
-    public RenderDisplayList InternetText = new();
+    public readonly RenderDisplayList InternetText = new();
 
     public TextRenderContext.Image? SortImage;
 
@@ -848,15 +828,15 @@ public class PageServerSelect : UIPage.MasterWindow
 
     public uint SortColumn;
 
-    public bool[] Ascending = new bool[8];
+    public readonly bool[] Ascending = new bool[8];
 
-    public ServerFilter Filter = new();
+    public readonly ServerFilter Filter = new();
 
     public uint Selected;
 
-    public UITableState TableState = new();
+    public readonly UITableState TableState = new();
 
-    protected override void Destruct()
+    public override void Delete()
     {
         InternetText.Delete();
         LanText.Delete();
@@ -877,13 +857,10 @@ public class PageServerSelect : UIPage.MasterWindow
             Headers[column].Delete();
         }
         Loader.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
-    internal static bool ServerGreaterAddress(ServerInfo left, ServerInfo right)
-    {
-        return left.IpAddress > right.IpAddress;
-    }
+    internal static bool ServerGreaterAddress(ServerInfo left, ServerInfo right) => left.IpAddress > right.IpAddress;
 
     internal static bool ServerGreaterLan(ServerInfo left, ServerInfo right)
     {
@@ -909,10 +886,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return string.CompareOrdinal(left.Name, right.Name) > 0;
     }
 
-    internal static bool ServerGreaterName(ServerInfo left, ServerInfo right)
-    {
-        return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) > 0;
-    }
+    internal static bool ServerGreaterName(ServerInfo left, ServerInfo right) => AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) > 0;
 
     internal static bool ServerGreaterPassword(ServerInfo left, ServerInfo right)
     {
@@ -927,10 +901,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder > right.CreationOrder;
     }
 
-    internal static bool ServerGreaterPing(ServerInfo left, ServerInfo right)
-    {
-        return left.Ping > right.Ping;
-    }
+    internal static bool ServerGreaterPing(ServerInfo left, ServerInfo right) => left.Ping > right.Ping;
 
     internal static bool ServerGreaterPlayers(ServerInfo left, ServerInfo right)
     {
@@ -941,15 +912,9 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.Players > right.Players;
     }
 
-    internal static bool ServerGreaterVersion(ServerInfo left, ServerInfo right)
-    {
-        return left.Version > right.Version;
-    }
+    internal static bool ServerGreaterVersion(ServerInfo left, ServerInfo right) => left.Version > right.Version;
 
-    internal static bool ServerLessAddress(ServerInfo left, ServerInfo right)
-    {
-        return left.IpAddress < right.IpAddress;
-    }
+    internal static bool ServerLessAddress(ServerInfo left, ServerInfo right) => left.IpAddress < right.IpAddress;
 
     internal static bool ServerLessLan(ServerInfo left, ServerInfo right)
     {
@@ -975,10 +940,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return string.CompareOrdinal(left.Name, right.Name) < 0;
     }
 
-    internal static bool ServerLessName(ServerInfo left, ServerInfo right)
-    {
-        return AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) < 0;
-    }
+    internal static bool ServerLessName(ServerInfo left, ServerInfo right) => AsciiLowerCaseComparer.Instance.Compare(left.Name, right.Name) < 0;
 
     internal static bool ServerLessPassword(ServerInfo left, ServerInfo right)
     {
@@ -993,10 +955,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.CreationOrder < right.CreationOrder;
     }
 
-    internal static bool ServerLessPing(ServerInfo left, ServerInfo right)
-    {
-        return left.Ping < right.Ping;
-    }
+    internal static bool ServerLessPing(ServerInfo left, ServerInfo right) => left.Ping < right.Ping;
 
     internal static bool ServerLessPlayers(ServerInfo left, ServerInfo right)
     {
@@ -1007,10 +966,7 @@ public class PageServerSelect : UIPage.MasterWindow
         return left.Players < right.Players;
     }
 
-    internal static bool ServerLessVersion(ServerInfo left, ServerInfo right)
-    {
-        return left.Version < right.Version;
-    }
+    internal static bool ServerLessVersion(ServerInfo left, ServerInfo right) => left.Version < right.Version;
 
     internal static readonly float[] s_serverColumns = new float[] { 0.0f, 0.371596f, 0.553895f, 0.664526f, 0.756824f, 0.875789f, 0.992122f, 1.06442f };
 

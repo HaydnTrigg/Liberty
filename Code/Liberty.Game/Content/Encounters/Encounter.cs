@@ -348,7 +348,7 @@ public class Encounter
             if (ship.IsInCombat())
             {
                 SystemZone zoneInfo = SystemInfo.Require(System).RequireZone(Zone);
-                if ((uint)ship.GetThreatCount() >=
+                if ((uint)ship.ThreatCount >=
                     (uint)zoneInfo.Population.MaxBattleSize)
                 {
                     continue;
@@ -356,7 +356,7 @@ public class Encounter
             }
             else
             {
-                double peaceTime = ship.GetPeaceTime();
+                double peaceTime = ship.PeaceTime;
                 float secondsInPeace = peaceTime == -1.0 ? -1.0f : (float)(GameSupport.GetGameTime() - peaceTime);
                 if (secondsInPeace > 0.0f)
                 {
@@ -471,7 +471,7 @@ public class Encounter
             }
 
             int nearCount = NpcGroups.CountShipsInView(SystemInfo.Require(System), spawnTransform, NpcRanges.Density, NpcRanges.DensityView,
-                new global::System.ReadOnlySpan<uint>(in shipClass));
+                new ReadOnlySpan<uint>(in shipClass));
             if (count >= 1 && nearCount + count > restriction.MostShips)
             {
                 return false;
@@ -536,9 +536,6 @@ public class Encounter
 
     public Encounter()
     {
-        System = SystemId.None;
-        Zone = 0;
-        Period = 0.0f;
         LastUpdateTime = -1.0f;
         Difficulty = -1;
     }
@@ -546,8 +543,6 @@ public class Encounter
     public Encounter(IniFileReader ini, SystemId system)
     {
         this.System = system;
-        Zone = 0;
-        Period = 0.0f;
         LastUpdateTime = -1.0f;
         Difficulty = -1;
         Permutation = -1;

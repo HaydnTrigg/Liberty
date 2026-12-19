@@ -4,15 +4,15 @@ namespace Liberty.Client.Flight;
 
 public class StarLensGlowEntry
 {
-    public float X = 0.0f;
-    public float Y = 0.0f;
+    public float X;
+    public float Y;
 
-    public float U = 0.0f;
-    public float V = 0.0f;
+    public float U;
+    public float V;
 
     public float Visibility = 1.0f;
 
-    internal static float s_glowAlpha = 0.5f;
+    internal static readonly float s_glowAlpha = 0.5f;
 
     public void Update(float hidden, float rise, float fall, float scale)
     {

@@ -15,18 +15,17 @@ public class ClientInternalEffect : ClientEquip
 
         if (!RequiredClientArchetype.UseSound.IsEmpty())
         {
-            ArchetypeClient.SoundArchetype? useSound = ArchetypeClient.IniSound.Find(RequiredClientArchetype.UseSound);
-            if (useSound != null)
+            if (ArchetypeClient.IniSound.Find(RequiredClientArchetype.UseSound) is { } useSound)
             {
                 Sound = new Sound.Source3D();
                 Sound.SetLoop(true);
-                Sound.Attach(owner.GetIndex(), Transform.Identity);
+                Sound.Attach(owner.GetInstance(), Transform.Identity);
                 Sound.PlayFrom(useSound, 0);
             }
         }
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Sound != null)
         {
@@ -34,7 +33,7 @@ public class ClientInternalEffect : ClientEquip
             Sound.Release();
             Sound = null;
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)

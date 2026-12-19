@@ -1,5 +1,7 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
+using Liberty.Files;
+using Liberty.Files.Text;
 
 namespace Liberty.Client.Interface;
 
@@ -7,43 +9,27 @@ public static class RichText
 {
     public const string Paragraph = "<RDL><TEXT><PARA/></TEXT></RDL>";
 
-    public static void AddTextModule(string path)
-    {
-        global::Liberty.Files.Text.TextLibrary.AddModule(path);
-    }
+    public static void AddTextModule(string path) => TextLibrary.AddModule(path);
 
-    public static bool FindString(StringId ids, [NotNullWhen(true)] ref string? text, ref uint length)
-    {
-        return global::Liberty.Files.Text.TextLibrary.FindString((uint)ids, out text, out length);
-    }
+    public static bool TryFindString(StringId ids, out string text) => TextLibrary.TryFindString((uint)ids, out text);
 
-    public static bool FindInfocard(StringId ids, [NotNullWhen(true)] ref string? text, ref uint length)
-    {
-        return global::Liberty.Files.Text.TextLibrary.FindInfocard((uint)ids, out text, out length);
-    }
+    public static bool TryFindInfocard(StringId ids, out string text) => TextLibrary.TryFindInfocard((uint)ids, out text);
 
     public static bool ReadInfocard(StringId ids, RenderDisplayList list)
     {
-        string? text = null;
-        uint length = 0;
-        if (FindInfocard(ids, ref text, ref length))
+        if (TryFindInfocard(ids, out string text))
         {
             if (text.Length != 0 && text[0] == 0xFEFF)
             {
-                length--;
                 text = text.Substring(1);
             }
         }
-        else if (!FindString(ids, ref text, ref length))
+        else if (!TryFindString(ids, out text))
         {
             return false;
         }
 
-        RdlxReader reader = new();
-        if (!reader.ReadBuffer(list, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text, 0, (int)length)), length * 2))
-        {
-            ReadText(text, length, list, true);
-        }
+        Read(text, (uint)text.Length, list, true);
         return true;
     }
 
@@ -91,17 +77,16 @@ public static class RichText
     public static void Read(string text, uint length, RenderDisplayList list, bool pointers)
     {
         RdlxReader reader = new();
-        if (reader.ReadBuffer(list, global::System.Runtime.InteropServices.MemoryMarshal.AsBytes(global::System.MemoryExtensions.AsSpan(text, 0, (int)length)), length * 2))
+        if (reader.ReadBuffer(list, MemoryMarshal.AsBytes(MemoryExtensions.AsSpan(text, 0, (int)length)), length * 2))
         {
             return;
         }
         ReadText(text, length, list, pointers);
     }
 
-    public static void LoadFonts(string? name, global::Liberty.Files.FileSystems.FileSystem? fileSystem)
+    public static void LoadFonts(string? name)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, name, fileSystem);
+        string path = DataFolder.Path(name);
         IniFileReader reader = new();
         if (!reader.Open(path))
         {

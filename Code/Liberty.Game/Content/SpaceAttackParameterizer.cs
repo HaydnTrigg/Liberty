@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 using Liberty.Files.Ini;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Systems;
@@ -10,11 +9,6 @@ namespace Liberty.Game.Content;
 
 public class SpaceAttackParameterizer : RandomEncounterParameterizer
 {
-    public SpaceAttackParameterizer()
-    {
-        Elapsed = 0.0f;
-    }
-
     public const string Name = "SPPzr";
     public float Elapsed;
 
@@ -287,7 +281,7 @@ public class SpaceAttackParameterizer : RandomEncounterParameterizer
                 else if (ini.IsValue("arrival_obj"))
                 {
                     string value = ini.GetValueString(0);
-                    parameters.LaunchObject = new ObjectId(Numbers.ParseInt(Encoding.Latin1.GetBytes(value)) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetValueInt(0));
+                    parameters.LaunchObject = new ObjectId(Numbers.ParseInt(value) == 0 ? GameApi.GetNicknameId(value) : (uint)ini.GetValueInt(0));
                 }
             }
         }

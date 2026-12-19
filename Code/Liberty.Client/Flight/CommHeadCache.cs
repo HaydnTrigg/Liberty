@@ -20,14 +20,11 @@ public class CommHeadCache
         _heads.Clear();
     }
 
-    internal List<CommHeadCache.Entry> _heads = [];
+    internal readonly List<CommHeadCache.Entry> _heads = [];
 
     internal static CommHeadCache? s_instance;
 
-    internal static CommHeadCache Instance()
-    {
-        return s_instance ??= new CommHeadCache();
-    }
+    internal static CommHeadCache Instance() => s_instance ??= new CommHeadCache();
 
     public EngineCharacter? GetOrCreate(in Costume costume)
     {

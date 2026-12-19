@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -7,7 +9,7 @@ public static class DepthSort
 {
     public abstract class Item
     {
-        public abstract void Render(global::Liberty.Engine.Cameras.IRenderCamera camera);
+        public abstract void Render(IRenderCamera camera);
 
         public float DistanceSquared;
     }
@@ -21,10 +23,7 @@ public static class DepthSort
             this.DistanceSquared = distanceSquared;
         }
 
-        public override void Render(global::Liberty.Engine.Cameras.IRenderCamera camera)
-        {
-            Object.Draw(camera, Lod.Clone(), null);
-        }
+        public override void Render(IRenderCamera camera) => Object.Draw(camera, Lod.Clone(), null);
 
         public ClientGameObject Object;
         public ObjectLod Lod = new();
@@ -50,15 +49,9 @@ public static class DepthSort
             }
         }
 
-        public void AddNear(DepthSort.Item item)
-        {
-            Add(ListIndex.Near, item);
-        }
+        public void AddNear(DepthSort.Item item) => Add(ListIndex.Near, item);
 
-        public void AddFar(DepthSort.Item item)
-        {
-            Add(ListIndex.Far, item);
-        }
+        public void AddFar(DepthSort.Item item) => Add(ListIndex.Far, item);
 
         public void AddObject(ClientGameObject @object, EngineCamera camera)
         {
@@ -72,7 +65,7 @@ public static class DepthSort
                     camera.SetClip(camera.ZNear, CameraDistances.MaxZFar);
                     ObjectLod farLod = @object.GetLod(camera, null);
                     camera.SetClip(camera.ZNear, FarDistance);
-                    if (farLod.Visibility >= global::Liberty.Engine.Cameras.Visibility.PartiallyVisible && farLod.Level < LodLevel.BeyondLodRange)
+                    if (farLod.Visibility >= Visibility.PartiallyVisible && farLod.Level < LodLevel.BeyondLodRange)
                     {
                         float immersion = 0.0f;
                         if (@object.GetZone(ref immersion) == null)
@@ -130,7 +123,7 @@ public static class DepthSort
             }
 
             ObjectLod lod = @object.GetLod(camera, null);
-            if (lod.Visibility < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
+            if (lod.Visibility < Visibility.PartiallyVisible || lod.Level >= LodLevel.BeyondLodRange)
             {
                 return;
             }
@@ -189,7 +182,7 @@ public static class DepthSort
         {
             camera.SetClip(camera.ZNear, FarDistance);
             SetDepth(true);
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
 
             if (CameraNebula.State == NebulaView.None)
             {
@@ -220,10 +213,10 @@ public static class DepthSort
             }
             CameraNebula.RequiredCurrent.DrawFog(camera);
 
-            foreach (StarEffects.Star star in StarEffects.GetStars())
+            foreach (StarEffects.Star star in StarEffects.Stars)
             {
-                float size = CameraNebula.RequiredCurrent.GetSunBurnthroughScaler();
-                float alpha = CameraNebula.RequiredCurrent.GetSunBurnthroughIntensity() * CameraNebula.RequiredCurrent.GetFogAmount();
+                float size = CameraNebula.RequiredCurrent.SunBurnthroughScaler;
+                float alpha = CameraNebula.RequiredCurrent.SunBurnthroughIntensity * CameraNebula.RequiredCurrent.FogAmount;
                 star.DrawParts(camera, alpha, size);
             }
 
@@ -243,18 +236,15 @@ public static class DepthSort
         internal const float HiddenImmersion = 0.25f;
         internal const float NearDistanceSquared = (float)(200.0f * 200.0f);
 
-        internal static void Add(ListIndex list, DepthSort.Item item)
-        {
-            s_lists[(int)list].Add(item);
-        }
+        internal static void Add(ListIndex list, DepthSort.Item item) => s_lists[(int)list].Add(item);
 
         internal static void SetDepth(bool enabled)
         {
-            RenderHost.Pipeline.SetZEnable(enabled);
-            RenderHost.Pipeline.SetZWriteEnable(enabled);
+            RenderHost.Pipeline.States.ZEnable = enabled;
+            RenderHost.Pipeline.States.ZWriteEnable = enabled;
         }
     }
-    public static DepthSort.ItemLists Lists = new();
+    public static readonly DepthSort.ItemLists Lists = new();
 
     public enum ListIndex
     {
@@ -266,7 +256,7 @@ public static class DepthSort
         Count,
     }
 
-    internal static List<DepthSort.Item>[] s_lists = Arrays.New((int)ListIndex.Count, () => new List<DepthSort.Item>());
+    internal static readonly List<DepthSort.Item>[] s_lists = Arrays.New((int)ListIndex.Count, () => new List<DepthSort.Item>());
 
     public static void Shutdown()
     {

@@ -1,3 +1,5 @@
+using System.Collections;
+
 namespace Liberty.Game.Server.Bases;
 
 public class IdAllocator
@@ -26,6 +28,6 @@ public class IdAllocator
     }
 
     private const uint IdCount = 4096;
-    private global::System.Collections.BitArray _used = new((int)IdCount);
+    private BitArray _used = new((int)IdCount);
     private uint _lastAllocated = 0;
 }

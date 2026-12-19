@@ -35,16 +35,6 @@ public static unsafe partial class User32
 
     public static readonly nint DpiAwarenessPerMonitorV2 = -4;
 
-    public const uint WmDestroy = 0x0002;
-    public const uint WmClose = 0x0010;
-    public const uint WmActivateApp = 0x001C;
-    public const uint WmSetFocus = 0x0007;
-    public const uint WmKillFocus = 0x0008;
-    public const uint WmInput = 0x00FF;
-    public const uint WmKeyDown = 0x0100;
-    public const uint WmSysKeyDown = 0x0104;
-    public const uint WmMouseMove = 0x0200;
-
     public const int MetricScreenWidth = 0;
     public const int MetricScreenHeight = 1;
     public const int MetricVirtualScreenLeft = 76;
@@ -52,12 +42,88 @@ public static unsafe partial class User32
     public const int MetricVirtualScreenWidth = 78;
     public const int MetricVirtualScreenHeight = 79;
 
+    public delegate nint WindowProcedure(nint window, WindowMessage message, nuint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Message
+    {
+        public nint Window;
+        public WindowMessage Id;
+        public nuint WParam;
+        public nint LParam;
+        public uint Time;
+        public Point Point;
+        public uint Private;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MonitorInfo
+    {
+        public uint Size;
+        public Rect Monitor;
+        public Rect Work;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RawInputDevice
+    {
+        public ushort UsagePage;
+        public ushort Usage;
+        public uint Flags;
+        public nint Target;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RawInputHeader
+    {
+        public uint Type;
+        public uint Size;
+        public nint Device;
+        public nuint WParam;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RawMouse
+    {
+        public ushort Flags;
+        private readonly ushort alignment;
+        public ushort ButtonFlags;
+        public short ButtonData;
+        public uint RawButtons;
+        public int LastX;
+        public int LastY;
+        public uint ExtraInformation;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RawMouseInput
+    {
+        public RawInputHeader Header;
+        public RawMouse Mouse;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WindowClass
+    {
+        public uint Size;
+        public uint Style;
+        public delegate* unmanaged[Stdcall]<nint, WindowMessage, nuint, nint, nint> Procedure;
+        public int ClassExtra;
+        public int WindowExtra;
+        public nint Instance;
+        public nint Icon;
+        public nint Cursor;
+        public nint Background;
+        public void* MenuName;
+        public void* ClassName;
+        public nint SmallIcon;
+    }
+
     private static WindowProcedure? s_windowProcedure;
 
     private static WindowProcedure RegisteredProcedure =>
         s_windowProcedure ?? throw new InvalidOperationException("No window class is registered.");
-
-    private static WindowProcedure? s_dialogProcedure;
 
     public static ushort RegisterWindowClass(string name, uint style, nint instance, nint icon, nint cursor, nint background,
         WindowProcedure procedure)
@@ -81,24 +147,8 @@ public static unsafe partial class User32
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static nint WindowClassProcedure(nint window, uint message, nuint wParam, nint lParam) =>
+    private static nint WindowClassProcedure(nint window, WindowMessage message, nuint wParam, nint lParam) =>
         RegisteredProcedure(window, message, wParam, lParam);
-
-    public static nint RunDialog(nint instance, byte[] template, nint owner, WindowProcedure procedure)
-    {
-        s_dialogProcedure = procedure;
-        nint result;
-        fixed (byte* bytes = template)
-        {
-            result = DialogBoxIndirectParamW(instance, bytes, owner, &DialogProcedure, 0);
-        }
-        s_dialogProcedure = null;
-        return result;
-    }
-
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static nint DialogProcedure(nint dialog, uint message, nuint wParam, nint lParam) =>
-        s_dialogProcedure != null ? s_dialogProcedure(dialog, message, wParam, lParam) : 0;
 
     [LibraryImport("user32.dll")]
     private static partial ushort RegisterClassExW(WindowClass* windowClass);
@@ -108,7 +158,7 @@ public static unsafe partial class User32
         int width, int height, nint parent, nint menu, nint instance, nint parameter);
 
     [LibraryImport("user32.dll")]
-    public static partial nint DefWindowProcW(nint window, uint message, nuint wParam, nint lParam);
+    public static partial nint DefWindowProcW(nint window, WindowMessage message, nuint wParam, nint lParam);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -228,17 +278,14 @@ public static unsafe partial class User32
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool PostMessageW(nint window, uint message, nuint wParam, nint lParam);
+    public static partial bool PostMessageW(nint window, WindowMessage message, nuint wParam, nint lParam);
 
     [LibraryImport("user32.dll")]
-    public static partial nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);
+    public static partial nint SendMessageW(nint window, WindowMessage message, nuint wParam, nint lParam);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowTextW(nint window, string text);
-
-    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    public static partial int MessageBoxW(nint owner, string? text, string? caption, uint type);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -252,67 +299,9 @@ public static unsafe partial class User32
     public static partial bool EndDialog(nint dialog, nint result);
 
     [LibraryImport("user32.dll")]
-    private static partial nint DialogBoxIndirectParamW(nint instance, byte* template, nint owner,
-        delegate* unmanaged[Stdcall]<nint, uint, nuint, nint, nint> procedure, nint parameter);
+    internal static partial nint DialogBoxIndirectParamW(nint instance, byte* template, nint owner,
+        delegate* unmanaged[Stdcall]<nint, WindowMessage, nuint, nint, nint> procedure, nint parameter);
 
     [LibraryImport("user32.dll")]
     public static partial nint LoadIconW(nint instance, nint name);
-
-    [LibraryImport("user32.dll")]
-    public static partial short GetKeyState(int virtualKey);
-
-    public static bool GetKeyboardState(Span<byte> keys)
-    {
-        if (keys.Length < VirtualKeyCount)
-        {
-            throw new ArgumentException("256 bytes", nameof(keys));
-        }
-        fixed (byte* state = keys)
-        {
-            return GetKeyboardStateImport(state) != 0;
-        }
-    }
-
-    [LibraryImport("user32.dll", EntryPoint = "GetKeyboardState")]
-    private static partial int GetKeyboardStateImport(byte* keys);
-
-    [LibraryImport("user32.dll")]
-    public static partial uint MapVirtualKeyW(uint code, uint mapType);
-
-    public static int ToUnicode(uint virtualKey, uint scanCode, ReadOnlySpan<byte> keyState, Span<char> buffer, uint flags)
-    {
-        if (keyState.Length < VirtualKeyCount)
-        {
-            throw new ArgumentException("256 bytes", nameof(keyState));
-        }
-        fixed (byte* state = keyState)
-        fixed (char* characters = buffer)
-        {
-            return ToUnicodeImport(virtualKey, scanCode, state, characters, buffer.Length, flags);
-        }
-    }
-
-    [LibraryImport("user32.dll", EntryPoint = "ToUnicode")]
-    private static partial int ToUnicodeImport(uint virtualKey, uint scanCode, byte* keyState, char* buffer, int size, uint flags);
-
-    public static string GetKeyNameText(int lParam, int size)
-    {
-        if (size <= 0)
-        {
-            return "";
-        }
-        char* buffer = stackalloc char[size];
-        int length = GetKeyNameTextW(lParam, buffer, size);
-        return length > 0 ? new string(buffer, 0, length) : "";
-    }
-
-    [LibraryImport("user32.dll")]
-    private static partial int GetKeyNameTextW(int lParam, char* buffer, int size);
-
-    public const uint QueueAllInput = 0x04FF;
-
-    public const int VirtualKeyCount = 256;
-
-    [LibraryImport("user32.dll")]
-    public static partial uint MsgWaitForMultipleObjects(uint count, in nint handles, int waitAll, uint milliseconds, uint wakeMask);
 }

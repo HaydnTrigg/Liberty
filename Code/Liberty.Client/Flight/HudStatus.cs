@@ -17,17 +17,17 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public int FireAllGroup;
 
-    public TextControl[] NameTexts = new TextControl[WeaponRowCount];
+    public readonly TextControl[] NameTexts = new TextControl[WeaponRowCount];
 
-    public TextControl[] NumberTexts = new TextControl[WeaponRowCount];
+    public readonly TextControl[] NumberTexts = new TextControl[WeaponRowCount];
 
-    public TextControl[] AmmoTexts = new TextControl[WeaponRowCount];
+    public readonly TextControl[] AmmoTexts = new TextControl[WeaponRowCount];
 
     public WindowControl CloseButton;
 
     public float SecondsSinceRefresh;
 
-    public List<WeaponEntry> Weapons = [];
+    public readonly List<WeaponEntry> Weapons = [];
 
     public WindowControl MinimizedFrame;
 
@@ -59,11 +59,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public bool ModeTextShown;
 
-    public WString TradeLaneName = new();
+    public readonly WString TradeLaneName = new();
 
     public WindowControl LootButton;
 
-    public List<HardpointGroup> HardpointGroups = [];
+    public readonly List<HardpointGroup> HardpointGroups = [];
 
     public ButtonScalerState ButtonScalerState { get; } = new();
 
@@ -114,11 +114,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         InterfaceStatePending = true;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Instance = null;
         TradeLaneName.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     [MemberNotNull(nameof(CloseButton), nameof(MinimizedFrame), nameof(RepairButton), nameof(RepairCountText),
@@ -294,11 +294,9 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             s_lastHudMouseSteering = Hud.IsMouseSteering();
         }
 
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship != null)
+        if (Ship.Cast(Space.GetPlayer()) is { } ship)
         {
-            BehaviorManager? behavior = ship.GetBehaviorInterface();
-            if (behavior != null)
+            if (ship.GetBehaviorInterface() is { } behavior)
             {
                 if (!behavior.Port.Steerable && !ship.IsUsingTradelane() && behavior.Port.Kind != DockingPortKind.None)
                 {
@@ -306,8 +304,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                     ModeText.Show();
                     CancelText.Hide();
                     ModeTextShown = true;
-                    SpaceObject? target = ship.GetTarget();
-                    if (target != null)
+                    if (ship.GetTarget() is { } target)
                     {
                         SimpleObject simple = (SimpleObject)target.RequiredCommonObject;
                         if (simple.Type == ObjectType.TradelaneRing &&
@@ -364,7 +361,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             if (WeaponGroups.Instance.Find(0) == -1)
             {
                 WeaponGroups.Instance.Store(0);
-                WeaponGroups.Instance.SetCurrent(0);
+                WeaponGroups.Instance.Current = 0;
             }
             else
             {
@@ -436,30 +433,30 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         GunEquip? gun = GunEquip.Cast(equipment);
         if (equipment.IsActive() && gun != null)
         {
-            gun.SetTarget(simple, ship.GetSubTarget());
+            gun.SetTarget(simple, ship.SubTarget);
         }
-        WeaponGroups.Instance.Store(WeaponGroups.Instance.GetCurrent());
+        WeaponGroups.Instance.Store(WeaponGroups.Instance.Current);
     }
 
     public void FireKind(EquipType kind)
     {
-        ClientGameObject? @object = Space.GetPlayer();
-        if (@object == null)
+        if (Space.GetPlayer() is not { } @object)
         {
             return;
         }
-        EquippedObject? equippedObject = EquippedObject.Cast(@object.Link.CommonObject);
-        if (equippedObject == null)
+        if (EquippedObject.Cast(@object.Link.CommonObject) is not { } equippedObject)
         {
             return;
         }
 
-        global::System.Span<ushort> ids = stackalloc ushort[MaxFiredWeapons];
+        Span<ushort> ids = stackalloc ushort[MaxFiredWeapons];
         int count = 0;
-        EquipTraverser traverser = new(kind);
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null && count < MaxFiredWeapons;
-             equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment(kind))
         {
+            if (count >= MaxFiredWeapons)
+            {
+                break;
+            }
             ids[count++] = equipment.GetId();
         }
         if (count != 0)
@@ -474,14 +471,13 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return;
         }
-        ClientGameObject? @object = Space.GetPlayer();
-        if (@object == null)
+        if (Space.GetPlayer() is not { } @object)
         {
             return;
         }
         ushort id = Weapons[(int)index].SubObject;
-        Vector aim = HudTargetableObjects.Required.GetAim();
-        @object.FireWeapons(new global::System.ReadOnlySpan<ushort>(in id), 1, aim, Player.ClientId);
+        Vector aim = HudTargetableObjects.Required.Aim;
+        @object.FireWeapons(new ReadOnlySpan<ushort>(in id), 1, aim, Player.ClientId);
     }
 
     public void ToggleListedWeapon(uint index)
@@ -496,17 +492,14 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public void ChooseGroup(int group)
     {
-        WeaponGroups.Instance.Store(WeaponGroups.Instance.GetCurrent());
-        WeaponGroups.Instance.SetCurrent(group);
+        WeaponGroups.Instance.Store(WeaponGroups.Instance.Current);
+        WeaponGroups.Instance.Current = group;
         WeaponGroups.Instance.Activate(group);
         FireAllGroup = group;
         SecondsSinceRefresh = RefreshInterval;
     }
 
-    public void StoreGroup(int group)
-    {
-        WeaponGroups.Instance.Store(group);
-    }
+    public void StoreGroup(int group) => WeaponGroups.Instance.Store(group);
 
     public override bool Handle(UserCommand @event)
     {
@@ -516,7 +509,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
         if (NeuroNet.IsUnavailable())
         {
-            if (@event == UserCommand.Afterburn && !KeyMap.GetState().Down)
+            if (@event == UserCommand.Afterburn && !KeyMap.State.Down)
             {
                 PlayerControls.SetAfterburner(false);
             }
@@ -527,8 +520,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return false;
         }
-        Ship? ship = Ship.Cast(player);
-        if (ship == null)
+        if (Ship.Cast(player) is not { } ship)
         {
             return false;
         }
@@ -586,7 +578,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 return true;
 
             case UserCommand.Afterburn:
-                KeyMap.SendEvent(KeyMap.GetState().Down ? UserCommand.AfterburnOn : UserCommand.AfterburnOff, false);
+                KeyMap.SendEvent(KeyMap.State.Down ? UserCommand.AfterburnOn : UserCommand.AfterburnOff, false);
                 return true;
             case UserCommand.AfterburnOn:
                 PlayerControls.SetAfterburner(true);
@@ -694,12 +686,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 Equip? shield = null;
                 if (batteries != null)
                 {
-                    EquipTraverser traverser = new(EquipType.Shield);
-                    for (shield = ship.EquipManager.Traverse(traverser); shield != null;
-                         shield = ship.EquipManager.Traverse(traverser))
+                    foreach (Equip candidate in ship.EquipManager.Equipment(EquipType.Shield))
                     {
-                        if (shield.GetRelativeHealth() < 1.0f && shield.GetMaxHitPoints() > 0.0f)
+                        if (candidate.GetRelativeHealth() < 1.0f && candidate.GetMaxHitPoints() > 0.0f)
                         {
+                            shield = candidate;
                             break;
                         }
                     }
@@ -725,8 +716,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     {
         bool tradelane = false;
         bool formation = false;
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship != null)
+        if (Ship.Cast(Space.GetPlayer()) is { } ship)
         {
             if (ship.IsUsingTradelane())
             {
@@ -779,8 +769,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
             return;
         }
 
-        string format = "";
-        ResourceStrings.Load(IdsPressToReturnToFreeFlight, ref format, NeuroNet.BufferSize);
+        string format = ResourceStrings.Load(IdsPressToReturnToFreeFlight, NeuroNet.BufferSize);
         string key = "???";
         UserCommand command;
         if (TurretView)
@@ -806,19 +795,18 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public void FireGroup(int group)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
-        Vector aim = HudTargetableObjects.Required.GetAim();
+        Vector aim = HudTargetableObjects.Required.Aim;
         if (group == FireAllGroup)
         {
             player.FireWeapons(default, 0, aim, Player.ClientId);
         }
         else
         {
-            global::System.Span<ushort> ids = stackalloc ushort[16];
+            Span<ushort> ids = stackalloc ushort[16];
             int count = WeaponGroups.Instance.GetWeapons(group, ids, 16);
             if (count > 0)
             {
@@ -925,23 +913,23 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public void FireSeeking(SeekingWeaponKind kind)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
-        Ship? ship = Ship.Cast(player.Link.CommonObject);
-        if (ship == null)
+        if (Ship.Cast(player.Link.CommonObject) is not { } ship)
         {
             return;
         }
 
         int count = 0;
-        global::System.Span<ushort> weapons = stackalloc ushort[MaxFiredWeapons];
-        EquipTraverser traverser = new(EquipType.Gun);
-        for (GunEquip? gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)); gun != null && count < MaxFiredWeapons;
-             gun = GunEquip.Cast(ship.EquipManager.Traverse(traverser)))
+        Span<ushort> weapons = stackalloc ushort[MaxFiredWeapons];
+        foreach (GunEquip gun in ship.EquipManager.Equipment(EquipType.Gun))
         {
+            if (count >= MaxFiredWeapons)
+            {
+                break;
+            }
             if (gun.MunitionArchetype().Seeker == Archetype.Munition.SeekerType.None)
             {
                 continue;
@@ -994,7 +982,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
         if (count != 0)
         {
-            Vector aim = HudTargetableObjects.Required.GetAim();
+            Vector aim = HudTargetableObjects.Required.Aim;
             player.FireWeapons(weapons, (uint)count, aim, Player.ClientId);
         }
     }
@@ -1013,13 +1001,12 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return 0;
         }
-        ArchetypeId archetypeId = Player.GetShipArchetype();
+        ArchetypeId archetypeId = Player.ShipArchetype;
         if (archetypeId == ArchetypeId.None)
         {
             return 0;
         }
-        Archetype.Ship? ship = Archetype.GetShip(archetypeId);
-        if (ship == null)
+        if (Archetype.GetShip(archetypeId) is not { } ship)
         {
             return 0;
         }
@@ -1063,16 +1050,11 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
     {
         Weapons.Clear();
         List<WeaponEntry> unordered = [];
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
         {
-            EquippedObject? ship = EquippedObject.Cast(player.Link.CommonObject);
-            if (ship != null)
+            if (EquippedObject.Cast(player.Link.CommonObject) is { } ship)
             {
-                EquipTraverser traverser = new(EquipType.Launchers);
-                EquipManager equipment = ship.EquipManager;
-                for (LauncherEquip? launcher = LauncherEquip.Cast(equipment.Traverse(traverser)); launcher != null;
-                     launcher = LauncherEquip.Cast(equipment.Traverse(traverser)))
+                foreach (LauncherEquip launcher in ship.EquipManager.Equipment(EquipType.Launchers))
                 {
                     Archetype.Equipment archetype = launcher.GetArchetype();
                     string? hardpoint = null;
@@ -1131,8 +1113,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         for (int weaponIndex = (int)FirstWeapon; weaponIndex < count; weaponIndex++)
         {
             WeaponEntry entry = Weapons[weaponIndex];
-            string text = "";
-            ResourceStrings.Load(entry.IdsName, ref text, NeuroNet.BufferSize);
+            string text = ResourceStrings.Load(entry.IdsName, NeuroNet.BufferSize);
             NameTexts[row].Show();
             NumberTexts[row].Show();
             NameTexts[row].ReplaceText(text);
@@ -1223,8 +1204,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         {
             return false;
         }
-        Ship? ship = Ship.Cast(player);
-        if (ship == null)
+        if (Ship.Cast(player) is not { } ship)
         {
             return false;
         }
@@ -1248,8 +1228,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     public void TractorLoot()
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
         {
             return;
         }
@@ -1269,8 +1248,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         for (int lootIndex = 0; lootIndex < count; lootIndex++)
         {
             float value = 0.0f;
-            Loot? item = Loot.Cast(loot[lootIndex].GetCommonObject());
-            if (item != null)
+            if (Loot.Cast(loot[lootIndex].GetCommonObject()) is { } item)
             {
                 Archetype.Equipment archetype = item.RequiredContents;
                 ArchetypeId id = archetype.GetId();
@@ -1284,8 +1262,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
                 }
                 else
                 {
-                    GoodInfo? good = GoodList.FindById(GoodList.GetGoodId(id));
-                    if (good != null)
+                    if (GoodList.FindById(GoodList.GetGoodId(id)) is { } good)
                     {
                         value = good.Price;
                     }
@@ -1310,11 +1287,7 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
         }
         while (!sorted);
 
-        ClientShip? ship = ClientShip.Cast(player);
-        if (ship != null)
-        {
-            ship.TractorAll(loot);
-        }
+        ClientShip.Cast(player)?.TractorAll(loot);
     }
 
     public static HudStatus? Instance;
@@ -1341,9 +1314,9 @@ public class HudStatus : HudTargetBase, IButtonScaler, IHudItem
 
     internal static bool s_autoLevel = true;
 
-    internal static bool s_autoAvoidance = false;
+    internal static bool s_autoAvoidance;
 
-    internal static bool s_lastHudShown = false;
+    internal static bool s_lastHudShown;
 
-    internal static bool s_lastHudMouseSteering = false;
+    internal static bool s_lastHudMouseSteering;
 }

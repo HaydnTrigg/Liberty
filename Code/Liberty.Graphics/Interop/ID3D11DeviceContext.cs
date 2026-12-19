@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using Liberty.Platform.Interop;
 
 namespace Liberty.Graphics.Interop;
@@ -135,19 +136,16 @@ public sealed unsafe class ID3D11DeviceContext(nint pointer) : ComObject(pointer
         }
     }
 
-    public void CopySubresourceRegion(ComObject destination, uint destinationSubresource, ComObject source, uint sourceSubresource) =>
-        ((delegate* unmanaged[Stdcall]<nint, nint, uint, uint, uint, uint, nint, uint, Box*, void>)Method(46))(
-            Pointer, destination.Pointer, destinationSubresource, 0, 0, 0, source.Pointer, sourceSubresource, null);
-
     public void CopyResource(ComObject destination, ComObject source) =>
         ((delegate* unmanaged[Stdcall]<nint, nint, nint, void>)Method(47))(Pointer, destination.Pointer, source.Pointer);
 
-    public void UpdateSubresource<T>(ComObject resource, uint subresource, ReadOnlySpan<T> values, uint rowPitch) where T : unmanaged
+    public void UpdateSubresource<T>(ComObject resource, uint subresource, ReadOnlySpan<T> values, uint rowPitch, Box? region = null) where T : unmanaged
     {
+        Box box = region ?? default;
         fixed (T* data = values)
         {
             ((delegate* unmanaged[Stdcall]<nint, nint, uint, Box*, void*, uint, uint, void>)Method(48))(
-                Pointer, resource.Pointer, subresource, null, data, rowPitch, 0);
+                Pointer, resource.Pointer, subresource, region.HasValue ? &box : null, data, rowPitch, 0);
         }
     }
 
@@ -160,17 +158,8 @@ public sealed unsafe class ID3D11DeviceContext(nint pointer) : ComObject(pointer
         }
     }
 
-    public void ClearRenderTargetView(ID3D11RenderTargetView? view, ReadOnlySpan<float> color)
-    {
-        if (color.Length < 4)
-        {
-            throw new ArgumentException("r, g, b and a", nameof(color));
-        }
-        fixed (float* values = color)
-        {
-            ((delegate* unmanaged[Stdcall]<nint, nint, float*, void>)Method(50))(Pointer, view?.Pointer ?? 0, values);
-        }
-    }
+    public void ClearRenderTargetView(ID3D11RenderTargetView? view, Vector4 color) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, Vector4*, void>)Method(50))(Pointer, view?.Pointer ?? 0, &color);
 
     public void ClearDepthStencilView(ID3D11DepthStencilView? view, uint flags, float depth, byte stencil) =>
         ((delegate* unmanaged[Stdcall]<nint, nint, uint, float, byte, void>)Method(53))(Pointer, view?.Pointer ?? 0, flags, depth, stencil);

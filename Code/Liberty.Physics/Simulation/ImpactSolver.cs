@@ -78,13 +78,6 @@ internal ref struct ImpactSolver
 		Core core = Cores[coreIndex];
 		core.Speed.Set(in _translationSpeed[coreIndex]);
 		core.RotationSpeed.Set(in _rotationSpeed[coreIndex]);
-		AnomalyLimits anomalyLimits = core.Environment.GetAnomalyLimits();
-
-		if (core.ImpactsSinceLastPsi > anomalyLimits.GetMaxCollisionsPerPsi())
-		{
-			AnomalyManager anomalyManager = core.Environment.GetAnomalyManager();
-			core.TemporarilyUnmovable = anomalyManager.MaxCollisionsExceededCheckFreezing();
-		}
 	}
 
 	private void UndoPush()
@@ -121,8 +114,7 @@ internal ref struct ImpactSolver
 		translation.Set(in _translationSpeed[1]);
 		Cores[1].GetSurfaceSpeedOnTest(in SecondObjectPoint, in translation, in rotation, ref secondSurfaceSpeed);
 
-		FloatPoint relativeSpeedWorld = default;
-		relativeSpeedWorld.Subtract(in secondSurfaceSpeed, in firstSurfaceSpeed);
+		FloatPoint relativeSpeedWorld = secondSurfaceSpeed - firstSurfaceSpeed;
 
 		float distanceVelocity = relativeSpeedWorld.DotProduct(in separationDirection);
 		if (panicMode)
@@ -218,8 +210,8 @@ internal ref struct ImpactSolver
 		_secondWorldFromCore = ref Cores[1].WorldFromCoreLastPsi;
 
 		float firstMass, secondMass;
-		firstMass = Cores[0].GetMass();
-		secondMass = Cores[1].GetMass();
+		firstMass = Cores[0].Mass;
+		secondMass = Cores[1].Mass;
 		if (Cores[0].PhysicallyUnmovable)
 		{
 			firstMass = secondMass * 10000000.0f;
@@ -304,24 +296,20 @@ internal ref struct ImpactSolver
 
 		if (Cores[0].TemporarilyUnmovable | Cores[1].TemporarilyUnmovable)
 		{
-			{
-				Core core = Cores[0];
-				core.TemporarilyUnmovable = !core.PhysicallyUnmovable;
-				core.SpeedChange.Add(in core.Speed);
-				core.RotationSpeedChange.Add(in core.RotationSpeed);
-				core.Speed.SetToZero();
-				core.RotationSpeed.SetToZero();
-				pushedCores[0] = core;
-			}
-			{
-				Core core = Cores[1];
-				core.TemporarilyUnmovable = !core.PhysicallyUnmovable;
-				core.SpeedChange.Add(in core.Speed);
-				core.RotationSpeedChange.Add(in core.RotationSpeed);
-				core.Speed.SetToZero();
-				core.RotationSpeed.SetToZero();
-				pushedCores[1] = core;
-			}
+			Core core = Cores[0];
+			core.TemporarilyUnmovable = !core.PhysicallyUnmovable;
+			core.SpeedChange.Add(in core.Speed);
+			core.RotationSpeedChange.Add(in core.RotationSpeed);
+			core.Speed.SetToZero();
+			core.RotationSpeed.SetToZero();
+			pushedCores[0] = core;
+			core = Cores[1];
+			core.TemporarilyUnmovable = !core.PhysicallyUnmovable;
+			core.SpeedChange.Add(in core.Speed);
+			core.RotationSpeedChange.Add(in core.RotationSpeed);
+			core.Speed.SetToZero();
+			core.RotationSpeed.SetToZero();
+			pushedCores[1] = core;
 		}
 
 		return;
@@ -329,9 +317,6 @@ internal ref struct ImpactSolver
 
 	private void DelayDecision(Span<Core?> pushedCores)
 	{
-		Cores[0].ImpactsSinceLastPsi = (short)(Cores[0].ImpactsSinceLastPsi + (Cores[0].PhysicallyUnmovable ? 0 : 1));
-		Cores[1].ImpactsSinceLastPsi = (short)(Cores[1].ImpactsSinceLastPsi + (Cores[1].PhysicallyUnmovable ? 0 : 1));
-
 		if (_delayingIsAllowed)
 		{
 			int delayedCoreIndex;
@@ -359,18 +344,16 @@ internal ref struct ImpactSolver
 				delayerTranslationSpeed.Set(in Cores[delayedCoreIndex].Speed);
 
 				float closingSpeed;
+				FloatPoint relativeWorldSpeed = default;
+				Core.GetSurfaceSpeedDifferenceOnTest(Cores[delayedCoreIndex], Cores[otherCoreIndex],
+					in ObjectPoint(delayedCoreIndex), in ObjectPoint(otherCoreIndex),
+					in delayerTranslationSpeed, in delayerRotationSpeed,
+					in otherTranslationSpeed, in otherRotationSpeed,
+					ref relativeWorldSpeed);
+				closingSpeed = relativeWorldSpeed.DotProduct(in SurfaceNormal);
+				if (delayedCoreIndex != 0)
 				{
-					FloatPoint relativeWorldSpeed = default;
-					Core.GetSurfaceSpeedDifferenceOnTest(Cores[delayedCoreIndex], Cores[otherCoreIndex],
-						in ObjectPoint(delayedCoreIndex), in ObjectPoint(otherCoreIndex),
-						in delayerTranslationSpeed, in delayerRotationSpeed,
-						in otherTranslationSpeed, in otherRotationSpeed,
-						ref relativeWorldSpeed);
-					closingSpeed = relativeWorldSpeed.DotProduct(in SurfaceNormal);
-					if (delayedCoreIndex != 0)
-					{
-						closingSpeed *= -1.0f;
-					}
+					closingSpeed *= -1.0f;
 				}
 
 				if (closingSpeed < -_rescueSpeed * 1.0f / SafetyFactorForDelay)
@@ -379,7 +362,6 @@ internal ref struct ImpactSolver
 					ClearCoreChangeValues();
 					ConfirmImpact(1 - delayedCoreIndex);
 					DelayOfImpact(delayedCoreIndex);
-					Cores[delayedCoreIndex].ImpactsSinceLastPsi--;
 					return;
 				}
 			}

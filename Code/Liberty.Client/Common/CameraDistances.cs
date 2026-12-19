@@ -21,7 +21,7 @@ public static class CameraDistances
     internal const float FadeRange = 1000.0f;
     internal const float DefaultFadeDistance = 20000.0f;
 
-    public static float MaxZFar = 250000.0f;
+    public static readonly float MaxZFar = 250000.0f;
 
     public static float FarDistance = CameraDistances.DefaultFadeDistance + CameraDistances.FadeRange;
 

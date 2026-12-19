@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -6,10 +7,6 @@ public static class Loadout
 {
     public class Map
     {
-        public Map()
-        {
-        }
-
         public IdString Nickname = new();
         public EquipmentItemVector Equipment = new();
         public SubObjectIds.EquipmentIdMaker Maker = new();
@@ -44,7 +41,7 @@ public static class Loadout
                 {
                     if (loadout == null && (ini.IsValue("equip") || ini.IsValue("cargo")))
                     {
-                        GameLog.Warning($"{file}: [Loadout] {ini.GetValueName()} line before the nickname ignored");
+                        Log.Warning($"{file}: [Loadout] {ini.GetValueName()} line before the nickname ignored");
                     }
                     else if (ini.IsValue("nickname"))
                     {
@@ -68,7 +65,7 @@ public static class Loadout
                     {
                         loadout.Equipment.Equip.Add(new EquipmentItem());
                         ReadEquipLine(ini, loadout.Equipment.Equip[^1]);
-                        loadout.Equipment.Equip[^1].SetId(loadout.Maker.CreateEquipmentId());
+                        loadout.Equipment.Equip[^1].Id = loadout.Maker.CreateEquipmentId();
                     }
                     else if (loadout != null && ini.IsValue("cargo"))
                     {
@@ -78,7 +75,7 @@ public static class Loadout
                         bool combine = GoodList.IsCombinable(cargo.ArchetypeId) && cargo.IsInternal();
                         if (!loadout.Equipment.AddEquipmentItem(cargo, combine))
                         {
-                            loadout.Equipment.Equip[^1].SetId(loadout.Maker.CreateEquipmentId());
+                            loadout.Equipment.Equip[^1].Id = loadout.Maker.CreateEquipmentId();
                         }
                     }
                 }
@@ -86,7 +83,7 @@ public static class Loadout
         }
         else
         {
-            GameLog.Error($"unable to open Loadout file {file}");
+            Log.Error($"unable to open Loadout file {file}");
         }
 
         return s_loadouts.Count - count;
@@ -99,9 +96,9 @@ public static class Loadout
 
     public static void ReadEquipLine(IniFileReader ini, EquipmentItem item)
     {
-        item.SetEquipped(true);
+        item.Equipped = true;
         item.SetCount(1);
-        item.SetArchetypeId(ReadArchetype(ini));
+        item.ArchetypeId = ReadArchetype(ini);
 
         if (!ini.IsValueEmpty(1))
         {
@@ -114,14 +111,14 @@ public static class Loadout
 
         if (!ini.IsValueEmpty(2))
         {
-            item.SetStatus(ini.GetValueFloat(2));
+            item.Status = ini.GetValueFloat(2);
         }
     }
 
     public static void ReadCargoLine(IniFileReader ini, EquipmentItem item)
     {
-        item.SetEquipped(false);
-        item.SetArchetypeId(ReadArchetype(ini));
+        item.Equipped = false;
+        item.ArchetypeId = ReadArchetype(ini);
 
         if (!ini.IsValueEmpty(1))
         {
@@ -130,7 +127,7 @@ public static class Loadout
 
         if (!ini.IsValueEmpty(2))
         {
-            if (LeadingNumber.Real(ini.GetValueString(2)) != 0.0)
+            if (Numbers.ParseDouble(ini.GetValueString(2)) != 0.0)
             {
                 return;
             }
@@ -143,11 +140,11 @@ public static class Loadout
 
         if (!ini.IsValueEmpty(3))
         {
-            item.SetStatus(ini.GetValueFloat(3));
+            item.Status = ini.GetValueFloat(3);
         }
         if (!ini.IsValueEmpty(4))
         {
-            item.SetTemporary(ini.GetValueBool(4));
+            item.Temporary = ini.GetValueBool(4);
         }
     }
 
@@ -155,7 +152,7 @@ public static class Loadout
 
     internal static ArchetypeId ReadArchetype(IniFileReader ini)
     {
-        ArchetypeId id = new ArchetypeId((uint)LeadingNumber.WrappingInteger(ini.GetValueString(0)));
+        ArchetypeId id = new ArchetypeId((uint)Numbers.ParseInt(ini.GetValueString(0)));
         if (id != ArchetypeId.None)
         {
             return id;

@@ -1,4 +1,7 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Interface;
 
@@ -22,9 +25,9 @@ public class UIWindowDeform : Window3D
         Character.SetOrientation(characterTransform.Orientation);
     }
 
-    public EngineCharacter Character = new();
+    public readonly EngineCharacter Character = new();
 
-    public EngineCamera Camera = new();
+    public readonly EngineCamera Camera = new();
 
     public float BoxWidth;
 
@@ -44,19 +47,18 @@ public class UIWindowDeform : Window3D
         Camera.SetFovX(WindowManager.Camera.HalfFovX);
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ReleaseCharacter();
         Character.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void SetCostume(string? name)
     {
         ReleaseCharacter();
 
-        CostumeDescriptions? costumes = CostumeDescriptions.Get();
-        if (costumes == null)
+        if (CostumeDescriptions.Get() is not { } costumes)
         {
             return;
         }
@@ -71,7 +73,7 @@ public class UIWindowDeform : Window3D
         costumes.GetCostume((int)id, ref parts);
         if (!Character.Create(parts))
         {
-            GameLog.Notice($"Failed to create costume \"{name}\".");
+            Log.Notice($"Failed to create costume \"{name}\".");
             return;
         }
         if (Character.IsValid())
@@ -107,7 +109,7 @@ public class UIWindowDeform : Window3D
         WindowManager.Camera.PointToScreen(ref screenTopLeft.X, ref screenTopLeft.Y, ref screenTopLeft.Z, topLeft);
         WindowManager.Camera.PointToScreen(ref screenBottomRight.X, ref screenBottomRight.Y, ref screenBottomRight.Z, bottomRight);
 
-        global::Liberty.Engine.Cameras.ViewPane pane = new();
+        ViewPane pane = new();
         pane.Left = FloatToInt(screenTopLeft.X);
         pane.Top = FloatToInt(screenTopLeft.Y);
         pane.Right = FloatToInt(screenBottomRight.X);
@@ -139,11 +141,11 @@ public class UIWindowDeform : Window3D
     {
         if (Character.IsValid())
         {
-            global::System.Span<int> meshes = stackalloc int[4];
+            Span<int> meshes = stackalloc int[4];
             OpenGl.SetCamera(Camera);
             OpenGl.SetViewportToCamera(Camera);
-            RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+            RenderHost.Pipeline.States.CullMode = CullMode.Clockwise;
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
             Character.Deformable?.Deform(meshes, 0.0f);
             Character.Deformable?.Render(Camera, null);
             OpenGl.SetCamera(WindowManager.Camera);

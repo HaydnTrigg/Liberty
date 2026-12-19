@@ -6,5 +6,5 @@ internal interface ICollisionDelegator
 
 	void ChangeSpawnedMinDistanceCount(int change) {; }
 
-	int GetSpawnedMinDistanceCount() { return -1; }
+	int GetSpawnedMinDistanceCount() => -1;
 }

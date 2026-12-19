@@ -2,40 +2,31 @@ using System;
 using System.Collections.Generic;
 using Liberty.Engine.Scene;
 using Liberty.Engine.Scene.Animation;
-using Liberty.Files.FileSystems;
 using Liberty.Files.Profile;
+using Liberty.Files.Utf;
+using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Rendering.Materials;
 using Liberty.Rendering.Meshes;
 
 namespace Liberty.Rendering.Characters;
 
-public sealed class DeformableComponent(ProfileSection? section) : IEngineComponent
+public sealed class DeformableComponent(ProfileSection section, SceneEngine engine, RenderManager renderer, RenderPipeline pipeline, MaterialLibrary materials)
+    : IEngineComponent
 {
     private readonly Dictionary<uint, DeformableMesh> _meshes = [];
-    private SceneEngine? _engine;
-    private AnimationComponent? _animation;
 
-    public float DeformPeriod { get; } = section?.GetUnsigned("DeformRate", 0) is uint rate and not 0 ? 1.0f / rate : 0;
+    public float DeformPeriod { get; } = section.GetUnsigned("DeformRate", 0) is uint rate and not 0 ? 1.0f / rate : 0;
 
-    internal SceneEngine Engine => _engine ?? throw new InvalidOperationException("The deformable component is not initialized.");
+    internal SceneEngine Engine => engine;
 
-    private AnimationComponent Animation => _animation ?? throw new InvalidOperationException("The deformable component has no animation component.");
+    internal RenderManager Renderer => renderer;
 
-    public IDeformableGraphics? Graphics { get; set; }
+    internal RenderPipeline Pipeline => pipeline;
 
-    internal Func<int, int, bool>? CreateInstanceCallback { get; set; }
+    internal MaterialLibrary Materials => materials;
 
-    public bool Initialize(SceneEngine sceneEngine)
-    {
-        _engine = sceneEngine;
-        _animation = sceneEngine.GetComponent<AnimationComponent>();
-        if (_animation == null)
-        {
-            Log.Error("Deform: Initialize: Unable to acquire IID_IAnimation2, unable to continue");
-            return false;
-        }
-        return true;
-    }
+    internal Func<EngineInstance, bool>? CreateInstanceCallback { get; set; }
 
     public DeformableObject? Create(DeformPartDescription[] parts)
     {
@@ -44,7 +35,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
             return null;
         }
 
-        DeformableObject deformable = new(this, Engine, Animation);
+        DeformableObject deformable = new(this, Engine, Engine.Animation);
         if (deformable.Create(parts))
         {
             return deformable;
@@ -56,7 +47,7 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     public void Destroy(DeformableObject? deformable) => deformable?.Destroy();
 
-    internal DeformableMesh? CreateMesh(SkeletonInstance skeleton, FileSystem file, string name, bool dynamic)
+    internal DeformableMesh? CreateMesh(SkeletonInstance skeleton, UtfEntry mesh, string name, bool dynamic)
     {
         uint id = PartName.FromName(name).Crc;
         if (_meshes.TryGetValue(id, out DeformableMesh? cached))
@@ -68,23 +59,23 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
         DeformableMesh? result = null;
 
         DeformablePartArchetype archetype = new(this, name);
-        if (archetype.Load(skeleton, file))
+        if (archetype.Load(skeleton, mesh))
         {
             archetype.Dynamic = dynamic;
             result = archetype;
         }
         else
         {
-            int index = Engine.CreateArchetype(PartName.FromName(name), file);
-            if (index != SceneEngine.InvalidIndex)
+            ArchetypeLease? loaded = Engine.CreateArchetype(PartName.FromName(name), mesh);
+            if (loaded != null)
             {
-                if (Engine.GetComponent<RenderManagerComponent>()?.Renderer.QueryArchetype(index, typeof(VMeshPart)) is VMeshPart)
+                if (renderer.Part(loaded.Archetype) is VMeshPart)
                 {
-                    result = new RigidMesh(this, Engine, name, index);
+                    result = new RigidMesh(this, name, loaded);
                 }
                 else
                 {
-                    Engine.ReleaseArchetype(index);
+                    loaded.Dispose();
                 }
             }
         }
@@ -101,24 +92,5 @@ public sealed class DeformableComponent(ProfileSection? section) : IEngineCompon
 
     internal void RemoveMesh(uint id) => _meshes.Remove(id);
 
-    public void CreateArchetype(int archetype, FileSystem files)
-    {
-    }
-
-    public void DestroyArchetype(int archetype)
-    {
-    }
-
-    public void CreateInstance(int instance, int archetype)
-    {
-        CreateInstanceCallback?.Invoke(instance, archetype);
-    }
-
-    public void DestroyInstance(int instance)
-    {
-    }
-
-    public void UpdateInstance(int instance, float seconds)
-    {
-    }
+    public void CreateInstance(EngineInstance instance) => CreateInstanceCallback?.Invoke(instance);
 }

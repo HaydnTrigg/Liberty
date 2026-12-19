@@ -8,10 +8,7 @@ public class NpcShipArchetype
 {
     public NpcShipArchetype()
     {
-        ShipArchetype = ArchetypeId.None;
-        Loadout = 0;
         StateGraph = -1;
-        Level = 0;
     }
 
     public IdString Nickname = new();

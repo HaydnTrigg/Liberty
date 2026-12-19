@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics.CodeAnalysis;
+
 namespace Liberty.Game.Content.RandomMissions;
 
 public struct VignetteRange
@@ -36,10 +39,10 @@ public struct VignetteRange
 
     public override readonly int GetHashCode()
     {
-        return global::System.HashCode.Combine(Low, High);
+        return HashCode.Combine(Low, High);
     }
 
-    [global::System.Diagnostics.CodeAnalysis.UnscopedRef]
+    [UnscopedRef]
     public void AddAssign(in VignetteRange other)
     {
         Low += other.Low;

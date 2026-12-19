@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Flight;
 
 public class GroupCell
@@ -54,10 +56,10 @@ public class GroupCell
 
         if (Fade > 0.0f || tooNear)
         {
-            Vector direction = delta * (float)(1.0 / global::System.Math.Sqrt(distanceSquared));
+            Vector direction = delta * (float)(1.0 / Math.Sqrt(distanceSquared));
             float cosine = Vector.Dot(direction, Normal);
             Facing = cosine > 0.0f;
-            cosine = global::System.MathF.Abs(cosine);
+            cosine = MathF.Abs(cosine);
             if (cosine < EdgeFadeOut)
             {
                 Fade = 0.0f;

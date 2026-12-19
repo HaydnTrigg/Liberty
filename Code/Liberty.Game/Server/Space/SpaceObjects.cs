@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
 
@@ -38,18 +39,7 @@ public static class SpaceObjects
     {
         public LootInfo()
         {
-            System = SystemId.None;
-            ArchetypeId = ArchetypeId.None;
-            Infocard = StringId.None;
-            Owner = ObjectId.None;
-            Velocity = new Vector(0.0f, 0.0f, 0.0f);
-            Position = new Vector(0.0f, 0.0f, 0.0f);
-            AngularVelocity = new Vector(0.0f, 0.0f, 0.0f);
-            Count = 0;
-            HitPointsFraction = 0.0f;
             CanAiTractor = true;
-            IsMissionLoot = false;
-            FlaggedClient = ClientId.None;
             Orientation = Matrix3.Identity;
         }
 
@@ -103,19 +93,8 @@ public static class SpaceObjects
     {
         public ShipInfo()
         {
-            Controller = 0;
-            System = SystemId.None;
-            ArchetypeId = ArchetypeId.None;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
-            AngularVelocity = new Vector(0.0f, 0.0f, 0.0f);
-            Velocity = new Vector(0.0f, 0.0f, 0.0f);
-            Loadout = 0;
             Vibe = -1;
-            VoiceId = 0;
-            Base = BaseId.None;
             HitPoints = -1;
-            FlaggedClient = ClientId.None;
-            Rank = 0;
             Orientation = Matrix3.Identity;
         }
 
@@ -127,7 +106,7 @@ public static class SpaceObjects
         public Vector Velocity;
         public Matrix3 Orientation;
         public uint Loadout;
-        public OwnerList<SpaceObjects.CargoDescription> Cargo = new();
+        public List<SpaceObjects.CargoDescription> Cargo = [];
         public Costume Costume = new();
         public int Vibe;
         public uint VoiceId;
@@ -141,16 +120,9 @@ public static class SpaceObjects
     {
         public SolarInfo()
         {
-            ArchetypeId = ArchetypeId.None;
-            System = SystemId.None;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
-            Loadout = 0;
             Vibe = -1;
-            VoiceId = 0;
-            Base = BaseId.None;
             Visit = VisitState.Seen;
             HitPoints = -1;
-            FlaggedClient = ClientId.None;
             Nickname = "";
             Orientation = Matrix3.Identity;
         }
@@ -175,7 +147,7 @@ public static class SpaceObjects
         IdMaker? idMaker = IdMaker.GetInstance();
         if (idMaker == null)
         {
-            GameLog.Error("There is no IdMaker instance.");
+            Log.Error("There is no IdMaker instance.");
             return;
         }
 
@@ -380,7 +352,7 @@ public static class SpaceObjects
 
         ServerEquippedObject equippedObject = (ServerEquippedObject)found;
         DamageList damage = new();
-        damage.SetCause(DamageCause.DrainShields);
+        damage.Cause = DamageCause.DrainShields;
         equippedObject.DestroyShields(damage);
         equippedObject.ApplyDamageList(damage);
     }
@@ -451,7 +423,7 @@ public static class SpaceObjects
     public static bool GetSolarReputation(ObjectId solar, ref int vibe)
     {
         int reputation = (int)solar.Value;
-        if (!global::Liberty.Game.Common.Reputation.Vibe.Verify(reputation))
+        if (!Reputation.Vibe.Verify(reputation))
         {
             return false;
         }
@@ -536,13 +508,13 @@ public static class SpaceObjects
     public static bool GetHardpoint(ObjectId @object, string? name, ref Vector position, ref Matrix3 orientation)
     {
         SpaceObject? found = @object.IsValid ? ServerSpace.GetLiveObject(@object) : null;
-        return found != null && Hierarchy.HardpointPosition(found.GetIndex(), name, ref position, ref orientation);
+        return found != null && Hierarchy.HardpointPosition(found.GetInstance(), name, ref position, ref orientation);
     }
 
     public static bool GetHardpoint(ObjectId @object, string? name, ref Vector position)
     {
         SpaceObject? found = @object.IsValid ? ServerSpace.GetLiveObject(@object) : null;
-        return found != null && Hierarchy.HardpointPosition(found.GetIndex(), name, ref position);
+        return found != null && Hierarchy.HardpointPosition(found.GetInstance(), name, ref position);
     }
 
     public static bool GetRadius(ObjectId @object, ref float radius, ref Vector center)
@@ -633,7 +605,7 @@ public static class SpaceObjects
         voice = equippedObject.VoiceId;
     }
 
-    public static bool SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume? costume, StringId name, global::System.ReadOnlySpan<uint> lines, StringId type, float delay, bool global)
+    public static bool SendComm(ObjectId sender, ObjectId receiver, uint voice, Costume? costume, StringId name, ReadOnlySpan<uint> lines, StringId type, float delay, bool global)
     {
         if (lines.IsEmpty)
         {
@@ -750,8 +722,7 @@ public static class SpaceObjects
                         return;
                     }
 
-                    EquipTraverser traverser = new(EquipType.Light);
-                    for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null; equipment = equippedObject.EquipManager.Traverse(traverser))
+                    foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.Light))
                     {
                         if (((LightEquip)equipment).LightArchetype().DockingLight)
                         {
@@ -936,8 +907,11 @@ public static class SpaceObjects
         RequestSpaceScriptPacket packet = new();
         packet.Object = @object;
         packet.Position = position;
-        packet.Kind = kind;
-        packet.Script = script;
+        if (kind != SpaceScriptKind.None)
+        {
+            packet.Kind = kind;
+        }
+        packet.Script = Packet.AnsiText(script.Length > RequestSpaceScriptPacket.MaxScriptLength ? script.Substring(0, RequestSpaceScriptPacket.MaxScriptLength) : script);
         ServerModule.Current.Client.SendRequestSpaceScript(client, packet);
     }
 
@@ -977,21 +951,21 @@ public static class SpaceObjects
                     case PositionSelectionType.CircleXY:
                         {
                             double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
-                            offset = new Vector((float)(global::System.Math.Cos(angle) * distance), (float)(global::System.Math.Sin(angle) * distance), 0.0f);
+                            offset = new Vector((float)(Math.Cos(angle) * distance), (float)(Math.Sin(angle) * distance), 0.0f);
                         }
                         break;
 
                     case PositionSelectionType.CircleYZ:
                         {
                             double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
-                            offset = new Vector(0.0f, (float)(global::System.Math.Cos(angle) * distance), (float)(global::System.Math.Sin(angle) * distance));
+                            offset = new Vector(0.0f, (float)(Math.Cos(angle) * distance), (float)(Math.Sin(angle) * distance));
                         }
                         break;
 
                     case PositionSelectionType.CircleXZ:
                         {
                             double angle = GameRandom.NextSingle() * (2.0 * MathConstants.Pi);
-                            offset = new Vector((float)(global::System.Math.Cos(angle) * distance), 0.0f, (float)(global::System.Math.Sin(angle) * distance));
+                            offset = new Vector((float)(Math.Cos(angle) * distance), 0.0f, (float)(Math.Sin(angle) * distance));
                         }
                         break;
 
@@ -1149,7 +1123,7 @@ public static class SpaceObjects
             Ship? ship = found.GetCommonObject() as Ship;
             if (ship != null)
             {
-                ship.SetControlExclusion(ControlExclusion.None);
+                ship.ControlExclusion = ControlExclusion.None;
             }
         }
         else
@@ -1410,7 +1384,7 @@ public static class SpaceObjects
         return ServerModule.Current._phantoms.FindIndex(listener => object.ReferenceEquals(listener, handle));
     }
 
-    public static void AddCargoToLoadout(Archetype.Ship ship, SubObjectIds.EquipmentIdMaker maker, OwnerList<SpaceObjects.CargoDescription> cargo, EquipmentItemVector equipment)
+    public static void AddCargoToLoadout(Archetype.Ship ship, SubObjectIds.EquipmentIdMaker maker, List<SpaceObjects.CargoDescription> cargo, EquipmentItemVector equipment)
     {
         List<CacheString>? legal = ship.GetLegalHardpoints(HardpointType.CargoPod);
         if (legal != null && legal.Count != 0)
@@ -1419,10 +1393,9 @@ public static class SpaceObjects
             int hardpointCount = hardpoints.Count;
             int goods = 0;
 
-            MetaNode<SpaceObjects.CargoDescription>? node = null;
-            while (cargo.Traverse(ref node))
+            foreach (SpaceObjects.CargoDescription entry in cargo)
             {
-                GoodInfo? good = GoodList.FindById(node.RequiredData.Good);
+                GoodInfo? good = GoodList.FindById(entry.Good);
                 Archetype.Equipment? item = good != null ? Archetype.GetEquipment(good.ArchetypeId) : null;
                 if (good == null || item == null)
                 {
@@ -1433,11 +1406,11 @@ public static class SpaceObjects
                 Archetype.CargoPod? pod = item.GetPodAppearance();
                 if (pod == null)
                 {
-                    GameLog.Warning($"Equipment({item.Nickname.GetString()}) has no pod_appearance.  Transport loadout aborted.");
+                    Log.Warning($"Equipment({item.Nickname.GetString()}) has no pod_appearance.  Transport loadout aborted.");
                     return;
                 }
 
-                uint count = node.RequiredData.Count;
+                uint count = entry.Count;
                 int perPod = FloatToInt((float)count / hardpointCount);
                 uint remaining = count;
 
@@ -1445,20 +1418,20 @@ public static class SpaceObjects
                 {
                     equipment.Equip.Add(new EquipmentItem());
                     EquipmentItem mount = equipment.Equip[^1];
-                    mount.SetId(maker.CreateEquipmentId());
-                    mount.SetArchetypeId(pod.GetId());
+                    mount.Id = maker.CreateEquipmentId();
+                    mount.ArchetypeId = pod.GetId();
                     mount.SetCount(1);
-                    mount.SetStatus(1.0f);
+                    mount.Status = 1.0f;
                     mount.SetHardpoint(hardpoint);
-                    mount.SetEquipped(true);
+                    mount.Equipped = true;
 
                     equipment.Equip.Add(new EquipmentItem());
                     EquipmentItem contents = equipment.Equip[^1];
-                    contents.SetId(maker.CreateEquipmentId());
-                    contents.SetArchetypeId(archetypeId);
-                    contents.SetStatus(1.0f);
+                    contents.Id = maker.CreateEquipmentId();
+                    contents.ArchetypeId = archetypeId;
+                    contents.Status = 1.0f;
                     contents.SetHardpoint(hardpoint);
-                    contents.SetEquipped(false);
+                    contents.Equipped = false;
                     contents.SetCount(perPod);
 
                     remaining -= (uint)perPod;
@@ -1474,17 +1447,16 @@ public static class SpaceObjects
         }
         else
         {
-            MetaNode<SpaceObjects.CargoDescription>? node = null;
-            while (cargo.Traverse(ref node))
+            foreach (SpaceObjects.CargoDescription entry in cargo)
             {
                 equipment.Equip.Add(new EquipmentItem());
                 EquipmentItem item = equipment.Equip[^1];
-                item.SetId(maker.CreateEquipmentId());
-                item.SetArchetypeId(GoodList.GetArchetypeId(node.RequiredData.Good));
-                item.SetCount((int)node.RequiredData.Count);
-                item.SetStatus(1.0f);
+                item.Id = maker.CreateEquipmentId();
+                item.ArchetypeId = GoodList.GetArchetypeId(entry.Good);
+                item.SetCount((int)entry.Count);
+                item.Status = 1.0f;
                 item.MakeInternal();
-                item.SetEquipped(false);
+                item.Equipped = false;
             }
         }
     }

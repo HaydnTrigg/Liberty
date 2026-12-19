@@ -41,16 +41,9 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
     public DodgeIdea(SpaceObject owner, PilotState pilot, BehaviorManager manager) : base(owner, pilot, manager)
     {
         IntervalTime = 5.0f;
-        IntervalVariance = 0.0f;
         ConeAngle = MathConstants.Pi / 3;
-        ConeAngleVariance = 0.0f;
-        WaggleAxisConeAngle = 0.0f;
-        RollAngle = 0.0f;
         HoldDistance = 150.0f;
-        DistanceFactor = 0.0f;
         DistanceVariance = 0.2f;
-        TimeToNextDodge = 0.0f;
-        HasDirection = false;
         Threat.Set(null);
         HasThreat = false;
         DodgeOrientation = default;
@@ -235,7 +228,7 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
             case DodgeStyle.Slide:
                 if (avoid.Mode == SteeringMode.None)
                 {
-                    if (global::System.Math.Abs((double)Vector.Dot(Pilot.OwnShip.GetOrientation().GetK(), SlideDirection)) < 0.9999f)
+                    if (Math.Abs((double)Vector.Dot(Pilot.OwnShip.GetOrientation().GetK(), SlideDirection)) < 0.9999f)
                     {
                         Vector side = Vector.Cross(SlideDirection, Pilot.OwnShip.GetOrientation().GetK());
                         Pilot.Thrust.RampNudgeVector(SlideThrottle * TurnHelper.Normalized(side), deltaTime);
@@ -289,11 +282,6 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
         DistanceFactor = 0.0f;
     }
 
-    public void SetWaggleAxisConeAngle(float angle)
-    {
-        WaggleAxisConeAngle = angle;
-    }
-
     public void SetDirection(in Vector direction)
     {
         DodgeDirection = direction;
@@ -316,11 +304,6 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
         Style = style;
     }
 
-    public void SetSlideThrottle(float throttle)
-    {
-        SlideThrottle = throttle;
-    }
-
     public void SetCorkscrewTurnThrottle(float throttle)
     {
         CorkscrewThrottle.X = throttle;
@@ -331,39 +314,9 @@ public class DodgeIdea : BaseIdea, IDirectionPicker
         CorkscrewThrottle.Z = throttle;
     }
 
-    public void SetRollFlip(bool flip)
-    {
-        RollFlip = flip;
-    }
-
     public void SetIntervalTime(float time)
     {
         IntervalTime = time;
-    }
-
-    public void SetIntervalVariance(float percent)
-    {
-        IntervalVariance = percent;
-    }
-
-    public void SetConeAngle(float angle)
-    {
-        ConeAngle = angle;
-    }
-
-    public void SetConeAngleVariance(float percent)
-    {
-        ConeAngleVariance = percent;
-    }
-
-    public void SetRollAngle(float angle)
-    {
-        RollAngle = angle;
-    }
-
-    public void SetHoldDistance(float distance)
-    {
-        HoldDistance = distance;
     }
 
     public void SetThrottle(float throttle)

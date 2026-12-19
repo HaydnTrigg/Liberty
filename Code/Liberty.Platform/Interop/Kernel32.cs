@@ -9,6 +9,33 @@ public static partial class Kernel32
     public const uint CreateWaitableTimerHighResolution = 0x00000002;
     public const uint TimerAllAccess = 0x001F0003;
     public const uint Infinite = 0xFFFFFFFF;
+    public const uint StartUseShowWindow = 0x00000001;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct StartupInfo
+    {
+        public uint Size;
+        public nint Reserved;
+        public nint Desktop;
+        public nint Title;
+        public uint X;
+        public uint Y;
+        public uint Width;
+        public uint Height;
+        public uint ConsoleColumns;
+        public uint ConsoleRows;
+        public uint FillAttribute;
+        public uint Flags;
+        public ushort ShowWindow;
+        public ushort Reserved2Size;
+        public nint Reserved2;
+        public nint StandardInput;
+        public nint StandardOutput;
+        public nint StandardError;
+    }
+
+    [LibraryImport("kernel32.dll")]
+    public static partial void GetStartupInfoW(out StartupInfo info);
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint GetModuleHandleW(string? name);

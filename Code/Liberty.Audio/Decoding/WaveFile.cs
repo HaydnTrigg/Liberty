@@ -42,7 +42,32 @@ internal sealed class WaveFile
 
     public ReadOnlySpan<byte> Data(byte[] file) => file.AsSpan(DataOffset, DataLength);
 
-    public static WaveFile? Parse(ReadOnlySpan<byte> file)
+    public static WaveFile? Open(ReadOnlySpan<byte> file, string name)
+    {
+        WaveFile? wave = Parse(file);
+        if (wave == null)
+        {
+            return Failed(name, "not a wave file");
+        }
+        if (wave.FormatTag != PcmFormat && wave.FormatTag != Mp3Format)
+        {
+            return Failed(name, $"format 0x{wave.FormatTag:X} is not PCM or MPEG Layer III");
+        }
+        if (wave.Channels is < 1 or > SourcePcm.MaxChannels || wave.SamplesPerSecond <= 0)
+        {
+            return Failed(name, $"{wave.Channels} channels at {wave.SamplesPerSecond} Hz");
+        }
+        return wave;
+    }
+
+    public static WaveFile? Failed(string name, string reason)
+    {
+        Platform.Log.Warning($"Couldn't read wave file <{name}>: {reason}.");
+        AudioStatistics.DecodeFailures++;
+        return null;
+    }
+
+    private static WaveFile? Parse(ReadOnlySpan<byte> file)
     {
         if (file.Length < RiffHeaderSize || !IsId(file, 0, "RIFF") || !IsId(file, FormTypeOffset, "WAVE"))
         {

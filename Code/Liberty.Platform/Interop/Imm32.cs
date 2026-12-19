@@ -10,6 +10,23 @@ public static partial class Imm32
 
     public const uint AssociateDefault = 0x10;
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CompositionForm
+    {
+        public uint Style;
+        public Point CurrentPosition;
+        public Rect Area;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CandidateForm
+    {
+        public uint Index;
+        public uint Style;
+        public Point CurrentPosition;
+        public Rect Area;
+    }
+
     [LibraryImport("imm32.dll")]
     public static partial nint ImmGetContext(nint window);
 

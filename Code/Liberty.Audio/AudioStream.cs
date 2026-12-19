@@ -3,10 +3,9 @@ using Liberty.Audio.Decoding;
 
 namespace Liberty.Audio;
 
-internal sealed class AudioStream : IDisposable
+public sealed class AudioStream : IDisposable
 {
     private const int BufferCount = 3;
-
 
     private enum State
     {
@@ -16,6 +15,7 @@ internal sealed class AudioStream : IDisposable
         Draining,
         Completed,
         Stopped,
+        Closed,
     }
 
     private readonly StreamDecoder _decoder;
@@ -23,46 +23,58 @@ internal sealed class AudioStream : IDisposable
     private readonly bool _looping;
     private readonly byte[][] _buffers = new byte[BufferCount][];
     private int _ringHead;
-    private State _state = State.Open;
+    private State _state;
     private bool _decoderEnded;
 
-    private AudioStream(StreamDecoder decoder, Voice voice, bool looping, int bufferBytes, string name)
+    private AudioStream(StreamDecoder decoder, Voice voice, bool looping, int bufferBytes, string name, bool play)
     {
         _decoder = decoder;
         _voice = voice;
         _looping = looping;
+        _state = play ? State.Starting : State.Open;
         Name = name;
         for (int index = 0; index < BufferCount; index++)
         {
             _buffers[index] = GC.AllocateUninitializedArray<byte>(bufferBytes, pinned: true);
         }
-        ApplyVolume();
-        ApplyPan();
+        _voice.SetPan(0.0f);
     }
 
-    public string Name { get; }
+    internal string Name { get; }
 
-    public int Volume { get; private set; }
+    public StreamStatus Status
+    {
+        get
+        {
+            lock (Streamer.Sync)
+            {
+                return _state switch
+                {
+                    State.Playing or State.Draining => StreamStatus.Playing,
+                    State.Completed => StreamStatus.Completed,
+                    State.Closed => StreamStatus.Invalid,
+                    _ => StreamStatus.Stopped,
+                };
+            }
+        }
+    }
 
-    public int Pan { get; private set; }
-
-    public static AudioStream? Open(AudioEngine engine, byte[] file, bool looping, float bufferSeconds, string name)
+    internal static AudioStream? Open(AudioEngine engine, byte[] file, bool play, bool looping, float bufferSeconds, string name)
     {
         if (bufferSeconds <= 0.0f)
         {
             return null;
         }
-        StreamDecoder? decoder = StreamDecoder.Open(file, out string? failure);
+        StreamDecoder? decoder = StreamDecoder.Open(file, name);
         if (decoder == null)
         {
-            Platform.Log.Error($"StreamingSound: Error reading WAV file  '{name}' ({failure})");
             return null;
         }
         Voice? voice = engine.CreateVoice(decoder.Channels, decoder.SamplesPerSecond, decoder.BitsPerSample);
         if (voice == null)
         {
             Platform.Log.Error($"StreamingSound: '{name}': failed to create a voice");
-            AudioStatistics.VoiceFailed();
+            AudioStatistics.VoiceFailures++;
             return null;
         }
 
@@ -73,49 +85,87 @@ internal sealed class AudioStream : IDisposable
         {
             bufferBytes = frameBytes;
         }
-        return new AudioStream(decoder, voice, looping, bufferBytes, name);
-    }
-
-    public void RequestStart()
-    {
-        if (_state is State.Open or State.Stopped or State.Completed)
-        {
-            _state = State.Starting;
-        }
+        return new AudioStream(decoder, voice, looping, bufferBytes, name, play);
     }
 
     public void Stop()
     {
-        switch (_state)
+        lock (Streamer.Sync)
         {
-            case State.Starting:
-                _state = State.Stopped;
-                break;
-            case State.Playing:
-            case State.Draining:
-                _voice.Stop();
-                _state = State.Stopped;
-                break;
+            switch (_state)
+            {
+                case State.Starting:
+                    _state = State.Stopped;
+                    break;
+                case State.Playing:
+                case State.Draining:
+                    _voice.Stop();
+                    _state = State.Stopped;
+                    break;
+            }
         }
     }
 
     public void Restart()
     {
-        switch (_state)
+        lock (Streamer.Sync)
         {
-            case State.Completed:
-                Rewind();
-                Play();
-                break;
-            case State.Open:
-            case State.Starting:
-            case State.Stopped:
-                Play();
-                break;
+            switch (_state)
+            {
+                case State.Completed:
+                    Rewind();
+                    Play();
+                    break;
+                case State.Open:
+                case State.Starting:
+                case State.Stopped:
+                    Play();
+                    break;
+            }
         }
     }
 
-    public void Update()
+    public void SetVolume(float decibels)
+    {
+        lock (Streamer.Sync)
+        {
+            if (_state != State.Closed)
+            {
+                _voice.SetVolume(decibels);
+            }
+        }
+    }
+
+    public void SetPan(float decibels)
+    {
+        lock (Streamer.Sync)
+        {
+            if (_state != State.Closed)
+            {
+                _voice.SetPan(decibels);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (Streamer.Sync)
+        {
+            if (_state != State.Closed)
+            {
+                Streamer.Remove(this);
+                Close();
+            }
+        }
+    }
+
+    internal void Close()
+    {
+        _state = State.Closed;
+        _voice.Dispose();
+    }
+
+    internal void Update()
     {
         switch (_state)
         {
@@ -138,33 +188,6 @@ internal sealed class AudioStream : IDisposable
                 break;
         }
     }
-
-    public void SetVolume(int centibels)
-    {
-        if (centibels is >= Positional.SilentCentibels and <= Positional.FullCentibels)
-        {
-            Volume = centibels;
-            ApplyVolume();
-        }
-    }
-
-    public void SetPan(int centibels)
-    {
-        if (centibels is >= -Positional.MaxPanCentibels and <= Positional.MaxPanCentibels)
-        {
-            Pan = centibels;
-            ApplyPan();
-        }
-    }
-
-    public StreamStatus Status => _state switch
-    {
-        State.Playing or State.Draining => StreamStatus.Playing,
-        State.Completed => StreamStatus.Completed,
-        _ => StreamStatus.Stopped,
-    };
-
-    public void Dispose() => _voice.Dispose();
 
     private void Play()
     {
@@ -192,19 +215,18 @@ internal sealed class AudioStream : IDisposable
         while (queued < BufferCount)
         {
             byte[] buffer = _buffers[_ringHead];
-            int filled = Fill(buffer, out bool ended);
+            int filled = Fill(buffer);
             if (filled > 0)
             {
-                if (!_voice.Submit(buffer, filled, endOfStream: ended))
+                if (!_voice.Submit(buffer, filled, endOfStream: _decoderEnded))
                 {
                     break;
                 }
                 _ringHead = (_ringHead + 1) % BufferCount;
                 queued++;
             }
-            if (ended)
+            if (_decoderEnded)
             {
-                _decoderEnded = true;
                 _state = State.Draining;
                 break;
             }
@@ -215,15 +237,14 @@ internal sealed class AudioStream : IDisposable
         }
     }
 
-    private int Fill(byte[] buffer, out bool ended)
+    private int Fill(byte[] buffer)
     {
-        ended = false;
         int total = 0;
         while (total < buffer.Length)
         {
-            int bytesRead = _decoder.Read(buffer.AsSpan(total), out bool end);
+            int bytesRead = _decoder.Read(buffer.AsSpan(total));
             total += bytesRead;
-            if (!end)
+            if (!_decoder.Ended)
             {
                 if (bytesRead == 0)
                 {
@@ -233,15 +254,11 @@ internal sealed class AudioStream : IDisposable
             }
             if (!_looping || (bytesRead == 0 && total == 0))
             {
-                ended = true;
+                _decoderEnded = true;
                 break;
             }
             _decoder.SeekToStart();
         }
         return total;
     }
-
-    private void ApplyVolume() => _voice.SetVolume(Volume);
-
-    private void ApplyPan() => _voice.SetPan(Pan);
 }

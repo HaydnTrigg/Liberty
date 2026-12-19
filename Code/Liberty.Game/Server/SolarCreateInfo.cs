@@ -4,7 +4,6 @@ public class SolarCreateInfo : EquippedObjectCreateInfo
 {
     public SolarCreateInfo()
     {
-        Dynamic = false;
         ObserverReputation = -1;
     }
 

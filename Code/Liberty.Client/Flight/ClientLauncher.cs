@@ -9,7 +9,7 @@ namespace Liberty.Client.Flight;
 
 public class ClientLauncher : ClientEquip
 {
-    public ScriptHandle Script = new();
+    public readonly ScriptHandle Script = new();
 
     public ArchetypeClient.SoundArchetype? DryFireSound;
 
@@ -21,11 +21,11 @@ public class ClientLauncher : ClientEquip
 
     public Archetype.Explosion? Explosion;
 
-    public List<ParticleEffect> Flashes = [];
+    public readonly List<ParticleEffect> Flashes = [];
 
     public EffectArchetype? SparksArchetype;
 
-    public EffectInstance Sparks = new();
+    public readonly EffectInstance Sparks = new();
 
     internal static readonly uint s_multiSparks = NicknameId.Create("multi_sparks02");
 
@@ -33,36 +33,25 @@ public class ClientLauncher : ClientEquip
 
     public ClientLauncher(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
-        DryFireSound = null;
-        ShotSound = null;
         OneShotSource = null;
-        ConstantEffect = null;
-        Explosion = null;
-        SparksArchetype = null;
 
         Archetype.Launcher archetype = (Archetype.Launcher)this.RequiredEquipment.GetArchetype();
         if (archetype.UseAnimation.Value.Length != 0)
         {
-            Script.Create(archetype.ScriptSet, RequiredLauncher.GetRootIndex(), archetype.UseAnimation.Value);
+            Script.Create(archetype.ScriptSet, RequiredLauncher.GetRootInstance(), archetype.UseAnimation.Value);
         }
 
         if (!RequiredClientArchetype.DryFireSound.IsEmpty())
         {
             DryFireSound = ArchetypeClient.IniSound.Find(RequiredClientArchetype.DryFireSound);
-            if (DryFireSound != null)
-            {
-                DryFireSound.AddRef();
-            }
+            DryFireSound?.AddRef();
         }
 
         ArchetypeClient.Projectile projectile = RequiredProjectileArchetype.RequireClientObject<ArchetypeClient.Projectile>();
         if (!projectile.OneShotSound.IsEmpty())
         {
             ShotSound = ArchetypeClient.IniSound.Find(projectile.OneShotSound);
-            if (ShotSound != null)
-            {
-                ShotSound.AddRef();
-            }
+            ShotSound?.AddRef();
         }
         if (!projectile.ConstantEffect.IsEmpty())
         {
@@ -73,7 +62,7 @@ public class ClientLauncher : ClientEquip
             }
             else
             {
-                GameLog.Error(
+                Log.Error(
                     $"{RequiredProjectileArchetype.Nickname.GetString()}: [Effect] const_effect_name {projectile.ConstantEffect.GetString()} is missing from effects.ini.");
             }
         }
@@ -88,13 +77,10 @@ public class ClientLauncher : ClientEquip
         }
 
         SparksArchetype = EffectArchetype.Find(s_multiSparks);
-        if (SparksArchetype != null)
-        {
-            SparksArchetype.AddRef();
-        }
+        SparksArchetype?.AddRef();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (OneShotSource != null)
         {
@@ -104,7 +90,7 @@ public class ClientLauncher : ClientEquip
         }
         foreach (ParticleEffect flash in Flashes)
         {
-            flash.Attach(null, -1, Transform.Identity);
+            flash.Attach(null, null, Transform.Identity);
             flash.Stop();
             flash.Release();
         }
@@ -113,28 +99,16 @@ public class ClientLauncher : ClientEquip
         {
             ExplosionResources.Release(Explosion);
         }
-        if (ConstantEffect != null)
-        {
-            ConstantEffect.Release();
-        }
-        if (ShotSound != null)
-        {
-            ShotSound.Release();
-        }
-        if (DryFireSound != null)
-        {
-            DryFireSound.Release();
-        }
+        ConstantEffect?.Release();
+        ShotSound?.Release();
+        DryFireSound?.Release();
         AnimationDatabase.Remove(Script.Handle);
         Script.Release();
-        if (SparksArchetype != null)
-        {
-            SparksArchetype.Release();
-        }
+        SparksArchetype?.Release();
         Sparks.Release();
         Sparks.Delete();
         Script.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)
@@ -165,7 +139,7 @@ public class ClientLauncher : ClientEquip
                 if (!Sparks.Alive())
                 {
                     Transform transform = Transform.Identity;
-                    CreateEffectFactory.Basic.Create(EffectArchetype.Find(s_multiSparks), Owner, launcher.GetRootIndex(), transform, Sparks);
+                    CreateEffectFactory.Basic.Create(EffectArchetype.Find(s_multiSparks), Owner, launcher.GetRootInstance(), transform, Sparks);
                 }
             }
             else if (Sparks.Alive())
@@ -206,8 +180,7 @@ public class ClientLauncher : ClientEquip
         IdString name = new IdString();
         if (ShotSound != null)
         {
-            ArchetypeClient.SoundArchetype? sound = ShotSound.GetLodSound();
-            if (sound != null)
+            if (ShotSound.GetLodSound() is { } sound)
             {
                 name = sound.Nickname;
             }
@@ -224,9 +197,9 @@ public class ClientLauncher : ClientEquip
         ArchetypeClient.Launcher clientArchetype = RequiredClientArchetype;
         Vector position = RequiredLauncher.GetBarrelWorldPosition(0);
 
-        if (Script.Handle != -1)
+        if (Script.Handle != null)
         {
-            EngineHost.Animation.ScriptStart(Script.Handle, default, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
+            Script.Handle?.Start(default, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, null);
             AnimationDatabase.Add(Script.Handle);
         }
 
@@ -237,17 +210,15 @@ public class ClientLauncher : ClientEquip
                 return;
             }
 
-            LightAnimations.Animation? animation = LightAnimations.FindAnimation(clientArchetype.LightAnimation);
-            if (animation == null)
+            if (LightAnimations.FindAnimation(clientArchetype.LightAnimation) is not { } animation)
             {
-                GameLog.Warning($"light animation ({clientArchetype.LightAnimation}) is not defined");
+                Log.Warning($"light animation ({clientArchetype.LightAnimation}) is not defined");
                 return;
             }
 
-            GameLight? light = GameLight.Create(position, new Rgba(255, 255, 255, 255), clientArchetype.FlashRadius);
-            if (light == null)
+            if (GameLight.Create(position, new Rgba(255, 255, 255, 255), clientArchetype.FlashRadius) is not { } light)
             {
-                GameLog.Warning($"Light creation for gun failed: {RequiredEquipment.GetArchetype().Nickname.GetString()}");
+                Log.Warning($"Light creation for gun failed: {RequiredEquipment.GetArchetype().Nickname.GetString()}");
                 return;
             }
 
@@ -276,7 +247,7 @@ public class ClientLauncher : ClientEquip
         {
             EffectArchetype? flashEffect = EffectArchetype.Find(clientArchetype.FlashParticleName.Id);
             ParticleEffect flash = new ParticleEffect(EffectType.None);
-            flash.Attach(Owner, barrel.HardpointIndex, new Transform(barrel.Orientation, barrel.Position));
+            flash.Attach(Owner, barrel.Hardpoint, new Transform(barrel.Orientation, barrel.Position));
             if (flash.StartEffect(flashEffect))
             {
                 Flashes.Add(flash);
@@ -316,8 +287,7 @@ public class ClientLauncher : ClientEquip
             launcher.ConsumeFireResources();
             if (Space.IsPlayerShip(Owner.GetId()) && RequiredProjectileArchetype.RequiresAmmo)
             {
-                EquipmentItem? ammo = Player.FindCargo(RequiredProjectileArchetype.GetId());
-                if (ammo != null)
+                if (Player.FindCargo(RequiredProjectileArchetype.GetId()) is { } ammo)
                 {
                     int count = (int)launcher.GetProjectilesPerFire();
                     Player.RemoveItem(ammo.Id, count);

@@ -76,18 +76,9 @@ public class CharacterData
 
     public CharacterData()
     {
-        DescriptionStringId = StringId.None;
-        ShipArchetype = ArchetypeId.None;
-        Money = 0;
         HullStatus = 1.0f;
         BaseHullStatus = 1.0f;
-        Base = BaseId.None;
-        LastBase = BaseId.None;
-        Room = RoomId.None;
-        System = SystemId.None;
-        Rank = 0;
         Affiliation = ReputationGroupId.None;
-        InterfaceState = default;
         FileName = "";
         TimeStamp = 0;
         Position = default;

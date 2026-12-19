@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -7,7 +8,7 @@ public class LauncherEquip : AttachedEquip
 {
     public class Barrel
     {
-        public int HardpointIndex;
+        public required EngineInstance Hardpoint;
         public Matrix3 Orientation;
         public Vector Position;
     }
@@ -26,12 +27,10 @@ public class LauncherEquip : AttachedEquip
 
     protected LauncherEquip(EquipType type, EquippedObject owner, ushort id, Archetype.Launcher archetype, bool temporary) : base(type, owner, id, archetype, temporary)
     {
-        Projectile = null;
-        TimeSinceFire = 0.0f;
         Projectile = (Archetype.Projectile?)Archetype.GetEquipment(new ArchetypeId(LauncherArchetype().ProjectileArchetype.Id));
         if (Projectile == null)
         {
-            GameLog.Error($"Failed to find projectile archetype for gun.  Archetype is \"{LauncherArchetype().ProjectileArchetype.GetString()}\"");
+            Log.Error($"Failed to find projectile archetype for gun.  Archetype is \"{LauncherArchetype().ProjectileArchetype.GetString()}\"");
         }
         else
         {
@@ -73,9 +72,9 @@ public class LauncherEquip : AttachedEquip
         return base.Update(delta, level);
     }
 
-    public override void GetStatus(EquipStatus status)
+    public override void GetStatus(ref EquipStatus status)
     {
-        base.GetStatus(status);
+        base.GetStatus(ref status);
         if (!status.Destroyed && !status.Disabled)
         {
             if (GetAmmoCount() == 0)
@@ -114,21 +113,21 @@ public class LauncherEquip : AttachedEquip
 
         for (uint barrelNumber = 1; barrelNumber < 100; barrelNumber++)
         {
-            int fireHardpoint = 0;
-            global::Liberty.Engine.Scene.HardpointInfo hardpointInfo = default;
+            EngineInstance? fireHardpoint = null;
+            HardpointInfo hardpointInfo = default;
 
             string barrelName = $"HPFire{barrelNumber:00}";
-            if (!Hierarchy.FindHardpointInObjectSpace(GetRootIndex(), barrelName, ref fireHardpoint, ref hardpointInfo))
+            if (!Hierarchy.FindHardpointInObjectSpace(GetRootInstance(), barrelName, ref fireHardpoint, ref hardpointInfo) || fireHardpoint == null)
             {
                 if (barrelNumber == 1)
                 {
-                    GameLog.Error($"{archetype.ArchetypeFile.Value} has no HpFire01 hardpoint.");
+                    Log.Error($"{archetype.ArchetypeFile.Value} has no HpFire01 hardpoint.");
                     return false;
                 }
                 break;
             }
 
-            Barrels.Add(new LauncherEquip.Barrel { HardpointIndex = fireHardpoint, Orientation = hardpointInfo.Orientation, Position = hardpointInfo.Point });
+            Barrels.Add(new LauncherEquip.Barrel { Hardpoint = fireHardpoint, Orientation = hardpointInfo.Orientation, Position = hardpointInfo.Point });
         }
 
         return true;
@@ -203,8 +202,7 @@ public class LauncherEquip : AttachedEquip
         {
             return -1;
         }
-        EquipTraverser traverser = new(EquipType.Cargo);
-        for (Equip? equip = Owner.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
+        foreach (Equip equip in Owner.EquipManager.Equipment(EquipType.Cargo))
         {
             if (equip.GetArchetype().Nickname.Id == Projectile.Nickname.Id)
             {
@@ -226,8 +224,7 @@ public class LauncherEquip : AttachedEquip
         {
             return;
         }
-        EquipTraverser traverser = new(EquipType.Cargo);
-        for (Equip? equip = Owner.EquipManager.Traverse(traverser); equip != null; equip = Owner.EquipManager.Traverse(traverser))
+        foreach (Equip equip in Owner.EquipManager.Equipment(EquipType.Cargo))
         {
             if (equip.GetArchetype().Nickname.Id == Projectile.Nickname.Id)
             {
@@ -235,12 +232,12 @@ public class LauncherEquip : AttachedEquip
                 return;
             }
         }
-        GameLog.Warning($"LauncherEquip.DrawAmmoFromCargo({count}): ammo pack not found!");
+        Log.Warning($"LauncherEquip.DrawAmmoFromCargo({count}): ammo pack not found!");
     }
 
     protected virtual bool PowerNeedsMet()
     {
-        return Owner.GetPower() - GetPowerDrawPerFire() >= 0.0f;
+        return Owner.Power - GetPowerDrawPerFire() >= 0.0f;
     }
 
     protected virtual void DrawPower(int count)
@@ -248,12 +245,12 @@ public class LauncherEquip : AttachedEquip
         float draw = count * LauncherArchetype().PowerUsage;
         if (draw > 0.0f)
         {
-            float power = Owner.GetPower() - draw;
+            float power = Owner.Power - draw;
             if (power < 0.0f)
             {
                 power = 0.0f;
             }
-            Owner.SetPower(power);
+            Owner.Power = power;
         }
     }
 
@@ -269,7 +266,7 @@ public class LauncherEquip : AttachedEquip
             return new Vector(0.0f, 0.0f, 0.0f);
         }
 
-        Transform transform = EngineHost.Engine.GetTransform(Barrels[(int)barrel].HardpointIndex);
+        Transform transform = Barrels[(int)barrel].Hardpoint.Transform;
         return transform.RotateTranslate(Barrels[(int)barrel].Position);
     }
 
@@ -280,7 +277,7 @@ public class LauncherEquip : AttachedEquip
             return new Vector(0.0f, 0.0f, 0.0f);
         }
 
-        Matrix3 orientation = EngineHost.Engine.GetOrientation(Barrels[(int)barrel].HardpointIndex) * Barrels[(int)barrel].Orientation;
+        Matrix3 orientation = Barrels[(int)barrel].Hardpoint.Orientation * Barrels[(int)barrel].Orientation;
         return -orientation.GetK();
     }
 

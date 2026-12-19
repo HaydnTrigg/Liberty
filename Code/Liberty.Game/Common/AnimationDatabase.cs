@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
 
 namespace Liberty.Game.Common;
 
@@ -10,28 +11,27 @@ public static class AnimationDatabase
     {
         public abstract void Update(float delta);
 
-        public abstract int GetInstance();
+        public abstract EngineInstance? GetInstance();
+
+        internal AnimatedChannel? Entry;
+
+        internal bool Listed;
     }
 
     public static void Add(AnimationDatabase.ManualChannel channel)
     {
-        foreach (AnimatedChannel listed in s_channels)
-        {
-            if (listed.Channel == channel)
-            {
-                return;
-            }
-        }
-        if (channel.GetInstance() == global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (channel.Listed || channel.GetInstance() is not EngineInstance instance)
         {
             return;
         }
 
-        AnimatedChannel added = new() { Channel = channel };
+        AnimatedChannel added = channel.Entry ??= new() { Channel = channel };
+        added.Target.Objects.Clear();
+        channel.Listed = true;
         s_channels.Add(added);
-        GameObject @object = Hierarchy.RequireObject(channel.GetInstance());
+        GameObject @object = Hierarchy.RequireObject(instance);
         added.Target.Root = Hierarchy.GetRoot(@object);
-        if (@object.GetIndex() == channel.GetInstance())
+        if (@object.Instance == instance)
         {
             added.Target.Objects.Add(@object);
         }
@@ -39,36 +39,30 @@ public static class AnimationDatabase
 
     public static void Remove(AnimationDatabase.ManualChannel? channel)
     {
-        int index = s_channels.FindIndex(listed => listed.Channel == channel);
-        if (index >= 0)
+        if (channel is { Listed: true })
         {
-            s_channels.RemoveAt(index);
+            channel.Listed = false;
+            s_channels.Remove(channel.Entry!);
         }
     }
 
-    public static void Add(int script)
+    public static void Add(ScriptInstance? script)
     {
         AnimatedTarget entry = new();
-        if (!s_scripts.TryAdd(script, entry))
+        if (script == null || !s_scripts.TryAdd(script.Id, (script, entry)))
         {
             return;
         }
 
-        List<global::Liberty.Engine.Scene.Animation.ChannelObject> channelList = [];
-        EngineHost.Animation.EnumerateChannels(channel =>
-        {
-            channelList.Add(channel);
-            return true;
-        }, script);
-
         GameObject? @object = null;
-        foreach (global::Liberty.Engine.Scene.Animation.ChannelObject? channel in channelList)
+        foreach (ChannelObject channel in script.Channels)
         {
-            global::Liberty.Engine.Scene.Animation.Target target = EngineHost.Animation.GetChannelTarget(channel);
-            if (target.Type == global::Liberty.Engine.Scene.Animation.TargetType.Joint)
+            Target target = channel.Target;
+            if (target.Type == TargetType.Joint)
             {
-                @object = Hierarchy.RequireObject(target.Instance);
-                if (@object.GetIndex() == target.Instance)
+                EngineInstance? instance = target.Instance;
+                @object = Hierarchy.RequireObject(instance);
+                if (@object.Instance == instance)
                 {
                     entry.Objects.Add(@object);
                 }
@@ -80,25 +74,30 @@ public static class AnimationDatabase
         }
         else
         {
-            s_scripts.Remove(script);
+            s_scripts.Remove(script.Id);
         }
     }
 
-    public static void Remove(int script)
+    public static void Remove(ScriptInstance? script)
     {
-        s_scripts.Remove(script);
+        if (script != null)
+        {
+            s_scripts.Remove(script.Id);
+        }
     }
 
     public static void Update(float delta)
     {
-        SortedSet<int> roots = [];
-        List<AnimatedTarget> moved = [];
+        List<EngineInstance> roots = s_roots;
+        List<AnimatedTarget> moved = s_moved;
+        List<GameObject> objects = s_objects;
+        moved.Clear();
 
-        foreach (AnimatedTarget target in s_scripts.Values)
+        foreach ((_, AnimatedTarget target) in s_scripts.Values)
         {
-            if (roots.Add(target.RequiredRoot.GetIndex()))
+            if (target.RequiredRoot.Instance is EngineInstance root && AddRoot(root))
             {
-                EngineHost.Animation.UpdateInstance(target.RequiredRoot.GetIndex(), delta);
+                EngineHost.Engine.Animation.UpdateInstance(root, delta);
             }
             if (target.RequiredRoot.Physical != null)
             {
@@ -109,43 +108,91 @@ public static class AnimationDatabase
         foreach (AnimatedChannel channel in s_channels)
         {
             channel.Channel.Update(delta);
-            roots.Add(channel.Target.RequiredRoot.GetIndex());
-            if (channel.Target.RequiredRoot.Physical != null)
+            if (channel.Target.Objects.Count != 0 && channel.Target.RequiredRoot.Physical != null)
             {
                 moved.Add(channel.Target);
             }
         }
 
-        foreach (int root in roots)
+        roots.Sort(s_byId);
+        foreach (EngineInstance root in roots)
         {
-            EngineHost.Engine.UpdateInstance(root, 0.0f);
+            root?.UpdateJoints();
         }
+        foreach (AnimatedChannel channel in s_channels)
+        {
+            channel.Channel.GetInstance()?.UpdateBranch();
+        }
+        roots.Clear();
+        s_rootSet.Clear();
 
-        SortedSet<GameObject> objects = new(GameObject.CreationOrder.Instance);
         foreach (AnimatedTarget target in moved)
         {
             foreach (GameObject @object in target.Objects)
             {
-                objects.Add(@object);
-                CollectObjects(@object, @object.GetIndex(), objects);
+                AddObject(@object);
+                CollectObjects(@object, @object.Instance);
             }
         }
+        objects.Sort(GameObject.CreationOrder.Instance);
         foreach (GameObject @object in objects)
         {
             MovePhysics(@object);
         }
 
-        s_channels.Clear();
-
-        foreach (int script in s_scripts.Keys.Where(EngineHost.Animation.ScriptIsDone).ToList())
+        foreach (AnimatedChannel channel in s_channels)
         {
-            s_scripts.Remove(script);
+            channel.Channel.Listed = false;
+        }
+        s_channels.Clear();
+        moved.Clear();
+        objects.Clear();
+        s_objectSet.Clear();
+
+        List<int> done = s_done;
+        done.Clear();
+        foreach ((int id, (ScriptInstance script, _)) in s_scripts)
+        {
+            if (script.IsDone)
+            {
+                done.Add(id);
+            }
+        }
+        foreach (int id in done)
+        {
+            s_scripts.Remove(id);
         }
     }
 
-    internal static SortedDictionary<int, AnimatedTarget> s_scripts = [];
+    internal static SortedDictionary<int, (ScriptInstance Script, AnimatedTarget Target)> s_scripts = [];
 
     internal static List<AnimatedChannel> s_channels = [];
+
+    private static readonly List<EngineInstance> s_roots = [];
+    private static readonly HashSet<EngineInstance> s_rootSet = [];
+    private static readonly Comparison<EngineInstance> s_byId = (left, right) => left.Id.CompareTo(right.Id);
+    private static readonly List<AnimatedTarget> s_moved = [];
+    private static readonly List<GameObject> s_objects = [];
+    private static readonly HashSet<GameObject> s_objectSet = [];
+
+    private static bool AddRoot(EngineInstance root)
+    {
+        if (!s_rootSet.Add(root))
+        {
+            return false;
+        }
+        s_roots.Add(root);
+        return true;
+    }
+
+    private static void AddObject(GameObject @object)
+    {
+        if (s_objectSet.Add(@object))
+        {
+            s_objects.Add(@object);
+        }
+    }
+    private static readonly List<int> s_done = [];
 
     internal class AnimatedChannel
     {
@@ -161,28 +208,25 @@ public static class AnimationDatabase
         public List<GameObject> Objects = [];
     }
 
-    internal static void CollectObjects(GameObject? @object, int instance, SortedSet<GameObject> objects)
+    internal static void CollectObjects(GameObject? @object, EngineInstance? instance)
     {
-        for (int child = EngineHost.Engine.GetInstanceChildNext(instance, global::Liberty.Engine.Scene.SceneEngine.InvalidIndex, recurse: false);
-            child != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-            child = EngineHost.Engine.GetInstanceChildNext(instance, child, recurse: false))
+        if (instance == null)
         {
-            GameObject? childObject = ObjectOf(child);
+            return;
+        }
+        foreach (EngineInstance child in instance.Children)
+        {
+            GameObject? childObject = child.Owner;
             if (childObject == null || childObject == @object)
             {
-                CollectObjects(@object, child, objects);
+                CollectObjects(@object, child);
             }
             else
             {
-                objects.Add(childObject);
-                CollectObjects(childObject, child, objects);
+                AddObject(childObject);
+                CollectObjects(childObject, child);
             }
         }
-    }
-
-    internal static GameObject? ObjectOf(int instance)
-    {
-        return (GameObject?)EngineHost.Engine.GetUserObject(instance);
     }
 
     internal static void MovePhysics(GameObject @object)

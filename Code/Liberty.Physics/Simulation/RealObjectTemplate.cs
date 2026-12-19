@@ -1,53 +1,65 @@
 using Liberty.Physics.Utility;
+using Liberty.Physics.World;
+using System.Diagnostics;
 
 namespace Liberty.Physics.Simulation;
 
-internal class RealObjectTemplate : ObjectTemplate
+internal sealed class RealObjectTemplate
 {
-	internal string _noCollisionGroupIdentifier = "";
-
+	public string NoCollisionGroupIdentifier = "";
 	public bool PhysicallyUnmovable;
 	public Material? DefaultMaterial;
-
-	public string GetNoCollisionGroupIdentifier() { return _noCollisionGroupIdentifier; }
-
-	public float Mass;
-
-	public bool RotationInertiaIsFactor;
-	public FloatPoint RotationInertia;
-	public float AutoCheckRotationInertia;
-
-	public float SpeedDampFactor;
-	public FloatPoint RotationSpeedDampFactor;
+	public float Mass = 1.0f;
+	public bool RotationInertiaIsFactor = true;
+	public FloatPoint RotationInertia = new(1.0f, 1.0f, 1.0f);
+	public float AutoCheckRotationInertia = 0.03f;
+	public float SpeedDampFactor = 0.01f;
+	public FloatPoint RotationSpeedDampFactor = new(0.01f, 0.01f, 0.01f);
 	public float ExtraRadius;
-
 	public TransformMatrix? MassCenterOverride;
-
-	public World.IPhysicsObjectUser? ClientData;
 
 	public RealObjectTemplate()
 	{
-		this.Mass = 1.0f;
-		this.RotationInertiaIsFactor = true;
-		this.RotationInertia.Set(1.0f, 1.0f, 1.0f);
-		this.AutoCheckRotationInertia = 0.03f;
-		this.SpeedDampFactor = 0.01f;
-		this.RotationSpeedDampFactor.Set(0.01f, 0.01f, 0.01f);
-		return;
 	}
 
-	public void SetNoCollisionGroupIdentifier(string? identifier)
+	public RealObjectTemplate(in PhysicsBodyParameters parameters)
+	{
+		if (!string.IsNullOrEmpty(parameters.Group))
+		{
+			SetNoCollisionGroupIdentifier(parameters.Group);
+		}
+		DefaultMaterial = PhysicsWorld.s_material;
+		Mass = parameters.Mass;
+		SpeedDampFactor = parameters.LinearDamping;
+		RotationSpeedDampFactor = parameters.AngularDamping;
+		PhysicallyUnmovable = parameters.Unmovable;
+		if (parameters.HasInertia)
+		{
+			RotationInertiaIsFactor = false;
+			RotationInertia.Set(parameters.Inertia);
+			AutoCheckRotationInertia = 0.0f;
+		}
+	}
+
+	public RealObjectTemplate(string? group, bool unmovable)
+	{
+		SetNoCollisionGroupIdentifier(group);
+		PhysicallyUnmovable = unmovable;
+		DefaultMaterial = PhysicsWorld.s_material;
+	}
+
+	private void SetNoCollisionGroupIdentifier(string? identifier)
 	{
 		if (identifier == null)
 		{
-			_noCollisionGroupIdentifier = "";
+			NoCollisionGroupIdentifier = "";
 			return;
 		}
 		if (identifier.Length > RealObject.NoCollisionGroupStringLength)
 		{
-			throw PhysicsLog.FatalError();
+			throw new UnreachableException();
 		}
 		int terminatorIndex = identifier.IndexOf('\0');
-		_noCollisionGroupIdentifier = terminatorIndex >= 0 ? identifier[..terminatorIndex] : identifier;
+		NoCollisionGroupIdentifier = terminatorIndex >= 0 ? identifier[..terminatorIndex] : identifier;
 	}
 }

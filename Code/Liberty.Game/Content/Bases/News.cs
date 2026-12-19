@@ -85,57 +85,41 @@ public static class News
         text.BeginMadLib((StringId)ini.GetValueInt(0));
     }
 
+    private static readonly IniFields<NewsItem> s_newsFields = new()
+    {
+        ["base"] = (news, ini) =>
+        {
+            BaseId @base = BaseId.None;
+            GameApi.GetBaseId(ref @base, ini.GetValueString());
+            news.Bases.AddUnique(@base);
+        },
+        ["rank"] = (news, ini) =>
+        {
+            StoryStates.Find(ini.GetValueString(0), ref news.FirstStoryState);
+            StoryStates.Find(ini.GetValueString(1), ref news.LastStoryState);
+        },
+        ["breaking"] = (news, ini) => news.Description.Breaking = true,
+        ["autoselect"] = (news, ini) => news.Description.Autoselect = true,
+        ["icon"] = (news, ini) => Archetype.FindName(s_newsIcons.AsSpan(), ini.GetValueString(), ref news.Description.Icon),
+        ["category"] = (news, ini) => ReadMadLib(ini, news.Description.Category),
+        ["headline"] = (news, ini) => ReadMadLib(ini, news.Description.Headline),
+        ["text"] = (news, ini) =>
+        {
+            news.Description.Text.BeginMadLib((StringId)ini.GetValueInt(0));
+            for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
+            {
+                news.Description.Text.AppendString((StringId)ini.GetValueInt(valueIndex));
+            }
+        },
+        ["logo"] = (news, ini) => news.Description.Logo = new CacheString(ini.GetValueString()).GetString(),
+        ["audio"] = (news, ini) => news.Description.Audio = new CacheString(ini.GetValueString()).GetString(),
+    };
+
     internal static void ReadNewsItem(IniFileReader ini, NewsItem news)
     {
         while (ini.ReadValue())
         {
-            if (ini.IsValue("base"))
-            {
-                BaseId @base = BaseId.None;
-                GameApi.GetBaseId(ref @base, ini.GetValueString());
-                news.Bases.AddUnique(@base);
-            }
-            else if (ini.IsValue("rank"))
-            {
-                StoryStates.Find(ini.GetValueString(0), ref news.FirstStoryState);
-                StoryStates.Find(ini.GetValueString(1), ref news.LastStoryState);
-            }
-            else if (ini.IsValue("breaking"))
-            {
-                news.Description.Breaking = true;
-            }
-            else if (ini.IsValue("autoselect"))
-            {
-                news.Description.Autoselect = true;
-            }
-            else if (ini.IsValue("icon"))
-            {
-                Archetype.FindName(s_newsIcons.AsSpan(), ini.GetValueString(), ref news.Description.Icon);
-            }
-            else if (ini.IsValue("category"))
-            {
-                ReadMadLib(ini, news.Description.Category);
-            }
-            else if (ini.IsValue("headline"))
-            {
-                ReadMadLib(ini, news.Description.Headline);
-            }
-            else if (ini.IsValue("text"))
-            {
-                news.Description.Text.BeginMadLib((StringId)ini.GetValueInt(0));
-                for (uint valueIndex = 1; !ini.IsValueEmpty(valueIndex); valueIndex++)
-                {
-                    news.Description.Text.AppendString((StringId)ini.GetValueInt(valueIndex));
-                }
-            }
-            else if (ini.IsValue("logo"))
-            {
-                news.Description.Logo = new CacheString(ini.GetValueString()).GetString();
-            }
-            else if (ini.IsValue("audio"))
-            {
-                news.Description.Audio = new CacheString(ini.GetValueString()).GetString();
-            }
+            s_newsFields.Read(ini, news);
         }
     }
 }

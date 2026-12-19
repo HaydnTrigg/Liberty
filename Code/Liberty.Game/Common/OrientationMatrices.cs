@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common;
 
 public static class OrientationMatrices
@@ -16,7 +18,7 @@ public static class OrientationMatrices
         }
 
         Vector side;
-        if (global::System.Math.Abs((double)zAxis.X) < 0.0001 && global::System.Math.Abs((double)zAxis.Y) < 0.0001)
+        if (Math.Abs((double)zAxis.X) < 0.0001 && Math.Abs((double)zAxis.Y) < 0.0001)
         {
             side = new Vector(1.0f, 0.0f, 0.0f);
         }
@@ -37,7 +39,7 @@ public static class OrientationMatrices
         float lengthSquared = direction.MagnitudeSquared();
         if (lengthSquared > 0.0001)
         {
-            zAxis = direction * (float)(-1.0 / global::System.Math.Sqrt(lengthSquared));
+            zAxis = direction * (float)(-1.0 / Math.Sqrt(lengthSquared));
         }
         else
         {
@@ -45,7 +47,7 @@ public static class OrientationMatrices
         }
 
         Vector side;
-        if (global::System.Math.Abs((double)zAxis.X) < 0.0001 && global::System.Math.Abs((double)zAxis.Z) < 0.0001)
+        if (Math.Abs((double)zAxis.X) < 0.0001 && Math.Abs((double)zAxis.Z) < 0.0001)
         {
             side = new Vector(1.0f, 0.0f, 0.0f);
         }
@@ -73,7 +75,7 @@ public static class OrientationMatrices
 
         Vector xAxis;
         Vector yAxis;
-        if (global::System.Math.Abs((double)Vector.Dot(orientation.GetJ(), zAxis)) > 0.98)
+        if (Math.Abs((double)Vector.Dot(orientation.GetJ(), zAxis)) > 0.98)
         {
             yAxis = orientation.GetI();
             xAxis = yAxis - zAxis * Vector.Dot(yAxis, zAxis);
@@ -95,17 +97,17 @@ public static class OrientationMatrices
         Matrix3 orientation = Matrix3.Identity;
 
         Matrix3 rotation = default;
-        if (global::System.Math.Abs(angles.Y) > 0.01)
+        if (Math.Abs(angles.Y) > 0.01)
         {
             rotation.ComposeRotation(Yaw, angles.Y);
             orientation = orientation * rotation;
         }
-        if (global::System.Math.Abs(angles.X) > 0.01)
+        if (Math.Abs(angles.X) > 0.01)
         {
             rotation.ComposeRotation(Pitch, angles.X);
             orientation = orientation * rotation;
         }
-        if (global::System.Math.Abs(angles.Z) > 0.01)
+        if (Math.Abs(angles.Z) > 0.01)
         {
             rotation.ComposeRotation(Roll, angles.Z);
             orientation = orientation * rotation;
@@ -116,12 +118,12 @@ public static class OrientationMatrices
     public static Matrix3 FromEulerAngles(in Vector angles)
     {
         Vector radians = angles * (MathConstants.Pi / 180.0f);
-        double sinX = global::System.Math.Sin(radians.X);
-        double cosX = global::System.Math.Cos(radians.X);
-        double sinY = global::System.Math.Sin(radians.Y);
-        double cosY = global::System.Math.Cos(radians.Y);
-        double sinZ = global::System.Math.Sin(radians.Z);
-        double cosZ = global::System.Math.Cos(radians.Z);
+        double sinX = Math.Sin(radians.X);
+        double cosX = Math.Cos(radians.X);
+        double sinY = Math.Sin(radians.Y);
+        double cosY = Math.Cos(radians.Y);
+        double sinZ = Math.Sin(radians.Z);
+        double cosZ = Math.Cos(radians.Z);
         float sinXSinY = (float)(sinX * sinY);
         float cosXSinZ = (float)(cosX * sinZ);
         float cosXCosZ = (float)(cosX * cosZ);

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Liberty.Client.Common;
+using Liberty.Files;
 
 namespace Liberty.Client.Flight;
 
@@ -8,7 +10,7 @@ public static class LightAnimations
     public class AnimationFrame
     {
         public float Time;
-        public global::Liberty.Client.Common.Rgb Color;
+        public Rgb Color;
         public float Range;
         public int Last;
 
@@ -32,14 +34,11 @@ public static class LightAnimations
             return Arrays.New<LightAnimations.AnimationFrame>(Frames.Count);
         }
 
-        public void GiveBack(LightAnimations.AnimationFrame[] buffer)
-        {
-            Buffers.Enqueue(buffer);
-        }
+        public void GiveBack(LightAnimations.AnimationFrame[] buffer) => Buffers.Enqueue(buffer);
 
         public string Name = "";
-        public List<LightAnimations.AnimationFrame> Frames = [];
-        public Queue<LightAnimations.AnimationFrame[]> Buffers = [];
+        public readonly List<LightAnimations.AnimationFrame> Frames = [];
+        public readonly Queue<LightAnimations.AnimationFrame[]> Buffers = [];
     }
 
     public static void LoadAnimations(string file)
@@ -88,10 +87,7 @@ public static class LightAnimations
         }
     }
 
-    public static void FreeAnimations()
-    {
-        s_animations.Clear();
-    }
+    public static void FreeAnimations() => s_animations.Clear();
 
     public static LightAnimations.Animation? FindAnimation(string? name)
     {
@@ -110,8 +106,7 @@ public static class LightAnimations
         bool load = s_animations.Count == 0;
         if (load)
         {
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, "fx\\lightanim.ini", null);
+            string path = DataFolder.Path("fx\\lightanim.ini");
             LightAnimations.LoadAnimations(path);
         }
 
@@ -145,5 +140,5 @@ public static class LightAnimations
         }
     }
 
-    internal static List<LightAnimations.Animation> s_animations = [];
+    internal static readonly List<LightAnimations.Animation> s_animations = [];
 }

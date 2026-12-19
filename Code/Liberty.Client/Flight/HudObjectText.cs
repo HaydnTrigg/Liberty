@@ -8,8 +8,8 @@ internal static class HudObjectText
     internal const StringId IdsSystemSeparator = (StringId)0x561;
     internal const StringId IdsBaseSuffix = (StringId)0x562;
 
-    internal static BaseId s_lastDockTarget = BaseId.None;
-    internal static StringId s_lastDockBaseName = StringId.None;
+    internal static BaseId s_lastDockTarget;
+    internal static StringId s_lastDockBaseName;
 
     internal static StringId TypeName(ObjectType type) => type switch
     {
@@ -32,8 +32,8 @@ internal static class HudObjectText
 
     internal static void AppendFaction(ref string text, StringId shortName)
     {
-        string faction = "";
-        if (ResourceStrings.Load(shortName, ref faction, 128) == 0)
+        string faction = ResourceStrings.Load(shortName, 128);
+        if (faction.Length == 0)
         {
             faction = "";
         }
@@ -57,12 +57,11 @@ internal static class HudObjectText
     internal static void AppendLocation(SimpleObject @object, ref string text)
     {
         string buffer = "";
-        Universe.StarSystem? system = Universe.GetSystem(Player.GetSystem());
-        if (system != null)
+        if (Universe.GetSystem(Player.System) is { } system)
         {
-            ResourceStrings.Load(system.GetName(), ref buffer, NeuroNet.BufferSize);
+            buffer = ResourceStrings.Load(system.GetName(), NeuroNet.BufferSize);
             text += buffer;
-            ResourceStrings.Load(IdsSystemSeparator, ref buffer, NeuroNet.BufferSize);
+            buffer = ResourceStrings.Load(IdsSystemSeparator, NeuroNet.BufferSize);
             text += buffer;
         }
         NeuroNetNavMap.GetGridSquare(@object.GetPosition(), ref buffer);
@@ -81,8 +80,7 @@ internal static class HudObjectText
             other.GetBase(ref @base);
             if (@base == target)
             {
-                SimpleObject? solar = SimpleObject.Cast(other.Link.CommonObject);
-                if (solar != null)
+                if (SimpleObject.Cast(other.Link.CommonObject) is { } solar)
                 {
                     name = ObjectNames.GetNameResourceId(solar);
                     s_lastDockTarget = target;
@@ -110,7 +108,7 @@ internal static class HudObjectText
             }
             ring = following;
         }
-        name = ring.GetTradelaneSpaceName();
+        name = ring.TradelaneSpaceName;
         return true;
     }
 
@@ -151,8 +149,7 @@ internal static class HudObjectText
             endName = swap;
         }
 
-        string buffer = "";
-        ResourceStrings.Load(startName, ref buffer, 255);
+        string buffer = ResourceStrings.Load(startName, 255);
         int length = buffer.Length + 2;
         if (length >= size)
         {
@@ -160,7 +157,7 @@ internal static class HudObjectText
         }
         name = buffer;
         name += "->";
-        ResourceStrings.Load(endName, ref buffer, 255);
+        buffer = ResourceStrings.Load(endName, 255);
         if (buffer.Length + length >= size)
         {
             return false;
@@ -180,7 +177,7 @@ internal static class HudObjectText
         result = "";
 
         bool listed = false;
-        ClientSimple? simple = ObjectDatabase.FindById(@object.GetId(), ObjectKind.Any) as ClientSimple;
+        ClientSimple? simple = ObjectDatabase.Find(@object, ObjectKind.Any) as ClientSimple;
         if (simple != null && type.IsSolar)
         {
             listed = simple.Listed;
@@ -190,7 +187,7 @@ internal static class HudObjectText
         {
             if (nameLine)
             {
-                ResourceStrings.Load(name, ref result, NeuroNet.BufferSize);
+                result = ResourceStrings.Load(name, NeuroNet.BufferSize);
             }
             if (lines == ObjectTextLines.Both)
             {
@@ -230,7 +227,7 @@ internal static class HudObjectText
             }
             if (nameLine)
             {
-                ResourceStrings.Load(name, ref result, NeuroNet.BufferSize);
+                result = ResourceStrings.Load(name, NeuroNet.BufferSize);
             }
             if (type == ObjectType.Loot)
             {
@@ -296,8 +293,8 @@ internal static class HudObjectText
         {
             if (nameLine)
             {
-                ResourceStrings.Load(shortName, ref result, NeuroNet.BufferSize);
-                ResourceStrings.Load(HudObjectText.IdsBaseSuffix, ref buffer, NeuroNet.BufferSize);
+                result = ResourceStrings.Load(shortName, NeuroNet.BufferSize);
+                buffer = ResourceStrings.Load(HudObjectText.IdsBaseSuffix, NeuroNet.BufferSize);
                 result += buffer;
             }
             if (lines == ObjectTextLines.Both)
@@ -306,7 +303,7 @@ internal static class HudObjectText
             }
             if (details)
             {
-                ResourceStrings.Load(name, ref buffer, NeuroNet.BufferSize);
+                buffer = ResourceStrings.Load(name, NeuroNet.BufferSize);
                 result += buffer;
             }
             text.CopyFrom(result);
@@ -322,8 +319,8 @@ internal static class HudObjectText
             {
                 baseName = HudObjectText.DockBaseName(equipped.GetDockTarget(), baseName);
             }
-            ResourceStrings.Load(baseName, ref result, NeuroNet.BufferSize);
-            ResourceStrings.Load(ids, ref buffer, NeuroNet.BufferSize);
+            result = ResourceStrings.Load(baseName, NeuroNet.BufferSize);
+            buffer = ResourceStrings.Load(ids, NeuroNet.BufferSize);
             result += " ";
             result += buffer;
         }
@@ -351,7 +348,7 @@ internal static class HudObjectText
             }
             if (type is ObjectType.TradelaneRing or ObjectType.JumpGate or ObjectType.JumpHole)
             {
-                ResourceStrings.Load(name, ref buffer, NeuroNet.BufferSize);
+                buffer = ResourceStrings.Load(name, NeuroNet.BufferSize);
                 result += buffer;
                 text.CopyFrom(result);
                 return true;

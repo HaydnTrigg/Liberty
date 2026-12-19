@@ -32,21 +32,7 @@ public class GoodInfo : ICommReferrable
 
     public GoodInfo()
     {
-        GoodId = GoodId.None;
         Type = GoodType.None;
-        ArchetypeId = ArchetypeId.None;
-        ShipArchetypeId = ArchetypeId.None;
-        Price = 0.0f;
-        GoodBuyPrice = 0.0f;
-        BadBuyPrice = 0.0f;
-        GoodSellPrice = 0.0f;
-        BadSellPrice = 0.0f;
-        MultiCount = false;
-        IdsName = StringId.None;
-        IdsInfo = StringId.None;
-        HullGoodId = GoodId.None;
-        FreeAmmoArchetype = ArchetypeId.None;
-        FreeAmmoCount = 0;
     }
 
     protected virtual void Destruct()

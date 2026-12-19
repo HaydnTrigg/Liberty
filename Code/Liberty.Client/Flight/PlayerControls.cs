@@ -9,70 +9,60 @@ public static class PlayerControls
         if ((x != 0.0f || y != 0.0f) && HudStatus.Instance != null && (HudStatus.Instance.TurretView || HudStatus.Instance.RearView))
             return;
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorDirection(new Vector(x, y, z));
+        manager?.UpdateCurrentBehaviorDirection(new Vector(x, y, z));
     }
 
     public static void ResetDirection()
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.ResetCurrentBehaviorDirection();
+        manager?.ResetCurrentBehaviorDirection();
     }
 
     public static void SetAfterburner(bool engaged)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorAfterburner(engaged);
+        manager?.UpdateCurrentBehaviorAfterburner(engaged);
     }
 
     public static void SetAutoLevel(bool enabled)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorAutoLevel(enabled);
+        manager?.UpdateCurrentBehaviorAutoLevel(enabled);
     }
 
     public static void SetAutoAvoidance(bool enabled)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorAutoAvoidance(enabled);
+        manager?.UpdateCurrentBehaviorAutoAvoidance(enabled);
     }
 
     public static void SetBrakeReverse(bool engaged)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorBrakeReverse(engaged);
+        manager?.UpdateCurrentBehaviorBrakeReverse(engaged);
     }
 
     public static void SetCruise(bool engaged)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorCruise(engaged);
+        manager?.UpdateCurrentBehaviorCruise(engaged);
     }
 
     public static void SetEngineEngaged(bool engaged)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorEngageEngine(engaged);
+        manager?.UpdateCurrentBehaviorEngageEngine(engaged);
     }
 
     public static void StrafeBurst(StrafeDirection direction)
     {
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorSlideStrafeBurst(direction);
+        manager?.UpdateCurrentBehaviorSlideStrafeBurst(direction);
     }
 
     public static float GetThrottle()
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player == null)
+        if (Space.GetPlayer() is not { } player)
             return 0.0f;
         player.GetThrottle(ref s_throttle);
         return s_throttle;
@@ -87,8 +77,7 @@ public static class PlayerControls
             s_throttle = 1.0f;
 
         BehaviorManager? manager = PlayerBehaviorManager();
-        if (manager != null)
-            manager.UpdateCurrentBehaviorThrottle(s_throttle);
+        manager?.UpdateCurrentBehaviorThrottle(s_throttle);
         if (s_throttle == 0.0f)
             SetCruise(false);
     }
@@ -105,28 +94,22 @@ public static class PlayerControls
         return engine != null ? engine.IsActive() : false;
     }
 
-    internal static float s_throttle = 0.0f;
+    internal static float s_throttle;
 
     internal static void SetTurnSensitivity(float value)
     {
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship != null)
+        if (Ship.Cast(Space.GetPlayer()) is { } ship)
         {
             BehaviorManager? behavior = ship.GetBehaviorInterface();
-            if (behavior != null)
-                behavior.SetTurnSensitivity(value);
+            behavior?.SetTurnSensitivity(value);
         }
     }
 
-    internal static BehaviorManager? PlayerBehaviorManager()
-    {
-        return BehaviorManager.GetOrCreate(Space.GetPlayer());
-    }
+    internal static BehaviorManager? PlayerBehaviorManager() => BehaviorManager.GetOrCreate(Space.GetPlayer());
 
     internal static EngineEquip? PlayerEngine()
     {
-        Ship? ship = Ship.Cast(Space.GetPlayer());
-        if (ship != null)
+        if (Ship.Cast(Space.GetPlayer()) is { } ship)
             return EngineEquip.Cast(ship.EquipManager.FindFirst(EquipType.Engine));
         return null;
     }

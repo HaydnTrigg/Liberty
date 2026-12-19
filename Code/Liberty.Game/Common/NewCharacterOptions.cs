@@ -137,7 +137,7 @@ public static class NewCharacterOptions
             IniFileReader ini = new IniFileReader();
             if (!ini.Open(file))
             {
-                GameLog.Error($"failed to open configuration file ({file})");
+                Log.Error($"failed to open configuration file ({file})");
                 return;
             }
 

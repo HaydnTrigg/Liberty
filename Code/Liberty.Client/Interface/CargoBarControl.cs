@@ -5,10 +5,7 @@ namespace Liberty.Client.Interface;
 
 public class CargoBarControl : WindowControl
 {
-    public override int GetPickOrder()
-    {
-        return 100;
-    }
+    public override int GetPickOrder() => 100;
 
     public override void UpdateHardpoint()
     {
@@ -28,15 +25,7 @@ public class CargoBarControl : WindowControl
 
     public bool Frame;
 
-    public CargoBarControl()
-    {
-        Capacity = 0.0f;
-        Used = 0.0f;
-        MouseOver = false;
-        HasTip = false;
-        LabelIds = StringId.None;
-        Frame = true;
-    }
+    public CargoBarControl() => Frame = true;
 
     public override Matrix3 GetHardpointOrientation()
     {
@@ -106,15 +95,9 @@ public class CargoBarControl : WindowControl
         }
     }
 
-    public override void MoveTo(in Vector position)
-    {
-        base.MoveTo(GetHardpointPosition() + position);
-    }
+    public override void MoveTo(in Vector position) => base.MoveTo(GetHardpointPosition() + position);
 
-    public override void TurnTo(in Matrix3 orientation)
-    {
-        base.TurnTo(orientation * GetHardpointOrientation());
-    }
+    public override void TurnTo(in Matrix3 orientation) => base.TurnTo(orientation * GetHardpointOrientation());
 
     public override void Update()
     {
@@ -124,8 +107,7 @@ public class CargoBarControl : WindowControl
             int total = FloatToInt(Capacity);
             if (LabelIds != StringId.None)
             {
-                string label = "";
-                ResourceStrings.Load(LabelIds, ref label, 255);
+                string label = ResourceStrings.Load(LabelIds, 255);
                 RequestTip($"{label} {amount}/{total}", this);
             }
             else if (ToolTip != StringId.None)

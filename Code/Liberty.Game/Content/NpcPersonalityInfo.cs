@@ -5,7 +5,6 @@ public class NpcPersonalityInfo : NpcObjectInfo, ICommReferrable
     public NpcPersonalityInfo()
     {
         StateGraph = -1;
-        HasPersonality = false;
         ReputationGroup = ReputationGroupId.None;
     }
 

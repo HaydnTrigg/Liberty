@@ -1,11 +1,9 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Game.Common;
 
 public class Csys
 {
-    public Csys()
-    {
-    }
-
     public void SetIdentity()
     {
         Position = new Vector(0.0f, 0.0f, 0.0f);
@@ -87,10 +85,10 @@ public class Csys
         return frame.TransformFromFrame(placed);
     }
 
-    public static Csys FromEngineInstance(int instance)
+    public static Csys FromEngineInstance(EngineInstance? instance)
     {
         Csys csys = new Csys();
-        csys.SetTransform(EngineHost.Engine.GetTransform(instance));
+        csys.SetTransform(instance?.Transform ?? Transform.Identity);
         return csys;
     }
 

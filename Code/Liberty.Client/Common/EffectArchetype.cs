@@ -27,7 +27,7 @@ public class EffectArchetype
 
     public ArchetypeClient.SoundArchetype? SoundEffect;
 
-    public EffectArchetype.EffectLight Light = new();
+    public readonly EffectArchetype.EffectLight Light = new();
 
     public float LightRadius;
 
@@ -66,7 +66,7 @@ public class EffectArchetype
                         }
                         else
                         {
-                            GameLog.Warning($"[Effect] nickname = {effect.Nickname.GetString()} value is not unique. Aborted second version.");
+                            Log.Warning($"[Effect] nickname = {effect.Nickname.GetString()} value is not unique. Aborted second version.");
                         }
                         effect.Delete();
                     }
@@ -102,10 +102,7 @@ public class EffectArchetype
         VisualEffectArchetype.Shutdown();
     }
 
-    public static EffectArchetype? Find(uint id)
-    {
-        return s_effects.GetValueOrDefault(id);
-    }
+    public static EffectArchetype? Find(uint id) => s_effects.GetValueOrDefault(id);
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -130,15 +127,10 @@ public class EffectArchetype
         census.Integer("count", s_effects.Count);
     }
 
-    internal static SortedDictionary<uint, EffectArchetype> s_effects = [];
+    internal static readonly SortedDictionary<uint, EffectArchetype> s_effects = [];
 
     public EffectArchetype()
     {
-        EffectType = EffectType.None;
-        VisualEffect = null;
-        GenericEffect = null;
-        BeamEffect = null;
-        SoundEffect = null;
         Light.RangeScale = 1.0f;
         Light.TimeScale = 1.0f;
         LightRadius = 0.0f;
@@ -147,20 +139,18 @@ public class EffectArchetype
         LightColorValue = 0xFFFFFFFF;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         int count = ReferenceCount;
         if (count > 0)
         {
-            GameLog.Warning($"Destroying effect archetype ({Nickname.GetString()}) with {count} dangling references.");
+            Log.Warning($"Destroying effect archetype ({Nickname.GetString()}) with {count} dangling references.");
             for (int reference = 0; reference < count; reference++)
             {
                 Release();
             }
         }
     }
-
-    public void Delete() => Destruct();
 
     public void Read(IniFileReader ini)
     {
@@ -173,18 +163,17 @@ public class EffectArchetype
             EffectType = EffectTypes.FromName(ini.GetValueString());
             if (EffectType == EffectType.Unknown)
             {
-                GameLog.Error("unknown effect type");
+                Log.Error("unknown effect type");
             }
             else
             {
-                EffectTypeInfo? definition = EffectTypes.Get(EffectType);
-                if (definition != null)
+                if (EffectTypes.Get(EffectType) is { } definition)
                 {
                     Looping = definition.RunTime < 0.0f;
                 }
                 else
                 {
-                    GameLog.Error($"EffectTypeInfo missing for EffectType ({(int)EffectType})");
+                    Log.Error($"EffectTypeInfo missing for EffectType ({(int)EffectType})");
                 }
             }
         }
@@ -236,71 +225,59 @@ public class EffectArchetype
     {
         if (other.VisualEffect != VisualEffect)
         {
-            GameLog.Warning($"{Nickname.GetString()}: 'vis_effect' changed to {(other.VisualEffect != null ? other.VisualEffect.Alchemy.Value : "NULL")}");
+            Log.Warning($"{Nickname.GetString()}: 'vis_effect' changed to {(other.VisualEffect != null ? other.VisualEffect.Alchemy.Value : "NULL")}");
             VisualEffect = other.VisualEffect;
         }
 
         if (other.SoundEffect != SoundEffect)
         {
-            GameLog.Warning($"{Nickname.GetString()}: 'snd_effect' changed to {(other.SoundEffect != null ? other.SoundEffect.GetFile() : "NULL")}");
+            Log.Warning($"{Nickname.GetString()}: 'snd_effect' changed to {(other.SoundEffect != null ? other.SoundEffect.GetFile() : "NULL")}");
             SoundEffect = other.SoundEffect;
         }
 
         if (!(other.Light.Name == Light.Name))
         {
-            GameLog.Warning($"{Light.Name}: 'lgt_effect.name' changed to {other.Light.Name}.");
+            Log.Warning($"{Light.Name}: 'lgt_effect.name' changed to {other.Light.Name}.");
             Light.Name = other.Light.Name;
         }
         if (other.Light.RangeScale != Light.RangeScale)
         {
-            GameLog.Warning(Invariant($"{Light.RangeScale:F2}: 'lgt_effect.range_scale' changed to {other.Light.RangeScale:F2}."));
+            Log.Warning(Invariant($"{Light.RangeScale:F2}: 'lgt_effect.range_scale' changed to {other.Light.RangeScale:F2}."));
             Light.RangeScale = other.Light.RangeScale;
         }
         if (other.Light.TimeScale != Light.TimeScale)
         {
-            GameLog.Warning(Invariant($"{Light.TimeScale:F2}: 'lgt_effect.time_scale' changed to {other.Light.TimeScale:F2}."));
+            Log.Warning(Invariant($"{Light.TimeScale:F2}: 'lgt_effect.time_scale' changed to {other.Light.TimeScale:F2}."));
             Light.TimeScale = other.Light.TimeScale;
         }
         if (other.LightColorValue != LightColorValue)
         {
-            GameLog.Warning($"{LightColorValue:x}: 'lgt_color_value' changed to {other.LightColorValue:x}.");
+            Log.Warning($"{LightColorValue:x}: 'lgt_color_value' changed to {other.LightColorValue:x}.");
             LightColorValue = other.LightColorValue;
         }
         if (other.LightRadius != LightRadius)
         {
-            GameLog.Warning(Invariant($"{LightRadius,2:F0}: 'lgt_radius' changed to {other.LightRadius,2:F0}."));
+            Log.Warning(Invariant($"{LightRadius,2:F0}: 'lgt_radius' changed to {other.LightRadius,2:F0}."));
             LightRadius = other.LightRadius;
         }
         if (other.Looping != Looping)
         {
-            GameLog.Warning($"{(Looping ? 1 : 0):x}: 'flags' changed to {(other.Looping ? 1 : 0):x}.");
+            Log.Warning($"{(Looping ? 1 : 0):x}: 'flags' changed to {(other.Looping ? 1 : 0):x}.");
             Looping = other.Looping;
         }
     }
 
     public void AddRef()
     {
-        if (VisualEffect != null)
-        {
-            VisualEffect.AddRef();
-        }
-        if (SoundEffect != null)
-        {
-            SoundEffect.AddRef();
-        }
+        VisualEffect?.AddRef();
+        SoundEffect?.AddRef();
         ++ReferenceCount;
     }
 
     public void Release()
     {
-        if (VisualEffect != null)
-        {
-            VisualEffect.Release();
-        }
-        if (SoundEffect != null)
-        {
-            SoundEffect.Release();
-        }
+        VisualEffect?.Release();
+        SoundEffect?.Release();
         --ReferenceCount;
     }
 }

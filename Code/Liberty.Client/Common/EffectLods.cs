@@ -1,5 +1,6 @@
 using System;
 using Liberty.Client.Flight;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Common;
 
@@ -27,7 +28,7 @@ public static class EffectLods
 
         if (lod == null)
         {
-            GameLog.Error($"invalid LOD type ({type})");
+            Log.Error($"invalid LOD type ({type})");
             return;
         }
 
@@ -48,7 +49,7 @@ public static class EffectLods
         }
     }
 
-    public static bool GetScale(EffectType effectType, global::Liberty.Engine.Cameras.IRenderCamera camera, float distance, ref float scale)
+    public static bool GetScale(EffectType effectType, IRenderCamera camera, float distance, ref float scale)
     {
         EffectTypeInfo? definition = EffectTypes.Get(effectType);
         if (definition != null && definition.LodType != EffectLodType.None)
@@ -62,7 +63,7 @@ public static class EffectLods
 
     public class ScreenSizes
     {
-        public bool GetScale(global::Liberty.Engine.Cameras.IRenderCamera camera, float distance, float radius, ref float scale)
+        public bool GetScale(IRenderCamera camera, float distance, float radius, ref float scale)
         {
             if (distance < 1e-5)
             {
@@ -91,5 +92,5 @@ public static class EffectLods
         public float MinScreenSize = -1.0f;
     }
 
-    internal static ScreenSizes[] s_screenSizes = Arrays.New<ScreenSizes>((int)EffectLodType.SmallDistant + 1);
+    internal static readonly ScreenSizes[] s_screenSizes = Arrays.New<ScreenSizes>((int)EffectLodType.SmallDistant + 1);
 }

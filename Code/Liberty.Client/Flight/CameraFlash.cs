@@ -1,23 +1,20 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
 public class CameraFlash : Effect
 {
-    public override bool IsActive()
-    {
-        return true;
-    }
+    public override bool IsActive() => true;
 
     public float TimeLeft;
     public bool CloseBy;
-    public global::Liberty.Engine.Cameras.IRenderCamera? Camera;
+    public IRenderCamera? Camera;
 
     public CameraFlash() : base(EffectType.CodeProjectileEffect)
     {
         TimeLeft = FlashTime * 2.0f;
         CloseBy = true;
-        Camera = null;
     }
 
     public override float GetSphere(ref Vector center)
@@ -30,7 +27,7 @@ public class CameraFlash : Effect
     {
         Transform world = Transform.Identity;
         GetWorldTransform(ref world);
-        Camera = EngineCamera.GetCurrent();
+        Camera = EngineCamera.Current;
         if (Camera != null)
         {
             float distance = (Camera.Position - world.Translation).Magnitude();
@@ -50,12 +47,9 @@ public class CameraFlash : Effect
         return base.StartEffect(archetype);
     }
 
-    public override bool UpdateVisibility(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
-    {
-        return true;
-    }
+    public override bool UpdateVisibility(float seconds, IRenderCamera? camera) => true;
 
-    public override bool Update(float seconds, global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override bool Update(float seconds, IRenderCamera? camera)
     {
         if (this.Camera != null && this.Camera != camera)
         {
@@ -75,7 +69,7 @@ public class CameraFlash : Effect
         return !done;
     }
 
-    public override void Draw(global::Liberty.Engine.Cameras.IRenderCamera? camera)
+    public override void Draw(IRenderCamera? camera)
     {
     }
 

@@ -4,8 +4,8 @@ namespace Liberty.Client.Screens;
 
 public class PreferenceKey
 {
-    public KeyBinding FirstKey = new();
-    public KeyBinding SecondKey = new();
+    public readonly KeyBinding FirstKey = new();
+    public readonly KeyBinding SecondKey = new();
     public StringId NameIds;
     public StringId DescriptionIds;
     public UserCommand CommandId;

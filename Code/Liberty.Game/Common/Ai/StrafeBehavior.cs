@@ -90,8 +90,8 @@ public class StrafeBehavior : Behavior
                         StrafePosition = subtargetCenter;
                     }
                 }
-                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
-                Move.SetArriveDistance(1.0f);
+                Move.ArrivalStyle = ArrivalStyle.KeepMoving;
+                Move.ArriveDistance = 1.0f;
                 Move.SetTargetPosition(StrafePosition);
                 Face.FacePosition(StrafePosition);
                 break;
@@ -120,7 +120,7 @@ public class StrafeBehavior : Behavior
                 StrafePosition = RunAwayDirection * RunAwayDistance + shipPosition;
                 Move.SetTargetPosition(StrafePosition);
                 Face.FacePosition(StrafePosition);
-                Move.SetArriveDistance((float)(Pilot.OwnShip.GetRadius() * 5.0));
+                Move.ArriveDistance = (float)(Pilot.OwnShip.GetRadius() * 5.0);
                 break;
             }
         }

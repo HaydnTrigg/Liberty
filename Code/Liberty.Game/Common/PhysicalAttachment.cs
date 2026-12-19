@@ -1,4 +1,5 @@
 using System;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -7,11 +8,6 @@ public class PhysicalAttachment : EquipmentAttachment
     public GameObject? Object;
 
     private GameObject RequiredObject => Object ?? throw new InvalidOperationException("The piece is not attached.");
-
-    public PhysicalAttachment()
-    {
-        Object = null;
-    }
 
     protected override void Destruct()
     {
@@ -22,13 +18,9 @@ public class PhysicalAttachment : EquipmentAttachment
         base.Destruct();
     }
 
-    public override int GetRootIndex()
+    public override EngineInstance? GetRootInstance()
     {
-        if (Object != null)
-        {
-            return Object.GetIndex();
-        }
-        return -1;
+        return Object?.Instance;
     }
 
     public override GameObject? GetPhysicsOwner()
@@ -50,10 +42,10 @@ public class PhysicalAttachment : EquipmentAttachment
         Object = GameObject.Alloc(GameObject.Class.EquipmentObject);
         Object.Open(equipment.GetArchetype());
         equipment.GetArchetype().CreateInstance(Object);
-        EngineHost.Engine.UpdateInstance(Object.GetIndex(), 0.0f);
+        Object.Instance?.UpdateJoints();
 
         bool connected = false;
-        if (AttachedEquip.ConnectHardpoints(equipment.GetParentConnector(false), equipment.GetParentHardpointName().GetString(), Object.GetIndex(),
+        if (AttachedEquip.ConnectHardpoints(equipment.GetParentConnector(false), equipment.GetParentHardpointName().GetString(), Object.Instance,
             equipment.AttachedEquipmentArchetype().ChildHardpoint.GetString()) != null)
         {
             PhysicsSystem.CreateParameters parameters = new();
@@ -103,11 +95,11 @@ public class PhysicalAttachment : EquipmentAttachment
                 parameters.HasInertia = true;
                 parameters.Inertia = equipment.GetArchetype().RotationInertia;
             }
-            debris = PhysicsSystem.DetachPart(GetRootIndex(), parameters);
+            debris = PhysicsSystem.DetachPart(RequiredObject.RequiredInstance, parameters);
         }
         else
         {
-            PhysicsSystem.DestroyPart(GetRootIndex());
+            PhysicsSystem.DestroyPart(RequiredObject.RequiredInstance);
         }
         RequiredObject.Release();
         Object = null;

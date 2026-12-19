@@ -37,16 +37,8 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
         {
             return effect;
         }
-        effect?.Release();
+        effect?.Dispose();
         return null;
-    }
-
-    public void Read(Liberty.Files.FileSystems.FileSystem? files)
-    {
-        if (files is UtfFileSystem utf)
-        {
-            Read(utf.Archive, utf.CurrentEntry);
-        }
     }
 
     public bool CreateEffect(FxNode? attachment, uint id, [NotNullWhen(true)] out FxEffect? effect)
@@ -60,61 +52,52 @@ public sealed class FxEffectLibrary(AlchemyRenderer renderer)
         return effect.Initialize(attachment);
     }
 
-    public void Read(UtfArchive archive, UtfEntry directory)
+    public void Read(UtfEntry? directory)
     {
-        FxFileReader? file = FxFileReader.Open(archive, directory, Section);
-        if (file == null)
+        if ((directory is UtfEntry found ? FxFileReader.Open(found, Section) : null) is not FxFileReader file)
         {
             return;
         }
-        bool result = file.ReadSingle(out float version) & file.ReadInt32(out int count);
-        if (!result)
+        try
         {
-            version = 0.0f;
-            count = 0;
-        }
-        for (int index = 0; index < count && result; index++)
-        {
-            FxEffectArchetype archetype = new();
-            bool succeeded = file.ReadString(out string name);
-            if (succeeded)
+            float version = file.ReadSingle();
+            int count = file.ReadInt32();
+            for (int index = 0; index < count; index++)
             {
-                archetype.Name = name;
+                if (file.ReadString() is not string name)
+                {
+                    return;
+                }
+                FxEffectArchetype archetype = new() { Name = name };
                 if (version >= 1.1f)
                 {
-                    succeeded = file.ReadSingle(out _) && file.ReadSingle(out _) && file.ReadSingle(out _) && file.ReadSingle(out _);
+                    file.ReadSingle();
+                    file.ReadSingle();
+                    file.ReadSingle();
+                    file.ReadSingle();
                 }
-            }
-            int entries = 0;
-            succeeded = succeeded && file.ReadInt32(out entries);
-            for (int node = 0; succeeded && node < entries; node++)
-            {
-                FxNodeReference reference = default;
-                succeeded = file.ReadUInt32(out reference.PlainNode) && file.ReadUInt32(out reference.NameHash) &&
-                    file.ReadUInt32(out reference.ParentId) && file.ReadUInt32(out reference.Id);
-                if (succeeded)
+                int entries = file.ReadInt32();
+                for (int node = 0; node < entries; node++)
                 {
+                    FxNodeReference reference = new()
+                    {
+                        PlainNode = file.ReadUInt32(),
+                        NameHash = file.ReadUInt32(),
+                        ParentId = file.ReadUInt32(),
+                        Id = file.ReadUInt32(),
+                    };
                     archetype.AddNode(reference, reference.Id);
                 }
-            }
-            succeeded = succeeded && file.ReadInt32(out entries);
-            for (int association = 0; succeeded && association < entries; association++)
-            {
-                FxAssociation pair = default;
-                succeeded = file.ReadUInt32(out pair.SourceId) && file.ReadUInt32(out pair.TargetId);
-                if (succeeded)
+                entries = file.ReadInt32();
+                for (int association = 0; association < entries; association++)
                 {
-                    archetype.AddAssociation(pair);
+                    archetype.AddAssociation(new FxAssociation { SourceId = file.ReadUInt32(), TargetId = file.ReadUInt32() });
                 }
-            }
-            if (succeeded)
-            {
                 Add(archetype);
             }
-            else
-            {
-                result = false;
-            }
+        }
+        catch (FxFileReader.EndOfDataException)
+        {
         }
     }
 }

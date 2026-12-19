@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.InteropServices;
-using Liberty.Engine.Components;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.Utf;
 using Liberty.Platform;
@@ -23,17 +22,17 @@ public sealed class SphereMeshData
 
     public static SphereMeshData? Load(UtfEntry directory)
     {
-        if (MeshFile.Directory(directory, "Sphere") is not UtfEntry sphere)
+        if (directory.Directory("Sphere") is not UtfEntry sphere)
         {
             return null;
         }
         float radius;
-        if (MeshFile.Read(sphere, "Radius") is not byte[] radiusFile || !MemoryMarshal.TryRead(radiusFile, out radius))
+        if (sphere.ReadAll("Radius") is not byte[] radiusFile || !MemoryMarshal.TryRead(radiusFile, out radius))
         {
             radius = -1.0f;
             Log.Warning("SphereMeshArchetype: load: no radius! invalid sphere file?");
         }
-        if (MeshFile.Read(sphere, "Sides") is not byte[] sidesFile || !MemoryMarshal.TryRead(sidesFile, out uint sides))
+        if (sphere.ReadAll("Sides") is not byte[] sidesFile || !MemoryMarshal.TryRead(sidesFile, out uint sides))
         {
             sides = 0;
             Log.Warning("SphereMeshArchetype: load: no sides! invalid sphere file?");
@@ -41,9 +40,9 @@ public sealed class SphereMeshData
         uint[] ids = new uint[sides];
         for (int side = 0; side < ids.Length; side++)
         {
-            if (MeshFile.Read(sphere, $"M{side}") is byte[] name)
+            if (sphere.ReadAll($"M{side}") is byte[] name)
             {
-                ids[side] = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, MeshFile.MaterialNameLength - 1)));
+                ids[side] = DacomCrc.Compute(name.AsSpan(0, Math.Min(name.Length, TriangleMeshData.MaterialNameLength - 1)));
             }
             else
             {

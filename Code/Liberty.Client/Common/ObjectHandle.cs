@@ -1,33 +1,29 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Scene;
+using Liberty.Files;
+using Liberty.Files.Utf;
+using Liberty.Rendering.Meshes;
+
 namespace Liberty.Client.Common;
 
 public class ObjectHandle
 {
-    public int Instance;
+    public EngineInstance? Instance;
 
     public ModelLibraries? ModelMaterials;
 
     public ModelLibraries? ExtraMaterials;
 
-    public ObjectHandle()
-    {
-        Instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-        ModelMaterials = null;
-        ExtraMaterials = null;
-    }
-
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
 
-    public void Delete() => Destruct();
+    [MemberNotNullWhen(true, nameof(Instance))]
+    public bool IsValid() => Instance != null;
 
-    public bool IsValid()
-    {
-        return Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-    }
-
-    public bool Create(int archetype)
+    public bool Create(EngineArchetype? archetype)
     {
         if (IsValid())
         {
@@ -40,31 +36,21 @@ public class ObjectHandle
 
     public bool LoadModel(string? file, string? materials)
     {
-        bool result = false;
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-        try
+        using UtfArchive? archive = DataFolder.OpenArchive(file);
+        if (archive == null)
         {
-            var description = new global::Liberty.Files.FileSystems.OpenDescription(file);
-
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
-            {
-                LoadMaterials(file, materials);
-
-                int archetype = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
-                result = Archetype.Load(Require(fileSystem), ref archetype);
-                if (result)
-                {
-                    Create(archetype);
-                    EngineHost.Engine.ReleaseArchetype(archetype);
-                }
-            }
-
-            return result;
+            return false;
         }
-        finally
+
+        LoadMaterials(file, materials);
+
+        bool result = Archetype.Load(file, archive.Root, out ArchetypeLease? archetype);
+        if (result)
         {
-            fileSystem?.Release();
+            Create(archetype?.Archetype);
+            archetype?.Dispose();
         }
+        return result;
     }
 
     public void LoadMaterials(string? file, string? materials)
@@ -82,62 +68,41 @@ public class ObjectHandle
 
     public void Unload()
     {
-        if (Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+        if (Instance != null)
         {
-            EngineHost.Engine.DestroyInstance(Instance);
+            Instance?.Destroy();
         }
 
-        Instance = global::Liberty.Engine.Scene.SceneEngine.InvalidIndex;
+        Instance = null;
 
         ModelLibraryRegister.Release(ref ModelMaterials);
         ModelLibraryRegister.Release(ref ExtraMaterials);
     }
 
-    public Vector GetPosition()
-    {
-        return EngineHost.Engine.GetPosition(Instance);
-    }
+    public Vector GetPosition() => EngineInstance.Live(Instance)?.Position ?? default;
 
-    public void SetPosition(in Vector position)
-    {
-        EngineHost.Engine.SetPosition(Instance, position);
-    }
+    public void SetPosition(in Vector position) => EngineInstance.Live(Instance)?.Position = position;
 
-    public Matrix3 GetOrientation()
-    {
-        return EngineHost.Engine.GetOrientation(Instance);
-    }
+    public Matrix3 GetOrientation() => EngineInstance.Live(Instance)?.Orientation ?? Matrix3.Identity;
 
-    public void SetOrientation(in Matrix3 orientation)
-    {
-        EngineHost.Engine.SetOrientation(Instance, orientation);
-    }
+    public void SetOrientation(in Matrix3 orientation) => EngineInstance.Live(Instance)?.Orientation = orientation;
 
-    public Transform GetTransform()
-    {
-        return EngineHost.Engine.GetTransform(Instance);
-    }
+    public Transform GetTransform() => EngineInstance.Live(Instance)?.Transform ?? Transform.Identity;
 
-    public void SetTransform(in Transform transform)
-    {
-        EngineHost.Engine.SetTransform(Instance, transform);
-    }
+    public void SetTransform(in Transform transform) => EngineInstance.Live(Instance)?.Transform = transform;
 
-    public void UpdateInstance()
-    {
-        EngineHost.Engine.UpdateInstance(Instance, 0.0f);
-    }
+    public void UpdateInstance() => Instance?.UpdateJoints();
 
     public float GetBoundingSphere(ref Vector center)
     {
-        float radius = 0.0f;
-        EngineHost.Engine.GetInstanceBoundingSphere(Instance, out radius, out center);
-        center = EngineHost.Engine.GetTransform(Instance) * center;
+        float radius = -1.0f;
+        center = default;
+        EngineInstance? instance = EngineInstance.Live(Instance);
+        instance?.GetBoundingSphere(out radius, out center);
+        center = (instance?.Transform ?? Transform.Identity) * center;
         return radius;
     }
 
-    public void DrawInstance(global::Liberty.Engine.Cameras.IRenderCamera camera, bool skipCulling = false)
-    {
-        RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { SkipCulling = skipCulling }, null, null);
-    }
+    public void DrawInstance(IRenderCamera camera, bool skipCulling = false) =>
+        RenderHost.Renderer.RenderInstance(camera, Instance, 1.0f, new RenderOptions { SkipCulling = skipCulling }, null, null);
 }

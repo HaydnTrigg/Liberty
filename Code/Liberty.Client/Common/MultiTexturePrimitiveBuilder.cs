@@ -1,11 +1,11 @@
+using Liberty.Graphics;
+
 namespace Liberty.Client.Common;
 
 public class MultiTexturePrimitiveBuilder : PrimitiveBuilder<MultiTextureVertex>
 {
-    public MultiTexturePrimitiveBuilder(global::Liberty.Graphics.RenderPipeline? pipeline = null, uint blockSize = 128) : base(pipeline, blockSize)
-    {
+    public MultiTexturePrimitiveBuilder(RenderPipeline? pipeline = null, uint blockSize = 128) : base(pipeline, blockSize) =>
         LastSecondU = LastSecondV = 0.0f;
-    }
 
     public void MultiTexCoord2f(float secondU, float secondV)
     {

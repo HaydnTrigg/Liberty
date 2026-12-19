@@ -9,31 +9,31 @@ internal static class CompactLedgeSolver
 {
 	public static ref readonly FloatPoint GetObjectCoordinates(CompactEdge edge, CompactLedge ledge)
 	{
-		int pointIndex = edge.GetStartPointIndex();
+		int pointIndex = edge.StartPointIndex;
 		return ref ledge.GetPoint(pointIndex);
 	}
 
 	public static ref readonly FloatPoint GetObjectCoordinates(CompactEdge edge, LedgePointCache pointCache)
 	{
-		int pointIndex = edge.GetStartPointIndex();
-		return ref pointCache._compactLedge.GetPoint(pointIndex);
+		int pointIndex = edge.StartPointIndex;
+		return ref pointCache.CompactLedge.GetPoint(pointIndex);
 	}
 
 	public static CompactEdge MinimizeOnOtherSide(CompactEdge edge, in FloatPoint partnerObjectSpacePosition)
 	{
-		CompactLedge ledge = edge.GetCompactLedge();
+		CompactLedge ledge = edge.CompactLedge;
 
-		int triangleCount = ledge.GetTriangleCount();
+		int triangleCount = ledge.TriangleCount;
 		byte[] visitedTriangles = new byte[triangleCount];
 
-		int pierceIndex = edge.GetTriangle().GetPierceIndex();
+		int pierceIndex = edge.Triangle.PierceIndex;
 		CompactTriangle piercedTriangle = ledge.GetTriangle(pierceIndex);
 
-		CompactEdge triangleEdge = piercedTriangle.GetFirstEdge();
+		CompactEdge triangleEdge = piercedTriangle.FirstEdge;
 
 		while (true)
 		{
-			visitedTriangles[triangleEdge.GetTriangle().GetTriangleIndex()] = 1;
+			visitedTriangles[triangleEdge.Triangle.TriangleIndex] = 1;
 
 			UnscaledQrResult qrResult = default;
 			CalculateUnscaledQrValuesInTriangleSpace(ledge, triangleEdge, in partnerObjectSpacePosition, ref qrResult);
@@ -41,13 +41,13 @@ internal static class CompactLedgeSolver
 			CompactEdge candidateEdge;
 			int edgeIndex;
 			bool moved = false;
-			for (candidateEdge = triangleEdge, edgeIndex = 0; edgeIndex < 3; candidateEdge = candidateEdge.GetNext(), edgeIndex++)
+			for (candidateEdge = triangleEdge, edgeIndex = 0; edgeIndex < 3; candidateEdge = candidateEdge.Next, edgeIndex++)
 			{
 				if (qrResult.Checks[edgeIndex] > 0.0f) continue;
-				int neighborTriangleIndex = candidateEdge.GetOpposite().GetTriangle().GetTriangleIndex();
+				int neighborTriangleIndex = candidateEdge.Opposite.Triangle.TriangleIndex;
 				if (visitedTriangles[neighborTriangleIndex] != 0) continue;
 
-				triangleEdge = candidateEdge.GetOpposite();
+				triangleEdge = candidateEdge.Opposite;
 				moved = true;
 				break;
 			}
@@ -64,146 +64,12 @@ internal static class CompactLedgeSolver
 	internal const float ParallelCheckOffset = 0.001f;
 	internal const float ParallelFineCheckOffset = 0.000001f;
 
-	public static void CalculateBoundingBox(CompactLedge ledge, ref FloatPoint minExtentsOut, ref FloatPoint maxExtentsOut)
-	{
-		CompactTriangle firstTriangle = ledge.GetFirstTriangle();
-		FloatPoint minExtents = default, maxExtents = default;
-
-		{
-			CompactEdge firstEdge = firstTriangle.GetFirstEdge();
-			ref readonly FloatPoint anyLedgePoint = ref GetObjectCoordinates(firstEdge, ledge);
-			minExtents.Set(in anyLedgePoint);
-			maxExtents.Set(in anyLedgePoint);
-		}
-
-		for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
-		{
-			CompactTriangle triangle = ledge.GetTriangle(triangleIndex);
-			int edgeIndex;
-			CompactEdge edge;
-			for (edgeIndex = 2, edge = triangle.GetFirstEdge();
-				 edgeIndex >= 0;
-				 edgeIndex--, edge = edge.GetNext())
-			{
-				ref readonly FloatPoint point = ref GetObjectCoordinates(edge, ledge);
-
-				if (point.Coordinates[0] < minExtents.Coordinates[0])
-				{
-					minExtents.Coordinates[0] = point.Coordinates[0];
-				}
-				else if (point.Coordinates[0] > maxExtents.Coordinates[0])
-					maxExtents.Coordinates[0] = point.Coordinates[0];
-
-				if (point.Coordinates[1] < minExtents.Coordinates[1])
-				{
-					minExtents.Coordinates[1] = point.Coordinates[1];
-				}
-				else if (point.Coordinates[1] > maxExtents.Coordinates[1])
-					maxExtents.Coordinates[1] = point.Coordinates[1];
-
-				if (point.Coordinates[2] < minExtents.Coordinates[2])
-				{
-					minExtents.Coordinates[2] = point.Coordinates[2];
-				}
-				else if (point.Coordinates[2] > maxExtents.Coordinates[2])
-					maxExtents.Coordinates[2] = point.Coordinates[2];
-			}
-		}
-		minExtentsOut.Set(in minExtents);
-		maxExtentsOut.Set(in maxExtents);
-	}
-
-	public static void GetAllLedges(CompactLedgeTreeNode node, BigVectorList<CompactLedge> ledgesOut)
-	{
-		if (node.IsTerminal())
-		{
-			CompactLedge ledge = node.GetCompactLedge();
-			ledgesOut.Add(ledge);
-		}
-		else
-		{
-			CompactLedgeTreeNode leftSon = node.LeftSon();
-			CompactLedgeTreeNode rightSon = node.RightSon();
-			GetAllLedges(leftSon, ledgesOut);
-			GetAllLedges(rightSon, ledgesOut);
-		}
-	}
-
-	public static void GetAllLedges(CompactSurface surface, BigVectorList<CompactLedge> allLedgesOut)
-	{
-		GetAllLedges(surface.GetCompactLedgeTreeRoot(), allLedgesOut);
-	}
-
-	public static void CalculateRadiusToGivenCenter(CompactLedge ledge, in FloatPoint center,
-		ref float radiusOut, ref float radiusDeviationOut)
-	{
-		float maxRadius = 0.0f;
-		float maxDeviation = 0.0f;
-
-		for (int triangleIndex = 0; triangleIndex < ledge.GetTriangleCount(); triangleIndex++)
-		{
-			CompactTriangle triangle = ledge.GetTriangle(triangleIndex);
-			CompactEdge edge = triangle.GetFirstEdge();
-			FloatPoint hesseNormal = default;
-			CalculateObjectHesseNotNormalized(edge, ledge, ref hesseNormal);
-			float inverseHesseNormalSquaredLength = 1.0f / hesseNormal.SquaredLength();
-
-			int edgeIndex;
-			for (edgeIndex = 0; edgeIndex < 3; edgeIndex++, edge = edge.GetNext())
-			{
-				FloatPoint relativePoint = default;
-				ref readonly FloatPoint point = ref GetObjectCoordinates(edge, ledge);
-				relativePoint.Subtract(in point, in center);
-				{
-					float squaredRadius = relativePoint.SquaredLength();
-					if (squaredRadius > maxRadius) maxRadius = squaredRadius;
-				}
-				{
-					FloatPoint crossProduct = default;
-					crossProduct.CalculateCrossProduct(in relativePoint, in hesseNormal);
-					float squaredDeviation = crossProduct.SquaredLength() * inverseHesseNormalSquaredLength;
-					if (squaredDeviation > maxDeviation)
-					{
-						maxDeviation = squaredDeviation;
-					}
-				}
-			}
-		}
-		maxRadius = MathF.Sqrt(maxRadius);
-		if (maxRadius > radiusOut)
-		{
-			radiusOut = maxRadius;
-		}
-
-		{
-			maxDeviation = MathF.Sqrt(maxDeviation);
-			if (maxDeviation > radiusDeviationOut)
-			{
-				radiusDeviationOut = maxDeviation;
-			}
-		}
-	}
-
-	public static void CalculateRadiusToGivenCenter(CompactSurface surface, in FloatPoint center, ref float radiusOut, ref float radiusDeviationOut)
-	{
-		radiusOut = 0;
-		radiusDeviationOut = 0;
-		BigVectorList<CompactLedge> allLedges = new BigVectorList<CompactLedge>(1024);
-		GetAllLedges(surface, allLedges);
-
-		for (int ledgeIndex = allLedges.Count() - 1; ledgeIndex >= 0; ledgeIndex--)
-		{
-			CompactLedge ledge = allLedges.ElementAt(ledgeIndex);
-			CalculateRadiusToGivenCenter(ledge, in center, ref radiusOut, ref radiusDeviationOut);
-		}
-	}
-
 	public static void CalculatePositionInOtherSpace(CompactEdge pointEdge, LedgePointCache pointCache,
 		LedgePointCache otherSpaceCache, ref FloatPoint result)
 	{
 		ref readonly FloatPoint objectPoint = ref GetObjectCoordinates(pointEdge, pointCache);
 		FloatPoint worldPoint = default;
-		pointCache.GetObjectCache().WorldFromObject.TransformPoint(in objectPoint, ref worldPoint);
+		pointCache.CacheObject.WorldFromObject.TransformPoint(in objectPoint, ref worldPoint);
 		otherSpaceCache.CacheObject.WorldFromObject.InverseTransformPoint(in worldPoint, ref result);
 	}
 
@@ -227,10 +93,10 @@ internal static class CompactLedgeSolver
 	public static void CalculateUnscaledSValuesInEdgeSpace(CompactLedge ledge, CompactEdge edge, in FloatPoint objectPoint, ref UnscaledSValueResult result)
 	{
 		ref readonly FloatPoint edgeStart = ref GetObjectCoordinates(edge, ledge);
-		ref readonly FloatPoint edgeEnd = ref GetObjectCoordinates(edge.GetNext(), ledge);
-		FloatPoint edgeDirection = default; edgeDirection.Subtract(in edgeEnd, in edgeStart);
-		FloatPoint startOffset = default; startOffset.Subtract(in edgeStart, in objectPoint);
-		FloatPoint endOffset = default; endOffset.Subtract(in edgeEnd, in objectPoint);
+		ref readonly FloatPoint edgeEnd = ref GetObjectCoordinates(edge.Next, ledge);
+		FloatPoint edgeDirection = edgeEnd - edgeStart;
+		FloatPoint startOffset = edgeStart - objectPoint;
+		FloatPoint endOffset = edgeEnd - objectPoint;
 		float startCheck = -edgeDirection.DotProduct(in startOffset);
 		float endCheck = edgeDirection.DotProduct(in endOffset);
 		result.Checks[0] = startCheck;
@@ -240,9 +106,9 @@ internal static class CompactLedgeSolver
 	public static void CalculateUnscaledQrValuesInTriangleSpace(CompactLedge ledge, CompactEdge triangleEdge, in FloatPoint objectPoint,
 		ref UnscaledQrResult result)
 	{
-		int thisEdgeIndex = triangleEdge.GetEdgeIndex();
+		int thisEdgeIndex = triangleEdge.EdgeIndex;
 
-		CompactTriangle triangle = triangleEdge.GetTriangle();
+		CompactTriangle triangle = triangleEdge.Triangle;
 
 		ref readonly FloatPoint corner = ref GetObjectCoordinates(triangle.GetEdge(0), ledge);
 		ref readonly FloatPoint nextCorner = ref GetObjectCoordinates(triangle.GetEdge(1), ledge);
@@ -310,48 +176,44 @@ internal static class CompactLedgeSolver
 			0 - ParallelFineCheckOffset, 0 + ParallelFineCheckOffset, 1 - ParallelFineCheckOffset, 1 + ParallelFineCheckOffset
 		];
 
+		CompactLedge secondLedge = input.SecondEdgeCache.CompactLedge;
+		for (int positionIndex = 0; positionIndex < 11; positionIndex++)
 		{
-			CompactLedge secondLedge = input.SecondEdgeCache.GetCompactLedge();
-			for (int positionIndex = 0; positionIndex < 11; positionIndex++)
+			float position = checkPositions[positionIndex];
+			FloatPoint firstEdgePoint = default; firstEdgePoint.SetInterpolate(in input.FirstEdgePointsInSecondSpace[0], in input.FirstEdgePointsInSecondSpace[1], position);
+			float squaredDistance = CalculateEdgePointSquaredDistance(secondLedge, input.SecondEdge, in firstEdgePoint);
+			if (squaredDistance < minSquaredDistance)
 			{
-				float position = checkPositions[positionIndex];
-				FloatPoint firstEdgePoint = default; firstEdgePoint.SetInterpolate(in input.FirstEdgePointsInSecondSpace[0], in input.FirstEdgePointsInSecondSpace[1], position);
-				float squaredDistance = CalculateEdgePointSquaredDistance(secondLedge, input.SecondEdge, in firstEdgePoint);
-				if (squaredDistance < minSquaredDistance)
-				{
-					minSquaredDistance = squaredDistance;
-					result.FirstEdgeChecks[0] = position;
-					result.FirstEdgeChecks[1] = 1.0f - position;
+				minSquaredDistance = squaredDistance;
+				result.FirstEdgeChecks[0] = position;
+				result.FirstEdgeChecks[1] = 1.0f - position;
 
-					UnscaledSValueResult sValues = default;
-					CalculateUnscaledSValuesInEdgeSpace(secondLedge, input.SecondEdge, in firstEdgePoint, ref sValues);
-					result.SecondEdgeChecks[0] = sValues.Checks[0];
-					result.SecondEdgeChecks[1] = sValues.Checks[1];
-				}
+				UnscaledSValueResult sValues = default;
+				CalculateUnscaledSValuesInEdgeSpace(secondLedge, input.SecondEdge, in firstEdgePoint, ref sValues);
+				result.SecondEdgeChecks[0] = sValues.Checks[0];
+				result.SecondEdgeChecks[1] = sValues.Checks[1];
 			}
 		}
+		FixedArray2<FloatPoint> secondEdgePointsInFirstSpace = default;
+		TransformPositionToOtherSpace(in input.SecondEdgePoints[0], input.SecondEdgeCache, input.FirstEdgeCache, ref secondEdgePointsInFirstSpace[0]);
+		TransformPositionToOtherSpace(in input.SecondEdgePoints[1], input.SecondEdgeCache, input.FirstEdgeCache, ref secondEdgePointsInFirstSpace[1]);
+
+		CompactLedge firstLedge = input.FirstEdgeCache.CompactLedge;
+		for (int positionIndex = 0; positionIndex < 9; positionIndex++)
 		{
-			FixedArray2<FloatPoint> secondEdgePointsInFirstSpace = default;
-			TransformPositionToOtherSpace(in input.SecondEdgePoints[0], input.SecondEdgeCache, input.FirstEdgeCache, ref secondEdgePointsInFirstSpace[0]);
-			TransformPositionToOtherSpace(in input.SecondEdgePoints[1], input.SecondEdgeCache, input.FirstEdgeCache, ref secondEdgePointsInFirstSpace[1]);
-
-			CompactLedge firstLedge = input.FirstEdgeCache.GetCompactLedge();
-			for (int positionIndex = 0; positionIndex < 9; positionIndex++)
+			float position = checkPositions[positionIndex];
+			FloatPoint secondEdgePoint = default; secondEdgePoint.SetInterpolate(in secondEdgePointsInFirstSpace[0], in secondEdgePointsInFirstSpace[1], position);
+			float squaredDistance = CalculateEdgePointSquaredDistance(firstLedge, input.FirstEdge, in secondEdgePoint);
+			if (squaredDistance < minSquaredDistance)
 			{
-				float position = checkPositions[positionIndex];
-				FloatPoint secondEdgePoint = default; secondEdgePoint.SetInterpolate(in secondEdgePointsInFirstSpace[0], in secondEdgePointsInFirstSpace[1], position);
-				float squaredDistance = CalculateEdgePointSquaredDistance(firstLedge, input.FirstEdge, in secondEdgePoint);
-				if (squaredDistance < minSquaredDistance)
-				{
-					minSquaredDistance = squaredDistance;
-					result.SecondEdgeChecks[0] = position;
-					result.SecondEdgeChecks[1] = 1.0f - position;
+				minSquaredDistance = squaredDistance;
+				result.SecondEdgeChecks[0] = position;
+				result.SecondEdgeChecks[1] = 1.0f - position;
 
-					UnscaledSValueResult sValues = default;
-					CalculateUnscaledSValuesInEdgeSpace(firstLedge, input.FirstEdge, in secondEdgePoint, ref sValues);
-					result.FirstEdgeChecks[0] = sValues.Checks[0];
-					result.FirstEdgeChecks[1] = sValues.Checks[1];
-				}
+				UnscaledSValueResult sValues = default;
+				CalculateUnscaledSValuesInEdgeSpace(firstLedge, input.FirstEdge, in secondEdgePoint, ref sValues);
+				result.FirstEdgeChecks[0] = sValues.Checks[0];
+				result.FirstEdgeChecks[1] = sValues.Checks[1];
 			}
 		}
 		return ResultCode.Fault;
@@ -360,8 +222,8 @@ internal static class CompactLedgeSolver
 	public static void CalculateObjectHesse(CompactEdge edge, CompactLedge ledge, ref FloatPoint hesseOut)
 	{
 		ref readonly FloatPoint startPoint = ref GetObjectCoordinates(edge, ledge);
-		ref readonly FloatPoint nextPoint = ref GetObjectCoordinates(edge.GetNext(), ledge);
-		ref readonly FloatPoint previousPoint = ref GetObjectCoordinates(edge.GetPrevious(), ledge);
+		ref readonly FloatPoint nextPoint = ref GetObjectCoordinates(edge.Next, ledge);
+		ref readonly FloatPoint previousPoint = ref GetObjectCoordinates(edge.Previous, ledge);
 		hesseOut.CalculateHesse(in startPoint, in previousPoint, in nextPoint);
 		hesseOut.NormalizeHesse();
 	}
@@ -369,15 +231,15 @@ internal static class CompactLedgeSolver
 	public static void CalculateObjectHesseNotNormalized(CompactEdge edge, CompactLedge ledge, ref FloatPoint normalOut)
 	{
 		ref readonly FloatPoint startPoint = ref GetObjectCoordinates(edge, ledge);
-		ref readonly FloatPoint nextPoint = ref GetObjectCoordinates(edge.GetNext(), ledge);
-		ref readonly FloatPoint previousPoint = ref GetObjectCoordinates(edge.GetPrevious(), ledge);
+		ref readonly FloatPoint nextPoint = ref GetObjectCoordinates(edge.Next, ledge);
+		ref readonly FloatPoint previousPoint = ref GetObjectCoordinates(edge.Previous, ledge);
 		normalOut.SetPerpendicularToThreePoints(in startPoint, in previousPoint, in nextPoint);
 	}
 
 	public static float CalculateEdgePointSquaredDistance(CompactLedge edgeLedge, CompactEdge edge, in FloatPoint objectPoint)
 	{
 		ref readonly FloatPoint edgeStart = ref GetObjectCoordinates(edge, edgeLedge);
-		ref readonly FloatPoint edgeEnd = ref GetObjectCoordinates(edge.GetNext(), edgeLedge);
+		ref readonly FloatPoint edgeEnd = ref GetObjectCoordinates(edge.Next, edgeLedge);
 		FloatPoint areaNormal = default;
 		areaNormal.SetPerpendicularToThreePoints(in edgeStart, in edgeEnd, in objectPoint);
 
@@ -387,7 +249,7 @@ internal static class CompactLedgeSolver
 
 	public static float CalculatePointFaceSquaredDistance(CompactLedge ledge, CompactTriangle triangle, in FloatPoint objectPoint)
 	{
-		CompactEdge edge = triangle.GetFirstEdge();
+		CompactEdge edge = triangle.FirstEdge;
 		UnscaledQrResult qrResult = default;
 		CalculateUnscaledQrValuesInTriangleSpace(ledge, edge, in objectPoint, ref qrResult);
 
@@ -440,13 +302,13 @@ internal static class CompactLedgeSolver
 		{
 			return CalculatePointPointSquaredDistance(edgeLedge, edge, in pointInEdgeSpace);
 		}
-		return CalculatePointPointSquaredDistance(edgeLedge, edge.GetNext(), in pointInEdgeSpace);
+		return CalculatePointPointSquaredDistance(edgeLedge, edge.Next, in pointInEdgeSpace);
 	}
 
 	public static void GetWorldCoordinates(CompactEdge edge, LedgePointCache pointCache, ref FloatPoint worldPointOut)
 	{
 		ref readonly FloatPoint objectPoint = ref GetObjectCoordinates(edge, pointCache);
-		pointCache.GetObjectCache().TransformPositionToWorldCoords(in objectPoint, ref worldPointOut);
+		pointCache.CacheObject.TransformPositionToWorldCoords(in objectPoint, ref worldPointOut);
 	}
 
 	public static float CalculateEdgeEdgeSquaredDistance(CompactEdge firstEdge, CompactEdge secondEdge, LedgePointCache firstEdgeCache, LedgePointCache secondEdgeCache)
@@ -459,11 +321,11 @@ internal static class CompactLedgeSolver
 		{
 			if (edgeEdgeResult.FirstEdgeChecks[0] <= 0.0f)
 			{
-				return CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[0], secondEdgeCache.GetCompactLedge(), secondEdge);
+				return CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[0], secondEdgeCache.CompactLedge, secondEdge);
 			}
 			if (edgeEdgeResult.FirstEdgeChecks[1] <= 0.0f)
 			{
-				return CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[1], secondEdgeCache.GetCompactLedge(), secondEdge);
+				return CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[1], secondEdgeCache.CompactLedge, secondEdge);
 			}
 			return edgeEdgeInput.CalculateSquaredDistance();
 		}
@@ -473,20 +335,20 @@ internal static class CompactLedgeSolver
 			{
 				FloatPoint secondPointInFirstSpace = default;
 				CalculatePositionInOtherSpace(secondEdge, secondEdgeCache, firstEdgeCache, ref secondPointInFirstSpace);
-				return CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.GetCompactLedge(), firstEdge);
+				return CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.CompactLedge, firstEdge);
 			}
 			if (edgeEdgeResult.SecondEdgeChecks[1] <= 0.0f)
 			{
 				FloatPoint secondPointInFirstSpace = default;
-				CalculatePositionInOtherSpace(secondEdge.GetNext(), secondEdgeCache, firstEdgeCache, ref secondPointInFirstSpace);
-				return CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.GetCompactLedge(), firstEdge);
+				CalculatePositionInOtherSpace(secondEdge.Next, secondEdgeCache, firstEdgeCache, ref secondPointInFirstSpace);
+				return CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.CompactLedge, firstEdge);
 			}
-			throw PhysicsLog.FatalError();
+			throw new UnreachableException();
 		}
 
 		FixedArray2<CompactEdge> secondEdgePoints = default;
 		secondEdgePoints[0] = secondEdge;
-		secondEdgePoints[1] = secondEdge.GetNext();
+		secondEdgePoints[1] = secondEdge.Next;
 
 		float minSquaredDistance = NumericLimits.DoubleMax;
 		int pointIndex;
@@ -494,12 +356,12 @@ internal static class CompactLedgeSolver
 		{
 			FloatPoint secondPointInFirstSpace = default;
 			CalculatePositionInOtherSpace(secondEdgePoints[pointIndex], secondEdgeCache, firstEdgeCache, ref secondPointInFirstSpace);
-			float secondPointSquaredDistance = CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.GetCompactLedge(), firstEdge);
+			float secondPointSquaredDistance = CalculatePointEdgeSquaredDistance(in secondPointInFirstSpace, firstEdgeCache.CompactLedge, firstEdge);
 			if (secondPointSquaredDistance < minSquaredDistance)
 			{
 				minSquaredDistance = secondPointSquaredDistance;
 			}
-			float firstPointSquaredDistance = CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[pointIndex], secondEdgeCache.GetCompactLedge(), secondEdge);
+			float firstPointSquaredDistance = CalculatePointEdgeSquaredDistance(in edgeEdgeInput.FirstEdgePointsInSecondSpace[pointIndex], secondEdgeCache.CompactLedge, secondEdge);
 			if (firstPointSquaredDistance < minSquaredDistance)
 			{
 				minSquaredDistance = firstPointSquaredDistance;

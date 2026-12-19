@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Client.Interface;
+using Liberty.Platform;
 
 namespace Liberty.Client.Interface;
 
@@ -14,20 +16,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
     {
     }
 
-    public RenderDisplayList GetPrefix()
-    {
-        return Prefix;
-    }
-
-    public RenderDisplayList GetStyle()
-    {
-        return Style;
-    }
-
-    public bool HasText()
-    {
-        return Text.GetElementCount() != 0;
-    }
+    public bool HasText() => Text.GetElementCount() != 0;
 
     public void ResetText(string value)
     {
@@ -45,17 +34,17 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
 
     public bool PassCancel;
 
-    public List<RichTextEditCharacter> Chars = [];
+    public readonly List<RichTextEditCharacter> Chars = [];
 
-    public TextRenderAttributes Attributes = new();
+    public readonly TextRenderAttributes Attributes = new();
 
-    public RenderDisplayList Prefix = new();
+    public readonly RenderDisplayList Prefix = new();
 
-    public RenderDisplayList Text = new();
+    public readonly RenderDisplayList Text = new();
 
     public bool UseStyle;
 
-    public RenderDisplayList Style = new();
+    public readonly RenderDisplayList Style = new();
 
     public bool Password;
 
@@ -63,7 +52,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
 
     public int MaxLength;
 
-    public HashSet<char> FilterCharacters = [];
+    public readonly HashSet<char> FilterCharacters = [];
 
     public char Replacement;
 
@@ -88,13 +77,13 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         ImeEnabled = true;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Style.Delete();
         Text.Delete();
         Prefix.Delete();
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public void SetMaxLength(int length)
@@ -130,7 +119,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         ImeEnabled = value;
         if (KeyMap.GetHandler() == this)
         {
-            global::Liberty.Platform.Ime.Enable(value);
+            Ime.Enable(value);
         }
     }
 
@@ -180,10 +169,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         Rebuild();
     }
 
-    public int GetLength()
-    {
-        return Chars.Count;
-    }
+    public int GetLength() => Chars.Count;
 
     public int GetText(ref string buffer, int size)
     {
@@ -260,7 +246,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                 cursorY += ScreenRectangle.Top;
                 if (ImeEnabled)
                 {
-                    global::Liberty.Platform.Ime.SetCaret(FloatToInt(cursorX), FloatToInt(cursorY), FloatToInt(cursorHeight));
+                    Ime.SetCaret(FloatToInt(cursorX), FloatToInt(cursorY), FloatToInt(cursorHeight));
                 }
                 if (CursorOn)
                 {
@@ -292,7 +278,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         {
             ((Event.IHandler)this).Add(UserCommand.Cancel);
         }
-        global::Liberty.Platform.Ime.Enable(ImeEnabled);
+        Ime.Enable(ImeEnabled);
         OnFocus();
     }
 
@@ -307,17 +293,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         {
             base.Hide();
         }
-        global::Liberty.Platform.Ime.Enable(false);
-    }
-
-    public void SetCaseMode(EditCase mode)
-    {
-        CaseMode = mode;
-    }
-
-    public void SetWhitelist(bool value)
-    {
-        Whitelist = value;
+        Ime.Enable(false);
     }
 
     public void AddFilterCharacters(string? characters, int count)
@@ -331,26 +307,21 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         }
     }
 
-    public void SetReplacement(char replacement)
-    {
-        Replacement = replacement;
-    }
-
     public virtual bool Handle(UserCommand @event)
     {
         switch (@event)
         {
             case UserCommand.Cancel:
-                if (KeyMap.GetState().Message != 0)
+                if (KeyMap.State.FromKeyboard)
                 {
                     KeyMap.SendEvent(UserCommand.Cancel, false);
                     return true;
                 }
                 return false;
             case UserCommand.Character:
-                return HandleCharacter(KeyMap.GetState());
+                return HandleCharacter(KeyMap.State);
             case UserCommand.Key:
-                return HandleKey(KeyMap.GetState());
+                return HandleKey(KeyMap.State);
             default:
                 return false;
         }
@@ -372,7 +343,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         handled = true;
         switch (state.Key)
         {
-            case 'B':
+            case VirtualKey.B:
                 if (styleKey)
                 {
                     Attributes.Bold = (byte)(Attributes.Bold == 0 ? 1 : 0);
@@ -382,7 +353,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     handled = false;
                 }
                 break;
-            case 'I':
+            case VirtualKey.I:
                 if (styleKey)
                 {
                     Attributes.Italic = (byte)(Attributes.Italic == 0 ? 1 : 0);
@@ -392,7 +363,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     handled = false;
                 }
                 break;
-            case 'U':
+            case VirtualKey.U:
                 if (styleKey)
                 {
                     Attributes.Underline = (byte)(Attributes.Underline == 0 ? 1 : 0);
@@ -402,7 +373,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     handled = false;
                 }
                 break;
-            case VirtualKeys.Add:
+            case VirtualKey.Add:
                 if (styleKey)
                 {
                     if (Attributes.Face < 31)
@@ -415,7 +386,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     handled = false;
                 }
                 break;
-            case VirtualKeys.Subtract:
+            case VirtualKey.Subtract:
                 if (styleKey)
                 {
                     if (Attributes.Face > 0)
@@ -428,13 +399,13 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     handled = false;
                 }
                 break;
-            case VirtualKeys.Left:
+            case VirtualKey.Left:
                 SetCursor(Cursor - 1);
                 break;
-            case VirtualKeys.Right:
+            case VirtualKey.Right:
                 SetCursor(Cursor + 1);
                 break;
-            case VirtualKeys.Back:
+            case VirtualKey.Back:
                 if (Cursor > 0)
                 {
                     SetCursor(Cursor - 1);
@@ -442,17 +413,17 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                     Rebuild();
                 }
                 break;
-            case VirtualKeys.Tab:
-            case VirtualKeys.Insert:
+            case VirtualKey.Tab:
+            case VirtualKey.Insert:
                 handled = false;
                 break;
-            case VirtualKeys.Home:
+            case VirtualKey.Home:
                 SetCursor(0);
                 break;
-            case VirtualKeys.End:
+            case VirtualKey.End:
                 SetCursor(Chars.Count);
                 break;
-            case VirtualKeys.Delete:
+            case VirtualKey.Delete:
             {
                 int index = CharacterIndex(Chars, Cursor);
                 if (index != Chars.Count)
@@ -463,17 +434,11 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
                 }
                 break;
             }
-            case VirtualKeys.Escape:
-                if (Parent != null)
-                {
-                    Parent.HandleCommand(WindowCommand.EditCancelled, this, 0);
-                }
+            case VirtualKey.Escape:
+                Parent?.HandleCommand(WindowCommand.EditCancelled, this, 0);
                 return true;
-            case VirtualKeys.Return:
-                if (Parent != null)
-                {
-                    Parent.HandleCommand(WindowCommand.EditEntered, this, 0);
-                }
+            case VirtualKey.Return:
+                Parent?.HandleCommand(WindowCommand.EditEntered, this, 0);
                 return true;
             default:
                 handled = false;
@@ -489,7 +454,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
             return false;
         }
 
-        char character = (char)state.MessageParameter;
+        char character = state.Character;
         if (IsControl(character))
         {
             return true;
@@ -529,7 +494,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         {
             buffer[characterIndex] = Password ? '*' : Chars[start + characterIndex].Character;
         }
-        Text.Nodes.Add(new RdlEntry(new TextNode(new string(buffer, 0, global::System.Array.IndexOf(buffer, '\0')), -1)));
+        Text.Nodes.Add(new RdlEntry(new TextNode(new string(buffer, 0, Array.IndexOf(buffer, '\0')), -1)));
     }
 
     public void Rebuild()
@@ -620,10 +585,7 @@ public class RichTextEditWindow : RichTextWindow, Event.IHandler
         return character;
     }
 
-    internal static int CharacterIndex(global::System.Collections.Generic.List<global::Liberty.Client.Interface.RichTextEditCharacter> chars, int index)
-    {
-        return Math.Clamp(index, 0, chars.Count);
-    }
+    internal static int CharacterIndex(List<RichTextEditCharacter> chars, int index) => Math.Clamp(index, 0, chars.Count);
 
     internal static bool IsControl(char character) =>
         character is <= (char)0x1F or >= (char)0x7F and <= (char)0x9F or (char)0xAD or >= (char)0x600 and <= (char)0x603 or (char)0x6DD or (char)0x70F or

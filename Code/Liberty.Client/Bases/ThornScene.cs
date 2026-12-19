@@ -1,22 +1,19 @@
 using Liberty.Client.Audio;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Thorn;
 using Liberty.Platform;
 
 namespace Liberty.Client.Bases;
 
 public class ThornScene : ThornComponent
 {
-    public override int GetInstance()
-    {
-        return -1;
-    }
+    public override EngineInstance? GetInstance() => null;
 
-    public global::Liberty.Engine.Thorn.LightRgb Ambient;
+    public LightRgb Ambient;
 
-    public ThornScene(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity) : base(csys, script, entity)
-    {
-        Ambient = ((global::Liberty.Engine.Thorn.ThornSceneEntity)entity).Properties.Ambient;
-    }
+    public ThornScene(Csys csys, ThornScript script, ThornEntity entity) : base(csys, script, entity) =>
+        Ambient = ((ThornSceneEntity)entity).Properties.Ambient;
 
     public override void SetFogOn(bool isOn)
     {
@@ -24,22 +21,7 @@ public class ThornScene : ThornComponent
         s_fog.Enabled = isOn && sliderEnabled;
     }
 
-    public override void GetFogOn(ref bool isOn)
-    {
-        isOn = s_fog.IsActive();
-    }
-
-    public override void SetFogColor(global::Liberty.Engine.Thorn.LightRgb color)
-    {
-        s_fog.Color = (uint)((color.R & 0xFF) << 16 | (color.G & 0xFF) << 8 | (color.B & 0xFF));
-    }
-
-    public override void GetFogColor(ref global::Liberty.Engine.Thorn.LightRgb color)
-    {
-        color.R = (int)((s_fog.Color >> 16) & 0xFF);
-        color.G = (int)((s_fog.Color >> 8) & 0xFF);
-        color.B = (int)(s_fog.Color & 0xFF);
-    }
+    public override void SetFogColor(LightRgb color) => s_fog.Color = (uint)((color.R & 0xFF) << 16 | (color.G & 0xFF) << 8 | (color.B & 0xFF));
 
     public override void SetFogRange(float start, float end, float density)
     {
@@ -48,47 +30,33 @@ public class ThornScene : ThornComponent
         s_fog.Density = density;
     }
 
-    public override void GetFogRange(ref float start, ref float end, ref float density)
-    {
-        start = s_fog.Start;
-        end = s_fog.End;
-        density = s_fog.Density;
-    }
-
-    public override void SetFogMode(bool table, global::Liberty.Files.FogMode mode)
+    public override void SetFogMode(bool table, FogMode mode)
     {
         if (table)
         {
             s_fog.TableMode = mode;
-            s_fog.VertexMode = global::Liberty.Files.FogMode.None;
+            s_fog.VertexMode = FogMode.None;
         }
         else
         {
-            s_fog.TableMode = global::Liberty.Files.FogMode.None;
+            s_fog.TableMode = FogMode.None;
             s_fog.VertexMode = mode;
         }
     }
 
-    public override void GetFogMode(ref bool table, ref global::Liberty.Files.FogMode mode)
+    public override ThornFogProperties GetFogProperties(ThornFogProperties properties)
     {
-        if (s_fog.VertexMode != global::Liberty.Files.FogMode.None)
+        bool vertex = s_fog.VertexMode != FogMode.None;
+        return new()
         {
-            table = false;
-            mode = s_fog.VertexMode;
-        }
-        else
-        {
-            table = true;
-            mode = s_fog.TableMode;
-        }
-    }
-
-    public override void GetFogProperties(ref global::Liberty.Engine.Thorn.ThornFogProperties properties)
-    {
-        GetFogOn(ref properties.FogOn);
-        GetFogColor(ref properties.FogColor);
-        GetFogRange(ref properties.FogStart, ref properties.FogEnd, ref properties.FogDensity);
-        GetFogMode(ref properties.FogTable, ref properties.FogMode);
+            FogOn = s_fog.IsActive(),
+            FogColor = new() { R = (int)((s_fog.Color >> 16) & 0xFF), G = (int)((s_fog.Color >> 8) & 0xFF), B = (int)(s_fog.Color & 0xFF) },
+            FogStart = s_fog.Start,
+            FogEnd = s_fog.End,
+            FogDensity = s_fog.Density,
+            FogTable = !vertex,
+            FogMode = vertex ? s_fog.VertexMode : s_fog.TableMode,
+        };
     }
 
     public override void SetReverb(EaxEnvironment environment, float volume, float decay, float damping)
@@ -99,28 +67,20 @@ public class ThornScene : ThornComponent
         }
     }
 
-    public override void GetReverb(ref EaxEnvironment environment, ref float volume, ref float decay, ref float damping)
+    public override ThornReverbProperties GetReverb(ThornReverbProperties reverb)
     {
         if (ClientSoundManager.IsAvailable)
         {
-            ClientSoundManager.Current.GetMasterReverb(out environment, out volume, out decay, out damping);
+            ClientSoundManager.Current.GetMasterReverb(out reverb.Environment, out reverb.Volume, out reverb.Decay, out reverb.Damping);
         }
+        return reverb;
     }
 
-    public static void ResetFog()
-    {
-        s_fog.Reset();
-    }
+    public static void ResetFog() => s_fog.Reset();
 
-    public static bool IsFogOn()
-    {
-        return s_fog.IsActive();
-    }
+    public static bool IsFogOn() => s_fog.IsActive();
 
-    public static void ApplyFog()
-    {
-        s_fog.Apply();
-    }
+    public static void ApplyFog() => s_fog.Apply();
 
     public class SceneFog
     {
@@ -131,18 +91,16 @@ public class ThornScene : ThornComponent
             Start = 0;
             End = 0;
             Density = 0;
-            TableMode = global::Liberty.Files.FogMode.None;
-            VertexMode = global::Liberty.Files.FogMode.None;
+            TableMode = FogMode.None;
+            VertexMode = FogMode.None;
         }
 
         public bool IsActive()
         {
             bool active = Enabled && ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Nebula);
-            if (active && TableMode != global::Liberty.Files.FogMode.None)
+            if (active && TableMode != FogMode.None)
             {
-                uint fogW = 0;
-                RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.FogW, out fogW);
-                active = fogW != 0;
+                active = RenderHost.Pipeline.Abilities.FogW;
             }
             return active;
         }
@@ -151,13 +109,13 @@ public class ThornScene : ThornComponent
         {
             if (IsActive())
             {
-                RenderHost.Pipeline.SetFogEnable(true);
-                RenderHost.Pipeline.SetFogColor(Color);
-                RenderHost.Pipeline.SetFogStart(Start);
-                RenderHost.Pipeline.SetFogEnd(End);
-                RenderHost.Pipeline.SetFogDensity(Density);
-                RenderHost.Pipeline.SetFogTableMode(TableMode);
-                RenderHost.Pipeline.SetFogVertexMode(VertexMode);
+                RenderHost.Pipeline.States.FogEnable = true;
+                RenderHost.Pipeline.States.FogColor = Color;
+                RenderHost.Pipeline.States.FogStart = Start;
+                RenderHost.Pipeline.States.FogEnd = End;
+                RenderHost.Pipeline.States.FogDensity = Density;
+                RenderHost.Pipeline.States.FogTableMode = TableMode;
+                RenderHost.Pipeline.States.FogVertexMode = VertexMode;
             }
             else
             {
@@ -165,20 +123,20 @@ public class ThornScene : ThornComponent
             }
         }
 
-        public bool Enabled = false;
+        public bool Enabled;
 
-        public uint Color = 0;
+        public uint Color;
 
-        public float Start = 0;
+        public float Start;
 
-        public float End = 0;
+        public float End;
 
-        public float Density = 0;
+        public float Density;
 
-        public global::Liberty.Files.FogMode TableMode = global::Liberty.Files.FogMode.None;
+        public FogMode TableMode;
 
-        public global::Liberty.Files.FogMode VertexMode = global::Liberty.Files.FogMode.None;
+        public FogMode VertexMode;
     }
 
-    internal static SceneFog s_fog = new();
+    internal static readonly SceneFog s_fog = new();
 }

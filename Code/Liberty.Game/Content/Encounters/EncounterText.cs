@@ -5,11 +5,6 @@ namespace Liberty.Game.Content.Encounters;
 
 public class EncounterText
 {
-    public EncounterText()
-    {
-        StringId = StringId.None;
-    }
-
     protected virtual void Destruct()
     {
         Text.Delete();

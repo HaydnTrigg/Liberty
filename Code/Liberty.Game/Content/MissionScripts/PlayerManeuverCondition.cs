@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Space;
@@ -28,7 +29,7 @@ public class PlayerManeuverCondition : TriggerCondition
         if (!ini.IsValueEmpty(1))
         {
             Target = ini.GetValueString(1);
-            if (Target.IndexOf("inverse", global::System.StringComparison.Ordinal) >= 0)
+            if (Target.IndexOf("inverse", StringComparison.Ordinal) >= 0)
             {
                 Inverse = true;
             }

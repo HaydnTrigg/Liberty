@@ -18,9 +18,9 @@ public class FreeFlightBehavior : GotoBehavior
         FirstUpdate = true;
         Move.SetThrustAngle(MathConstants.Pi);
         ArriveDistance = 0.0f;
-        Move.SetArriveDistance(0.0f);
-        Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
-        SetAvoidance(Pilot.Thrust.GetAutoAvoidance());
+        Move.ArriveDistance = 0.0f;
+        Move.ArrivalStyle = ArrivalStyle.KeepMoving;
+        SetAvoidance(Pilot.Thrust.AutoAvoidance);
         GotoMode = GotoType.Position;
         Turning = true;
         TurnInput = new Vector(0.0f, 0.0f, 0.0f);

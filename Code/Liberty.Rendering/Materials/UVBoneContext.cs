@@ -9,7 +9,5 @@ public sealed class UVBoneContext
 
     public Transform BoneTransform = Transform.Identity;
 
-    public nint BoneInstance = -1;
-
-    public IEngineServices? Engine;
+    public EngineInstance? BoneInstance;
 }

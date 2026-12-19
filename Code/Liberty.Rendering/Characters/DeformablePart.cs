@@ -1,6 +1,9 @@
 using System;
 using Liberty.Engine.Cameras;
 using Liberty.Engine.Mathematics;
+using Liberty.Graphics;
+using Liberty.Platform;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Characters;
 
@@ -9,6 +12,8 @@ public sealed class DeformablePart
     private readonly DeformableComponent _component;
     private DeformableMesh[] _meshes = [];
     private SkeletonInstance? _skeleton;
+    private PipelineVertexBuffer _vertexBuffer = PipelineVertexBuffer.None;
+    private PipelineIndexBuffer _indexBuffer = PipelineIndexBuffer.None;
 
     internal DeformablePart(DeformableComponent component)
     {
@@ -29,7 +34,9 @@ public sealed class DeformablePart
 
     public ushort[] Indices { get; private set; } = [];
 
-    public object? GraphicsState { get; set; }
+    internal MaterialVertexBuffer VertexBuffer => new(_vertexBuffer, 0);
+
+    internal MaterialIndexBuffer IndexBuffer => new(_indexBuffer, 0);
 
     private bool _meshChanged = true;
 
@@ -61,7 +68,10 @@ public sealed class DeformablePart
 
     internal void Destroy()
     {
-        _component.Graphics?.ReleaseBuffers(this);
+        _vertexBuffer.Dispose();
+        _vertexBuffer = PipelineVertexBuffer.None;
+        _indexBuffer.Dispose();
+        _indexBuffer = PipelineIndexBuffer.None;
 
         foreach (DeformableMesh mesh in _meshes)
         {
@@ -76,7 +86,14 @@ public sealed class DeformablePart
 
     internal bool UnlockVertices(int count)
     {
-        _component.Graphics?.UpdateVertices(this, count);
+        if (_vertexBuffer == PipelineVertexBuffer.None)
+        {
+            _vertexBuffer = _component.Pipeline.CreateVertexBuffer<DfmVertex>(DfmVertex.Format, Vertices);
+        }
+        else
+        {
+            _vertexBuffer.Update<DfmVertex>(Vertices.AsSpan(0, count));
+        }
         return true;
     }
 
@@ -84,7 +101,14 @@ public sealed class DeformablePart
 
     internal bool UnlockIndices(int count)
     {
-        _component.Graphics?.UpdateIndices(this, count);
+        if (_indexBuffer == PipelineIndexBuffer.None)
+        {
+            _indexBuffer = _component.Pipeline.CreateIndexBuffer(Indices);
+        }
+        else
+        {
+            _indexBuffer.Update(Indices.AsSpan(0, count));
+        }
         return true;
     }
 
@@ -135,10 +159,7 @@ public sealed class DeformablePart
             return;
         }
 
-        IDeformableGraphics? graphics = _component.Graphics;
-
-        bool selected = graphics?.SelectVertices(this) ?? true;
-        bool all = _meshChanged || !selected;
+        bool all = _meshChanged || _vertexBuffer == PipelineVertexBuffer.None;
         if (_poseChanged || all)
         {
             if (!Mesh.FillVertices(Skeleton, this, all))
@@ -146,21 +167,20 @@ public sealed class DeformablePart
                 return;
             }
 
-            if (!(graphics?.SelectVertices(this) ?? true))
+            if (_vertexBuffer == PipelineVertexBuffer.None)
             {
                 return;
             }
         }
 
-        selected = graphics?.SelectIndices(this) ?? true;
-        if (_meshChanged || !selected)
+        if (_meshChanged || _indexBuffer == PipelineIndexBuffer.None)
         {
             if (!Mesh.FillIndices(this))
             {
                 return;
             }
 
-            if (!(graphics?.SelectIndices(this) ?? true))
+            if (_indexBuffer == PipelineIndexBuffer.None)
             {
                 return;
             }

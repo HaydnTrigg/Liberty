@@ -1,4 +1,5 @@
 using System;
+using Liberty.Engine.Mathematics;
 
 namespace Liberty.Physics.Utility;
 
@@ -8,16 +9,18 @@ internal struct FloatQuaternion
 
 	public float X, Y, Z, W;
 
+	public static implicit operator FloatQuaternion(in Quaternion quaternion) =>
+		new() { X = quaternion.X, Y = quaternion.Y, Z = quaternion.Z, W = quaternion.W };
+
+	public static implicit operator Quaternion(in FloatQuaternion rotation) => new(rotation.W, rotation.X, rotation.Y, rotation.Z);
+
 	public void SetIdentity()
 	{
 		X = Y = Z = 0.0f;
 		W = 1.0f;
 	}
 
-	public readonly float DotProduct(in FloatQuaternion other)
-	{
-		return X * other.X + Y * other.Y + Z * other.Z + W * other.W;
-	}
+	public readonly float DotProduct(in FloatQuaternion other) => X * other.X + Y * other.Y + Z * other.Z + W * other.W;
 
 	public void SetProduct(in FloatQuaternion first, in FloatQuaternion second)
 	{
@@ -72,10 +75,7 @@ internal struct FloatQuaternion
 		angles.Coordinates[2] = factor * MathF.Asin(Z);
 	}
 
-	private static float VeryFastSin(float angle)
-	{
-		return angle - angle * angle * angle * (1.0f / 6.0f);
-	}
+	private static float VeryFastSin(float angle) => angle - angle * angle * angle * (1.0f / 6.0f);
 
 	public void SetFromScaledAnglesVeryFast(in FloatPoint angles, float factor)
 	{

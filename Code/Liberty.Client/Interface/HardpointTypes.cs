@@ -7,8 +7,7 @@ public static class HardpointTypes
         gun = null;
         shield = null;
 
-        Archetype.Equipment? equipment = Archetype.GetEquipment(archetypeId);
-        if (equipment == null)
+        if (Archetype.GetEquipment(archetypeId) is not { } equipment)
             return HardpointType.None;
 
         HardpointType type = equipment.GetHardpointType();
@@ -23,10 +22,7 @@ public static class HardpointTypes
         return type;
     }
 
-    public static int GetCount()
-    {
-        return s_names.Length;
-    }
+    public static int GetCount() => s_names.Length;
 
     public static HardpointType Get(int index)
     {
@@ -35,74 +31,19 @@ public static class HardpointTypes
         return HardpointType.None;
     }
 
-    public static int GetGroup(HardpointType type)
+    public static int GetGroup(HardpointType type) => type switch
     {
-        switch (type)
-        {
-            case HardpointType.Torpedo:
-            case HardpointType.TorpedoSpecial1:
-                return 1;
-            case HardpointType.TorpedoSpecial2:
-                return 2;
-            case HardpointType.MineDropper:
-                return 3;
-            case HardpointType.Turret:
-            case HardpointType.TurretSpecial1:
-            case HardpointType.TurretSpecial2:
-            case HardpointType.TurretSpecial3:
-            case HardpointType.TurretSpecial4:
-            case HardpointType.TurretSpecial5:
-            case HardpointType.TurretSpecial6:
-            case HardpointType.TurretSpecial7:
-            case HardpointType.TurretSpecial8:
-            case HardpointType.TurretSpecial9:
-            case HardpointType.TurretSpecial10:
-                return 4;
-            case HardpointType.CountermeasureDropper:
-                return 5;
-            case HardpointType.ShieldGenerator:
-            case HardpointType.FighterShieldGenerator:
-            case HardpointType.FighterShieldSpecial1:
-            case HardpointType.FighterShieldSpecial2:
-            case HardpointType.FighterShieldSpecial3:
-            case HardpointType.FighterShieldSpecial4:
-            case HardpointType.FighterShieldSpecial5:
-            case HardpointType.FighterShieldSpecial6:
-            case HardpointType.FighterShieldSpecial7:
-            case HardpointType.FighterShieldSpecial8:
-            case HardpointType.FighterShieldSpecial9:
-            case HardpointType.FighterShieldSpecial10:
-                return 6;
-            case HardpointType.EliteShieldGenerator:
-            case HardpointType.EliteShieldSpecial1:
-            case HardpointType.EliteShieldSpecial2:
-            case HardpointType.EliteShieldSpecial3:
-            case HardpointType.EliteShieldSpecial4:
-            case HardpointType.EliteShieldSpecial5:
-            case HardpointType.EliteShieldSpecial6:
-            case HardpointType.EliteShieldSpecial7:
-            case HardpointType.EliteShieldSpecial8:
-            case HardpointType.EliteShieldSpecial9:
-            case HardpointType.EliteShieldSpecial10:
-                return 7;
-            case HardpointType.FreighterShieldGenerator:
-            case HardpointType.FreighterShieldSpecial1:
-            case HardpointType.FreighterShieldSpecial2:
-            case HardpointType.FreighterShieldSpecial3:
-            case HardpointType.FreighterShieldSpecial4:
-            case HardpointType.FreighterShieldSpecial5:
-            case HardpointType.FreighterShieldSpecial6:
-            case HardpointType.FreighterShieldSpecial7:
-            case HardpointType.FreighterShieldSpecial8:
-            case HardpointType.FreighterShieldSpecial9:
-            case HardpointType.FreighterShieldSpecial10:
-                return 8;
-            case HardpointType.Thruster:
-                return 9;
-            default:
-                return 0;
-        }
-    }
+        HardpointType.Torpedo or HardpointType.TorpedoSpecial1 => 1,
+        HardpointType.TorpedoSpecial2 => 2,
+        HardpointType.MineDropper => 3,
+        HardpointType.Turret or HardpointType.TurretSpecial1 or HardpointType.TurretSpecial2 or HardpointType.TurretSpecial3 or HardpointType.TurretSpecial4 or HardpointType.TurretSpecial5 or HardpointType.TurretSpecial6 or HardpointType.TurretSpecial7 or HardpointType.TurretSpecial8 or HardpointType.TurretSpecial9 or HardpointType.TurretSpecial10 => 4,
+        HardpointType.CountermeasureDropper => 5,
+        HardpointType.ShieldGenerator or HardpointType.FighterShieldGenerator or HardpointType.FighterShieldSpecial1 or HardpointType.FighterShieldSpecial2 or HardpointType.FighterShieldSpecial3 or HardpointType.FighterShieldSpecial4 or HardpointType.FighterShieldSpecial5 or HardpointType.FighterShieldSpecial6 or HardpointType.FighterShieldSpecial7 or HardpointType.FighterShieldSpecial8 or HardpointType.FighterShieldSpecial9 or HardpointType.FighterShieldSpecial10 => 6,
+        HardpointType.EliteShieldGenerator or HardpointType.EliteShieldSpecial1 or HardpointType.EliteShieldSpecial2 or HardpointType.EliteShieldSpecial3 or HardpointType.EliteShieldSpecial4 or HardpointType.EliteShieldSpecial5 or HardpointType.EliteShieldSpecial6 or HardpointType.EliteShieldSpecial7 or HardpointType.EliteShieldSpecial8 or HardpointType.EliteShieldSpecial9 or HardpointType.EliteShieldSpecial10 => 7,
+        HardpointType.FreighterShieldGenerator or HardpointType.FreighterShieldSpecial1 or HardpointType.FreighterShieldSpecial2 or HardpointType.FreighterShieldSpecial3 or HardpointType.FreighterShieldSpecial4 or HardpointType.FreighterShieldSpecial5 or HardpointType.FreighterShieldSpecial6 or HardpointType.FreighterShieldSpecial7 or HardpointType.FreighterShieldSpecial8 or HardpointType.FreighterShieldSpecial9 or HardpointType.FreighterShieldSpecial10 => 8,
+        HardpointType.Thruster => 9,
+        _ => 0,
+    };
 
     public static bool Fits(Archetype.Gun gun, HardpointType type)
     {
@@ -190,90 +131,21 @@ public static class HardpointTypes
         new() { Type = HardpointType.Thruster, Ids = (StringId)1520 }
     };
 
-    internal static bool IsShieldGenerator(HardpointType type)
-    {
-        return type == HardpointType.ShieldGenerator || type == HardpointType.FighterShieldGenerator || type == HardpointType.EliteShieldGenerator ||
+    internal static bool IsShieldGenerator(HardpointType type) =>
+        type == HardpointType.ShieldGenerator || type == HardpointType.FighterShieldGenerator || type == HardpointType.EliteShieldGenerator ||
             type == HardpointType.FreighterShieldGenerator;
-    }
 
     internal static HardpointType OfGood(GoodId good, ref Archetype.Gun? gun, ref Archetype.ShieldGenerator? shield)
     {
-        GoodInfo? goodInfo = GoodList.FindById(good);
-        if (goodInfo != null)
+        if (GoodList.FindById(good) is { } goodInfo)
             return OfEquipment(goodInfo.ArchetypeId, ref gun, ref shield);
         return HardpointType.None;
     }
 
-    internal static HardpointKind GetKind(HardpointType type)
+    internal static HardpointKind GetKind(HardpointType type) => type switch
     {
-        switch (type)
-        {
-            case HardpointType.Gun:
-            case HardpointType.Torpedo:
-            case HardpointType.MineDropper:
-            case HardpointType.CountermeasureDropper:
-            case HardpointType.Turret:
-            case HardpointType.GunSpecial1:
-            case HardpointType.GunSpecial2:
-            case HardpointType.GunSpecial3:
-            case HardpointType.GunSpecial4:
-            case HardpointType.GunSpecial5:
-            case HardpointType.GunSpecial6:
-            case HardpointType.GunSpecial7:
-            case HardpointType.GunSpecial8:
-            case HardpointType.GunSpecial9:
-            case HardpointType.GunSpecial10:
-            case HardpointType.TurretSpecial1:
-            case HardpointType.TurretSpecial2:
-            case HardpointType.TurretSpecial3:
-            case HardpointType.TurretSpecial4:
-            case HardpointType.TurretSpecial5:
-            case HardpointType.TurretSpecial6:
-            case HardpointType.TurretSpecial7:
-            case HardpointType.TurretSpecial8:
-            case HardpointType.TurretSpecial9:
-            case HardpointType.TurretSpecial10:
-            case HardpointType.TorpedoSpecial2:
-            case HardpointType.TorpedoSpecial1:
-                return HardpointKind.Weapon;
-            case HardpointType.ShieldGenerator:
-            case HardpointType.FighterShieldGenerator:
-            case HardpointType.EliteShieldGenerator:
-            case HardpointType.FreighterShieldGenerator:
-            case HardpointType.Thruster:
-            case HardpointType.FighterShieldSpecial1:
-            case HardpointType.FighterShieldSpecial2:
-            case HardpointType.FighterShieldSpecial3:
-            case HardpointType.FighterShieldSpecial4:
-            case HardpointType.FighterShieldSpecial5:
-            case HardpointType.FighterShieldSpecial6:
-            case HardpointType.FighterShieldSpecial7:
-            case HardpointType.FighterShieldSpecial8:
-            case HardpointType.FighterShieldSpecial9:
-            case HardpointType.FighterShieldSpecial10:
-            case HardpointType.EliteShieldSpecial1:
-            case HardpointType.EliteShieldSpecial2:
-            case HardpointType.EliteShieldSpecial3:
-            case HardpointType.EliteShieldSpecial4:
-            case HardpointType.EliteShieldSpecial5:
-            case HardpointType.EliteShieldSpecial6:
-            case HardpointType.EliteShieldSpecial7:
-            case HardpointType.EliteShieldSpecial8:
-            case HardpointType.EliteShieldSpecial9:
-            case HardpointType.EliteShieldSpecial10:
-            case HardpointType.FreighterShieldSpecial1:
-            case HardpointType.FreighterShieldSpecial2:
-            case HardpointType.FreighterShieldSpecial3:
-            case HardpointType.FreighterShieldSpecial4:
-            case HardpointType.FreighterShieldSpecial5:
-            case HardpointType.FreighterShieldSpecial6:
-            case HardpointType.FreighterShieldSpecial7:
-            case HardpointType.FreighterShieldSpecial8:
-            case HardpointType.FreighterShieldSpecial9:
-            case HardpointType.FreighterShieldSpecial10:
-                return HardpointKind.Equipment;
-            default:
-                return HardpointKind.Other;
-        }
-    }
+        HardpointType.Gun or HardpointType.Torpedo or HardpointType.MineDropper or HardpointType.CountermeasureDropper or HardpointType.Turret or HardpointType.GunSpecial1 or HardpointType.GunSpecial2 or HardpointType.GunSpecial3 or HardpointType.GunSpecial4 or HardpointType.GunSpecial5 or HardpointType.GunSpecial6 or HardpointType.GunSpecial7 or HardpointType.GunSpecial8 or HardpointType.GunSpecial9 or HardpointType.GunSpecial10 or HardpointType.TurretSpecial1 or HardpointType.TurretSpecial2 or HardpointType.TurretSpecial3 or HardpointType.TurretSpecial4 or HardpointType.TurretSpecial5 or HardpointType.TurretSpecial6 or HardpointType.TurretSpecial7 or HardpointType.TurretSpecial8 or HardpointType.TurretSpecial9 or HardpointType.TurretSpecial10 or HardpointType.TorpedoSpecial2 or HardpointType.TorpedoSpecial1 => HardpointKind.Weapon,
+        HardpointType.ShieldGenerator or HardpointType.FighterShieldGenerator or HardpointType.EliteShieldGenerator or HardpointType.FreighterShieldGenerator or HardpointType.Thruster or HardpointType.FighterShieldSpecial1 or HardpointType.FighterShieldSpecial2 or HardpointType.FighterShieldSpecial3 or HardpointType.FighterShieldSpecial4 or HardpointType.FighterShieldSpecial5 or HardpointType.FighterShieldSpecial6 or HardpointType.FighterShieldSpecial7 or HardpointType.FighterShieldSpecial8 or HardpointType.FighterShieldSpecial9 or HardpointType.FighterShieldSpecial10 or HardpointType.EliteShieldSpecial1 or HardpointType.EliteShieldSpecial2 or HardpointType.EliteShieldSpecial3 or HardpointType.EliteShieldSpecial4 or HardpointType.EliteShieldSpecial5 or HardpointType.EliteShieldSpecial6 or HardpointType.EliteShieldSpecial7 or HardpointType.EliteShieldSpecial8 or HardpointType.EliteShieldSpecial9 or HardpointType.EliteShieldSpecial10 or HardpointType.FreighterShieldSpecial1 or HardpointType.FreighterShieldSpecial2 or HardpointType.FreighterShieldSpecial3 or HardpointType.FreighterShieldSpecial4 or HardpointType.FreighterShieldSpecial5 or HardpointType.FreighterShieldSpecial6 or HardpointType.FreighterShieldSpecial7 or HardpointType.FreighterShieldSpecial8 or HardpointType.FreighterShieldSpecial9 or HardpointType.FreighterShieldSpecial10 => HardpointKind.Equipment,
+        _ => HardpointKind.Other,
+    };
 }

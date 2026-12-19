@@ -8,7 +8,6 @@ public class PlayNeuroNetAction : TriggerAction
 
     public PlayNeuroNetAction(MissionBase mission) : base(mission)
     {
-        Message = 0;
     }
 
     public override void Read(IniFileReader ini)

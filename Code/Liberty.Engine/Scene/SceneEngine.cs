@@ -3,15 +3,14 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 using Liberty.Engine.Mathematics;
-using Liberty.Files.FileSystems;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Files.Utf;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Scene;
 
-public sealed class SceneEngine : IEngineServices
+public sealed class SceneEngine
 {
-    public const int InvalidIndex = -1;
-
     private const int PartNameMax = 64;
 
     private const int FixSize = PartNameMax * 2 + 12 + 36;
@@ -21,78 +20,31 @@ public sealed class SceneEngine : IEngineServices
 
     private static int s_anonymousNameCounter;
 
-    private readonly Dictionary<int, EngineArchetype> _archetypes = [];
-    private readonly Dictionary<int, EngineInstance> _instances = [];
     private readonly Dictionary<uint, EngineArchetype> _archetypeNames = [];
-    private readonly List<(string Name, ISceneComponent Component)> _loadedComponents = [];
-    private readonly List<(string Name, IEngineComponent Component)> _engineComponents = [];
+    private readonly List<IEngineComponent> _components = [];
     private int _nextArchetypeId = 1;
     private int _nextInstanceId = 1;
 
-    public FileSystem? SearchPath { get; set; }
-
-    public void AddComponent(string name, ISceneComponent component)
+    public SceneEngine()
     {
-        if (!component.Initialize(this))
-        {
-            Log.Warning($"SceneEngine.AddComponent: initialization of '{name}' failed, removing from aggregate");
-            return;
-        }
-
-        _loadedComponents.Add((name, component));
-        if (component is IEngineComponent engineComponent)
-        {
-            _engineComponents.Add((name, engineComponent));
-        }
+        Hardpoints = new();
+        _components.Add(Hardpoints);
     }
 
-    public T? GetComponent<T>() where T : class
-    {
-        foreach ((string _, ISceneComponent component) in _loadedComponents)
-        {
-            if (component is T found)
-            {
-                return found;
-            }
-        }
-        return null;
-    }
+    public AnimationComponent Animation { get; } = new();
 
-    private GeneralResult CreateFileSystem(string? fileName, out FileSystem? created, FileSystem? factory)
-    {
-        created = null;
-        if (fileName == null)
-        {
-            return GeneralResult.InvalidParameters;
-        }
+    public Hardpoints Hardpoints { get; }
 
-        OpenDescription description = SceneFiles.Describe(fileName);
+    public UtfEntry? SearchPath { get; set; }
 
-        if (factory == null)
-        {
-            bool fullPath = (fileName.Length > 1 && fileName[1] == ':') || fileName.StartsWith(@"\\", StringComparison.Ordinal);
-            if (!fullPath)
-            {
-                factory = SearchPath;
-            }
-        }
+    public void AddComponent(IEngineComponent component) => _components.Add(component);
 
-        return factory != null ? factory.CreateInstance(description, out created) : FileSystemFactory.Create(description, out created);
-    }
+    private EngineArchetype? FindLoaded(PartName name) =>
+        name.Crc != 0 && _archetypeNames.TryGetValue(name.Crc, out EngineArchetype? found) ? found : null;
 
-    public EngineArchetype? GetArchetype(int archetype) =>
-        archetype != InvalidIndex && _archetypes.TryGetValue(archetype, out EngineArchetype? found) ? found : null;
+    public ArchetypeLease AllocateArchetype(PartName name) => new(this, Allocate(name));
 
-    private int GetArchetypeIndex(PartName name)
-    {
-        if (name.Crc == 0)
-        {
-            return InvalidIndex;
-        }
-        return _archetypeNames.TryGetValue(name.Crc, out EngineArchetype? found) ? found.Id : InvalidIndex;
-    }
-
-    public int AllocateArchetype(PartName name)
+    private EngineArchetype Allocate(PartName name)
     {
         if (name.Crc == 0)
         {
@@ -101,56 +53,49 @@ public sealed class SceneEngine : IEngineServices
             {
                 anonymous = $"anonymous-{s_anonymousNameCounter++}";
             }
-            while (GetArchetypeIndex(PartName.FromName(anonymous)) != InvalidIndex);
+            while (FindLoaded(PartName.FromName(anonymous)) != null);
 
             name = PartName.FromName(anonymous);
         }
 
         EngineArchetype archetype = new(_nextArchetypeId++, name);
-        _archetypes.Add(archetype.Id, archetype);
 
         _archetypeNames.TryAdd(name.Crc, archetype);
 
-        HoldArchetype(archetype.Id);
+        archetype.AddReference();
 
-        return archetype.Id;
+        return archetype;
     }
 
-    public int CreateArchetype(PartName name, FileSystem? files)
+    public ArchetypeLease? CreateArchetype(PartName name, UtfEntry? root) => Load(name, root) is EngineArchetype loaded ? new(this, loaded) : null;
+
+    private EngineArchetype? Load(PartName name, UtfEntry? root)
     {
         if (name.Crc == 0)
         {
-            return InvalidIndex;
+            return null;
         }
 
-        int archetype = GetArchetypeIndex(name);
-        if (archetype != InvalidIndex)
+        if (FindLoaded(name) is EngineArchetype existing)
         {
-            HoldArchetype(archetype);
-            return archetype;
+            existing.AddReference();
+            return existing;
         }
 
-        if (files == null)
+        if (root is not UtfEntry files)
         {
-            return InvalidIndex;
+            return null;
         }
 
-        archetype = AllocateArchetype(name);
-        if (archetype == InvalidIndex)
-        {
-            return InvalidIndex;
-        }
+        EngineArchetype archetype = Allocate(name);
 
-        bool compound = false;
-        if (files.CreateInstance(SceneFiles.Describe("Cmpnd"), out FileSystem? compoundDirectory) == GeneralResult.Ok && compoundDirectory != null)
+        if (files.Directory("Cmpnd") is UtfEntry compound)
         {
-            compound = CreateCompoundArchetype(archetype, compoundDirectory, files);
+            CreateCompoundArchetype(archetype, compound, files);
         }
-        compoundDirectory?.Release();
-
-        if (!compound)
+        else
         {
-            foreach ((string _, IEngineComponent component) in _engineComponents)
+            foreach (IEngineComponent component in _components)
             {
                 component.CreateArchetype(archetype, files);
             }
@@ -159,214 +104,138 @@ public sealed class SceneEngine : IEngineServices
         return archetype;
     }
 
-    public void HoldArchetype(int archetype) => GetArchetype(archetype)?.AddReference(this);
-
-    public void ReleaseArchetype(int archetype)
+    public ArchetypeLease Lease(EngineArchetype archetype)
     {
-        EngineArchetype? found = GetArchetype(archetype);
-        if (found == null || found.ReleaseReference(this) != 0)
+        archetype.AddReference();
+        return new(this, archetype);
+    }
+
+    internal void ReleaseArchetype(EngineArchetype archetype)
+    {
+        if (archetype.IsFreed || archetype.ReleaseReference(this) != 0)
         {
             return;
         }
 
-        foreach ((string _, IEngineComponent component) in _engineComponents)
+        foreach (IEngineComponent component in _components)
         {
             component.DestroyArchetype(archetype);
         }
 
-        if (!_archetypeNames.Remove(found.Crc))
+        if (!_archetypeNames.Remove(archetype.Crc))
         {
-            Log.Error($"Failed to find {found.Name} in archetype name map");
+            Log.Error($"Failed to find {archetype.Name} in archetype name map");
         }
 
-        _archetypes.Remove(archetype);
+        archetype.IsFreed = true;
     }
 
-    public int GetArchetypeByName(PartName name)
+    public ArchetypeLease? FindArchetype(PartName name) => FindLoaded(name) is EngineArchetype found ? Lease(found) : null;
+
+    private void AddCompoundArchetypePart(EngineArchetype compound, UtfEntry? names, UtfEntry partFiles)
     {
-        int archetype = GetArchetypeIndex(name);
-        if (archetype != InvalidIndex)
+        if (CreateCompoundArchetypePart(names, partFiles) is ArchetypePart part)
         {
-            HoldArchetype(archetype);
-        }
-        return archetype;
-    }
-
-    public bool IsArchetypeCompound(int archetype) => GetArchetype(archetype) is { Parts.Count: > 0 };
-
-    public void EnumerateArchetypeParts(int archetype, Func<int, int, bool> callback)
-    {
-        if (archetype == InvalidIndex || GetArchetype(archetype) is not EngineArchetype found)
-        {
-            return;
-        }
-        foreach (ArchetypePart part in found.Parts)
-        {
-            if (!callback(archetype, part.Archetype.Id))
-            {
-                break;
-            }
-        }
-    }
-
-    public string? GetArchetypePartName(int archetype, int partArchetype)
-    {
-        if (GetArchetype(archetype) is not EngineArchetype found)
-        {
-            return null;
-        }
-        foreach (ArchetypePart part in found.Parts)
-        {
-            if (part.Archetype.Id == partArchetype)
-            {
-                return part.Name;
-            }
-        }
-        return null;
-    }
-
-    private ArchetypePart? CreateCompoundArchetypePart(string partDirectory, FileSystem compoundDirectory, nint search, FileSystem partFiles)
-    {
-        string? partName = null;
-        string? fileName = null;
-
-        if (compoundDirectory.CreateInstance(SceneFiles.Describe(partDirectory, search), out FileSystem? names) == GeneralResult.Ok && names != null)
-        {
-            partName = SceneFiles.ReadString(names, "Object name", PartNameMax);
-            fileName = SceneFiles.ReadString(names, "File name", PartNameMax);
-        }
-        names?.Release();
-
-        if (partName == null || fileName == null)
-        {
-            return null;
-        }
-
-        if (CreateFileSystem(fileName, out FileSystem? partFile, partFiles) != GeneralResult.Ok)
-        {
-            partFile?.Release();
-            if (CreateFileSystem(fileName, out partFile, null) != GeneralResult.Ok)
-            {
-                partFile?.Release();
-                return null;
-            }
-        }
-
-        int partArchetype = CreateArchetype(PartName.FromName(fileName), partFile);
-        partFile?.Release();
-        return GetArchetype(partArchetype) is EngineArchetype loaded ? new ArchetypePart(partName, loaded) : null;
-    }
-
-    private bool CreateCompoundArchetype(int archetype, FileSystem compoundDirectory, FileSystem partFiles)
-    {
-        EngineArchetype? compound = GetArchetype(archetype);
-        if (compound == null)
-        {
-            return false;
-        }
-
-        if (CreateCompoundArchetypePart("Root", compoundDirectory, FileSystem.InvalidHandle, partFiles) is ArchetypePart root)
-        {
-            compound.Parts.Add(root);
+            compound.Parts.Add(part);
         }
         else
         {
             Log.Warning("SceneEngine.CreateCompoundArchetype: unable to create part archetype, ignoring...");
         }
+    }
 
-        nint search = compoundDirectory.FindFirst("Part*", out FindData found);
-        if (search != FileSystem.InvalidHandle)
+    private ArchetypePart? CreateCompoundArchetypePart(UtfEntry? names, UtfEntry partFiles)
+    {
+        string? partName = names?.ReadString("Object name", PartNameMax);
+        string? fileName = names?.ReadString("File name", PartNameMax);
+        if (partName == null || fileName == null)
         {
-            do
+            return null;
+        }
+
+        EngineArchetype? loaded;
+        bool fullPath = (fileName.Length > 1 && fileName[1] == ':') || fileName.StartsWith(@"\\", StringComparison.Ordinal);
+        if (partFiles.Child(fileName) is UtfEntry embedded)
+        {
+            loaded = Load(PartName.FromName(fileName), embedded.OpenDirectory());
+        }
+        else if (SearchPath is UtfEntry search && !fullPath)
+        {
+            loaded = search.Child(fileName) is UtfEntry found ? Load(PartName.FromName(fileName), found.OpenDirectory()) : null;
+        }
+        else
+        {
+            using UtfArchive? archive = UtfArchive.Open(fileName);
+            loaded = archive != null ? Load(PartName.FromName(fileName), archive.Root) : null;
+        }
+        return loaded != null ? new ArchetypePart(partName, loaded) : null;
+    }
+
+    private void CreateCompoundArchetype(EngineArchetype compound, UtfEntry compoundDirectory, UtfEntry partFiles)
+    {
+        AddCompoundArchetypePart(compound, compoundDirectory.Directory("Root"), partFiles);
+        foreach (UtfEntry entry in compoundDirectory.Children)
+        {
+            if (entry.Name.StartsWith("Part", StringComparison.OrdinalIgnoreCase))
             {
-                if (CreateCompoundArchetypePart(found.Name, compoundDirectory, search, partFiles) is ArchetypePart part)
-                {
-                    compound.Parts.Add(part);
-                }
-                else
-                {
-                    Log.Warning("SceneEngine.CreateCompoundArchetype: unable to create part archetype, ignoring...");
-                }
+                AddCompoundArchetypePart(compound, entry, partFiles);
             }
-            while (compoundDirectory.FindNext(search, out found));
-
-            compoundDirectory.FindClose(search);
         }
 
-        if (!compoundDirectory.SetCurrentDirectory("Cons"))
+        if (compoundDirectory.Directory("Cons") is not UtfEntry constraints)
         {
-            return true;
+            return;
         }
 
-        search = compoundDirectory.FindFirst("*", out found);
-        if (search != FileSystem.InvalidHandle)
+        byte[] record = new byte[CylSize];
+        foreach (UtfEntry file in constraints.Children)
         {
-            byte[] record = new byte[CylSize];
-
-            do
+            if (file.Name.StartsWith('.') || file.IsDirectory)
             {
-                if (found.Name.StartsWith('.'))
+                continue;
+            }
+
+            uint fileSize = file.Size;
+
+            JointType type = JointInfo.GetTypeFromName(file.Name);
+            int recordSize = type switch
+            {
+                JointType.Fixed or JointType.Translational or JointType.Loose => FixSize,
+                JointType.Prismatic or JointType.Revolute => RevSize,
+                JointType.Cylindrical => CylSize,
+                JointType.Spherical => SphereSize,
+                _ => 0,
+            };
+            if (recordSize == 0)
+            {
+                Log.Warning("Engine: unknown joint type, probably random garbage");
+            }
+
+            uint jointCount = recordSize != 0 ? fileSize / (uint)recordSize : 0;
+
+            for (uint joint = 0; joint < jointCount; joint++)
+            {
+                Span<byte> bytes = record.AsSpan(0, recordSize);
+                if (file.Read(bytes, joint * (long)recordSize) != recordSize)
                 {
                     continue;
                 }
 
-                nint file = compoundDirectory.OpenChild(SceneFiles.Describe(found.Name, search));
-                if (file == FileSystem.InvalidHandle)
+                string parentName = UtfEntry.CString(record);
+                string childName = UtfEntry.CString(record.AsSpan(PartNameMax));
+
+                ArchetypePart? parent = compound.GetPart(PartName.FromName(parentName));
+                ArchetypePart? child = compound.GetPart(PartName.FromName(childName));
+
+                if (parent == null || child == null)
                 {
+                    Log.Warning($"Joint {parentName}<->{childName} not found!");
                     continue;
                 }
 
-                uint fileSize = compoundDirectory.GetSize(file, out _);
-
-                JointType type = JointInfo.GetTypeFromName(found.Name);
-                int recordSize = type switch
-                {
-                    JointType.Fixed or JointType.Translational or JointType.Loose => FixSize,
-                    JointType.Prismatic or JointType.Revolute => RevSize,
-                    JointType.Cylindrical => CylSize,
-                    JointType.Spherical => SphereSize,
-                    _ => 0,
-                };
-                if (recordSize == 0)
-                {
-                    Log.Warning("Engine: unknown joint type, probably random garbage");
-                }
-
-                uint jointCount = recordSize != 0 ? fileSize / (uint)recordSize : 0;
-
-                for (uint joint = 0; joint < jointCount; joint++)
-                {
-                    Span<byte> bytes = record.AsSpan(0, recordSize);
-                    if (!compoundDirectory.Read(file, bytes, out uint read) || read != recordSize)
-                    {
-                        continue;
-                    }
-
-                    string parentName = SceneFiles.CString(record);
-                    string childName = SceneFiles.CString(record.AsSpan(PartNameMax));
-
-                    ArchetypePart? parent = compound.GetPart(PartName.FromName(parentName));
-                    ArchetypePart? child = compound.GetPart(PartName.FromName(childName));
-
-                    if (parent == null || child == null)
-                    {
-                        Log.Warning($"Joint {parentName}<->{childName} not found!");
-                        continue;
-                    }
-
-                    compound.Joints.Add(new ArchetypeJoint(parent, child, ReadJoint(type, bytes[(PartNameMax * 2)..])));
-                }
-
-                compoundDirectory.CloseHandle(file);
+                compound.Joints.Add(new ArchetypeJoint(parent, child, ReadJoint(type, bytes[(PartNameMax * 2)..])));
             }
-            while (compoundDirectory.FindNext(search, out found));
-
-            compoundDirectory.FindClose(search);
         }
-
-        compoundDirectory.SetCurrentDirectory("..");
-
-        return true;
     }
 
     private static JointInfo ReadJoint(JointType type, ReadOnlySpan<byte> record)
@@ -436,82 +305,60 @@ public sealed class SceneEngine : IEngineServices
         return Matrix3.From(floats);
     }
 
-    public EngineInstance? GetInstance(int instance) =>
-        instance != InvalidIndex && _instances.TryGetValue(instance, out EngineInstance? found) ? found : null;
-
-    public int CreateInstance(int archetype, IInstanceHandler? handler)
+    public EngineInstance? CreateInstance(EngineArchetype? archetype, IInstanceHandler? handler)
     {
-        EngineArchetype? found = GetArchetype(archetype);
-        if (found == null)
+        if (archetype is not { IsFreed: false })
         {
-            return InvalidIndex;
+            return null;
         }
 
-        int instance;
-        if (found.Parts.Count > 0)
+        if (archetype.IsCompound)
         {
-            instance = CreateCompoundInstance(archetype, handler);
-            if (instance == InvalidIndex)
-            {
-                return InvalidIndex;
-            }
-
-            EngineInstance root = _instances[instance];
-            root.Handler.CreateInstance(instance);
+            EngineInstance? root = CreateCompoundInstance(archetype, handler);
+            root?.Handler.CreateInstance();
+            return root;
         }
-        else
+
+        archetype.AddReference();
+
+        EngineInstance created = new(this, _nextInstanceId++, archetype, handler ?? new LocalInstanceHandler());
+
+        created.Handler.InitializeInstance(created);
+
+        foreach (IEngineComponent component in _components)
         {
-            HoldArchetype(archetype);
-
-            EngineInstance created = new(_nextInstanceId++, found, handler ?? new LocalInstanceHandler());
-            _instances.Add(created.Id, created);
-            instance = created.Id;
-
-            created.Handler.InitializeInstance(instance);
-
-            foreach ((string _, IEngineComponent component) in _engineComponents)
-            {
-                component.CreateInstance(instance, archetype);
-            }
-
-            created.Handler.CreateInstance(instance);
+            component.CreateInstance(created);
         }
-        return instance;
+
+        created.Handler.CreateInstance();
+        return created;
     }
 
-    private int CreateCompoundInstance(int rootArchetype, IInstanceHandler? handler)
+    private EngineInstance? CreateCompoundInstance(EngineArchetype compound, IInstanceHandler? handler)
     {
-        EngineArchetype? compound = GetArchetype(rootArchetype);
-        if (compound == null)
-        {
-            return InvalidIndex;
-        }
-
         SortedDictionary<uint, EngineInstance> partInstances = [];
         IInstanceHandler? partHandler = handler;
 
         foreach (ArchetypePart part in compound.Parts)
         {
-            int partInstance = CreateInstance(part.Archetype.Id, partHandler);
-            if (partInstance == InvalidIndex)
+            if (CreateInstance(part.Archetype, partHandler) is not EngineInstance instance)
             {
                 continue;
             }
 
-            EngineInstance instance = _instances[partInstance];
             instance.RootArchetype = compound;
             instance.Part = part;
 
             partInstances[part.Crc] = instance;
 
-            HoldArchetype(rootArchetype);
+            compound.AddReference();
 
             partHandler = null;
         }
 
         if (partInstances.Count == 0)
         {
-            return InvalidIndex;
+            return null;
         }
 
         EngineInstance? parentInstance = null;
@@ -531,32 +378,20 @@ public sealed class SceneEngine : IEngineServices
             }
             parentInstance = parent;
 
-            if (!Join(parentInstance, childInstance, joint.Info))
+            if (!parentInstance.AddChild(childInstance, joint.Info))
             {
                 Log.Warning("Unable to connect child to parent");
             }
         }
 
-        if (parentInstance != null)
-        {
-            while (parentInstance.Parent != null)
-            {
-                parentInstance = parentInstance.Parent;
-            }
-        }
-        else
-        {
-            parentInstance = partInstances.Values.First();
-        }
-
-        return parentInstance.Id;
+        return parentInstance?.Root ?? partInstances.Values.First();
     }
 
-    public void DestroyInstance(int instance)
+    internal void Destroy(EngineInstance instance)
     {
-        if (GetInstance(instance) is EngineInstance found)
+        if (!instance.IsDestroyed)
         {
-            DestroyInstanceTree(found);
+            DestroyInstanceTree(instance);
         }
     }
 
@@ -567,314 +402,44 @@ public sealed class SceneEngine : IEngineServices
             DestroyInstanceTree(child);
         }
 
-        instance.Handler.DestroyInstance(instance.Id);
+        instance.Handler.DestroyInstance();
 
         instance.Parent?.RemoveChild(instance);
 
-        foreach ((string _, IEngineComponent component) in _engineComponents)
+        foreach (IEngineComponent component in _components)
         {
-            component.DestroyInstance(instance.Id);
+            component.DestroyInstance(instance);
         }
 
-        ReleaseArchetype(instance.Archetype.Id);
+        ReleaseArchetype(instance.Archetype);
 
         if (instance.RootArchetype != null)
         {
-            ReleaseArchetype(instance.RootArchetype.Id);
+            ReleaseArchetype(instance.RootArchetype);
         }
 
-        _instances.Remove(instance.Id);
+        instance.MarkDestroyed();
     }
 
-    public int GetInstanceArchetype(int instance)
+    public void UpdateComponents(EngineInstance? instance, float seconds)
     {
-        if (GetInstance(instance) is not EngineInstance found)
+        if (instance is { IsDestroyed: false })
         {
-            return InvalidIndex;
+            instance.UpdateJointsAbove();
+            UpdateComponentsBelow(instance, seconds);
         }
-        HoldArchetype(found.Archetype.Id);
-        return found.Archetype.Id;
     }
 
-    public void SetInstanceHandler(int instance, IInstanceHandler? handler)
+    private void UpdateComponentsBelow(EngineInstance instance, float seconds)
     {
-        if (GetInstance(instance) is not EngineInstance found)
+        foreach (IEngineComponent component in _components)
         {
-            return;
+            component.UpdateInstance(instance, seconds);
         }
-
-        IInstanceHandler oldHandler = found.Handler;
-        IInstanceHandler newHandler = handler ?? new LocalInstanceHandler();
-
-        if (newHandler == oldHandler)
+        for (EngineInstance? child = instance.FirstChild; child != null; child = child.Next)
         {
-            return;
-        }
-
-        newHandler.InitializeInstance(instance);
-
-        newHandler.SetTransform(instance, oldHandler.GetTransform(instance));
-        oldHandler.GetCenteredRadius(instance, out float radius, out Vector center);
-        newHandler.SetCenteredRadius(instance, radius, center);
-
-        oldHandler.DestroyInstance(instance);
-
-        found.Handler = newHandler;
-    }
-
-    public void SetUserData(int instance, nint data)
-    {
-        if (GetInstance(instance) is EngineInstance found)
-        {
-            found.UserData = data;
+            child.UpdateJoint();
+            UpdateComponentsBelow(child, seconds);
         }
     }
-
-    public nint GetUserData(int instance) => GetInstance(instance)?.UserData ?? 0;
-
-    public void SetUserObject(int instance, IInstanceUserObject? value)
-    {
-        if (GetInstance(instance) is EngineInstance found)
-        {
-            found.UserObject = value;
-        }
-    }
-
-    public IInstanceUserObject? GetUserObject(int instance) => GetInstance(instance)?.UserObject;
-
-    public void SetInstanceBoundingSphere(int instance, float radius, in Vector center, bool recurse = true) =>
-        GetInstance(instance)?.SetBoundingSphere(radius, center, !recurse);
-
-    public void GetInstanceBoundingSphere(int instance, out float radius, out Vector center, bool recurse = true)
-    {
-        if (GetInstance(instance) is not EngineInstance found)
-        {
-            radius = -1.0f;
-            center = default;
-            return;
-        }
-        found.GetBoundingSphere(recurse, out radius, out center);
-    }
-
-    public void SetPosition(int instance, in Vector position) => GetInstance(instance)?.Handler.SetPosition(instance, position);
-
-    public Vector GetPosition(int instance) => GetInstance(instance)?.Handler.GetPosition(instance) ?? default;
-
-    public void SetOrientation(int instance, in Matrix3 orientation) => GetInstance(instance)?.Handler.SetOrientation(instance, orientation);
-
-    public Matrix3 GetOrientation(int instance) => GetInstance(instance)?.Handler.GetOrientation(instance) ?? Matrix3.Identity;
-
-    public void SetTransform(int instance, in Transform transform) => GetInstance(instance)?.Handler.SetTransform(instance, transform);
-
-    public Transform GetTransform(int instance) => GetInstance(instance)?.Handler.GetTransform(instance) ?? Transform.Identity;
-
-    public void UpdateInstance(int instance, float seconds, bool recurse = true, bool updateComponents = false, bool updateAncestors = true)
-    {
-        if (GetInstance(instance) is not EngineInstance found)
-        {
-            return;
-        }
-
-        if (updateAncestors)
-        {
-            UpdateJointsAbove(found);
-        }
-
-        UpdateInstance(found, seconds, recurse, updateComponents);
-    }
-
-    private void UpdateInstance(EngineInstance instance, float seconds, bool recurse, bool updateComponents)
-    {
-        if (updateComponents)
-        {
-            foreach ((string _, IEngineComponent component) in _engineComponents)
-            {
-                component.UpdateInstance(instance.Id, seconds);
-            }
-        }
-
-        if (recurse)
-        {
-            for (EngineInstance? child = instance.FirstChild; child != null; child = child.Next)
-            {
-                child.UpdateJoint();
-
-                UpdateInstance(child, seconds, recurse, updateComponents);
-            }
-        }
-    }
-
-    private static void UpdateJointsAbove(EngineInstance? instance)
-    {
-        if (instance?.Parent != null)
-        {
-            UpdateJointsAbove(instance.Parent);
-
-            instance.UpdateJoint();
-        }
-    }
-
-    public bool CreateJoint(int parent, int child, in JointInfo info)
-    {
-        if (GetInstance(parent) is not EngineInstance parentInstance)
-        {
-            return false;
-        }
-
-        if (GetInstance(child) is not EngineInstance childInstance)
-        {
-            Log.Warning($"SceneEngine.CreateJoint: Failing to connect {parent} <- {child}, invalid instances.");
-            return false;
-        }
-
-        if (childInstance.Parent != null)
-        {
-            Log.Warning($"SceneEngine.CreateJoint: Failing to connect {parent} <- {child}, child already has a parent.");
-            return false;
-        }
-
-        Join(parentInstance, childInstance, info);
-
-        UpdateInstance(child, 0.0f);
-
-        return true;
-    }
-
-    public bool DestroyJoint(int parent, int child)
-    {
-        if (GetInstance(child) is not EngineInstance childInstance)
-        {
-            Log.Warning($"SceneEngine.DestroyJoint: Failing to disconnect {parent} <- {child}, child not found.");
-            return false;
-        }
-
-        EngineInstance? parentInstance = childInstance.Parent;
-        if (parentInstance == null)
-        {
-            Log.Warning($"SceneEngine.DestroyJoint: Failing to disconnect {parent} <- {child}, not connected.");
-            return false;
-        }
-
-        parentInstance.RemoveChild(childInstance);
-
-        return true;
-    }
-
-    private static bool Join(EngineInstance parent, EngineInstance child, in JointInfo info) => parent.AddChild(child, info);
-
-    public int GetInstanceRoot(int instance)
-    {
-        EngineInstance? found = GetInstance(instance);
-        if (found == null)
-        {
-            return InvalidIndex;
-        }
-        while (found.Parent != null)
-        {
-            found = found.Parent;
-        }
-        return found.Id;
-    }
-
-    public int GetInstanceParent(int instance) => GetInstance(instance)?.Parent?.Id ?? InvalidIndex;
-
-    public int GetInstanceChildNext(int parent, int previous, bool recurse = true)
-    {
-        EngineInstance? parentInstance = GetInstance(parent);
-        EngineInstance? child = GetInstance(previous);
-
-        if (parentInstance == null)
-        {
-            return InvalidIndex;
-        }
-
-        if (child == null)
-        {
-            return parentInstance.FirstChild?.Id ?? InvalidIndex;
-        }
-
-        if (!recurse)
-        {
-            return child.Next?.Id ?? InvalidIndex;
-        }
-
-        if (child.FirstChild != null)
-        {
-            return child.FirstChild.Id;
-        }
-
-        do
-        {
-            if (child.Next != null)
-            {
-                return child.Next.Id;
-            }
-            child = child.Parent;
-        }
-        while (child != null && child != parentInstance);
-
-        return InvalidIndex;
-    }
-
-    public PartName GetInstancePartName(int instance)
-    {
-        EngineInstance? found = GetInstance(instance);
-        if (found?.RootArchetype == null || found.Part == null)
-        {
-            return new PartName(null, 0);
-        }
-        return new PartName(found.Part.Name, found.Part.Crc);
-    }
-
-    public JointInfo? GetJointInfo(int child)
-    {
-        EngineInstance? found = GetInstance(child);
-        if (found?.Parent == null)
-        {
-            return null;
-        }
-        return found.Joint.Info;
-    }
-
-    public bool GetJointState(int child, Span<float> state)
-    {
-        EngineInstance? found = GetInstance(child);
-        if (found?.Parent == null)
-        {
-            return false;
-        }
-        found.Joint.GetStateVector(state);
-        return true;
-    }
-
-    public bool SetJointState(int child, ReadOnlySpan<float> state)
-    {
-        EngineInstance? found = GetInstance(child);
-        if (found?.Parent == null)
-        {
-            return false;
-        }
-        found.Joint.SetStateVector(state);
-        return true;
-    }
-
-    public static int IdOf(nint value) => value >= int.MinValue && value <= int.MaxValue ? (int)value : InvalidIndex;
-
-    Transform IEngineServices.GetTransform(nint instance) => GetTransform(IdOf(instance));
-
-    void IEngineServices.GetBoundingSphere(nint instance, out float radius, out Vector center, bool recurse) =>
-        GetInstanceBoundingSphere(IdOf(instance), out radius, out center, recurse);
-
-    void IEngineServices.SetBoundingSphere(nint instance, float radius, Vector center, bool recurse) =>
-        SetInstanceBoundingSphere(IdOf(instance), radius, center, recurse);
-
-    nint IEngineServices.GetArchetype(nint instance) => GetInstance(IdOf(instance))?.Archetype.Id ?? InvalidIndex;
-
-    nint IEngineServices.GetRoot(nint instance) => GetInstanceRoot(IdOf(instance));
-
-    nint IEngineServices.GetParent(nint instance) => GetInstanceParent(IdOf(instance));
-
-    nint IEngineServices.GetChildNext(nint parent, nint previous, bool recurse) => GetInstanceChildNext(IdOf(parent), IdOf(previous), recurse);
-
-    IInstanceUserObject? IEngineServices.GetUserObject(nint instance) => GetUserObject(IdOf(instance));
 }

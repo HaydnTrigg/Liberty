@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server.Space;
 
@@ -56,7 +58,6 @@ public static class ShipAi
         public Operation(ShipAi.OperationType operationType)
         {
             Type = operationType;
-            FireWeapons = DirectivePriority.HoldFire;
         }
 
         public ShipAi.OperationType Type;
@@ -149,7 +150,7 @@ public static class ShipAi
         {
             public void DirectiveEvent()
             {
-                throw new global::System.InvalidOperationException("the -1 directive callback was called");
+                throw new InvalidOperationException("the -1 directive callback was called");
             }
         }
 
@@ -158,7 +159,6 @@ public static class ShipAi
             StateGraph = -1;
             ContentCallback = Keep;
             DirectiveCallback = Keep;
-            PersonalityValid = false;
         }
 
         public override bool Validate()
@@ -179,13 +179,7 @@ public static class ShipAi
 
         public SetZoneBehaviorParameters() : base(OperationType.SetZoneBehavior)
         {
-            ZoneType = UserZoneType.Sphere;
             Mode = ZoneMode.Clear;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
-            Object = ObjectId.None;
-            Corner = new Vector(0.0f, 0.0f, 0.0f);
-            OppositeCorner = new Vector(0.0f, 0.0f, 0.0f);
-            Radius = 0.0f;
         }
 
         public override bool Validate()
@@ -213,7 +207,6 @@ public static class ShipAi
         public SetFlagParameters() : base(OperationType.SetFlag)
         {
             Flag = AiFlag.None;
-            Value = false;
         }
 
         public override bool Validate()
@@ -224,10 +217,6 @@ public static class ShipAi
 
     public class PathSpline
     {
-        public PathSpline()
-        {
-        }
-
         public Vector[] Points = new Vector[4];
     }
 
@@ -250,17 +239,9 @@ public static class ShipAi
 
         public GotoDirective() : base(OperationType.DirectiveGoto)
         {
-            Target = ObjectId.None;
             GotoType = GotoType.None;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
             Thrust = -1.0f;
-            KeepMoving = false;
-            ForceCruise = false;
-            NoCruise = false;
-            PaceObject = ObjectId.None;
             PaceNearDistance = 200.0f;
-            PaceSpeedRatio = 0.0f;
-            NoAvoidance = false;
             Range = 500.0f;
             PaceFarDistance = 500.0f;
             Spline.Points[0] = new Vector(0.0f, 0.0f, 0.0f);
@@ -301,9 +282,7 @@ public static class ShipAi
 
         public FollowDirective() : base(OperationType.DirectiveFollow)
         {
-            Target = ObjectId.None;
             Distance = 150.0f;
-            Offset = new Vector(0.0f, 0.0f, 0.0f);
             MaxRange = 400.0f;
         }
 
@@ -320,7 +299,6 @@ public static class ShipAi
 
         public TrailDirective() : base(OperationType.DirectiveTrail)
         {
-            Target = ObjectId.None;
             Distance = 150.0f;
         }
 
@@ -336,7 +314,6 @@ public static class ShipAi
 
         public StrafeDirective() : base(OperationType.DirectiveStrafe)
         {
-            Target = ObjectId.None;
         }
 
         public override bool Validate()
@@ -355,9 +332,6 @@ public static class ShipAi
 
         public FaceDirective() : base(OperationType.DirectiveFace)
         {
-            FaceType = FaceType.None;
-            Target = ObjectId.None;
-            Position = new Vector(0.0f, 0.0f, 0.0f);
             EngineKill = true;
         }
 
@@ -381,7 +355,6 @@ public static class ShipAi
 
         public TractorBeamDirective() : base(OperationType.DirectiveTractorBeam)
         {
-            Target = ObjectId.None;
         }
 
         public override bool Validate()
@@ -435,14 +408,9 @@ public static class ShipAi
 
         public DockDirective() : base(OperationType.DirectiveDock)
         {
-            Target = ObjectId.None;
-            DirectionRing = ObjectId.None;
-            UseIndex = false;
             Index = -1;
-            PaceObject = ObjectId.None;
             PaceNearDistance = 200.0f;
             PaceFarDistance = 500.0f;
-            PaceSpeedRatio = 0.0f;
         }
 
         public override bool Validate()
@@ -471,9 +439,7 @@ public static class ShipAi
 
         public LaunchDirective() : base(OperationType.DirectiveLaunch)
         {
-            Target = ObjectId.None;
             Index = -1;
-            Terminal = TerminalType.None;
         }
 
         public override bool Validate()
@@ -501,8 +467,6 @@ public static class ShipAi
 
         public InstantTradelaneDirective() : base(OperationType.DirectiveInstantTradelane)
         {
-            Target = ObjectId.None;
-            NextRing = ObjectId.None;
         }
 
         public override bool Validate()
@@ -517,7 +481,6 @@ public static class ShipAi
 
         public DelayDirective() : base(OperationType.DirectiveDelay)
         {
-            Time = 0.0f;
         }
 
         public override bool Validate()
@@ -604,7 +567,7 @@ public static class ShipAi
             Hardest,
         }
 
-        public class BuzzHeadTowardUse
+        public class BuzzHeadTowardUse : ICopyFrom<BuzzHeadTowardUse>
         {
             public const int StyleCount = 3;
 
@@ -631,7 +594,7 @@ public static class ShipAi
             public void CopyFrom(BuzzHeadTowardUse other)
             {
                 BuzzMaxTimeToHeadAway = other.BuzzMaxTimeToHeadAway;
-                global::System.Array.Copy(other.BuzzHeadTowardStyleWeight, BuzzHeadTowardStyleWeight, StyleCount);
+                Array.Copy(other.BuzzHeadTowardStyleWeight, BuzzHeadTowardStyleWeight, StyleCount);
                 BuzzMinDistanceToHeadToward = other.BuzzMinDistanceToHeadToward;
                 BuzzMinDistanceToHeadTowardVariancePercent = other.BuzzMinDistanceToHeadTowardVariancePercent;
                 BuzzHeadTowardEngineThrottle = other.BuzzHeadTowardEngineThrottle;
@@ -676,7 +639,7 @@ public static class ShipAi
             }
         }
 
-        public class BuzzPassByUse
+        public class BuzzPassByUse : ICopyFrom<BuzzPassByUse>
         {
             public const int StyleCount = 3;
 
@@ -690,7 +653,7 @@ public static class ShipAi
 
             public void CopyFrom(BuzzPassByUse other)
             {
-                global::System.Array.Copy(other.BuzzPassByStyleWeight, BuzzPassByStyleWeight, StyleCount);
+                Array.Copy(other.BuzzPassByStyleWeight, BuzzPassByStyleWeight, StyleCount);
                 BuzzDistanceToPassBy = other.BuzzDistanceToPassBy;
                 BuzzPassByTime = other.BuzzPassByTime;
                 BuzzDropBombOnPassBy = other.BuzzDropBombOnPassBy;
@@ -712,7 +675,7 @@ public static class ShipAi
             }
         }
 
-        public class CountermeasureUse
+        public class CountermeasureUse : ICopyFrom<CountermeasureUse>
         {
             public float CountermeasureActiveTime;
             public float CountermeasureUnactiveTime;
@@ -726,11 +689,10 @@ public static class ShipAi
             public CountermeasureUse()
             {
                 CountermeasureActiveTime = 1.0f;
-                CountermeasureUnactiveTime = 0.0f;
             }
         }
 
-        public class DamageReactionSettings
+        public class DamageReactionSettings : ICopyFrom<DamageReactionSettings>
         {
             public float EvadeBreakDamageTriggerPercent;
             public float EvadeDodgeMoreDamageTriggerPercent;
@@ -787,7 +749,7 @@ public static class ShipAi
             }
         }
 
-        public class EngineKillUse
+        public class EngineKillUse : ICopyFrom<EngineKillUse>
         {
             public float EngineKillSearchTime;
             public float EngineKillFaceTime;
@@ -808,13 +770,12 @@ public static class ShipAi
             {
                 EngineKillSearchTime = 6.0f;
                 EngineKillFaceTime = 3.0f;
-                EngineKillUseAfterburner = false;
                 EngineKillAfterburnerTime = 0.5f;
                 EngineKillMaxTargetDistance = 700.0f;
             }
         }
 
-        public class EvadeBreakUse
+        public class EvadeBreakUse : ICopyFrom<EvadeBreakUse>
         {
             public const int StyleCount = 3;
 
@@ -838,7 +799,7 @@ public static class ShipAi
                 EvadeBreakDirectionWeight = other.EvadeBreakDirectionWeight;
                 EvadeBreakRollThrottle = other.EvadeBreakRollThrottle;
                 EvadeBreakTurnThrottle = other.EvadeBreakTurnThrottle;
-                global::System.Array.Copy(other.EvadeBreakStyleWeight, EvadeBreakStyleWeight, StyleCount);
+                Array.Copy(other.EvadeBreakStyleWeight, EvadeBreakStyleWeight, StyleCount);
                 EvadeBreakAttemptReverseTime = other.EvadeBreakAttemptReverseTime;
                 EvadeBreakReverseDistance = other.EvadeBreakReverseDistance;
             }
@@ -847,9 +808,6 @@ public static class ShipAi
             {
                 EvadeBreakTime = 3.0f;
                 EvadeBreakIntervalTime = 100000.0f;
-                EvadeBreakAfterburnerDelay = 0.0f;
-                EvadeBreakAfterburnerDelayVariancePercent = 0.0f;
-                EvadeBreakRollThrottle = 0.0f;
                 EvadeBreakTurnThrottle = 1.0f;
                 EvadeBreakAttemptReverseTime = 4.0f;
                 EvadeBreakReverseDistance = 150.0f;
@@ -859,7 +817,7 @@ public static class ShipAi
             }
         }
 
-        public class EvadeDodgeUse
+        public class EvadeDodgeUse : ICopyFrom<EvadeDodgeUse>
         {
             public const int StyleCount = 4;
 
@@ -883,7 +841,7 @@ public static class ShipAi
             public void CopyFrom(EvadeDodgeUse other)
             {
                 EvadeActivateRange = other.EvadeActivateRange;
-                global::System.Array.Copy(other.EvadeDodgeStyleWeight, EvadeDodgeStyleWeight, StyleCount);
+                Array.Copy(other.EvadeDodgeStyleWeight, EvadeDodgeStyleWeight, StyleCount);
                 EvadeDodgeConeAngle = other.EvadeDodgeConeAngle;
                 EvadeDodgeConeAngleVariancePercent = other.EvadeDodgeConeAngleVariancePercent;
                 EvadeDodgeWaggleAxisConeAngle = other.EvadeDodgeWaggleAxisConeAngle;
@@ -923,7 +881,7 @@ public static class ShipAi
             }
         }
 
-        public class FormationUse
+        public class FormationUse : ICopyFrom<FormationUse>
         {
             public float ForceAttackFormationActiveTime;
             public float ForceAttackFormationUnactiveTime;
@@ -983,34 +941,21 @@ public static class ShipAi
             public FormationUse()
             {
                 ForceAttackFormationActiveTime = 1.0f;
-                ForceAttackFormationUnactiveTime = 0.0f;
                 BreakFormationDamageTriggerPercent = 1.0f;
                 BreakFormationDamageTriggerTime = 4.0f;
                 BreakApartFormationDamageTriggerPercent = 1.0f;
                 BreakApartFormationDamageTriggerTime = 4.0f;
-                BreakFormationMissileReactionTime = 0.0f;
                 BreakApartFormationMissileReactionTime = 4.0f;
-                BreakApartFormationOnBuzzHeadToward = false;
                 BreakFormationOnBuzzHeadTowardTime = 4.0f;
-                RegroupFormationOnBuzzHeadToward = false;
-                BreakApartFormationOnBuzzPassBy = false;
                 BreakFormationOnBuzzPassByTime = 4.0f;
-                RegroupFormationOnBuzzPassBy = false;
-                BreakApartFormationOnEvadeDodge = false;
                 BreakFormationOnEvadeDodgeTime = 4.0f;
-                RegroupFormationOnEvadeDodge = false;
-                BreakApartFormationOnEvadeBreak = false;
                 BreakFormationOnEvadeBreakTime = 4.0f;
-                RegroupFormationOnEvadeBreak = false;
                 FormationExitMode = FormationExitMode.Nothing;
-                FormationExitMaxTime = 0.0f;
                 FormationExitTopTurnBreakAwayThrottle = 1.0f;
-                FormationExitRollOutrunThrottle = 0.0f;
-                LeaderMakesMeTougher = false;
             }
         }
 
-        public class GunUse
+        public class GunUse : ICopyFrom<GunUse>
         {
             public FireStyle FireStyle;
             public float GunFireIntervalTime;
@@ -1051,21 +996,16 @@ public static class ShipAi
 
             public GunUse()
             {
-                GunFireIntervalTime = 0.0f;
                 GunFireIntervalVariancePercent = 0.5f;
                 GunFireBurstIntervalTime = 1.5f;
                 GunFireBurstIntervalVariancePercent = 0.1f;
                 GunFireNoBurstIntervalTime = 0.1f;
-                GunFireAccuracyConeAngle = 0.0f;
                 GunFireAccuracyPower = 1.0f;
                 GunFireAccuracyPowerNpc = 6.0f;
                 GunRangeThreshold = 1.0f;
                 GunRangeThresholdVariancePercent = 0.2f;
                 GunTargetPointSwitchTime = 1.5f;
-                FireStyle = FireStyle.Multiple;
-                AutoTurretIntervalTime = 0.0f;
                 AutoTurretBurstIntervalTime = 1.0f;
-                AutoTurretNoBurstIntervalTime = 0.0f;
                 AutoTurretBurstIntervalVariancePercent = 0.1f;
             }
         }
@@ -1109,15 +1049,15 @@ public static class ShipAi
                 RangeThreshold = other.RangeThreshold;
                 SceneToughnessThreshold = other.SceneToughnessThreshold;
                 CombatDriftDistance = other.CombatDriftDistance;
-                global::System.Array.Copy(other.AttackOrders, AttackOrders, AttackOrderCapacity);
-                global::System.Array.Copy(other.AttackSubtargetOrder, AttackSubtargetOrder, SubtargetCapacity);
+                Array.Copy(other.AttackOrders, AttackOrders, AttackOrderCapacity);
+                Array.Copy(other.AttackSubtargetOrder, AttackSubtargetOrder, SubtargetCapacity);
                 WaitForLeaderTarget = other.WaitForLeaderTarget;
                 MaximumLeaderTargetDistance = other.MaximumLeaderTargetDistance;
                 FieldTargeting = other.FieldTargeting;
                 LootPreference = other.LootPreference;
                 LootFleeThreshold = other.LootFleeThreshold;
                 WantedCargoCount = other.WantedCargoCount;
-                global::System.Array.Copy(other.WantedCargo, WantedCargo, WantedCargoCapacity);
+                Array.Copy(other.WantedCargo, WantedCargo, WantedCargoCapacity);
                 FleeSceneThreatStyle = other.FleeSceneThreatStyle;
                 FleeWhenHullDamagedPercent = other.FleeWhenHullDamagedPercent;
                 FleeWhenLeaderFleesStyle = other.FleeWhenLeaderFleesStyle;
@@ -1131,12 +1071,10 @@ public static class ShipAi
             public JobSettings()
             {
                 FleeSceneThreatStyle = ToughnessType.Hard;
-                FleeWhenHullDamagedPercent = 0.0f;
                 FleeWhenLeaderFleesStyle = true;
                 FleeNoWeaponsStyle = true;
                 MaximumLeaderTargetDistance = 5000.0f;
                 CombatDriftDistance = 10000.0f;
-                RangeThreshold = 0;
                 SceneToughnessThreshold = ToughnessType.Equal;
                 ScanChance = ScanChanceDefault;
                 AttackOrders[0].Type = AttackTarget.Anything;
@@ -1155,7 +1093,7 @@ public static class ShipAi
             }
         }
 
-        public class MineUse
+        public class MineUse : ICopyFrom<MineUse>
         {
             public float MineLaunchConeAngle;
             public float MineLaunchRange;
@@ -1173,7 +1111,7 @@ public static class ShipAi
             }
         }
 
-        public class MissileReactionSettings
+        public class MissileReactionSettings : ICopyFrom<MissileReactionSettings>
         {
             public float EvadeBreakMissileReactionTime;
             public float EvadeSlideMissileReactionTime;
@@ -1190,14 +1128,11 @@ public static class ShipAi
 
             public MissileReactionSettings()
             {
-                EvadeBreakMissileReactionTime = 0.0f;
-                EvadeSlideMissileReactionTime = 0.0f;
-                EvadeAfterburnMissileReactionTime = 0.0f;
                 EvadeMissileDistance = 250.0f;
             }
         }
 
-        public class MissileUse
+        public class MissileUse : ICopyFrom<MissileUse>
         {
             public float MissileLaunchRange;
             public float MissileLaunchIntervalTime;
@@ -1233,7 +1168,7 @@ public static class ShipAi
             }
         }
 
-        public class RepairUse
+        public class RepairUse : ICopyFrom<RepairUse>
         {
             public float UseShieldRepairPreDelay;
             public float UseShieldRepairAtDamagePercent;
@@ -1263,7 +1198,7 @@ public static class ShipAi
             }
         }
 
-        public class StrafeUse
+        public class StrafeUse : ICopyFrom<StrafeUse>
         {
             public float StrafeRunAwayDistance;
             public float StrafeAttackThrottle;
@@ -1284,7 +1219,7 @@ public static class ShipAi
             }
         }
 
-        public class TrailUse
+        public class TrailUse : ICopyFrom<TrailUse>
         {
             public float TrailLockConeAngle;
             public float TrailBreakTime;
@@ -1310,8 +1245,6 @@ public static class ShipAi
                 TrailLockConeAngle = 0.5235988f;
                 TrailBreakTime = 2.5f;
                 TrailMinNoLockTime = 4.0f;
-                TrailBreakRollThrottle = 0.0f;
-                TrailBreakAfterburner = false;
                 TrailMaxTurnThrottle = 1.0f;
                 TrailDistance = 150.0f;
             }
@@ -1392,10 +1325,6 @@ public static class ShipAi
             Formation.CopyFrom(other.Formation);
             Job.CopyFrom(other.Job);
         }
-
-        public Personality()
-        {
-        }
     }
 
     public const float RangeThreshold = 5000.0f;
@@ -1472,8 +1401,8 @@ public static class ShipAi
                     {
                         zone.Type = UserZoneType.Box;
                         Vector center = (parameters.Corner + parameters.OppositeCorner) * 0.5f;
-                        Vector half = new Vector(global::System.MathF.Abs(parameters.Corner.X - center.X), global::System.MathF.Abs(parameters.Corner.Y - center.Y),
-                            global::System.MathF.Abs(parameters.Corner.Z - center.Z));
+                        Vector half = new Vector(MathF.Abs(parameters.Corner.X - center.X), MathF.Abs(parameters.Corner.Y - center.Y),
+                            MathF.Abs(parameters.Corner.Z - center.Z));
                         zone.Box.Transform = new Transform(center);
                         zone.Box.HalfExtents = half;
                         break;
@@ -1764,6 +1693,21 @@ public static class ShipAi
         manager.Pilot.GetTargetManager().SubmitForcedTarget(target);
     }
 
+    public static void ClearForcedTargets(ObjectId ship)
+    {
+        SpaceObject? @object = ServerSpace.GetLiveObject(ship);
+        if (@object == null)
+        {
+            return;
+        }
+        BehaviorManager? manager = BehaviorManager.GetOrCreate(@object);
+        if (manager == null || manager.Pilot == null)
+        {
+            return;
+        }
+        manager.Pilot.GetTargetManager().ClearForcedTargets();
+    }
+
     public static void SetPlayerEnemyClamp(ObjectId ship, int minimum, int max)
     {
         SpaceObject? @object = ServerSpace.GetLiveObject(ship);
@@ -1800,7 +1744,7 @@ public static class ShipAi
 
     private static SpaceObject Follower(SpaceObject?[] followers, uint index)
     {
-        return followers[index] ?? throw new global::System.InvalidOperationException("The formation lists no ship at the index.");
+        return followers[index] ?? throw new InvalidOperationException("The formation lists no ship at the index.");
     }
 
     internal static Ship? PlayerShip(SpaceObject @object)
@@ -1819,7 +1763,7 @@ public static class ShipAi
             count = Common.Ai.Formation.ListedFollowers;
         }
 
-        global::System.Collections.Generic.List<ObjectId> formation = new();
+        List<ObjectId> formation = new();
         if (leavingShip == null || count != 0)
         {
             formation.Add(leader.GetId());

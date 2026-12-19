@@ -8,7 +8,6 @@ public class DisableTradelaneAction : TriggerAction
 
     public DisableTradelaneAction(MissionBase mission) : base(mission)
     {
-        Ring = ObjectId.None;
     }
 
     public override void Read(IniFileReader ini)

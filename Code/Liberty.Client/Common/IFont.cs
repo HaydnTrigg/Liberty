@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Common;
 
 public interface IFont
@@ -18,5 +20,5 @@ public interface IFont
 
     int CountFit(uint width, string text, int length);
 
-    void GetWidths(string text, int length, global::System.Span<int> widths);
+    void GetWidths(string text, int length, Span<int> widths);
 }

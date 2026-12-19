@@ -1,4 +1,5 @@
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Collisions;
 
@@ -8,11 +9,9 @@ internal class OctreeNode
 
 	public OctreeNode? Parent;
 
-	public VectorList<OctreeNode> Children = new VectorList<OctreeNode>();
+	public List<OctreeNode> Children = new List<OctreeNode>();
 
-	public VectorList<OctreeElement> Elements = new VectorList<OctreeElement>();
-
-	internal void Delete() => Destruct();
+	public List<OctreeElement> Elements = new List<OctreeElement>();
 
 	public OctreeNode()
 	{
@@ -20,15 +19,15 @@ internal class OctreeNode
 		return;
 	}
 
-	protected virtual void Destruct()
+	internal void Delete()
 	{
 		if (Parent != null)
 		{
-			Parent.Children.Remove(this);
+			Parent.Children.RemoveLast(this);
 		}
-		while (Children.Count() != 0)
+		while (Children.Count != 0)
 		{
-			Children.ElementAt(0).Delete();
+			Children[0].Delete();
 		}
 		return;
 	}

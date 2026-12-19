@@ -1,10 +1,12 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class FloatPacket : Packet
 {
     public float Value = 0.0f;
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteSingle(Value))
@@ -14,7 +16,7 @@ public class FloatPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadSingle(ref Value))

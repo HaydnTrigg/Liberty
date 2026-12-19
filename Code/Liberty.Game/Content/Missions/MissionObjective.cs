@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using Liberty.Files.Ini;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Server.Players;
 using static System.FormattableString;
@@ -62,11 +63,8 @@ public abstract class MissionObjective
 
     public MissionObjective(Mission? mission)
     {
-        Hidden = false;
-        TextId = StringId.None;
         Index = -1;
         this.Mission = mission;
-        Player = null;
         Objective.State = new() { Kind = ObjectiveKind.Inactive };
         if (mission != null)
         {
@@ -132,7 +130,7 @@ public abstract class MissionObjective
         {
             if (ini.IsValue("nickname"))
             {
-                id.Id = (uint)LeadingNumber.WrappingInteger(ini.GetValueString(0));
+                id.Id = (uint)Numbers.ParseInt(ini.GetValueString(0));
                 if (id.Id == 0)
                 {
                     id.Id = NicknameId.Create(ini.GetValueString(0));

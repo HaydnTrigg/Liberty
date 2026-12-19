@@ -6,7 +6,6 @@ public class LockManeuversAction : TriggerAction
 
     public LockManeuversAction(MissionBase mission) : base(mission)
     {
-        Lock = false;
     }
 
     public override void Read(IniFileReader ini)

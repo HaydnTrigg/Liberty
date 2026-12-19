@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using Liberty.Engine.Mathematics;
 using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Scene.Animation;
@@ -27,8 +28,6 @@ public sealed class ChannelArchetype
 
     private const float Fraction16 = 1.0f / 32767.0f;
 
-    private const float EventTimeTolerance = 1.0e-7f;
-
     private const int HeaderSize = 12;
 
     private uint _frames;
@@ -40,11 +39,11 @@ public sealed class ChannelArchetype
 
     private float _duration;
 
-    internal float Duration => _duration;
+    public float Duration => _duration;
 
-    internal ChannelDataType DataType => _type;
+    public ChannelDataType DataType => _type;
 
-    internal static int GetFrameSize(ChannelDataType dataType) => dataType switch
+    public static int GetFrameSize(ChannelDataType dataType) => dataType switch
     {
         ChannelDataType.Float => 4,
         ChannelDataType.Vector => 12,
@@ -72,25 +71,10 @@ public sealed class ChannelArchetype
         return result;
     }
 
-    internal void Load(FileSystem? files)
+    internal void Load(UtfEntry directory)
     {
-        if (files == null)
-        {
-            return;
-        }
-
-        nint handle = files.OpenChild(SceneFiles.Describe("Header", implementation: "DOS"));
-        if (handle == FileSystem.InvalidHandle)
-        {
-            return;
-        }
-
         Span<byte> header = new byte[HeaderSize];
-        bool read = files.Read(handle, header, out uint count);
-
-        files.CloseHandle(handle);
-
-        if (!read || count != HeaderSize)
+        if (directory.File("Header") is not UtfEntry headerFile || headerFile.Read(header) != HeaderSize)
         {
             return;
         }
@@ -107,26 +91,22 @@ public sealed class ChannelArchetype
             _frameSize += 4;
         }
 
-        handle = files.OpenChild(SceneFiles.Describe("Frames", implementation: "DOS"));
-        if (handle == FileSystem.InvalidHandle)
+        if (directory.File("Frames") is not UtfEntry framesFile)
         {
             return;
         }
 
-        uint size = files.GetSize(handle, out _);
+        uint size = framesFile.Size;
 
         if (_type != ChannelDataType.Event && size != (ulong)_frameSize * _frames)
         {
-            files.CloseHandle(handle);
             return;
         }
 
         _data = [];
 
         byte[] raw = new byte[size];
-        read = files.Read(handle, raw, out count);
-
-        files.CloseHandle(handle);
+        bool read = framesFile.Read(raw) == size;
 
         bool packed = (fileType & Packed) != 0;
         if (!packed)
@@ -134,7 +114,7 @@ public sealed class ChannelArchetype
             _data = raw;
         }
 
-        if (!read || count != size)
+        if (!read)
         {
             return;
         }
@@ -377,10 +357,10 @@ public sealed class ChannelArchetype
         return middle;
     }
 
-    public GeneralResult GetDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) =>
+    public bool GetDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float ratio) =>
         GetTimedDataPair(time, out baseValue, out nextValue, out _, out _, out ratio);
 
-    internal GeneralResult GetTimedDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float baseTime,
+    public bool GetTimedDataPair(float time, out ReadOnlySpan<float> baseValue, out ReadOnlySpan<float> nextValue, out float baseTime,
         out float nextTime, out float ratio)
     {
         baseValue = nextValue = default;
@@ -388,7 +368,7 @@ public sealed class ChannelArchetype
 
         if (!(time >= 0.0 && time <= _duration))
         {
-            return GeneralResult.InvalidParameters;
+            return false;
         }
 
         uint frame = FindFrame(time);
@@ -411,142 +391,18 @@ public sealed class ChannelArchetype
             baseValue = GetFrameData(frame - 1);
             nextValue = GetFrameData(frame);
         }
-        return GeneralResult.Ok;
+        return true;
     }
 
-    internal GeneralResult GetDataAtExtreme(bool end, out ReadOnlySpan<float> value)
+    public bool GetDataAtExtreme(bool end, out ReadOnlySpan<float> value)
     {
         int position = end ? (int)_frames - 1 : 0;
         if (position < 0)
         {
             value = default;
-            return GeneralResult.Generic;
+            return false;
         }
         value = GetFrameData((uint)position);
-        return GeneralResult.Ok;
-    }
-
-    internal GeneralResult GetEventsAtTime(float time, Span<AnimationEvent> output, out uint count)
-    {
-        GeneralResult result = GeneralResult.Generic;
-        count = 0;
-
-        if (_type == ChannelDataType.Event)
-        {
-            result = GeneralResult.Ok;
-
-            for (uint frame = 0; frame < _frames; frame++)
-            {
-                if (time == GetFrameTime(frame))
-                {
-                    if (count < output.Length)
-                    {
-                        output[(int)count] = new AnimationEvent(time, this, GetEventDataOffset(frame));
-                    }
-                    else
-                    {
-                        result = GeneralResult.Generic;
-                    }
-                    count++;
-                }
-            }
-        }
-        return result;
-    }
-
-    internal GeneralResult GetEvents(float startTime, float endTime, Span<AnimationEvent> output, out uint count)
-    {
-        GeneralResult result = GeneralResult.Generic;
-        count = 0;
-
-        if (_type != ChannelDataType.Event)
-        {
-            return result;
-        }
-
-        result = GeneralResult.InvalidParameters;
-
-        float end = _duration + EventTimeTolerance;
-
-        if (startTime >= -EventTimeTolerance && startTime <= end && endTime >= -EventTimeTolerance && endTime <= end && startTime != endTime)
-        {
-            int first;
-            int last;
-            int step;
-
-            if (startTime < endTime)
-            {
-                step = 1;
-                first = last = -1;
-
-                for (int frame = 0; frame < (int)_frames; frame++)
-                {
-                    float time = GetFrameTime((uint)frame);
-
-                    if (time <= startTime)
-                    {
-                        first = frame;
-                    }
-
-                    if (time < endTime)
-                    {
-                        last = frame;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-
-                first++;
-                last++;
-            }
-            else
-            {
-                step = -1;
-                first = last = (int)_frames;
-
-                for (int frame = (int)_frames - 1; frame >= 0; frame--)
-                {
-                    float time = GetFrameTime((uint)frame);
-
-                    if (time >= startTime)
-                    {
-                        first = frame;
-                    }
-
-                    if (time > endTime)
-                    {
-                        last = frame;
-                    }
-                    else
-                    {
-                        break;
-                    }
-                }
-
-                first--;
-                last--;
-            }
-
-            for (int frame = first; frame != last; frame += step, count++)
-            {
-                if (count < output.Length)
-                {
-                    output[(int)count] = new AnimationEvent(GetFrameTime((uint)frame), this, GetEventDataOffset((uint)frame));
-                }
-            }
-
-            result = GeneralResult.Ok;
-        }
-        return result;
-    }
-
-    internal uint ReadEventType(int offset) => BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset));
-
-    private int GetEventDataOffset(uint frame)
-    {
-        int offset = BinaryPrimitives.ReadInt32LittleEndian(_data.AsSpan((int)(_frameSize * frame) + (_captureRate < 0.0 ? 4 : 0)));
-        return (int)(_frameSize * _frames) + offset;
+        return true;
     }
 }

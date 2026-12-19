@@ -39,16 +39,8 @@ public class EncounterDescription : IEncounterTextParameters, IReferenceCounted
     public EncounterDescription(EncounterKind kind)
     {
         this.Kind = kind;
-        McCostume = 0;
-        Voice = 0;
-        OfferBase = BaseId.None;
         OfferGroup = ReputationGroupId.None;
         EnemyGroup = ReputationGroupId.None;
-        Level = 0.0f;
-        Reward = 0;
-        ReputationHit = 0.0f;
-        ReputationReward = 0.0f;
-        MissionType = MissionKind.KillShips;
     }
 
     protected virtual void Destruct()

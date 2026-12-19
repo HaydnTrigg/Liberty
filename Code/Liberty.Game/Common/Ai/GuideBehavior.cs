@@ -60,8 +60,8 @@ public class GuideBehavior : Behavior
         Manager.Goto.Activate();
         Follow.SetDirective(FollowDirective);
         Follow.KeepThrottle = true;
-        Follow.Match.SetKeepThrottle(true);
-        Follow.Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+        Follow.Match.KeepThrottle = true;
+        Follow.Move.ArrivalStyle = ArrivalStyle.KeepMoving;
         Follow.Activate();
         Goal = GotoDirective.Position;
         ArriveRange = GotoDirective.Range;
@@ -150,7 +150,7 @@ public class GuideBehavior : Behavior
             CheckTimer = 0.0f;
             ClosingDistance = LastGoalDistance - goalDistance;
             HeadingAngle = (float)(
-                global::System.Math.Acos(TurnHelper.ClampedDot(-guided.GetOrientation().GetK(), TurnHelper.Normalized(Goal - guidedCenter))));
+                Math.Acos(TurnHelper.ClampedDot(-guided.GetOrientation().GetK(), TurnHelper.Normalized(Goal - guidedCenter))));
             LastGoalDistance = goalDistance;
             progressChecked = true;
         }
@@ -197,7 +197,7 @@ public class GuideBehavior : Behavior
             }
             if (FollowingGuidedShip)
             {
-                Follow.SetDeltaTime(DeltaTime);
+                Follow.DeltaTime = DeltaTime;
                 Follow.Update();
             }
             else
@@ -242,7 +242,7 @@ public class GuideBehavior : Behavior
             }
             if (!FollowingGuidedShip)
             {
-                Manager.Goto.SetDeltaTime(DeltaTime);
+                Manager.Goto.DeltaTime = DeltaTime;
                 gotoStatus = Manager.Goto.Update();
             }
             else

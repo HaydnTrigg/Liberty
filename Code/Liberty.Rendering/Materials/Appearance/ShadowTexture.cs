@@ -1,5 +1,5 @@
 using System;
-using Liberty.Engine.Components;
+using Liberty.Graphics;
 using Liberty.Graphics.Textures;
 using Liberty.Platform;
 
@@ -12,9 +12,9 @@ public sealed class ShadowTexture
     private TextureLibrary? _library;
     private bool _initialized;
 
-    public uint Texture { get; private set; }
+    public PipelineTexture Texture { get; private set; } = PipelineTexture.None;
 
-    public uint TextureId { get; private set; }
+    public TextureLease Source { get; private set; } = TextureLease.None;
 
     public void Initialize(TextureLibrary? textures)
     {
@@ -24,24 +24,21 @@ public sealed class ShadowTexture
         }
         _initialized = true;
         _library = textures;
-        if (_library == null || _library.GetTextureIdByCrc(DacomCrc.Compute(Name), true, out uint id) < 0)
+        if (_library?.Acquire(DacomCrc.Compute(Name)) is not { } found || found == TextureLease.None)
         {
             Log.Warning("couldnt find texture '" + Name + "' (from efx.txm?)");
             return;
         }
-        TextureId = id;
-        if (_library.GetFrame(id, 0, out TextureFrame frame) >= 0)
+        Source = found;
+        if (found.Texture.FrameCount > 0)
         {
-            Texture = frame.Texture;
+            Texture = found.Texture.Frame(0).Texture;
         }
     }
 
     public void Release()
     {
-        if (TextureId != 0 && _library != null)
-        {
-            _library.ReleaseTexture(TextureId);
-            TextureId = 0;
-        }
+        Source.Dispose();
+        Source = TextureLease.None;
     }
 }

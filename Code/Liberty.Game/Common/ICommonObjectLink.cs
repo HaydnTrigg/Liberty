@@ -4,7 +4,11 @@ public interface ICommonObjectLink
 {
     CommonObjectLink Link { get; }
 
-    ref GameObject? CommonObject => ref Link.CommonObject;
+    GameObject? CommonObject
+    {
+        get => Link.CommonObject;
+        set => Link.CommonObject = value;
+    }
 
     void SetCommonObject(GameObject? @object)
     {

@@ -12,27 +12,26 @@ public static class Streamer
     private const int UpdateIntervalMilliseconds = 40;
     private const int ShutdownWaitMilliseconds = 2000;
 
-    private static readonly Lock s_sync = new();
-    private static readonly Dictionary<int, AudioStream> s_streams = [];
+    internal static readonly Lock Sync = new();
+    private static readonly List<AudioStream> s_streams = [];
     private static AudioEngine? s_engine;
     private static Thread? s_thread;
     private static volatile bool s_stopRequested;
     private static float s_bufferSeconds;
-    private static int s_nextHandle = 1;
 
     public static bool Initialize(float seconds)
     {
-        lock (s_sync)
+        lock (Sync)
         {
             s_bufferSeconds = seconds != 0.0f ? seconds : DefaultBufferSeconds;
             if (s_thread != null)
             {
                 return true;
             }
-            s_engine = AudioEngine.Acquire();
+            s_engine = AudioEngine.Current;
             if (s_engine == null)
             {
-                Log.Error("SoundStreamer: failed to start the audio engine.");
+                Log.Error("SoundStreamer: there is no audio engine.");
                 return false;
             }
             s_stopRequested = false;
@@ -45,96 +44,49 @@ public static class Streamer
     public static void Shutdown()
     {
         Thread? running;
-        lock (s_sync)
+        lock (Sync)
         {
             running = s_thread;
             s_thread = null;
             s_stopRequested = true;
         }
         running?.Join(ShutdownWaitMilliseconds);
-        lock (s_sync)
+        lock (Sync)
         {
-            foreach (AudioStream stream in s_streams.Values)
+            foreach (AudioStream stream in s_streams)
             {
-                stream.Dispose();
+                stream.Close();
             }
             s_streams.Clear();
-            s_engine?.Release();
             s_engine = null;
         }
     }
 
-    public static int Open(byte[] file, bool play, bool looping, string name)
+    public static AudioStream? Open(byte[] file, bool play, bool looping, string name)
     {
-        lock (s_sync)
+        lock (Sync)
         {
-            AudioStream? stream = s_thread != null && s_engine != null ? AudioStream.Open(s_engine, file, looping, s_bufferSeconds, name) : null;
+            AudioStream? stream = s_thread != null && s_engine != null ? AudioStream.Open(s_engine, file, play, looping, s_bufferSeconds, name) : null;
             if (stream == null)
             {
-                AudioStatistics.StreamFailed();
-                return 0;
+                AudioStatistics.StreamFailures++;
+                return null;
             }
-            if (play)
-            {
-                stream.RequestStart();
-            }
-            int handle = s_nextHandle;
-            s_nextHandle = s_nextHandle == int.MaxValue ? 1 : s_nextHandle + 1;
-            s_streams.Add(handle, stream);
-            AudioStatistics.StreamOpened();
-            return handle;
+            s_streams.Add(stream);
+            AudioStatistics.StreamsOpened++;
+            return stream;
         }
     }
 
-    public static bool Close(int handle)
-    {
-        AudioStream? stream;
-        lock (s_sync)
-        {
-            if (!s_streams.Remove(handle, out stream))
-            {
-                return false;
-            }
-        }
-        stream.Dispose();
-        return true;
-    }
-
-    public static void Stop(int handle) => With(handle, stream => stream.Stop());
-
-    public static void Restart(int handle) => With(handle, stream => stream.Restart());
-
-    public static void SetVolume(int handle, int centibels) => With(handle, stream => stream.SetVolume(centibels));
-
-    public static void SetPan(int handle, int centibels) => With(handle, stream => stream.SetPan(centibels));
-
-    public static StreamStatus GetStatus(int handle)
-    {
-        lock (s_sync)
-        {
-            return s_streams.TryGetValue(handle, out AudioStream? stream) ? stream.Status : StreamStatus.Invalid;
-        }
-    }
-
-    private static void With(int handle, Action<AudioStream> action)
-    {
-        lock (s_sync)
-        {
-            if (!s_streams.TryGetValue(handle, out AudioStream? stream))
-            {
-                return;
-            }
-            action(stream);
-        }
-    }
+    internal static void Remove(AudioStream stream) => s_streams.Remove(stream);
 
     private static void Run()
     {
         while (!s_stopRequested)
         {
-            lock (s_sync)
+            lock (Sync)
             {
-                foreach (AudioStream stream in s_streams.Values)
+                foreach (AudioStream stream in s_streams)
                 {
                     stream.Update();
                 }

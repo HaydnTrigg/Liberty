@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Server.Space;
 
 namespace Liberty.Game.Server.Bases;
@@ -28,7 +29,7 @@ public static class Markets
         count = baseInfo.GetForSaleCount();
     }
 
-    public static void GetCommoditiesForSale(BaseId @base, global::System.Span<GoodId> goods, ref int count)
+    public static void GetCommoditiesForSale(BaseId @base, Span<GoodId> goods, ref int count)
     {
         ServerBaseInfo? baseInfo = Gameflow.FindMarket(@base);
         if (baseInfo == null)
@@ -52,7 +53,7 @@ public static class Markets
         count = baseInfo.GetInDemandCount();
     }
 
-    public static void GetCommoditiesInDemand(BaseId @base, global::System.Span<GoodId> goods, ref int count)
+    public static void GetCommoditiesInDemand(BaseId @base, Span<GoodId> goods, ref int count)
     {
         ServerBaseInfo? baseInfo = Gameflow.FindMarket(@base);
         if (baseInfo == null)

@@ -17,7 +17,6 @@ public class ThrusterEquip : AttachedEquip, ISwitchableController
 
     public ThrusterEquip(EquippedObject owner, ushort id, Archetype.Thruster archetype, bool temporary) : base(EquipType.Thruster, owner, id, archetype, temporary)
     {
-        PushedLastStep = false;
         EnableController();
     }
 
@@ -91,10 +90,10 @@ public class ThrusterEquip : AttachedEquip, ISwitchableController
         }
         Ship ship = (Ship)Owner;
         float power = GetPowerDraw() * delta;
-        float available = ship.GetThrustPower();
+        float available = ship.ThrustPower;
         if (power <= available)
         {
-            ship.SetThrustPower(available - power);
+            ship.ThrustPower = available - power;
             ((PhysicsSystem.IController)this).Push(-Owner.GetOrientation().GetK(), GetThrust() * delta);
             PushedLastStep = true;
         }

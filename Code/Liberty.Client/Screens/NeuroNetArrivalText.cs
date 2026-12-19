@@ -21,10 +21,10 @@ public class NeuroNetArrivalText : WindowControl
         ShowsSystemName = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Window = null;
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -141,10 +141,8 @@ public class NeuroNetArrivalText : WindowControl
         }
         else
         {
-            string formatText = "";
-            string systemNameText = "";
-            ResourceStrings.Load(IdsArrivalSystem, ref formatText, 64);
-            ResourceStrings.Load(systemName, ref systemNameText, NeuroNet.BufferSize / 2);
+            string formatText = ResourceStrings.Load(IdsArrivalSystem, 64);
+            string systemNameText = ResourceStrings.Load(systemName, NeuroNet.BufferSize / 2);
             string result = ResourceFormat.FormatWide(formatText, systemNameText).ToUpperInvariant();
             Text.ReplaceText(result);
             Delay = 2.0f;
@@ -169,51 +167,19 @@ public class NeuroNetArrivalText : WindowControl
         Delay = 2.0f;
     }
 
-    public bool IsShown()
-    {
-        return Text.Visible;
-    }
+    public bool IsShown() => Text.Visible;
 
-    public static void ShowBaseArrival(float time)
-    {
-        NeuroNetArrivalText? window = GetWindow();
-        if (window != null)
-        {
-            window.ShowBase(time);
-        }
-    }
+    public static void ShowBaseArrival(float time) => GetWindow()?.ShowBase(time);
 
-    public static void ShowSystem()
-    {
-        NeuroNetArrivalText? window = GetWindow();
-        if (window != null)
-        {
-            window.ShowSystem(false);
-        }
-    }
+    public static void ShowSystem() => GetWindow()?.ShowSystem(false);
 
-    public static void ShowSystemDelayed()
-    {
-        NeuroNetArrivalText? window = GetWindow();
-        if (window != null)
-        {
-            window.ShowSystem(true);
-        }
-    }
+    public static void ShowSystemDelayed() => GetWindow()?.ShowSystem(true);
 
-    public static void ShowArrivalLocation(StringId name)
-    {
-        NeuroNetArrivalText? window = GetWindow();
-        if (window != null)
-        {
-            window.ShowLocation(name);
-        }
-    }
+    public static void ShowArrivalLocation(StringId name) => GetWindow()?.ShowLocation(name);
 
     public static void ShowString(float time, StringId ids)
     {
-        NeuroNetArrivalText? window = GetWindow();
-        if (window != null)
+        if (GetWindow() is { } window)
         {
             window.Delay = time;
             window.ShowsSystemName = false;
@@ -223,8 +189,7 @@ public class NeuroNetArrivalText : WindowControl
 
     public static void Finish()
     {
-        NeuroNetArrivalText? window = Window;
-        if (window != null)
+        if (Window is { } window)
         {
             if (window.Delay > 0.0f)
             {
@@ -240,10 +205,7 @@ public class NeuroNetArrivalText : WindowControl
         }
     }
 
-    public static void CloseWindow()
-    {
-        WindowManager.Destroy(Window);
-    }
+    public static void CloseWindow() => WindowManager.Destroy(Window);
 
     internal const StringId IdsArrivalPlace = (StringId)1372;
     internal const StringId IdsArrivalSystem = (StringId)1373;
@@ -273,7 +235,7 @@ public class NeuroNetArrivalText : WindowControl
 
     internal static StringId GetSystemName()
     {
-        Universe.StarSystem? starSystem = Universe.GetSystem(Player.GetSystem());
+        Universe.StarSystem? starSystem = Universe.GetSystem(Player.System);
         return starSystem != null ? starSystem.GetName() : StringId.None;
     }
 
@@ -283,9 +245,9 @@ public class NeuroNetArrivalText : WindowControl
         string firstName = "";
         string secondName = "";
 
-        ResourceStrings.Load(idsFormat, ref formatText, 64);
-        ResourceStrings.Load(idsFirstName, ref firstName, NeuroNet.BufferSize / 2);
-        ResourceStrings.Load(idsSecondName, ref secondName, NeuroNet.BufferSize / 2);
+        formatText = ResourceStrings.Load(idsFormat, 64);
+        firstName = ResourceStrings.Load(idsFirstName, NeuroNet.BufferSize / 2);
+        secondName = ResourceStrings.Load(idsSecondName, NeuroNet.BufferSize / 2);
         string result = ResourceFormat.FormatWide(formatText, firstName, secondName).ToUpperInvariant();
         text.ReplaceText(result);
         return result;

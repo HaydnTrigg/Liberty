@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.Docking;
@@ -18,24 +19,10 @@ public class MetaBehaviorParameters : MetaBehaviorInfo
 
     public MetaBehaviorParameters() : base(MetaBehaviorType.None, null)
     {
-        Zone = null;
-        Good = GoodId.None;
-        WantedGood = GoodId.None;
-        Home = ObjectId.None;
-        Destination = ObjectId.None;
-        HomeBase = null;
-        DestinationBase = null;
     }
 
     public MetaBehaviorParameters(MetaBehaviorType type, NpcShip? owner) : base(type, owner)
     {
-        Zone = null;
-        Good = GoodId.None;
-        WantedGood = GoodId.None;
-        Home = ObjectId.None;
-        Destination = ObjectId.None;
-        HomeBase = null;
-        DestinationBase = null;
     }
 
     public void SetRoute(ObjectId home, ObjectId destination, int reputation)
@@ -67,7 +54,7 @@ public class MetaBehaviorParameters : MetaBehaviorInfo
             SpaceObjects.GetJumpTarget(objectId, ref system, ref gate);
 
             const int MaxBases = 20;
-            global::System.Span<BaseId> ids = stackalloc BaseId[MaxBases];
+            Span<BaseId> ids = stackalloc BaseId[MaxBases];
             uint count = 0;
             GameApi.GetBases(system, ids, MaxBases, ref count);
 

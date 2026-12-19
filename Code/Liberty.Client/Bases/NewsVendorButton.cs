@@ -4,10 +4,10 @@ namespace Liberty.Client.Bases;
 
 public class NewsVendorButton : RoomButton
 {
-    protected override void Destruct()
+    public override void Delete()
     {
         CloseNews();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Activate()
@@ -18,8 +18,7 @@ public class NewsVendorButton : RoomButton
 
     internal static void CloseNews()
     {
-        Window3D? news = WindowManager.Find("NN_News");
-        if (news != null)
+        if (WindowManager.Find("NN_News") is { } news)
         {
             NavBar.ResumePendingEntry(false);
             WindowManager.Destroy(news);

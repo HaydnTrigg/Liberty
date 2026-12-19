@@ -2,55 +2,22 @@ using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
 
-public class NebulaMaterial : MaterialBase
+public class NebulaMaterial() : MaterialBase(new MaterialTexture())
 {
-    private enum Option
-    {
-        TextureName,
-        TextureWrapMode,
-        TextureAddressU,
-        TextureAddressV,
-    }
-
-    private static readonly MaterialOption[] s_optionTable =
-    [
-        TextureNameOption("Dt_name", "Texture Name"),
-        WrapModeOption("Dt_flags", "Texture Wrap Mode"),
-        AddressUOption("Dt_flags", "Texture U Address Mode"),
-        AddressVOption("Dt_flags", "Texture V Address Mode"),
-    ];
-
-    private static readonly (RenderState State, StateValue Value)[] s_renderAdditive =
-    [
-        (RenderState.Lighting, false),
-        (RenderState.SpecularEnable, false),
-        (RenderState.AlphaBlendEnable, true),
-        (RenderState.SourceBlend, BlendFactor.SourceAlpha),
-        (RenderState.DestinationBlend, BlendFactor.One),
-    ];
-
     public override string TypeName => "Nebula";
 
     public override bool IsTranslucent => true;
 
-    protected override MaterialOption[] Options => s_optionTable;
+    public override MaterialTexture? DiffuseTexture => Textures[0];
 
-    protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
-    {
-        Option.TextureName => new(ref Textures[0].Name),
-        Option.TextureWrapMode => new(ref Textures[0].WrapMode),
-        Option.TextureAddressU => new(ref Textures[0].AddressU),
-        Option.TextureAddressV => new(ref Textures[0].AddressV),
-        _ => default,
-    };
+    protected override void Load(MaterialReader reader) => reader.Texture("Dt", Textures[0]);
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         base.Apply(context);
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(s_renderAdditive);
-        return true;
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
+        MaterialStates.Blend(ref Pipeline.States, false, BlendFactor.SourceAlpha, BlendFactor.One);
     }
 }

@@ -10,12 +10,5 @@ public class ShipDescription
     public float FloorHeight;
     public required EquipmentItemList Equipment;
 
-    public ShipDescription()
-    {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
-        Orientation = Matrix3.Identity;
-        LaunchScript = null;
-        CastsShadow = false;
-        FloorHeight = 0.0f;
-    }
+    public ShipDescription() => Orientation = Matrix3.Identity;
 }

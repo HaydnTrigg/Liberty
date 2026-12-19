@@ -1,8 +1,11 @@
+using System;
+using Liberty.Engine.Cameras;
+
 namespace Liberty.Client.Bases;
 
-public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCamera
+public abstract class BaseCameraImpl : IRenderCamera
 {
-    public void Initialize(global::Liberty.Engine.Cameras.ViewPane? pane)
+    public void Initialize(ViewPane? pane)
     {
         VerticalProjection = 1.0f;
         HorizontalProjection = -1.0f;
@@ -32,45 +35,21 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         UpdateY();
     }
 
-    public virtual global::Liberty.Engine.Cameras.ViewPane GetPane()
-    {
-        return PaneRectangle;
-    }
+    public virtual ViewPane GetPane() => PaneRectangle;
 
-    public virtual float GetFovx()
-    {
-        return Fovx;
-    }
+    public virtual float GetFovx() => Fovx;
 
-    public virtual float GetFovy()
-    {
-        return Fovy;
-    }
+    public virtual float GetFovy() => Fovy;
 
-    public virtual float GetZnear()
-    {
-        return Znear;
-    }
+    public virtual float GetZnear() => Znear;
 
-    public virtual float GetZfar()
-    {
-        return Zfar;
-    }
+    public virtual float GetZfar() => Zfar;
 
-    public virtual float GetAspect()
-    {
-        return AspectRatio;
-    }
+    public virtual float GetAspect() => AspectRatio;
 
-    public virtual float GetHpc()
-    {
-        return HorizontalProjection / Znear;
-    }
+    public virtual float GetHpc() => HorizontalProjection / Znear;
 
-    public virtual float GetVpc()
-    {
-        return VerticalProjection / Znear;
-    }
+    public virtual float GetVpc() => VerticalProjection / Znear;
 
     public abstract ref readonly Vector GetPosition();
 
@@ -80,7 +59,7 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
 
     public void UpdateX()
     {
-        Fovx = (float)(global::System.Math.Atan(TanX) * (180.0 / MathConstants.Pi));
+        Fovx = (float)(Math.Atan(TanX) * (180.0 / MathConstants.Pi));
         Right = new Vector(1.0f, 0.0f, TanX);
         Right.Normalize();
         HorizontalProjection = HalfWidth / TanX;
@@ -88,60 +67,60 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
 
     public void UpdateY()
     {
-        Fovy = (float)(global::System.Math.Atan(TanY) * (180.0 / MathConstants.Pi));
+        Fovy = (float)(Math.Atan(TanY) * (180.0 / MathConstants.Pi));
         Top = new Vector(0.0f, 1.0f, TanY);
         Top.Normalize();
         VerticalProjection = -(HalfHeight / TanY);
     }
 
-    public virtual global::Liberty.Engine.Cameras.Visibility ObjectVisibility(in Vector viewPosition, float radius)
+    public virtual Visibility ObjectVisibility(in Vector viewPosition, float radius)
     {
         if (viewPosition.Z > radius - Znear)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
 
-        global::Liberty.Engine.Cameras.Visibility result = global::Liberty.Engine.Cameras.Visibility.FullyVisible;
+        Visibility result = Visibility.FullyVisible;
         float nearest = radius + viewPosition.Z;
         if (!(nearest < -Znear))
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
         if (nearest < -Zfar)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (!(radius - Zfar < viewPosition.Z))
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
-        float sideDistance = global::System.Math.Abs(viewPosition.X) * Right.X + Right.Z * viewPosition.Z;
+        float sideDistance = Math.Abs(viewPosition.X) * Right.X + Right.Z * viewPosition.Z;
         if (sideDistance > radius)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (!(sideDistance < -radius))
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
-        sideDistance = global::System.Math.Abs(viewPosition.Y) * Top.Y + Top.Z * viewPosition.Z;
+        sideDistance = Math.Abs(viewPosition.Y) * Top.Y + Top.Z * viewPosition.Z;
         if (sideDistance > radius)
         {
-            return global::Liberty.Engine.Cameras.Visibility.NotVisible;
+            return Visibility.NotVisible;
         }
         if (!(sideDistance < -radius))
         {
-            result = global::Liberty.Engine.Cameras.Visibility.PartiallyVisible;
+            result = Visibility.PartiallyVisible;
         }
 
-        if (global::System.Math.Abs((double)viewPosition.Z) >= 0.0001)
+        if (Math.Abs((double)viewPosition.Z) >= 0.0001)
         {
             float projectedScale = -(radius / viewPosition.Z);
             if (VerticalProjection * HorizontalProjection * projectedScale * projectedScale * -MathConstants.Pi < 1.0f)
             {
-                return global::Liberty.Engine.Cameras.Visibility.SubPixel;
+                return Visibility.SubPixel;
             }
         }
         return result;
@@ -171,11 +150,9 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         return Znear;
     }
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
     }
-
-    public void Delete() => Destruct();
 
     public void SetTanX(float tangent)
     {
@@ -191,26 +168,20 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         AspectRatio = TanX / TanY;
     }
 
-    public void SetFovx(float fov)
-    {
-        SetTanX((float)global::System.Math.Tan((fov + fov) * (MathConstants.Pi / 360)));
-    }
+    public void SetFovx(float fov) => SetTanX((float)Math.Tan((fov + fov) * (MathConstants.Pi / 360)));
 
-    public void SetFovy(float fov)
-    {
-        SetTanY((float)global::System.Math.Tan((fov + fov) * (MathConstants.Pi / 360)));
-    }
+    public void SetFovy(float fov) => SetTanY((float)Math.Tan((fov + fov) * (MathConstants.Pi / 360)));
 
     public void SetFovxAngle(float angle)
     {
         Fovx = angle * 0.5f;
-        SetTanX((float)global::System.Math.Tan(Fovx * MathConstants.DegreesToRadians));
+        SetTanX((float)Math.Tan(Fovx * MathConstants.DegreesToRadians));
     }
 
     public void SetFovyAngle(float angle)
     {
         Fovy = angle * 0.5f;
-        SetTanY((float)global::System.Math.Tan(Fovy * MathConstants.DegreesToRadians));
+        SetTanY((float)Math.Tan(Fovy * MathConstants.DegreesToRadians));
     }
 
     public void SetAspect(int width, int height)
@@ -220,7 +191,7 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         UpdateY();
     }
 
-    public void SetPane(global::Liberty.Engine.Cameras.ViewPane pane)
+    public void SetPane(ViewPane pane)
     {
         PaneRectangle = pane;
         float width = (float)(PaneRectangle.Right - PaneRectangle.Left);
@@ -237,13 +208,13 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
         SetAspect(width, height);
     }
 
-    public void SetView(global::Liberty.Engine.Cameras.ViewPane pane, float fov, int width, int height)
+    public void SetView(ViewPane pane, float fov, int width, int height)
     {
         SetPane(pane);
         SetFov(fov, width, height);
     }
 
-    public global::Liberty.Engine.Cameras.ViewPane PaneRectangle;
+    public ViewPane PaneRectangle;
 
     public float Fovx;
 
@@ -271,7 +242,7 @@ public abstract class BaseCameraImpl : global::Liberty.Engine.Cameras.IRenderCam
 
     public Vector Top;
 
-    public virtual global::Liberty.Engine.Cameras.ViewPane Pane { get => GetPane(); }
+    public virtual ViewPane Pane { get => GetPane(); }
 
     public virtual float FovX { get => GetFovx(); }
 

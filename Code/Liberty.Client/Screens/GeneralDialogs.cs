@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 
@@ -26,19 +28,9 @@ public static class GeneralDialogs
         }
     }
 
-    public static void CloseNetworkOperation()
-    {
-        NeuroNetNetworkOperation? dialog = (NeuroNetNetworkOperation?)WindowManager.FindByType("NN_NetworkOperation");
-        if (dialog != null)
-        {
-            dialog.Close();
-        }
-    }
+    public static void CloseNetworkOperation() => ((NeuroNetNetworkOperation?)WindowManager.FindByType("NN_NetworkOperation"))?.Close();
 
-    public static bool IsNetworkOperationOpen()
-    {
-        return WindowManager.FindByType("NN_NetworkOperation") != null;
-    }
+    public static bool IsNetworkOperationOpen() => WindowManager.FindByType("NN_NetworkOperation") != null;
 
     public static void OpenError(StringId ids, Window3D? parent)
     {
@@ -47,8 +39,7 @@ public static class GeneralDialogs
             return;
         }
 
-        NeuroNetError? dialog = CreateError(parent);
-        if (dialog != null)
+        if (CreateError(parent) is { } dialog)
         {
             if (dialog.Text != null)
             {
@@ -58,20 +49,16 @@ public static class GeneralDialogs
         }
     }
 
-    public static Window3D? GetError()
-    {
-        return WindowManager.FindByType("NN_Error");
-    }
+    public static Window3D? GetError() => WindowManager.FindByType("NN_Error");
 
     public static void ShowError(StringId ids, bool online)
     {
         OpenError(ids, null);
 
-        int exitCode = 0;
         while (WindowManager.FindByType("NN_Error") != null)
         {
-            global::System.Threading.Thread.Sleep(10);
-            if (!ClientMain.PumpMessages(ref exitCode))
+            Thread.Sleep(10);
+            if (!ClientMain.PumpMessages())
             {
                 break;
             }
@@ -102,16 +89,12 @@ public static class GeneralDialogs
 
     public static bool AskText(StringId ids, ref string text)
     {
-        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
         StringBuilder enteredText = new(text);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.TextEntry);
-        if (prompt != null)
+        if (OpenPrompt(PromptKind.TextEntry) is { } prompt)
         {
             prompt.SetText(ids, TextStyle.Dialog);
-            if (prompt.EditBox != null)
-            {
-                prompt.EditBox.SetText(text);
-            }
+            prompt.EditBox?.SetText(text);
             prompt.EnteredText = enteredText;
             prompt.Answer = answer;
             prompt.CaptureMouse();
@@ -128,9 +111,8 @@ public static class GeneralDialogs
 
     public static bool AskYesNo(StringId ids)
     {
-        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.YesNo);
-        if (prompt != null)
+        StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        if (OpenPrompt(PromptKind.YesNo) is { } prompt)
         {
             prompt.SetText(ids, TextStyle.DialogSmall);
             prompt.Answer = answer;
@@ -146,9 +128,8 @@ public static class GeneralDialogs
 
     public static bool AskChoice(RenderDisplayList text, RenderDisplayList firstChoice, RenderDisplayList secondChoice, ref int choice)
     {
-        global::System.Runtime.CompilerServices.StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
-        NeuroNetPrompt? prompt = OpenPrompt(PromptKind.Choice);
-        if (prompt != null)
+        StrongBox<PromptAnswer> answer = new(PromptAnswer.No);
+        if (OpenPrompt(PromptKind.Choice) is { } prompt)
         {
             prompt.SetText(text, TextStyle.DialogSmall);
             prompt.Answer = answer;
@@ -195,8 +176,7 @@ public static class GeneralDialogs
 
     public static void CloseBlocking()
     {
-        BlockingDialog? dialog = (BlockingDialog?)WindowManager.FindByType("BlockingDialog");
-        if (dialog != null)
+        if ((BlockingDialog?)WindowManager.FindByType("BlockingDialog") is { } dialog)
         {
             if (Letterbox.IsOn())
             {
@@ -235,12 +215,11 @@ public static class GeneralDialogs
 
     internal static bool WaitForPrompt()
     {
-        int exitCode = 0;
         while (WindowManager.FindByType("NN_Prompt") != null)
         {
-            global::System.Threading.Thread.Sleep(10);
+            Thread.Sleep(10);
             FrameTiming.Update();
-            if (!ClientMain.PumpMessages(ref exitCode))
+            if (!ClientMain.PumpMessages())
             {
                 return false;
             }
@@ -280,7 +259,7 @@ public static class GeneralDialogs
 
     internal const float PromptEditY = -0.015f;
 
-    internal static readonly Vector s_origin = new(0.0f, 0.0f, 0.0f);
+    internal static readonly Vector s_origin;
 
     internal static void ShowDialogAt(WindowControl dialog, Vector offset)
     {
@@ -288,8 +267,5 @@ public static class GeneralDialogs
         dialog.MoveTo(dialog.Transform.Translation);
     }
 
-    internal static void ShowDialogAtOrigin(WindowControl dialog)
-    {
-        dialog.ShowAt(s_origin);
-    }
+    internal static void ShowDialogAtOrigin(WindowControl dialog) => dialog.ShowAt(s_origin);
 }

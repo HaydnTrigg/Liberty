@@ -10,7 +10,6 @@ public class EncounterSolarGroup : MissionSolar
     {
         Attitude = EncounterGroup.NoAttitude;
         Kind = SolarKind.None;
-        System = SystemId.None;
         HitPoints = -1;
     }
 

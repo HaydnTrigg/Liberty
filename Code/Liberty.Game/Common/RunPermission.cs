@@ -1,3 +1,5 @@
+using System.Threading;
+
 namespace Liberty.Game.Common;
 
 public static class RunPermission
@@ -30,7 +32,7 @@ public static class RunPermission
         s_serverCanRun.Set();
     }
 
-    internal static readonly global::System.Threading.ManualResetEventSlim s_clientCanRun = new(true);
+    internal static readonly ManualResetEventSlim s_clientCanRun = new(true);
 
-    internal static readonly global::System.Threading.ManualResetEventSlim s_serverCanRun = new(true);
+    internal static readonly ManualResetEventSlim s_serverCanRun = new(true);
 }

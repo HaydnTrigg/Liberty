@@ -9,10 +9,10 @@ namespace Liberty.Game.Common;
 
 public class CensusWriter
 {
-    private readonly System.IO.StreamWriter _file;
+    private readonly StreamWriter _file;
     private bool _failed;
     private string _path = "";
-    private readonly System.Collections.Generic.Stack<int> _lengths = new();
+    private readonly Stack<int> _lengths = new();
 
     private CensusWriter(StreamWriter file)
     {

@@ -32,7 +32,7 @@ public class Story : ContentObject, IMissionOwner
     public void CheckNextMission()
     {
         ContentPlayer? player = ContentPlayer.Find(Client);
-        if (player == null || player.GetWorth() < NextWorth || !NicknameId.IsNull(player.GetMission()))
+        if (player == null || player.GetWorth() < NextWorth || !NicknameId.IsNull(player.Mission))
         {
             return;
         }

@@ -57,8 +57,8 @@ public class RoomPropInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref TemplateName);
-        HeapStrings.Free(ref Name);
-        HeapStrings.Free(ref Loadout);
+        TemplateName = null;
+        Name = null;
+        Loadout = null;
     }
 }

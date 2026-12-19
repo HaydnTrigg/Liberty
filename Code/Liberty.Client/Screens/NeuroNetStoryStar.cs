@@ -4,9 +4,10 @@ using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
+using Liberty.Files.Ini;
 using Liberty.Game.Common;
-using Liberty.Game.Server;
 using Liberty.Game.Content.MissionScripts;
+using Liberty.Game.Server;
 
 namespace Liberty.Client.Screens;
 
@@ -31,25 +32,12 @@ public class NeuroNetStoryStar : WindowControl
 
     public NeuroNetStoryStar()
     {
-        _closeButton = null;
-        _shownEntryCount = 0;
-        _reloadButton = null;
-        _loadButton = null;
-        _quitButton = null;
-        _respawnButton = null;
-        _newPlayerButton = null;
-        _newServerButton = null;
-        _tabs = null;
         _showingMissions = true;
-        _mouseShown = false;
-        _missionScroll = 0;
-        _logScroll = 0;
         _pendingScroll = -1;
-        _suspended = false;
         s_openWindow = this;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         s_openWindow = null;
         NeuroNet.InterfaceMoving = false;
@@ -59,7 +47,7 @@ public class NeuroNetStoryStar : WindowControl
             _suspended = false;
             WindowManager.NeuroNetDialogOpen = false;
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
@@ -67,7 +55,7 @@ public class NeuroNetStoryStar : WindowControl
         NavBar.ResumePendingEntry(true);
         SetModel("Interface\\NeuroNet\\Inventory\\CHAR_infowindow.cmp", null);
         Size.Set(Object);
-        bool died = NeuroNetMainButton.Required.IsStoryPending();
+        bool died = NeuroNetMainButton.Required.StoryPending;
         if (!died)
         {
             _closeButton = CreateButtonControl("StoryStarCloseButton", "Interface\\NeuroNet\\Inventory\\x.3db", null,
@@ -135,7 +123,7 @@ public class NeuroNetStoryStar : WindowControl
             _tabs = new ViewTabs(this);
         }
 
-        if (Player.MissionObjectivesById.Count == 0 && !NeuroNetMainButton.Required.IsStoryPending() && GameMode.IsSinglePlayer())
+        if (Player.MissionObjectivesById.Count == 0 && !NeuroNetMainButton.Required.StoryPending && GameMode.IsSinglePlayer())
         {
             _showingMissions = false;
             Select(false);
@@ -211,8 +199,7 @@ public class NeuroNetStoryStar : WindowControl
                         int count = Player.GetObjectiveCount();
                         for (int objectiveIndex = 0; objectiveIndex < count; objectiveIndex++)
                         {
-                            MissionObjective? objective = Player.GetObjective(objectiveIndex);
-                            if (objective == null)
+                            if (Player.GetObjective(objectiveIndex) is not { } objective)
                             {
                                 continue;
                             }
@@ -256,11 +243,10 @@ public class NeuroNetStoryStar : WindowControl
                     StringId heading = IdsHeadingPersonal;
                     if (_showingMissions)
                     {
-                        bool first = NeuroNetMainButton.Required.IsStoryPending() && !notFirst;
+                        bool first = NeuroNetMainButton.Required.StoryPending && !notFirst;
                         heading = first ? IdsHeadingFailure : IdsHeadingObjective;
                     }
-                    string headed = "";
-                    ResourceStrings.Load(heading, ref headed, NeuroNet.BufferSize);
+                    string headed = ResourceStrings.Load(heading, NeuroNet.BufferSize);
                     headed += line;
                     RichText.Read(headed, (uint)headed.Length, list, false);
                 }
@@ -304,11 +290,11 @@ public class NeuroNetStoryStar : WindowControl
             return false;
         }
 
-        global::System.Func<WindowControl?, bool> isSender = (WindowControl? control) =>
+        Func<WindowControl?, bool> isSender = (WindowControl? control) =>
         {
             return sender == control;
         };
-        global::System.Action closeWindow = () =>
+        Action closeWindow = () =>
         {
             NeuroNet.CloseWindow();
             NavBar.ResumePendingEntry(true);
@@ -407,7 +393,7 @@ public class NeuroNetStoryStar : WindowControl
         }
         else
         {
-            GameLog.Error("Failed to retrieve available save games");
+            Log.Error("Failed to retrieve available save games");
         }
 
         if (id.IsValid())
@@ -416,7 +402,7 @@ public class NeuroNetStoryStar : WindowControl
             return;
         }
 
-        GameLog.Error("Failed to find character to reload");
+        Log.Error("Failed to find character to reload");
         NeuroNetLoadSave.Open(LoadSaveMode.StoryLoad);
     }
 
@@ -439,15 +425,9 @@ public class NeuroNetStoryStar : WindowControl
         }
     }
 
-    public static void SetNewRank(uint rank)
-    {
-        s_newRank = rank;
-    }
+    public static void SetNewRank(uint rank) => s_newRank = rank;
 
-    public static void ForgetLastObjective()
-    {
-        s_lastObjectiveKept = false;
-    }
+    public static void ForgetLastObjective() => s_lastObjectiveKept = false;
 
     public static void RequeueLastObjective()
     {
@@ -547,13 +527,13 @@ public class NeuroNetStoryStar : WindowControl
 
         if (!GameMode.IsSinglePlayer() && WindowManager.HasCapture())
         {
-            NeuroNetMainButton.Required.SetStoryPending(true);
-            Mouse.SetEnabled(true);
+            NeuroNetMainButton.Required.StoryPending = true;
+            Mouse.IsEnabled = true;
             return;
         }
 
         Letterbox.Set(0.0f, 3.0f);
-        Mouse.SetEnabled(true);
+        Mouse.IsEnabled = true;
         Mouse.SetCursor("Arrow", false);
         if (s_openWindow != null)
         {
@@ -561,7 +541,7 @@ public class NeuroNetStoryStar : WindowControl
             WindowManager.Destroy(s_openWindow);
             NeuroNetMainButton.Required.Close();
         }
-        NeuroNetMainButton.Required.SetStoryPending(true);
+        NeuroNetMainButton.Required.StoryPending = true;
         WindowManager.NeuroNetDialogOpen = false;
         KeyMap.SendEvent(UserCommand.StoryStar, false);
         WindowManager.NeuroNetDialogOpen = true;
@@ -598,7 +578,7 @@ public class NeuroNetStoryStar : WindowControl
             return;
         }
 
-        if (NeuroNet.IsWindowOpen() || NavBar.IsVendorOpen() || !Mouse.IsEnabled() || WindowManager.NeuroNetDialogOpen ||
+        if (NeuroNet.IsWindowOpen() || NavBar.IsVendorOpen() || !Mouse.IsEnabled || WindowManager.NeuroNetDialogOpen ||
             FrameTiming.IsGameSuspended())
         {
             return;
@@ -624,10 +604,7 @@ public class NeuroNetStoryStar : WindowControl
         MissionObjectiveWindow? window = (MissionObjectiveWindow?)
             WindowManager.CreateWindow("MissionObjectiveWindow", "MissionObjectiveWindow", null, null);
         s_quietTime = 0.0f;
-        if (window != null)
-        {
-            window.ShowObjective();
-        }
+        window?.ShowObjective();
     }
 
     public static void ShowChangedObjectives()
@@ -643,8 +620,7 @@ public class NeuroNetStoryStar : WindowControl
         int count = Player.GetObjectiveCount();
         for (int objectiveIndex = 0; objectiveIndex < count; objectiveIndex++)
         {
-            MissionObjective? objective = Player.GetObjective(objectiveIndex);
-            if (objective != null)
+            if (Player.GetObjective(objectiveIndex) is { } objective)
             {
                 if (objective.State.QueueReset)
                 {
@@ -713,10 +689,10 @@ public class NeuroNetStoryStar : WindowControl
         return s_lastObjective;
     }
 
-    internal static bool s_lastObjectiveKept = false;
-    internal static bool s_objectiveShownQueued = false;
-    internal static float s_quietTime = 0.0f;
-    internal static uint s_newRank = 0;
+    internal static bool s_lastObjectiveKept;
+    internal static bool s_objectiveShownQueued;
+    internal static float s_quietTime;
+    internal static uint s_newRank;
 
     internal static void ResolveText(FormattedText text)
     {
@@ -772,8 +748,7 @@ public class NeuroNetStoryStar : WindowControl
 
                 case FormattedArgumentType.Zone:
                     {
-                        Universe.Zone? zone = Universe.GetZone(formatValue.Number);
-                        if (zone != null)
+                        if (Universe.GetZone(formatValue.Number) is { } zone)
                         {
                             formatValue.StringId = zone.GetName();
                         }
@@ -798,8 +773,7 @@ public class NeuroNetStoryStar : WindowControl
         }
         chars[position] = '\0';
 
-        string format = "";
-        ResourceStrings.Load(text.StringId, ref format, 4096);
+        string format = ResourceStrings.Load(text.StringId, 4096);
 
         char FormatCharacterAt(int index) => index < format.Length ? format[index] : '\0';
 
@@ -832,7 +806,7 @@ public class NeuroNetStoryStar : WindowControl
             {
                 formatIndex++;
             }
-            byte argumentIndex = (byte)LeadingNumber.Integer(format[digitsStart..formatIndex]);
+            byte argumentIndex = (byte)Numbers.ParseClampedInt(format.AsSpan(digitsStart, formatIndex - digitsStart));
 
             int variant = -1;
             if (FormatCharacterAt(formatIndex) == 'v')
@@ -845,8 +819,7 @@ public class NeuroNetStoryStar : WindowControl
                 }
             }
 
-            FormattedText.Argument? formatValue = text.FindArgument(argumentIndex, (FormattedArgumentType)character);
-            if (formatValue == null)
+            if (text.FindArgument(argumentIndex, (FormattedArgumentType)character) is not { } formatValue)
             {
                 continue;
             }

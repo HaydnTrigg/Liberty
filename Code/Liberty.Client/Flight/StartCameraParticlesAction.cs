@@ -4,10 +4,7 @@ namespace Liberty.Client.Flight;
 
 public class StartCameraParticlesAction : ClientFuseAction
 {
-    public StartCameraParticlesAction()
-    {
-        LoadedEffect = null;
-    }
+    public StartCameraParticlesAction() => LoadedEffect = null;
 
     public override FuseAction Clone()
     {
@@ -58,19 +55,13 @@ public class StartCameraParticlesAction : ClientFuseAction
     public override int Load()
     {
         LoadedEffect = EffectArchetype.Find(Effect.Id);
-        if (LoadedEffect != null)
-        {
-            LoadedEffect.AddRef();
-        }
+        LoadedEffect?.AddRef();
         return base.Load();
     }
 
     public override int Unload()
     {
-        if (LoadedEffect != null)
-        {
-            LoadedEffect.Release();
-        }
+        LoadedEffect?.Release();
         return base.Unload();
     }
 }

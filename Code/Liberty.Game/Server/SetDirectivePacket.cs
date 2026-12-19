@@ -1,42 +1,13 @@
 namespace Liberty.Game.Server;
 
-public struct SetDirectivePacket
+public class SetDirectivePacket() : Packet(PacketType.SetDirective)
 {
-    public SetDirectivePacket()
-    {
-        DockUseIndex = false;
-        DelayTime = 0;
-        DockTarget = ObjectId.None;
-        DockDirectionRing = ObjectId.None;
-        DockIndex = -1;
-        PaceObject = ObjectId.None;
-        PaceNearDistance = 0;
-        PaceFarDistance = 0;
-        FollowTarget = ObjectId.None;
-        FollowDistance = 0;
-        FollowOffset = new Vector(0, 0, 0);
-        FollowMaxRange = 0;
-        GotoType = GotoType.None;
-        GotoPosition = new Vector(0, 0, 0);
-        GotoTarget = ObjectId.None;
-        GotoSpline0 = new Vector(0, 0, 0);
-        GotoSpline1 = new Vector(0, 0, 0);
-        GotoSpline2 = new Vector(0, 0, 0);
-        GotoSpline3 = new Vector(0, 0, 0);
-        GotoRange = 0;
-        GotoThrust = 0;
-        GotoKeepMoving = false;
-        GotoForceCruise = false;
-        GotoNoCruise = false;
-        GotoNoAvoidance = false;
-    }
-
     public DirectiveKind Kind;
     public bool DockUseIndex;
     public float DelayTime;
     public ObjectId DockTarget;
     public ObjectId DockDirectionRing;
-    public int DockIndex;
+    public int DockIndex = -1;
     public ObjectId PaceObject;
     public float PaceNearDistance;
     public float PaceFarDistance;
@@ -57,4 +28,34 @@ public struct SetDirectivePacket
     public bool GotoForceCruise;
     public bool GotoNoCruise;
     public bool GotoNoAvoidance;
+
+    protected override void Transfer()
+    {
+        TransferEnum(ref Kind);
+        Transfer(ref DockUseIndex);
+        Transfer(ref DelayTime);
+        Transfer(ref DockTarget);
+        Transfer(ref DockDirectionRing);
+        Transfer(ref DockIndex);
+        Transfer(ref PaceObject);
+        Transfer(ref PaceNearDistance);
+        Transfer(ref PaceFarDistance);
+        Transfer(ref FollowTarget);
+        Transfer(ref FollowDistance);
+        Transfer(ref FollowOffset);
+        Transfer(ref FollowMaxRange);
+        TransferEnum(ref GotoType);
+        Transfer(ref GotoPosition);
+        Transfer(ref GotoTarget);
+        Transfer(ref GotoSpline0);
+        Transfer(ref GotoSpline1);
+        Transfer(ref GotoSpline2);
+        Transfer(ref GotoSpline3);
+        Transfer(ref GotoRange);
+        Transfer(ref GotoThrust);
+        Transfer(ref GotoKeepMoving);
+        Transfer(ref GotoForceCruise);
+        Transfer(ref GotoNoCruise);
+        Transfer(ref GotoNoAvoidance);
+    }
 }

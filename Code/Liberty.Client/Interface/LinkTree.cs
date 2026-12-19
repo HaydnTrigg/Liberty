@@ -2,13 +2,6 @@ namespace Liberty.Client.Interface;
 
 public class LinkTree<T> where T : LinkTree<T>
 {
-    public LinkTree()
-    {
-        Parent = null;
-        Next = null;
-        Child = null;
-    }
-
     public void Link(T item)
     {
         T? last = null;

@@ -1,17 +1,12 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Files;
 
 namespace Liberty.Client.Screens;
 
 public static class KnowledgeMap
 {
-    public static void Learn(StringId stringId)
-    {
-        if (s_map != null)
-        {
-            s_map.Learn(stringId);
-        }
-    }
+    public static void Learn(StringId stringId) => s_map?.Learn(stringId);
 
     public static void LearnText(FormattedText text)
     {
@@ -31,8 +26,7 @@ public static class KnowledgeMap
                     break;
                 case FormattedArgumentType.System:
                 {
-                    Universe.StarSystem? system = Universe.GetSystem(new SystemId(value));
-                    if (system != null)
+                    if (Universe.GetSystem(new SystemId(value)) is { } system)
                     {
                         s_map.Learn(system.GetName());
                     }
@@ -40,8 +34,7 @@ public static class KnowledgeMap
                 }
                 case FormattedArgumentType.Base:
                 {
-                    Universe.Base? @base = Universe.GetBase(new BaseId(value));
-                    if (@base != null)
+                    if (Universe.GetBase(new BaseId(value)) is { } @base)
                     {
                         s_map.Learn(@base.GetName());
                     }
@@ -52,8 +45,7 @@ public static class KnowledgeMap
                     break;
                 case FormattedArgumentType.Zone:
                 {
-                    Universe.Zone? zone = Universe.GetZone(value);
-                    if (zone != null)
+                    if (Universe.GetZone(value) is { } zone)
                     {
                         s_map.Learn(zone.GetName());
                     }
@@ -80,7 +72,7 @@ public static class KnowledgeMap
         bool createdForCensus = s_map == null;
         Create();
         census.Section("client.knowledge_map");
-        SortedDictionary<StringId, List<KnowledgeEntry>> entries = s_map.GetEntries();
+        SortedDictionary<StringId, List<KnowledgeEntry>> entries = s_map.Entries;
         foreach ((StringId stringId, List<KnowledgeEntry> objects) in entries)
         {
             using CensusScope scope = new(census, $"knowledge_map {stringId:d}");
@@ -108,10 +100,7 @@ public static class KnowledgeMap
         }
     }
 
-    public static void Destroy()
-    {
-        s_map = null;
-    }
+    public static void Destroy() => s_map = null;
 
     internal static Map? s_map;
 
@@ -123,14 +112,11 @@ public static class KnowledgeMap
 
     public class Map
     {
-        public Map()
-        {
-            Load();
-        }
+        public Map() => Load();
 
         public void Learn(StringId stringId)
         {
-            if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
+            if (!Entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
             {
                 return;
             }
@@ -197,14 +183,9 @@ public static class KnowledgeMap
             return false;
         }
 
-        internal SortedDictionary<StringId, List<KnowledgeEntry>> GetEntries()
-        {
-            return _entries;
-        }
-
         private bool FindFirstObject(StringId stringId, ref uint id, ref VisitState visit)
         {
-            if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
+            if (!Entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
             {
                 return false;
             }
@@ -216,8 +197,7 @@ public static class KnowledgeMap
 
         private void Load()
         {
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, "interface\\KnowledgeMap.ini", null);
+            string path = DataFolder.Path("interface\\KnowledgeMap.ini");
 
             IniFileReader ini = new();
             if (!ini.Open(path))
@@ -249,16 +229,16 @@ public static class KnowledgeMap
                         entry.Id = Reputation.GetId(name.Length > ReputationNameLength ? name[..ReputationNameLength] : name).Value;
                     }
 
-                    if (!_entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
+                    if (!Entries.TryGetValue(stringId, out List<KnowledgeEntry>? objects))
                     {
-                        _entries[stringId] = objects = [];
+                        Entries[stringId] = objects = [];
                     }
                     objects.Insert(objects.Count == 0 ? 0 : 1, entry);
                 }
             }
         }
 
-        private SortedDictionary<StringId, List<KnowledgeEntry>> _entries = [];
+        internal SortedDictionary<StringId, List<KnowledgeEntry>> Entries { get; private set; } = [];
     }
 
     internal const int ReputationNameLength = 15;

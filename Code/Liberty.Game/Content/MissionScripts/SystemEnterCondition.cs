@@ -6,8 +6,6 @@ public class SystemEnterCondition : TriggerCondition
 {
     public SystemEnterCondition(MissionBase mission) : base(mission)
     {
-        FromSystem = SystemId.None;
-        System = SystemId.None;
     }
 
     public SystemId FromSystem;

@@ -2,16 +2,7 @@ namespace Liberty.Client.Interface;
 
 public class UIShipViewControl : ShipViewControl
 {
-    public Vector Half = new(0.0f, 0.0f, 0.0f);
-
-    public UIShipViewControl()
-    {
-    }
-
-    protected override void Destruct()
-    {
-        base.Destruct();
-    }
+    public Vector Half;
 
     public override bool Setup(Window3D? parent, IWindowSetup? setup)
     {

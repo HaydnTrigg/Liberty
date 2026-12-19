@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Audio;
+using Liberty.Engine.Scene;
+using Liberty.Files;
+using Liberty.Files.Utf;
 using static System.FormattableString;
 
 namespace Liberty.Client.Common;
@@ -13,10 +16,8 @@ public static class ArchetypeClient
         public List<uint> EffectIds = [];
         public List<EffectArchetype> Effects = [];
 
-        public ArchetypeClient.HitEffect Clone()
-        {
-            return new ArchetypeClient.HitEffect { Threshold = Threshold, EffectIds = [.. EffectIds], Effects = [.. Effects] };
-        }
+        public ArchetypeClient.HitEffect Clone() =>
+            new ArchetypeClient.HitEffect { Threshold = Threshold, EffectIds = [.. EffectIds], Effects = [.. Effects] };
 
         internal static void ReadInto(IniFileReader ini, List<ArchetypeClient.HitEffect> effects)
         {
@@ -63,8 +64,7 @@ public static class ArchetypeClient
 
             foreach (uint id in EffectIds)
             {
-                EffectArchetype? effect = EffectArchetype.Find(id);
-                if (effect != null)
+                if (EffectArchetype.Find(id) is { } effect)
                 {
                     effect.AddRef();
                     Effects.Add(effect);
@@ -93,10 +93,7 @@ public static class ArchetypeClient
         public UniqueCacheString File = new();
         public int Id;
 
-        public ArchetypeClient.MaterialLibraryFile Clone()
-        {
-            return new ArchetypeClient.MaterialLibraryFile(File, Id);
-        }
+        public ArchetypeClient.MaterialLibraryFile Clone() => new ArchetypeClient.MaterialLibraryFile(File, Id);
     }
 
     public class Root : Archetype.IClientObject
@@ -137,38 +134,17 @@ public static class ArchetypeClient
 
         public Root()
         {
-            Lods = null;
             DistanceRender = -1.0f;
             LodRange = -1.0f;
-            RefCount = 0;
-            MaterialsLoaded = false;
-            MaterialsActive = false;
-            MaterialsHookedUp = false;
-            HitEffectsLoaded = false;
-            LodsApplied = false;
         }
 
-        protected virtual void Destruct()
-        {
-            LodRanges.FreeList(ref Lods);
-        }
+        public virtual void Delete() => Lods = null;
 
-        public void Delete() => Destruct();
+        public virtual void SetArchetype(Archetype.Root? archetype) => _owner = archetype;
 
-        public virtual void SetArchetype(Archetype.Root? archetype)
-        {
-            _owner = archetype;
-        }
+        public virtual void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
 
-        public virtual void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
-
-        public virtual void AddReference()
-        {
-            RefCount++;
-        }
+        public virtual void AddReference() => RefCount++;
 
         public virtual void Release()
         {
@@ -187,11 +163,11 @@ public static class ArchetypeClient
             }
             else if (Owner.IsLoaded())
             {
-                ApplyLodsTo(Owner.EngineIndex, source);
+                ApplyLodsTo(Owner.EngineArchetype, source);
             }
         }
 
-        public void ApplyLodsTo(int archetype, LodRanges? source)
+        public void ApplyLodsTo(EngineArchetype? archetype, LodRanges? source)
         {
             if (Lods == null)
             {
@@ -203,10 +179,7 @@ public static class ArchetypeClient
             }
         }
 
-        public virtual void FreeResources()
-        {
-            Unload();
-        }
+        public virtual void FreeResources() => Unload();
 
         public virtual void Unload()
         {
@@ -257,16 +230,13 @@ public static class ArchetypeClient
             return true;
         }
 
-        public virtual void ReadLod(IniFileReader ini)
-        {
-            LodRanges.ReadSection(ini, ref Lods);
-        }
+        public virtual void ReadLod(IniFileReader ini) => LodRanges.ReadSection(ini, ref Lods);
 
         public virtual void Redefine(Archetype.IClientObject? other)
         {
             ArchetypeClient.Root source = RequireSameClass<ArchetypeClient.Root>(other);
 
-            LodRanges.CopyList(ref Lods, source.Lods);
+            Lods = LodRanges.CopyList(source.Lods);
             DistanceRender = source.DistanceRender;
             ApplyLods(null);
         }
@@ -279,15 +249,13 @@ public static class ArchetypeClient
 
                 foreach (ArchetypeClient.MaterialLibraryFile reference in MaterialLibraries)
                 {
-                    ModelLibraries? library = ModelLibraryRegister.Load(reference.File, !preload, reference.Id);
-                    if (library != null)
+                    if (ModelLibraryRegister.Load(reference.File, !preload, reference.Id) is { } library)
                     {
                         LoadedLibraries.Add(library);
                     }
                 }
 
-                ModelLibraries? archetypeLibrary = ModelLibraryRegister.Load(Owner.ArchetypeFile, !preload, -1);
-                if (archetypeLibrary != null)
+                if (ModelLibraryRegister.Load(Owner.ArchetypeFile, !preload, -1) is { } archetypeLibrary)
                 {
                     LoadedLibraries.Add(archetypeLibrary);
                 }
@@ -300,10 +268,7 @@ public static class ArchetypeClient
             return true;
         }
 
-        public void InitMaterials(bool preload)
-        {
-            LoadMaterials(preload);
-        }
+        public void InitMaterials(bool preload) => LoadMaterials(preload);
 
         public virtual void Activate()
         {
@@ -321,7 +286,7 @@ public static class ArchetypeClient
                 MaterialsHookedUp = true;
                 if (Owner.IsLoaded())
                 {
-                    MaterialHookups.HookUpArchetype(Owner.EngineIndex);
+                    MaterialHookups.HookUpArchetype(Owner.EngineArchetype);
                 }
             }
         }
@@ -348,10 +313,7 @@ public static class ArchetypeClient
             }
         }
 
-        public EffectArchetype? GetHitEffect(float hit)
-        {
-            return ArchetypeClient.HitEffect.PickForHit(SurfaceHitEffects, hit);
-        }
+        public EffectArchetype? GetHitEffect(float hit) => ArchetypeClient.HitEffect.PickForHit(SurfaceHitEffects, hit);
 
         public virtual void LoadHitEffects()
         {
@@ -423,8 +385,6 @@ public static class ArchetypeClient
 
         public Ship()
         {
-            CameraOffsetUp = 0.0f;
-            CameraOffsetBack = 0.0f;
             CameraAngularAcceleration = 0.07f;
             CameraAngularSlerpMultiplier = 0.04f;
             CameraHorizontalTurnAngle = 0.2f;
@@ -509,10 +469,7 @@ public static class ArchetypeClient
             CameraOffsetBack = source.CameraOffsetBack;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Solar : ArchetypeClient.Root
@@ -529,10 +486,7 @@ public static class ArchetypeClient
             ShapeName = other.ShapeName;
         }
 
-        public Solar()
-        {
-            ShapeName = "DEFAULT_TEXTURE";
-        }
+        public Solar() => ShapeName = "DEFAULT_TEXTURE";
 
         public override bool Read(IniFileReader ini)
         {
@@ -569,10 +523,7 @@ public static class ArchetypeClient
             CloseSound = source.CloseSound;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Projectile : ArchetypeClient.Root
@@ -589,10 +540,7 @@ public static class ArchetypeClient
             OneShotSound = other.OneShotSound;
         }
 
-        public Projectile()
-        {
-            ConstantEffectDelay = 0.0f;
-        }
+        public Projectile() => ConstantEffectDelay = 0.0f;
 
         public override bool Read(IniFileReader ini)
         {
@@ -629,10 +577,7 @@ public static class ArchetypeClient
             ConstantEffect = source.ConstantEffect;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Munition : ArchetypeClient.Projectile
@@ -646,8 +591,7 @@ public static class ArchetypeClient
 
             foreach (uint id in HitEffectIds)
             {
-                EffectArchetype? effect = EffectArchetype.Find(id);
-                if (effect != null)
+                if (EffectArchetype.Find(id) is { } effect)
                 {
                     effect.AddRef();
                     HitEffects.Add(effect);
@@ -716,10 +660,7 @@ public static class ArchetypeClient
             HardpointTrailParent = source.HardpointTrailParent;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
 
         public override void Unload()
         {
@@ -739,19 +680,9 @@ public static class ArchetypeClient
 
     public class Asteroid : ArchetypeClient.Root
     {
-        public Asteroid()
-        {
-        }
+        public override bool Read(IniFileReader ini) => base.Read(ini);
 
-        public override bool Read(IniFileReader ini)
-        {
-            return base.Read(ini);
-        }
-
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class DynamicAsteroid : ArchetypeClient.Root
@@ -766,10 +697,7 @@ public static class ArchetypeClient
             HasParticleEffect = other.HasParticleEffect;
         }
 
-        public DynamicAsteroid()
-        {
-            HasParticleEffect = false;
-        }
+        public DynamicAsteroid() => HasParticleEffect = false;
 
         public override bool Read(IniFileReader ini)
         {
@@ -790,10 +718,7 @@ public static class ArchetypeClient
             return true;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Engine : ArchetypeClient.Root
@@ -858,18 +783,7 @@ public static class ArchetypeClient
             }
         }
 
-        public Engine()
-        {
-            InsideSoundCone = 0;
-            OutsideSoundCone = Sound.OpenConeAngle;
-            OutsideConeAttenuation = 0.0f;
-            RumblePitchMin = 0;
-            RumblePitchMax = 0;
-            RumbleAttenuationMin = 0;
-            RumbleAttenuationMax = 0;
-            CharacterPitchMin = 0;
-            CharacterPitchMax = 0;
-        }
+        public Engine() => OutsideSoundCone = global::Liberty.Audio.SoundCone.FullAngle;
 
         public override bool Read(IniFileReader ini)
         {
@@ -974,10 +888,7 @@ public static class ArchetypeClient
             CharacterPitchMax = source.CharacterPitchMax;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class ShieldGenerator : ArchetypeClient.Root
@@ -994,10 +905,6 @@ public static class ArchetypeClient
             ShieldCollapseSound = other.ShieldCollapseSound;
             ShieldRebuiltSound = other.ShieldRebuiltSound;
             ShieldHitEffects = other.ShieldHitEffects.ConvertAll(effect => effect.Clone());
-        }
-
-        public ShieldGenerator()
-        {
         }
 
         public override bool Read(IniFileReader ini)
@@ -1038,15 +945,9 @@ public static class ArchetypeClient
             ShieldCollapseParticle = source.ShieldCollapseParticle;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
 
-        public new EffectArchetype? GetHitEffect(float hit)
-        {
-            return ArchetypeClient.HitEffect.PickForHit(ShieldHitEffects, hit);
-        }
+        public new EffectArchetype? GetHitEffect(float hit) => ArchetypeClient.HitEffect.PickForHit(ShieldHitEffects, hit);
 
         public override void LoadHitEffects()
         {
@@ -1077,10 +978,6 @@ public static class ArchetypeClient
             base.CopyFrom(other);
             Particles = other.Particles;
             HardpointParticles = other.HardpointParticles;
-        }
-
-        public Thruster()
-        {
         }
 
         public override bool Read(IniFileReader ini)
@@ -1114,10 +1011,7 @@ public static class ArchetypeClient
             HardpointParticles = source.HardpointParticles;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Launcher : ArchetypeClient.Root
@@ -1136,10 +1030,7 @@ public static class ArchetypeClient
             DryFireSound = other.DryFireSound;
         }
 
-        public Launcher()
-        {
-            FlashRadius = 4.0f;
-        }
+        public Launcher() => FlashRadius = 4.0f;
 
         public override void Load()
         {
@@ -1150,11 +1041,7 @@ public static class ArchetypeClient
                 Archetype.Launcher launcher = (Archetype.Launcher)Owner;
                 if (!launcher.ProjectileArchetype.IsEmpty())
                 {
-                    Archetype.Equipment? projectile = Archetype.GetEquipment(new ArchetypeId(launcher.ProjectileArchetype.GetId()));
-                    if (projectile != null)
-                    {
-                        projectile.RequiredClientObject.Load();
-                    }
+                    Archetype.GetEquipment(new ArchetypeId(launcher.ProjectileArchetype.GetId()))?.RequiredClientObject.Load();
                 }
             }
         }
@@ -1199,10 +1086,7 @@ public static class ArchetypeClient
             FlashParticleName = source.FlashParticleName;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Gun : ArchetypeClient.Launcher
@@ -1233,10 +1117,7 @@ public static class ArchetypeClient
             return true;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Light : ArchetypeClient.Root
@@ -1271,14 +1152,9 @@ public static class ArchetypeClient
 
         public Light()
         {
-            Color = new Vector(0.0f, 0.0f, 0.0f);
-            GlowColor = new Vector(0.0f, 0.0f, 0.0f);
-            MinColor = new Vector(0.0f, 0.0f, 0.0f);
             BulbSize = 1.0f;
             GlowSize = 1.0f;
-            AverageDelay = 0.0f;
             BlinkDuration = 0.3f;
-            Intensity = 0.0f;
             FlareConeMin = -1.0f;
             FlareConeMax = -1.0f;
             LightsourceCone = 180.0f;
@@ -1331,8 +1207,8 @@ public static class ArchetypeClient
             {
                 float inner = ini.GetValueFloat(0);
                 float outer = ini.GetValueFloat(1);
-                FlareConeMin = (float)global::System.Math.Cos((double)(outer * MathConstants.DegreesToRadians));
-                FlareConeMax = (float)global::System.Math.Cos((double)(inner * MathConstants.DegreesToRadians));
+                FlareConeMin = (float)Math.Cos((double)(outer * MathConstants.DegreesToRadians));
+                FlareConeMax = (float)Math.Cos((double)(inner * MathConstants.DegreesToRadians));
             }
             else if (ini.IsValue("lightsource_cone"))
             {
@@ -1363,30 +1239,24 @@ public static class ArchetypeClient
             LightsourceCone = source.LightsourceCone;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Tractor : ArchetypeClient.Root
     {
-        public byte[] Color = new byte[3];
+        public readonly byte[] Color = new byte[3];
         public IdString OperatingEffect = new();
         public IdString TractorCompleteSound = new();
 
         public void CopyFrom(ArchetypeClient.Tractor other)
         {
             base.CopyFrom(other);
-            global::System.Array.Copy(other.Color, Color, 3);
+            Array.Copy(other.Color, Color, 3);
             OperatingEffect = other.OperatingEffect;
             TractorCompleteSound = other.TractorCompleteSound;
         }
 
-        public Tractor()
-        {
-            Color[0] = Color[1] = Color[2] = 255;
-        }
+        public Tractor() => Color[0] = Color[1] = Color[2] = 255;
 
         public override bool Read(IniFileReader ini)
         {
@@ -1428,10 +1298,7 @@ public static class ArchetypeClient
             }
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class AttachedEffect : ArchetypeClient.Root
@@ -1446,10 +1313,7 @@ public static class ArchetypeClient
             UseThrottle = other.UseThrottle;
         }
 
-        public AttachedEffect()
-        {
-            UseThrottle = false;
-        }
+        public AttachedEffect() => UseThrottle = false;
 
         public override bool Read(IniFileReader ini)
         {
@@ -1482,10 +1346,7 @@ public static class ArchetypeClient
             UseThrottle = source.UseThrottle;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class InternalEffect : ArchetypeClient.Root
@@ -1496,10 +1357,6 @@ public static class ArchetypeClient
         {
             base.CopyFrom(other);
             UseSound = other.UseSound;
-        }
-
-        public InternalEffect()
-        {
         }
 
         public override bool Read(IniFileReader ini)
@@ -1528,10 +1385,7 @@ public static class ArchetypeClient
             UseSound = source.UseSound;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class TradeLane : ArchetypeClient.Root
@@ -1558,7 +1412,7 @@ public static class ArchetypeClient
         public float SpinMax;
         public int EffectReferences;
         private const int EffectCount = 5;
-        public EffectArchetype?[] Effects = new EffectArchetype?[EffectCount];
+        public readonly EffectArchetype?[] Effects = new EffectArchetype?[EffectCount];
 
         public void CopyFrom(ArchetypeClient.TradeLane other)
         {
@@ -1584,7 +1438,7 @@ public static class ArchetypeClient
             SpinAcceleration = other.SpinAcceleration;
             SpinMax = other.SpinMax;
             EffectReferences = other.EffectReferences;
-            global::System.Array.Copy(other.Effects, Effects, EffectCount);
+            Array.Copy(other.Effects, Effects, EffectCount);
         }
 
         public TradeLane()
@@ -1596,10 +1450,9 @@ public static class ArchetypeClient
             ActivationEnd = 300.0f;
             SpinAcceleration = 25.0f;
             SpinMax = 50.0f;
-            EffectReferences = 0;
         }
 
-        private static readonly (string name, global::System.Action<ArchetypeClient.TradeLane, IdString> member)[] s_readEffectKeys =
+        private static readonly (string name, Action<ArchetypeClient.TradeLane, IdString> member)[] s_readEffectKeys =
         [
             ("tl_player_enter", (self, value) => self.PlayerEnter = value),
             ("tl_player_travel", (self, value) => self.PlayerTravel = value),
@@ -1618,7 +1471,7 @@ public static class ArchetypeClient
 
         private static readonly string[] s_readIgnoredKeys = ["tl_ring_active_start", "tl_ring_active_loop", "tl_ring_active_end"];
 
-        private static readonly (string name, global::System.Action<ArchetypeClient.TradeLane, float> member)[] s_readFloatKeys =
+        private static readonly (string name, Action<ArchetypeClient.TradeLane, float> member)[] s_readFloatKeys =
         [
             ("secs_before_enter", (self, value) => self.SecondsBeforeEnter = value),
             ("secs_before_exit", (self, value) => self.SecondsBeforeExit = value),
@@ -1635,7 +1488,7 @@ public static class ArchetypeClient
             {
                 return true;
             }
-            foreach ((string name, global::System.Action<ArchetypeClient.TradeLane, IdString> member) key in s_readEffectKeys)
+            foreach ((string name, Action<ArchetypeClient.TradeLane, IdString> member) key in s_readEffectKeys)
             {
                 if (ini.IsValue(key.name))
                 {
@@ -1643,7 +1496,7 @@ public static class ArchetypeClient
                     return true;
                 }
             }
-            foreach ((string name, global::System.Action<ArchetypeClient.TradeLane, float> member) key in s_readFloatKeys)
+            foreach ((string name, Action<ArchetypeClient.TradeLane, float> member) key in s_readFloatKeys)
             {
                 if (ini.IsValue(key.name))
                 {
@@ -1675,7 +1528,7 @@ public static class ArchetypeClient
             {
                 if (otherValue != value)
                 {
-                    GameLog.Warning(Invariant($"{value:F6}: '{name}' changed to {otherValue:F6}."));
+                    Log.Warning(Invariant($"{value:F6}: '{name}' changed to {otherValue:F6}."));
                     value = otherValue;
                 }
             }
@@ -1686,10 +1539,7 @@ public static class ArchetypeClient
             Take(ref SecondsBeforeExit, source.SecondsBeforeExit, "secs_before_exit");
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
 
         public void LoadEffects()
         {
@@ -1705,10 +1555,7 @@ public static class ArchetypeClient
                         effect = EffectArchetype.Find(ship[effectIndex].Id);
                     }
                     Effects[effectIndex] = effect;
-                    if (effect != null)
-                    {
-                        effect.AddRef();
-                    }
+                    effect?.AddRef();
                 }
             }
             ++EffectReferences;
@@ -1718,7 +1565,7 @@ public static class ArchetypeClient
         {
             if (--EffectReferences == 0)
             {
-                foreach (ref EffectArchetype? effect in new global::System.Span<EffectArchetype?>(Effects))
+                foreach (ref EffectArchetype? effect in new Span<EffectArchetype?>(Effects))
                 {
                     if (effect != null)
                     {
@@ -1766,10 +1613,7 @@ public static class ArchetypeClient
             ActiveEffect = source.ActiveEffect;
         }
 
-        public override void Copy(Archetype.IClientObject? other)
-        {
-            CopyArchetype(this, other);
-        }
+        public override void Copy(Archetype.IClientObject? other) => CopyArchetype(this, other, CopyFrom);
     }
 
     public class Shield : ArchetypeClient.Root
@@ -1781,73 +1625,30 @@ public static class ArchetypeClient
 
     public class Factory : Archetype.IClientObjectFactory
     {
-        public void Create(Archetype.ClassType type, ref Archetype.IClientObject? clientObject)
+        public void Create(Archetype.ClassType type, ref Archetype.IClientObject? clientObject) => clientObject = type switch
         {
-            switch (type)
-            {
-                case Archetype.ClassType.Ship:
-                    clientObject = CreateObject<ArchetypeClient.Ship>();
-                    break;
-                case Archetype.ClassType.Solar:
-                    clientObject = CreateObject<ArchetypeClient.Solar>();
-                    break;
-                case Archetype.ClassType.Munition:
-                    clientObject = CreateObject<ArchetypeClient.Munition>();
-                    break;
-                case Archetype.ClassType.Mine:
-                case Archetype.ClassType.CounterMeasure:
-                    clientObject = CreateObject<ArchetypeClient.Projectile>();
-                    break;
-                case Archetype.ClassType.Asteroid:
-                    clientObject = CreateObject<ArchetypeClient.Asteroid>();
-                    break;
-                case Archetype.ClassType.DynamicAsteroid:
-                    clientObject = CreateObject<ArchetypeClient.DynamicAsteroid>();
-                    break;
-                case Archetype.ClassType.Engine:
-                    clientObject = CreateObject<ArchetypeClient.Engine>();
-                    break;
-                case Archetype.ClassType.Shield:
-                    clientObject = CreateObject<ArchetypeClient.Shield>();
-                    break;
-                case Archetype.ClassType.ShieldGenerator:
-                    clientObject = CreateObject<ArchetypeClient.ShieldGenerator>();
-                    break;
-                case Archetype.ClassType.Gun:
-                    clientObject = CreateObject<ArchetypeClient.Gun>();
-                    break;
-                case Archetype.ClassType.MineDropper:
-                case Archetype.ClassType.CounterMeasureDropper:
-                    clientObject = CreateObject<ArchetypeClient.Launcher>();
-                    break;
-                case Archetype.ClassType.Light:
-                    clientObject = CreateObject<ArchetypeClient.Light>();
-                    break;
-                case Archetype.ClassType.Thruster:
-                    clientObject = CreateObject<ArchetypeClient.Thruster>();
-                    break;
-                case Archetype.ClassType.Tractor:
-                    clientObject = CreateObject<ArchetypeClient.Tractor>();
-                    break;
-                case Archetype.ClassType.AttachedFxEquip:
-                    clientObject = CreateObject<ArchetypeClient.AttachedEffect>();
-                    break;
-                case Archetype.ClassType.InternalFxEquip:
-                    clientObject = CreateObject<ArchetypeClient.InternalEffect>();
-                    break;
-                case Archetype.ClassType.TradeLaneEquip:
-                    clientObject = CreateObject<ArchetypeClient.TradeLane>();
-                    break;
-                case Archetype.ClassType.RepairDroid:
-                    clientObject = CreateObject<ArchetypeClient.RepairDroid>();
-                    break;
-                default:
-                    clientObject = CreateObject<ArchetypeClient.Root>();
-                    break;
-            }
-        }
+            Archetype.ClassType.Ship => CreateObject<ArchetypeClient.Ship>(),
+            Archetype.ClassType.Solar => CreateObject<ArchetypeClient.Solar>(),
+            Archetype.ClassType.Munition => CreateObject<ArchetypeClient.Munition>(),
+            Archetype.ClassType.Mine or Archetype.ClassType.CounterMeasure => CreateObject<ArchetypeClient.Projectile>(),
+            Archetype.ClassType.Asteroid => CreateObject<ArchetypeClient.Asteroid>(),
+            Archetype.ClassType.DynamicAsteroid => CreateObject<ArchetypeClient.DynamicAsteroid>(),
+            Archetype.ClassType.Engine => CreateObject<ArchetypeClient.Engine>(),
+            Archetype.ClassType.Shield => CreateObject<ArchetypeClient.Shield>(),
+            Archetype.ClassType.ShieldGenerator => CreateObject<ArchetypeClient.ShieldGenerator>(),
+            Archetype.ClassType.Gun => CreateObject<ArchetypeClient.Gun>(),
+            Archetype.ClassType.MineDropper or Archetype.ClassType.CounterMeasureDropper => CreateObject<ArchetypeClient.Launcher>(),
+            Archetype.ClassType.Light => CreateObject<ArchetypeClient.Light>(),
+            Archetype.ClassType.Thruster => CreateObject<ArchetypeClient.Thruster>(),
+            Archetype.ClassType.Tractor => CreateObject<ArchetypeClient.Tractor>(),
+            Archetype.ClassType.AttachedFxEquip => CreateObject<ArchetypeClient.AttachedEffect>(),
+            Archetype.ClassType.InternalFxEquip => CreateObject<ArchetypeClient.InternalEffect>(),
+            Archetype.ClassType.TradeLaneEquip => CreateObject<ArchetypeClient.TradeLane>(),
+            Archetype.ClassType.RepairDroid => CreateObject<ArchetypeClient.RepairDroid>(),
+            _ => CreateObject<ArchetypeClient.Root>(),
+        };
 
-        public static ArchetypeClient.Factory Instance = new();
+        public static readonly ArchetypeClient.Factory Instance = new();
     }
 
     private static TObject RequireSameClass<TObject>(Archetype.IClientObject? other) where TObject : ArchetypeClient.Root =>
@@ -1867,7 +1668,7 @@ public static class ArchetypeClient
 
     public abstract class SoundArchetype
     {
-        public abstract int GetHandle();
+        public abstract global::Liberty.Audio.SoundArchetype? GetLoaded();
 
         public abstract string GetFile();
 
@@ -1891,73 +1692,44 @@ public static class ArchetypeClient
 
         public abstract float GetPitch();
 
-        public virtual ArchetypeClient.SoundArchetype? GetLodSound()
-        {
-            return null;
-        }
+        public virtual ArchetypeClient.SoundArchetype? GetLodSound() => null;
 
-        public virtual bool IsPitchBendable()
-        {
-            return false;
-        }
+        public virtual bool IsPitchBendable() => false;
 
-        public virtual int GetPriority()
-        {
-            return 0;
-        }
+        public virtual int GetPriority() => 0;
 
         public IdString Nickname = new();
 
-        public static int CreateHandle(ArchetypeClient.SoundArchetype sound, global::Liberty.Files.FileSystems.FileSystem? parent)
+        public static global::Liberty.Audio.SoundArchetype? Load(ArchetypeClient.SoundArchetype sound, UtfArchive? voice)
         {
-            int handle = -1;
-            if (!ClientSoundManager.IsAvailable || global::Liberty.Files.FileSystems.DataFolder.Files == null)
+            global::Liberty.Audio.SoundArchetype? loaded = null;
+            if (!ClientSoundManager.IsAvailable || DataFolder.Root.Length == 0)
             {
-                return handle;
+                return loaded;
             }
 
             string file = sound.GetFile();
-            global::Liberty.Files.FileSystems.FileSystem? soundFile = null;
-            try
+            if ((voice != null ? voice.Root.ReadAll(file) : DataFolder.ReadAllBytes(file)) is { } contents)
             {
-                string implementation;
-                if (parent == null)
-                {
-                    implementation = "DOS";
-                    parent = global::Liberty.Files.FileSystems.DataFolder.Files;
-                }
-                else
-                {
-                    implementation = "UTF";
-                }
+                bool flat = PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.Use3DSounds) < 1.0f;
+                bool pan = sound.Is2dSound() || flat;
+                bool bend = ClientConfig.IsOptionOn(ConfigOption.Audio) && ClientConfig.IsOptionOn(ConfigOption.PitchBendSounds);
+                global::Liberty.Audio.ArchetypeOptions options = new(Is3D: !pan, IsPan: pan, MutesAtMaxDistance: true,
+                    HasFrequencyControl: sound.IsPitchBendable() && bend);
 
-                global::Liberty.Files.FileSystems.OpenDescription description = new(file, implementation);
-                if (parent.CreateInstance(description, out soundFile) == global::Liberty.Files.FileSystems.GeneralResult.Ok)
-                {
-                    bool flat = PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.Use3DSounds) < 1.0f;
-                    bool pan = sound.Is2dSound() || flat;
-                    bool bend = ClientConfig.IsOptionOn(ConfigOption.Audio) && ClientConfig.IsOptionOn(ConfigOption.PitchBendSounds);
-                    global::Liberty.Audio.ArchetypeOptions options = new(Is3D: !pan, IsPan: pan, MutesAtMaxDistance: true,
-                        HasFrequencyControl: sound.IsPitchBendable() && bend);
-
-                    handle = ClientSoundManager.Current.CreateArchetype(soundFile, options);
-                }
-                else
-                {
-                    GameLog.Warning($"Sound filename \"{file}\" not found.");
-                }
-
-                if (handle == -1)
-                {
-                    GameLog.Warning($"Failed to create archetype for sound filename \"{file}\"");
-                }
-
-                return handle;
+                loaded = ClientSoundManager.Current.CreateArchetype(contents, file, options);
             }
-            finally
+            else
             {
-                soundFile?.Release();
+                Log.Warning($"Sound filename \"{file}\" not found.");
             }
+
+            if (loaded == null)
+            {
+                Log.Warning($"Failed to create archetype for sound filename \"{file}\"");
+            }
+
+            return loaded;
         }
     }
 
@@ -1971,7 +1743,7 @@ public static class ArchetypeClient
 
         public abstract string GetFile(uint lineId);
 
-        public abstract global::Liberty.Files.FileSystems.FileSystem? Open();
+        public abstract UtfArchive? Open();
 
         public abstract string GetName();
 
@@ -1980,202 +1752,13 @@ public static class ArchetypeClient
         public abstract List<string> GetScripts();
     }
 
-    public static void CopyArchetype(ArchetypeClient.Asteroid self, Archetype.IClientObject? other)
+    public static void CopyArchetype<T>(T self, Archetype.IClientObject? other, Action<T> copyFrom) where T : ArchetypeClient.Root
     {
-        ArchetypeClient.Asteroid source = RequireSameClass<ArchetypeClient.Asteroid>(other);
+        T source = RequireSameClass<T>(other);
         int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
+        copyFrom(source);
         self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.DynamicAsteroid self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.DynamicAsteroid source = RequireSameClass<ArchetypeClient.DynamicAsteroid>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.AttachedEffect self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.AttachedEffect source = RequireSameClass<ArchetypeClient.AttachedEffect>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Engine self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Engine source = RequireSameClass<ArchetypeClient.Engine>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Gun self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Gun source = RequireSameClass<ArchetypeClient.Gun>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.InternalEffect self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.InternalEffect source = RequireSameClass<ArchetypeClient.InternalEffect>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Launcher self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Launcher source = RequireSameClass<ArchetypeClient.Launcher>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Light self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Light source = RequireSameClass<ArchetypeClient.Light>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.RepairDroid self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.RepairDroid source = RequireSameClass<ArchetypeClient.RepairDroid>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.ShieldGenerator self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.ShieldGenerator source = RequireSameClass<ArchetypeClient.ShieldGenerator>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Thruster self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Thruster source = RequireSameClass<ArchetypeClient.Thruster>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Tractor self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Tractor source = RequireSameClass<ArchetypeClient.Tractor>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.TradeLane self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.TradeLane source = RequireSameClass<ArchetypeClient.TradeLane>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Munition self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Munition source = RequireSameClass<ArchetypeClient.Munition>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Projectile self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Projectile source = RequireSameClass<ArchetypeClient.Projectile>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Root self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Root source = RequireSameClass<ArchetypeClient.Root>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Ship self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Ship source = RequireSameClass<ArchetypeClient.Ship>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
-    }
-
-    public static void CopyArchetype(ArchetypeClient.Solar self, Archetype.IClientObject? other)
-    {
-        ArchetypeClient.Solar source = RequireSameClass<ArchetypeClient.Solar>(other);
-        int referenceCount = self.RefCount;
-        LodRanges? lods = self.Lods;
-        self.CopyFrom(source);
-        self.RefCount = referenceCount;
-        self.Lods = lods;
-        LodRanges.CopyList(ref self.Lods, source.Lods);
+        self.Lods = LodRanges.CopyList(source.Lods);
     }
 
     public static Archetype.IClientObject? CreateObject<TObject>() where TObject : ArchetypeClient.Root, new()
@@ -2187,63 +1770,39 @@ public static class ArchetypeClient
 
     public class IniSound : ArchetypeClient.SoundArchetype
     {
-        public override string GetFile()
-        {
-            return File.Value;
-        }
+        public override string GetFile() => File.Value;
 
-        public override SoundClass GetSoundType()
-        {
-            return Type;
-        }
+        public override SoundClass GetSoundType() => Type;
 
-        public override int GetAttenuation()
-        {
-            return Attenuation;
-        }
+        public override int GetAttenuation() => Attenuation;
 
-        public override float GetMinDistance()
-        {
-            return MinDistance;
-        }
+        public override float GetMinDistance() => MinDistance;
 
-        public override float GetMaxDistance()
-        {
-            return MaxDistance;
-        }
+        public override float GetMaxDistance() => MaxDistance;
 
-        public override bool IsStreamed()
-        {
-            return Streamer;
-        }
+        public override bool IsStreamed() => Streamer;
 
-        public override bool Is2dSound()
-        {
-            return Is2d;
-        }
+        public override bool Is2dSound() => Is2d;
 
-        public override bool IsPitchBendable()
-        {
-            return PitchBendable;
-        }
+        public override bool IsPitchBendable() => PitchBendable;
 
         public UniqueCacheString File = new();
-        public int Handle = -1;
+        public global::Liberty.Audio.SoundArchetype? Loaded;
         public float MinDistance = 50.0f;
         public float MaxDistance = 300.0f;
-        public int Attenuation = 0;
-        public int PitchRange = 0;
-        public SoundClass Type = SoundClass.Effect;
-        public SoundPersistence Persistence = SoundPersistence.None;
-        public bool PitchBendable = false;
-        public bool RandomPitch = false;
-        public bool Streamer = false;
-        public bool Is2d = false;
-        public bool LodApplied = false;
-        public IdString[] LodSoundNicknames = new IdString[2];
+        public int Attenuation;
+        public int PitchRange;
+        public SoundClass Type;
+        public SoundPersistence Persistence;
+        public bool PitchBendable;
+        public bool RandomPitch;
+        public bool Streamer;
+        public bool Is2d;
+        public bool LodApplied;
+        public readonly IdString[] LodSoundNicknames = new IdString[2];
         public ArchetypeClient.SoundArchetype? LodSound;
-        public short LodReferenceCount = 0;
-        public short ReferenceCount = 0;
+        public short LodReferenceCount;
+        public short ReferenceCount;
 
         public IniSound Clone()
         {
@@ -2256,7 +1815,7 @@ public static class ArchetypeClient
         {
             Nickname = other.Nickname;
             File = other.File;
-            Handle = other.Handle;
+            Loaded = other.Loaded;
             MinDistance = other.MinDistance;
             MaxDistance = other.MaxDistance;
             Attenuation = other.Attenuation;
@@ -2319,7 +1878,7 @@ public static class ArchetypeClient
 
             if (sound == null)
             {
-                GameLog.Warning($"unknown Sound archetype '{nickname.GetString()}'");
+                Log.Warning($"unknown Sound archetype '{nickname.GetString()}'");
             }
 
             return sound;
@@ -2356,7 +1915,7 @@ public static class ArchetypeClient
 
                 if (sound.Nickname.IsEmpty())
                 {
-                    GameLog.Error($"Sound has no nickname.  Skipping. Filename({sound.File.Value}) IniFile({file}).");
+                    Log.Error($"Sound has no nickname.  Skipping. Filename({sound.File.Value}) IniFile({file}).");
                     continue;
                 }
 
@@ -2364,7 +1923,7 @@ public static class ArchetypeClient
                 float clamped = attenuation > 0.0f ? 0.0f : (attenuation < MinAttenuation ? MinAttenuation : attenuation);
                 if (clamped != attenuation)
                 {
-                    GameLog.Warning($"sound \"{sound.File.Value}\" has attenuation out of valid range (0, -96)");
+                    Log.Warning($"sound \"{sound.File.Value}\" has attenuation out of valid range (0, -96)");
                 }
 
                 sound.Attenuation = FloatToInt(clamped);
@@ -2375,7 +1934,7 @@ public static class ArchetypeClient
                 }
                 else if (sound.MinDistance >= sound.MaxDistance)
                 {
-                    GameLog.Warning($"Sound archetype '{sound.Nickname.GetString()}' has invalid range.");
+                    Log.Warning($"Sound archetype '{sound.Nickname.GetString()}' has invalid range.");
                 }
 
                 Add(sound.Nickname, sound, reload);
@@ -2430,13 +1989,10 @@ public static class ArchetypeClient
             ("ambience", SoundClass.Ambience),
         };
         internal static readonly uint s_noneId = NicknameId.Create("NONE");
-        internal static int s_lodLevel = 0;
-        internal static SortedDictionary<uint, ArchetypeClient.IniSound> s_sounds = [];
+        internal static int s_lodLevel;
+        internal static readonly SortedDictionary<uint, ArchetypeClient.IniSound> s_sounds = [];
 
-        internal static ArchetypeClient.IniSound? Lookup(in IdString nickname)
-        {
-            return s_sounds.GetValueOrDefault(nickname.Id);
-        }
+        internal static ArchetypeClient.IniSound? Lookup(in IdString nickname) => s_sounds.GetValueOrDefault(nickname.Id);
 
         internal static void Add(in IdString nickname, ArchetypeClient.IniSound sound, bool reload)
         {
@@ -2450,12 +2006,12 @@ public static class ArchetypeClient
             {
                 if (string.Equals(existing.Nickname.GetString(), nickname.GetString(), StringComparison.OrdinalIgnoreCase))
                 {
-                    GameLog.Warning($"Redefining sound '{nickname.GetString()}'.");
+                    Log.Warning($"Redefining sound '{nickname.GetString()}'.");
                     existing.Assign(sound, reload);
                     return;
                 }
 
-                GameLog.Error($"Sound nickname collision ({existing.Nickname.GetString()}) and ({nickname.GetString()})");
+                Log.Error($"Sound nickname collision ({existing.Nickname.GetString()}) and ({nickname.GetString()})");
                 return;
             }
 
@@ -2466,13 +2022,13 @@ public static class ArchetypeClient
         {
             if (GetLodSound() == this)
             {
-                if (Handle == -1 && ClientSoundManager.IsAvailable)
+                if (Loaded == null && ClientSoundManager.IsAvailable)
                 {
-                    Handle = CreateHandle(this, null);
+                    Loaded = Load(this, null);
                 }
 
                 ReferenceCount++;
-                return Handle != -1;
+                return Loaded != null;
             }
 
             if (LodSound != null)
@@ -2493,10 +2049,10 @@ public static class ArchetypeClient
                     ReferenceCount--;
                 }
 
-                if (ReferenceCount <= 0 && Handle != -1)
+                if (ReferenceCount <= 0 && Loaded != null)
                 {
-                    ClientSoundManager.Current.DestroyArchetype(Handle);
-                    Handle = -1;
+                    ClientSoundManager.Current.DestroyArchetype(Loaded);
+                    Loaded = null;
                 }
 
                 return ReferenceCount;
@@ -2530,19 +2086,19 @@ public static class ArchetypeClient
             return LodReferenceCount;
         }
 
-        public override int GetHandle()
+        public override global::Liberty.Audio.SoundArchetype? GetLoaded()
         {
             if (GetLodSound() == this)
             {
-                return Handle;
+                return Loaded;
             }
 
             if (LodSound != null)
             {
-                return LodSound.GetHandle();
+                return LodSound.GetLoaded();
             }
 
-            return -1;
+            return null;
         }
 
         public override float GetPitch()
@@ -2596,7 +2152,7 @@ public static class ArchetypeClient
                     sound = Find(LodSoundNicknames[level - 1]);
                     if (sound == null)
                     {
-                        GameLog.Error($"[Sound] {Nickname.GetString()}. Specified 'lod{level} = {LodSoundNicknames[level - 1].GetString()}' not found.  Sound won't play.");
+                        Log.Error($"[Sound] {Nickname.GetString()}. Specified 'lod{level} = {LodSoundNicknames[level - 1].GetString()}' not found.  Sound won't play.");
                     }
                 }
             }
@@ -2611,10 +2167,7 @@ public static class ArchetypeClient
                 for (int reference = count; reference > 0; reference--)
                 {
                     Release();
-                    if (sound != null)
-                    {
-                        sound.AddRef();
-                    }
+                    sound?.AddRef();
                 }
 
                 LodSound = sound;
@@ -2663,7 +2216,7 @@ public static class ArchetypeClient
                 }
                 else
                 {
-                    GameLog.Warning($"unknown 'persistent' value {value}.");
+                    Log.Warning($"unknown 'persistent' value {value}.");
                 }
 
                 return;
@@ -2681,7 +2234,7 @@ public static class ArchetypeClient
                     }
                 }
 
-                GameLog.Warning($"unknown 'type' value {value}.");
+                Log.Warning($"unknown 'type' value {value}.");
                 return;
             }
 
@@ -2722,7 +2275,7 @@ public static class ArchetypeClient
             }
             else
             {
-                GameLog.Warning($"unknown [Sound] parameter {ini.GetValueName()}.");
+                Log.Warning($"unknown [Sound] parameter {ini.GetValueName()}.");
                 return;
             }
 
@@ -2738,13 +2291,13 @@ public static class ArchetypeClient
         {
             if (!reload && string.CompareOrdinal(File.Value, other.File.Value) == 0)
             {
-                int keptHandle = Handle;
+                global::Liberty.Audio.SoundArchetype? keptLoaded = Loaded;
                 short keptReferenceCount = ReferenceCount;
                 short keptLodReferenceCount = LodReferenceCount;
                 ArchetypeClient.SoundArchetype? keptLodSound = LodSound;
                 bool keptLodApplied = LodApplied;
                 CopyFrom(other);
-                Handle = keptHandle;
+                Loaded = keptLoaded;
                 ReferenceCount = keptReferenceCount;
                 LodReferenceCount = keptLodReferenceCount;
                 LodSound = keptLodSound;

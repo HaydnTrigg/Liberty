@@ -8,16 +8,16 @@ namespace Liberty.Client.Flight;
 
 public class ClientRepairDroid : ClientEquip
 {
-    public EffectInstance ActiveEffect = new();
+    public readonly EffectInstance ActiveEffect = new();
 
     public ClientRepairDroid(Equip equipment, ClientGameObject owner) : base(equipment, owner)
     {
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ActiveEffect.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public override void Notify(Notification notification)
@@ -34,7 +34,7 @@ public class ClientRepairDroid : ClientEquip
 
             case EquipActivatedNotification:
                 ActiveEffect.Stop();
-                CreateEffectFactory.Basic.Create(RequiredClientArchetype.ActiveEffect, Owner, Owner.GetIndex(), Transform.Identity, ActiveEffect);
+                CreateEffectFactory.Basic.Create(RequiredClientArchetype.ActiveEffect, Owner, Owner.GetInstance(), Transform.Identity, ActiveEffect);
                 if (Space.GetPlayer() == Owner && !Owner.IsVanished())
                 {
                     Messaging.Say(s_repairDroidActivated);

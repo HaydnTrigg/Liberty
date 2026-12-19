@@ -15,8 +15,7 @@ internal sealed unsafe class XAudio2(nint pointer) : ComObject(pointer), IComObj
     private const int CreateSubmixVoiceSlot = 6;
     private const int CreateMasteringVoiceSlot = 7;
 
-    public int CreateSourceVoice(in WaveFormatEx format, uint flags, float maxFrequencyRatio, ReadOnlySpan<XAudio2Voice> sends,
-        out SourceVoice? voice)
+    public SourceVoice? CreateSourceVoice(in WaveFormatEx format, float maxFrequencyRatio, ReadOnlySpan<XAudio2Voice> sends)
     {
         if (sends.Length > MaxSends)
         {
@@ -33,30 +32,27 @@ internal sealed unsafe class XAudio2(nint pointer) : ComObject(pointer), IComObj
         fixed (WaveFormatEx* formatPointer = &format)
         {
             result = ((delegate* unmanaged[Stdcall]<nint, nint*, WaveFormatEx*, uint, float, void*, VoiceSends*, EffectChain*, int>)
-                Method(CreateSourceVoiceSlot))(Pointer, &created, formatPointer, flags, maxFrequencyRatio, null, &sendList, null);
+                Method(CreateSourceVoiceSlot))(Pointer, &created, formatPointer, 0, maxFrequencyRatio, null, &sendList, null);
         }
-        voice = created != 0 ? new SourceVoice(created) : null;
-        return result;
+        return HResult.Check(result, $"CreateSourceVoice({format.Channels} channels, {format.SamplesPerSecond} Hz, {format.BitsPerSample} bits)") && created != 0
+            ? new SourceVoice(created) : null;
     }
 
-    public int CreateSubmixVoice(uint inputChannels, uint inputSampleRate, ComObject effect, uint effectOutputChannels,
-        out XAudio2Voice? voice)
+    public XAudio2Voice? CreateSubmixVoice(uint inputChannels, uint inputSampleRate, ComObject effect, uint effectOutputChannels)
     {
         EffectDescriptor descriptor = new() { Effect = effect.Pointer, InitialState = 1, OutputChannels = effectOutputChannels };
         EffectChain chain = new() { EffectCount = 1, EffectDescriptors = &descriptor };
         nint created = 0;
         int result = ((delegate* unmanaged[Stdcall]<nint, nint*, uint, uint, uint, uint, VoiceSends*, EffectChain*, int>)
             Method(CreateSubmixVoiceSlot))(Pointer, &created, inputChannels, inputSampleRate, 0, 0, null, &chain);
-        voice = created != 0 ? new XAudio2Voice(created) : null;
-        return result;
+        return HResult.Check(result, "CreateSubmixVoice") && created != 0 ? new XAudio2Voice(created) : null;
     }
 
-    public int CreateMasteringVoice(uint inputChannels, uint inputSampleRate, uint flags, int streamCategory, out MasteringVoice? voice)
+    public MasteringVoice? CreateMasteringVoice(uint inputChannels, uint inputSampleRate, int streamCategory)
     {
         nint created = 0;
         int result = ((delegate* unmanaged[Stdcall]<nint, nint*, uint, uint, uint, char*, EffectChain*, int, int>)
-            Method(CreateMasteringVoiceSlot))(Pointer, &created, inputChannels, inputSampleRate, flags, null, null, streamCategory);
-        voice = created != 0 ? new MasteringVoice(created) : null;
-        return result;
+            Method(CreateMasteringVoiceSlot))(Pointer, &created, inputChannels, inputSampleRate, 0, null, null, streamCategory);
+        return HResult.Check(result, "CreateMasteringVoice") && created != 0 ? new MasteringVoice(created) : null;
     }
 }

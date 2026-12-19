@@ -4,17 +4,15 @@ using Liberty.Graphics.Textures;
 
 namespace Liberty.Rendering.Materials;
 
-public sealed class MaterialServices(Func<RenderPipeline> pipeline, Func<TextureLibrary?> textures, MaterialLibrary library)
+public sealed class MaterialServices(RenderPipeline pipeline, TextureLibrary textures, MaterialLibrary library)
 {
-    public RenderPipeline Pipeline => pipeline();
+    public RenderPipeline Pipeline { get; } = pipeline;
 
-    public TextureLibrary? Textures => textures();
+    public TextureLibrary Textures { get; } = textures;
 
     public MaterialLibrary Library { get; } = library;
 
-    public MaterialBatcher? Batcher => Library as MaterialBatcher;
+    public Appearance.AppearanceRenderer? Instances { get; set; }
 
-    public IMaterialInstances? Instances { get; set; }
-
-    public IMaterialAnimations? Animations { get; set; }
+    public MaterialAnimation? Animations { get; set; }
 }

@@ -205,7 +205,7 @@ public class BattleEncounterDescription : EncounterDescription
                 {
                     break;
                 }
-                text.AppendString(FactionNames.Require(Npc.Affiliation).GetLargeShipDesignation());
+                text.AppendString(FactionNames.Require(Npc.Affiliation).LargeShipDesignation);
                 text.AppendString(shipName);
                 return true;
             }

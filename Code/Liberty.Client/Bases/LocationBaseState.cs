@@ -2,11 +2,11 @@ namespace Liberty.Client.Bases;
 
 public class LocationBaseState
 {
-    public MirrorDatabase<MissionVendorProperties> Missions = new();
+    public readonly MirrorDatabase<MissionVendorProperties> Missions = new();
 
-    public MirrorDatabase<NewsBroadcastProperties> News = new();
+    public readonly MirrorDatabase<NewsBroadcastProperties> News = new();
 
-    public LocationMarket Market = new();
+    public readonly LocationMarket Market = new();
 
     public RoomId StartRoom;
 }

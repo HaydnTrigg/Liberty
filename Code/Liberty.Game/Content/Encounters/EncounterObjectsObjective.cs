@@ -27,7 +27,7 @@ public class EncounterObjectsObjective : EncounterObjective
         {
             foreach (ContentPlayer? player in Players)
             {
-                Player.MarkObject(player.GetClient(), id, false);
+                Player.MarkObject(player.Client, id, false);
             }
         }
         base.Destruct();
@@ -63,7 +63,7 @@ public class EncounterObjectsObjective : EncounterObjective
         {
             foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player.GetClient(), id, false);
+                Player.MarkObject(player.Client, id, false);
             }
         }
 
@@ -73,7 +73,7 @@ public class EncounterObjectsObjective : EncounterObjective
         {
             foreach (ContentPlayer? player in players)
             {
-                Player.MarkObject(player.GetClient(), id, true);
+                Player.MarkObject(player.Client, id, true);
             }
         }
     }

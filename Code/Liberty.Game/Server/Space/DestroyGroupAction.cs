@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Server.Space;
 
 public class DestroyGroupAction : ServerFuseAction
@@ -42,7 +44,7 @@ public class DestroyGroupAction : ServerFuseAction
     {
         if (!IsTriggered())
         {
-            if (string.Equals(GroupName, s_randomName, global::System.StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(GroupName, s_randomName, StringComparison.OrdinalIgnoreCase))
             {
                 EquippedObject equippedObject = RequiredOwner.CommonEquippedObject();
                 int living = equippedObject.CollisionGroupManager.CountLiving();

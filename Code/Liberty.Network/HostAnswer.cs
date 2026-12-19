@@ -1,31 +1,7 @@
 namespace Liberty.Network;
 
-public sealed class HostAnswer(
-    string address,
-    ushort port,
-    uint roundTrip,
-    uint players,
-    uint maxPlayers,
-    bool password,
-    bool lan,
-    string name,
-    byte[] response)
+public sealed record HostAnswer(string Address, ushort Port, uint RoundTrip, uint Players, uint MaxPlayers, bool HasPassword,
+    bool IsLan, string Name, byte[] Response)
 {
-    public string Address { get; } = address;
-
-    public ushort Port { get; } = port;
-
-    public uint RoundTrip { get; } = roundTrip;
-
-    public uint Players { get; } = players;
-
-    public uint MaxPlayers { get; } = maxPlayers;
-
-    public bool HasPassword { get; } = password;
-
-    public bool IsLan { get; } = lan;
-
-    public string Name { get; } = name;
-
-    public byte[] Response { get; } = response;
+    public static HostAnswer None { get; } = new("", 0, 0, 0, 0, false, false, "", []);
 }

@@ -1,46 +1,40 @@
 using System.Diagnostics;
 using System;
+using Liberty.Engine.Mathematics;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
 
 namespace Liberty.Physics.Simulation;
 
-internal class AnomalyManager
+internal sealed class AnomalyManager
 {
-	public AnomalyManager()
-	{
-	}
+	public float MaxVelocity = 2000.0f;
+	public float MaxAngularVelocityPerPsi = (float)(MathConstants.Pi * 0.5f);
 
-	public virtual void EnvironmentWillBeDeleted()
-	{
-	}
-
-	public virtual void MaxVelocityExceeded(AnomalyLimits limits, ref FloatPoint velocityInOut)
+	public void MaxVelocityExceeded(ref FloatPoint velocityInOut)
 	{
 		float squareSpeed = velocityInOut.SquaredLength();
-		float maxSpeed = limits.GetMaxVelocity();
-		velocityInOut.Multiply(0.99f * maxSpeed / MathF.Sqrt(squareSpeed));
+		velocityInOut.Multiply(0.99f * MaxVelocity / MathF.Sqrt(squareSpeed));
 	}
 
-	public virtual void MaxAngularVelocityExceeded(AnomalyLimits limits, Core core, ref FloatPoint angularVelocityInOut)
+	public void MaxAngularVelocityExceeded(Core core, ref FloatPoint angularVelocityInOut)
 	{
 		float squareRotationSpeed = angularVelocityInOut.SquaredLength();
-		float maxRotationSpeed = limits.GetMaxAngularVelocityPerPsi() * core.Environment.GetInverseDeltaPsiTime();
+		float maxRotationSpeed = MaxAngularVelocityPerPsi * core.Environment.InverseDeltaPsiTime;
 		angularVelocityInOut.Multiply(0.9f * maxRotationSpeed / MathF.Sqrt(squareRotationSpeed));
 	}
 
-	public void SolveInterPenetrationSimple(RealObject firstObject, RealObject secondObject)
+	private static void SolveInterPenetrationSimple(RealObject firstObject, RealObject secondObject)
 	{
-		PhysicsEnvironment environment = firstObject.GetEnvironment();
-		float deltaTime = environment.GetDeltaPsiTime();
-		Core firstCore = firstObject.GetCore();
-		Core secondCore = secondObject.GetCore();
+		PhysicsEnvironment environment = firstObject.Environment;
+		float deltaTime = environment.DeltaPsiTime;
+		Core firstCore = firstObject.PhysicalCore;
+		Core secondCore = secondObject.PhysicalCore;
 
-		ref readonly TransformMatrix firstWorldFromCore = ref firstCore.GetWorldFromCorePsi();
-		ref readonly TransformMatrix secondWorldFromCore = ref secondCore.GetWorldFromCorePsi();
+		ref readonly TransformMatrix firstWorldFromCore = ref firstCore.WorldFromCoreLastPsi;
+		ref readonly TransformMatrix secondWorldFromCore = ref secondCore.WorldFromCoreLastPsi;
 
-		FloatPoint firstToSecondDirection = default;
-		firstToSecondDirection.Subtract(in secondWorldFromCore.Translation, in firstWorldFromCore.Translation);
+		FloatPoint firstToSecondDirection = secondWorldFromCore.Translation - firstWorldFromCore.Translation;
 		if (firstToSecondDirection.GetLengthAndNormalize() < 0.01f)
 		{
 			firstToSecondDirection.Set(1.0f, 0.0f, 0.0f);
@@ -50,8 +44,7 @@ internal class AnomalyManager
 
 		if (firstCore.MovementState.IsSimulated())
 		{
-			FloatPoint firstImpulse = default;
-			firstImpulse.SetMultiple(in firstToSecondDirection, -speedChange * firstCore.GetMass());
+			FloatPoint firstImpulse = firstToSecondDirection * (-speedChange * firstCore.Mass);
 			firstObject.AsyncPushObjectWorld(in firstWorldFromCore.Translation, in firstImpulse);
 			FloatPoint rotationSpeed = new FloatPoint(deltaTime, 0, 0);
 			firstObject.AsyncAddRotationSpeedObjectCore(in rotationSpeed);
@@ -59,33 +52,32 @@ internal class AnomalyManager
 
 		if (secondCore.MovementState.IsSimulated())
 		{
-			FloatPoint secondImpulse = default;
-			secondImpulse.SetMultiple(in firstToSecondDirection, speedChange * secondCore.GetMass());
+			FloatPoint secondImpulse = firstToSecondDirection * (speedChange * secondCore.Mass);
 			secondObject.AsyncPushObjectWorld(in firstWorldFromCore.Translation, in secondImpulse);
 			FloatPoint rotationSpeed = new FloatPoint(deltaTime, 0, 0);
 			secondObject.AsyncAddRotationSpeedObjectCore(in rotationSpeed);
 		}
 	}
 
-	public virtual void InterPenetration(MinDistance minDistance, RealObject firstObject, RealObject secondObject)
+	public void InterPenetration(MinDistance minDistance, RealObject firstObject, RealObject secondObject)
 	{
 		Span<RealObject> objects = new RealObject[2];
 		objects[0] = firstObject;
 		objects[1] = secondObject;
 		int unmovableIndex = 0;
 
-		if (secondObject.GetCore().PhysicallyUnmovable)
+		if (secondObject.PhysicalCore.PhysicallyUnmovable)
 		{
 			unmovableIndex = 1;
 		}
 
-		if (!objects[unmovableIndex].GetCore().PhysicallyUnmovable)
+		if (!objects[unmovableIndex].PhysicalCore.PhysicallyUnmovable)
 		{
 			SolveInterPenetrationSimple(firstObject, secondObject);
 			return;
 		}
 
-		if (minDistance.Synapses[unmovableIndex].GetStatus() > SynapsePolygonStatus.Triangle)
+		if (minDistance.Synapses[unmovableIndex].Status > SynapsePolygonStatus.Triangle)
 		{
 			SolveInterPenetrationSimple(firstObject, secondObject);
 			return;
@@ -93,19 +85,19 @@ internal class AnomalyManager
 
 		RealObject movingObject = objects[1 - unmovableIndex];
 		FloatPoint movingPositionWorldSpace = default;
-		ref readonly TransformMatrix movingWorldFromCore = ref movingObject.GetCore().GetWorldFromCorePsi();
+		ref readonly TransformMatrix movingWorldFromCore = ref movingObject.PhysicalCore.WorldFromCoreLastPsi;
 		movingPositionWorldSpace.Set(in movingWorldFromCore.Translation);
 
 		ObjectCache unmovableCache = objects[unmovableIndex].GetCacheObjectNoLock();
 		FloatPoint movingPositionObjectSpace = default;
 		unmovableCache.WorldFromObject.InverseTransformPoint(in movingPositionWorldSpace, ref movingPositionObjectSpace);
 
-		CompactLedge unmovableLedge = minDistance.Synapses[unmovableIndex].GetLedge();
+		CompactLedge unmovableLedge = minDistance.Synapses[unmovableIndex].Ledge;
 		FloatPoint pushDirection = default;
 		pushDirection.Set(1.0f, 0.0f, 0.0f);
 		float biggestDistance = -NumericLimits.DoubleMax;
 
-		for (int triangleIndex = 0; triangleIndex < unmovableLedge.GetTriangleCount(); triangleIndex++)
+		for (int triangleIndex = 0; triangleIndex < unmovableLedge.TriangleCount; triangleIndex++)
 		{
 			CompactTriangle ledgeTriangle = unmovableLedge.GetTriangle(triangleIndex);
 			FixedArray3<FloatPoint> trianglePoints = default;
@@ -133,7 +125,7 @@ internal class AnomalyManager
 
 		float speedChange = GetPushSpeedPenetration(firstObject);
 
-		Core movingCore = movingObject.GetCore();
+		Core movingCore = movingObject.PhysicalCore;
 		if (movingCore.MovementState.IsSimulated())
 		{
 			worldPushVelocity.Multiply(speedChange);
@@ -141,16 +133,11 @@ internal class AnomalyManager
 		}
 	}
 
-	public virtual float GetPushSpeedPenetration(RealObject realObject)
+	private static float GetPushSpeedPenetration(RealObject realObject)
 	{
-		float deltaTime = realObject.GetEnvironment().GetDeltaPsiTime();
-		float gravity = realObject.GetEnvironment().GetGravity().Length();
+		float deltaTime = realObject.Environment.DeltaPsiTime;
+		float gravity = realObject.Environment.Gravity.Length();
 		float speedChange = (gravity * 2.0f) * deltaTime;
 		return speedChange;
-	}
-
-	public virtual bool MaxCollisionsExceededCheckFreezing()
-	{
-		return true;
 	}
 }

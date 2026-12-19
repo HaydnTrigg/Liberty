@@ -29,12 +29,6 @@ public class NpcSystemEnterCondition : TriggerCondition
 
     public NpcSystemEnterCondition(MissionBase mission) : base(mission)
     {
-        System = SystemId.None;
-        AnySystem = false;
-        DelayRunning = false;
-        DelayStart = 0.0f;
-        Elapsed = 0.0f;
-        Delay = 0.0f;
     }
 
     public override void Read(IniFileReader ini)

@@ -1,3 +1,6 @@
+using System;
+using System.Text;
+
 namespace Liberty.Game.Network;
 
 public class CommonSetWeaponGroupPacket : Packet
@@ -9,7 +12,7 @@ public class CommonSetWeaponGroupPacket : Packet
         SetType(PacketType.SetWeaponGroup);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint size = (uint)Groups.Length;
         if (!BeginWrite(buffer, maxSize) ||
@@ -21,7 +24,7 @@ public class CommonSetWeaponGroupPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;
@@ -32,7 +35,7 @@ public class CommonSetWeaponGroupPacket : Packet
         }
         byte[] bytes = new byte[size];
         bool readSucceeded = ReadBytes(bytes, size);
-        Groups = global::System.Text.Encoding.Latin1.GetString(bytes);
+        Groups = Encoding.Latin1.GetString(bytes);
         if (!readSucceeded)
         {
             return Cursor.Error;

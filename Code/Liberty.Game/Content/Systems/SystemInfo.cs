@@ -43,6 +43,8 @@ public class SystemInfo : ICommReferrable
 
     public List<NpcShip> Ships = new();
 
+    private readonly Dictionary<ObjectId, NpcShip> _shipsById = [];
+
     public List<TradeLane> Lanes = new();
 
     public Dictionary<ObjectId, TradeLane> LanesByRing = new();
@@ -59,9 +61,7 @@ public class SystemInfo : ICommReferrable
     public SystemInfo(SystemId id)
     {
         SystemId = id;
-        UseCount = 0;
         RpopSolarDetection = true;
-        EncounterParameters = null;
     }
 
     public SystemZone? FindZone(uint zone)
@@ -77,7 +77,7 @@ public class SystemInfo : ICommReferrable
         SystemZone? smallest = null;
         float smallestRadius = float.MaxValue;
         const int MaxZones = 8;
-        global::System.Span<uint> found = stackalloc uint[MaxZones];
+        Span<uint> found = stackalloc uint[MaxZones];
         uint count = 0;
 
         StarSystems.InZones(SystemId, position, 0.0f, found, MaxZones, ref count);
@@ -378,19 +378,19 @@ public class SystemInfo : ICommReferrable
             path.GetZones(pathZones);
             foreach (uint zone in pathZones)
             {
-                RequireZone(zone).SetPath(path);
+                RequireZone(zone).Path = path;
             }
         }
 
         const int MaxObjects = 32;
-        global::System.Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
+        Span<ObjectId> objects = stackalloc ObjectId[MaxObjects];
         uint count = 0;
         StarSystems.ScanObjects(SystemId, objects, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f,
             [ObjectType.DockingRing, ObjectType.Station, .. ObjectTypeSet.Gates, ObjectType.Capital, ObjectType.Mining], ref count);
 
-        float range = global::System.MathF.Sqrt(PatrolPathObject.PathObjectRangeSquared);
+        float range = MathF.Sqrt(PatrolPathObject.PathObjectRangeSquared);
         const int MaxZones = 75;
-        global::System.Span<uint> zoneIds = stackalloc uint[MaxZones];
+        Span<uint> zoneIds = stackalloc uint[MaxZones];
         for (uint objectIndex = 0; objectIndex < count; objectIndex++)
         {
             Vector position = default;
@@ -515,7 +515,7 @@ public class SystemInfo : ICommReferrable
         Lanes.Clear();
 
         const int MaxObjects = 128;
-        global::System.Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
+        Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
         StarSystems.ScanObjects(SystemId, found, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f, [ObjectType.TradelaneRing], ref count);
@@ -780,7 +780,7 @@ public class SystemInfo : ICommReferrable
             }
         }
 
-        nearest = global::System.MathF.Sqrt(nearest);
+        nearest = MathF.Sqrt(nearest);
         distance = nearest;
 
         float along = Vector.Dot(position - nearestPosition, lane.Orientation.Orientation.GetK());
@@ -1020,7 +1020,7 @@ public class SystemInfo : ICommReferrable
     public void CollectDockTargets(VectorSet<uint> classes, ReputationGroupId affiliation, ObjectId exclude, in Vector position, float radius, ObjectTypeSet types, List<ObjectId> targets)
     {
         const int MaxObjects = 32;
-        global::System.Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
+        Span<ObjectId> found = stackalloc ObjectId[MaxObjects];
         uint count = 0;
 
         StarSystems.ScanObjects(SystemId, found, MaxObjects, position, radius, types, ref count);
@@ -1341,7 +1341,7 @@ public class SystemInfo : ICommReferrable
 
         NpcShip created = new NpcShip(shipInfo);
         ship = created;
-        Ships.Add(created);
+        ListShip(created);
 
         Controllers.SendMessage(ObjectIds.All, new NpcCreatedMessage { Ship = created });
         shipInfo.Delete();
@@ -1389,14 +1389,7 @@ public class SystemInfo : ICommReferrable
 
     public NpcShip? FindNpcShip(ObjectId id)
     {
-        foreach (NpcShip ship in Ships)
-        {
-            if (ship.Id == id)
-            {
-                return ship;
-            }
-        }
-        return null;
+        return _shipsById.GetValueOrDefault(id);
     }
 
     public NpcShip? FindNpcShip(string nickname)
@@ -1503,7 +1496,7 @@ public class SystemInfo : ICommReferrable
                 ResetDespawnTimer(ship);
                 continue;
             }
-            if (ship.GetDespawnTime() == NoDespawnTime)
+            if (ship.DespawnTime == NoDespawnTime)
             {
                 continue;
             }
@@ -1554,25 +1547,30 @@ public class SystemInfo : ICommReferrable
 
     public void RemoveShip(ObjectId id, bool destroy)
     {
-        for (int index = 0; index < Ships.Count; index++)
+        if (!_shipsById.Remove(id, out NpcShip? ship))
         {
-            NpcShip ship = Ships[index];
-            if (ship.Id == id)
-            {
-                if (destroy)
-                {
-                    ship.Delete();
-                }
-                Ships.RemoveAt(index);
-                return;
-            }
+            return;
         }
+        if (destroy)
+        {
+            ship.Delete();
+        }
+        Ships.Remove(ship);
     }
 
     public void AddShip(NpcShip ship)
     {
-        Ships.Add(ship);
+        ListShip(ship);
         ship.SetSystem(this);
+    }
+
+    private void ListShip(NpcShip ship)
+    {
+        Ships.Add(ship);
+        if (ship.Id != ObjectId.None)
+        {
+            _shipsById.TryAdd(ship.Id, ship);
+        }
     }
 
     public void AddSolar(ObjectId solar)
@@ -1682,7 +1680,7 @@ public class SystemInfo : ICommReferrable
     {
         if (nearestDistanceSquared > 6250000.0f)
         {
-            float rate = (float)((global::System.Math.Sqrt(nearestDistanceSquared) - 2500.0) * 0.01 + 1.0);
+            float rate = (float)((Math.Sqrt(nearestDistanceSquared) - 2500.0) * 0.01 + 1.0);
             return rate > 15.0f ? 15.0f : rate;
         }
         return 15.0f;
@@ -1692,7 +1690,7 @@ public class SystemInfo : ICommReferrable
     {
         if (ship.DespawnTimer < ship.DespawnTime)
         {
-            ship.SetDespawnTimer(ship.DespawnTime);
+            ship.DespawnTimer = ship.DespawnTime;
         }
     }
 
@@ -1703,10 +1701,10 @@ public class SystemInfo : ICommReferrable
             return false;
         }
 
-        ship.SetDespawnTimer(ship.DespawnTimer - rate);
+        ship.DespawnTimer = ship.DespawnTimer - rate;
         if (ship.DespawnTimer < 0.0f)
         {
-            ship.SetDespawnTimer(0.0f);
+            ship.DespawnTimer = 0.0f;
             return true;
         }
         return false;

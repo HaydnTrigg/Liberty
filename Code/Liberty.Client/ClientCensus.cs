@@ -3,6 +3,7 @@ using Liberty.Client.Common;
 using Liberty.Client.Flight;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Files;
 
 namespace Liberty.Client;
 
@@ -10,8 +11,7 @@ public static class ClientCensus
 {
     public static bool Write(string path)
     {
-        CensusWriter? census = CensusWriter.Create(path);
-        if (census == null)
+        if (CensusWriter.Create(path) is not { } census)
         {
             return false;
         }
@@ -68,7 +68,7 @@ public static class ClientCensus
 
     public static string? DataPath(string? path)
     {
-        string directory = global::Liberty.Files.FileSystems.DataFolder.Files?.GetFileName() ?? "";
+        string directory = DataFolder.Root;
         if (path == null || directory.Length == 0 || !path.StartsWith(directory, StringComparison.OrdinalIgnoreCase))
         {
             return path;

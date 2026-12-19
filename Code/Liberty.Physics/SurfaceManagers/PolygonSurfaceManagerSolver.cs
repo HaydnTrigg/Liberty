@@ -1,6 +1,7 @@
 using System;
 using Liberty.Physics.Collisions;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.SurfaceManagers;
 
@@ -9,7 +10,7 @@ internal struct PolygonSurfaceManagerSolver
 	public void TraverseCluster(CompactLedgeTreeNode node,
 		in FloatPoint visitorPositionObjectSpace,
 		float radius,
-		BigVectorList<CompactLedge> resultingLedges)
+		List<CompactLedge> resultingLedges)
 	{
 		const float BoxStepSize = CompactLedge.BoundingBoxStepSize;
 
@@ -39,7 +40,7 @@ internal struct PolygonSurfaceManagerSolver
 			return;
 		}
 
-		CompactLedge? hull = node.GetCompactHull();
+		CompactLedge? hull = node.CompactHull;
 		if (hull != null)
 		{
 			resultingLedges.Add(hull);
@@ -48,10 +49,10 @@ internal struct PolygonSurfaceManagerSolver
 
 		if (node.IsTerminal())
 		{
-			CompactLedge ledge = node.GetCompactLedge();
-			if (ledge.GetTriangleCount() == 2)
+			CompactLedge ledge = node.CompactLedge;
+			if (ledge.TriangleCount == 2)
 			{
-				CompactTriangle triangle = ledge.GetFirstTriangle();
+				CompactTriangle triangle = ledge.FirstTriangle;
 				float squaredDistance = CompactLedgeSolver.CalculatePointFaceSquaredDistance(ledge, triangle, in visitorPositionObjectSpace);
 				if (squaredDistance > radius * radius)
 				{
@@ -61,8 +62,8 @@ internal struct PolygonSurfaceManagerSolver
 			resultingLedges.Add(ledge);
 			return;
 		}
-		TraverseCluster(node.LeftSon(), in visitorPositionObjectSpace, radius, resultingLedges);
-		TraverseCluster(node.RightSon(), in visitorPositionObjectSpace, radius, resultingLedges);
+		TraverseCluster(node.LeftSon, in visitorPositionObjectSpace, radius, resultingLedges);
+		TraverseCluster(node.RightSon, in visitorPositionObjectSpace, radius, resultingLedges);
 
 		return;
 	}

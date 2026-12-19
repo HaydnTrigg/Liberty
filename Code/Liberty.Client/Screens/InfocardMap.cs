@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Files;
 
 namespace Liberty.Client.Screens;
 
@@ -15,10 +16,7 @@ public static class InfocardMap
         }
     }
 
-    public static void Destroy()
-    {
-        s_map = null;
-    }
+    public static void Destroy() => s_map = null;
 
     public static bool Find(StringId ids, [NotNullWhen(true)] ref InfocardMapEntry? entry)
     {
@@ -56,12 +54,11 @@ public static class InfocardMap
         }
     }
 
-    internal static SortedDictionary<StringId, InfocardMapEntry>? s_map = null;
+    internal static SortedDictionary<StringId, InfocardMapEntry>? s_map;
 
     internal static void Load(SortedDictionary<StringId, InfocardMapEntry> entries)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, "interface\\InfocardMap.ini", null);
+        string path = DataFolder.Path("interface\\InfocardMap.ini");
 
         IniFileReader ini = new();
         if (!ini.Open(path))

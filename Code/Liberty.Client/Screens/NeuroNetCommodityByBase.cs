@@ -34,7 +34,7 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         public StringId Ids;
     }
 
-    private static SetupColumn[] s_setupColumns = new SetupColumn[]
+    private static readonly SetupColumn[] s_setupColumns = new SetupColumn[]
     {
         new() { Name = "CommodityByBasePriceTitle", X = -0.39f, Width = 0.1f, Ids = IdsPriceTitle },
         new() { Name = "CommodityByBaseBaseTitle", X = -0.099f, Width = 0.26f, Ids = IdsBaseTitle },
@@ -52,16 +52,13 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 
         TextControl title = CreateText("CommodityByBaseTitle", "PageHeader", new Vector(-0.417f, 0.258f, 0.0f), null,
             0.837f, 0.06f, StringId.None, TextAlignment.Center, StringId.None, true);
-        string text = "";
-        ResourceStrings.Load(IdsBasesTitle, ref text, NeuroNet.BufferSize);
+        string text = ResourceStrings.Load(IdsBasesTitle, NeuroNet.BufferSize);
         if (ArchetypeId != ArchetypeId.None)
         {
-            Archetype.Equipment? equipment = Archetype.GetEquipment(ArchetypeId);
-            if (equipment != null)
+            if (Archetype.GetEquipment(ArchetypeId) is { } equipment)
             {
                 text += " - ";
-                string commodityName = "";
-                ResourceStrings.Load(equipment.IdsName, ref commodityName, NeuroNet.BufferSize);
+                string commodityName = ResourceStrings.Load(equipment.IdsName, NeuroNet.BufferSize);
                 text += commodityName;
             }
         }
@@ -230,10 +227,10 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         FillRows();
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     public static void AppendBases(RenderDisplayList list, ArchetypeId archetypeId)
@@ -255,12 +252,12 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
             text += SystemName(@base.SpaceObjectId);
             if (@base.Stocked)
             {
-                ResourceStrings.Load(IdsLineStocked, ref buffer, NeuroNet.BufferSize);
+                buffer = ResourceStrings.Load(IdsLineStocked, NeuroNet.BufferSize);
                 text += buffer;
             }
             if (baseIndex == 0)
             {
-                ResourceStrings.Load(IdsLineBest, ref buffer, NeuroNet.BufferSize);
+                buffer = ResourceStrings.Load(IdsLineBest, NeuroNet.BufferSize);
                 text += buffer;
             }
             RichText.Read(text, (uint)text.Length, list, false);
@@ -281,8 +278,8 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
     public class CommodityBases
     {
         public List<CommodityBase> Bases = [];
-        public Dictionary<ObjectId, string> BaseNames = [];
-        public Dictionary<ObjectId, string> SystemNames = [];
+        public readonly Dictionary<ObjectId, string> BaseNames = [];
+        public readonly Dictionary<ObjectId, string> SystemNames = [];
     }
 
     internal static CommodityBases Bases()
@@ -291,20 +288,11 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
         return s_bases;
     }
 
-    internal static string FindName(Dictionary<ObjectId, string> names, ObjectId id)
-    {
-        return names.GetValueOrDefault(id, "???");
-    }
+    internal static string FindName(Dictionary<ObjectId, string> names, ObjectId id) => names.GetValueOrDefault(id, "???");
 
-    internal static string BaseName(ObjectId id)
-    {
-        return FindName(Bases().BaseNames, id);
-    }
+    internal static string BaseName(ObjectId id) => FindName(Bases().BaseNames, id);
 
-    internal static string SystemName(ObjectId id)
-    {
-        return FindName(Bases().SystemNames, id);
-    }
+    internal static string SystemName(ObjectId id) => FindName(Bases().SystemNames, id);
 
     internal static void ListBases(ArchetypeId archetypeId)
     {
@@ -330,19 +318,16 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 
             if (!list.SystemNames.ContainsKey(spaceObjectId))
             {
-                string text = "";
-                ResourceStrings.Load(system.GetName(), ref text, NeuroNet.BufferSize);
+                string text = ResourceStrings.Load(system.GetName(), NeuroNet.BufferSize);
                 list.SystemNames.Add(spaceObjectId, text);
             }
             if (!list.BaseNames.ContainsKey(spaceObjectId))
             {
-                string text = "";
-                ResourceStrings.Load(@base.GetName(), ref text, NeuroNet.BufferSize);
+                string text = ResourceStrings.Load(@base.GetName(), NeuroNet.BufferSize);
                 list.BaseNames.Add(spaceObjectId, text);
             }
 
-            BaseData? baseData = BaseDataList.Required.GetBaseData(@base.GetId());
-            if (baseData == null)
+            if (BaseDataList.Required.GetBaseData(@base.GetId()) is not { } baseData)
                 continue;
 
             CommodityBase entry = default;
@@ -357,8 +342,7 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
             }
             else
             {
-                GoodInfo? good = GoodList.FindByArchetype(archetypeId);
-                if (good != null)
+                if (GoodList.FindByArchetype(archetypeId) is { } good)
                 {
                     entry.Price = FloatToInt(good.Price);
                     entry.Stocked = false;
@@ -434,13 +418,10 @@ public class NeuroNetCommodityByBase : WindowControl, Event.IHandler
 
         return WindowManager.Find("NeuroNetMissionMessage") != null || WindowManager.Find("NN_Trade") != null ||
             WindowManager.Find("NN_Scanner") != null || NeuroNet.IsWindowOpen() || WindowManager.NeuroNetDialogOpen ||
-            FrameTiming.IsSuspended() || Letterbox.IsOn() || !Mouse.IsEnabled();
+            FrameTiming.IsSuspended() || Letterbox.IsOn() || !Mouse.IsEnabled;
     }
 
-    internal static void SetColor(WindowControl control, in Rgba color)
-    {
-        control.SetCustomColor(color, true);
-    }
+    internal static void SetColor(WindowControl control, in Rgba color) => control.SetCustomColor(color, true);
 
     internal const int ColumnCount = 4;
 

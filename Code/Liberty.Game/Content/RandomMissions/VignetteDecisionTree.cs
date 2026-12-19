@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Encounters;
 using Liberty.Game.Content.Systems;
@@ -16,7 +17,6 @@ public class VignetteDecisionTree : VignetteGenerator
 
     public VignetteDecisionTree()
     {
-        _built = false;
         _root = unchecked((uint)-1);
 
         IniFileReader ini = new();
@@ -494,13 +494,13 @@ public class VignetteDecisionTree : VignetteGenerator
         }
         else
         {
-            level = (float)(global::System.Math.Log(difficulty) * 6.3693 + 13.668);
+            level = (float)(Math.Log(difficulty) * 6.3693 + 13.668);
         }
         if (level < 0.0f)
         {
             level = 0.0f;
         }
-        float rounded = (float)DoubleToInt(global::System.Math.Floor(level + 0.5));
+        float rounded = (float)DoubleToInt(Math.Floor(level + 0.5));
         return 1.0f < rounded ? rounded : 1.0f;
     }
 

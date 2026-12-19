@@ -1,4 +1,5 @@
 using System;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Game.Common;
 
@@ -6,18 +7,14 @@ internal class LoadedZone : Universe.Zone
 {
     public LoadedZone()
     {
-        Size = new Vector(0.0f, 0.0f, 0.0f);
         FogColor = new Vector(1.0f, 1.0f, 1.0f);
         System.Id = 0;
     }
 
     protected virtual void Destruct()
     {
-        if (Mesh != -1)
-        {
-            EngineHost.Engine.ReleaseArchetype(Mesh);
-            Mesh = -1;
-        }
+        Mesh?.Dispose();
+        Mesh = null;
     }
 
     public void Delete() => Destruct();
@@ -28,7 +25,7 @@ internal class LoadedZone : Universe.Zone
     public ZoneShape Shape = ZoneShape.None;
     public ZoneProperties Properties = ZoneProperties.None;
     public Vector Size;
-    public int Mesh = -1;
+    public ArchetypeLease? Mesh;
     public float EdgeFraction = 0.0f;
     public int CachedChangesFlight = -1;
     public float DragModifier = 1.0f;
@@ -71,7 +68,7 @@ internal class LoadedZone : Universe.Zone
                 return entry.Shape;
             }
         }
-        GameLog.Warning($"invalid ZoneShape '{name}'");
+        Log.Warning($"invalid ZoneShape '{name}'");
         return ZoneShape.None;
     }
 
@@ -79,123 +76,102 @@ internal class LoadedZone : Universe.Zone
 
     internal static readonly string? s_zoneUnsupported = "PCI - zone type not supported!\n";
 
+    private static readonly IniFields<LoadedZone> s_fields = new()
+    {
+        ["nickname"] = (zone, ini) => zone.Id = new IdString(ini.GetValueString()),
+        ["name"] = (zone, ini) => zone.Id = new IdString(ini.GetValueString()),
+        ["pos"] = (zone, ini) =>
+        {
+            zone.Transform.Translation.X = ini.GetValueFloat(0);
+            zone.Transform.Translation.Y = ini.GetValueFloat(1);
+            zone.Transform.Translation.Z = ini.GetValueFloat(2);
+        },
+        ["rotate"] = (zone, ini) =>
+        {
+            float angleZ = ini.GetValueFloat(2);
+            float angleY = ini.GetValueFloat(1);
+            float angleX = ini.GetValueFloat(0);
+            Vector angles = new(angleX, angleY, angleZ);
+            zone.Transform.Orientation = OrientationMatrices.FromEulerAngles(angles);
+        },
+        ["shape"] = (zone, ini) => zone.Shape = ParseZoneShape(ini.GetValueString(0)),
+        ["size"] = (zone, ini) =>
+        {
+            float x = ini.GetValueFloat(0);
+            float y = !ini.IsValueEmpty(1) ? ini.GetValueFloat(1) : 0.0f;
+            float z = !ini.IsValueEmpty(2) ? ini.GetValueFloat(2) : 0.0f;
+            zone.Size = new Vector(x, y, z);
+        },
+        ["mesh"] = (zone, ini) => Archetype.Load(ini.GetValueString(), out zone.Mesh),
+        ["edge_fraction"] = (zone, ini) =>
+        {
+            float fraction = ini.GetValueFloat(0);
+            zone.EdgeFraction = fraction < 0.0 ? 0.0f : fraction < 1.0 ? fraction : 1.0f;
+        },
+        ["property_flags"] = (zone, ini) => zone.Properties |= (ZoneProperties)(uint)ini.GetValueInt(0),
+        ["property_fog_color"] = (zone, ini) =>
+        {
+            zone.FogColor.X = (float)(ini.GetValueFloat(0) * (1.0 / 255.0));
+            zone.FogColor.Y = (float)(ini.GetValueFloat(1) * (1.0 / 255.0));
+            zone.FogColor.Z = (float)(ini.GetValueFloat(2) * (1.0 / 255.0));
+        },
+        ["drag_modifier"] = (zone, ini) =>
+        {
+            float drag = ini.GetValueFloat(0);
+            if (drag < 1.0f)
+            {
+                Log.Error($"drag modifier should be >= 1.0  in zone ({zone.Id.GetString()}) in file ({ini.FileName})");
+            }
+            zone.DragModifier = drag < 1.0 ? 1.0f : drag;
+            if (drag > 1.0f)
+            {
+                zone.Properties |= ZoneProperties.Drag;
+            }
+        },
+        ["damage"] = (zone, ini) =>
+        {
+            zone.Damage = ini.GetValueFloat(0);
+            if (zone.Damage > 0.0f)
+            {
+                zone.Properties |= ZoneProperties.Damage;
+            }
+        },
+        ["interference"] = (zone, ini) =>
+        {
+            zone.Interference = ini.GetValueFloat(0);
+            if (zone.Interference != 0.0f)
+            {
+                zone.Properties |= ZoneProperties.Interference;
+            }
+        },
+        ["music"] = (zone, ini) =>
+        {
+            zone.Music = new IdString(ini.GetValueString());
+            zone.Properties |= ZoneProperties.Music;
+        },
+        ["spacedust"] = (zone, ini) =>
+        {
+            zone.Spacedust = new CacheString(ini.GetValueString());
+            zone.Properties |= ZoneProperties.Spacedust;
+        },
+        ["spacedust_maxparticles"] = (zone, ini) => zone.SpacedustMaxParticles = ini.GetValueInt(0),
+        ["faction"] = (zone, ini) =>
+        {
+            ReputationGroupId faction = ReputationGroupId.FromNickname(ini.GetValueString(0));
+            zone.Population.Add((faction, ini.GetValueFloat(1)));
+        },
+        ["path_label"] = (zone, ini) => zone.PathLabel = true,
+        ["visit"] = (zone, ini) => zone.SetVisit((VisitState)ini.GetValueInt(0)),
+        ["ids_name"] = (zone, ini) => zone.IdsName = (StringId)ini.GetValueInt(0),
+        ["ids_info"] = (zone, ini) => zone.IdsInfo = (StringId)ini.GetValueInt(0),
+    };
+
     public void Read(IniFileReader ini)
     {
         Properties = ZoneProperties.None;
         while (ini.ReadValue())
         {
-            if (ini.IsValue("nickname") || ini.IsValue("name"))
-            {
-                Id = new IdString(ini.GetValueString());
-            }
-            else if (ini.IsValue("pos"))
-            {
-                Transform.Translation.X = ini.GetValueFloat(0);
-                Transform.Translation.Y = ini.GetValueFloat(1);
-                Transform.Translation.Z = ini.GetValueFloat(2);
-            }
-            else if (ini.IsValue("rotate"))
-            {
-                float angleZ = ini.GetValueFloat(2);
-                float angleY = ini.GetValueFloat(1);
-                float angleX = ini.GetValueFloat(0);
-                Vector angles = new(angleX, angleY, angleZ);
-                Transform.Orientation = OrientationMatrices.FromEulerAngles(angles);
-            }
-            else if (ini.IsValue("shape"))
-            {
-                Shape = ParseZoneShape(ini.GetValueString(0));
-            }
-            else if (ini.IsValue("size"))
-            {
-                float x = ini.GetValueFloat(0);
-                float y = !ini.IsValueEmpty(1) ? ini.GetValueFloat(1) : 0.0f;
-                float z = !ini.IsValueEmpty(2) ? ini.GetValueFloat(2) : 0.0f;
-                Size = new Vector(x, y, z);
-            }
-            else if (ini.IsValue("mesh"))
-            {
-                Archetype.Load(ini.GetValueString(), ref Mesh);
-            }
-            else if (ini.IsValue("edge_fraction"))
-            {
-                float fraction = ini.GetValueFloat(0);
-                EdgeFraction = fraction < 0.0 ? 0.0f : fraction < 1.0 ? fraction : 1.0f;
-            }
-            else if (ini.IsValue("property_flags"))
-            {
-                Properties |= (ZoneProperties)(uint)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("property_fog_color"))
-            {
-                FogColor.X = (float)(ini.GetValueFloat(0) * (1.0 / 255.0));
-                FogColor.Y = (float)(ini.GetValueFloat(1) * (1.0 / 255.0));
-                FogColor.Z = (float)(ini.GetValueFloat(2) * (1.0 / 255.0));
-            }
-            else if (ini.IsValue("drag_modifier"))
-            {
-                float drag = ini.GetValueFloat(0);
-                if (drag < 1.0f)
-                {
-                    GameLog.Error($"drag modifier should be >= 1.0  in zone ({Id.GetString()}) in file ({ini.GetFileName()})");
-                }
-                DragModifier = drag < 1.0 ? 1.0f : drag;
-                if (drag > 1.0f)
-                {
-                    Properties |= ZoneProperties.Drag;
-                }
-            }
-            else if (ini.IsValue("damage"))
-            {
-                Damage = ini.GetValueFloat(0);
-                if (Damage > 0.0f)
-                {
-                    Properties |= ZoneProperties.Damage;
-                }
-            }
-            else if (ini.IsValue("interference"))
-            {
-                Interference = ini.GetValueFloat(0);
-                if (Interference != 0.0f)
-                {
-                    Properties |= ZoneProperties.Interference;
-                }
-            }
-            else if (ini.IsValue("music"))
-            {
-                Music = new IdString(ini.GetValueString());
-                Properties |= ZoneProperties.Music;
-            }
-            else if (ini.IsValue("spacedust"))
-            {
-                Spacedust = new CacheString(ini.GetValueString());
-                Properties |= ZoneProperties.Spacedust;
-            }
-            else if (ini.IsValue("spacedust_maxparticles"))
-            {
-                SpacedustMaxParticles = ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("faction"))
-            {
-                ReputationGroupId faction = ReputationGroupId.FromNickname(ini.GetValueString(0));
-                Population.Add((faction, ini.GetValueFloat(1)));
-            }
-            else if (ini.IsValue("path_label"))
-            {
-                PathLabel = true;
-            }
-            else if (ini.IsValue("visit"))
-            {
-                SetVisit((VisitState)ini.GetValueInt(0));
-            }
-            else if (ini.IsValue("ids_name"))
-            {
-                IdsName = (StringId)ini.GetValueInt(0);
-            }
-            else if (ini.IsValue("ids_info"))
-            {
-                IdsInfo = (StringId)ini.GetValueInt(0);
-            }
+            s_fields.Read(ini, this);
         }
     }
 
@@ -261,7 +237,7 @@ internal class LoadedZone : Universe.Zone
                     break;
 
                 case ZoneShape.Ellipsoid:
-                    radius = global::System.Math.Max(global::System.Math.Max(Size.X, Size.Y), Size.Z);
+                    radius = Math.Max(Math.Max(Size.X, Size.Y), Size.Z);
                     break;
 
                 case ZoneShape.Box:
@@ -277,7 +253,7 @@ internal class LoadedZone : Universe.Zone
                     break;
 
                 default:
-                    GameLog.Warning($"{s_zoneUnsupported}");
+                    Log.Warning($"{s_zoneUnsupported}");
                     break;
             }
             BoundingRadius = radius;
@@ -308,7 +284,7 @@ internal class LoadedZone : Universe.Zone
 
             case ZoneShape.Ellipsoid:
                 {
-                    float distance = global::System.MathF.Sqrt(distanceSquared);
+                    float distance = MathF.Sqrt(distanceSquared);
                     offset /= distance;
                     return GetEdgeDistance(offset) + radius >= distance;
                 }
@@ -320,7 +296,7 @@ internal class LoadedZone : Universe.Zone
             case ZoneShape.Cylinder:
                 {
                     Vector local = Matrix3.TransposeMultiply(Transform.Orientation, position - Transform.Translation);
-                    if (global::System.Math.Abs((double)local.Y) - radius <= Size.Y * 0.5)
+                    if (Math.Abs((double)local.Y) - radius <= Size.Y * 0.5)
                     {
                         float axisDistanceSquared = local.X * local.X + local.Z * local.Z;
                         return axisDistanceSquared - ((2.0f * radius + Size.X) * Size.X + radius * radius) < 0.0f;
@@ -332,7 +308,7 @@ internal class LoadedZone : Universe.Zone
                 {
                     Vector local = Matrix3.TransposeMultiply(Transform.Orientation, position - Transform.Translation);
                     float inner = Geometry.CylinderBoundingRadius(Size.Y, Size.Z);
-                    if (global::System.Math.Abs((double)local.Y) - radius <= Size.Z * 0.5)
+                    if (Math.Abs((double)local.Y) - radius <= Size.Z * 0.5)
                     {
                         float axisDistanceSquared = local.X * local.X + local.Z * local.Z;
                         return axisDistanceSquared - ((2.0f * radius + Size.X) * Size.X + radius * radius) <= 0.0f &&
@@ -345,7 +321,7 @@ internal class LoadedZone : Universe.Zone
                 return false;
 
             default:
-                GameLog.Warning($"{s_zoneUnsupported}");
+                Log.Warning($"{s_zoneUnsupported}");
                 return false;
         }
     }
@@ -373,7 +349,7 @@ internal class LoadedZone : Universe.Zone
 
             case ZoneShape.Ellipsoid:
                 {
-                    float distance = global::System.MathF.Sqrt(distanceSquared);
+                    float distance = MathF.Sqrt(distanceSquared);
                     offset /= distance;
                     return GetEdgeDistance(offset) + radius >= distance;
                 }
@@ -390,7 +366,7 @@ internal class LoadedZone : Universe.Zone
                 {
                     Vector local = Matrix3.TransposeMultiply(Transform.Orientation, position - Transform.Translation);
                     local.Y = 0.0f;
-                    return global::System.Math.Abs((double)local.Y) - radius <= Size.Y * 0.5 &&
+                    return Math.Abs((double)local.Y) - radius <= Size.Y * 0.5 &&
                         local.X * local.X + local.Z * local.Z - ((2.0f * radius + Size.X) * Size.X + radius * radius) < 0.0f;
                 }
 
@@ -399,7 +375,7 @@ internal class LoadedZone : Universe.Zone
                     Vector local = Matrix3.TransposeMultiply(Transform.Orientation, position - Transform.Translation);
                     local.Y = 0.0f;
                     float inner = Geometry.CylinderBoundingRadius(Size.Y, Size.Z);
-                    if (global::System.Math.Abs((double)local.Y) - radius <= Size.Z * 0.5)
+                    if (Math.Abs((double)local.Y) - radius <= Size.Z * 0.5)
                     {
                         float axisDistanceSquared = local.X * local.X + local.Z * local.Z;
                         return axisDistanceSquared - ((2.0f * radius + Size.X) * Size.X + radius * radius) <= 0.0f &&
@@ -412,7 +388,7 @@ internal class LoadedZone : Universe.Zone
                 return false;
 
             default:
-                GameLog.Warning($"{s_zoneUnsupported}");
+                Log.Warning($"{s_zoneUnsupported}");
                 return false;
         }
     }
@@ -430,7 +406,7 @@ internal class LoadedZone : Universe.Zone
                     Vector extent = Shape == ZoneShape.Box ? Size * 0.5f :
                         new Vector(Size.X, (float)(Size.Y * 0.5), Size.X);
                     float distanceSquared = new Geometry.OrientedBox(Transform, extent).GetDistanceSquared(position);
-                    return distanceSquared < 0.0f ? -global::System.MathF.Sqrt(-distanceSquared) : global::System.MathF.Sqrt(distanceSquared);
+                    return distanceSquared < 0.0f ? -MathF.Sqrt(-distanceSquared) : MathF.Sqrt(distanceSquared);
                 }
 
             case ZoneShape.Ellipsoid:
@@ -458,10 +434,10 @@ internal class LoadedZone : Universe.Zone
                 {
                     Vector local = default;
                     local = Matrix3.TransposeMultiply(Transform.Orientation, direction);
-                    float x = global::System.MathF.Abs(local.X) > Geometry.Epsilon ? Size.X / global::System.MathF.Abs(local.X) : FarAway;
-                    float y = global::System.MathF.Abs(local.Y) > Geometry.Epsilon ? Size.Y / global::System.MathF.Abs(local.Y) : FarAway;
-                    float z = global::System.MathF.Abs(local.Z) > Geometry.Epsilon ? Size.Z / global::System.MathF.Abs(local.Z) : FarAway;
-                    return (float)(global::System.Math.Min(global::System.Math.Min(x, y), z) * 0.5);
+                    float x = MathF.Abs(local.X) > Geometry.Epsilon ? Size.X / MathF.Abs(local.X) : FarAway;
+                    float y = MathF.Abs(local.Y) > Geometry.Epsilon ? Size.Y / MathF.Abs(local.Y) : FarAway;
+                    float z = MathF.Abs(local.Z) > Geometry.Epsilon ? Size.Z / MathF.Abs(local.Z) : FarAway;
+                    return (float)(Math.Min(Math.Min(x, y), z) * 0.5);
                 }
 
             case ZoneShape.Cylinder:
@@ -469,17 +445,17 @@ internal class LoadedZone : Universe.Zone
                 {
                     Vector local = Matrix3.TransposeMultiply(Transform.Orientation, direction);
                     float half = (float)((Shape == ZoneShape.Cylinder ? Size.Y : Size.Z) * 0.5);
-                    float y = global::System.MathF.Abs(local.Y);
-                    float corner = (float)(half / global::System.Math.Sqrt((double)(Size.X * Size.X) + half * half));
+                    float y = MathF.Abs(local.Y);
+                    float corner = (float)(half / Math.Sqrt((double)(Size.X * Size.X) + half * half));
                     if (y > corner)
                     {
                         return half / y;
                     }
-                    return Size.X / global::System.MathF.Sqrt(local.X * local.X + local.Z * local.Z);
+                    return Size.X / MathF.Sqrt(local.X * local.X + local.Z * local.Z);
                 }
 
             default:
-                GameLog.Warning($"{s_zoneUnsupported}");
+                Log.Warning($"{s_zoneUnsupported}");
                 return GetRadius();
         }
     }
@@ -497,13 +473,13 @@ internal class LoadedZone : Universe.Zone
         Geometry.TryNormalize(ref direction);
 
         float half = (float)(Size.Z * 0.5);
-        float y = global::System.MathF.Abs(direction.Y);
-        float corner = half / global::System.MathF.Sqrt(Size.X * Size.X + half * half);
+        float y = MathF.Abs(direction.Y);
+        float corner = half / MathF.Sqrt(Size.X * Size.X + half * half);
         if (y > corner)
         {
             return half / y;
         }
-        return (float)((Size.X - Size.Y) * 0.5 / global::System.MathF.Sqrt(direction.X * direction.X + direction.Z * direction.Z));
+        return (float)((Size.X - Size.Y) * 0.5 / MathF.Sqrt(direction.X * direction.X + direction.Z * direction.Z));
     }
 
     public override Vector GetEdgePoint(in Vector position)
@@ -592,7 +568,7 @@ internal class LoadedZone : Universe.Zone
             default:
                 if (Shape != ZoneShape.Sphere)
                 {
-                    GameLog.Warning($"{s_zoneUnsupported}");
+                    Log.Warning($"{s_zoneUnsupported}");
                 }
                 return Geometry.Intersect(new Geometry.Sphere(Transform.Translation, GetRadius()), segment, ref intersection);
         }

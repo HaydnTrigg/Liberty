@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
@@ -11,11 +12,10 @@ public class StaticDockingCamera : GameCamera
     public StaticDockingCamera()
     {
         Fading = false;
-        Duration = 0.0f;
         Elapsed = 0.0f;
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
+    public override bool Activate(ViewPane pane)
     {
         bool result = base.Activate(pane);
         Letterbox.Set(1.0f, 3.0f);
@@ -39,8 +39,7 @@ public class StaticDockingCamera : GameCamera
 
     public override void Update(float delta)
     {
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
         {
             Vector position = player.GetPosition();
             Matrix3 orientation = OrientationMatrices.LookYUp(position - Position);

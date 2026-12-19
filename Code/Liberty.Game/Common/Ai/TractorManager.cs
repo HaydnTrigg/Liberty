@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public class TractorManager
@@ -21,7 +23,7 @@ public class TractorManager
 
     public void Initialize()
     {
-        Pilot.RequiredShip.FindEquipment(new global::System.Span<ushort>(ref TractorId), 1, EquipType.Tractor);
+        Pilot.RequiredShip.FindEquipment(new Span<ushort>(ref TractorId), 1, EquipType.Tractor);
     }
 
     public bool TractorIn(SpaceObject? loot)
@@ -36,6 +38,12 @@ public class TractorManager
         }
         Loot.Set(loot);
         return Pilot.RequiredShip.TractorSingle(TractorId, Loot.Get(), ClientId.Local) == ObjectResult.Ok;
+    }
+
+    public bool IsPulling()
+    {
+        return Loot.Get() != null && Pilot.RequiredShip.RequireCommonObject<Ship>().EquipManager.FindById(TractorId) is TractorEquip { } tractor &&
+            tractor.IsActive();
     }
 
     public void Stop()

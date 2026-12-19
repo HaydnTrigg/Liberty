@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
@@ -13,7 +13,7 @@ public sealed class GlassMaterial : StandardMaterial
 
     public override bool IsTranslucent => false;
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         if (Material.Diffuse.W < MinimumOpacity)
         {
@@ -22,22 +22,20 @@ public sealed class GlassMaterial : StandardMaterial
         }
         base.Apply(context);
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(MaterialStates.RenderOpaque);
-        return true;
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
+        MaterialStates.Lit(ref Pipeline.States, false);
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
-        Pipeline.SetCullMode(CullMode.CounterClockwise);
-        GraphicsResult result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-        Pipeline.SetCullMode(CullMode.Clockwise);
-        if (result >= GraphicsResult.Ok)
+        Pipeline.States.CullMode = CullMode.CounterClockwise;
+        bool drawn = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+        Pipeline.States.CullMode = CullMode.Clockwise;
+        if (drawn)
         {
-            SetRenderStates(MaterialStates.RenderAlphaBlend);
-            result = Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
+            MaterialStates.Lit(ref Pipeline.States, true);
+            Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
-        return result >= GraphicsResult.Ok;
     }
 }

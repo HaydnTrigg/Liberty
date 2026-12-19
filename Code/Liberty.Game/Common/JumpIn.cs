@@ -80,7 +80,7 @@ public class JumpIn : ObjectAction, PhysicsSystem.IController
             Done = true;
             ship.BeamObject(Destination.Translation, Destination.Orientation, false);
             ship.SetThrottle(0.0f);
-            SpaceObjectDatabase? database = ship.GetObjectDatabase();
+            SpaceObjectDatabase? database = ship.ObjectDatabase;
             if (database != null)
             {
                 Universe.StarSystem? system = database.GetSystem();

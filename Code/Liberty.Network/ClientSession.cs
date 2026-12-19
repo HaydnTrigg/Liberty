@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.IO;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -12,31 +11,23 @@ namespace Liberty.Network;
 
 public sealed class ClientSession : IDisposable
 {
-    private readonly byte[] _applicationId;
-    private readonly ConcurrentQueue<NetworkEvent> _events = new();
+    private readonly record struct Event(EventKind Kind, ConnectResult Result, Memory<byte> Data);
+
+    private readonly record struct PingState(long SendTime, long ReceiveTime, uint SendCount, uint ReceiveCount, long LastDelay)
+    {
+        public static PingState Fresh => new(Environment.TickCount64, 0, 0, 0, 0);
+    }
+
+    private readonly Guid _applicationId;
+    private readonly ConcurrentQueue<Event> _events = new();
     private readonly Lock _sync = new();
-    private readonly Enumerator _enumerator;
     private Connection? _connection;
     private int _attemptNumber;
     private bool _connecting;
     private bool _disposed;
+    private PingState _ping;
 
-    private readonly Lock _pingSync = new();
-    private long _pingSendTime;
-    private long _pingReceiveTime;
-    private uint _pingSendCount;
-    private uint _pingReceiveCount;
-    private long _lastPingDelay;
-
-    public ClientSession(byte[] application)
-    {
-        if (application.Length != Protocol.ApplicationSize)
-        {
-            throw new ArgumentException($"An application id has {Protocol.ApplicationSize} bytes.", nameof(application));
-        }
-        _applicationId = application;
-        _enumerator = new Enumerator(application, answer => _events.Enqueue(new NetworkEvent(NetworkEventType.HostFound, host: answer)));
-    }
+    public ClientSession(Guid application) => _applicationId = application;
 
     public bool Connect(string host, ushort[] ports, string password, ushort sourcePort)
     {
@@ -49,8 +40,8 @@ public sealed class ClientSession : IDisposable
             }
             _connecting = true;
             thisAttempt = ++_attemptNumber;
+            _ping = PingState.Fresh;
         }
-        ResetPing();
         _ = ConnectAsync(thisAttempt, host, ports, password, sourcePort);
         return true;
     }
@@ -65,7 +56,7 @@ public sealed class ClientSession : IDisposable
             leaving = _connection;
             _connection = null;
         }
-        leaving?.Close(GoodbyeReason.Leaving);
+        leaving?.Disconnect();
         _events.Clear();
     }
 
@@ -76,48 +67,45 @@ public sealed class ClientSession : IDisposable
         {
             server = _connection;
         }
-        if (server == null || !server.Send(message))
-        {
-            return false;
-        }
-        if (NetworkTrace.Enabled)
-        {
-            NetworkTrace.Message("send", 0, message);
-        }
-        return true;
+        return server != null && server.Send(message);
     }
 
-    public bool EnumerateLan() => _enumerator.EnumerateLan();
-
-    public bool IsEnumeratingLan => _enumerator.IsEnumeratingLan;
-
-    public bool EnumerateHost(string host, ushort port, uint count) => _enumerator.EnumerateHost(host, port, count);
-
-    public void CancelEnumerations() => _enumerator.Cancel();
-
-    public NetworkEvent? Poll()
+    public void Poll(IClientHandler handler)
     {
         Ping();
-        return _events.TryDequeue(out NetworkEvent? next) ? next : null;
+        while (_events.TryDequeue(out Event next))
+        {
+            switch (next.Kind)
+            {
+                case EventKind.Connected:
+                    handler.Connected(next.Result);
+                    break;
+                case EventKind.Received:
+                    handler.Received(next.Data);
+                    break;
+                case EventKind.Disconnected:
+                    handler.Disconnected();
+                    break;
+            }
+        }
     }
 
     public uint PingDelay
     {
         get
         {
-            lock (_pingSync)
+            lock (_sync)
             {
-                if (_pingSendCount == 0)
+                if (_ping.SendCount == 0)
                 {
                     return 0;
                 }
-                if (_pingSendCount == _pingReceiveCount)
+                if (_ping.SendCount == _ping.ReceiveCount)
                 {
-                    _lastPingDelay = _pingReceiveTime - _pingSendTime;
-                    return (uint)_lastPingDelay;
+                    _ping = _ping with { LastDelay = _ping.ReceiveTime - _ping.SendTime };
+                    return (uint)_ping.LastDelay;
                 }
-                long elapsed = Environment.TickCount64 - _pingSendTime;
-                return (uint)Math.Max(elapsed, _lastPingDelay);
+                return (uint)Math.Max(Environment.TickCount64 - _ping.SendTime, _ping.LastDelay);
             }
         }
     }
@@ -125,7 +113,6 @@ public sealed class ClientSession : IDisposable
     public void Dispose()
     {
         Close();
-        _enumerator.Dispose();
         lock (_sync)
         {
             _disposed = true;
@@ -151,7 +138,7 @@ public sealed class ClientSession : IDisposable
                 }
                 _connecting = false;
                 _connection = made;
-                _events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: ConnectResult.Ok));
+                _events.Enqueue(new Event(EventKind.Connected, ConnectResult.Ok, Memory<byte>.Empty));
             }
             made.Start(Received, Closed);
             return;
@@ -163,21 +150,17 @@ public sealed class ClientSession : IDisposable
                 return;
             }
             _connecting = false;
-            _events.Enqueue(new NetworkEvent(NetworkEventType.Connected, result: result));
+            _events.Enqueue(new Event(EventKind.Connected, result, Memory<byte>.Empty));
         }
     }
 
     private async Task<(ConnectResult Result, Connection? Made)> AttemptAsync(string host, ushort port, string password, ushort sourcePort)
     {
         using CancellationTokenSource timeout = new(Protocol.ConnectTimeout);
-        Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp)
-        {
-            NoDelay = true,
-            SendBufferSize = Protocol.SendBufferSize,
-        };
+        Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
         try
         {
-            IPAddress address = await ResolveAsync(host, timeout.Token).ConfigureAwait(false);
+            IPAddress address = await Discovery.ResolveAsync(host, timeout.Token).ConfigureAwait(false);
             if (sourcePort != 0)
             {
                 socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
@@ -186,20 +169,15 @@ public sealed class ClientSession : IDisposable
             await socket.ConnectAsync(new IPEndPoint(address, port), timeout.Token).ConfigureAwait(false);
 
             Connection made = new(socket);
-            await made.WriteFrameAsync(FrameCodec.Hello(_applicationId, password), timeout.Token).ConfigureAwait(false);
+            await made.WriteAsync(FrameCodec.WriteHello(new Hello(Protocol.Version, _applicationId, password)), timeout.Token).ConfigureAwait(false);
             (FrameKind kind, byte[] body) = await made.ReadFrameAsync(timeout.Token).ConfigureAwait(false);
             if (kind == FrameKind.Welcome)
             {
                 return (ConnectResult.Ok, made);
             }
             made.Abort();
-            ConnectResult refused = kind != FrameKind.Reject || body.Length < 1 ? ConnectResult.Failed : (RejectReason)body[0] switch
-            {
-                RejectReason.SessionFull => ConnectResult.SessionFull,
-                RejectReason.InvalidPassword => ConnectResult.InvalidPassword,
-                RejectReason.WrongProtocol => ConnectResult.WrongProtocol,
-                _ => ConnectResult.Failed,
-            };
+            ConnectResult refused = kind == FrameKind.Reject && body.Length >= 1 && (ConnectResult)body[0] is not ConnectResult.Ok and
+                var reason && Enum.IsDefined(reason) ? reason : ConnectResult.Failed;
             Log.Notice($"{host}:{port} refused the connection ({refused}).");
             return (refused, null);
         }
@@ -212,32 +190,17 @@ public sealed class ClientSession : IDisposable
         }
     }
 
-    internal static async Task<IPAddress> ResolveAsync(string host, CancellationToken cancellation)
-    {
-        if (IPAddress.TryParse(host, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetwork)
-        {
-            return address;
-        }
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, cancellation).ConfigureAwait(false);
-        return addresses.FirstOrDefault() ?? throw new SocketException((int)SocketError.HostNotFound);
-    }
-
-    private void Received(Connection from, FrameKind kind, byte[] body)
+    private void Received(Connection from, FrameKind kind, Memory<byte> body)
     {
         switch (kind)
         {
             case FrameKind.Batch:
-                if (NetworkTrace.Enabled)
-                {
-                    NetworkTrace.Message("receive", 0, body);
-                }
-                _events.Enqueue(new NetworkEvent(NetworkEventType.Receive, data: body));
+                _events.Enqueue(new Event(EventKind.Received, ConnectResult.Ok, body));
                 break;
             case FrameKind.Pong:
-                lock (_pingSync)
+                lock (_sync)
                 {
-                    _pingReceiveTime = Environment.TickCount64;
-                    _pingReceiveCount++;
+                    _ping = _ping with { ReceiveTime = Environment.TickCount64, ReceiveCount = _ping.ReceiveCount + 1 };
                 }
                 break;
         }
@@ -252,45 +215,26 @@ public sealed class ClientSession : IDisposable
                 return;
             }
             _connection = null;
-            _events.Enqueue(new NetworkEvent(NetworkEventType.Disconnected));
+            _ping = PingState.Fresh;
+            _events.Enqueue(new Event(EventKind.Disconnected, ConnectResult.Ok, Memory<byte>.Empty));
         }
-        ResetPing();
     }
 
     private void Ping()
     {
         Connection? server;
+        uint sequence;
         lock (_sync)
         {
-            server = _connection;
-        }
-        if (server == null)
-        {
-            return;
-        }
-        uint sequence;
-        lock (_pingSync)
-        {
             long now = Environment.TickCount64;
-            if (_pingSendCount != _pingReceiveCount || now - _pingSendTime < Protocol.PingInterval)
+            server = _connection;
+            if (server == null || _ping.SendCount != _ping.ReceiveCount || now - _ping.SendTime < Protocol.PingInterval)
             {
                 return;
             }
-            _pingSendTime = now;
-            sequence = ++_pingSendCount;
+            sequence = _ping.SendCount + 1;
+            _ping = _ping with { SendTime = now, SendCount = sequence };
         }
         server.SendFrame(FrameCodec.Frame(FrameKind.Ping, sequence));
-    }
-
-    private void ResetPing()
-    {
-        lock (_pingSync)
-        {
-            _pingSendTime = Environment.TickCount64;
-            _pingReceiveTime = 0;
-            _pingSendCount = 0;
-            _pingReceiveCount = 0;
-            _lastPingDelay = 0;
-        }
     }
 }

@@ -4,12 +4,6 @@ namespace Liberty.Game.Content;
 
 public class VoiceInfo
 {
-    public VoiceInfo()
-    {
-        Voice = 0;
-        Flags = VoiceFlags.None;
-    }
-
     public uint Voice;
     public VoiceFlags Flags;
     public SortedDictionary<uint, uint> Lines = new();

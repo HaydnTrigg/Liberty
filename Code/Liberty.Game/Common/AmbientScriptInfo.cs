@@ -27,6 +27,6 @@ public class AmbientScriptInfo
 
     public void Destroy()
     {
-        HeapStrings.Free(ref Name);
+        Name = null;
     }
 }

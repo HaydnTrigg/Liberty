@@ -11,7 +11,7 @@ public class ServerCounterMeasure : ServerProjectile
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Countermeasure);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
         CommonSimpleObject().Open(archetype);
     }
 
@@ -83,12 +83,12 @@ public class ServerCounterMeasure : ServerProjectile
 
     public override void ProcessDamageHit(in DamageHit hit, DamageList damage)
     {
-        damage.SetDestroyed(true);
+        damage.Destroyed = true;
     }
 
     public override void ProcessMunitionImpact(MunitionImpact impact, DamageList damage)
     {
-        damage.SetDestroyed(true);
+        damage.Destroyed = true;
     }
 
     internal const int MaxObjectsInRange = 30;

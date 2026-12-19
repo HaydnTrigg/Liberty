@@ -9,7 +9,6 @@ public class GcsCombatEvent : GcsCommEvent
     public GcsCombatEvent(SystemInfo? system, GcsEventKind kind) : base(system, ObjectId.None, ObjectId.None)
     {
         this.Kind = kind;
-        Health = 0.0f;
     }
 
     public override GcsEventKind GetEventType()

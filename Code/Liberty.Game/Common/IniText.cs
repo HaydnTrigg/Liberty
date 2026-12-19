@@ -1,4 +1,5 @@
 using System;
+using Liberty.Files.Ini;
 
 namespace Liberty.Game.Common;
 
@@ -12,16 +13,16 @@ public static class IniText
 
     public static double ParseNumber(string text)
     {
-        return global::Liberty.Files.Ini.IniReader.ParseNumber(text);
+        return Numbers.ParseNumber(text);
     }
 
     public static string? Field(string text, uint index)
     {
-        return global::Liberty.Files.Ini.IniReader.CommaSeparatedField(text, index);
+        return Numbers.CommaSeparatedField(text, index).ToString();
     }
 
     public static double FieldNumber(string text, uint index)
     {
-        return LeadingNumber.Real(IniText.Field(text, index));
+        return Numbers.ParseDouble(IniText.Field(text, index));
     }
 }

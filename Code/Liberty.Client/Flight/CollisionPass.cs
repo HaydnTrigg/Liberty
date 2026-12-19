@@ -1,9 +1,12 @@
 using System;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
 public static class CollisionPass
 {
+    public static ICollisionObserver? Observer;
+
     public static void Update()
     {
         for (ClientGameObject? beam = ObjectDatabase.First(ObjectKind.Beam); beam != null; beam = beam.Next)
@@ -15,12 +18,14 @@ public static class CollisionPass
             }
         }
 
-        global::System.ReadOnlySpan<PhysicsSystem.CollisionEvent> events;
+        ReadOnlySpan<PhysicsSystem.CollisionEvent> events;
         PhysicsSystem.GetCollisions(CurrentSystem.GetId(), out events);
 
+        Observer?.Begin();
         for (int eventIndex = 0; eventIndex != events.Length; ++eventIndex)
         {
             PhysicsSystem.CollisionEvent @event = events[eventIndex];
+            Observer?.Observe(@event);
             ClientGameObject? first = null;
             ushort firstSubObject = 0;
             FindObject(@event.ObjectA, @event.PartA, ref first, ref firstSubObject);
@@ -47,6 +52,8 @@ public static class CollisionPass
             collision.Impulse = @event.Impulse;
             second.Collide(collision, first, firstSubObject);
         }
+
+        PhysicsSystem.ClearCollisions(CurrentSystem.GetId());
     }
 
     internal static void FindObject(GameObject? partner, uint part, ref ClientGameObject? gameObject, ref ushort subObject)
@@ -59,17 +66,16 @@ public static class CollisionPass
             return;
         }
 
-        EquippedObject? commonObject = EquippedObject.Cast(gameObject);
-        if (commonObject == null)
+        if (EquippedObject.Cast(gameObject) is not { } commonObject)
         {
             subObject = SubObjectIds.Root;
             return;
         }
 
-        int instance = partner.PartToInstance(part);
-        if (instance == -1)
+        EngineInstance? instance = partner.PartToInstance(part);
+        if (instance == null)
         {
-            instance = partner.GetIndex();
+            instance = partner.Instance;
         }
         subObject = commonObject.InstanceToSubObjectId(instance);
         if (!SubObjectIds.IsShieldId(subObject))

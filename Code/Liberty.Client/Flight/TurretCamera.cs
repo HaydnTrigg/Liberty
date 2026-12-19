@@ -1,6 +1,7 @@
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
 
 namespace Liberty.Client.Flight;
 
@@ -40,13 +41,13 @@ public class TurretCamera : HudCamera
         IniFileReader ini = new();
         if (!ini.Open(file))
         {
-            GameLog.Warning($"turret camera file not found '{file}'");
+            Log.Warning($"turret camera file not found '{file}'");
         }
         while (ini.ReadHeader())
         {
             if (ini.IsHeader("Turret"))
             {
-                GameLog.Warning($"[Turret] is obsolete in file {file}");
+                Log.Warning($"[Turret] is obsolete in file {file}");
             }
             else if (ini.IsHeader("TurretCamera"))
             {
@@ -76,7 +77,7 @@ public class TurretCamera : HudCamera
         }
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
+    public override bool Activate(ViewPane pane)
     {
         ((Event.IHandler)this).Add(UserCommand.LookRotateCameraLeft);
         ((Event.IHandler)this).Add(UserCommand.LookRotateCameraRight);
@@ -96,12 +97,6 @@ public class TurretCamera : HudCamera
         Transform view = Transform.Identity;
         ComputeView(ref view, 0.0f);
         SetTransform(view);
-    }
-
-    public override void Deactivate()
-    {
-        ((Event.IHandler)this).RemoveAll();
-        base.Deactivate();
     }
 
     public override void Update(float delta)
@@ -204,7 +199,7 @@ public class TurretCamera : HudCamera
             return true;
         }
 
-        bool down = KeyMap.GetState().Down;
+        bool down = KeyMap.State.Down;
         switch (@event)
         {
             case UserCommand.LookRotateCameraLeft:
@@ -234,23 +229,5 @@ public class TurretCamera : HudCamera
                 return false;
         }
         return true;
-    }
-
-    public override void FilterKeyCommand()
-    {
-        base.FilterKeyCommand();
-    }
-
-    public override void Render()
-    {
-        if (Target.Get() != null)
-        {
-            RenderOwn();
-            if (ClientConfig.IsOptionOn(ConfigOption.Hud))
-            {
-                OpenGl.Clear(color: false, depth: true);
-            }
-            base.Render();
-        }
     }
 }

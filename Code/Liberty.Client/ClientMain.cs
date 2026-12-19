@@ -10,6 +10,10 @@ using Liberty.Client.Flight;
 using Liberty.Client.Interface;
 using Liberty.Client.Network;
 using Liberty.Client.Screens;
+using Liberty.Files;
+using Liberty.Files.Ini;
+using Liberty.Platform.Interop;
+using Liberty.Video;
 
 namespace Liberty.Client;
 
@@ -22,25 +26,11 @@ public static class ClientMain
         return result;
     }
 
-    public static bool InIntro()
-    {
-        return CurrentEnvironment != null && CurrentEnvironment.GetKind() == GameEnvironmentKind.Intro;
-    }
+    public static bool InIntro() => CurrentEnvironment != null && CurrentEnvironment.GetKind() == GameEnvironmentKind.Intro;
 
-    public static bool PumpMessages(ref int exitCode)
-    {
-        return global::Liberty.Platform.MessagePump.Pump(out exitCode);
-    }
+    public static bool PumpMessages() => global::Liberty.Platform.GameWindow.Pump();
 
-    public static void RequestReturnToIntro()
-    {
-        ReturnToIntro = true;
-    }
-
-    public static bool IsReturningToIntro()
-    {
-        return ReturnToIntro;
-    }
+    public static void RequestReturnToIntro() => ReturnToIntro = true;
 
     public static void SetCharacter(in CharacterId id, bool skipAutosave)
     {
@@ -57,7 +47,7 @@ public static class ClientMain
 
     internal static GameState GetInitialState()
     {
-        bool named = LoginManager.Instance.GetAccountName().Length != 0 && LoginManager.Instance.CharacterName.Length != 0;
+        bool named = LoginManager.Instance.AccountName.Length != 0 && LoginManager.Instance.CharacterName.Length != 0;
         if (!named || !(GameMode.IsSinglePlayer() || LoginManager.IsServerValid(LoginManager.Instance.Server)))
         {
             return GameState.Intro;
@@ -69,7 +59,7 @@ public static class ClientMain
             return Player.IsDocked() ? GameState.Base : GameState.Space;
         }
 
-        GameLog.Error(Product.EnvironmentError);
+        Log.Error(Product.EnvironmentError);
         return GameState.Quit;
     }
 
@@ -120,36 +110,32 @@ public static class ClientMain
         PerformanceOptions.Shutdown();
         if (Reputation.Vibe.Count() != 0)
         {
-            GameLog.Warning($"{Reputation.Vibe.Count()} reputation entries left at shutdown");
+            Log.Warning($"{Reputation.Vibe.Count()} reputation entries left at shutdown");
         }
         ModelLibraryRegister.ReleaseAll();
         AlchemyLibraries.Shutdown();
-        global::Liberty.Files.FileSystems.DataFolder.Close();
+        DataFolder.Close();
         DALibrary.Shutdown();
         LoginManager.Instance.Cleanup();
         IdMaker.Shutdown();
         StringCache.Shutdown();
     }
 
-    internal static bool WindowMessage(nint window, uint message, long wordParameter, long longParameter, ref long result)
+    internal static bool WindowMessage(global::Liberty.Platform.WindowMessage message, nuint wParam, nint lParam, out nint result)
     {
+        result = 0;
         switch (message)
         {
-            case WindowMessages.ImeCharacter:
-                KeyMap.KeyMessage(WindowMessages.Character, wordParameter, longParameter);
-                result = 0;
-                return true;
-
-            case WindowMessages.EraseBackground:
-                if (DisplayManager.IsDeviceReady())
+            case global::Liberty.Platform.WindowMessage.EraseBackground:
+                if (DisplayManager.IsDeviceReady)
                 {
                     result = 1;
                     return true;
                 }
                 break;
 
-            case WindowMessages.ActivateApp:
-                s_applicationActive = wordParameter == 1;
+            case global::Liberty.Platform.WindowMessage.ActivateApp:
+                s_applicationActive = wParam == 1;
                 s_applicationRunning = !GameMode.IsSinglePlayer() || (ClientConfig.Current.RunInactive && !ClientConfig.Current.Display.Fullscreen) || s_applicationActive;
                 DisplayManager.Activate(s_applicationActive);
                 if (!s_applicationActive && ClientConfig.Current.Display.Fullscreen)
@@ -158,11 +144,10 @@ public static class ClientMain
                 }
                 break;
 
-            case WindowMessages.SystemKeyUp:
-                result = 0;
+            case global::Liberty.Platform.WindowMessage.SystemKeyUp:
                 return true;
 
-            case WindowMessages.NonClientHitTest:
+            case global::Liberty.Platform.WindowMessage.NonClientHitTest:
                 if (ClientConfig.Current.Display.Fullscreen)
                 {
                     result = HitTestClient;
@@ -170,14 +155,13 @@ public static class ClientMain
                 }
                 break;
 
-            case WindowMessages.SystemCommand:
-                switch (wordParameter)
+            case global::Liberty.Platform.WindowMessage.SystemCommand:
+                switch ((global::Liberty.Platform.SystemCommand)wParam)
                 {
-                    case ScreenSaveCommand:
-                        result = 0;
+                    case global::Liberty.Platform.SystemCommand.ScreenSave:
                         return true;
 
-                    case CloseCommand:
+                    case global::Liberty.Platform.SystemCommand.Close:
                         if (DisplayManager.IsInScene())
                         {
                             if (GeneralDialogs.GetError() == null && !GeneralDialogs.IsNetworkOperationOpen())
@@ -191,7 +175,6 @@ public static class ClientMain
                                     s_quitRequested = true;
                                 }
                             }
-                            result = 0;
                             return true;
                         }
                         break;
@@ -210,16 +193,13 @@ public static class ClientMain
             case GameState.Character:
                 LoadingScreen.SetClear(true);
                 LoadingScreen.Show();
-                if (environment != null)
-                {
-                    environment.Leave();
-                }
+                environment?.Leave();
                 ListServer.Disconnect();
                 if (ListServer.JoinAndLogin(ClientConfig.Current.IniFile) && LoginManager.Instance.RequestCharacters() != WaitResult.None)
                 {
                     if (!LoginManager.Instance.SelectCharacter(s_characterId))
                     {
-                        GameLog.Warning($"Selection of character id {s_characterId.FileName} failed");
+                        Log.Warning($"Selection of character id {s_characterId.FileName} failed");
                         ReturnToIntro = true;
                     }
                     else if (Player.IsDocked())
@@ -244,10 +224,7 @@ public static class ClientMain
             case GameState.Briefing:
                 LoadingScreen.SetClear(true);
                 LoadingScreen.Show();
-                if (environment != null)
-                {
-                    environment.Leave();
-                }
+                environment?.Leave();
                 environment = MissionBriefing.Get();
                 if (!environment.Enter(false))
                 {
@@ -258,10 +235,7 @@ public static class ClientMain
             case GameState.Space:
                 LoadingScreen.SetClear(true);
                 LoadingScreen.Show();
-                if (environment != null)
-                {
-                    environment.Leave();
-                }
+                environment?.Leave();
                 environment = Space.GetEnvironment();
                 if (!environment.Enter(false))
                 {
@@ -295,10 +269,7 @@ public static class ClientMain
             }
 
             case GameState.Intro:
-                if (environment != null)
-                {
-                    environment.Leave();
-                }
+                environment?.Leave();
                 environment = Intro.Get();
                 environment.Enter(false);
                 break;
@@ -307,12 +278,9 @@ public static class ClientMain
                 break;
 
             case GameState.Quit:
-                if (environment != null)
-                {
-                    environment.Leave();
-                }
+                environment?.Leave();
                 environment = null;
-                global::Liberty.Platform.Interop.User32.PostQuitMessage(0);
+                User32.PostQuitMessage(0);
                 break;
         }
         LoadingProgress.Refresh();
@@ -343,7 +311,7 @@ public static class ClientMain
             ServerConnectionLost = false;
             ServerConnected = false;
             ListServer.Disconnect();
-            if (!Intro.InServerSelect())
+            if (!Intro.InServerSelect)
             {
                 Intro.SetReturnMode(IntroReturnMode.ServerList);
                 ReturnToIntro = true;
@@ -386,7 +354,7 @@ public static class ClientMain
         }
         if (CurrentEnvironment == null)
         {
-            global::Liberty.Platform.Interop.User32.PostQuitMessage(0);
+            User32.PostQuitMessage(0);
         }
     }
 
@@ -402,7 +370,7 @@ public static class ClientMain
 
             if (string.Equals(word, "--no-sound", StringComparison.OrdinalIgnoreCase))
             {
-                global::Liberty.Audio.SoundManager.Muted = true;
+                Muted = true;
                 continue;
             }
 
@@ -416,10 +384,10 @@ public static class ClientMain
                 case 'P':
                 case 'p':
                 {
-                    int port = LeadingNumber.Integer(value);
+                    int port = Numbers.ParseClampedInt(value);
                     if (port != 0)
                     {
-                        SessionClient.SetSourcePort((uint)port);
+                        RemoteServer.RemoteGameServer.SourcePort = (ushort)port;
                     }
                     break;
                 }
@@ -431,10 +399,7 @@ public static class ClientMain
         }
     }
 
-    internal static uint MakeVersion(uint major, uint minor, uint build)
-    {
-        return (((major << 8) | (minor & 0xFF)) << 16) | (build & 0xFFFF);
-    }
+    internal static uint MakeVersion(uint major, uint minor, uint build) => (((major << 8) | (minor & 0xFF)) << 16) | (build & 0xFFFF);
 
     private static string FolderOf(string path) =>
         Path.GetDirectoryName(path) ?? throw new InvalidOperationException($"The path {path} names no folder.");
@@ -473,9 +438,9 @@ public static class ClientMain
         ClientConfig.Current.Load(commandLine);
         ListServer.LoadSettings(ClientConfig.Current.IniFile);
 
-        MainWindow = global::Liberty.Platform.GameWindow.Create(global::Liberty.Platform.Interop.User32.LoadIconW(ExeModule, GameIconId),
+        MainWindow = global::Liberty.Platform.GameWindow.Create(User32.LoadIconW(ExeModule, GameIconId),
             ClientConfig.Current.Display.Fullscreen, (int)ClientConfig.Current.Display.Width, (int)ClientConfig.Current.Display.Height,
-            s_windowHandlers).Handle;
+            WindowMessage, KeyMap.OnKey, BeforePump).Handle;
         global::Liberty.Platform.Cursor.Show(false);
 
         if (Startup(commandLine))
@@ -491,8 +456,9 @@ public static class ClientMain
             {
                 FrameTiming.Update();
                 double elapsed = FrameTiming.GetDelta();
-                if (!PumpMessages(ref result))
+                if (!PumpMessages())
                 {
+                    result = global::Liberty.Platform.GameWindow.ExitCode;
                     break;
                 }
                 if (s_applicationRunning)
@@ -505,15 +471,7 @@ public static class ClientMain
         return result;
     }
 
-    internal static bool KeyMessage(nint window, uint message, long wordParameter, long longParameter)
-    {
-        return KeyMap.KeyMessage(message, wordParameter, longParameter);
-    }
-
-    internal static void BeforePump()
-    {
-        Mouse.HandleEvents();
-    }
+    internal static void BeforePump() => Mouse.HandleEvents();
 
     internal static bool GetMachineWarnings(StringBuilder text)
     {
@@ -539,8 +497,7 @@ public static class ClientMain
 
         if (!ClientConfig.Current.SkipMachineWarnings)
         {
-            uint level = 0;
-            RenderHost.Pipeline.QueryAbility(global::Liberty.Graphics.DeviceAbility.DeviceSupportLevel, out level);
+            uint level = RenderHost.Pipeline.Abilities.SupportLevel;
             if (level != 0)
             {
                 StringId[] supportLevelTextIds = [StringId.None, (StringId)0xCD, (StringId)0xCE, (StringId)0xCF];
@@ -552,53 +509,53 @@ public static class ClientMain
         return text.Length != 0;
     }
 
-    internal static bool MachineWarningDialog(nint dialog, uint message, nuint wordParameter, string warningText)
+    internal static bool MachineWarningDialog(nint dialog, global::Liberty.Platform.WindowMessage message, nuint wordParameter, string warningText)
     {
         string text = "";
         switch (message)
         {
-            case WindowMessages.Command:
+            case global::Liberty.Platform.WindowMessage.Command:
             {
-                nint @checked = global::Liberty.Platform.Interop.User32.SendMessageW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, ShowWarningsControlId), ButtonGetCheck, 0, 0);
-                switch (wordParameter)
+                nint @checked = User32.SendMessageW(
+                    User32.GetDlgItem(dialog, ShowWarningsControlId), global::Liberty.Platform.WindowMessage.ButtonGetCheck, 0, 0);
+                switch ((global::Liberty.Platform.DialogResult)wordParameter)
                 {
-                    case OkButtonId:
-                    case YesButtonId:
+                    case global::Liberty.Platform.DialogResult.Ok:
+                    case global::Liberty.Platform.DialogResult.Yes:
                         ClientConfig.Current.SkipMachineWarnings = @checked == ButtonUnchecked;
-                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, OkButtonId);
+                        User32.EndDialog(dialog, (nint)global::Liberty.Platform.DialogResult.Ok);
                         return true;
-                    case CancelButtonId:
-                    case NoButtonId:
-                        global::Liberty.Platform.Interop.User32.EndDialog(dialog, CancelButtonId);
+                    case global::Liberty.Platform.DialogResult.Cancel:
+                    case global::Liberty.Platform.DialogResult.No:
+                        User32.EndDialog(dialog, (nint)global::Liberty.Platform.DialogResult.Cancel);
                         return true;
                 }
                 break;
             }
 
-            case WindowMessages.InitializeDialog:
+            case global::Liberty.Platform.WindowMessage.InitializeDialog:
             {
                 LoadText(WarningCaptionTextId, ref text, 256);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(dialog, text);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, WarningsTextControlId), warningText);
+                User32.SetWindowTextW(dialog, text);
+                User32.SetWindowTextW(
+                    User32.GetDlgItem(dialog, WarningsTextControlId), warningText);
 
-                nint item = global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, ShowWarningsControlId);
+                nint item = User32.GetDlgItem(dialog, ShowWarningsControlId);
                 LoadText(ShowWarningsTextId, ref text, 256);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(item, text);
-                global::Liberty.Platform.Interop.User32.SendMessageW(item, ButtonSetCheck,
+                User32.SetWindowTextW(item, text);
+                User32.SendMessageW(item, global::Liberty.Platform.WindowMessage.ButtonSetCheck,
                     (nuint)(!ClientConfig.Current.SkipMachineWarnings ? 1 : 0), 0);
-                global::Liberty.Platform.Interop.User32.EnableWindow(item, !ClientConfig.Current.SkipMachineWarnings);
+                User32.EnableWindow(item, !ClientConfig.Current.SkipMachineWarnings);
 
                 LoadText(ShowWarningsNoteTextId, ref text, 256);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, ShowWarningsNoteControlId), text);
+                User32.SetWindowTextW(
+                    User32.GetDlgItem(dialog, ShowWarningsNoteControlId), text);
                 LoadText(ResourceStrings.IdsYes, ref text, 256);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, YesButtonId), text);
+                User32.SetWindowTextW(
+                    User32.GetDlgItem(dialog, (int)global::Liberty.Platform.DialogResult.Yes), text);
                 LoadText(ResourceStrings.IdsNo, ref text, 256);
-                global::Liberty.Platform.Interop.User32.SetWindowTextW(
-                    global::Liberty.Platform.Interop.User32.GetDlgItem(dialog, NoButtonId), text);
+                User32.SetWindowTextW(
+                    User32.GetDlgItem(dialog, (int)global::Liberty.Platform.DialogResult.No), text);
                 return true;
             }
         }
@@ -614,44 +571,44 @@ public static class ClientMain
         }
 
         global::Liberty.Platform.Cursor.Show(true);
-        nint answer = global::Liberty.Platform.Dialog.Run(ExeModule, s_machineWarningsTemplate, window,
+        global::Liberty.Platform.DialogResult answer = s_machineWarningsTemplate.Run(window,
             (dialog, message, wordParameter) => MachineWarningDialog(dialog, message, wordParameter, warnings.ToString()));
         global::Liberty.Platform.Cursor.Show(false);
-        return answer == 1;
+        return answer == global::Liberty.Platform.DialogResult.Ok;
     }
 
     internal static void FatalError(StringId id, string? text)
     {
-        string caption = "";
         string message = "";
-        if (ResourceStrings.Load(FatalCaptionTextId, ref caption, 256) == 0)
+        string caption = ResourceStrings.Load(FatalCaptionTextId, 256);
+        if (caption.Length == 0)
         {
             caption = Product.FatalCaption;
         }
         FormatError(ref message, 4096, id, Product.FatalMessage, text);
         DisplayManager.Shutdown(true);
         global::Liberty.Platform.Cursor.Show(true);
-        global::Liberty.Platform.Interop.User32.MessageBoxW(MainWindow, message, caption,
-            MessageBoxSetForeground | MessageBoxIconExclamation);
-        global::System.Environment.Exit(1);
+        global::Liberty.Platform.MessageBox.Show(MainWindow, message, caption,
+            global::Liberty.Platform.MessageBoxStyle.SetForeground | global::Liberty.Platform.MessageBoxStyle.IconExclamation);
+        Environment.Exit(1);
     }
 
     internal static bool CriticalWarning(StringId id, string? text)
     {
-        string caption = "";
         string message = "";
-        if (ResourceStrings.Load(WarningCaptionTextId, ref caption, 256) == 0)
+        string caption = ResourceStrings.Load(WarningCaptionTextId, 256);
+        if (caption.Length == 0)
         {
             caption = Product.WarningCaption;
         }
         FormatError(ref message, 4096, id, Product.WarningMessage, text);
 
         global::Liberty.Platform.Cursor.Show(true);
-        if (global::Liberty.Platform.Interop.User32.MessageBoxW(MainWindow, message, caption,
-            MessageBoxSetForeground | MessageBoxIconQuestion | MessageBoxYesNo) != YesButtonId)
+        if (global::Liberty.Platform.MessageBox.Show(MainWindow, message, caption,
+            global::Liberty.Platform.MessageBoxStyle.SetForeground | global::Liberty.Platform.MessageBoxStyle.IconQuestion | global::Liberty.Platform.MessageBoxStyle.YesNo) != global::Liberty.Platform.DialogResult.Yes)
         {
             DisplayManager.Shutdown(true);
-            global::System.Environment.Exit(1);
+            Environment.Exit(1);
         }
         global::Liberty.Platform.Cursor.Show(false);
         return true;
@@ -674,51 +631,50 @@ public static class ClientMain
                 {
                     if (ini.IsValue("fonts"))
                     {
-                        Font.ReadFile(ini.GetValueString(), global::Liberty.Files.FileSystems.DataFolder.Files);
+                        Font.ReadFile(ini.GetValueString());
                     }
                     else if (ini.IsValue("rich_fonts"))
                     {
-                        RichText.LoadFonts(ini.GetValueString(), global::Liberty.Files.FileSystems.DataFolder.Files);
+                        RichText.LoadFonts(ini.GetValueString());
                     }
                     else if (ini.IsValue("sounds"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         ArchetypeClient.IniSound.LoadFile(path, false);
                     }
                     else if (ini.IsValue("voices"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         VoiceProfile.LoadFile(path);
                     }
                     else if (ini.IsValue("effects"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         EffectArchetype.Load(path, false);
                     }
                     else if (ini.IsValue("effect_shapes"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         EffectSystem.AddShapeFile(path);
                     }
                     else if (ini.IsValue("debris"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         DebrisType.Load(path, false);
                     }
                     else if (ini.IsValue("intro"))
                     {
-                        string intro = "";
-                        GamePaths.GetFileSystemPath(ref intro, ini.GetValueString(), global::Liberty.Files.FileSystems.DataFolder.Files);
+                        string intro = DataFolder.Path(ini.GetValueString());
                         Intro.LoadIni(intro);
                     }
                     else if (ini.IsValue("HUD"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         Hud.SetFile(path);
                     }
                     else if (ini.IsValue("igraph"))
                     {
-                        GamePaths.GetFileSystemPath(ref path, ini.GetValueString(), null);
+                        path = DataFolder.Path(ini.GetValueString());
                         GraphLibrary.Load(path);
                     }
                 }
@@ -734,54 +690,37 @@ public static class ClientMain
                 }
             }
         }
-        GamePaths.GetFileSystemPath(ref path, "audio\\SoundCFG.ini", null);
+        path = DataFolder.Path("audio\\SoundCFG.ini");
         Sound.ReadConfig(path);
     }
 
     internal static bool Startup(CommandLine commandLine)
     {
-        int exitCode = 0;
         if (!DALibrary.Startup())
         {
             return false;
         }
-        global::Liberty.Files.FileSystems.DataFolder.Open(ClientConfig.Current.DataPath);
-        if (!PumpMessages(ref exitCode))
+        DataFolder.Open(ClientConfig.Current.DataPath);
+        if (!PumpMessages())
         {
             return false;
         }
 
-        if (global::Liberty.Files.FileSystems.DataFolder.Files == null)
+        if (DataFolder.Root.Length == 0)
         {
-            GameLog.Error($"could not find DATA directory ({ClientConfig.Current.DataPath})");
+            Log.Error($"could not find DATA directory ({ClientConfig.Current.DataPath})");
             return false;
-        }
-        if (!EngineHost.HasHardpoint)
-        {
-            return MissingComponent("EngineHost.Hardpoint");
-        }
-        if (RenderHost.FindTextures() == null)
-        {
-            return MissingComponent("RenderHost.Textures");
         }
         if (!RenderHost.Started)
         {
             return MissingComponent("RenderHost.Pipeline");
         }
-        if (RenderHost.Alchemy == null)
-        {
-            MissingComponent("RenderHost.Alchemy");
-        }
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
 
         Timing.Initialize();
-        if (!DisplayManager.Startup())
-        {
-            FatalError(NoDirectXTextId, null);
-        }
 
         DisplayMode mode = new();
         mode.Fullscreen = true;
@@ -801,11 +740,6 @@ public static class ClientMain
             PerformanceOptions.ApplyAll();
         }
         PerformanceOptions.Save("PerfOptions.ini");
-        if (RenderHost.Alchemy != null)
-        {
-            RenderHost.Alchemy.CreateVertexBuffer();
-        }
-
         foreach (string movie in ClientConfig.Current.MovieFiles)
         {
             if (movie.Length == 0 || s_quitRequested)
@@ -834,7 +768,7 @@ public static class ClientMain
         LoadingScreen.Show();
         DrawStartupScreen(file);
         LoadingProgress.Refresh();
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
@@ -843,7 +777,7 @@ public static class ClientMain
         GameRandom.Seed(Environment.TickCount);
         if (NicknameId.Create(Product.Name) == 0)
         {
-            GameLog.Error("Failed to make the client's nickname id: there is no IdMaker instance.");
+            Log.Error("Failed to make the client's nickname id: there is no IdMaker instance.");
             return false;
         }
         LoadingProgress.Refresh();
@@ -854,14 +788,14 @@ public static class ClientMain
             return false;
         }
         LoadingProgress.Refresh();
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
 
         Chat.RegisterStyles();
         LoadData(ClientConfig.Current.IniFile);
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
@@ -870,17 +804,17 @@ public static class ClientMain
         WindowManager.Initialize((int)ClientConfig.Current.Display.Width, (int)ClientConfig.Current.Display.Height);
         InterfaceSound.Startup();
         s_rootWindow = WindowManager.CreateWindow("WinDebug", "WinDebug", null, null);
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
         Intro.Get().Init();
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
         Space.GetEnvironment().Init();
-        if (!PumpMessages(ref exitCode))
+        if (!PumpMessages())
         {
             return false;
         }
@@ -900,12 +834,10 @@ public static class ClientMain
         return true;
     }
 
-    internal static readonly global::Liberty.Platform.WindowHandlers s_windowHandlers =
-        new(WindowMessage, KeyMessage, BeforePump);
-
     internal static void LoadText(StringId textId, ref string buffer, int maxLength)
     {
-        if (ResourceStrings.Load(textId, ref buffer, maxLength) == 0)
+        buffer = ResourceStrings.Load(textId, maxLength);
+        if (buffer.Length == 0)
         {
             buffer = "";
         }
@@ -913,7 +845,8 @@ public static class ClientMain
 
     internal static void FormatError(ref string message, int size, StringId id, string fallback, string? text)
     {
-        if (ResourceStrings.Load(id, ref message, size) == 0)
+        message = ResourceStrings.Load(id, size);
+        if (message.Length == 0)
         {
             message = fallback;
         }
@@ -927,7 +860,7 @@ public static class ClientMain
 
     internal static bool MissingComponent(string? name)
     {
-        GameLog.Error($"missing component ({name})");
+        Log.Error($"missing component ({name})");
         return false;
     }
 
@@ -955,26 +888,23 @@ public static class ClientMain
 
     internal static bool PlayMovie(string path)
     {
-        global::Liberty.Video.MoviePlayer? movie = global::Liberty.Video.MoviePlayer.Open(path);
+        using MoviePlayer movie = MoviePlayer.Open(path);
         MoviePicture picture = new();
-        global::Liberty.Video.VideoFrame frame = default;
         int shownFrameNumber = 0;
-        int exitCode = 0;
         bool running = true;
-        while (movie != null && !s_quitRequested && movie.Update(ref frame))
+        while (!s_quitRequested && movie.Update())
         {
-            if (frame.Number != shownFrameNumber)
+            if (movie.FramesShown != shownFrameNumber)
             {
-                shownFrameNumber = frame.Number;
-                picture.Show(frame);
+                shownFrameNumber = movie.FramesShown;
+                picture.Show(movie.Frame);
             }
-            if (!PumpMessages(ref exitCode))
+            if (!PumpMessages())
             {
                 running = false;
                 break;
             }
         }
-        movie?.Dispose();
         picture.Delete();
         return running;
     }
@@ -1012,30 +942,11 @@ public static class ClientMain
 
     public class DataConfigPump : DataConfig.ProgressCallback
     {
-        public override bool Progress()
-        {
-            int exitCode = 0;
-            return PumpMessages(ref exitCode);
-        }
+        public override bool Progress() => PumpMessages();
     }
 
     private const int HitTestClient = 1;
-    private const int ScreenSaveCommand = 0xF140;
-    private const int CloseCommand = 0xF060;
-    private const int OkButtonId = 1;
-    private const int CancelButtonId = 2;
-    private const int YesButtonId = 6;
-    private const int NoButtonId = 7;
-    private const uint ButtonGetCheck = 0x00F0;
-    private const uint ButtonSetCheck = 0x00F1;
     private const int ButtonUnchecked = 0;
-    private const uint ButtonAutoCheckBox = 0x0003;
-    private const uint ButtonLeft = 0x0100;
-    private const uint WindowTabStop = 0x00010000;
-    private const uint MessageBoxYesNo = 0x00000004;
-    private const uint MessageBoxIconQuestion = 0x00000020;
-    private const uint MessageBoxIconExclamation = 0x00000030;
-    private const uint MessageBoxSetForeground = 0x00010000;
     internal const StringId LowMemoryTextId = (StringId)0xCB;
     internal const StringId LowVirtualMemoryTextId = (StringId)0xD6;
     internal const StringId FatalCaptionTextId = (StringId)0xD1;
@@ -1049,35 +960,34 @@ public static class ClientMain
     internal const int WarningsTextControlId = 0x83;
     internal const int ShowWarningsControlId = 0x84;
     internal const int ShowWarningsNoteControlId = 0x85;
-    internal static readonly byte[] s_machineWarningsTemplate = new global::Liberty.Platform.DialogTemplate(
+    internal static readonly global::Liberty.Platform.DialogTemplate s_machineWarningsTemplate = new global::Liberty.Platform.DialogTemplate(
             global::Liberty.Platform.DialogTemplate.ModalStyle, 0, 0, 257, 159, "Dialog", 8, "MS Sans Serif")
-        .DefaultPushButton("&Yes", YesButtonId, 67, 115, 50, 14)
-        .PushButton("&No", NoButtonId, 140, 115, 50, 14)
-        .Button("Perform this check every time the application runs?", ShowWarningsControlId,
-            ButtonAutoCheckBox | ButtonLeft | WindowTabStop, 7, 136, 177, 17)
+        .DefaultPushButton("&Yes", (ushort)global::Liberty.Platform.DialogResult.Yes, 67, 115, 50, 14)
+        .PushButton("&No", (ushort)global::Liberty.Platform.DialogResult.No, 140, 115, 50, 14)
+        .LeftCheckBox("Perform this check every time the application runs?", ShowWarningsControlId, 7, 136, 177, 17)
         .LeftText("Would you like to continue?", ShowWarningsNoteControlId, 84, 98, 89, 8)
-        .LeftText("Static", WarningsTextControlId, 7, 8, 243, 83)
-        .ToArray();
+        .LeftText("Static", WarningsTextControlId, 7, 8, 243, 83);
     internal const int GameIconId = 32512;
     internal const int MinPhysicalMegabytes = 120;
     internal const int MinVirtualMegabytes = 400;
     private static IServer? s_server;
     internal static IServer? s_lastServer;
     internal static Window3D? s_rootWindow;
-    internal static GameState s_pendingState = GameState.None;
-    internal static bool s_mainLoopRunning = false;
-    internal static bool s_quitRequested = false;
+    internal static GameState s_pendingState;
+    internal static bool s_mainLoopRunning;
+    internal static bool s_quitRequested;
     internal static CharacterId s_characterId = new();
     internal static bool s_applicationRunning = true;
     internal static bool s_applicationActive = true;
     public static nint MainWindow;
     public static nint ExeModule;
     public static GameEnvironment? CurrentEnvironment;
-    public static uint ClientVersion = 0;
-    public static bool ZeroDifficultyScale = false;
-    public static bool ServerConnected = false;
-    public static bool ServerConnectionLost = false;
-    public static bool ReturnToIntro = false;
+    public static uint ClientVersion;
+    public static bool ZeroDifficultyScale;
+    public static bool Muted;
+    public static bool ServerConnected;
+    public static bool ServerConnectionLost;
+    public static bool ReturnToIntro;
     [AllowNull]
     public static IServer Server
     {

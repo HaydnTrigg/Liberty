@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
@@ -12,11 +13,7 @@ public class GcsLine
     {
         Sender = sender;
         Receiver = receiver;
-        Voice = 0;
-        CostumeId = 0;
         System = system;
-        TextId = StringId.None;
-        SenderNameId = StringId.None;
     }
 
     protected virtual void Destruct()
@@ -37,7 +34,7 @@ public class GcsLine
 
     public SystemInfo? System;
 
-    public SystemInfo RequiredSystem => System ?? throw new global::System.InvalidOperationException("The comm line has no system.");
+    public SystemInfo RequiredSystem => System ?? throw new InvalidOperationException("The comm line has no system.");
 
     public StringId TextId;
 
@@ -51,7 +48,7 @@ public class GcsLine
     public virtual void Send()
     {
         int count = Lines.Count;
-        global::System.Span<uint> ids = stackalloc uint[16];
+        Span<uint> ids = stackalloc uint[16];
         for (int lineIndex = 0; lineIndex < count; lineIndex++)
         {
             ids[lineIndex] = Lines[lineIndex];

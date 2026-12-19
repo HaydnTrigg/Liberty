@@ -1,72 +1,26 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.InteropServices;
-using Liberty.Engine.Components;
 using Liberty.Engine.Meshes;
 using Liberty.Files.Utf;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials;
 
-public sealed class MaterialAnimation : IMaterialAnimations
+public sealed class MaterialAnimation
 {
-    private sealed class Instance(MaterialAnimation library, MaterialAnimationData animation) : IMaterialAnimation
-    {
-        private float _time;
-        private int _frame;
-
-        public void Update(float seconds)
-        {
-            if (seconds <= 0.0f || animation.Deltas.Length == 0)
-            {
-                return;
-            }
-            _time += seconds;
-            while (_time > animation.Deltas[_frame].Duration)
-            {
-                _time -= animation.Deltas[_frame].Duration;
-                if (++_frame >= animation.Deltas.Length)
-                {
-                    _frame = 0;
-                }
-            }
-        }
-
-        public bool GetTransform(Span<float> matrix)
-        {
-            if (animation.Deltas.Length == 0)
-            {
-                return false;
-            }
-            for (int index = 0; index < 16; index++)
-            {
-                matrix[index] = index % 5 == 0 ? 1.0f : 0.0f;
-            }
-            MaterialAnimationKey key = _frame != 0 ? animation.Keys[_frame - 1] : default;
-            MaterialAnimationDelta delta = animation.Deltas[_frame];
-            matrix[2] = delta.UOffset * _time + key.UOffset;
-            matrix[6] = delta.VOffset * _time + key.VOffset;
-            matrix[0] = delta.UScale * _time + key.UScale + 1.0f;
-            matrix[5] = delta.VScale * _time + key.VScale + 1.0f;
-            return true;
-        }
-
-        public void Release() => library._instances.Remove(this);
-    }
-
     private readonly SortedDictionary<uint, MaterialAnimationData> _animations = [];
-    private readonly List<Instance> _instances = [];
+    private readonly List<MaterialAnimationInstance> _instances = [];
 
-    public List<MaterialAnimationData>? LoadLibrary(Liberty.Files.FileSystems.FileSystem? files) =>
-        files is UtfFileSystem utf ? LoadLibrary(utf.Archive, utf.CurrentEntry) : null;
-
-    public List<MaterialAnimationData>? LoadLibrary(UtfArchive archive, UtfEntry directory)
+    public List<MaterialAnimationData>? LoadLibrary(UtfEntry? directory)
     {
-        if (MeshFile.Directory(directory, "MaterialAnim") is not UtfEntry folder)
+        if (directory?.Directory("MaterialAnim") is not UtfEntry folder)
         {
             return null;
         }
         List<MaterialAnimationData>? loaded = null;
-        foreach (UtfEntry child in archive.Children(folder))
+        foreach (UtfEntry child in folder.Children)
         {
             string name = child.Name;
             if (!child.IsDirectory || name.StartsWith('.'))
@@ -83,14 +37,14 @@ public sealed class MaterialAnimation : IMaterialAnimations
 
     private static MaterialAnimationData Read(UtfEntry directory, uint crc)
     {
-        uint count = MeshFile.Read(directory, "MACount") is byte[] { Length: >= 4 } countBytes ? BitConverter.ToUInt32(countBytes) : 0;
+        uint count = directory.ReadAll("MACount") is byte[] { Length: >= 4 } countBytes ? BitConverter.ToUInt32(countBytes) : 0;
         if (count == 0)
         {
             return new MaterialAnimationData(crc, 0, [], []);
         }
-        uint flags = MeshFile.Read(directory, "MAFlags") is byte[] { Length: >= 4 } flagBytes ? BitConverter.ToUInt32(flagBytes) : 0;
-        MaterialAnimationDelta[] deltas = MeshFile.Read(directory, "MADeltas") is byte[] deltaBytes ? ReadArray<MaterialAnimationDelta>(deltaBytes, (int)count) : [];
-        return new MaterialAnimationData(crc, flags, deltas, ReadArray<MaterialAnimationKey>(MeshFile.Read(directory, "MAKeys"), (int)count - 1));
+        uint flags = directory.ReadAll("MAFlags") is byte[] { Length: >= 4 } flagBytes ? BitConverter.ToUInt32(flagBytes) : 0;
+        MaterialAnimationDelta[] deltas = directory.ReadAll("MADeltas") is byte[] deltaBytes ? ReadArray<MaterialAnimationDelta>(deltaBytes, (int)count) : [];
+        return new MaterialAnimationData(crc, flags, deltas, ReadArray<MaterialAnimationKey>(directory.ReadAll("MAKeys"), (int)count - 1));
     }
 
     private static T[] ReadArray<T>(byte[]? bytes, int count) where T : struct
@@ -112,20 +66,22 @@ public sealed class MaterialAnimation : IMaterialAnimations
         }
     }
 
-    public IMaterialAnimation? CreateInstance(uint nameCrc)
+    public MaterialAnimationInstance? CreateInstance(uint nameCrc)
     {
         if (!_animations.TryGetValue(nameCrc, out MaterialAnimationData? animation))
         {
             return null;
         }
-        Instance instance = new(this, animation);
+        MaterialAnimationInstance instance = new(this, animation);
         _instances.Add(instance);
         return instance;
     }
 
+    internal void Remove(MaterialAnimationInstance instance) => _instances.Remove(instance);
+
     public void Update(float seconds)
     {
-        foreach (Instance instance in _instances)
+        foreach (MaterialAnimationInstance instance in _instances)
         {
             instance.Update(seconds);
         }

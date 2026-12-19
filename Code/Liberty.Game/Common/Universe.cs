@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Liberty.Files;
 
 namespace Liberty.Game.Common;
 
@@ -282,20 +283,13 @@ public static class Universe
         if (s_startupCount == 0)
         {
             s_theUniverse.Clear();
-            if (s_universeFileSystem != null)
-            {
-                s_universeFileSystem.Release();
-                s_universeFileSystem = null;
-            }
-
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, fileName, global::Liberty.Files.FileSystems.DataFolder.Files);
+            string path = DataFolder.Path(fileName);
             string directory = path[..(path.LastIndexOfAny(['\\', '/']) + 1)];
-            s_universeFileSystem = OpenFileSystem(directory);
+            s_universeFolder = Directory.Exists(directory) ? directory : null;
 
             if (s_theUniverse.Create(path) == 0)
             {
-                GameLog.Error($"could not create universe '{path}'");
+                Log.Error($"could not create universe '{path}'");
             }
         }
         s_startupCount++;
@@ -306,24 +300,13 @@ public static class Universe
         if (--s_startupCount == 0)
         {
             s_theUniverse.Clear();
-            if (s_universeFileSystem != null)
-            {
-                s_universeFileSystem.Release();
-                s_universeFileSystem = null;
-            }
+            s_universeFolder = null;
         }
     }
 
     public static void GetFilename(ref string path, string fileName)
     {
-        if (s_universeFileSystem != null)
-        {
-            path = Path.Join(s_universeFileSystem.GetFileName(), fileName);
-        }
-        else
-        {
-            path = fileName;
-        }
+        path = s_universeFolder != null ? Path.Join(s_universeFolder, fileName) : fileName;
     }
 
     public static uint GetSystemCount()
@@ -387,7 +370,7 @@ public static class Universe
     {
         if (!s_theUniverse.Zones.TryGetValue(id, out LoadedZone? zone))
         {
-            GameLog.Warning($"GetZone({id}) failed");
+            Log.Warning($"GetZone({id}) failed");
             return null;
         }
         return zone;
@@ -397,7 +380,7 @@ public static class Universe
     {
         if (!s_theUniverse.Zones.TryGetValue(NicknameId.Create(nickname), out LoadedZone? zone))
         {
-            GameLog.Warning($"GetZone({nickname}) failed");
+            Log.Warning($"GetZone({nickname}) failed");
             return null;
         }
         return zone;
@@ -407,7 +390,7 @@ public static class Universe
     {
         if (!s_theUniverse.Zones.TryGetValue(NicknameId.Create(nickname), out LoadedZone? zone))
         {
-            GameLog.Warning($"GetWritableZone({nickname}) failed");
+            Log.Warning($"GetWritableZone({nickname}) failed");
             return null;
         }
         return zone;
@@ -419,15 +402,7 @@ public static class Universe
 
     internal static IEnumerator<LoadedBase>? s_baseIterator;
 
-    internal static global::Liberty.Files.FileSystems.FileSystem? s_universeFileSystem;
+    internal static string? s_universeFolder;
 
     internal static int s_startupCount = 0;
-
-    internal static global::Liberty.Files.FileSystems.FileSystem? OpenFileSystem(string? directory)
-    {
-        global::Liberty.Files.FileSystems.OpenDescription description = new(directory, "DOS");
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem;
-        return global::Liberty.Files.FileSystems.FileSystemFactory.Create(description, out fileSystem) ==
-            global::Liberty.Files.FileSystems.GeneralResult.Ok ? fileSystem : null;
-    }
 }

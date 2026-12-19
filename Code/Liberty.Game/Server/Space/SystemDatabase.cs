@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Liberty.Game.Server.Players;
 
 namespace Liberty.Game.Server.Space;
@@ -6,7 +8,7 @@ public static class SystemDatabase
 {
     public static void Startup()
     {
-        global::System.Collections.Generic.SortedDictionary<SystemId, StarSystem> systems = ServerModule.Current._systemMap;
+        SortedDictionary<SystemId, StarSystem> systems = ServerModule.Current._systemMap;
         for (Universe.StarSystem? system = Universe.GetFirstSystem(); system != null; system = Universe.GetNextSystem())
         {
             if (!systems.TryGetValue(system.GetId(), out StarSystem? starSystem))
@@ -28,7 +30,7 @@ public static class SystemDatabase
                 system.Shutdown();
             }
         }
-        foreach (StarSystem system in global::System.Linq.Enumerable.Reverse(module._systemMap.Values))
+        foreach (StarSystem system in Enumerable.Reverse(module._systemMap.Values))
         {
             system.Delete();
         }
@@ -44,7 +46,7 @@ public static class SystemDatabase
             AnimationDatabase.Update(delta);
         }
 
-        global::System.Collections.Generic.HashSet<SystemId> updated = new();
+        HashSet<SystemId> updated = new();
         for (PlayerData? player = ServerModule.Current.Players.NextActivePlayer(null); player != null; player = ServerModule.Current.Players.NextActivePlayer(player))
         {
             if (!updated.Add(player.System))
@@ -62,16 +64,16 @@ public static class SystemDatabase
     internal static StarSystem CopyOfNewSystem()
     {
         StarSystem system = new();
-        system.Ships = system.Ships.Clone();
-        system.Loot = system.Loot.Clone();
-        system.Solars = system.Solars.Clone();
-        system.Guided = system.Guided.Clone();
-        system.Bullets = system.Bullets.Clone();
-        system.Mines = system.Mines.Clone();
-        system.CounterMeasures = system.CounterMeasures.Clone();
-        system.Asteroids = system.Asteroids.Clone();
-        system.Active = system.Active.Clone();
-        system.Dead = system.Dead.Clone();
+        system.Ships = [];
+        system.Loot = [];
+        system.Solars = [];
+        system.Guided = [];
+        system.Bullets = [];
+        system.Mines = [];
+        system.CounterMeasures = [];
+        system.Asteroids = [];
+        system.Active = [];
+        system.Dead = [];
         return system;
     }
 }

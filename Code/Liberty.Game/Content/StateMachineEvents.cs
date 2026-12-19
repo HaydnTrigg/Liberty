@@ -18,7 +18,7 @@ public static class StateMachineEvents
         {
             return null;
         }
-        int deliveryState = message.GetDeliveryState();
+        int deliveryState = message.DeliveryState;
         return deliveryState == IStateMachine.AnyState || deliveryState == state ? message : null;
     }
 

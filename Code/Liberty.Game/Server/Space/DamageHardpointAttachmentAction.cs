@@ -4,7 +4,6 @@ public class DamageHardpointAttachmentAction : ServerFuseAction
 {
     public DamageHardpointAttachmentAction()
     {
-        Hitpoints = 0;
         Relative = true;
     }
 

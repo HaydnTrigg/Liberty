@@ -9,7 +9,6 @@ public class ObjectObjective : MissionObjective
     public ObjectObjective(Mission? mission) : base(mission)
     {
         Reputation = -1;
-        System = SystemId.None;
     }
 
     public override MissionObjectiveType GetObjectiveType()

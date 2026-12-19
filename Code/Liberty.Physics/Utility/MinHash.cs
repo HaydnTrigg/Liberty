@@ -8,13 +8,14 @@ internal class MinHash
 	internal uint _bucketCount;
 	private MinHashElement?[] _minimumTree;
 	internal MinHashElement?[] _buckets;
+	private MinHashElement? _free;
 
 	public int ElementCount;
 
-	public object? FindMinElement() { return _minimumTree[1]?.Element; }
+	public object? FindMinElement() => _minimumTree[1]?.Element;
 	private MinHashElement Minimum => _minimumTree[1] ?? throw new InvalidOperationException("The hash is empty.");
 
-	public float FindMinValue() { return Minimum.Value; }
+	public float FindMinValue() => Minimum.Value;
 
 	private static int s_sortCounter = 1;
 
@@ -54,21 +55,19 @@ internal class MinHash
 
 	private void UpdateTreeForRemovedMinimum(MinHashElement element, int index)
 	{
+		MinHashElement? newMinimum = _buckets[index];
+		if (newMinimum != null)
 		{
-			MinHashElement? newMinimum = _buckets[index];
-			if (newMinimum != null)
+			for (MinHashElement? candidate = newMinimum.Next; candidate != null; candidate = candidate.Next)
 			{
-				for (MinHashElement? candidate = newMinimum.Next; candidate != null; candidate = candidate.Next)
+				if (candidate.Value < newMinimum.Value ||
+					(candidate.Value == newMinimum.Value && candidate.SortIndex < newMinimum.SortIndex))
 				{
-					if (candidate.Value < newMinimum.Value ||
-						(candidate.Value == newMinimum.Value && candidate.SortIndex < newMinimum.SortIndex))
-					{
-						newMinimum = candidate;
-					}
+					newMinimum = candidate;
 				}
 			}
-			_minimumTree[_bucketCount + index] = newMinimum;
 		}
+		_minimumTree[_bucketCount + index] = newMinimum;
 
 		uint height;
 		index += (int)_bucketCount;
@@ -103,10 +102,33 @@ internal class MinHash
 		}
 	}
 
+	public void Clear()
+	{
+		for (int bucketIndex = 0; bucketIndex < _bucketCount; bucketIndex++)
+		{
+			while (_buckets[bucketIndex] is { } element)
+			{
+				_buckets[bucketIndex] = element.Next;
+				Free(element);
+			}
+		}
+		Array.Clear(_minimumTree);
+		ElementCount = 0;
+	}
+
+	private void Free(MinHashElement element)
+	{
+		element.Element = null;
+		element.Next = _free;
+		_free = element;
+	}
+
 	public void Add(object element, float value)
 	{
 		int bucketIndex = BucketIndex(element);
-		MinHashElement newElement = new MinHashElement { Element = element };
+		MinHashElement newElement = _free ?? new MinHashElement();
+		_free = newElement.Next;
+		newElement.Element = element;
 		newElement.SortIndex = s_sortCounter++;
 		newElement.Next = _buckets[bucketIndex];
 		_buckets[bucketIndex] = newElement;
@@ -139,7 +161,7 @@ internal class MinHash
 				{
 					UpdateTreeForRemovedMinimum(current, bucketIndex);
 				}
-				current = null;
+				Free(current);
 				ElementCount--;
 				return;
 			}

@@ -66,16 +66,13 @@ public class EncounterFormation
 
     public EncounterFormation(IniFileReader ini)
     {
-        HasFeelingToFormation = false;
         Reroll = RerollFrequency.Every;
         Feeling = FormationFeeling.Any;
         TargetFormationIndex = -1;
         Faction = ReputationGroupId.None;
-        Behavior = MetaBehaviorType.None;
         CreationDistance = 1500.0;
         TimesToCreate = -1;
         AllowSimultaneous = true;
-        CreatedSinceReroll = 0;
         Longevity = DefaultLongevity;
         Arrival.UnionWith(Enum.GetValues<ArrivalMethod>());
         Read(ini);

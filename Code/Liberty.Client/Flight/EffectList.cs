@@ -1,22 +1,15 @@
 using System.Collections.Generic;
+using Liberty.Engine.Scene;
 
 namespace Liberty.Client.Flight;
 
 public class EffectList
 {
-    protected virtual void Destruct()
-    {
-        Clear(EffectType.None);
-    }
+    public virtual void Delete() => Clear(EffectType.None);
 
-    public void Delete() => Destruct();
+    public readonly List<EffectInstance> Instances = [];
 
-    public List<EffectInstance> Instances = [];
-
-    public void Add(EffectInstance instance)
-    {
-        Instances.Add(instance.Clone());
-    }
+    public void Add(EffectInstance instance) => Instances.Add(instance.Clone());
 
     public bool Remove(EffectInstance instance)
     {
@@ -44,10 +37,7 @@ public class EffectList
             }
             else
             {
-                if (instance.Effect != null)
-                {
-                    instance.Effect.Show();
-                }
+                instance.Effect?.Show();
                 instanceIndex++;
             }
         }
@@ -69,13 +59,13 @@ public class EffectList
         Instances.Clear();
     }
 
-    public void Transfer(int rootInstance, ClientGameObject? target)
+    public void Transfer(EngineInstance? rootInstance, ClientGameObject? target)
     {
         for (int instanceIndex = 0; instanceIndex < Instances.Count;)
         {
             EffectInstance instance = Instances[instanceIndex];
 
-            int attachedInstance = -1;
+            EngineInstance? attachedInstance = null;
             if (instance.Effect != null)
             {
                 attachedInstance = instance.Effect.AttachedInstance;
@@ -89,7 +79,7 @@ public class EffectList
                 attachedInstance = instance.Light.Instance;
             }
 
-            if (attachedInstance != -1 && Hierarchy.IsDescendant(rootInstance, attachedInstance))
+            if (attachedInstance != null && (attachedInstance == rootInstance || Hierarchy.IsDescendant(rootInstance, attachedInstance)))
             {
                 if (target == null)
                 {
@@ -98,10 +88,7 @@ public class EffectList
                 else if (instance.Alive())
                 {
                     target.Effects.Add(instance);
-                    if (instance.Effect != null)
-                    {
-                        instance.Effect.SetOwner(target);
-                    }
+                    instance.Effect?.SetOwner(target);
                 }
                 else
                 {

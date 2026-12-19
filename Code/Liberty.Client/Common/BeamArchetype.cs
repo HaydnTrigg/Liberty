@@ -62,23 +62,15 @@ public class BeamArchetype
             }
         }
 
-        if (beam != null)
-        {
-            beam.Validate();
-        }
+        beam?.Validate();
     }
 
-    public static BeamArchetype? Find(in CacheString nickname)
-    {
-        return BeamArchetype.s_beams.GetValueOrDefault(nickname.Value);
-    }
+    public static BeamArchetype? Find(in CacheString nickname) => BeamArchetype.s_beams.GetValueOrDefault(nickname.Value);
 
-    internal static SortedDictionary<string, BeamArchetype> s_beams = new(StringComparer.Ordinal);
+    internal static readonly SortedDictionary<string, BeamArchetype> s_beams = new(StringComparer.Ordinal);
 
     public BeamArchetype()
     {
-        HeadTexture = BeamHeadTexture.Star;
-        TrailTexture = BeamTrailTexture.Wide;
         TipColor = new Vector(1.0f, 1.0f, 1.0f);
         TailColor = new Vector(1.0f, 1.0f, 1.0f);
         CoreColor = new Vector(1.0f, 1.0f, 1.0f);

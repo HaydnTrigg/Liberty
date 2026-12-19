@@ -1,5 +1,8 @@
+using System;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Engine.Cameras;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Screens;
 
@@ -12,10 +15,7 @@ public class ToolTip : TextWindow
         Window = this;
     }
 
-    public override bool HitTest(in Vector mouse)
-    {
-        return false;
-    }
+    public override bool HitTest(in Vector mouse) => false;
 
     public bool IsShownTip(ToolTipInfo tip)
     {
@@ -32,7 +32,7 @@ public class ToolTip : TextWindow
         Dismissed = false;
     }
 
-    public ToolTipInfo ShownTip = new();
+    public readonly ToolTipInfo ShownTip = new();
 
     public bool WasShown;
 
@@ -46,14 +46,14 @@ public class ToolTip : TextWindow
 
     public static ToolTip? Window;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         if (Window == this)
         {
             Window = null;
         }
         ShownTip.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public new void Initialize()
@@ -91,8 +91,8 @@ public class ToolTip : TextWindow
         string tipText;
         if (tip.Text.Value == null)
         {
-            string buffer = "";
-            if (ResourceStrings.Load(ShownTip.TextId, ref buffer, 128) == 0)
+            string buffer = ResourceStrings.Load(ShownTip.TextId, 128);
+            if (buffer.Length == 0)
             {
                 buffer = "";
             }
@@ -110,7 +110,7 @@ public class ToolTip : TextWindow
         }
 
         KeyBinding binding = new();
-        if (tip.Command != UserCommand.None && KeyMap.FindBinding(tip.Command, binding) && binding.Key != 0)
+        if (tip.Command != UserCommand.None && KeyMap.FindBinding(tip.Command, binding) && binding.Key != VirtualKey.None)
         {
             string name = "";
             KeyMap.GetKeyName(binding, ref name, 256);
@@ -125,10 +125,10 @@ public class ToolTip : TextWindow
 
     public void Place(ToolTipInfo tip)
     {
-        global::Liberty.Engine.Cameras.ViewPane pane = WindowManager.Camera.Pane;
+        ViewPane pane = WindowManager.Camera.Pane;
         Vector topLeft = MouseRay.ScreenToWorld(WindowManager.Camera, (float)pane.Left, (float)pane.Top);
         Vector bottomRight = MouseRay.PixelToWorld(WindowManager.Camera, pane.Right, pane.Bottom);
-        Vector position = WindowManager.GetMousePosition();
+        Vector position = WindowManager.MousePosition;
 
         position = position * (-1.0f / position.Z);
         topLeft = topLeft * (-1.0f / topLeft.Z);
@@ -173,7 +173,7 @@ public class ToolTip : TextWindow
         }
         Requested = false;
 
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
             HideTip();
             return;
@@ -218,7 +218,7 @@ public class ToolTip : TextWindow
     public void Request(ToolTipInfo tip)
     {
         Requested = true;
-        if (!Mouse.IsEnabled())
+        if (!Mouse.IsEnabled)
         {
             HideTip();
             return;
@@ -273,14 +273,14 @@ public class ToolTip : TextWindow
         Height = (float)textSize.Height;
 
         ScreenPoint screenPosition = Font.ToScreen(Transform.Translation);
-        DrawBox(global::System.MathF.Floor(screenPosition.X), global::System.MathF.Floor(screenPosition.Y), Width + 3.0f, Height + 2.0f, BackColor);
+        DrawBox(MathF.Floor(screenPosition.X), MathF.Floor(screenPosition.Y), Width + 3.0f, Height + 2.0f, BackColor);
 
         Font.SetColor(Color);
         TextBox box = new();
         box.X = screenPosition.X + 1.0f;
         box.Y = screenPosition.Y;
-        box.Width = GetWidth();
-        box.Height = GetHeight();
+        box.Width = Width;
+        box.Height = Height;
         box.HorizontalAlign = TextAlignment.Center;
         box.VerticalAlign = TextAlignment.Near;
         box.Draw(Text, 0.0f, 0.0f);
@@ -372,5 +372,5 @@ public class ToolTip : TextWindow
 
     internal const float LineHeight = -42.0f;
 
-    internal static global::Liberty.Platform.Interop.Point s_lastMousePosition = new global::Liberty.Platform.Interop.Point { X = 0, Y = 0 };
+    internal static Point s_lastMousePosition = new Point { X = 0, Y = 0 };
 }

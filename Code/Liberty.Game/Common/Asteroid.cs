@@ -4,14 +4,6 @@ public class Asteroid : SimpleObject
 {
     public new class CreateParameters : SimpleObject.CreateParameters
     {
-        public CreateParameters()
-        {
-            AsteroidId = 0;
-            CubeId = 0;
-            Mine = false;
-            InstantKill = false;
-        }
-
         public uint AsteroidId;
         public uint CubeId;
         public bool Mine;
@@ -45,8 +37,6 @@ public class Asteroid : SimpleObject
 
     public Asteroid() : base(GameObject.Class.Asteroid)
     {
-        AsteroidId = 0;
-        AsteroidSystem = SystemId.None;
     }
 
     protected override void Destruct()

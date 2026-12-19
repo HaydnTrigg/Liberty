@@ -2,23 +2,27 @@ using System.Collections.Generic;
 
 namespace Liberty.Graphics.Textures;
 
-internal sealed class TextureObject(uint id, string name)
+public sealed class TextureObject
 {
-    public uint Id { get; } = id;
+    public static readonly TextureObject None = new("");
 
-    public string Name { get; set; } = name;
+    internal TextureObject(string name) => Name = name;
 
-    public int ReferenceCount { get; set; }
+    internal bool Loaded { get; set; }
 
-    public uint PipelineTexture { get; set; } = TextureLibrary.NoTexture;
+    internal string Name { get; set; }
 
-    public float FramesPerSecond { get; set; }
+    internal int ReferenceCount { get; set; }
 
-    public List<FrameRecord> Frames { get; } = [];
+    internal PipelineTexture PipelineTexture { get; set; } = PipelineTexture.None;
 
-    public List<TextureObject?> FrameTextures { get; } = [];
+    internal float FramesPerSecond { get; set; }
 
-    public void AddReference()
+    internal List<FrameRecord> Frames { get; } = [];
+
+    internal List<TextureObject?> FrameTextures { get; } = [];
+
+    internal void AddReference()
     {
         ReferenceCount++;
         if (Frames.Count > 1)
@@ -30,7 +34,7 @@ internal sealed class TextureObject(uint id, string name)
         }
     }
 
-    public void SetFrameIndex(int frame, uint textureIndex)
+    internal void SetFrameIndex(int frame, uint textureIndex)
     {
         Grow(frame);
         FrameRecord record = Frames[frame];
@@ -38,13 +42,13 @@ internal sealed class TextureObject(uint id, string name)
         Frames[frame] = record;
     }
 
-    public void SetFrameRectangle(int frame, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1)
+    internal void SetFrameRectangle(int frame, float u0 = 0, float v0 = 0, float u1 = 1, float v1 = 1)
     {
         Grow(frame);
         Frames[frame] = new FrameRecord { TextureIndex = Frames[frame].TextureIndex, U0 = u0, V0 = v0, U1 = u1, V1 = v1 };
     }
 
-    public void SetFrameTexture(int index, TextureObject texture)
+    internal void SetFrameTexture(int index, TextureObject texture)
     {
         while (FrameTextures.Count <= index)
         {
@@ -53,17 +57,20 @@ internal sealed class TextureObject(uint id, string name)
         FrameTextures[index] = texture;
     }
 
-    public void GetFrame(int frame, out TextureFrame result)
+    public uint FrameCount => Loaded ? (uint)Frames.Count : 0;
+
+    public PixelFormat Format => FrameCount > 0 && FrameTextures.Count > 0 ? FrameTextures[0]?.PipelineTexture.Format ?? PixelFormat.Unknown : PixelFormat.Unknown;
+
+    public TextureFrame Frame(uint frame)
     {
-        result = TextureFrame.None;
-        if (frame < 0 || frame >= Frames.Count)
+        if (frame >= FrameCount)
         {
-            return;
+            return TextureFrame.None;
         }
-        FrameRecord record = Frames[frame];
-        uint texture = record.TextureIndex < (uint)FrameTextures.Count ? FrameTextures[(int)record.TextureIndex]?.PipelineTexture ?? TextureLibrary.NoTexture :
-            TextureLibrary.NoTexture;
-        result = new TextureFrame { Texture = texture, U0 = record.U0, V0 = record.V0, U1 = record.U1, V1 = record.V1 };
+        FrameRecord record = Frames[(int)frame];
+        PipelineTexture texture = record.TextureIndex < (uint)FrameTextures.Count ? FrameTextures[(int)record.TextureIndex]?.PipelineTexture ?? PipelineTexture.None :
+            PipelineTexture.None;
+        return new TextureFrame { Texture = texture, U0 = record.U0, V0 = record.V0, U1 = record.U1, V1 = record.V1 };
     }
 
     private void Grow(int frame)

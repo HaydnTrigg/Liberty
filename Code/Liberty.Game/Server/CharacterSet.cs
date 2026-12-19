@@ -6,24 +6,6 @@ public struct CharacterSet
 {
     public class CharacterInfo
     {
-        public CharacterInfo()
-        {
-            IsRestart = false;
-            IsAutoSave = false;
-            InUse = false;
-            DescriptionIds = StringId.None;
-            FileTimeLow = 0;
-            FileTimeHigh = 0;
-            ShipArchetype = ArchetypeId.None;
-            Money = 0;
-            HullStatus = 0;
-            System = SystemId.None;
-            Base = BaseId.None;
-            Room = RoomId.None;
-            Voice = 0;
-            Rank = 0;
-        }
-
         public CharacterId Id = new();
         public bool IsRestart;
         public bool IsAutoSave;

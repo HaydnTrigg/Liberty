@@ -1,96 +1,97 @@
 using System;
 using System.Collections.Generic;
-using Liberty.Files.FileSystems;
+using Liberty.Files.Utf;
 using Liberty.Platform;
 
 namespace Liberty.Engine.Scene.Animation;
 
-public sealed class ScriptSet
+public sealed class ScriptSet(AnimationComponent animation)
 {
     public SortedDictionary<uint, ScriptArchetype> Scripts { get; } = [];
 
-    internal GeneralResult Load(FileSystem files)
+    public IEnumerable<string> Names
     {
-        if (!files.SetCurrentDirectory("Animation"))
+        get
         {
-            return GeneralResult.Generic;
-        }
-
-        if (files.SetCurrentDirectory("Script"))
-        {
-            nint search = files.FindFirst("*", out FindData found);
-            if (search != FileSystem.InvalidHandle)
+            foreach (ScriptArchetype script in Scripts.Values)
             {
-                do
-                {
-                    if (!found.Name.StartsWith('.'))
-                    {
-                        files.CreateInstance(SceneFiles.Describe(found.Name, search), out FileSystem? script);
-
-                        if ((found.Attributes & FileAttribute.Directory) != 0 && script != null)
-                        {
-                            GetOrAdd(PartName.FromName(found.Name).Crc).Load(found.Name, script);
-                        }
-                        script?.Release();
-                    }
-                }
-                while (files.FindNext(search, out found));
-
-                files.FindClose(search);
+                yield return script.Name;
             }
-
-            files.SetCurrentDirectory("..");
         }
-
-        files.SetCurrentDirectory("..");
-        return GeneralResult.Ok;
     }
 
-    internal void LoadSubset(FileSystem files, IReadOnlyList<string?> names)
+    public float Duration(string? name) => Find(name)?.Duration ?? -1.0f;
+
+    public bool TryGetStartHeight(string? name, out float startHeight)
     {
-        if (!files.SetCurrentDirectory("Animation"))
+        ScriptArchetype? script = Find(name);
+        startHeight = script is { StartHeightValid: true } ? script.StartHeight : 0;
+        return script is { StartHeightValid: true };
+    }
+
+    public ScriptInstance? CreateInstance(EngineInstance? root, string? name, IAnimationEventHandler? handler = null)
+    {
+        if (Find(name) is not ScriptArchetype archetype)
+        {
+            return null;
+        }
+        ScriptInstance script = new(animation, archetype, animation.NextScriptId++);
+        script.Connect(root, handler, animation.ExcludedInstances);
+        return script;
+    }
+
+    internal bool Load(UtfEntry root)
+    {
+        if (root.Directory("Animation") is not UtfEntry animation)
+        {
+            return false;
+        }
+
+        foreach (UtfEntry script in animation.Directory("Script")?.Children ?? [])
+        {
+            if (!script.Name.StartsWith('.') && script.IsDirectory)
+            {
+                GetOrAdd(PartName.FromName(script.Name).Crc).Load(script.Name, script);
+            }
+        }
+        return true;
+    }
+
+    public void LoadSubset(UtfEntry root, IReadOnlyList<string?> names)
+    {
+        if (root.Directory("Animation")?.Directory("Script") is not UtfEntry scripts)
         {
             return;
         }
 
-        if (files.SetCurrentDirectory("Script"))
+        foreach (string? name in names)
         {
-            foreach (string? name in names)
+            if (name == null)
             {
-                if (name == null)
-                {
-                    Log.Warning("Null name in animation sub set. Aborting subset load.\n");
-                    break;
-                }
+                Log.Warning("Null name in animation sub set. Aborting subset load.\n");
+                break;
+            }
 
-                if ((files.GetAttributes(name) & FileAttribute.Directory) != 0)
+            UtfEntry? script = scripts.Child(name);
+            if (script is { IsDirectory: false })
+            {
+                Log.Warning($"Unknown or old style animation \"{name}\". Skipping.\n");
+            }
+            else if (!Scripts.ContainsKey(PartName.FromName(name).Crc))
+            {
+                if (script is UtfEntry directory)
                 {
-                    if (!Scripts.ContainsKey(PartName.FromName(name).Crc))
-                    {
-                        if (files.CreateInstance(SceneFiles.Describe(name), out FileSystem? script) == GeneralResult.Ok && script != null)
-                        {
-                            GetOrAdd(PartName.FromName(name).Crc).Load(name, script);
-                        }
-                        else
-                        {
-                            Log.Warning($"Failed to open animation \"{name}\". Skipping.\n");
-                        }
-                        script?.Release();
-                    }
+                    GetOrAdd(PartName.FromName(name).Crc).Load(name, directory);
                 }
                 else
                 {
-                    Log.Warning($"Unknown or old style animation \"{name}\". Skipping.\n");
+                    Log.Warning($"Failed to open animation \"{name}\". Skipping.\n");
                 }
             }
-
-            files.SetCurrentDirectory("..");
         }
-
-        files.SetCurrentDirectory("..");
     }
 
-    internal void UnloadSubset(IReadOnlyList<string?> names)
+    public void UnloadSubset(IReadOnlyList<string?> names)
     {
         foreach (string? name in names)
         {
@@ -101,33 +102,18 @@ public sealed class ScriptSet
         }
     }
 
-    internal static void EnumerateScripts(Action<string> callback, FileSystem files)
+    public static void EnumerateScripts(Action<string> callback, UtfEntry? root)
     {
-        if (files.SetCurrentDirectory("Animation"))
+        foreach (UtfEntry script in root?.Directory("Animation")?.Directory("Script")?.Children ?? [])
         {
-            if (files.SetCurrentDirectory("Script"))
+            if (!script.Name.StartsWith('.') && script.IsDirectory)
             {
-                nint search = files.FindFirst("*", out FindData found);
-                if (search != FileSystem.InvalidHandle)
-                {
-                    do
-                    {
-                        if (!found.Name.StartsWith('.') && (found.Attributes & FileAttribute.Directory) != 0)
-                        {
-                            callback(found.Name);
-                        }
-                    }
-                    while (files.FindNext(search, out found));
-
-                    files.FindClose(search);
-                }
-
-                files.SetCurrentDirectory("..");
+                callback(script.Name);
             }
-
-            files.SetCurrentDirectory("..");
         }
     }
+
+    private ScriptArchetype? Find(string? name) => Scripts.GetValueOrDefault(PartName.FromName(name).Crc);
 
     private ScriptArchetype GetOrAdd(uint crc)
     {

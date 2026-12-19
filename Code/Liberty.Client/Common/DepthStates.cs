@@ -1,6 +1,9 @@
+using System;
+using Liberty.Graphics;
+
 namespace Liberty.Client.Common;
 
-public struct DepthStates : global::System.IDisposable
+public struct DepthStates : IDisposable
 {
     public DepthStates()
     {
@@ -8,28 +11,28 @@ public struct DepthStates : global::System.IDisposable
 
     public DepthStates(bool depthTest)
     {
-        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZFunction, out PreviousFunction);
-        RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, out PreviousWrite);
+        PreviousFunction = RenderHost.Pipeline.States.ZFunction;
+        PreviousWrite = RenderHost.Pipeline.States.ZWriteEnable;
         if (depthTest)
         {
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
-            RenderHost.Pipeline.SetZWriteEnable(false);
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.LessEqual;
+            RenderHost.Pipeline.States.ZWriteEnable = false;
         }
         else
         {
-            RenderHost.Pipeline.SetZFunction(global::Liberty.Graphics.CompareFunction.Always);
-            RenderHost.Pipeline.SetZWriteEnable(true);
+            RenderHost.Pipeline.States.ZFunction = CompareFunction.Always;
+            RenderHost.Pipeline.States.ZWriteEnable = true;
         }
     }
 
     public void Destruct()
     {
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZFunction, PreviousFunction);
-        RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.ZWriteEnable, PreviousWrite);
+        RenderHost.Pipeline.States.ZFunction = PreviousFunction;
+        RenderHost.Pipeline.States.ZWriteEnable = PreviousWrite;
     }
 
     public void Dispose() => Destruct();
 
-    public global::Liberty.Graphics.StateValue PreviousFunction;
-    public global::Liberty.Graphics.StateValue PreviousWrite;
+    public CompareFunction PreviousFunction;
+    public bool PreviousWrite;
 }

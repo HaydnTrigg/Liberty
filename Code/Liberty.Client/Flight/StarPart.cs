@@ -1,4 +1,5 @@
 using Liberty.Client.Common;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -12,7 +13,7 @@ public class StarPart
 
     public Shape? Shape;
 
-    public bool TextureAlpha = false;
+    public bool TextureAlpha;
 
     internal static void FindShape(StarPart part)
     {
@@ -20,9 +21,8 @@ public class StarPart
         part.TextureAlpha = StarEffects.HasTextureAlpha(part.Shape);
     }
 
-    public SectionLoadResult Load(string file, string? nickname)
-    {
-        return StarEffects.ReadSection(file, "star_glow", nickname, (IniFileReader ini) =>
+    public SectionLoadResult Load(string file, string? nickname) =>
+        StarEffects.ReadSection(file, "star_glow", nickname, (IniFileReader ini) =>
         {
             if (ini.IsValue("shape"))
             {
@@ -41,7 +41,6 @@ public class StarPart
                 OuterColor = StarEffects.ReadColor(ini, 0);
             }
         });
-    }
 
     public void Draw(in Vector position, float size, in Vector upAxis, in Vector right, float alpha)
     {
@@ -52,11 +51,11 @@ public class StarPart
         OpenGl.Enable(GlCapability.Blend);
         if (TextureAlpha)
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
         }
         else
         {
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.InverseSourceColor);
+            OpenGl.BlendFunction(BlendFactor.One, BlendFactor.InverseSourceColor);
         }
         OpenGl.BindTexture(Shape.GetPipelineHandle(0));
 

@@ -18,8 +18,8 @@ public class NpcSetLifeTimeDirective : NpcDirective
         if (npc.IsNpcShip())
         {
             NpcShip ship = (NpcShip)npc;
-            ship.SetDespawnTime(time);
-            ship.SetDespawnTimer(time);
+            ship.DespawnTime = time;
+            ship.DespawnTimer = time;
         }
 
         SystemInfo? system = npc.GetSystem();
@@ -29,8 +29,8 @@ public class NpcSetLifeTimeDirective : NpcDirective
             {
                 if (ship.GetId() != npc.GetId() && npc.Leader != -1 && ship.Leader == npc.Leader)
                 {
-                    ship.SetDespawnTime(time);
-                    ship.SetDespawnTimer(time);
+                    ship.DespawnTime = time;
+                    ship.DespawnTimer = time;
                 }
             }
         }

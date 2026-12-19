@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
@@ -11,7 +12,7 @@ public class CommonRequestGroupPositionsPacket : Packet
         SetType(PacketType.RequestGroupPositions);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         uint count = (uint)Positions.Count;
         if (!BeginWrite(buffer, maxSize) ||
@@ -35,7 +36,7 @@ public class CommonRequestGroupPositionsPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         uint size = 0;

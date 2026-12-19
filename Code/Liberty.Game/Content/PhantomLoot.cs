@@ -4,15 +4,6 @@ namespace Liberty.Game.Content;
 
 public class PhantomLoot
 {
-    public PhantomLoot()
-    {
-        MinToughness = 0;
-        MaxToughness = 0;
-        Chance = 0;
-        MinDrop = 0;
-        MaxDrop = 0;
-    }
-
     public IdString Nickname = new();
 
     public int MinToughness;

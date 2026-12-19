@@ -13,25 +13,16 @@ public class WeaponGroups
         return @object != null ? EquippedObject.Cast(@object.GetCommonObject()) : null;
     }
 
-    public void DeleteGroups()
-    {
-        Groups.Clear();
-    }
+    public void DeleteGroups() => Groups.Clear();
 
-    public Watcher<SpaceObject> Ship = new();
-    public List<WeaponGroup> Groups = [];
+    public readonly Watcher<SpaceObject> Ship = new();
+    public readonly List<WeaponGroup> Groups = [];
     public string ServerText = "";
     public int Current;
 
-    public WeaponGroups()
-    {
-        Current = 0;
-    }
+    public WeaponGroups() => Current = 0;
 
-    public void SetShip(SpaceObject? @object)
-    {
-        Ship.CopyFrom(@object);
-    }
+    public void SetShip(SpaceObject? @object) => Ship.CopyFrom(@object);
 
     public int Find(int id)
     {
@@ -62,11 +53,9 @@ public class WeaponGroups
             Groups.Add(group);
         }
 
-        EquippedObject? equipped = GetEquippedObject();
-        if (equipped != null)
+        if (GetEquippedObject() is { } equipped)
         {
-            EquipTraverser traverser = new(EquipType.Launchers);
-            for (Equip? equipment = equipped.EquipManager.Traverse(traverser); equipment != null; equipment = equipped.EquipManager.Traverse(traverser))
+            foreach (Equip equipment in equipped.EquipManager.Equipment(EquipType.Launchers))
             {
                 if (equipment.IsActive())
                 {
@@ -78,7 +67,7 @@ public class WeaponGroups
         Send();
     }
 
-    public int GetWeapons(int id, global::System.Span<ushort> ids, int max)
+    public int GetWeapons(int id, Span<ushort> ids, int max)
     {
         int index = Find(id);
         if (index == -1)
@@ -88,12 +77,14 @@ public class WeaponGroups
 
         int count = 0;
         WeaponGroup? group = Groups[index];
-        EquippedObject? equipped = GetEquippedObject();
-        if (equipped != null)
+        if (GetEquippedObject() is { } equipped)
         {
-            EquipTraverser traverser = new(EquipType.Launchers);
-            for (Equip? equipment = equipped.EquipManager.Traverse(traverser); equipment != null && count < max; equipment = equipped.EquipManager.Traverse(traverser))
+            foreach (Equip equipment in equipped.EquipManager.Equipment(EquipType.Launchers))
             {
+                if (count >= max)
+                {
+                    break;
+                }
                 CacheString hardpoint = ((ExternalEquip)equipment).GetParentHardpointName();
                 if (HasHardpoint(group, hardpoint.Value))
                 {
@@ -106,8 +97,7 @@ public class WeaponGroups
 
     public void Activate(int id)
     {
-        EquippedObject? equipped = GetEquippedObject();
-        if (equipped == null)
+        if (GetEquippedObject() is not { } equipped)
         {
             return;
         }
@@ -115,8 +105,7 @@ public class WeaponGroups
         int index = Find(id);
         WeaponGroup? group = index != -1 ? Groups[index] : null;
 
-        EquipTraverser traverser = new(EquipType.Launchers);
-        for (Equip? equipment = equipped.EquipManager.Traverse(traverser); equipment != null; equipment = equipped.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equipped.EquipManager.Equipment(EquipType.Launchers))
         {
             if (group == null)
             {
@@ -137,7 +126,7 @@ public class WeaponGroups
                 {
                     Ship playerShip = (Liberty.Game.Common.Ship)equipped;
                     ushort gun = equipment.GetId();
-                    grouped.SetGunTarget(gun, playerShip.GetTarget(), playerShip.GetSubTarget(), Player.ClientId);
+                    grouped.SetGunTarget(gun, playerShip.GetTarget(), playerShip.SubTarget, Player.ClientId);
                 }
             }
         }
@@ -225,16 +214,6 @@ public class WeaponGroups
         }
     }
 
-    public int GetCurrent()
-    {
-        return Current;
-    }
-
-    public void SetCurrent(int id)
-    {
-        Current = id;
-    }
-
     public void Clear()
     {
         DeleteGroups();
@@ -288,5 +267,5 @@ public class WeaponGroups
         Space.HandleKeyCommand(command);
     }
 
-    public static WeaponGroups Instance = new();
+    public static readonly WeaponGroups Instance = new();
 }

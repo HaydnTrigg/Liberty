@@ -8,7 +8,6 @@ public class SetOfferAction : TriggerAction
 
     public SetOfferAction(MissionBase mission) : base(mission)
     {
-        Text = StringId.None;
     }
 
     public override void Read(IniFileReader ini)

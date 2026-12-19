@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
-using Liberty.Client.Interface;
 using Liberty.Client.Flight;
+using Liberty.Client.Interface;
+using Liberty.Platform;
 
 namespace Liberty.Client.Screens;
 
@@ -30,7 +31,7 @@ public static class NeuroNet
 
     public static bool IsUnavailable()
     {
-        if (WindowManager.NeuroNetDialogOpen || !Mouse.IsEnabled() || FrameTiming.IsSuspended() || LocationController.Instance.ChangingLocation)
+        if (WindowManager.NeuroNetDialogOpen || !Mouse.IsEnabled || FrameTiming.IsSuspended() || LocationController.Instance.ChangingLocation)
         {
             return true;
         }
@@ -41,10 +42,7 @@ public static class NeuroNet
         return Space.GetPlayer() == null;
     }
 
-    public static bool IsWindowOpen()
-    {
-        return NeuroNetMainButton.Opened != null && NeuroNetMainButton.Opened.IsWindowOpen();
-    }
+    public static bool IsWindowOpen() => NeuroNetMainButton.Opened != null && NeuroNetMainButton.Opened.IsWindowOpen();
 
     public static void CloseWindow()
     {
@@ -74,9 +72,9 @@ public static class NeuroNet
     internal static uint s_clickSound;
     internal static bool s_clickSoundInitialized;
 
-    public static void OnClick(uint message)
+    public static void OnClick(WindowMessage message)
     {
-        if (!Mouse.IsEnabled() || WindowManager.NeuroNetDialogOpen)
+        if (!Mouse.IsEnabled || WindowManager.NeuroNetDialogOpen)
         {
             return;
         }
@@ -133,7 +131,7 @@ public static class NeuroNet
         }
 
         float phase = WindowManager.GetBlinkTime();
-        float level = WindowManager.GetBlink() ? 1.0f - phase : phase;
+        float level = WindowManager.Blink ? 1.0f - phase : phase;
         Rgba color = new Rgba();
         color.A = 0xFF;
         color.R = (byte)FloatToInt(255.0f * level);
@@ -183,8 +181,7 @@ public static class NeuroNet
             return InterfaceColors.White;
         }
 
-        ClientGameObject? found = ObjectDatabase.FindById(@object.GetId(), ObjectKind.Ship);
-        if (found != null)
+        if (ObjectDatabase.Find(@object, ObjectKind.Ship) is { } found)
         {
             if (((ClientShip)found).TradeRequested)
             {
@@ -294,22 +291,16 @@ public static class NeuroNet
         }
     }
 
-    public static List<WatchedObject> WatchedObjects = [];
-    public static bool InterfaceMoving = false;
-    public static bool KeepStoryObjectives = false;
+    public static readonly List<WatchedObject> WatchedObjects = [];
+    public static bool InterfaceMoving;
+    public static bool KeepStoryObjectives;
     public const int BufferSize = 4096;
-    public static ushort[] BufferCharacters = new ushort[BufferSize];
-    public static ushort[] TextCharacters = new ushort[BufferSize];
+    public static readonly ushort[] BufferCharacters = new ushort[BufferSize];
+    public static readonly ushort[] TextCharacters = new ushort[BufferSize];
 
-    public static string? Buffer()
-    {
-        return Read(BufferCharacters, 0);
-    }
+    public static string? Buffer() => Read(BufferCharacters, 0);
 
-    public static string Text()
-    {
-        return Read(TextCharacters, 0);
-    }
+    public static string Text() => Read(TextCharacters, 0);
 
     public static string Read(ushort[] buffer, int offset)
     {

@@ -9,10 +9,7 @@ public abstract class ClientSimple : ClientGameObject
 
     public bool Listed;
 
-    public ClientSimple(ObjectKind kind) : base(kind)
-    {
-        Listed = false;
-    }
+    public ClientSimple(ObjectKind kind) : base(kind) => Listed = false;
 
     public override void ApplyDamage(DamageList damage)
     {
@@ -36,10 +33,7 @@ public abstract class ClientSimple : ClientGameObject
         base.Destroy(type);
     }
 
-    public virtual ObjectType GetObjectType()
-    {
-        return CommonSimpleObject().Type;
-    }
+    public virtual ObjectType GetObjectType() => CommonSimpleObject().Type;
 
     public void SetListed(bool listed)
     {
@@ -54,9 +48,7 @@ public abstract class ClientSimple : ClientGameObject
         }
     }
 
-    public SimpleObject CommonSimpleObject()
-    {
-        return SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject()) ??
+    public SimpleObject CommonSimpleObject() =>
+        SimpleObject.Cast(((ICommonObjectLink)this).GetCommonObject()) ??
             throw new InvalidOperationException("The client object is linked to no simple object.");
-    }
 }

@@ -1,4 +1,6 @@
+using System;
 using Liberty.Client.Common;
+using Liberty.Platform.Interop;
 
 namespace Liberty.Client.Interface;
 
@@ -10,15 +12,15 @@ public static class MouseRay
         return camera.Transform.Orientation * viewPoint;
     }
 
-    public static bool WorldToPixel(in Vector point, ref global::Liberty.Platform.Interop.Point pixel)
+    public static bool WorldToPixel(in Vector point, ref Point pixel)
     {
         Vector screen = default;
         if (!WindowManager.Camera.VectorToScreen(ref screen, point))
         {
             return false;
         }
-        pixel.X = FloatToInt(global::System.MathF.Floor(screen.X + 0.5f));
-        pixel.Y = FloatToInt(global::System.MathF.Floor(screen.Y + 0.5f));
+        pixel.X = FloatToInt(MathF.Floor(screen.X + 0.5f));
+        pixel.Y = FloatToInt(MathF.Floor(screen.Y + 0.5f));
         return true;
     }
 

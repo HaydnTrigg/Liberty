@@ -4,11 +4,11 @@ namespace Liberty.Physics.Simulation;
 
 internal class HullManagerBase : HullManagerBaseGradient
 {
-	internal MinList _sortedSynapses;
+	internal MinList SortedSynapses;
 
 	public HullManagerBase()
 	{
-		_sortedSynapses = new MinList(8);
+		SortedSynapses = new MinList(8);
 		Gradient = CenterGradient = 0.0f;
 		HullValueAtLastUpdate = 0.0f;
 		HullCenterValueAtLastUpdate = 0.0f;

@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
 using Liberty.Client.Interface;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
 
 namespace Liberty.Client.Flight;
 
@@ -10,8 +13,6 @@ public class CommSpeaker : CommVoice
     {
         Head = null;
         NoHead = false;
-        MessageNameIds = StringId.None;
-        SilenceLeft = 0.0f;
         Speaking = false;
         Sender = ObjectId.None;
         Receiver = ObjectId.None;
@@ -19,11 +20,11 @@ public class CommSpeaker : CommVoice
         TextWindow = null;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         Release();
         _view.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void PlayVoice(RadioMessage message, bool pan)
@@ -37,10 +38,7 @@ public class CommSpeaker : CommVoice
         if (_view.Close())
         {
             Head = null;
-            if (TextWindow != null)
-            {
-                TextWindow.Hide();
-            }
+            TextWindow?.Hide();
         }
     }
 
@@ -50,7 +48,7 @@ public class CommSpeaker : CommVoice
         SilenceLeft = message.RadioSilence;
     }
 
-    internal CommView _view = new();
+    internal readonly CommView _view = new();
     public EngineCharacter? Head;
     public bool NoHead;
     public Matrix3 HeadRotation;
@@ -72,7 +70,8 @@ public class CommSpeaker : CommVoice
 
     internal static void LoadText(StringId ids, ref string text)
     {
-        if (ResourceStrings.Load(ids, ref text, 256) == 0)
+        text = ResourceStrings.Load(ids, 256);
+        if (text.Length == 0)
         {
             text = "";
         }
@@ -119,7 +118,7 @@ public class CommSpeaker : CommVoice
                 }
                 else
                 {
-                    GameLog.Warning("Invalid gender for comm appearance");
+                    Log.Warning("Invalid gender for comm appearance");
                     transform.Translation = MaleOffset;
                 }
                 Head.SetFloorHeight(transform.Translation.Y);
@@ -157,13 +156,12 @@ public class CommSpeaker : CommVoice
         TextWindow.Show();
         TextControl control = (TextControl)TextWindow;
         control.Initialize("Normal", new Vector(-0.51f, 0.229f, -1.0f), null, 0.129f, 0.06f, StringId.None, TextAlignment.Center, StringId.None, true);
-        control.GetBlock().SetWrap(true);
+        control.Block.SetWrap(true);
         control.SetCustomColor(InterfaceColors.LightBlueAlpha, true);
 
         string text = "";
         int lineCount = 0;
-        SimpleObject? simple = SenderObject.Get();
-        if (simple != null)
+        if (SenderObject.Get() is { } simple)
         {
             WString pilot = new WString();
             if (ObjectNames.GetPilotName(simple, pilot) != 0)
@@ -171,8 +169,7 @@ public class CommSpeaker : CommVoice
                 text += pilot.Value;
                 lineCount++;
             }
-            Ship? ship = Ship.Cast(simple);
-            if (ship != null)
+            if (Ship.Cast(simple) is { } ship)
             {
                 StringId group = ship.GetGroupName();
                 if (group != StringId.None)
@@ -260,17 +257,14 @@ public class CommSpeaker : CommVoice
         }
         _view.Finish();
         _view.Layout(WindowManager.Camera);
-        global::Liberty.Engine.Cameras.ViewPane pane = Hud.GetScreenRect(_view.Corners[0].Translation, _view.Corners[3].Translation);
+        ViewPane pane = Hud.GetScreenRect(_view.Corners[0].Translation, _view.Corners[3].Translation);
         camera.SetPane(pane);
         if (!_view.Shown)
         {
             return;
         }
 
-        if (Head != null)
-        {
-            Head.Advance(delta);
-        }
+        Head?.Advance(delta);
         if (SenderLost())
         {
             CloseView();
@@ -296,15 +290,15 @@ public class CommSpeaker : CommVoice
         OpenGl.SetViewportToCamera(WindowManager.Camera);
         OpenGl.SetCamera(WindowManager.Camera);
         EngineLight.DisableAll();
-        RenderHost.Pipeline.SetAmbient(0xFFFFFFFFu);
-        RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+        RenderHost.Pipeline.States.Ambient = 0xFFFFFFFFu;
+        RenderHost.Pipeline.States.CullMode = CullMode.None;
         Transform world = new Transform(new Vector(0.0f, 0.0f, 0.0f));
         OpenGl.WorldTransform(null, world);
         OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.Disable(GlCapability.CullFace);
         OpenGl.Disable(GlCapability.Texture2D);
         OpenGl.Enable(GlCapability.Blend);
-        OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.Zero);
+        OpenGl.BlendFunction(BlendFactor.One, BlendFactor.Zero);
         OpenGl.Begin(PrimitiveMode.Lines);
         OpenGl.Color4ubv(stackalloc byte[] { InterfaceColors.LightBlueAlpha.R, InterfaceColors.LightBlueAlpha.G, InterfaceColors.LightBlueAlpha.B, InterfaceColors.LightBlueAlpha.A });
         Vector topLeft = _view.WindowPosition + new Vector(-0.105f, 0.105f, 0.0f);
@@ -326,7 +320,7 @@ public class CommSpeaker : CommVoice
         OpenGl.End();
     }
 
-    public void DrawHead(global::Liberty.Engine.Cameras.IRenderCamera camera, EngineLight? light, uint texture)
+    public void DrawHead(IRenderCamera camera, EngineLight? light, PipelineTexture texture)
     {
         OpenGl.Disable(GlCapability.DepthTest);
         OpenGl.Disable(GlCapability.Blend);
@@ -348,7 +342,7 @@ public class CommSpeaker : CommVoice
 
         Rgb dim = new Rgb { R = 20, G = 20, B = 20 };
         EngineLight.SetAmbient(dim);
-        EngineLight.UpdateAll(new global::System.Span<EngineLight?>(ref light), 1, camera, null);
+        EngineLight.UpdateAll(new Span<EngineLight?>(ref light), 1, camera, null);
         if (!ClientConfig.IsOptionOn(ConfigOption.Lighting))
         {
             Rgb full = new Rgb { R = 255, G = 255, B = 255 };
@@ -356,11 +350,11 @@ public class CommSpeaker : CommVoice
         }
         OpenGl.Enable(GlCapability.CullFace);
         OpenGl.Enable(GlCapability.DepthTest);
-        OpenGl.DepthFunction(global::Liberty.Graphics.CompareFunction.LessEqual);
+        OpenGl.DepthFunction(CompareFunction.LessEqual);
         OpenGl.DepthMask(true);
         if (Head != null && Head.Deformable != null)
         {
-            global::System.Span<int> meshIndex = stackalloc int[5];
+            Span<int> meshIndex = stackalloc int[5];
             Head.Deformable.Deform(meshIndex, 0.0f);
             Head.Deformable.Render(camera, null);
             RenderHost.Batcher.Flush(true);

@@ -8,7 +8,6 @@ public class Formation
 {
     public Formation()
     {
-        Position = new Vector(0.0f, 0.0f, 0.0f);
         Orientation = Matrix3.Identity;
     }
 

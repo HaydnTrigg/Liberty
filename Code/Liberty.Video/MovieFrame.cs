@@ -6,6 +6,8 @@ public sealed class MovieFrame
 {
     internal const int BytesPerPixel = 4;
 
+    public static readonly MovieFrame None = new(0, 0);
+
     internal MovieFrame(int width, int height)
     {
         Width = width;
@@ -21,5 +23,5 @@ public sealed class MovieFrame
 
     public int Stride => Width * BytesPerPixel;
 
-    public double Time { get; internal set; }
+    public TimeSpan Time { get; internal set; }
 }

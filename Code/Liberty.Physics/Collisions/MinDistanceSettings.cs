@@ -54,10 +54,7 @@ internal class MinDistanceSettings
 		MinDistanceChangeForceDistance = MinCollisionDistance * 0.1f;
 	}
 
-	public void SetEventQueueMinDeltaTimeBase(float timeBase)
-	{
-		EventQueueMinDeltaTimeBase = timeBase;
-	}
+	public void SetEventQueueMinDeltaTimeBase(float timeBase) => EventQueueMinDeltaTimeBase = timeBase;
 
 	public MinDistanceSettings()
 	{

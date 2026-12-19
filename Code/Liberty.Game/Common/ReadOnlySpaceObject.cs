@@ -1,4 +1,5 @@
 using System;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Common;
@@ -8,10 +9,6 @@ public abstract class ReadOnlySpaceObject
     public abstract class CargoEnumerator
     {
         public abstract bool Cargo(ushort id, Archetype.Equipment archetype, uint count);
-    }
-
-    public abstract class SubtargetEnumerator
-    {
     }
 
     public abstract ref readonly Vector GetPosition();
@@ -28,7 +25,7 @@ public abstract class ReadOnlySpaceObject
 
     public abstract ObjectResult GetSubObjectCenterOfMass(ushort subObjectId, ref Vector center);
 
-    public abstract int GetIndex();
+    public abstract EngineInstance? GetInstance();
 
     public abstract ObjectId GetId();
 
@@ -136,11 +133,11 @@ public abstract class ReadOnlySpaceObject
 
     public abstract void CanPointAt(ref bool can, ushort gun, in Vector position, float tolerance);
 
-    public abstract ObjectResult FindEquipment(global::System.Span<ushort> ids, uint maxIds, EquipType types);
+    public abstract ObjectResult FindEquipment(Span<ushort> ids, uint maxIds, EquipType types);
 
-    public abstract ObjectResult GetEquipmentStatus(EquipStatus status, ushort id);
+    public abstract ObjectResult GetEquipmentStatus(ref EquipStatus status, ushort id);
 
-    public abstract ObjectResult GetEquipmentValue(EquipmentValue value, ushort id, EquipmentValueType type, float time);
+    public abstract ObjectResult GetEquipmentValue(ref EquipmentValue value, ushort id, EquipmentValueType type, float time);
 
     public abstract ObjectResult ScanCargo(SpaceObject scanner, EquipmentItemVector cargo);
 
@@ -162,7 +159,7 @@ public abstract class ReadOnlySpaceObject
 
     public abstract BehaviorType GetBehaviorId();
 
-    public abstract int GetFormationFollowers(global::System.Span<SpaceObject?> followers, uint maxFollowers);
+    public abstract int GetFormationFollowers(Span<SpaceObject?> followers, uint maxFollowers);
 
     public abstract GameObject? GetCommonObject();
 

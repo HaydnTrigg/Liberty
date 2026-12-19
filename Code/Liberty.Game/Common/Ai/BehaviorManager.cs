@@ -75,6 +75,7 @@ public class BehaviorManager
     public float TimeSinceUpdate;
     public bool UpdateNow;
     public float TimeSinceTargetChoice;
+    public float TimeSinceScan;
     public float TargetPeriod;
     public ObjectId TargetInSights;
     public SpaceObjectDatabase? Database;
@@ -110,10 +111,7 @@ public class BehaviorManager
 
     public BehaviorManager(SpaceObject ship)
     {
-        TimeSinceTargetChoice = 0.0f;
         TargetPeriod = 1.0f;
-        Stopped = false;
-        StateGraph = null;
         Owner.CopyFrom(ship);
         Database = null;
         UpdateNow = false;
@@ -137,6 +135,7 @@ public class BehaviorManager
         TimeSinceEvaluation = RandomPhase(EvaluateInterval);
         TimeSinceUpdate = RandomPhase(UpdateInterval);
         TimeSinceTargetChoice = RandomPhase(TargetPeriod);
+        TimeSinceScan = RandomPhase(ScannerInterval);
         TargetPeriod = TargetInterval;
         DefaultBehavior = ship.IsPlayer() ? BehaviorType.FreeFlight : BehaviorType.Idle;
         LevelCamera = true;
@@ -205,7 +204,7 @@ public class BehaviorManager
         StateGraph = graph;
         if (graph == null)
         {
-            GameLog.Warning("BehaviorManager: state graph not found in database!");
+            Log.Warning("BehaviorManager: state graph not found in database!");
             return;
         }
         DirectiveInfo noDirective = new DirectiveInfo();
@@ -282,6 +281,12 @@ public class BehaviorManager
             return;
         }
 
+        TimeSinceScan += deltaTime;
+        if (TimeSinceScan >= ScannerInterval)
+        {
+            TimeSinceScan %= ScannerInterval;
+            Pilot.Surroundings.Invalidate();
+        }
         Pilot.Update(deltaTime);
         Pilot.Formation.UpdateLeader();
         bool player = Pilot.OwnShip.IsPlayer();
@@ -372,7 +377,7 @@ public class BehaviorManager
             }
         }
 
-        BehaviorStatus result = behavior.GetUpdateResult();
+        BehaviorStatus result = behavior.Result;
         if (result == BehaviorStatus.Finished || result == BehaviorStatus.Failed)
         {
             choose = true;
@@ -544,7 +549,7 @@ public class BehaviorManager
         behavior = this[CurrentBehavior];
         if (TimeSinceUpdate >= UpdateInterval || UpdateNow || choose)
         {
-            behavior.SetDeltaTime(TimeSinceUpdate);
+            behavior.DeltaTime = TimeSinceUpdate;
             behavior.Update();
             TimeSinceUpdate = 0.0f;
             UpdateNow = false;
@@ -610,7 +615,7 @@ public class BehaviorManager
             return;
         }
         Matrix3 orientation = RequiredOwner.GetOrientation();
-        if (force && global::System.MathF.Abs(Vector.Dot(orientation.GetK(), new Vector(0.0f, 1.0f, 0.0f))) < TurnHelper.LevelCosine)
+        if (force && MathF.Abs(Vector.Dot(orientation.GetK(), new Vector(0.0f, 1.0f, 0.0f))) < TurnHelper.LevelCosine)
         {
             LevelCamera = false;
             if (Pilot.Thrust.GetLevelStatus())
@@ -624,8 +629,8 @@ public class BehaviorManager
     public void UpdateCurrentBehaviorDirection(in Vector direction)
     {
         Vector turnInput = direction;
-        turnInput.X = global::System.Math.Clamp(turnInput.X, -1.0f, 1.0f);
-        turnInput.Y = global::System.Math.Clamp(turnInput.Y, -1.0f, 1.0f);
+        turnInput.X = Math.Clamp(turnInput.X, -1.0f, 1.0f);
+        turnInput.Y = Math.Clamp(turnInput.Y, -1.0f, 1.0f);
         bool noInput = turnInput.MagnitudeSquared() == 0.0f;
         UserTurningInput = !noInput;
 
@@ -1073,11 +1078,11 @@ public class BehaviorManager
                 {
                     followerManager[BehaviorType.Formation].Update();
                 }
-                followerManager.Pilot.Formation.SetForceAttack(false);
+                followerManager.Pilot.Formation.ForceAttack = false;
                 break;
 
             case FollowerOrder.ForceAttack:
-                followerManager.Pilot.Formation.SetForceAttack(true);
+                followerManager.Pilot.Formation.ForceAttack = true;
                 break;
 
             case FollowerOrder.RelayEndForceAttack:
@@ -1109,12 +1114,7 @@ public class BehaviorManager
 
     public void SetTurnSensitivity(float sensitivity)
     {
-        TurnSensitivity = 1.0f - global::System.Math.Clamp(sensitivity, 0.0f, 0.9f);
-    }
-
-    public float GetTurnSensitivity()
-    {
-        return TurnSensitivity;
+        TurnSensitivity = 1.0f - Math.Clamp(sensitivity, 0.0f, 0.9f);
     }
 
     public bool GetDockingPort(ref SpaceObject? portObject, ref int portIndex)
@@ -1134,11 +1134,6 @@ public class BehaviorManager
         ManeuversLocked = locked;
     }
 
-    public void SetCameraMode(BehaviorManager.CameraView mode)
-    {
-        CameraMode = mode;
-    }
-
     internal const float LevelMargin = 0.1f;
 
     internal const float EvaluateInterval = 3.0f;
@@ -1146,6 +1141,8 @@ public class BehaviorManager
     internal const float UpdateInterval = 0.2f;
 
     internal const float TargetInterval = 1.0f;
+
+    internal const float ScannerInterval = 2.0f;
 
     internal const float SightsRange = 600.0f;
 
@@ -1156,7 +1153,7 @@ public class BehaviorManager
         return GameRandom.NextSingle() * interval;
     }
 
-    internal class ScanListLock : global::System.IDisposable
+    internal class ScanListLock : IDisposable
     {
         public ScanListLock(Surroundings surroundings)
         {

@@ -44,17 +44,13 @@ public class FactionNames
 
     public FactionNames()
     {
-        LargeShipDesignation = StringId.None;
-        ShortName = StringId.None;
-        FirstMiddleRank = 0;
-        FirstHighRank = 0;
-        global::System.Array.Clear(RankDesignations);
-        global::System.Array.Clear(Texts);
+        Array.Clear(RankDesignations);
+        Array.Clear(Texts);
     }
 
     public bool Read(IniFileReader ini)
     {
-        global::System.Action<NameRange> addRange = range =>
+        Action<NameRange> addRange = range =>
         {
             StringId first = (StringId)ini.GetValueInt(0);
             StringId last = ini.IsValueEmpty(1) ? first : (StringId)ini.GetValueInt(1);
@@ -111,11 +107,6 @@ public class FactionNames
         return false;
     }
 
-    public StringId GetLargeShipDesignation()
-    {
-        return LargeShipDesignation;
-    }
-
     public StringId GetShortName()
     {
         return ShortName;
@@ -158,7 +149,7 @@ public class FactionNames
         StringId firstName = StringId.None;
         StringId lastName = StringId.None;
 
-        global::System.Func<StringId, StringId, bool> isFree = (firstId, lastId) =>
+        Func<StringId, StringId, bool> isFree = (firstId, lastId) =>
         {
             return !NamesUsed.Contains((firstId, lastId));
         };
@@ -356,7 +347,7 @@ public class FactionNames
 
     internal const int FormationNumbers = 20;
 
-    internal static bool SearchFree(int count, global::System.Func<int, bool> isFree)
+    internal static bool SearchFree(int count, Func<int, bool> isFree)
     {
         int start = GameRandom.Index(count);
         for (int tried = 0; tried < count; tried++)

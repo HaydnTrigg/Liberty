@@ -1,87 +1,82 @@
 using System;
-using Liberty.Engine.Components;
+using System.Numerics;
 using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class HudAnimationMaterial : StandardMaterial
 {
-    private IMaterialAnimation? _animation;
+    private MaterialAnimationInstance? _animation;
 
     private bool _animate;
 
     public override string TypeName => "HUDAnimMaterial";
 
-    public override bool Update(float seconds)
+    public override void Update(float seconds)
     {
         base.Update(seconds);
         RefreshAnimation();
-        return true;
     }
 
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         if (!_animate)
         {
-            return true;
+            return;
         }
         base.Apply(context);
         SetStageTexture(0, Textures[0]);
-        SetStageStates(0, MaterialStates.StageModulate);
-        SetStageStates(1, MaterialStates.StageDisable);
-        SetRenderStates(AlphaBlend ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        Span<float> transform = new float[16];
-        if (_animation != null && _animation.GetTransform(transform))
+        MaterialStates.Modulate(ref Pipeline.Stage(0));
+        MaterialStates.Disable(ref Pipeline.Stage(1));
+        MaterialStates.Lit(ref Pipeline.States, AlphaBlend);
+        if (_animation != null && _animation.TryGetTransform(out Matrix4x4 transform))
         {
-            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Count2);
+            Pipeline.Stage(0).TextureTransformFlags = TextureTransformFlags.Count2;
             Pipeline.SetTextureTransform(0, transform);
         }
-        return true;
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
         if (!_animate)
         {
-            return true;
+            return;
         }
         if (_animation != null)
         {
-            Pipeline.SetTextureTransformFlags(0, TextureTransformFlags.Disable);
+            Pipeline.Stage(0).TextureTransformFlags = TextureTransformFlags.Disable;
         }
-        return base.Unapply(context);
+        base.Unapply(context);
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (!_animate || !options.Prebound)
         {
-            return true;
+            return;
         }
-        return Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options) >= GraphicsResult.Ok;
+        Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
     }
 
     public override void Dispose()
     {
-        _animation?.Release();
+        _animation?.Dispose();
         _animation = null;
         base.Dispose();
     }
 
     private void RefreshAnimation()
     {
-        if (Services.Library.GetGlobalOption(GlobalMaterialOption.HudAnimation, out uint enabled))
-        {
-            _animate = enabled >= 1;
-        }
-        if (Services.Animations is not IMaterialAnimations animations)
+        _animate = Services.Library.HudAnimation;
+        if (Services.Animations is not MaterialAnimation animations)
         {
             return;
         }
         if (!_animate)
         {
-            _animation?.Release();
+            _animation?.Dispose();
             _animation = null;
         }
         else if (_animation == null)

@@ -1,3 +1,4 @@
+using System;
 using Liberty.Game.Common.Ai;
 using Liberty.Game.Server;
 
@@ -9,7 +10,7 @@ public class BehaviorStateGraph
     {
         foreach (float[] row in Weights)
         {
-            global::System.Array.Clear(row);
+            Array.Clear(row);
         }
         Id = -1;
     }

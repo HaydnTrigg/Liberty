@@ -1,6 +1,6 @@
 namespace Liberty.Game.Common;
 
-public class EquipStatus
+public struct EquipStatus
 {
     public bool Active;
     public bool Destroyed;

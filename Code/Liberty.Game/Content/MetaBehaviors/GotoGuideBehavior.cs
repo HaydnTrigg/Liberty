@@ -162,7 +162,7 @@ public class GotoGuideBehavior : GuideBehavior
     {
         if (Owner != null)
         {
-            Target = RequiredOwner.RequiredSystem.FindObjectId(TargetName, RequiredOwner.GetController());
+            Target = RequiredOwner.RequiredSystem.FindObjectId(TargetName, RequiredOwner.Controller);
         }
     }
 
@@ -406,7 +406,7 @@ public class GotoGuideBehavior : GuideBehavior
                                 ContentPlayer? player = ContentPlayer.FindByShip(Target);
                                 if (player != null)
                                 {
-                                    if (CheckTarget(player.GetManeuver(), player.GetManeuverTarget()))
+                                    if (CheckTarget(player.Maneuver, player.ManeuverTarget))
                                     {
                                         SetState(GuideState.ThroughLane);
                                     }
@@ -469,7 +469,7 @@ public class GotoGuideBehavior : GuideBehavior
                         ContentPlayer? player = ContentPlayer.FindByShip(Target);
                         if (FindLaneEntry() || TargetInGroup())
                         {
-                            if (player != null && CheckTarget(player.GetManeuver(), player.GetManeuverTarget()))
+                            if (player != null && CheckTarget(player.Maneuver, player.ManeuverTarget))
                             {
                                 SetState(GuideState.ThroughLane);
                             }

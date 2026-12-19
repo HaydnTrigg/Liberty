@@ -1,18 +1,21 @@
+using System.Collections.Generic;
+using Liberty.Files.Utf;
+using Liberty.Graphics.Textures;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
+
 namespace Liberty.Client.Common;
 
 public class ModelLibraries
 {
-    public ModelLibraries(uint id)
-    {
-        this.Id = id;
-    }
+    public ModelLibraries(uint id) => this.Id = id;
 
     public void Activate()
     {
-        if (Materials != NoLibrary)
+        if (Materials != MaterialSet.None)
         {
-            RenderHost.Batcher.VerifyLibrary(Materials, 0, 1.0f);
-            RenderHost.Batcher.UpdateLibrary(Materials, 0.0f);
+            RenderHost.Materials.VerifyLibrary(Materials);
+            RenderHost.Materials.UpdateLibrary(Materials, 0.0f);
         }
     }
 
@@ -27,38 +30,30 @@ public class ModelLibraries
 
     public void Unload()
     {
-        if (Textures != NoLibrary)
+        if (Textures != TextureSet.None)
         {
-            RenderHost.Textures.FreeLibrary(Textures);
-            Textures = NoLibrary;
+            Textures.Dispose();
+            Textures = TextureSet.None;
         }
-        if (Materials != NoLibrary)
-        {
-            RenderHost.Batcher.FreeLibrary(Materials);
-            Materials = NoLibrary;
-        }
+        Materials.Dispose();
+        Materials = MaterialSet.None;
         if (Animations != null)
         {
             RenderHost.Animations.FreeLibrary(Animations);
             Animations = null;
         }
-        if (Meshes != null)
-        {
-            RenderHost.Meshes.FreeLibrary(Meshes);
-            Meshes = null;
-        }
+        Meshes.Dispose();
+        Meshes = VMeshSet.None;
     }
 
     public uint Id;
-    public uint Textures = NoLibrary;
-    public uint Materials = NoLibrary;
-    public global::System.Collections.Generic.IReadOnlyList<global::Liberty.Rendering.Meshes.VMeshEntry>? Meshes;
-    public global::System.Collections.Generic.IReadOnlyList<global::Liberty.Rendering.Materials.MaterialAnimationData>? Animations;
+    public TextureSet Textures = TextureSet.None;
+    public MaterialSet Materials = MaterialSet.None;
+    public VMeshSet Meshes = VMeshSet.None;
+    public IReadOnlyList<MaterialAnimationData>? Animations;
     public int ReferenceCount = 1;
 
-    internal const uint NoLibrary = 4294967295;
-
-    public bool LoadTextures(global::Liberty.Files.FileSystems.FileSystem? fileSystem, int maxSize)
+    public bool LoadTextures(UtfEntry root, int maxSize)
     {
         uint previousLodLoadMin = 0;
         bool limited = PerformanceOptions.GetEnumOption(PerformanceOptions.EnumOptionType.HighDetailTextures) < 1.0f;
@@ -72,15 +67,15 @@ public class ModelLibraries
             {
                 maxSize = 128;
             }
-            previousLodLoadMin = RenderHost.Textures.GetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin);
-            RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, (uint)maxSize);
+            previousLodLoadMin = RenderHost.Textures.LodLoadMin;
+            RenderHost.Textures.LodLoadMin = (uint)maxSize;
         }
 
-        global::Liberty.Graphics.GraphicsResult result = RenderHost.Textures.LoadLibrary(fileSystem, out Textures);
+        Textures = RenderHost.Textures.LoadLibrary(root);
         if (limited)
         {
-            RenderHost.Textures.SetState(global::Liberty.Graphics.Textures.TextureLibraryState.LodLoadMin, previousLodLoadMin);
+            RenderHost.Textures.LodLoadMin = previousLodLoadMin;
         }
-        return result >= global::Liberty.Graphics.GraphicsResult.Ok;
+        return Textures != TextureSet.None;
     }
 }

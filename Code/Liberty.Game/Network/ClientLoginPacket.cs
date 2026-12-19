@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Network;
 
 public class ClientLoginPacket : Packet
@@ -9,7 +11,7 @@ public class ClientLoginPacket : Packet
         SetType(PacketType.Login);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         char[] account = Data.Account.ToCharArray();
         for (int characterIndex = 0; characterIndex < account.Length; characterIndex++)
@@ -31,7 +33,7 @@ public class ClientLoginPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         Data = new LoginRequest();

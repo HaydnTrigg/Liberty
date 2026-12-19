@@ -7,11 +7,10 @@ internal struct TransformMatrix
 	public FixedArray3<FloatPoint> Rows;
 	public FloatPoint Translation;
 
-	public readonly float GetElement(int row, int column) { return Rows[row].Coordinates[column]; }
-	public void SetElement(int row, int column, float value) { Rows[row].Coordinates[column] = value; }
+	public readonly float GetElement(int row, int column) => Rows[row].Coordinates[column];
+	public void SetElement(int row, int column, float value) => Rows[row].Coordinates[column] = value;
 
 	[UnscopedRef]
-	public readonly ref readonly FloatPoint GetPosition() { return ref Translation; }
 
 	public readonly void InverseTransformPoint(in FloatPoint point, ref FloatPoint result)
 	{
@@ -90,8 +89,7 @@ internal struct TransformMatrix
 
 	public readonly void InverseMultiplyTransform(in TransformMatrix other, ref TransformMatrix result)
 	{
-		FloatPoint translationDifference = default;
-		translationDifference.Subtract(in other.Translation, in this.Translation);
+		FloatPoint translationDifference = other.Translation - this.Translation;
 		this.InverseTransformVector(in translationDifference, ref result.Translation);
 		this.InverseMultiplyRotation(in other, ref result);
 	}

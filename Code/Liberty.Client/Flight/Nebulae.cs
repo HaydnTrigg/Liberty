@@ -1,37 +1,32 @@
 using System;
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Files;
+using Liberty.Graphics;
 using Liberty.Platform;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Meshes;
 using static System.FormattableString;
 
 namespace Liberty.Client.Flight;
 
 public static class Nebulae
 {
-    public class Nebula : INebula
+    public class Nebula
     {
-        public float GetSunBurnthroughIntensity()
-        {
-            return SunBurnthroughIntensity;
-        }
-
-        public float GetSunBurnthroughScaler()
-        {
-            return SunBurnthroughScaler;
-        }
-
-        public ShapeMap Shapes = new();
+        public readonly ShapeMap Shapes = new();
         public float FrameTime;
         public Universe.Zone? Zone;
-        internal ZoneShell _zoneShell = new();
+        internal readonly ZoneShell _zoneShell = new();
         public Exclusion.NebulaExclusionZoneManager? Exclusions;
-        internal Dictionary<uint, ShellModel> _shellModels = [];
+        internal readonly Dictionary<uint, ShellModel> _shellModels = [];
         public float Age;
         public float SortTimer;
         public float TurnTimer;
         public Shape? FillShape;
-        public Shape?[] PuffShapes = new Shape?[Shape.MaxPuffShapes];
-        public float[] PuffShapeWeights = new float[Shape.MaxPuffShapes];
+        public readonly Shape?[] PuffShapes = new Shape?[Shape.MaxPuffShapes];
+        public readonly float[] PuffShapeWeights = new float[Shape.MaxPuffShapes];
         public int ShapeCount;
         public float BitRadius;
         public Vector ExteriorColor;
@@ -47,9 +42,9 @@ public static class Nebulae
         public bool EdgeFade;
         public int PuffCount;
         internal Puff[] _puffs = [];
-        public EffectInstance Effect = new();
-        public List<RingClouds> Clouds = [];
-        public NebulaLightning Lightning = new();
+        public readonly EffectInstance Effect = new();
+        public readonly List<RingClouds> Clouds = [];
+        public readonly NebulaLightning Lightning = new();
         public float FogFlashGap;
         public float FogFlashDuration;
         public float FogFlashTimer;
@@ -75,7 +70,7 @@ public static class Nebulae
         public float SunBurnthroughIntensity;
         public float SunBurnthroughScaler;
         public bool HasAmbient;
-        public global::Liberty.Client.Common.Rgb Ambient;
+        public Rgb Ambient;
 
         internal const float LowDetailRadius = 0.707f;
         internal const float LowDetailBits = 0.35f;
@@ -114,8 +109,6 @@ public static class Nebulae
 
         public Nebula()
         {
-            ShapeCount = 0;
-            PuffCount = 0;
             _puffs = [];
             Zone = null;
             Loaded = false;
@@ -170,7 +163,7 @@ public static class Nebulae
             Zone = Universe.GetZone(zoneName);
             if (Zone == null)
             {
-                GameLog.Error($"Nebula linked to missing Zone ({zoneName})");
+                Log.Error($"Nebula linked to missing Zone ({zoneName})");
                 return;
             }
             Zone.GetShape();
@@ -189,8 +182,7 @@ public static class Nebulae
             PlaneSlices = 1;
 
             IniFileReader ini = new();
-            string path = "";
-            GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+            string path = DataFolder.Path(file);
             if (ini.Open(path))
             {
                 while (ini.ReadHeader())
@@ -302,7 +294,7 @@ public static class Nebulae
                         {
                             if (ini.IsValue("file"))
                             {
-                                Shapes.Load(GamePaths.GetFullFileName(ini.GetValueString()), null);
+                                Shapes.Load(DataFolder.FullPath(ini.GetValueString()));
                             }
                         }
                     }
@@ -397,7 +389,7 @@ public static class Nebulae
                                 Universe.Zone? excluded = Universe.GetZone(name);
                                 if (excluded == null)
                                 {
-                                    GameLog.Error($"AsteroidField linked to missing Exclusion Zone ({name})");
+                                    Log.Error($"AsteroidField linked to missing Exclusion Zone ({name})");
                                 }
                                 else
                                 {
@@ -434,9 +426,9 @@ public static class Nebulae
                                         }
                                         else
                                         {
-                                            EngineHost.Engine.SetUserObject(model.Handle.Instance, model);
+                                            model.Handle.Instance?.ColorSource = model;
                                             model.Color = new Vector(1.0f, 1.0f, 1.0f);
-                                            _shellModels.TryAdd(last.GetZoneShellName().Id, model);
+                                            _shellModels.TryAdd(last.ZoneShellName.Id, model);
                                         }
                                     }
                                 }
@@ -472,7 +464,7 @@ public static class Nebulae
             }
             else
             {
-                GameLog.Error($"unable to open nebula file {path}");
+                Log.Error($"unable to open nebula file {path}");
             }
 
             MakePuffs();
@@ -481,7 +473,7 @@ public static class Nebulae
                 LightningLight = new GameLight();
                 LightningLight.SetType(LightType.Directional, false);
                 LightningLight.SetPosition(new Vector(0.0f, 0.0f, 0.0f));
-                global::Liberty.Client.Common.Rgb white = new global::Liberty.Client.Common.Rgb { R = 255, G = 255, B = 255 };
+                Rgb white = new Rgb { R = 255, G = 255, B = 255 };
                 LightningLight.SetColor(white);
                 const float Range = 500000.0f;
                 LightningLight.SetRange(Range);
@@ -489,7 +481,7 @@ public static class Nebulae
                 {
                     LightningLight.Release();
                     LightningLight = null;
-                    GameLog.Warning(Invariant($"Could not create nebula light of range {(double)Range:G6}"));
+                    Log.Warning(Invariant($"Could not create nebula light of range {(double)Range:G6}"));
                 }
                 else
                 {
@@ -536,7 +528,7 @@ public static class Nebulae
             {
                 float sliceNumber = (float)slice;
                 float towardMiddle = sliceNumber > middle ? 1.0f - (sliceNumber - middle) / middle : sliceNumber / middle;
-                return DoubleToInt(global::System.Math.Floor((1.0 - towardMiddle) * minRingPuffs + maxRingPuffs * towardMiddle + 0.5));
+                return DoubleToInt(Math.Floor((1.0 - towardMiddle) * minRingPuffs + maxRingPuffs * towardMiddle + 0.5));
             }
 
             int ringPuffTotal = 0;
@@ -559,7 +551,7 @@ public static class Nebulae
                 Puff puff = _puffs[puffIndex];
                 puff.Radius = SpaceRandom.Range(MinRadiusScale, MaxRadiusScale) * radius;
                 float roll = (float)(SpaceRandom.NextFraction() * (2.0 * MathConstants.Pi));
-                puff.UpDirection = new Vector((float)global::System.Math.Sin(roll), (float)global::System.Math.Cos(roll), 0.0f);
+                puff.UpDirection = new Vector((float)Math.Sin(roll), (float)Math.Cos(roll), 0.0f);
                 float pick = (float)SpaceRandom.NextFraction();
                 puff.Shape = PuffShapes[ShapeCount - 1];
                 float sum = 0.0f;
@@ -591,14 +583,14 @@ public static class Nebulae
                         offset = MathConstants.Pi / ringPuffCount;
                     }
                 }
-                double latitude = global::System.Math.Acos(((slice + 1.0f) / (PlaneSlices + 1.0f) * 2.0f - 1.0f) * EquatorBias);
+                double latitude = Math.Acos(((slice + 1.0f) / (PlaneSlices + 1.0f) * 2.0f - 1.0f) * EquatorBias);
                 for (int ringPuffIndex = 0; ringPuffIndex < ringPuffCount; ringPuffIndex++, nextPuff++)
                 {
                     Puff puff = _puffs[nextPuff];
                     double angle = ((2.0 * MathConstants.Pi * ringPuffIndex) / ringPuffCount) + offset;
-                    puff.Position.X = (float)(global::System.Math.Cos(angle) * global::System.Math.Sin(latitude));
-                    puff.Position.Y = (float)global::System.Math.Cos(latitude);
-                    puff.Position.Z = (float)(global::System.Math.Sin(angle) * global::System.Math.Sin(latitude));
+                    puff.Position.X = (float)(Math.Cos(angle) * Math.Sin(latitude));
+                    puff.Position.Y = (float)Math.Cos(latitude);
+                    puff.Position.Z = (float)(Math.Sin(angle) * Math.Sin(latitude));
                     puff.Position = Zone.GetEdgePoint(center + puff.Position) - center;
                     puff.Position.Resize(puff.Position.Magnitude() - MoveBitPercent * BitRadius);
                 }
@@ -650,7 +642,7 @@ public static class Nebulae
             Loaded = false;
         }
 
-        public void Update(global::Liberty.Engine.Cameras.IRenderCamera? camera, float seconds)
+        public void Update(IRenderCamera? camera, float seconds)
         {
             ArgumentNullException.ThrowIfNull(camera);
             this.FrameTime = seconds;
@@ -664,10 +656,7 @@ public static class Nebulae
             }
             if (FogAmount > 0.0f && (cut || (Age > 0.25f && TurnTimer != 0.0f)))
             {
-                if (Exclusions != null)
-                {
-                    Exclusions.Sort(position);
-                }
+                Exclusions?.Sort(position);
             }
 
             Vector offset = position - RequiredZone.GetPosition();
@@ -705,7 +694,7 @@ public static class Nebulae
                     Exclusions.IsInExclusionZone(position, ref _zoneShell.Zone, ref _zoneShell.Immersion, true);
                     if (_zoneShell.Zone != null)
                     {
-                        if (_shellModels.TryGetValue(_zoneShell.Zone.GetZoneShellName().Id, out ShellModel? found))
+                        if (_shellModels.TryGetValue(_zoneShell.Zone.ZoneShellName.Id, out ShellModel? found))
                         {
                             _zoneShell.HasModel = true;
                             _zoneShell._model = found;
@@ -755,7 +744,7 @@ public static class Nebulae
                 Puff puff = _puffs[puffIndex];
                 Vector direction = camera - puff.Position;
                 direction.Normalize();
-                if (global::System.MathF.Abs(Vector.Dot(direction, puff.UpDirection)) > 0.25f)
+                if (MathF.Abs(Vector.Dot(direction, puff.UpDirection)) > 0.25f)
                 {
                     Vector side = Vector.Cross(direction, puff.UpDirection);
                     side.Normalize();
@@ -792,28 +781,28 @@ public static class Nebulae
                 otherAxis = axisI;
             }
             Vector direction = center - position;
-            float inverseLength = (float)(1.0f / global::System.Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z));
+            float inverseLength = (float)(1.0f / Math.Sqrt(direction.X * direction.X + direction.Y * direction.Y + direction.Z * direction.Z));
             direction.X *= inverseLength;
             direction.Y *= inverseLength;
             direction.Z *= inverseLength;
 
-            float alpha = 1.0f - global::System.MathF.Abs(Vector.Dot(direction, axis));
+            float alpha = 1.0f - MathF.Abs(Vector.Dot(direction, axis));
             alpha = (alpha - 0.0001f) / 0.0049f;
             alpha = alpha > 1.0f ? 1.0f : alpha < 0.0f ? 0.0f : alpha;
             Vector side = Vector.Cross(direction, axis);
-            inverseLength = (float)(1.0f / global::System.Math.Sqrt(side.X * side.X + side.Y * side.Y + side.Z * side.Z));
+            inverseLength = (float)(1.0f / Math.Sqrt(side.X * side.X + side.Y * side.Y + side.Z * side.Z));
             side.X *= inverseLength;
             side.Y *= inverseLength;
             side.Z *= inverseLength;
             side.Resize(RequiredZone.GetEdgeDistance(side) * 1.15f);
             axis *= radius * 1.15f;
 
-            float heightAlpha = 1.0f - global::System.MathF.Abs(Vector.Dot(axisJ, direction));
+            float heightAlpha = 1.0f - MathF.Abs(Vector.Dot(axisJ, direction));
             heightAlpha = (heightAlpha - 0.2f) * 5.0f;
             heightAlpha = heightAlpha > 1.0f ? 1.0f : heightAlpha < 0.0f ? 0.0f : heightAlpha;
             if (heightAlpha > 0.0f)
             {
-                float otherAlpha = 1.0f - global::System.MathF.Abs(Vector.Dot(otherAxis, direction));
+                float otherAlpha = 1.0f - MathF.Abs(Vector.Dot(otherAxis, direction));
                 heightAlpha = (otherAlpha - 0.2f) * heightAlpha * 5.0f;
                 if (heightAlpha < 0.0f)
                 {
@@ -821,7 +810,7 @@ public static class Nebulae
                 }
             }
             Vector heightSide = Vector.Cross(direction, axisJ);
-            inverseLength = (float)(1.0f / global::System.Math.Sqrt(heightSide.X * heightSide.X + heightSide.Y * heightSide.Y + heightSide.Z * heightSide.Z));
+            inverseLength = (float)(1.0f / Math.Sqrt(heightSide.X * heightSide.X + heightSide.Y * heightSide.Y + heightSide.Z * heightSide.Z));
             heightSide.X *= inverseLength;
             heightSide.Y *= inverseLength;
             heightSide.Z *= inverseLength;
@@ -831,7 +820,7 @@ public static class Nebulae
             OpenGl.Disable(GlCapability.Lighting);
             GlBlendedNoDepth();
             OpenGl.BindTexture(FillShape.GetPipelineHandle(0));
-            OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+            OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
             OpenGl.Begin(PrimitiveMode.Quads);
             if (alpha > 0.0f)
             {
@@ -861,7 +850,7 @@ public static class Nebulae
             GlRestoreDepth();
         }
 
-        public void DrawPuffs(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawPuffs(IRenderCamera camera)
         {
             if (PuffCount <= 0 || PuffShapes[0] == null || !(FogAmount < 1.0f))
             {
@@ -872,7 +861,7 @@ public static class Nebulae
             Vector eye = view.Translation;
             Vector center = RequiredZone.GetPosition();
             Vector local = view.InverseRotateTranslate(center);
-            if (camera.ObjectVisibility(local, RequiredZone.GetRadius()) < global::Liberty.Engine.Cameras.Visibility.PartiallyVisible)
+            if (camera.ObjectVisibility(local, RequiredZone.GetRadius()) < Visibility.PartiallyVisible)
             {
                 return;
             }
@@ -887,7 +876,7 @@ public static class Nebulae
                     {
                         double previous = (center + _puffs[puffIndex - 1].Position - eye).MagnitudeSquared();
                         double distance = (center + _puffs[puffIndex].Position - eye).MagnitudeSquared();
-                        if (previous < distance && global::System.Math.Abs(previous - distance) > 10.0)
+                        if (previous < distance && Math.Abs(previous - distance) > 10.0)
                         {
                             swaps++;
                             Puff saved = _puffs[puffIndex - 1].Clone();
@@ -909,15 +898,14 @@ public static class Nebulae
             bool alphaTexture = LibraryTexture.QueryAlpha(shape);
             if (alphaTexture)
             {
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
             }
             else
             {
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.One, global::Liberty.Graphics.BlendFactor.One);
+                OpenGl.BlendFunction(BlendFactor.One, BlendFactor.One);
             }
-            global::Liberty.Graphics.StateValue alphaReference = default;
-            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, out alphaReference);
-            RenderHost.Pipeline.SetAlphaReference(4u);
+            uint alphaReference = RenderHost.Pipeline.States.AlphaReference;
+            RenderHost.Pipeline.States.AlphaReference = 4u;
 
             float puffAlpha = DetailOpacity;
             if (FogAmount > 0.5f)
@@ -1003,12 +991,12 @@ public static class Nebulae
                 OpenGl.Vertex3fv(position - side + upward);
             }
             OpenGl.End();
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.AlphaReference, alphaReference);
+            RenderHost.Pipeline.States.AlphaReference = alphaReference;
             GlRestoreDepth();
             Effect.SetStrength(1.0f - FogAmount);
         }
 
-        public void DrawFog(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawFog(IRenderCamera camera)
         {
             if (!Loaded)
             {
@@ -1032,10 +1020,10 @@ public static class Nebulae
                 OpenGl.Disable(GlCapability.Texture2D);
                 OpenGl.Enable(GlCapability.Blend);
                 OpenGl.Disable(GlCapability.CullFace);
-                OpenGl.BlendFunction(global::Liberty.Graphics.BlendFactor.SourceAlpha, global::Liberty.Graphics.BlendFactor.InverseSourceAlpha);
+                OpenGl.BlendFunction(BlendFactor.SourceAlpha, BlendFactor.InverseSourceAlpha);
                 OpenGl.Begin(PrimitiveMode.Quads);
                 OpenGl.Color4f(FogColor.X, FogColor.Y, FogColor.Z, FogAmount);
-                global::Liberty.Engine.Cameras.ViewPane pane = camera.Pane;
+                ViewPane pane = camera.Pane;
                 float width = (float)(pane.Right - pane.Left);
                 float height = (float)(pane.Bottom - pane.Top);
                 OpenGl.Vertex3f(0.0f, 0.0f, 0.0f);
@@ -1055,27 +1043,27 @@ public static class Nebulae
             }
         }
 
-        public void DrawExterior(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawExterior(IRenderCamera camera)
         {
             if (Loaded && FogAmount < 1.0f)
             {
-                RenderHost.Batcher.SetBinPriority(1, -1);
-                RenderHost.Pipeline.SetLighting(false);
+                RenderHost.Batcher.Sorting = false;
+                RenderHost.Pipeline.States.Lighting = false;
                 OpenGl.DepthMask(false);
                 OpenGl.Disable(GlCapability.DepthTest);
                 EngineLight.DisableAll();
-                RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+                RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
                 Transform view = new Transform(camera.Orientation, camera.Position);
                 OpenGl.SetCamera(camera);
                 DrawBillboards(view.Translation);
-                RenderHost.Batcher.SetBinPriority(1, 1);
-                RenderHost.Pipeline.SetLighting(true);
+                RenderHost.Batcher.Sorting = true;
+                RenderHost.Pipeline.States.Lighting = true;
                 OpenGl.DepthMask(true);
                 OpenGl.Enable(GlCapability.DepthTest);
             }
         }
 
-        public void DrawInterior(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawInterior(IRenderCamera camera)
         {
             if (Loaded)
             {
@@ -1085,34 +1073,33 @@ public static class Nebulae
                     depth = 0.0f;
                 }
                 OpenGl.SetFog([FogColor.X, FogColor.Y, FogColor.Z], FogStart, (depth + 1.0f) * FogDistance + FogStart);
-                RenderHost.Batcher.SetBinPriority(1, -1);
-                RenderHost.Pipeline.SetLighting(false);
+                RenderHost.Batcher.Sorting = false;
+                RenderHost.Pipeline.States.Lighting = false;
                 OpenGl.DepthMask(false);
                 OpenGl.Disable(GlCapability.DepthTest);
                 EngineLight.DisableAll();
-                RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+                RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
                 DrawPuffs(camera);
-                RenderHost.Batcher.SetBinPriority(1, 1);
-                RenderHost.Pipeline.SetLighting(true);
+                RenderHost.Batcher.Sorting = true;
+                RenderHost.Pipeline.States.Lighting = true;
                 OpenGl.DepthMask(true);
                 OpenGl.Enable(GlCapability.DepthTest);
                 OpenGl.Disable(GlCapability.Fog);
             }
         }
 
-        public void DrawZoneShell(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawZoneShell(IRenderCamera camera)
         {
             if (!Loaded || !_zoneShell.HasModel)
             {
                 return;
             }
 
-            RenderHost.Batcher.SetBinPriority(1, -1);
-            RenderHost.Pipeline.SetLighting(false);
+            RenderHost.Batcher.Sorting = false;
+            RenderHost.Pipeline.States.Lighting = false;
             EngineLight.DisableAll();
-            global::Liberty.Graphics.StateValue oldAmbient = default;
-            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
-            RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+            uint oldAmbient = RenderHost.Pipeline.States.Ambient;
+            RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
             OpenGl.DepthMask(false);
             OpenGl.Disable(GlCapability.Fog);
 
@@ -1134,46 +1121,45 @@ public static class Nebulae
             float scale = shellZone.GetRadius() * model.Scale * 0.001f;
             transform.Orientation.M00 = transform.Orientation.M11 = transform.Orientation.M22 = scale;
             transform = shellZone.GetTransform() * transform;
-            EngineHost.Engine.SetTransform(model.Handle.Instance, transform);
-            if (model.Handle.Instance != global::Liberty.Engine.Scene.SceneEngine.InvalidIndex)
+            model.Handle.Instance?.Transform = transform;
+            if (model.Handle.Instance != null)
             {
-                RenderHost.Renderer.RenderInstance(camera, model.Handle.Instance, 1.0f, new global::Liberty.Rendering.Meshes.RenderOptions { SkipCulling = true, Lod = global::Liberty.Rendering.Meshes.LodMode.Relative }, null,
+                RenderHost.Renderer.RenderInstance(camera, model.Handle.Instance, 1.0f, new RenderOptions { SkipCulling = true, Lod = LodMode.Relative }, null,
                     null);
             }
 
-            RenderHost.Batcher.SetBinPriority(1, 1);
-            RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
-            RenderHost.Pipeline.SetLighting(true);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
+            RenderHost.Batcher.Sorting = true;
+            RenderHost.Pipeline.States.CullMode = CullMode.Clockwise;
+            RenderHost.Pipeline.States.Lighting = true;
+            RenderHost.Pipeline.States.Ambient = oldAmbient;
             OpenGl.DepthMask(true);
         }
 
-        public void DrawClouds(global::Liberty.Engine.Cameras.IRenderCamera camera)
+        public void DrawClouds(IRenderCamera camera)
         {
             if (!Loaded)
             {
                 return;
             }
 
-            RenderHost.Batcher.SetBinPriority(1, -1);
-            RenderHost.Pipeline.SetLighting(false);
+            RenderHost.Batcher.Sorting = false;
+            RenderHost.Pipeline.States.Lighting = false;
             EngineLight.DisableAll();
-            global::Liberty.Graphics.StateValue oldAmbient = default;
-            RenderHost.Pipeline.GetRenderState(global::Liberty.Graphics.RenderState.Ambient, out oldAmbient);
-            RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
+            uint oldAmbient = RenderHost.Pipeline.States.Ambient;
+            RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
             OpenGl.DepthMask(false);
             OpenGl.SetFog([FogColor.X, FogColor.Y, FogColor.Z], FogStart, FadeDistance);
-            RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.None);
+            RenderHost.Pipeline.States.CullMode = CullMode.None;
 
             foreach (RingClouds cloud in Clouds)
             {
                 cloud.Draw(camera, Exclusions);
             }
 
-            RenderHost.Batcher.SetBinPriority(1, 1);
-            RenderHost.Pipeline.SetCullMode(global::Liberty.Graphics.CullMode.Clockwise);
-            RenderHost.Pipeline.SetLighting(true);
-            RenderHost.Pipeline.SetRenderState(global::Liberty.Graphics.RenderState.Ambient, oldAmbient);
+            RenderHost.Batcher.Sorting = true;
+            RenderHost.Pipeline.States.CullMode = CullMode.Clockwise;
+            RenderHost.Pipeline.States.Lighting = true;
+            RenderHost.Pipeline.States.Ambient = oldAmbient;
             OpenGl.DepthMask(true);
             OpenGl.Disable(GlCapability.Fog);
         }
@@ -1191,7 +1177,7 @@ public static class Nebulae
             {
                 return 1.0f;
             }
-            distance = global::System.MathF.Sqrt(distance);
+            distance = MathF.Sqrt(distance);
             offset *= 1.0f / distance;
             float depth = RequiredZone.GetEdgeDistance(offset) - distance;
             if (depth < 0.0f)
@@ -1203,16 +1189,6 @@ public static class Nebulae
                 return 1.0f;
             }
             return depth / FogDistance;
-        }
-
-        public float GetFogAmount()
-        {
-            return FogAmount;
-        }
-
-        public Vector GetColor()
-        {
-            return FogColor;
         }
 
         public Vector GetFlashingFogColor()
@@ -1252,16 +1228,6 @@ public static class Nebulae
             return flash;
         }
 
-        public float GetFogStart()
-        {
-            return FogStart;
-        }
-
-        public float GetFadeDistance()
-        {
-            return FadeDistance;
-        }
-
         public float GetFogEnd(in Vector position)
         {
             if (_zoneShell.Zone != null)
@@ -1284,7 +1250,7 @@ public static class Nebulae
 
         public float GetFarClip()
         {
-            float clip = GetFadeDistance() + 500.0f;
+            float clip = FadeDistance + 500.0f;
             if (clip < MinFarClip)
             {
                 clip = MinFarClip;
@@ -1297,17 +1263,9 @@ public static class Nebulae
             return clip;
         }
 
-        public global::Liberty.Client.Common.Rgb? GetAmbient()
-        {
-            return HasAmbient ? Ambient : null;
-        }
+        public Rgb? GetAmbient() => HasAmbient ? Ambient : null;
 
         public Universe.Zone RequiredZone => Zone ?? throw new InvalidOperationException("The nebula has no zone.");
-
-        public Universe.Zone? GetZone()
-        {
-            return Zone;
-        }
 
         public void UpdateLightning(in Vector position)
         {
@@ -1367,23 +1325,20 @@ public static class Nebulae
         }
     }
 
-    public static INebula Create()
+    public static Nebulae.Nebula Create()
     {
         Nebulae.Nebula nebula = new Nebulae.Nebula();
         nebula.SetDetail(s_detail);
         return nebula;
     }
 
-    public static void Destroy(INebula? nebula)
-    {
-        nebula?.Delete();
-    }
+    public static void Destroy(Nebulae.Nebula? nebula) => nebula?.Delete();
 
     public static void SetDetail(float value)
     {
         Space.SetCameraCut();
         s_detail = value;
-        foreach (INebula nebula in CurrentSystem.GetNebulae())
+        foreach (Nebulae.Nebula nebula in CurrentSystem.GetNebulae())
         {
             nebula.SetDetail(value);
         }
@@ -1413,9 +1368,9 @@ public static class Nebulae
         }
     }
 
-    public class ShellModel : global::Liberty.Rendering.Materials.IAppearanceColor
+    public class ShellModel : IAppearanceColor
     {
-        public global::Liberty.Rendering.Materials.AppearanceColor AppearanceColor =>
+        public AppearanceColor AppearanceColor =>
             new(new global::System.Numerics.Vector4(Color.X, Color.Y, Color.Z, 1.0f), Alpha);
 
         public ShellModel()
@@ -1426,14 +1381,9 @@ public static class Nebulae
             BaseAlpha = 1.0f;
         }
 
-        protected virtual void Destruct()
-        {
-            Handle.Unload();
-        }
+        public virtual void Delete() => Handle.Unload();
 
-        public void Delete() => Destruct();
-
-        public ObjectHandle Handle = new();
+        public readonly ObjectHandle Handle = new();
         public Vector Color;
         public float Alpha;
         public float Scale;
@@ -1443,10 +1393,7 @@ public static class Nebulae
 
     public class ZoneShell
     {
-        public ZoneShell()
-        {
-            Clear();
-        }
+        public ZoneShell() => Clear();
 
         public void Clear()
         {

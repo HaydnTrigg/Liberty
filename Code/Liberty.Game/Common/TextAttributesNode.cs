@@ -35,7 +35,7 @@ public class TextAttributesNode : RdlNode
 
     public override void Execute(TextRenderContext context, bool render)
     {
-        TextRenderAttributes current = context.GetCurrentAttributes().Clone();
+        TextRenderAttributes current = context.CurrentAttributes.Clone();
         TextRenderAttributes defaults = context.GetDefaultAttributes();
         TextRenderAttributes result = new();
         result.Value = (((Attributes.Value & ~DefaultMask) | (defaults.Value & DefaultMask)) & Mask) | (current.Value & ~Mask);
@@ -81,8 +81,4 @@ public class TextAttributesNode : RdlNode
     {
     }
 
-    public void SetDefaultMask(uint newDefaultMask)
-    {
-        DefaultMask = newDefaultMask;
-    }
 }

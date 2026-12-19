@@ -17,8 +17,6 @@ internal class OctreeElement : HullListener
 
 	public IndexedVectorList<Collision> ObjectPairCollisions;
 
-	public void Delete() => Destruct();
-
 	public OctreeElement(RealObject realObject)
 	{
 		ObjectPairCollisions = new IndexedVectorList<Collision>(16);
@@ -30,20 +28,20 @@ internal class OctreeElement : HullListener
 		return;
 	}
 
-	protected virtual void Destruct()
+	public void Delete()
 	{
 		if (HullManager != null)
 		{
 			HullManager.RemoveSynapse(this);
 			HullManager = null;
 		}
-		this.RealObject.GetEnvironment().FireObjectIsRemovedFromCollisionDetection(RealObject);
-		this.RealObject.GetEnvironment().GetOctreeManager().RemoveOctreeElement(this);
+		this.RealObject.Environment.CollisionDelegatorRoot.ObjectIsRemovedFromCollisionDetection(RealObject);
+		this.RealObject.Environment.OctreeManager.RemoveOctreeElement(this);
 	}
 
 	public void AddToHullManager(HullManager hullManager, float hullTime)
 	{
-		PhysicsTime currentTime = RealObject.GetEnvironment().GetCurrentTime();
+		PhysicsTime currentTime = RealObject.Environment.CurrentTime;
 		if (HullManager != null)
 		{
 			HullManager.UpdateSynapse(this, currentTime, hullTime);
@@ -53,25 +51,14 @@ internal class OctreeElement : HullListener
 		hullManager.InsertSynapse(this, currentTime, hullTime);
 	}
 
-	public override HullElementType GetHullElementType() { return HullElementType.ObjectPairConnector; }
+	public override HullElementType GetHullElementType() => HullElementType.ObjectPairConnector;
 
-	public override void HullManagerIsGoingToBeDeletedEvent()
-	{
-		Delete();
-	}
+	public override void HullManagerIsGoingToBeDeletedEvent() => Delete();
 
-	public override void HullLimitExceededEvent(float hullIntrusionValue)
-	{
-		RealObject.GetEnvironment().GetMinDistanceManager().RecheckOctreeElement(RealObject);
-	}
+	public override void HullLimitExceededEvent(float hullIntrusionValue) =>
+		RealObject.Environment.MinDistanceManager.RecheckOctreeElement(RealObject);
 
-	public void AddObjectPairCollision(Collision collision)
-	{
-		ObjectPairCollisions.Add(collision);
-	}
+	public void AddObjectPairCollision(Collision collision) => ObjectPairCollisions.Add(collision);
 
-	public void RemoveObjectPairCollision(Collision collision)
-	{
-		ObjectPairCollisions.RemoveAndAllowResort(collision);
-	}
+	public void RemoveObjectPairCollision(Collision collision) => ObjectPairCollisions.RemoveAndAllowResort(collision);
 }

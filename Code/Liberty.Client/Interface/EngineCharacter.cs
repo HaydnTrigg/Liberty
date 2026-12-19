@@ -1,5 +1,8 @@
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Interface;
 
@@ -11,23 +14,14 @@ public class EngineCharacter
 
     public EngineCharacter()
     {
-        Deformable = null;
         TimeScale = 1.0f;
         for (int scriptSlot = 0; scriptSlot < MaxScripts; scriptSlot++)
-            Scripts[scriptSlot] = -1;
+            Scripts[scriptSlot] = null;
     }
 
-    protected virtual void Destruct()
-    {
-        Destroy();
-    }
+    public virtual void Delete() => Destroy();
 
-    public void Delete() => Destruct();
-
-    public bool IsValid()
-    {
-        return Deformable != null;
-    }
+    public bool IsValid() => Deformable != null;
 
     public void Stop()
     {
@@ -36,10 +30,10 @@ public class EngineCharacter
             Deformable.StopMotion();
             for (int scriptSlot = 0; scriptSlot < MaxScripts; scriptSlot++)
             {
-                if (Scripts[scriptSlot] != -1)
+                if (Scripts[scriptSlot] != null)
                 {
                     ScriptNames[scriptSlot] = "";
-                    Scripts[scriptSlot] = -1;
+                    Scripts[scriptSlot] = null;
                 }
             }
         }
@@ -57,13 +51,7 @@ public class EngineCharacter
         }
     }
 
-    public int GetRoot()
-    {
-        int root = -1;
-        if (Deformable != null)
-            root = Deformable.Root;
-        return root;
-    }
+    public EngineInstance? GetRoot() => Deformable?.Root;
 
     public bool IsIdle()
     {
@@ -83,13 +71,12 @@ public class EngineCharacter
         {
             if (accessoryIndex >= MaxAccessories)
                 break;
-            AccessoryDescription? found = CostumeDescriptions.Required.FindAccessory(costume.Accessories[accessoryIndex]);
-            if (found != null)
+            if (CostumeDescriptions.Required.FindAccessory(costume.Accessories[accessoryIndex]) is { } found)
             {
                 Accessory attachment = new();
                 attachment.Set(found);
                 Accessories[accessoryIndex].Instance = attachment.Attach(GetRoot());
-                System.Collections.Generic.List<string> materials = found.GetMaterials();
+                System.Collections.Generic.List<string> materials = found.Materials;
                 if (materials.Count != 0)
                     Accessories[accessoryIndex].LoadMaterials(materials[0], null);
             }
@@ -97,41 +84,31 @@ public class EngineCharacter
         return Deformable != null;
     }
 
-    public void SetFloorHeight(float height)
-    {
-        if (Deformable != null)
-            Deformable.SetFloorHeight(height);
-    }
+    public void SetFloorHeight(float height) => Deformable?.SetFloorHeight(height);
 
-    public void SetPosition(in Vector position)
-    {
-        Deformable?.SetPosition(position);
-    }
+    public void SetPosition(in Vector position) => Deformable?.SetPosition(position);
 
-    public void SetOrientation(in Matrix3 orientation)
-    {
-        Deformable?.SetOrientation(orientation);
-    }
+    public void SetOrientation(in Matrix3 orientation) => Deformable?.SetOrientation(orientation);
 
     public void Update(float deltaTime)
     {
         if (Deformable != null)
         {
             deltaTime *= TimeScale;
-            EngineHost.Animation.UpdateInstance(GetRoot(), deltaTime);
-            EngineHost.Engine.UpdateInstance(GetRoot(), deltaTime);
+            EngineHost.Engine.Animation.UpdateInstance(GetRoot(), deltaTime);
+            GetRoot()?.UpdateJoints();
             if (IsIdle())
             {
                 for (int scriptSlot = 0; scriptSlot < MaxScripts; scriptSlot++)
                 {
                     ScriptNames[scriptSlot] = "";
-                    Scripts[scriptSlot] = -1;
+                    Scripts[scriptSlot] = null;
                 }
             }
         }
     }
 
-    public void Play(string? name, float start, float transition, float scale, global::Liberty.Engine.Scene.Animation.AnimationOptions options)
+    public void Play(string? name, float start, float transition, float scale, AnimationOptions options)
     {
         int result = -1;
         if (name != null && name.Length != 0)
@@ -139,7 +116,7 @@ public class EngineCharacter
             int slot = -1;
             for (int scriptSlot = 0; scriptSlot < MaxScripts; scriptSlot++)
             {
-                if (Scripts[scriptSlot] == -1)
+                if (Scripts[scriptSlot] == null)
                 {
                     slot = scriptSlot;
                     break;
@@ -148,12 +125,12 @@ public class EngineCharacter
             if (slot == -1)
                 return;
             ScriptNames[slot] = name;
-            global::Liberty.Engine.Scene.Animation.ScriptSet? set = CharacterScripts.Get().LoadScripts(ScriptNames[slot]);
-            Scripts[slot] = Deformable?.StartMotion(set, name, start, transition, scale, 1.0f, options, -1.0f) ?? -1;
-            result = Scripts[slot] != -1 ? 0 : -1;
+            ScriptSet? set = CharacterScripts.Get().LoadScripts(ScriptNames[slot]);
+            Scripts[slot] = Deformable?.StartMotion(set, name, start, transition, scale, 1.0f, options, -1.0f);
+            result = Scripts[slot] != null ? 0 : -1;
             if (result != 0)
             {
-                GameLog.Warning(
+                Log.Warning(
                     $"failed to play character animation '{name}'");
             }
         }
@@ -169,13 +146,13 @@ public class EngineCharacter
         }
     }
 
-    public global::Liberty.Rendering.Characters.DeformableObject? Deformable;
+    public DeformableObject? Deformable;
 
-    public ObjectHandle[] Accessories = Arrays.New<ObjectHandle>(MaxAccessories);
+    public readonly ObjectHandle[] Accessories = Arrays.New<ObjectHandle>(MaxAccessories);
 
-    public string[] ScriptNames = Arrays.Text(MaxScripts);
+    public readonly string[] ScriptNames = Arrays.Text(MaxScripts);
 
-    public int[] Scripts = new int[MaxScripts];
+    public readonly ScriptInstance?[] Scripts = new ScriptInstance?[MaxScripts];
 
     public float TimeScale;
 }

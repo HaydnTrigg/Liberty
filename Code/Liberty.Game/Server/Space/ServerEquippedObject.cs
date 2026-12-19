@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Liberty.Engine.Scene;
 using Liberty.Game.Common.Ai;
 
 namespace Liberty.Game.Server.Space;
@@ -23,20 +25,18 @@ public abstract class ServerEquippedObject : ServerObject
         return CommonSimpleObject().GetOwnerPlayer();
     }
 
-    public global::System.Collections.Generic.LinkedList<ServerEquippedObject.Docking> Dockings = new();
+    public LinkedList<ServerEquippedObject.Docking> Dockings = new();
 
     public float DecayTimer;
 
-    public global::System.Collections.Generic.List<ServerEquipment> Equipment = new();
+    public List<ServerEquipment> Equipment = new();
 
-    public global::System.Collections.Generic.List<ServerFuse> Fuses = new();
+    public List<ServerFuse> Fuses = new();
 
     public bool Dying;
 
     public ServerEquippedObject()
     {
-        DecayTimer = 0.0f;
-        Dying = false;
     }
 
     protected override void Destruct()
@@ -55,14 +55,17 @@ public abstract class ServerEquippedObject : ServerObject
         return IsFuseBurning();
     }
 
-    public override void FireWeapons(global::System.ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
+    private List<ushort>? _fired;
+
+    public override void FireWeapons(ReadOnlySpan<ushort> guns, uint count, Vector? target, ClientId client)
     {
         if (StarSystem == null || IsDead())
         {
             return;
         }
 
-        List<ushort> fired = new();
+        List<ushort> fired = _fired ??= [];
+        fired.Clear();
         SimpleObject? gunTarget = null;
         ushort gunSubTarget = SubObjectIds.None;
 
@@ -300,7 +303,7 @@ public abstract class ServerEquippedObject : ServerObject
         CargoEquip? cargo = CargoEquip.Cast(CommonEquippedObject().EquipManager.FindById(id));
         if (cargo == null)
         {
-            GameLog.Warning("UseItem: the target item of the client's request was not found.");
+            Log.Warning("UseItem: the target item of the client's request was not found.");
             return ObjectResult.NotFound;
         }
 
@@ -342,9 +345,9 @@ public abstract class ServerEquippedObject : ServerObject
         }
 
         DamageList repair = new();
-        repair.SetCause(DamageCause.RepairKit);
-        repair.SetInflictorId(GetId());
-        repair.SetInflictorOwnerPlayer(CommonSimpleObject().GetOwnerPlayer());
+        repair.Cause = DamageCause.RepairKit;
+        repair.InflictorId = GetId();
+        repair.InflictorOwnerPlayer = CommonSimpleObject().GetOwnerPlayer();
 
         float hitPoints = CommonEquippedObject().GetHitPoints();
         float maxHitPoints = CommonEquippedObject().GetMaxHitPoints();
@@ -374,9 +377,7 @@ public abstract class ServerEquippedObject : ServerObject
         float lowest = 1.0f;
         Equip? shield = null;
 
-        EquipTraverser traverser = new(EquipType.Shield);
-        for (Equip? equipment = CommonEquippedObject().EquipManager.Traverse(traverser); equipment != null;
-            equipment = CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (Equip equipment in CommonEquippedObject().EquipManager.Equipment(EquipType.Shield))
         {
             float health = equipment.GetRelativeHealth();
             if (health < lowest && equipment.GetMaxHitPoints() > 0.0f)
@@ -392,9 +393,9 @@ public abstract class ServerEquippedObject : ServerObject
         }
 
         DamageList damage = new();
-        damage.SetCause(DamageCause.ShieldBattery);
-        damage.SetInflictorId(GetId());
-        damage.SetInflictorOwnerPlayer(GetOwnerPlayer());
+        damage.Cause = DamageCause.ShieldBattery;
+        damage.InflictorId = GetId();
+        damage.InflictorOwnerPlayer = GetOwnerPlayer();
 
         float hitPoints = shield.GetHitPoints();
         float maxHitPoints = shield.GetMaxHitPoints();
@@ -467,11 +468,11 @@ public abstract class ServerEquippedObject : ServerObject
             Matrix3 orientation = default;
             equippedObject.GetLaunchPoint(ref position, ref orientation, node.Value.DockIndex);
 
-            int hardpoint = 0;
-            global::Liberty.Engine.Scene.HardpointInfo mountInfo = default;
-            Hierarchy.FindHardpointInObjectSpace(ship.GetIndex(), "hpmount", ref hardpoint, ref mountInfo);
+            EngineInstance? hardpoint = null;
+            HardpointInfo mountInfo = default;
+            Hierarchy.FindHardpointInObjectSpace(ship.GetInstance(), "hpmount", ref hardpoint, ref mountInfo);
             Transform mount = new(mountInfo.Orientation, mountInfo.Point);
-            Transform world = EngineHost.Engine.GetTransform(ship.GetIndex()) * mount;
+            Transform world = (ship.GetInstance()?.Transform ?? Transform.Identity) * mount;
 
             Vector offset = world.Translation - position;
             if (offset.MagnitudeSquared() >= dock.Radius * dock.Radius)
@@ -565,7 +566,7 @@ public abstract class ServerEquippedObject : ServerObject
             double now = Timing.Read();
 
             DamageList damage = new();
-            damage.SetCause(DamageCause.Recovery);
+            damage.Cause = DamageCause.Recovery;
             if (CommonEquippedObject().GetRelativeHealth() <= 0.0 && now - LastDamageTime > RecoveryTime)
             {
                 damage.AddDamageEntry(SubObjectIds.Root, CommonEquippedObject().GetMaxHitPoints(), DamageEntry.SubObjectFate.Alive);
@@ -702,9 +703,7 @@ public abstract class ServerEquippedObject : ServerObject
     public virtual void GetLoot(EquipmentItemVector loot)
     {
         EquipmentItem item = new();
-        EquipTraverser traverser = new();
-        for (Equip? equipment = CommonEquippedObject().EquipManager.Traverse(traverser); equipment != null;
-            equipment = CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (Equip equipment in CommonEquippedObject().EquipManager.Equipment())
         {
             if (!equipment.IsDestroyed() && equipment.GetType() != EquipType.CargoPod && equipment.IsLootable() && equipment.GetEquipmentItem(item))
             {
@@ -729,7 +728,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (launches.Count != 0)
         {
-            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(launches), (uint)launches.Count);
+            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, CollectionsMarshal.AsSpan(launches), (uint)launches.Count);
         }
     }
 
@@ -737,9 +736,7 @@ public abstract class ServerEquippedObject : ServerObject
     {
         DisconnectEquipment();
 
-        EquipTraverser traverser = new();
-        for (Equip? equipment = CommonEquippedObject().EquipManager.Traverse(traverser); equipment != null;
-            equipment = CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (Equip equipment in CommonEquippedObject().EquipManager.Equipment())
         {
             CreateServerEquipment(equipment.GetId());
         }
@@ -882,11 +879,9 @@ public abstract class ServerEquippedObject : ServerObject
 
     public void DumpCargo(string? hardpoint, DamageList damage)
     {
-        EquipTraverser traverser = new(EquipType.Cargo);
-        for (CargoEquip? cargo = (CargoEquip?)CommonEquippedObject().EquipManager.Traverse(traverser); cargo != null;
-            cargo = (CargoEquip?)CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (CargoEquip cargo in CommonEquippedObject().EquipManager.Equipment(EquipType.Cargo))
         {
-            if (cargo.GetContainer() != null)
+            if (cargo.Container != null)
             {
                 continue;
             }
@@ -897,7 +892,7 @@ public abstract class ServerEquippedObject : ServerObject
                 continue;
             }
 
-            ClientId inflictor = damage.GetInflictorOwnerPlayer();
+            ClientId inflictor = damage.InflictorOwnerPlayer;
             if (Link.CommonObject is Solar && !LootAllowed(inflictor, Link.CommonObject))
             {
                 continue;
@@ -911,19 +906,17 @@ public abstract class ServerEquippedObject : ServerObject
             List<LootLaunch> loot = new();
             if (MakeLoot(item, loot) != 0)
             {
-                RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
+                RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
             }
 
             damage.AddDamageEntry(cargo.GetId(), 0.0f, DamageEntry.SubObjectFate.Destroyed);
-            NoteLootVisit(Link.CommonObject, damage.GetInflictorOwnerPlayer());
+            NoteLootVisit(Link.CommonObject, damage.InflictorOwnerPlayer);
         }
     }
 
     public void DestroyShields(DamageList damage)
     {
-        EquipTraverser traverser = new(EquipType.Shield);
-        for (Equip? shield = CommonEquippedObject().EquipManager.Traverse(traverser); shield != null;
-            shield = CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (Equip shield in CommonEquippedObject().EquipManager.Equipment(EquipType.Shield))
         {
             DamageShield(shield, -1.0f, damage);
         }
@@ -1033,9 +1026,7 @@ public abstract class ServerEquippedObject : ServerObject
     {
         EquippedObject equippedObject = CommonEquippedObject();
 
-        EquipTraverser traverser = new((EquipType.Attached & ~EquipType.Shield));
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-            equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.Attached & ~EquipType.Shield))
         {
             AttachedEquip attached = (AttachedEquip)equipment;
             float radius = 0.0f;
@@ -1070,7 +1061,7 @@ public abstract class ServerEquippedObject : ServerObject
     public void ProcessExplosionDamageEnergy(ExplosionDamageEvent explosion, DamageList damage)
     {
         EquippedObject equippedObject = CommonEquippedObject();
-        if (equippedObject.GetMaxPower() < 0.0f || explosion.Explosion.EnergyDamage == 0.0f)
+        if (equippedObject.MaxPower < 0.0f || explosion.Explosion.EnergyDamage == 0.0f)
         {
             return;
         }
@@ -1090,9 +1081,7 @@ public abstract class ServerEquippedObject : ServerObject
         bool shielded = false;
         EquippedObject equippedObject = CommonEquippedObject();
 
-        EquipTraverser traverser = new(EquipType.Shield);
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-            equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.Shield))
         {
             if (!equipment.IsFunctioning())
             {
@@ -1123,7 +1112,7 @@ public abstract class ServerEquippedObject : ServerObject
         {
             if (fate == DamageEntry.SubObjectFate.Loot || fate == DamageEntry.SubObjectFate.LootSilent)
             {
-                ClientId inflictor = damage.GetInflictorOwnerPlayer();
+                ClientId inflictor = damage.InflictorOwnerPlayer;
                 if (Link.CommonObject is not Solar || LootAllowed(inflictor, Link.CommonObject))
                 {
                     EquipmentItem item = new();
@@ -1132,7 +1121,7 @@ public abstract class ServerEquippedObject : ServerObject
                         EquipmentLootMessage message = new();
                         message.System = RequiredSystem.GetId();
                         message.Object = GetId();
-                        message.Inflictor = damage.GetInflictorId();
+                        message.Inflictor = damage.InflictorId;
                         cargo.GetEquipmentItem(message.Item);
                         Controllers.SendToAll(message);
                         item.CopyFrom(message.Item);
@@ -1149,8 +1138,8 @@ public abstract class ServerEquippedObject : ServerObject
                         {
                             loot.ContentsHitPoints = item.GetStatus() * loot.Contents.HitPoints;
                             loot.Units = (uint)item.GetCount();
-                            RequiredSystem.CreateLoot(GetId(), damage.GetCause() == DamageCause.Tractor ? LootKind.Jettisoned : LootKind.Dropped, [loot], 1);
-                            NoteLootVisit(Link.CommonObject, damage.GetInflictorOwnerPlayer());
+                            RequiredSystem.CreateLoot(GetId(), damage.Cause == DamageCause.Tractor ? LootKind.Jettisoned : LootKind.Dropped, [loot], 1);
+                            NoteLootVisit(Link.CommonObject, damage.InflictorOwnerPlayer);
                         }
                     }
                     else
@@ -1187,7 +1176,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (fate == DamageEntry.SubObjectFate.Loot || fate == DamageEntry.SubObjectFate.LootSilent)
         {
-            ClientId inflictor = damage.GetInflictorOwnerPlayer();
+            ClientId inflictor = damage.InflictorOwnerPlayer;
             if (!equipment.IsLootable() || equipment.IsDisabled() || (Link.CommonObject is Solar && !LootAllowed(inflictor, Link.CommonObject)))
             {
                 fate = DamageEntry.SubObjectFate.Debris;
@@ -1200,7 +1189,7 @@ public abstract class ServerEquippedObject : ServerObject
                     EquipmentLootMessage message = new();
                     message.System = RequiredSystem.GetId();
                     message.Object = GetId();
-                    message.Inflictor = damage.GetInflictorId();
+                    message.Inflictor = damage.InflictorId;
                     equipment.GetEquipmentItem(message.Item);
                     Controllers.SendToAll(message);
                     item.CopyFrom(message.Item);
@@ -1219,7 +1208,7 @@ public abstract class ServerEquippedObject : ServerObject
                         if (MakeEquipmentLoot(attached, loot))
                         {
                             loot.HitPoints = loot.ContentsHitPoints = item.GetStatus() * loot.Contents.HitPoints;
-                            RequiredSystem.CreateLoot(GetId(), damage.GetCause() == DamageCause.Tractor ? LootKind.Jettisoned : LootKind.Dropped, [loot], 1);
+                            RequiredSystem.CreateLoot(GetId(), damage.Cause == DamageCause.Tractor ? LootKind.Jettisoned : LootKind.Dropped, [loot], 1);
                         }
                     }
                     else
@@ -1227,10 +1216,10 @@ public abstract class ServerEquippedObject : ServerObject
                         List<LootLaunch> loot = new();
                         if (MakeLoot(item, loot) != 0)
                         {
-                            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
+                            RequiredSystem.CreateLoot(GetId(), LootKind.Dropped, CollectionsMarshal.AsSpan(loot), (uint)loot.Count);
                         }
                     }
-                    NoteLootVisit(Link.CommonObject, damage.GetInflictorOwnerPlayer());
+                    NoteLootVisit(Link.CommonObject, damage.InflictorOwnerPlayer);
                 }
                 else
                 {
@@ -1375,7 +1364,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (group.DestroysParent())
         {
-            damage.SetDestroyed(true);
+            damage.Destroyed = true;
             return;
         }
 
@@ -1438,7 +1427,7 @@ public abstract class ServerEquippedObject : ServerObject
         bool destroyed = false;
         if (newHitPoints != hitPoints)
         {
-            bool burning = IsFuseBurning() && damageList.GetCause() < DamageCause.NonCombat;
+            bool burning = IsFuseBurning() && damageList.Cause < DamageCause.NonCombat;
             if (newHitPoints <= 0.0f && !burning)
             {
                 DestroyCollisionGroup(group, DamageEntry.SubObjectFate.Debris, damageList, true);
@@ -1464,14 +1453,12 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (type == EquipType.Shield)
         {
-            GameLog.Error("Implement me!  Linked shield damage!");
+            Log.Error("Implement me!  Linked shield damage!");
             return;
         }
 
         EquippedObject equippedObject = CommonEquippedObject();
-        EquipTraverser traverser = new(type);
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-            equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment(type))
         {
             DamageEquipment(equipment, group.LinkedEquipmentDamage() * equipment.GetMaxHitPoints(), damage);
         }
@@ -1481,9 +1468,7 @@ public abstract class ServerEquippedObject : ServerObject
     {
         EquippedObject equippedObject = CommonEquippedObject();
 
-        EquipTraverser traverser = new(EquipType.External);
-        for (Equip? equipment = equippedObject.EquipManager.Traverse(traverser); equipment != null;
-            equipment = equippedObject.EquipManager.Traverse(traverser))
+        foreach (Equip equipment in equippedObject.EquipManager.Equipment(EquipType.External))
         {
             if (group.IsInstanceInGroup(((ExternalEquip)equipment).GetParentConnector(false)))
             {
@@ -1499,7 +1484,7 @@ public abstract class ServerEquippedObject : ServerObject
         for (CollisionGroupInstance? other = equippedObject.CollisionGroupManager.Traverse(groups); other != null;
             other = equippedObject.CollisionGroupManager.Traverse(groups))
         {
-            if (group.GetId() != other.GetId() && group.IsInstanceInGroup(other.GetRootIndex()))
+            if (group.GetId() != other.GetId() && group.IsInstanceInGroup(other.GetRootInstance()))
             {
                 DestroyCollisionGroup(other, DamageEntry.SubObjectFate.Destroyed, damage, false);
             }
@@ -1514,7 +1499,7 @@ public abstract class ServerEquippedObject : ServerObject
         }
 
         EquippedObject equippedObject = CommonEquippedObject();
-        if (equippedObject.GetMaxPower() <= 0.0f)
+        if (equippedObject.MaxPower <= 0.0f)
         {
             return;
         }
@@ -1522,7 +1507,7 @@ public abstract class ServerEquippedObject : ServerObject
         float power = damageList.GetHitPointsLeft(SubObjectIds.Power);
         if (power < 0.0f)
         {
-            power = equippedObject.GetPower();
+            power = equippedObject.Power;
         }
 
         float newPower = power;
@@ -1538,7 +1523,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (IgnoresDamage(damageList))
         {
-            float maxPower = equippedObject.GetMaxPower();
+            float maxPower = equippedObject.MaxPower;
             float minRelative = 1.0f - GetMaxHitPointsLoss();
             float scale = 1.0f / maxPower;
             if (power * scale < minRelative)
@@ -1562,9 +1547,7 @@ public abstract class ServerEquippedObject : ServerObject
     {
         base.LimitDamage(damage, relativeHealth);
 
-        EquipTraverser traverser = new(EquipType.All, true);
-        for (Equip? equipment = CommonEquippedObject().EquipManager.Traverse(traverser); equipment != null;
-            equipment = CommonEquippedObject().EquipManager.Traverse(traverser))
+        foreach (Equip equipment in CommonEquippedObject().EquipManager.Equipment(EquipType.All, true))
         {
             if (equipment.IsDestroyed())
             {
@@ -1591,7 +1574,7 @@ public abstract class ServerEquippedObject : ServerObject
     {
         if (IsApplyingDamage())
         {
-            GameLog.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
+            Log.Error($"ID(0x{GetId():X}) Arch({CommonSimpleObject().GetArchetype().Nickname.GetString()}): Tried to apply damage of type {DamageList.DamageCauseToString()} within another damage callback.");
         }
 
         SetApplyingDamage(true);
@@ -1603,7 +1586,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (damage.DamageEntries.Count != 0)
         {
-            foreach (ref DamageEntry entry in global::System.Runtime.InteropServices.CollectionsMarshal.AsSpan(damage.DamageEntries))
+            foreach (ref DamageEntry entry in CollectionsMarshal.AsSpan(damage.DamageEntries))
             {
                 if (entry.SubObjectId == SubObjectIds.Root)
                 {
@@ -1633,10 +1616,10 @@ public abstract class ServerEquippedObject : ServerObject
             RequiredSystem.DamageApplied(this, damage);
         }
 
-        if (damage.IsDestroyed() && !IgnoresDamage(damage) && (!IsFuseBurning() || damage.GetCause() >= DamageCause.NonCombat) &&
+        if (damage.IsDestroyed() && !IgnoresDamage(damage) && (!IsFuseBurning() || damage.Cause >= DamageCause.NonCombat) &&
             !IsDead() && !CommonEquippedObject().Recovers)
         {
-            ObjectDestroyed(DestroyType.Fuse, damage.GetInflictorId());
+            ObjectDestroyed(DestroyType.Fuse, damage.InflictorId);
         }
 
         SetApplyingDamage(false);
@@ -1648,9 +1631,9 @@ public abstract class ServerEquippedObject : ServerObject
 
         DamageMessage message = new();
         message.System = RequiredSystem.GetId();
-        message.Inflictor = damage.GetInflictorId();
+        message.Inflictor = damage.InflictorId;
         message.Object = GetId();
-        message.Cause = damage.GetCause();
+        message.Cause = damage.Cause;
         message.Damage = equippedObject.GetHitPoints() - entry.Health;
         message.RelativeDamage = message.Damage / equippedObject.EquippedArchetype().HitPoints;
         message.RelativeHealth = entry.Health / equippedObject.EquippedArchetype().HitPoints;
@@ -1658,7 +1641,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (equippedObject.GetHitPoints() != entry.Health)
         {
-            ObjectId inflictor = damage.GetInflictorId();
+            ObjectId inflictor = damage.InflictorId;
             float hitPoints = equippedObject.GetHitPoints();
             Archetype.FuseIgnitionList fuseIgnitions = equippedObject.EquippedArchetype().FuseIgnitions;
             BurnFuses(fuseIgnitions, hitPoints, entry.Health,
@@ -1689,9 +1672,9 @@ public abstract class ServerEquippedObject : ServerObject
 
         DamageMessage message = new();
         message.System = RequiredSystem.GetId();
-        message.Inflictor = damage.GetInflictorId();
+        message.Inflictor = damage.InflictorId;
         message.Object = GetId();
-        message.Cause = damage.GetCause();
+        message.Cause = damage.Cause;
         message.EquipmentType = equipment.GetType();
         message.Damage = equipment.GetHitPoints() - entry.Health;
         float maxHitPoints = equipment.GetMaxHitPoints();
@@ -1699,7 +1682,7 @@ public abstract class ServerEquippedObject : ServerObject
         message.RelativeHealth = maxHitPoints != 0.0f ? entry.Health / maxHitPoints : 0.0f;
         SendDamage(equippedObject, message);
 
-        if (damage.GetCause() == DamageCause.ShieldBattery)
+        if (damage.Cause == DamageCause.ShieldBattery)
         {
             ((ShieldEquip)equipment).ShieldBatteryBoost(entry.Health);
         }
@@ -1723,16 +1706,16 @@ public abstract class ServerEquippedObject : ServerObject
             Dockings.Clear();
             if (entry.Fate == DamageEntry.SubObjectFate.Loot)
             {
-                GameLog.Warning("Persistent collision groups not supported.");
+                Log.Warning("Persistent collision groups not supported.");
             }
         }
 
         DamageMessage message = new();
         message.System = RequiredSystem.GetId();
-        message.Inflictor = damage.GetInflictorId();
+        message.Inflictor = damage.InflictorId;
         message.Object = GetId();
         message.GroupType = group.GetCollisionGroupType();
-        message.Cause = damage.GetCause();
+        message.Cause = damage.Cause;
         message.Damage = group.GetHitPoints() - entry.Health;
         float maxHitPoints = group.GetMaxHitPoints();
         message.RelativeDamage = maxHitPoints != 0.0f ? message.Damage / maxHitPoints : 0.0f;
@@ -1741,7 +1724,7 @@ public abstract class ServerEquippedObject : ServerObject
 
         if (group.GetHitPoints() != entry.Health)
         {
-            ObjectId inflictor = damage.GetInflictorId();
+            ObjectId inflictor = damage.InflictorId;
             ushort id = group.GetId();
             float hitPoints = group.GetHitPoints();
             Archetype.FuseIgnitionList fuseIgnitions = group.FuseIgnitions();
@@ -1750,7 +1733,7 @@ public abstract class ServerEquippedObject : ServerObject
                 (fuse) => { UnlightFuse(fuse.Fuse, id, fuse.StartTime); });
         }
 
-        if (IsFuseBurning() && damage.GetCause() < DamageCause.NonCombat)
+        if (IsFuseBurning() && damage.Cause < DamageCause.NonCombat)
         {
             entry.Fate = DamageEntry.SubObjectFate.Alive;
         }
@@ -1764,16 +1747,16 @@ public abstract class ServerEquippedObject : ServerObject
 
         DamageMessage message = new();
         message.System = RequiredSystem.GetId();
-        message.Inflictor = damage.GetInflictorId();
+        message.Inflictor = damage.InflictorId;
         message.Object = GetId();
         message.EquipmentType = EquipType.Power;
-        message.Cause = damage.GetCause();
-        message.Damage = equippedObject.GetPower() - entry.Health;
-        message.RelativeDamage = message.Damage / equippedObject.GetMaxPower();
-        message.RelativeHealth = entry.Health / equippedObject.GetMaxPower();
+        message.Cause = damage.Cause;
+        message.Damage = equippedObject.Power - entry.Health;
+        message.RelativeDamage = message.Damage / equippedObject.MaxPower;
+        message.RelativeHealth = entry.Health / equippedObject.MaxPower;
         SendDamage(equippedObject, message);
 
-        equippedObject.SetPower(entry.Health);
+        equippedObject.Power = entry.Health;
     }
 
     public int MakeLoot(EquipmentItem item, List<LootLaunch> loot)
@@ -1789,7 +1772,7 @@ public abstract class ServerEquippedObject : ServerObject
         launch.ContentsHitPoints = item.GetStatus() * launch.Contents.HitPoints;
         launch.Crate = equipment.GetLootAppearance();
         launch.HitPoints = launch.Crate.HitPoints;
-        launch.Temporary = item.GetTemporary();
+        launch.Temporary = item.Temporary;
         launch.Orientation = GetOrientation();
         launch.Position = GetPosition();
 
@@ -1799,7 +1782,7 @@ public abstract class ServerEquippedObject : ServerObject
             ExternalEquip? external = null;
             if (equipped != null)
             {
-                external = equipped.GetType() == EquipType.Cargo ? (ExternalEquip?)((CargoEquip)equipped).GetContainer() : ExternalEquip.Cast(equipped);
+                external = equipped.GetType() == EquipType.Cargo ? (ExternalEquip?)((CargoEquip)equipped).Container : ExternalEquip.Cast(equipped);
             }
 
             if (external != null)
@@ -1808,7 +1791,7 @@ public abstract class ServerEquippedObject : ServerObject
             }
             else
             {
-                Hierarchy.HardpointPosition(GetIndex(), item.GetHardpoint(), ref launch.Position);
+                Hierarchy.HardpointPosition(GetInstance(), item.GetHardpoint(), ref launch.Position);
             }
         }
 
@@ -1818,7 +1801,7 @@ public abstract class ServerEquippedObject : ServerObject
         uint perLoot = equipment.UnitsPerContainer;
         while (units > 0)
         {
-            if (!item.GetTemporary() && count >= MaxLootPerItem)
+            if (!item.Temporary && count >= MaxLootPerItem)
             {
                 break;
             }
@@ -1862,9 +1845,9 @@ public abstract class ServerEquippedObject : ServerObject
         }
 
         attached.GetCenterOfMass(ref loot.Position);
-        int index = attached.GetRootIndex();
-        loot.Position = EngineHost.Engine.GetPosition(index);
-        loot.Orientation = EngineHost.Engine.GetOrientation(index);
+        EngineInstance? index = attached.GetRootInstance();
+        loot.Position = index?.Position ?? default;
+        loot.Orientation = index?.Orientation ?? Matrix3.Identity;
 
         Vector linear = default;
         Vector impulse = default;
@@ -1906,7 +1889,7 @@ public abstract class ServerEquippedObject : ServerObject
             ServerFuse? original = ServerFuseDatabase.GetFuses().GetValueOrDefault(fuse.Id);
             if (original == null)
             {
-                GameLog.Warning($"Fuse({fuse.GetString()}) not found in FuseDatabase. Aborting.");
+                Log.Warning($"Fuse({fuse.GetString()}) not found in FuseDatabase. Aborting.");
             }
             else
             {
@@ -1926,7 +1909,7 @@ public abstract class ServerEquippedObject : ServerObject
                     message.Time = 0.0f;
                     Controllers.SendToAll(message);
 
-                    if (added.GetLifetime() < message.Time)
+                    if (added.Lifetime < message.Time)
                     {
                         lifetime = message.Time;
                         added.OverrideLifetime(message.Time);
@@ -2004,11 +1987,9 @@ public abstract class ServerEquippedObject : ServerObject
         }
 
         DamageList damage = new();
-        damage.SetCause(DamageCause.Decay);
+        damage.Cause = DamageCause.Decay;
 
-        EquipTraverser traverser = new(EquipType.Cargo);
-        for (CargoEquip? cargo = (CargoEquip?)equippedObject.EquipManager.Traverse(traverser); cargo != null;
-            cargo = (CargoEquip?)equippedObject.EquipManager.Traverse(traverser))
+        foreach (CargoEquip cargo in equippedObject.EquipManager.Equipment(EquipType.Cargo))
         {
             if (cargo.GetCount() == 0)
             {
@@ -2051,7 +2032,7 @@ public abstract class ServerEquippedObject : ServerObject
             return true;
         }
         Solar solar = (Solar)@object;
-        return ServerModule.Current.Players[client].VisitAllowed(solar.GetId().Value, solar.GetVisitValue());
+        return ServerModule.Current.Players[client].VisitAllowed(solar.GetId().Value, solar.VisitValue);
     }
 
     internal static void NoteLootVisit(GameObject? @object, ClientId client)
@@ -2059,7 +2040,7 @@ public abstract class ServerEquippedObject : ServerObject
         Solar? solar = @object as Solar;
         if (solar != null && ServerModule.Current.Players.IsLoggedIn(client))
         {
-            ServerModule.Current.Players[client].AddVisit(solar.GetId().Value, solar.GetVisitValue());
+            ServerModule.Current.Players[client].AddVisit(solar.GetId().Value, solar.VisitValue);
         }
     }
 
@@ -2074,7 +2055,7 @@ public abstract class ServerEquippedObject : ServerObject
         ObjectId ship = @object.GetId();
         if (ServerModule.Current.Players.IsLoggedInShipOwner(client, ship))
         {
-            return ServerModule.Current.Players[client].GetDamageScale() * damage;
+            return ServerModule.Current.Players[client].DamageScale * damage;
         }
         return damage;
     }
@@ -2100,7 +2081,7 @@ public abstract class ServerEquippedObject : ServerObject
         }
     }
 
-    internal static void BurnFuses(Archetype.FuseIgnitionList fuses, float hitPoints, float newHitPoints, global::System.Action<Archetype.FuseIgnition> light, global::System.Action<Archetype.FuseIgnition> unlight)
+    internal static void BurnFuses(Archetype.FuseIgnitionList fuses, float hitPoints, float newHitPoints, Action<Archetype.FuseIgnition> light, Action<Archetype.FuseIgnition> unlight)
     {
         foreach (Archetype.FuseIgnition fuse in fuses)
         {

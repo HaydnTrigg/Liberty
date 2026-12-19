@@ -49,7 +49,6 @@ public abstract class SpatialPartition<T> where T : class
 
         public QueryResult()
         {
-            Count = 0;
             Capacity = MaxCount;
         }
 
@@ -66,7 +65,7 @@ public abstract class SpatialPartition<T> where T : class
             {
                 if (Count == Objects.Length)
                 {
-                    global::System.Array.Resize(ref Objects, global::System.Math.Min(Objects.Length * 2, MaxCount));
+                    Array.Resize(ref Objects, Math.Min(Objects.Length * 2, MaxCount));
                 }
                 Objects[Count++] = @object;
             }
@@ -75,6 +74,12 @@ public abstract class SpatialPartition<T> where T : class
         public uint Size()
         {
             return Count;
+        }
+
+        public void Clear()
+        {
+            Array.Clear(Objects, 0, (int)Count);
+            Count = 0;
         }
 
         public uint Capacity;
@@ -93,7 +98,7 @@ public abstract class SpatialPartition<T> where T : class
         Add(new Entry(@object, position, radius));
     }
 
-    public abstract void Build(global::System.ReadOnlySpan<Entry> entries, uint count);
+    public abstract void Build(ReadOnlySpan<Entry> entries, uint count);
 
     public abstract uint Query(Geometry.Sphere sphere, QueryResult result);
 
@@ -128,7 +133,7 @@ public abstract class SpatialPartition<T> where T : class
             Entries.Add(entry.Clone());
         }
 
-        public override void Build(global::System.ReadOnlySpan<Entry> list, uint size)
+        public override void Build(ReadOnlySpan<Entry> list, uint size)
         {
             for (uint entryIndex = 0; entryIndex < size; entryIndex++)
             {
@@ -159,11 +164,6 @@ public abstract class SpatialPartition<T> where T : class
 
     internal class BspPartition : SpatialPartition<T>
     {
-        public BspPartition()
-        {
-            Root = null;
-        }
-
         protected override void Destruct()
         {
             Clear();
@@ -255,7 +255,7 @@ public abstract class SpatialPartition<T> where T : class
             AddBelow(node, entry);
         }
 
-        public override void Build(global::System.ReadOnlySpan<Entry> list, uint size)
+        public override void Build(ReadOnlySpan<Entry> list, uint size)
         {
             List<Entry> entries = [];
             for (int entryIndex = 0; entryIndex < size; entryIndex++)
@@ -424,10 +424,10 @@ public abstract class SpatialPartition<T> where T : class
                 {
                     return 9999;
                 }
-                return (uint)global::System.Math.Abs((int)(Counts[SplitPlane.Behind] - Counts[SplitPlane.Front])) + 2 * Counts[SplitPlane.Touching];
+                return (uint)Math.Abs((int)(Counts[SplitPlane.Behind] - Counts[SplitPlane.Front])) + 2 * Counts[SplitPlane.Touching];
             }
 
-            public void Count(SplitPlane plane, global::System.ReadOnlySpan<Entry> entries, int count)
+            public void Count(SplitPlane plane, ReadOnlySpan<Entry> entries, int count)
             {
                 Plane.CopyFrom(plane);
                 Counts[0] = Counts[1] = Counts[2] = 0;
@@ -468,7 +468,7 @@ public abstract class SpatialPartition<T> where T : class
 
             public bool IsSplit()
             {
-                return global::System.Math.Abs(1.0 - Plane.Normal.MagnitudeSquared()) < 0.05;
+                return Math.Abs(1.0 - Plane.Normal.MagnitudeSquared()) < 0.05;
             }
 
             public bool Full()
@@ -567,8 +567,8 @@ public abstract class SpatialPartition<T> where T : class
         internal static Geometry.Sphere BoundingSphere(Geometry.Frustum frustum)
         {
             float range = frustum.FarDistance;
-            float angle = global::System.Math.Max(frustum.HorizontalFov, frustum.VerticalFov);
-            float half = (float)(global::System.Math.Tan(angle * 0.5) * frustum.FarDistance);
+            float angle = Math.Max(frustum.HorizontalFov, frustum.VerticalFov);
+            float half = (float)(Math.Tan(angle * 0.5) * frustum.FarDistance);
             Geometry.Sphere sphere = new Geometry.Sphere();
             float distance;
 
@@ -640,7 +640,7 @@ public abstract class SpatialPartition<T> where T : class
             return false;
         }
 
-        public void Fit(global::System.ReadOnlySpan<Entry> entries, int count)
+        public void Fit(ReadOnlySpan<Entry> entries, int count)
         {
             Vector center = new Vector(0.0f, 0.0f, 0.0f);
             for (int entryIndex = 0; entryIndex < count; entryIndex++)
@@ -682,7 +682,7 @@ public abstract class SpatialPartition<T> where T : class
             Set(center, direction);
         }
 
-        public void Choose(global::System.ReadOnlySpan<Entry> entries, int count)
+        public void Choose(ReadOnlySpan<Entry> entries, int count)
         {
             Fit(entries, count);
 

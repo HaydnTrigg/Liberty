@@ -4,7 +4,7 @@ public class RichTextEditCharacter
 {
     public char Character;
 
-    public TextRenderAttributes Attributes = new();
+    public readonly TextRenderAttributes Attributes = new();
 
     public RichTextEditCharacter Clone()
     {

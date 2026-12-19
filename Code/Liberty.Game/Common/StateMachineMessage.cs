@@ -2,25 +2,10 @@ namespace Liberty.Game.Common;
 
 public abstract class StateMachineMessage
 {
-    public int GetDeliveryState()
-    {
-        return DeliveryState;
-    }
-
-    public uint GetReceiver()
-    {
-        return Receiver;
-    }
-
-    public uint GetSender()
-    {
-        return Sender;
-    }
-
-    protected uint Sender;
-    protected uint Receiver;
-    protected int DeliveryState = -1;
-    protected float DeliveryTime;
+    public uint Sender { get; protected set; }
+    public uint Receiver { get; protected set; }
+    public int DeliveryState { get; protected set; } = -1;
+    public float DeliveryTime { get; protected set; }
 
     protected virtual void Destruct()
     {
@@ -37,11 +22,6 @@ public abstract class StateMachineMessage
 
     protected virtual void CopyOwnedData()
     {
-    }
-
-    public float GetDeliveryTime()
-    {
-        return DeliveryTime;
     }
 
     public void SetDeliveryOptions(float deliveryTime, uint sender, uint receiver, int deliveryState)

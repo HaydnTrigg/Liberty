@@ -13,17 +13,10 @@ internal struct PhysicsTime
 		while (_subSeconds > 1.0f) { _seconds++; _subSeconds -= 1.0f; }
 	}
 
-	public readonly float GetSeconds() { return _seconds; }
-	public readonly float GetTime() { return _seconds + _subSeconds; }
+	public readonly float Seconds => _seconds;
+	public readonly float Time => _seconds + _subSeconds;
 
-	public static float operator -(PhysicsTime left, PhysicsTime right) { return (left._seconds - right._seconds) + left._subSeconds - right._subSeconds; }
-
-	public void operator -=(PhysicsTime other)
-	{
-		_seconds -= other._seconds; _subSeconds -= other._subSeconds;
-		while (_subSeconds > 1.0f) { _seconds++; _subSeconds -= 1.0f; }
-		while (_subSeconds < 0.0f) { _seconds--; _subSeconds += 1.0f; }
-	}
+	public static float operator -(PhysicsTime left, PhysicsTime right) => (left._seconds - right._seconds) + left._subSeconds - right._subSeconds;
 
 	public static PhysicsTime operator +(PhysicsTime time, float delta)
 	{

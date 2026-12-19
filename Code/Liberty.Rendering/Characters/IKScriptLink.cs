@@ -18,7 +18,6 @@ internal sealed class IKScriptLink : IVirtualChannel
 
     private static readonly Matrix3[] s_trialOrientations = new Matrix3[MaximumJoints + 1];
 
-    private readonly SceneEngine _engine;
     private readonly AnimationComponent _animation;
     private readonly Func<Vector> _target;
     private readonly Func<Matrix3> _orientation;
@@ -32,9 +31,8 @@ internal sealed class IKScriptLink : IVirtualChannel
 
     private int _calculatedBoneCount;
 
-    public IKScriptLink(SceneEngine engine, AnimationComponent animation, AimDescription description, int[] chain, bool childOffset)
+    public IKScriptLink(AnimationComponent animation, AimDescription description, EngineInstance[] chain, bool childOffset)
     {
-        _engine = engine;
         _animation = animation;
         Root = description.Root;
         EndEffector = description.EndEffector;
@@ -52,11 +50,11 @@ internal sealed class IKScriptLink : IVirtualChannel
         _childOffset = childOffset;
     }
 
-    public int Root { get; }
+    public EngineInstance? Root { get; }
 
-    public int EndEffector { get; }
+    public EngineInstance? EndEffector { get; }
 
-    public int[] Joints { get; }
+    public EngineInstance[] Joints { get; }
 
     public List<ChannelObject?> Channels { get; } = [];
 
@@ -80,13 +78,13 @@ internal sealed class IKScriptLink : IVirtualChannel
     {
         if (Done)
         {
+            Span<float> state = stackalloc float[Pose.FloatCount];
             for (int channelIndex = 0; channelIndex < Channels.Count; channelIndex++)
             {
                 if (Channels[channelIndex] == channel)
                 {
-                    Span<float> state = new float[Pose.FloatCount];
                     destination.CopyTo(state);
-                    _engine.GetJointState(Joints[channelIndex], state);
+                    Joints[channelIndex].GetJointState(state);
                     state[..destination.Length].CopyTo(destination);
                     break;
                 }
@@ -128,7 +126,7 @@ internal sealed class IKScriptLink : IVirtualChannel
     private static float Square(float value) => value * value;
 
     private JointInfo JointAbove(int element) =>
-        _engine.GetJointInfo(Joints[element]) ?? throw new InvalidOperationException("The joint of the chain is not connected.");
+        Joints[element].JointInfo ?? throw new InvalidOperationException("The joint of the chain is not connected.");
 
     private static int CheckLimits(in JointInfo joint, float angleX, float angleY, float angleZ)
     {
@@ -289,13 +287,12 @@ internal sealed class IKScriptLink : IVirtualChannel
         return 2.0f * Logarithm(closestTarget * source.Conjugate());
     }
 
-    private void AimJoint(int effector)
+    private void AimJoint(EngineInstance? effector)
     {
-        JointInfo? joint = _engine.GetJointInfo(effector);
-        int parent = _engine.GetInstanceParent(effector);
+        JointInfo? joint = effector?.JointInfo;
 
         Matrix3 relative;
-        Matrix3 parentOrientation = _engine.GetOrientation(parent);
+        Matrix3 parentOrientation = effector?.Parent?.Orientation ?? Matrix3.Identity;
 
         if (_orientsEndEffector)
         {
@@ -303,7 +300,7 @@ internal sealed class IKScriptLink : IVirtualChannel
         }
         else
         {
-            Vector effectorPosition = _engine.GetPosition(effector);
+            Vector effectorPosition = effector?.Position ?? default;
             Vector aim = _aimsAtPoint ? _target() - effectorPosition : _target();
             aim.Normalize();
 
@@ -328,19 +325,19 @@ internal sealed class IKScriptLink : IVirtualChannel
         int degreesOfFreedom = lastJoint * 3;
         int coordinateCount = (computeOrientation ? 3 : 0) + (computePosition ? 3 : 0);
 
-        s_positions[0] = s_trialPositions[0] = _engine.GetPosition(Root);
-        s_orientations[0] = s_trialOrientations[0] = _engine.GetOrientation(Root);
+        s_positions[0] = s_trialPositions[0] = Root?.Position ?? default;
+        s_orientations[0] = s_trialOrientations[0] = Root?.Orientation ?? Matrix3.Identity;
 
         int element;
-        Span<float> state = new float[Pose.FloatCount];
+        Span<float> state = stackalloc float[Pose.FloatCount];
         for (element = 0; element < JointCount; element++)
         {
             Rotations[element].CopyTo(state);
-            _engine.GetJointState(Joints[element], state);
+            Joints[element].GetJointState(state);
             Rotations[element] = Quaternion.From(state);
 
-            s_positions[element + 1] = _engine.GetPosition(Joints[element]);
-            s_orientations[element + 1] = _engine.GetOrientation(Joints[element]);
+            s_positions[element + 1] = Joints[element].Position;
+            s_orientations[element + 1] = Joints[element].Orientation;
         }
 
         int effector = JointCount;

@@ -12,8 +12,6 @@ public class SpawnLootAction : TriggerAction
 
     public SpawnLootAction(MissionBase mission) : base(mission)
     {
-        HasPosition = false;
-        HasOrientation = false;
     }
 
     public override void Read(IniFileReader ini)

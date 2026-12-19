@@ -4,7 +4,6 @@ public class TradeLaneRing
 {
     public TradeLaneRing()
     {
-        Ring = ObjectId.None;
     }
 
     public TradeLaneRing(ObjectId id, in Vector position, in Transform orientation)

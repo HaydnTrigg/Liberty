@@ -1,20 +1,16 @@
+using Liberty.Engine.Scene;
+using Liberty.Rendering.Materials;
+using Liberty.Rendering.Materials.Appearance;
+
 namespace Liberty.Client.Flight;
 
 public static class EngineAppearance
 {
-    public static void SetValue(int instance, global::Liberty.Rendering.Materials.Appearance.AppearanceValue value)
-    {
-        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = RenderHost.Appearance;
-        if (appearance != null)
-        {
-            appearance.SetValue(instance, value);
-        }
-    }
+    public static void SetValue(EngineInstance? instance, AppearanceValue value) => RenderHost.Appearance?.SetValue(instance, value);
 
-    public static bool GetMaterial(global::Liberty.Rendering.Materials.Appearance.AppearanceMaterial type, ref global::Liberty.Rendering.Materials.IMaterial? material)
+    public static bool GetMaterial(AppearanceMaterial type, ref MaterialBase? material)
     {
-        global::Liberty.Rendering.Materials.Appearance.AppearanceRenderer? appearance = RenderHost.Appearance;
-        if (appearance != null)
+        if (RenderHost.Appearance is { } appearance)
         {
             return (material = appearance.GetMaterial(type)) != null;
         }

@@ -10,7 +10,6 @@ public class JumperAction : TriggerAction
 
     public JumperAction(MissionBase mission) : base(mission)
     {
-        Jumper = false;
     }
 
     public override void Read(IniFileReader ini)

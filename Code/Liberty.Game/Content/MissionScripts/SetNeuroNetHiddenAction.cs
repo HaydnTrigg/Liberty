@@ -8,7 +8,6 @@ public class SetNeuroNetHiddenAction : TriggerAction
 
     public SetNeuroNetHiddenAction(MissionBase mission) : base(mission)
     {
-        Show = false;
         Objective = new("");
     }
 

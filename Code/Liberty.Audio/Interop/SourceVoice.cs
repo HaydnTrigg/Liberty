@@ -14,13 +14,13 @@ internal sealed unsafe class SourceVoice(nint pointer) : XAudio2Voice(pointer)
 
     private const int InvalidArgument = unchecked((int)0x80070057);
 
-    public void Start(uint flags = 0, uint operationSet = 0) =>
-        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Method(StartSlot))(Pointer, flags, operationSet);
+    public void Start() =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Method(StartSlot))(Pointer, 0, 0);
 
-    public void Stop(uint flags = 0, uint operationSet = 0) =>
-        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Method(StopSlot))(Pointer, flags, operationSet);
+    public void Stop() =>
+        ((delegate* unmanaged[Stdcall]<nint, uint, uint, int>)Method(StopSlot))(Pointer, 0, 0);
 
-    public int SubmitSourceBuffer<T>(T[] samples, uint bytes, uint flags, uint playBegin, uint loopBegin, uint loopLength, uint loopCount)
+    public int SubmitSourceBuffer<T>(T[] samples, uint bytes, uint flags, uint playBegin, uint loopLength, uint loopCount)
         where T : unmanaged
     {
         if (bytes > (ulong)samples.Length * (ulong)sizeof(T))
@@ -33,7 +33,6 @@ internal sealed unsafe class SourceVoice(nint pointer) : XAudio2Voice(pointer)
             AudioBytes = bytes,
             AudioData = (byte*)Unsafe.AsPointer(ref MemoryMarshal.GetArrayDataReference(samples)),
             PlayBegin = playBegin,
-            LoopBegin = loopBegin,
             LoopLength = loopLength,
             LoopCount = loopCount,
         };
@@ -50,6 +49,6 @@ internal sealed unsafe class SourceVoice(nint pointer) : XAudio2Voice(pointer)
         return state;
     }
 
-    public void SetFrequencyRatio(float ratio, uint operationSet = 0) =>
-        ((delegate* unmanaged[Stdcall]<nint, float, uint, int>)Method(SetFrequencyRatioSlot))(Pointer, ratio, operationSet);
+    public void SetFrequencyRatio(float ratio) =>
+        ((delegate* unmanaged[Stdcall]<nint, float, uint, int>)Method(SetFrequencyRatioSlot))(Pointer, ratio, 0);
 }

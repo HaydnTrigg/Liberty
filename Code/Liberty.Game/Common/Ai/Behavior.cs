@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Game.Common.Ai;
 
 public abstract class Behavior
@@ -8,11 +10,6 @@ public abstract class Behavior
 
     public virtual void FrameUpdate()
     {
-    }
-
-    public virtual BehaviorStatus GetUpdateResult()
-    {
-        return Result;
     }
 
     public virtual bool SetDirective(ShipAi.Operation directive)
@@ -63,11 +60,6 @@ public abstract class Behavior
         return null;
     }
 
-    public void SetDeltaTime(float deltaTime)
-    {
-        DeltaTime = deltaTime;
-    }
-
     public BehaviorStatus Result;
     public readonly SpaceObject Owner;
     public float DeltaTime;
@@ -107,7 +99,7 @@ public abstract class Behavior
         destination.GotoType = source.GotoType;
         destination.Position = source.Position;
         destination.Target = source.Target;
-        global::System.Array.Copy(source.Spline.Points, destination.Spline.Points, 4);
+        Array.Copy(source.Spline.Points, destination.Spline.Points, 4);
         destination.Range = source.Range;
         destination.Thrust = source.Thrust;
         destination.KeepMoving = source.KeepMoving;
@@ -126,9 +118,6 @@ public abstract class Behavior
         Owner = owner;
         Manager = manager;
         Pilot = pilot;
-        DeltaTime = 0.0f;
-        Finished = false;
-        Directed = false;
     }
 
     protected virtual void Destruct()
@@ -199,6 +188,4 @@ public abstract class Behavior
     {
         Manager.PathfindManager.SetAvoidance(enable);
     }
-
-    public static bool PlayerTrailAvailable = false;
 }

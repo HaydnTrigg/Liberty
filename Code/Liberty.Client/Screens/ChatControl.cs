@@ -11,37 +11,29 @@ public class ChatControl : WindowControl
 {
     public class RowData : UIFastTable.CountedRowData
     {
-        public RowData(in ChatId id)
-        {
-            this.Id = id;
-        }
+        public RowData(in ChatId id) => this.Id = id;
 
-        internal static ChatControl.RowData? Get(UIFastTable.Row row)
-        {
-            return (ChatControl.RowData?)row.Data.Target;
-        }
+        internal static ChatControl.RowData? Get(UIFastTable.Row row) => (ChatControl.RowData?)row.Data.Target;
 
-        internal static ChatControl.RowData Require(UIFastTable.Row row)
-        {
-            return Get(row) ?? throw new InvalidOperationException("The row has no chat data.");
-        }
+        internal static ChatControl.RowData Require(UIFastTable.Row row) =>
+            Get(row) ?? throw new InvalidOperationException("The row has no chat data.");
 
         public ChatId Id = new();
     }
 
     public int MembersChanges;
-    public RenderDisplayList HistoryTitleText = new();
-    public RenderDisplayList BroadcastTitleText = new();
-    public RenderDisplayList PrivateTitleText = new();
-    public RenderDisplayList NoneText = new();
-    public RenderDisplayList[] ColumnTitles = Arrays.New<RenderDisplayList>(4);
+    public readonly RenderDisplayList HistoryTitleText = new();
+    public readonly RenderDisplayList BroadcastTitleText = new();
+    public readonly RenderDisplayList PrivateTitleText = new();
+    public readonly RenderDisplayList NoneText = new();
+    public readonly RenderDisplayList[] ColumnTitles = Arrays.New<RenderDisplayList>(4);
     public TextRenderContext.Image? GroupIcon;
     public TextRenderContext.Image? SystemIcon;
     public TextRenderContext.Image? InactiveIcon;
     public TextRenderContext.Image? UpPip;
     public TextRenderContext.Image? DownPip;
     public uint SortColumn;
-    public bool[] Ascending = new bool[4];
+    public readonly bool[] Ascending = new bool[4];
     internal Chat.GroupMembers? _members;
     internal MessageWindow? _history;
     public RichTextWindow? HistoryTitle;
@@ -58,25 +50,9 @@ public class ChatControl : WindowControl
 
     public UIScrollTable PrivateList => _privateList ?? throw new InvalidOperationException("The chat window has no private list.");
 
-    public ChatControl()
-    {
-        MembersChanges = 0;
-        GroupIcon = null;
-        SystemIcon = null;
-        InactiveIcon = null;
-        UpPip = null;
-        DownPip = null;
-        SortColumn = Chat.GroupColumn;
-        _members = null;
-        _history = null;
-        HistoryTitle = null;
-        BroadcastTitle = null;
-        _broadcastList = null;
-        _privateList = null;
-        CloseButton = null;
-    }
+    public ChatControl() => SortColumn = Chat.GroupColumn;
 
-    protected override void Destruct()
+    public override void Delete()
     {
         for (int column = ColumnTitles.Length - 1; column >= 0; column--)
         {
@@ -86,7 +62,7 @@ public class ChatControl : WindowControl
         PrivateTitleText.Delete();
         BroadcastTitleText.Delete();
         HistoryTitleText.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void Refresh()
@@ -119,8 +95,7 @@ public class ChatControl : WindowControl
         uint row = 0;
         if (table.GetSelection(ref row))
         {
-            RowData? rowData = RowData.Get(table.RequireRow(row));
-            if (rowData != null)
+            if (RowData.Get(table.RequireRow(row)) is { } rowData)
             {
                 id = rowData.Id;
             }
@@ -216,11 +191,7 @@ public class ChatControl : WindowControl
             {
                 tip = Chat.IdsTipConsole;
             }
-            ToolTipInfo? rowTip = BroadcastList.GetRowTip((uint)rowIndex);
-            if (rowTip != null)
-            {
-                rowTip.TextId = tip;
-            }
+            BroadcastList.GetRowTip((uint)rowIndex)?.TextId = tip;
 
             if (!enabled)
             {
@@ -302,8 +273,7 @@ public class ChatControl : WindowControl
         }
 
         row++;
-        UIFastTable.Row? second = PrivateList.GetRow(row);
-        if (second == null)
+        if (PrivateList.GetRow(row) is not { } second)
         {
             return;
         }
@@ -362,14 +332,8 @@ public class ChatControl : WindowControl
             return;
         }
         ChatId self = new(Player.ClientId);
-        bool IsPlayer(in ChatId id)
-        {
-            return !id.IsChannel && id != ChatId.Console;
-        }
-        bool IsInGroup(in ChatId id)
-        {
-            return id != self && Chat.s_groupControl != null && Chat.s_groupControl.GroupPlayers.Contains(id);
-        }
+        bool IsPlayer(in ChatId id) => !id.IsChannel && id != ChatId.Console;
+        bool IsInGroup(in ChatId id) => id != self && Chat.s_groupControl != null && Chat.s_groupControl.GroupPlayers.Contains(id);
 
         int selfRows = _members.Has(self) ? 1 : 0;
         Chat.GroupRow[] rows = new Chat.GroupRow[_members._members.Count];
@@ -472,7 +436,7 @@ public class ChatControl : WindowControl
 
     public override void OnClose()
     {
-        GdiTextContext context = PrivateList.GetContext();
+        GdiTextContext context = PrivateList.TextContext;
         context.DestroyImage(UpPip);
         context.DestroyImage(DownPip);
         context.DestroyImage(GroupIcon);
@@ -509,10 +473,10 @@ public class ChatControl : WindowControl
             _history.SetAutoScrollBar(true);
             _history.SetText(Chat.s_chatLog != null ? Chat.s_chatLog._wholeLog : null);
             _history.SetOutlineColor(InterfaceColors.LightBlueAlpha);
-            _history.SetOutline(false);
-            _history.SetFollowEnd(true);
+            _history.Outline = false;
+            _history.FollowEnd = true;
             _history.Tip.TextId = Chat.IdsTipHistory;
-            _history.SetHasTip(true);
+            _history.HasTip = true;
         }
         CloseButton = CreateButtonControl("BtnCCClose", "Interface\\NeuroNet\\Inventory\\X.3db", null,
             "ui_select_item", null, new Vector(0.44f, 0.23f, 0.0f), null, new Vector(0.02f, 0.02f, 0.0f), false, false, ResourceStrings.IdsClose, StringId.None, UserCommand.None);
@@ -528,18 +492,17 @@ public class ChatControl : WindowControl
         {
             BroadcastList.SetPosition(new Vector(Chat.ListX, Chat.BroadcastY, 0.0f));
             BroadcastList.SetLineColor(InterfaceColors.LightBlueAlpha);
-            BroadcastList.SetResizable(false);
-            BroadcastList.SetSingleLine(true);
+            BroadcastList.ResizeColumns = false;
+            BroadcastList.SingleLine = true;
             BroadcastList.SetBorder(false, false, false, true);
-            BroadcastList.SetSelectionBar(false);
+            BroadcastList.SelectionBar = false;
             BroadcastList.SetTipMode(TableToolTipMode.Row);
-            BroadcastList.SetHasTip(true);
-            BroadcastList.SetScrollDistance(BroadcastList.GetMargin() * 4.0f);
+            BroadcastList.HasTip = true;
+            BroadcastList.SetScrollDistance(BroadcastList.Margin * 4.0f);
             BroadcastList.SetCallback(FillBroadcast);
             for (int rowIndex = 0; rowIndex < Chat.BroadcastRows; rowIndex++)
             {
-                UIFastTable.Row? row = BroadcastList.GetRow((uint)rowIndex);
-                if (row != null)
+                if (BroadcastList.GetRow((uint)rowIndex) is { } row)
                 {
                     RowData rowData = new RowData(ChatId.System);
                     row.Data.CopyFrom(rowData);
@@ -557,21 +520,20 @@ public class ChatControl : WindowControl
         {
             PrivateList.SetPosition(new Vector(Chat.ListX, Chat.PrivateY, 0.0f));
             PrivateList.SetLineColor(InterfaceColors.LightBlueAlpha);
-            PrivateList.SetResizable(false);
-            PrivateList.SetSingleLine(true);
-            PrivateList.SetColumnLines(false);
+            PrivateList.ResizeColumns = false;
+            PrivateList.SingleLine = true;
+            PrivateList.ColumnLines = false;
             PrivateList.SetBorder(false, false, false, true);
-            PrivateList.SetSelectionBar(false);
+            PrivateList.SelectionBar = false;
             PrivateList.SetMargins(2, 0);
             PrivateList.SetTipMode(TableToolTipMode.Table);
             PrivateList.Tip.TextId = Chat.IdsTipPrivateList;
-            PrivateList.SetHasTip(true);
-            PrivateList.SetScrollDistance(PrivateList.GetMargin() * 4.0f);
+            PrivateList.HasTip = true;
+            PrivateList.SetScrollDistance(PrivateList.Margin * 4.0f);
             PrivateList.SetCallback(FillPrivate);
             for (int rowIndex = 0; rowIndex < Chat.PrivateRows; rowIndex++)
             {
-                UIFastTable.Row? row = PrivateList.GetRow((uint)rowIndex);
-                if (row != null)
+                if (PrivateList.GetRow((uint)rowIndex) is { } row)
                 {
                     RowData rowData = new RowData(ChatId.System);
                     row.Data.CopyFrom(rowData);
@@ -587,7 +549,7 @@ public class ChatControl : WindowControl
             PrivateList.SetState(state);
         }
 
-        GdiTextContext context = PrivateList.GetContext();
+        GdiTextContext context = PrivateList.TextContext;
         UpPip = context.CreateImage("interface\\intro\\images\\uppip.bmp");
         DownPip = context.CreateImage("interface\\intro\\images\\DownPip.bmp");
         GroupIcon = context.CreateImage("interface\\intro\\images\\GroupColor.bmp");

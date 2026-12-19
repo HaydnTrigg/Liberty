@@ -17,8 +17,7 @@ internal sealed class TwoPointDistanceSolver : Solver3D
 		FloatPoint secondPointWorld = default;
 		firstWorldFromObject.TransformPoint(in solver.FirstPointObject, ref firstPointWorld);
 		secondWorldFromObject.TransformPoint(in solver.SecondPointObject, ref secondPointWorld);
-		FloatPoint directionWorld = default;
-		directionWorld.Subtract(in secondPointWorld, in firstPointWorld);
+		FloatPoint directionWorld = secondPointWorld - firstPointWorld;
 		float squaredDistance = directionWorld.SquaredLength();
 
 		const float LinearFactor = 1.2f;

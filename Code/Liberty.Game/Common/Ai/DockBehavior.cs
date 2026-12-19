@@ -85,10 +85,7 @@ public class DockBehavior : Behavior, IRequestCallback
 
     public DockBehavior(SpaceObject owner, BehaviorManager manager, PilotState pilot) : base(owner, manager, pilot)
     {
-        DockState = DockStep.Inactive;
         DockTargetType = ObjectType.None;
-        RingDisabled = false;
-        Docked = false;
         Move = new(owner, pilot, manager);
         Move.SetEngineMode(MoveEngine.Main);
         Afterburner = new(owner, pilot, manager);
@@ -280,7 +277,7 @@ public class DockBehavior : Behavior, IRequestCallback
             }
             if (DockTargetType == ObjectType.TradelaneRing)
             {
-                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                 if (Docked && !LeftLane)
                 {
                     Owner.RequireCommonObject<Ship>().RequestExitTradelane();
@@ -293,7 +290,7 @@ public class DockBehavior : Behavior, IRequestCallback
             }
             else
             {
-                Move.SetArrivalStyle(Pilot.OwnShip.IsPlayer() && DockState == DockStep.Goto ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake);
+                Move.ArrivalStyle = Pilot.OwnShip.IsPlayer() && DockState == DockStep.Goto ? ArrivalStyle.KeepMoving : ArrivalStyle.Brake;
                 if (!Finished)
                 {
                     ReleasePort();
@@ -344,7 +341,7 @@ public class DockBehavior : Behavior, IRequestCallback
         if (RequiredTarget.GetVelocity().MagnitudeSquared() > TargetSpeedLimitSquared)
         {
             Face.Stop();
-            Move.SetArrivalStyle(ArrivalStyle.Brake);
+            Move.ArrivalStyle = ArrivalStyle.Brake;
             Move.Stop();
             return Result = BehaviorStatus.Running;
         }
@@ -397,14 +394,14 @@ public class DockBehavior : Behavior, IRequestCallback
                     }
                 }
                 Move.SetEngineMode(MoveEngine.Main);
-                Move.SetArriveDistance(EntryDistance);
+                Move.ArriveDistance = EntryDistance;
                 Move.SetTargetPosition(EntryPoint.Position);
                 Face.FacePosition(EntryPoint.Position);
-                Move.SetArrivalStyle(ArrivalStyle.Brake);
+                Move.ArrivalStyle = ArrivalStyle.Brake;
                 break;
 
             case DockStep.AwaitingAnswer:
-                Move.SetArrivalStyle(ArrivalStyle.Brake);
+                Move.ArrivalStyle = ArrivalStyle.Brake;
                 Move.Stop();
                 Face.Stop();
                 break;
@@ -412,18 +409,18 @@ public class DockBehavior : Behavior, IRequestCallback
             case DockStep.EntryHardpoint:
                 if (TargetsGateOrLane)
                 {
-                    Face.SetTolerance(MathConstants.Pi / 8.0f);
+                    Face.Tolerance = MathConstants.Pi / 8.0f;
                     Face.FacePosition(ApproachPoint.Position);
                     Move.SetTargetPosition(ApproachPoint.Position);
-                    Move.SetArriveDistance(10.0f);
-                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    Move.ArriveDistance = 10.0f;
+                    Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                     MaxSpeed = 10.0f;
                 }
                 else if (DockTargetType != ObjectType.JumpHole)
                 {
                     Face.FaceOrientation(EntryPoint.Orientation);
                     Move.SetTargetPosition(EntryPoint.Position);
-                    Move.SetArriveDistance(EnterArriveDistance);
+                    Move.ArriveDistance = EnterArriveDistance;
                     Move.SetEngineMode(MoveEngine.Nudge);
                     MaxSpeed = DockSpeed;
                     Move.SetApproach(MountOffset);
@@ -432,20 +429,20 @@ public class DockBehavior : Behavior, IRequestCallback
 
             case DockStep.Approach:
                 SetAvoidance(false);
-                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                 Move.SetApproach(MountOffset);
                 if (StraightIn)
                 {
                     Face.FacePosition(DockPosition);
                     Move.SetEngineMode(MoveEngine.Main);
                     Move.SetTargetPosition(DockPosition);
-                    Move.SetArriveDistance(DockArriveDistance);
+                    Move.ArriveDistance = DockArriveDistance;
                 }
                 else
                 {
                     Face.FaceOrientation(ApproachPoint.Orientation);
                     Move.SetTargetPosition(ApproachPoint.Position);
-                    Move.SetArriveDistance(ApproachArriveDistance);
+                    Move.ArriveDistance = ApproachArriveDistance;
                     Move.SetEngineMode(MoveEngine.Nudge);
                     MaxSpeed = DockSpeed;
                 }
@@ -454,31 +451,31 @@ public class DockBehavior : Behavior, IRequestCallback
             case DockStep.Spline:
                 StartSpline();
                 SetAvoidance(false);
-                Spline.SetEndArrivalStyle(ArrivalStyle.KeepMoving);
+                Spline.EndArrivalStyle = ArrivalStyle.KeepMoving;
                 break;
 
             case DockStep.Docking:
                 SetAvoidance(false);
                 Move.SetTargetPosition(DockPosition);
                 Move.SetApproach(MountOffset);
-                Move.SetArriveDistance((float)(PortRadius * 0.6));
+                Move.ArriveDistance = (float)(PortRadius * 0.6);
                 if (TargetsGateOrLane)
                 {
                     Face.FaceDirection(DockDirection);
-                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                 }
                 else if (DockTargetType == ObjectType.JumpHole)
                 {
                     Move.SetEngineMode(MoveEngine.Main);
-                    Move.SetEngineKillOnTurn(false);
+                    Move.EngineKillOnTurn = false;
                     Move.SetThrustAngle(MathConstants.Pi / 9.0f);
-                    Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                    Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                     Face.FacePosition(DockPosition);
                 }
                 else
                 {
                     Manager.LockManeuvers(true);
-                    Move.SetArrivalStyle(ArrivalStyle.Brake);
+                    Move.ArrivalStyle = ArrivalStyle.Brake;
                     if (StraightIn)
                     {
                         Face.FacePosition(DockPosition);
@@ -583,7 +580,7 @@ public class DockBehavior : Behavior, IRequestCallback
         UpdateSpeed();
         if (DockState == DockStep.Goto)
         {
-            RequiredGoto.SetDeltaTime(DeltaTime);
+            RequiredGoto.DeltaTime = DeltaTime;
             if (RequiredGoto.Update() == BehaviorStatus.Finished)
             {
                 SetDockState(TargetsGateOrLane ? DockStep.EntryPoint : DockStep.Request);
@@ -705,7 +702,7 @@ public class DockBehavior : Behavior, IRequestCallback
                             if (Owner.GoTradelane(Target.Get(), NextRing, false) == ObjectResult.Ok)
                             {
                                 Manager.NotifyFollowers(Owner, FollowerOrder.Regroup, 0.0f);
-                                Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+                                Move.ArrivalStyle = ArrivalStyle.KeepMoving;
                                 SetDockState(DockStep.InLane);
                                 Docked = true;
                                 Requested = true;
@@ -755,7 +752,7 @@ public class DockBehavior : Behavior, IRequestCallback
         }
         else
         {
-            Move.SetArrivalStyle(ArrivalStyle.Brake);
+            Move.ArrivalStyle = ArrivalStyle.Brake;
             Move.Stop();
             Face.Stop();
             status = BehaviorStatus.Running;
@@ -790,7 +787,7 @@ public class DockBehavior : Behavior, IRequestCallback
             Vector outbound = DockPosition - ApproachPoint.Position;
             Vector outboundDirection = TurnHelper.Normalized(outbound);
             Vector inboundDirection = TurnHelper.Normalized(inbound);
-            if ((float)global::System.Math.Acos(TurnHelper.ClampedDot(inboundDirection, outboundDirection)) < MathConstants.Pi / 32.0f)
+            if ((float)Math.Acos(TurnHelper.ClampedDot(inboundDirection, outboundDirection)) < MathConstants.Pi / 32.0f)
             {
                 Vector back = -(DockOrientation.GetK() + ApproachPoint.Orientation.GetK() + EntryPoint.Orientation.GetK());
                 if (TurnHelper.ClampedDot(outbound, back) > 0.9999f)

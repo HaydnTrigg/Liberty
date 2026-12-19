@@ -15,7 +15,7 @@ internal static class HudWarnings
     internal static readonly uint s_warning = NicknameId.Create("warning");
     internal static readonly uint s_sensorEfficiencyReduced = NicknameId.Create("sensor_efficiency_reduced");
     internal static readonly uint s_increasedDragDetected = NicknameId.Create("increased_drag_detected");
-    internal static bool s_inRadiation = false;
+    internal static bool s_inRadiation;
 
     public class State
     {
@@ -26,13 +26,11 @@ internal static class HudWarnings
             TimeSinceZoneCheck = WarningInterval;
         }
 
-        public bool Entered(ZoneProperties zoneFlags, ZoneProperties hazardFlag)
-        {
-            return (zoneFlags & hazardFlag) != 0 && (LastZoneFlags & hazardFlag) == 0;
-        }
+        public bool Entered(ZoneProperties zoneFlags, ZoneProperties hazardFlag) =>
+            (zoneFlags & hazardFlag) != 0 && (LastZoneFlags & hazardFlag) == 0;
 
-        public ObjectId AnomalyId = ObjectId.None;
-        public ZoneProperties LastZoneFlags = ZoneProperties.None;
+        public ObjectId AnomalyId;
+        public ZoneProperties LastZoneFlags;
         public float TimeSinceZoneCheck = WarningInterval;
 
         public void Update(float deltaTime)
@@ -49,14 +47,12 @@ internal static class HudWarnings
             Ship ship = (Ship)player.RequiredCommonObject;
 
             bool close = false;
-            ScannerEquip? scanner = (ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner);
-            if (scanner != null)
+            if ((ScannerEquip?)ship.EquipManager.FindFirst(EquipType.Scanner) is { } scanner)
             {
                 ScanList list = scanner.ScanList;
                 for (int entryIndex = 0; entryIndex < list.Count; entryIndex++)
                 {
-                    SpaceObject? other = list.Objects[entryIndex].Get();
-                    if (other == null)
+                    if (list.Objects[entryIndex].Get() is not { } other)
                         continue;
                     ObjectType type = ObjectType.None;
                     if (other.QueryObjectType(ref type) != ObjectResult.Ok || type != ObjectType.JumpHole)
@@ -133,15 +129,9 @@ internal static class HudWarnings
         }
     }
 
-    internal static State s_state = new();
+    internal static readonly State s_state = new();
 
-    public static void Update(float deltaTime)
-    {
-        HudWarnings.s_state.Update(deltaTime);
-    }
+    public static void Update(float deltaTime) => HudWarnings.s_state.Update(deltaTime);
 
-    public static bool InRadiation()
-    {
-        return HudWarnings.s_inRadiation;
-    }
+    public static bool InRadiation() => HudWarnings.s_inRadiation;
 }

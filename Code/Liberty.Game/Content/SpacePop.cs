@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Players;
 using Liberty.Game.Content.Space;
 using Liberty.Game.Content.Systems;
 using Liberty.Game.Server.Space;
+using Liberty.Platform;
 
 namespace Liberty.Game.Content;
 
@@ -87,14 +89,14 @@ public class SpacePop : ContentObject
         uint density = 0;
         foreach (SystemZone zone in zones)
         {
-            if (zone.Population.GetDensity() > density)
+            if (zone.Population.Density > density)
             {
-                density = zone.Population.GetDensity();
+                density = zone.Population.Density;
             }
         }
         foreach (SystemZone fieldZone in fields)
         {
-            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.GetDensity() * FieldShare);
+            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.Density * FieldShare);
             if (fieldShareDensity > density)
             {
                 density = fieldShareDensity;
@@ -127,7 +129,7 @@ public class SpacePop : ContentObject
             SpawnLocation location = new SpawnLocation(false, SpawnZoneKind.ZoneAhead, ContentModule.Current._spacePopController, ship,
                 new Transform(place.RotateTranslate(new Vector(0.0f, 0.0f, SpawnRange * -2.0f))), new Vector(0.0f, 0.0f, 0.0f),
                 obstacles);
-            uint aheadDensity = (uint)FloatToLong(population.GetDensity() * AheadShare);
+            uint aheadDensity = (uint)FloatToLong(population.Density * AheadShare);
             spawned = population.Spawn(location, time, 1.0f, aheadDensity);
         }
     }
@@ -137,14 +139,14 @@ public class SpacePop : ContentObject
         uint density = 0;
         foreach (SystemZone zone in zones)
         {
-            if (zone.Population.GetDensity() > density)
+            if (zone.Population.Density > density)
             {
-                density = zone.Population.GetDensity();
+                density = zone.Population.Density;
             }
         }
         foreach (SystemZone fieldZone in fields)
         {
-            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.GetDensity() * FieldShare);
+            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.Density * FieldShare);
             if (fieldShareDensity > density)
             {
                 density = fieldShareDensity;
@@ -215,14 +217,14 @@ public class SpacePop : ContentObject
         switch (message)
         {
             case HeartbeatMessage:
-                if (GetRandomPopulation())
+                if (Populating())
                 {
                     Populate();
                 }
                 break;
 
             case SystemEnterMessage enter:
-                if (GetRandomPopulation())
+                if (Populating())
                 {
                     ContentPlayer? player = ContentPlayer.Find(enter.Client);
                     if (player != null && player.Ship != null && enter.FromSystem != SystemId.None)
@@ -233,7 +235,7 @@ public class SpacePop : ContentObject
                 break;
 
             case PlayerLaunchedMessage launched:
-                if (GetRandomPopulation())
+                if (Populating())
                 {
                     ContentPlayer? player = ContentPlayer.Find(launched.Client);
                     if (player == null || player.Ship == null)
@@ -281,7 +283,7 @@ public class SpacePop : ContentObject
                     }
                 }
 
-                if (!GetRandomPopulation())
+                if (!Populating())
                 {
                     break;
                 }
@@ -324,7 +326,7 @@ public class SpacePop : ContentObject
         }
 
         const int MaxObjects = 64;
-        global::System.Span<ObjectId> ids = stackalloc ObjectId[MaxObjects];
+        Span<ObjectId> ids = stackalloc ObjectId[MaxObjects];
         uint count = 0;
         StarSystems.ScanObjects(ship.RequiredSystem.GetId(), ids, MaxObjects, new Vector(0.0f, 0.0f, 0.0f), -1.0f, ObjectTypeSet.Ships, ref count);
 
@@ -389,6 +391,10 @@ public class SpacePop : ContentObject
         ContentModule.Current._randomPop = enabled;
     }
 
+    private static readonly bool s_populationAllowed = Settings.GetValue("Content", "RandomPopulation") != "0";
+
+    private static bool Populating() => s_populationAllowed && GetRandomPopulation();
+
     public static bool GetRandomPopulation()
     {
         return ContentModule.Current._randomPop;
@@ -440,7 +446,7 @@ public class SpacePop : ContentObject
         zonesAhead.Clear();
 
         const int MaxZones = 20;
-        global::System.Span<uint> inside = stackalloc uint[MaxZones];
+        Span<uint> inside = stackalloc uint[MaxZones];
         uint insideCount = 0;
         StarSystems.InZones(system.GetId(), place.Translation, 10.0f, inside, MaxZones, ref insideCount);
 
@@ -491,7 +497,7 @@ public class SpacePop : ContentObject
                 return;
             }
         }
-        global::System.Span<uint> nearZones = stackalloc uint[MaxZones];
+        Span<uint> nearZones = stackalloc uint[MaxZones];
         uint nearCount = 0;
         StarSystems.InZones(system.GetId(), place.Translation, 2000.0f, nearZones, MaxZones, ref nearCount);
         for (uint nearZoneIndex = 0; nearZoneIndex < nearCount; nearZoneIndex++)
@@ -507,7 +513,7 @@ public class SpacePop : ContentObject
                 fields.Add(zone);
             }
         }
-        global::System.Span<uint> viewZones = stackalloc uint[MaxZones];
+        Span<uint> viewZones = stackalloc uint[MaxZones];
         uint viewCount = 0;
         StarSystems.InZones(system.GetId(), place, ViewFov, ViewNear, 4000.0f, viewZones, MaxZones, ref viewCount);
         for (uint viewZoneIndex = 0; viewZoneIndex < viewCount; viewZoneIndex++)
@@ -542,7 +548,7 @@ public class SpacePop : ContentObject
     private static bool IsSameZone(EncounterZone zone, SystemId system, in Vector position, float radius)
     {
         return zone.System == system && zone.Sphere.Position.Equal(position, 0.01f) &&
-            global::System.Math.Abs(zone.Sphere.Radius - radius) < 1.0;
+            Math.Abs(zone.Sphere.Radius - radius) < 1.0;
     }
 
     private static List<SpawnObstacle> GetEncounterZones(SystemId system)
@@ -571,7 +577,7 @@ public class SpacePop : ContentObject
         return false;
     }
 
-    private static bool IsListed(uint id, global::System.ReadOnlySpan<uint> list, uint count)
+    private static bool IsListed(uint id, ReadOnlySpan<uint> list, uint count)
     {
         for (uint entryIndex = 0; entryIndex < count; entryIndex++)
         {
@@ -590,7 +596,7 @@ public class SpacePop : ContentObject
         foreach (SystemZone zone in zones)
         {
             total += zone.Population.RepopulationTime;
-            uint zoneDensity = zone.Population.GetDensity();
+            uint zoneDensity = zone.Population.Density;
             if (zoneDensity > density)
             {
                 density = zoneDensity;
@@ -599,7 +605,7 @@ public class SpacePop : ContentObject
         foreach (SystemZone fieldZone in fields)
         {
             total += fieldZone.Population.RepopulationTime;
-            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.GetDensity() * FieldShare);
+            uint fieldShareDensity = (uint)FloatToLong(fieldZone.Population.Density * FieldShare);
             if (fieldShareDensity > density)
             {
                 density = fieldShareDensity;

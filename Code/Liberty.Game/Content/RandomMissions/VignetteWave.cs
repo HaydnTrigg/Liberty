@@ -6,13 +6,6 @@ public class VignetteWave
 {
     public VignetteWave()
     {
-        Required = false;
-        Target = false;
-        MustKill = false;
-        EndsShipObjectives = false;
-        CriticalLoot = false;
-        CriticalLootGoal = LootGoal.None;
-        SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
     }
 
@@ -23,8 +16,6 @@ public class VignetteWave
         this.MustKill = mustKill;
         this.EndsShipObjectives = endsShipObjectives;
         this.CriticalLoot = criticalLoot;
-        CriticalLootGoal = LootGoal.None;
-        SpawnKind = ShipGroupSpawnKind.WithPrevious;
         SpawnValue = -1;
     }
 

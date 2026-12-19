@@ -1,3 +1,5 @@
+using System;
+
 namespace Liberty.Client.Interface;
 
 public struct WindowSize
@@ -39,7 +41,7 @@ public struct WindowSize
             if (distance > 0.0f)
             {
                 Vector crossing = direction * distance + origin;
-                if (global::System.MathF.Abs(crossing.Y) < Y && global::System.MathF.Abs(crossing.Z) < Z)
+                if (MathF.Abs(crossing.Y) < Y && MathF.Abs(crossing.Z) < Z)
                 {
                     return true;
                 }
@@ -51,7 +53,7 @@ public struct WindowSize
             if (distance > 0.0f)
             {
                 Vector crossing = direction * distance + origin;
-                if (global::System.MathF.Abs(crossing.X) < X && global::System.MathF.Abs(crossing.Z) < Z)
+                if (MathF.Abs(crossing.X) < X && MathF.Abs(crossing.Z) < Z)
                 {
                     return true;
                 }
@@ -63,7 +65,7 @@ public struct WindowSize
             if (distance > 0.0f)
             {
                 Vector crossing = direction * distance + origin;
-                if (global::System.MathF.Abs(crossing.Y) < Y && global::System.MathF.Abs(crossing.X) < X)
+                if (MathF.Abs(crossing.Y) < Y && MathF.Abs(crossing.X) < X)
                 {
                     return true;
                 }
@@ -74,7 +76,7 @@ public struct WindowSize
 
     public void Set(Object3D model)
     {
-        global::System.Span<float> box = stackalloc float[6];
+        Span<float> box = stackalloc float[6];
         if (!model.GetBoundingBox(box))
         {
             return;

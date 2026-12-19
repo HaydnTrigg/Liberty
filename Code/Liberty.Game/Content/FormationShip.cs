@@ -5,10 +5,8 @@ public class FormationShip
 {
     public FormationShip()
     {
-        Archetype = null;
         MinCount = 1;
         MaxCount = 1;
-        Difficulty = 0;
     }
 
     public VectorSet<uint> Classes = new();

@@ -1,24 +1,21 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Rendering.Alchemy;
 
 namespace Liberty.Client.Bases;
 
 public class AlchemyEffect
 {
-    public global::Liberty.Rendering.Alchemy.FxEffect? GetEffect()
-    {
-        return Effect;
-    }
-
-    public global::Liberty.Rendering.Alchemy.FxEffect? Effect;
+    public FxEffect? Effect;
 
     [AllowNull]
     public VisualEffectArchetype Archetype { get => field ?? throw new InvalidOperationException("The effect has no archetype."); set; }
 
     public bool Start(VisualEffectArchetype? effectArchetype)
     {
-        if (RenderHost.Alchemy == null)
+        if (!RenderHost.Started)
         {
             return false;
         }
@@ -26,17 +23,17 @@ public class AlchemyEffect
         Archetype = effectArchetype;
         Archetype.AddRef();
 
-        global::Liberty.Rendering.Alchemy.FxNode node = RenderHost.Alchemy.CreateNode();
+        FxNode node = RenderHost.Alchemy.CreateNode();
         if ((Effect = RenderHost.Alchemy.Runtime.EffectLibrary.Create(node, (uint)Archetype.EffectCrc)) != null)
         {
-            global::Liberty.Rendering.Alchemy.FxNode @object;
+            FxNode @object;
             @object = RenderHost.Alchemy.Root;
             RenderHost.Alchemy.AddNode(@object, node);
             node.Release();
             return true;
         }
 
-        GameLog.Error($"ParticleEffect could not create Alchemy effect ({(string)Archetype.Nickname})");
+        Log.Error($"ParticleEffect could not create Alchemy effect ({(string)Archetype.Nickname})");
         Archetype.Release();
         Archetype = null;
         node.Release();
@@ -48,18 +45,18 @@ public class AlchemyEffect
         if (Effect != null)
         {
             Effect.RemoveNodes();
-            Effect.Release();
+            Effect.Dispose();
             Effect = null;
             Archetype.Release();
             Archetype = null;
         }
     }
 
-    public void Draw(global::Liberty.Engine.Cameras.IRenderCamera camera)
+    public void Draw(IRenderCamera camera)
     {
         if (Effect != null && ClientConfig.IsOptionOn(ConfigOption.Effects) && ClientConfig.IsOptionOn(ConfigOption.Particles))
         {
-            if (Effect.GetBounds(out global::Liberty.Rendering.Alchemy.FxSphere bounds) && EngineCamera.IsSphereVisible(camera, bounds.Center, bounds.Radius))
+            if (Effect.GetBounds(out FxSphere bounds) && EngineCamera.IsSphereVisible(camera, bounds.Center, bounds.Radius))
             {
                 Effect.Draw(camera);
             }

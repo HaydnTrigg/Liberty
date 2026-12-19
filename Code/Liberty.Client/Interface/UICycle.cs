@@ -48,7 +48,7 @@ public class UICycle : UIScroll
         if (!Enabled || mouseEvent.Key != KeyMap.KeyButton0)
             return false;
 
-        Vector point = ToPlane(WindowManager.GetMousePosition());
+        Vector point = ToPlane(WindowManager.MousePosition);
 
         Repeat = ScrollArrow.None;
         if (!OnBar(point))

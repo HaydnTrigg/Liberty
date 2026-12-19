@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Liberty.Files.Profile;
+using Liberty.Files.Text;
 using Liberty.Files.Utf;
 using Liberty.Graphics.Resources;
 using Liberty.Platform;
@@ -13,220 +14,128 @@ namespace Liberty.Graphics.Textures;
 
 public sealed class TextureLibrary
 {
-    public const uint InvalidId = uint.MaxValue;
-
-    public const uint NoTexture = RenderPipeline.SpecialId;
-
-    public const uint FrameCurrent = uint.MaxValue;
-
-    public const uint FrameLast = uint.MaxValue - 1;
-
     private const uint UseLast = 1;
 
     private readonly RenderPipeline _pipeline;
     private readonly FormatMaps _formatMaps;
-    private readonly uint[] _states = new uint[(int)TextureLibraryState.Count];
-    private readonly SortedDictionary<uint, TextureObject> _textures = [];
-    private readonly Dictionary<string, uint> _names = new(NameComparer.Instance);
-    private readonly Dictionary<uint, uint> _crcs = [];
-    private readonly Dictionary<uint, TextureReference> _references = [];
-    private readonly Dictionary<uint, Library> _libraries = [];
-    private uint _nextTextureId = 1;
-    private uint _nextReferenceId = 1;
-    private uint _nextLibraryId = 1;
+    private readonly bool _lodLoad;
+    private readonly float _lodLoadBias;
+    private readonly float _lodLoadScale;
+    private readonly bool _powerOfTwo;
+    private readonly bool _alwaysSquare;
+    private readonly bool _useLast;
+    private readonly List<TextureObject> _textures = [];
+    private readonly Dictionary<string, TextureObject> _names = new(AsciiLowerCaseComparer.Instance);
+    private readonly Dictionary<uint, TextureObject> _crcs = [];
+    private readonly HashSet<TextureReference> _references = [];
+    private readonly HashSet<TextureReference> _animatedReferences = [];
+    private readonly HashSet<TextureSet> _libraries = [];
 
-    public TextureLibrary(string? profileLines, string? formatMapLines, RenderPipeline pipeline)
+    public TextureLibrary(ProfileSection profile, ProfileSection formatMaps, RenderPipeline pipeline)
     {
         _pipeline = pipeline;
-        _formatMaps = new FormatMaps(formatMapLines);
-        ProfileSection profile = new(profileLines);
-        SetState(TextureLibraryState.LodLoad, profile.GetUnsigned("TEXTURE_LOD_LOAD", 1));
-        SetState(TextureLibraryState.LodLoadBias, BitConverter.SingleToUInt32Bits(profile.GetFloat("TEXTURE_LOD_LOAD_BIAS", 0)));
-        SetState(TextureLibraryState.LodLoadScale, BitConverter.SingleToUInt32Bits(profile.GetFloat("TEXTURE_LOD_LOAD_SCALE", 1)));
-        SetState(TextureLibraryState.LodLoadMin, profile.GetUnsigned("TEXTURE_LOD_LOAD_MIN", 0));
-        SetState(TextureLibraryState.SquareDimensions, profile.GetUnsigned("TEXTURE_DIM_SQUARE", SquareWhenNeeded));
-        SetState(TextureLibraryState.PowerOfTwoDimensions, profile.GetUnsigned("TEXTURE_DIM_POW2", 1));
-        SetState(TextureLibraryState.LoadMode, profile.GetUnsigned("TEXTURE_LOAD_MODE", 0));
+        _formatMaps = new FormatMaps(formatMaps);
+        _lodLoad = profile.GetBool("TEXTURE_LOD_LOAD", true);
+        _lodLoadBias = profile.GetFloat("TEXTURE_LOD_LOAD_BIAS", 0);
+        _lodLoadScale = profile.GetFloat("TEXTURE_LOD_LOAD_SCALE", 1);
+        LodLoadMin = profile.GetUnsigned("TEXTURE_LOD_LOAD_MIN", 0);
+        _alwaysSquare = profile.GetUnsigned("TEXTURE_DIM_SQUARE", SquareWhenNeeded) == AlwaysSquare;
+        _powerOfTwo = profile.GetUnsigned("TEXTURE_DIM_POW2", 1) is 1 or 2;
+        _useLast = profile.GetUnsigned("TEXTURE_LOAD_MODE", 0) == UseLast;
     }
 
-    public uint GetState(TextureLibraryState state) => _states[(int)state];
+    public uint LodLoadMin { get; set; }
 
-    public void SetState(TextureLibraryState state, uint value) => _states[(int)state] = value;
-
-    public void FreeLibrary(uint libraryId)
+    internal void Release(TextureSet library)
     {
-        if (libraryId != 0 && _libraries.Remove(libraryId, out Library? library))
+        if (_libraries.Remove(library))
         {
-            foreach (uint referenceId in library.References)
+            foreach (TextureReference reference in library.References)
             {
-                ReleaseReference(referenceId);
+                Release(reference);
             }
         }
-        foreach (TextureObject texture in _textures.Values.Where(texture => texture.ReferenceCount <= 0).ToList())
+        foreach (TextureObject texture in _textures.Where(texture => texture.ReferenceCount <= 0))
         {
-            if (texture.PipelineTexture != NoTexture)
-            {
-                _pipeline.DestroyTexture(texture.PipelineTexture);
-            }
-            _crcs.Remove(NameCrc.Compute(texture.Name));
+            texture.PipelineTexture.Dispose();
+            _crcs.Remove(DacomCrc.Compute(texture.Name));
             _names.Remove(texture.Name);
-            _textures.Remove(texture.Id);
+            texture.Loaded = false;
         }
+        _textures.RemoveAll(texture => !texture.Loaded);
     }
 
-    public void Update(uint libraryId, float milliseconds)
+    public void Update(float milliseconds)
     {
-        if (libraryId != 0)
-        {
-            return;
-        }
-        foreach (TextureReference reference in _references.Values)
+        foreach (TextureReference reference in _animatedReferences)
         {
             reference.Update(milliseconds);
         }
     }
 
-    public GraphicsResult GetTextureIdByCrc(uint crc, bool addReference, out uint id)
-    {
-        if (!_crcs.TryGetValue(crc, out id))
-        {
-            id = InvalidId;
-            return GraphicsResult.Failed;
-        }
-        if (addReference && _textures.TryGetValue(id, out TextureObject? texture))
-        {
-            texture.AddReference();
-        }
-        return GraphicsResult.Ok;
-    }
+    public TextureLease Acquire(uint crc) => _crcs.TryGetValue(crc, out TextureObject? found) ? Acquire(found) : TextureLease.None;
 
-    public void ReleaseTexture(uint id)
+    public TextureLease Acquire(TextureObject texture)
     {
-        if (!_textures.TryGetValue(id, out TextureObject? texture))
+        if (!texture.Loaded)
         {
-            return;
-        }
-        ReleaseTexture(texture, remove: true);
-    }
-
-    public GraphicsResult GetFrame(uint id, uint frame, out TextureFrame result)
-    {
-        result = TextureFrame.None;
-        if (!TryGetFrameNumber(id, frame, out TextureObject? texture, out int number))
-        {
-            return GraphicsResult.Failed;
-        }
-        texture.GetFrame(number, out result);
-        return GraphicsResult.Ok;
-    }
-
-    public GraphicsResult GetPipelineTextureFormat(uint pipelineTexture, out PixelFormat format) =>
-        _pipeline.GetTextureFormat(pipelineTexture, out format);
-
-    public void GetTextureFormat(uint id, out PixelFormat format)
-    {
-        format = PixelFormat.Unknown;
-        uint pipelineTexture = NoTexture;
-        if (_textures.TryGetValue(id, out TextureObject? texture) && texture.Frames.Count > 0 && texture.FrameTextures.Count > 0)
-        {
-            pipelineTexture = texture.FrameTextures[0]?.PipelineTexture ?? NoTexture;
-        }
-        if (pipelineTexture == 0 || pipelineTexture == NoTexture)
-        {
-            return;
-        }
-        _pipeline.GetTextureFormat(pipelineTexture, out format);
-    }
-
-    public void GetFrameCount(uint id, out uint count)
-    {
-        count = 0;
-        if (!_textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return;
-        }
-        count = (uint)texture.Frames.Count;
-    }
-
-    public GraphicsResult AddReference(uint id, bool makeReference, out uint referenceId)
-    {
-        referenceId = InvalidId;
-        if (!_textures.TryGetValue(id, out TextureObject? texture))
-        {
-            return GraphicsResult.Failed;
+            return new TextureLease(null, texture);
         }
         texture.AddReference();
-        if (makeReference)
-        {
-            referenceId = _nextReferenceId++;
-            _references[referenceId] = new TextureReference(texture) { ReferenceCount = 1 };
-        }
-        return GraphicsResult.Ok;
+        return new TextureLease(this, texture);
     }
 
-    public void ReleaseReference(uint referenceId)
+    public TextureReference CreateReference(uint crc) => _crcs.TryGetValue(crc, out TextureObject? found) ? CreateReference(found) : TextureReference.None;
+
+    private TextureReference CreateReference(TextureObject texture)
     {
-        if (!_references.TryGetValue(referenceId, out TextureReference? reference))
+        if (!texture.Loaded)
         {
-            return;
+            return TextureReference.None;
         }
-        if (--reference.ReferenceCount == 0)
+        texture.AddReference();
+        TextureReference reference = new(this, texture);
+        _references.Add(reference);
+        if (texture.Frames.Count > 1)
+        {
+            _animatedReferences.Add(reference);
+        }
+        return reference;
+    }
+
+    internal void Release(TextureObject texture)
+    {
+        if (texture.Loaded)
+        {
+            ReleaseTexture(texture, remove: true);
+        }
+    }
+
+    internal void Release(TextureReference reference)
+    {
+        if (_references.Remove(reference))
         {
             ReleaseTexture(reference.Texture, remove: true);
-            _references.Remove(referenceId);
+            _animatedReferences.Remove(reference);
         }
     }
 
-    public GraphicsResult GetReferenceFrame(uint referenceId, uint frame, out TextureFrame result)
+    public bool ChooseFormat(PixelFormat source, out PixelFormat format) => _formatMaps.Choose(source, out format);
+
+    private TextureObject Add(string name)
     {
-        result = TextureFrame.None;
-        if (!_references.TryGetValue(referenceId, out TextureReference? reference))
-        {
-            return GraphicsResult.Failed;
-        }
-        reference.GetFrame(frame, out result);
-        return GraphicsResult.Ok;
+        TextureObject texture = new(name) { Loaded = true };
+        _textures.Add(texture);
+        return texture;
     }
 
-    public void SetReferencePlayMode(uint referenceId, TexturePlayMode mode) =>
-        WithReference(referenceId, reference => reference.PlayMode = mode);
-
-    public void UpdateReference(uint referenceId, float milliseconds) =>
-        WithReference(referenceId, reference => reference.Update(milliseconds));
-
-    public GraphicsResult ChooseFormat(PixelFormat source, out PixelFormat format) =>
-        _formatMaps.Choose(source, out format) ? GraphicsResult.Ok : GraphicsResult.Failed;
-
-    private void WithReference(uint referenceId, Action<TextureReference> action)
-    {
-        if (!_references.TryGetValue(referenceId, out TextureReference? reference))
-        {
-            return;
-        }
-        action(reference);
-    }
-
-    private bool TryGetFrameNumber(uint id, uint frame, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TextureObject? texture, out int number)
-    {
-        number = 0;
-        if (!_textures.TryGetValue(id, out texture))
-        {
-            return false;
-        }
-        if (frame == FrameLast)
-        {
-            frame = (uint)texture.Frames.Count - 1;
-        }
-        number = (int)frame;
-        return frame < (uint)texture.Frames.Count;
-    }
-
-    private bool BuildNormalTexture(uint pipelineTexture, string name, out uint id, bool addReference)
+    private bool BuildNormalTexture(PipelineTexture pipelineTexture, string name, out TextureObject texture, bool addReference)
     {
         bool built = false;
-        if (_names.TryGetValue(name, out id) && _textures.TryGetValue(id, out TextureObject? texture))
+        if (_names.TryGetValue(name, out TextureObject? named) && named.Loaded)
         {
-            if (_states[(int)TextureLibraryState.LoadMode] == UseLast)
+            texture = named;
+            if (_useLast)
             {
                 MakeNormal(texture, pipelineTexture, name);
                 built = true;
@@ -234,25 +143,23 @@ public sealed class TextureLibrary
         }
         else
         {
-            id = _nextTextureId++;
-            texture = new TextureObject(id, name);
-            _textures[id] = texture;
+            texture = Add(name);
             MakeNormal(texture, pipelineTexture, name);
-            InsertName(name, id);
+            InsertName(name, texture);
             built = true;
         }
         if (addReference)
         {
             texture.AddReference();
         }
-        if (built && pipelineTexture != NoTexture)
+        if (built && pipelineTexture != PipelineTexture.None)
         {
             _pipeline.SetTextureName(pipelineTexture, name);
         }
         return built;
     }
 
-    private static void MakeNormal(TextureObject texture, uint pipelineTexture, string name)
+    private static void MakeNormal(TextureObject texture, PipelineTexture pipelineTexture, string name)
     {
         texture.PipelineTexture = pipelineTexture;
         texture.Name = name;
@@ -262,10 +169,10 @@ public sealed class TextureLibrary
         texture.SetFrameTexture(0, texture);
     }
 
-    private void InsertName(string name, uint id)
+    private void InsertName(string name, TextureObject texture)
     {
-        _names.TryAdd(name, id);
-        _crcs[NameCrc.Compute(name)] = id;
+        _names.TryAdd(name, texture);
+        _crcs[DacomCrc.Compute(name)] = texture;
     }
 
     private void ReleaseTexture(TextureObject? texture, bool remove)
@@ -282,56 +189,15 @@ public sealed class TextureLibrary
             }
         }
         texture.ReferenceCount--;
-        if (texture.ReferenceCount > 0 || !remove ||
-            !_names.TryGetValue(texture.Name, out uint id) || !_textures.TryGetValue(id, out TextureObject? named))
+        if (texture.ReferenceCount > 0 || !remove || !_names.TryGetValue(texture.Name, out TextureObject? named) || !named.Loaded)
         {
             return;
         }
-        if (named.PipelineTexture != NoTexture)
-        {
-            _pipeline.DestroyTexture(named.PipelineTexture);
-        }
-        _textures.Remove(id);
-        _crcs.Remove(NameCrc.Compute(texture.Name));
+        named.PipelineTexture.Dispose();
+        named.Loaded = false;
+        _textures.Remove(named);
+        _crcs.Remove(DacomCrc.Compute(texture.Name));
         _names.Remove(texture.Name);
-    }
-
-    private sealed class Library(List<uint> references)
-    {
-        public List<uint> References { get; } = references;
-    }
-
-    private sealed class NameComparer : IEqualityComparer<string>
-    {
-        public static readonly NameComparer Instance = new();
-
-        public bool Equals(string? left, string? right)
-        {
-            if (left == null || right == null || left.Length != right.Length)
-            {
-                return left == right;
-            }
-            for (int index = 0; index < left.Length; index++)
-            {
-                if (Lower(left[index]) != Lower(right[index]))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        public int GetHashCode(string name)
-        {
-            HashCode hash = new();
-            foreach (char character in name)
-            {
-                hash.Add(Lower(character));
-            }
-            return hash.ToHashCode();
-        }
-
-        private static char Lower(char character) => character is >= 'A' and <= 'Z' ? (char)(character + 32) : character;
     }
 
     private const string TextureDirectory = "Texture library";
@@ -345,188 +211,169 @@ public sealed class TextureLibrary
 
     private const uint AlwaysSquare = 2;
 
-    private const bool PipelineNeedsSquare = false;
-
-    private const uint DdsImageFileFormat = 4;
-
-    private const int DdsHeaderSize = 128;
-
-    private const uint DdsFlagsPitch = 0x8;
-
     private const int FrameRecordSize = 20;
 
-    public GraphicsResult LoadLibrary(UtfEntry directory, out uint libraryId) => LoadLibrary(directory, true, out libraryId);
+    public TextureSet LoadLibrary(UtfEntry? directory) => Required(directory, nameof(LoadLibrary)) is UtfEntry found ? LoadLibrary(found) : TextureSet.None;
 
-    public GraphicsResult LoadTexture(UtfEntry directory, string name) => LoadTexture(directory, name, out _, false);
+    public bool LoadTexture(UtfEntry? directory, string? name) =>
+        Required(directory, nameof(LoadTexture)) is UtfEntry found && name != null && LoadTexture(found, name, out _, false);
 
-    public GraphicsResult LoadLibrary(Liberty.Files.FileSystems.FileSystem? files, out uint libraryId)
+    private static UtfEntry? Required(UtfEntry? directory, string call)
     {
-        libraryId = InvalidId;
-        return DirectoryOf(files, nameof(LoadLibrary)) is UtfEntry directory ? LoadLibrary(directory, out libraryId) : GraphicsResult.Failed;
-    }
-
-    public GraphicsResult LoadTexture(Liberty.Files.FileSystems.FileSystem? files, string? name) =>
-        DirectoryOf(files, nameof(LoadTexture)) is UtfEntry directory && name != null ? LoadTexture(directory, name) : GraphicsResult.Failed;
-
-    internal static UtfEntry? DirectoryOf(Liberty.Files.FileSystems.FileSystem? fileSystem, string call)
-    {
-        if (fileSystem is UtfFileSystem archive)
+        if (directory == null)
         {
-            return archive.CurrentEntry;
+            Log.Warning($"TextureLibrary: no UTF file passed to {call}");
         }
-        Log.Warning(fileSystem == null ? $"TextureLibrary: no file system passed to {call}" : $"TextureLibrary: {call}: {fileSystem.GetFileName()} is no UTF file");
-        return null;
+        return directory;
     }
 
-    private GraphicsResult LoadLibrary(UtfEntry directory, bool makeLibrary, out uint libraryId)
+    private TextureSet LoadLibrary(UtfEntry directory)
     {
-        libraryId = InvalidId;
-        List<uint> referenceIds = [];
-        bool found = false;
-        if (Directory(directory, TextureDirectory) is UtfEntry library)
+        if (directory.Directory(TextureDirectory) is not UtfEntry library)
         {
-            foreach (UtfEntry entry in library.Archive.Children(library))
+            return TextureSet.None;
+        }
+        List<TextureReference> references = [];
+        foreach (UtfEntry entry in library.Children)
+        {
+            string name = entry.Name;
+            if (name.StartsWith('.'))
             {
-                string name = entry.Name;
-                if (name.StartsWith('.'))
-                {
-                    continue;
-                }
-                if (LoadTexture(library, name, out uint id, false) != GraphicsResult.Ok)
-                {
-                    Log.Warning($"failed to load '{name}'");
-                }
-                else if (AddReference(id, true, out uint referenceId) == GraphicsResult.Ok)
-                {
-                    referenceIds.Add(referenceId);
-                }
+                continue;
             }
-            found = true;
+            if (!LoadTexture(library, name, out TextureObject texture, false))
+            {
+                Log.Warning($"failed to load '{name}'");
+            }
+            else if (CreateReference(texture) is { } reference && reference != TextureReference.None)
+            {
+                references.Add(reference);
+            }
         }
-        if (makeLibrary && found)
-        {
-            libraryId = _nextLibraryId++;
-            _libraries[libraryId] = new Library(referenceIds);
-        }
-        return found ? GraphicsResult.Ok : GraphicsResult.Failed;
+        TextureSet loaded = new(this, references);
+        _libraries.Add(loaded);
+        return loaded;
     }
 
-    private GraphicsResult LoadTexture(UtfEntry directory, string path, out uint id, bool addReference)
+    private bool LoadTexture(UtfEntry directory, string path, out TextureObject texture, bool addReference)
     {
         string name = FileNamePart(path);
-        id = InvalidId;
-        if (_names.TryGetValue(name, out uint existing))
+        texture = TextureObject.None;
+        if (_names.TryGetValue(name, out TextureObject? existing))
         {
-            id = existing;
-            if (addReference && _textures.TryGetValue(existing, out TextureObject? texture))
+            texture = existing;
+            if (addReference && existing.Loaded)
             {
-                texture.AddReference();
+                existing.AddReference();
             }
-            if (_states[(int)TextureLibraryState.LoadMode] != UseLast)
+            if (!_useLast)
             {
-                return GraphicsResult.Ok;
+                return true;
             }
         }
 
         foreach (string? subdirectory in s_searchDirectories)
         {
-            UtfEntry? search = subdirectory == null ? directory : Directory(directory, subdirectory);
-            if (search is not UtfEntry from || directory.Archive.Find(path, from) is not UtfEntry entry)
+            UtfEntry? search = subdirectory == null ? directory : directory.Directory(subdirectory);
+            if (search is not UtfEntry from || from.Child(path) is not UtfEntry entry)
             {
                 continue;
             }
             if (!entry.IsDirectory)
             {
                 Log.Warning($"load texture: file contains an old or unknown format, ignoring\n{name}");
-                return GraphicsResult.Failed;
+                return false;
             }
             if (ReadUInt32(entry, "Texture count", out _))
             {
-                return LoadAnimated(directory, entry, name, ref id, addReference);
+                return LoadAnimated(directory, entry, name, ref texture, addReference);
             }
             if (ReadUInt32(entry, "Filename", out _))
             {
                 Log.Once(LogSeverity.Warning, "TextureLibrary external reference", "TextureLibrary: textures of external files are not supported");
-                return GraphicsResult.Failed;
+                return false;
             }
-            return LoadNormal(entry, name, ref id, addReference);
+            return LoadNormal(entry, name, ref texture, addReference);
         }
-        return GraphicsResult.Failed;
+        return false;
     }
 
-    private GraphicsResult LoadNormal(UtfEntry directory, string name, ref uint id, bool addReference)
+    private bool LoadNormal(UtfEntry directory, string name, ref TextureObject texture, bool addReference)
     {
-        GraphicsResult result = LoadDds(directory, name, out uint pipelineTexture);
-        if (result == GraphicsResult.NotFound)
+        PipelineTexture pipelineTexture;
+        if (directory.File("MIPS") is UtfEntry mips)
         {
-            if (Directory(directory, "MIP0") != null || ReadUInt32(directory, "Image X size", out _))
-            {
-                Log.Warning($"TextureLibrary: '{name}' is in a format older than Freelancer's, which is not supported");
-                return GraphicsResult.Failed;
-            }
-            uint levels = TargaLevelCount(directory);
-            if (levels != 0)
-            {
-                return LoadTarga(directory, name, levels, ref id, addReference);
-            }
-            result = LoadCube(directory, out pipelineTexture);
-            if (result == GraphicsResult.NotFound)
-            {
-                Log.Warning($"load texture: file contains an old or unknown format, ignoring\n{name}");
-            }
+            pipelineTexture = LoadDds(mips, name);
         }
-        if (result != GraphicsResult.Ok)
+        else if (directory.Directory("MIP0") != null || ReadUInt32(directory, "Image X size", out _))
         {
-            return GraphicsResult.Failed;
+            Log.Warning($"TextureLibrary: '{name}' is in a format older than Freelancer's, which is not supported");
+            return false;
         }
-        if (!BuildNormalTexture(pipelineTexture, name, out id, addReference))
+        else if (TargaLevelCount(directory) is uint levels and not 0)
         {
-            _pipeline.DestroyTexture(pipelineTexture);
+            return LoadTarga(directory, name, levels, ref texture, addReference);
         }
-        return GraphicsResult.Ok;
+        else if (directory.File("CUBE") is UtfEntry cube)
+        {
+            pipelineTexture = LoadCube(cube);
+        }
+        else
+        {
+            Log.Warning($"load texture: file contains an old or unknown format, ignoring\n{name}");
+            return false;
+        }
+        if (pipelineTexture == PipelineTexture.None)
+        {
+            return false;
+        }
+        if (!BuildNormalTexture(pipelineTexture, name, out texture, addReference))
+        {
+            pipelineTexture.Dispose();
+        }
+        return true;
     }
 
-    private GraphicsResult LoadAnimated(UtfEntry parent, UtfEntry animation, string name, ref uint id, bool addReference)
+    private bool LoadAnimated(UtfEntry parent, UtfEntry animation, string name, ref TextureObject animated, bool addReference)
     {
         if (!ReadUInt32(animation, "Texture count", out uint count))
         {
-            return GraphicsResult.Failed;
+            return false;
         }
-        uint[] children = new uint[count];
+        TextureObject[] children = new TextureObject[count];
         for (uint index = 0; index < count; index++)
         {
-            if (LoadTexture(parent, $"{name}_{index}", out children[index], true) != GraphicsResult.Ok)
+            if (!LoadTexture(parent, $"{name}_{index}", out children[index], true))
             {
                 for (uint loaded = 0; loaded < index; loaded++)
                 {
-                    if (_textures.TryGetValue(children[loaded], out TextureObject? child))
+                    if (children[loaded].Loaded)
                     {
-                        ReleaseTexture(child, remove: true);
+                        ReleaseTexture(children[loaded], remove: true);
                     }
                 }
-                return GraphicsResult.Failed;
+                return false;
             }
         }
 
         float framesPerSecond = ReadSingle(animation, "FPS", out float rate) ? rate : 24;
         if (!ReadUInt32(animation, "Frame count", out uint frameCount))
         {
-            return GraphicsResult.Failed;
+            return false;
         }
         long rectanglesSize = (long)frameCount * FrameRecordSize;
-        if (File(animation, "Frame rects") is not UtfEntry rectanglesFile || rectanglesFile.Size < rectanglesSize)
+        if (animation.File("Frame rects") is not UtfEntry rectanglesFile || rectanglesFile.Size < rectanglesSize)
         {
-            return GraphicsResult.Failed;
+            return false;
         }
         byte[] rectangles = new byte[rectanglesSize];
-        if (rectanglesFile.Archive.Read(rectanglesFile, rectangles, 0) != rectangles.Length)
+        if (rectanglesFile.Read(rectangles) != rectangles.Length)
         {
-            return GraphicsResult.Failed;
+            return false;
         }
 
-        id = _nextTextureId++;
-        TextureObject texture = new(id, name);
-        _textures[id] = texture;
+        TextureObject texture = Add(name);
+        animated = texture;
         for (int frame = 0; frame < frameCount; frame++)
         {
             ReadOnlySpan<byte> record = rectangles.AsSpan(frame * FrameRecordSize, FrameRecordSize);
@@ -542,39 +389,34 @@ public sealed class TextureLibrary
         texture.FramesPerSecond = framesPerSecond;
         for (int index = 0; index < count; index++)
         {
-            if (_textures.TryGetValue(children[index], out TextureObject? child))
+            if (children[index].Loaded)
             {
-                texture.SetFrameTexture(index, child);
-                ReleaseTexture(child, remove: false);
+                texture.SetFrameTexture(index, children[index]);
+                ReleaseTexture(children[index], remove: false);
             }
             else
             {
                 texture.FrameTextures.Add(null);
             }
         }
-        InsertName(name, id);
+        InsertName(name, texture);
         if (addReference)
         {
             texture.AddReference();
         }
-        return GraphicsResult.Ok;
+        return true;
     }
 
-    private GraphicsResult LoadDds(UtfEntry directory, string name, out uint pipelineTexture)
+    private PipelineTexture LoadDds(UtfEntry mips, string name)
     {
-        pipelineTexture = NoTexture;
-        if (File(directory, "MIPS") is not UtfEntry mips)
-        {
-            return GraphicsResult.NotFound;
-        }
         byte[]? file = Rent(mips, out int size);
         if (file == null)
         {
-            return GraphicsResult.FileError;
+            return PipelineTexture.None;
         }
         try
         {
-            return LoadDdsLevels(name, file, size, out pipelineTexture);
+            return LoadDdsLevels(name, file, size);
         }
         finally
         {
@@ -582,62 +424,55 @@ public sealed class TextureLibrary
         }
     }
 
-    private GraphicsResult LoadDdsLevels(string name, byte[] file, int size, out uint pipelineTexture)
+    private PipelineTexture LoadDdsLevels(string name, byte[] file, int size)
     {
-        pipelineTexture = NoTexture;
         ReadOnlySpan<byte> bytes = file.AsSpan(0, size);
-        if (_pipeline is not RenderPipeline renderPipeline || !renderPipeline.IsStarted ||
-            RenderPipeline.GetDdsInfo(bytes, out DdsInfo info) != GraphicsResult.Ok || info.ImageFileFormat != DdsImageFileFormat)
+        if (!Dds.TryReadHeader(bytes, out Dds.Header header))
         {
             Log.Warning($"LoadDdsLevels: {name}: couldnt load dds info!");
-            return GraphicsResult.Failed;
+            return PipelineTexture.None;
         }
 
-        uint flags = BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]);
-        uint fileHeight = BinaryPrimitives.ReadUInt32LittleEndian(bytes[12..]);
-        uint fileWidth = BinaryPrimitives.ReadUInt32LittleEndian(bytes[16..]);
-        uint pitch = BinaryPrimitives.ReadUInt32LittleEndian(bytes[20..]);
-        SurfaceFormat fourCC = (SurfaceFormat)BinaryPrimitives.ReadUInt32LittleEndian(bytes[84..]);
-        uint bitCount = BinaryPrimitives.ReadUInt32LittleEndian(bytes[88..]);
-        PixelFormat source = PixelFormatOf(info.Format);
-
-        bool compressed = (flags & DdsFlagsPitch) == 0;
-        uint levelSize = compressed ? pitch : fileHeight * pitch;
+        PixelFormat fourCC = Dds.DxtFormat(header.FourCC);
+        PixelFormat source = header.Format;
+        bool compressed = header.Compressed;
+        uint levelSize = compressed ? header.Pitch : header.Height * header.Pitch;
         uint minimumSize = 1;
         if (compressed)
         {
-            minimumSize = (uint)SurfaceFormats.BlockSize(fourCC);
+            minimumSize = (uint)fourCC.BlockSize();
             if (minimumSize == 0)
             {
                 Log.Warning($"LoadDdsLevels: {name}: unknown dds format!");
-                return GraphicsResult.Failed;
+                return PipelineTexture.None;
             }
         }
 
-        uint width = info.Width;
-        uint height = info.Height;
+        uint width = header.Width;
+        uint height = header.Height;
         uint skip = 0;
         uint levels = 1;
-        if (_states[(int)TextureLibraryState.LodLoad] != 0)
+        if (_lodLoad)
         {
             skip = LodLoadSkip(ref width, ref height);
-            if (info.MipLevels <= skip)
+            if (header.FileLevels <= skip)
             {
-                return GraphicsResult.Failed;
+                return PipelineTexture.None;
             }
-            levels = info.MipLevels - skip;
+            levels = header.FileLevels - skip;
         }
         MassageDimensions(width, height, out uint textureWidth, out uint textureHeight);
         _formatMaps.Choose(source, out PixelFormat format);
-        if (renderPipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)levels, out uint texture) != GraphicsResult.Ok)
+        PipelineTexture texture = _pipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)levels);
+        if (texture == PipelineTexture.None)
         {
             Log.Warning($"LoadDdsLevels: {name}: failed to create texture!");
-            return GraphicsResult.Failed;
+            return PipelineTexture.None;
         }
 
-        long offset = DdsHeaderSize;
-        uint levelWidth = fileWidth;
-        uint levelHeight = fileHeight;
+        long offset = Dds.HeaderSize;
+        uint levelWidth = header.Width;
+        uint levelHeight = header.Height;
         void Next()
         {
             offset += levelSize;
@@ -652,8 +487,8 @@ public sealed class TextureLibrary
         }
         for (uint level = 0; level < levels; level++)
         {
-            uint stride = compressed ? ((levelWidth + 3) >> 2 == 0 ? 0 : levelSize / ((levelWidth + 3) >> 2)) : levelWidth * (bitCount >> 3);
-            long needed = compressed ? Math.Max(levelSize, SurfaceFormats.LevelSize(fourCC, (int)levelWidth, (int)levelHeight)) :
+            uint stride = compressed ? ((levelWidth + 3) >> 2 == 0 ? 0 : levelSize / ((levelWidth + 3) >> 2)) : levelWidth * (header.BitCount >> 3);
+            long needed = compressed ? Math.Max(levelSize, fourCC.LevelSize((int)levelWidth, (int)levelHeight)) :
                 (long)stride * levelHeight;
             ReadOnlySpan<byte> levelBytes = offset <= size ? bytes[(int)offset..] : [];
             byte[]? padded = null;
@@ -664,40 +499,37 @@ public sealed class TextureLibrary
                 levelBytes.CopyTo(padded);
                 levelBytes = padded;
             }
-            GraphicsResult result = renderPipeline.SetTextureLevel(texture, level, (int)levelWidth, (int)levelHeight, (int)stride, source, levelBytes, default,
-                default);
-            if (result != GraphicsResult.Ok)
+            if (!_pipeline.SetTextureLevel(texture, level, (int)levelWidth, (int)levelHeight, (int)stride, source, levelBytes, default, default))
             {
                 Log.Warning($"LoadDdsLevels: {name}: dx couldnt load mip {skip + level} !");
-                renderPipeline.DestroyTexture(texture);
-                return GraphicsResult.Failed;
+                texture.Dispose();
+                return PipelineTexture.None;
             }
             Next();
         }
-        pipelineTexture = texture;
-        return GraphicsResult.Ok;
+        return texture;
     }
 
-    private GraphicsResult LoadTarga(UtfEntry directory, string name, uint levelCount, ref uint id, bool addReference)
+    private bool LoadTarga(UtfEntry directory, string name, uint levelCount, ref TextureObject texture, bool addReference)
     {
-        uint pipelineTexture = NoTexture;
+        PipelineTexture pipelineTexture = PipelineTexture.None;
         uint width = 0;
         uint height = 0;
         uint set = 0;
         for (uint read = 0; set == 0 || read < levelCount; read++)
         {
-            if (File(directory, $"MIP{set}") is not UtfEntry level)
+            if (directory.File($"MIP{set}") is not UtfEntry level)
             {
                 if (set == 0)
                 {
-                    return GraphicsResult.Failed;
+                    return false;
                 }
                 continue;
             }
             byte[]? file = Rent(level, out int size);
             if (file == null)
             {
-                return GraphicsResult.Failed;
+                return false;
             }
             try
             {
@@ -707,7 +539,7 @@ public sealed class TextureLibrary
                 {
                     if (set == 0)
                     {
-                        return GraphicsResult.Failed;
+                        return false;
                     }
                 }
                 else
@@ -716,12 +548,9 @@ public sealed class TextureLibrary
                     {
                         width = (uint)header.Width;
                         height = (uint)header.Height;
-                        uint smallest = _states[(int)TextureLibraryState.LodLoadMin];
-                        if (width > smallest && height > smallest)
+                        if (width > LodLoadMin && height > LodLoadMin)
                         {
-                            float bias = BitConverter.UInt32BitsToSingle(_states[(int)TextureLibraryState.LodLoadBias]);
-                            float scale = BitConverter.UInt32BitsToSingle(_states[(int)TextureLibraryState.LodLoadScale]);
-                            uint start = levelCount - Math.Min((uint)(scale * levelCount + bias + 0.5f), levelCount);
+                            uint start = levelCount - Math.Min((uint)(_lodLoadScale * levelCount + _lodLoadBias + 0.5f), levelCount);
                             read = Math.Min(levelCount - 1, start);
                             width >>= (int)read;
                             height >>= (int)read;
@@ -734,9 +563,10 @@ public sealed class TextureLibrary
                         {
                             _formatMaps.Choose(image.Format, out PixelFormat format);
                             MassageDimensions(width, height, out uint textureWidth, out uint textureHeight);
-                            if (_pipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)(levelCount - read), out pipelineTexture) != GraphicsResult.Ok)
+                            pipelineTexture = _pipeline.CreateTexture((int)textureWidth, (int)textureHeight, format, (int)(levelCount - read));
+                            if (pipelineTexture == PipelineTexture.None)
                             {
-                                return GraphicsResult.Failed;
+                                return false;
                             }
                         }
                         _pipeline.SetTextureLevel(pipelineTexture, set, (int)width, (int)height, image.Stride, image.Format, image.Pixels, default,
@@ -753,50 +583,41 @@ public sealed class TextureLibrary
             height >>= 1;
         }
 
-        if (!BuildNormalTexture(pipelineTexture, name, out id, addReference))
+        if (!BuildNormalTexture(pipelineTexture, name, out texture, addReference))
         {
-            _pipeline.DestroyTexture(pipelineTexture);
+            pipelineTexture.Dispose();
         }
-        return GraphicsResult.Ok;
+        return true;
     }
 
-    private GraphicsResult LoadCube(UtfEntry directory, out uint pipelineTexture)
+    private PipelineTexture LoadCube(UtfEntry cube)
     {
-        pipelineTexture = NoTexture;
-        if (_pipeline is not RenderPipeline renderPipeline || !renderPipeline.IsStarted)
-        {
-            return GraphicsResult.Failed;
-        }
-        if (File(directory, "CUBE") is not UtfEntry cube)
-        {
-            return GraphicsResult.NotFound;
-        }
         byte[]? file = Rent(cube, out int size);
         if (file == null)
         {
             Log.Warning("LoadCube: could not read the CUBE");
-            return GraphicsResult.FileError;
+            return PipelineTexture.None;
         }
-        GraphicsResult result;
+        PipelineTexture loaded;
         try
         {
-            result = renderPipeline.LoadDds(file.AsSpan(0, size), cube: true, null, out pipelineTexture);
+            loaded = _pipeline.LoadDds(file.AsSpan(0, size), cube: true, null);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(file);
         }
-        if (result != GraphicsResult.Ok)
+        if (loaded == PipelineTexture.None)
         {
             Log.Warning("LoadCube: CUBE could not be loaded");
         }
-        return result == GraphicsResult.NotImplemented ? GraphicsResult.NotFound : result;
+        return loaded;
     }
 
     private uint TargaLevelCount(UtfEntry directory)
     {
         uint count = 0;
-        foreach (UtfEntry entry in directory.Archive.Children(directory))
+        foreach (UtfEntry entry in directory.Children)
         {
             string name = entry.Name;
             if (name.Length >= 3 && name.AsSpan(0, 3).Equals("MIP", StringComparison.OrdinalIgnoreCase))
@@ -804,16 +625,15 @@ public sealed class TextureLibrary
                 count++;
             }
         }
-        return count != 0 && _states[(int)TextureLibraryState.LodLoad] == 0 ? 1 : count;
+        return count != 0 && !_lodLoad ? 1 : count;
     }
 
     private uint LodLoadSkip(ref uint width, ref uint height)
     {
         uint skip = 0;
-        uint largest = _states[(int)TextureLibraryState.LodLoadMin];
-        if (largest != 0)
+        if (LodLoadMin != 0)
         {
-            while (width > largest || height > largest)
+            while (width > LodLoadMin || height > LodLoadMin)
             {
                 width >>= 1;
                 height >>= 1;
@@ -831,28 +651,15 @@ public sealed class TextureLibrary
         {
             return;
         }
-        if (_states[(int)TextureLibraryState.PowerOfTwoDimensions] is 1 or 2)
+        if (_powerOfTwo)
         {
             textureWidth = BitOperations.RoundUpToPowerOf2(textureWidth);
             textureHeight = BitOperations.RoundUpToPowerOf2(textureHeight);
         }
-        uint square = _states[(int)TextureLibraryState.SquareDimensions];
-        if (square == AlwaysSquare || (square == SquareWhenNeeded && textureWidth != textureHeight && PipelineNeedsSquare))
+        if (_alwaysSquare)
         {
             textureWidth = textureHeight = Math.Max(textureWidth, textureHeight);
         }
-    }
-
-    private static PixelFormat PixelFormatOf(SurfaceFormat format)
-    {
-        for (PixelFormat pixelFormat = PixelFormat.Unknown; pixelFormat <= PixelFormat.DaA8; pixelFormat++)
-        {
-            if (pixelFormat != PixelFormat.MaxUncompressed && SurfaceFormats.FromPixelFormat(pixelFormat) == format)
-            {
-                return pixelFormat;
-            }
-        }
-        return PixelFormat.Unknown;
     }
 
     private static string FileNamePart(string path)
@@ -861,17 +668,11 @@ public sealed class TextureLibrary
         return withoutDrive[(withoutDrive.LastIndexOfAny(['\\', '/']) + 1)..];
     }
 
-    private static UtfEntry? Directory(UtfEntry directory, string name) =>
-        directory.Archive.Find(name, directory) is UtfEntry entry && entry.IsDirectory ? entry : null;
-
-    private static UtfEntry? File(UtfEntry directory, string name) =>
-        directory.Archive.Find(name, directory) is UtfEntry entry && !entry.IsDirectory ? entry : null;
-
     private static bool ReadUInt32(UtfEntry directory, string name, out uint value)
     {
         byte[] bytes = new byte[4];
         value = 0;
-        if (File(directory, name) is not UtfEntry file || file.Size < 4 || file.Archive.Read(file, bytes, 0) != 4)
+        if (directory.File(name) is not UtfEntry file || file.Size < 4 || file.Read(bytes) != 4)
         {
             return false;
         }
@@ -890,7 +691,7 @@ public sealed class TextureLibrary
     {
         size = (int)file.Size;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(size, 1));
-        if (file.Archive.Read(file, buffer.AsSpan(0, size), 0) != size)
+        if (file.Read(buffer.AsSpan(0, size)) != size)
         {
             ArrayPool<byte>.Shared.Return(buffer);
             return null;

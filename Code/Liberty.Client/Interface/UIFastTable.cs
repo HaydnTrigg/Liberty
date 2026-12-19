@@ -1,8 +1,11 @@
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Platform.Interop;
+using Liberty.Rendering;
+using Microsoft.Win32;
 
 namespace Liberty.Client.Interface;
 
@@ -10,21 +13,13 @@ public class UIFastTable : BaseRichTextWindow
 {
     public class CountedRowData
     {
-        public CountedRowData()
-        {
-            Count = 1;
-        }
+        public CountedRowData() => Count = 1;
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
         }
 
-        public void Delete() => Destruct();
-
-        public void AddReference()
-        {
-            Count++;
-        }
+        public void AddReference() => Count++;
 
         public void Release()
         {
@@ -43,17 +38,9 @@ public class UIFastTable : BaseRichTextWindow
 
     public class RowDataReference
     {
-        public RowDataReference()
-        {
-            Target = null;
-        }
+        public RowDataReference() => Target = null;
 
-        protected virtual void Destruct()
-        {
-            Clear();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Clear();
 
         public void Clear()
         {
@@ -83,7 +70,6 @@ public class UIFastTable : BaseRichTextWindow
         {
             Highlight = Selectable = true;
             Line = true;
-            Group = 0;
         }
 
         public bool Highlight;
@@ -94,43 +80,33 @@ public class UIFastTable : BaseRichTextWindow
 
         public int Group;
 
-        public UIFastTable.RowDataReference Data = new();
+        public readonly UIFastTable.RowDataReference Data = new();
 
-        protected virtual void Destruct()
-        {
-            Data.Delete();
-        }
-
-        public void Delete() => Destruct();
+        public virtual void Delete() => Data.Delete();
     }
 
     public class Cell
     {
-        public Cell()
-        {
-            Span = false;
-        }
+        public Cell() => Span = false;
 
-        public RenderDisplayList Text = new();
+        public readonly RenderDisplayList Text = new();
 
-        public RenderDisplayList Layout = new();
+        public readonly RenderDisplayList Layout = new();
 
         public bool Span;
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             Layout.Delete();
             Text.Delete();
         }
-
-        public void Delete() => Destruct();
     }
 
     public class Create : UIPage.TableParameters
     {
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         foreach (ToolTipInfo tip in Tips)
             tip.Delete();
@@ -138,33 +114,18 @@ public class UIFastTable : BaseRichTextWindow
             row.Delete();
         foreach (UIFastTable.Cell cell in Cells)
             cell.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
-    public uint GetRowCount()
-    {
-        return (uint)Rows.Length;
-    }
+    public uint GetRowCount() => (uint)Rows.Length;
 
-    public uint GetColumnCount()
-    {
-        return (uint)Columns.Length;
-    }
+    public uint GetColumnCount() => (uint)Columns.Length;
 
-    public uint GetCellCount()
-    {
-        return (uint)Cells.Count;
-    }
+    public uint GetCellCount() => (uint)Cells.Count;
 
-    public bool HasCell(uint row, uint column)
-    {
-        return row < (uint)Rows.Length && column < (uint)Columns.Length;
-    }
+    public bool HasCell(uint row, uint column) => row < (uint)Rows.Length && column < (uint)Columns.Length;
 
-    public uint CellIndex(uint row, uint column)
-    {
-        return (uint)Columns.Length * row + column;
-    }
+    public uint CellIndex(uint row, uint column) => (uint)Columns.Length * row + column;
 
     public UIFastTable.Cell? FindCell(uint row, uint column)
     {
@@ -188,13 +149,13 @@ public class UIFastTable : BaseRichTextWindow
 
     public float TableHeight;
 
-    public List<UIFastTable.Cell> Cells = [];
+    public readonly List<UIFastTable.Cell> Cells = [];
 
     public float[] Rows = [];
 
     public float[] Columns = [];
 
-    public List<UIFastTable.Row> RowInfo = [];
+    public readonly List<UIFastTable.Row> RowInfo = [];
 
     public bool Selected;
 
@@ -208,11 +169,11 @@ public class UIFastTable : BaseRichTextWindow
 
     public uint HighlightRow;
 
-    public byte[] LineColor = new byte[4];
+    public readonly byte[] LineColor = new byte[4];
 
-    public byte[] SelectColor = new byte[4];
+    public readonly byte[] SelectColor = new byte[4];
 
-    public byte[] HighlightColor = new byte[4];
+    public readonly byte[] HighlightColor = new byte[4];
 
     public bool ResizeColumns;
 
@@ -244,7 +205,7 @@ public class UIFastTable : BaseRichTextWindow
 
     public TableToolTipMode TipMode;
 
-    public List<ToolTipInfo> Tips = [];
+    public readonly List<ToolTipInfo> Tips = [];
 
     public int MarginX;
 
@@ -280,11 +241,6 @@ public class UIFastTable : BaseRichTextWindow
         MarginX = MarginY = 2;
     }
 
-    public void SetColumnLines(bool value)
-    {
-        ColumnLines = value;
-    }
-
     public void SetBorder(bool left, bool right, bool top, bool bottom)
     {
         BorderTop = top;
@@ -299,15 +255,9 @@ public class UIFastTable : BaseRichTextWindow
             HeaderRows = row;
     }
 
-    public void SetSelectionBar(bool value)
-    {
-        SelectionBar = value;
-    }
-
     public void ClearCell(uint row, uint column)
     {
-        UIFastTable.Cell? cell = FindCell(row, column);
-        if (cell == null)
+        if (FindCell(row, column) is not { } cell)
             return;
         cell.Text.Nodes.Clear();
         Invalidate(true, true);
@@ -315,8 +265,7 @@ public class UIFastTable : BaseRichTextWindow
 
     public bool GetCell(uint row, uint column, [NotNullWhen(true)] ref RenderDisplayList? list)
     {
-        UIFastTable.Cell? cell = FindCell(row, column);
-        if (cell == null)
+        if (FindCell(row, column) is not { } cell)
             return false;
         list = cell.Text;
         return true;
@@ -331,8 +280,7 @@ public class UIFastTable : BaseRichTextWindow
     public void SetCellSpan(uint row, uint column, bool span)
     {
         UIFastTable.Cell? cell = FindCell(row, column);
-        if (cell != null)
-            cell.Span = span;
+        cell?.Span = span;
     }
 
     public void SetColumnPosition(uint column, float left)
@@ -354,10 +302,7 @@ public class UIFastTable : BaseRichTextWindow
         }
     }
 
-    public UIFastTable.Row RequireRow(uint row)
-    {
-        return GetRow(row) ?? throw new InvalidOperationException("The table has no such row.");
-    }
+    public UIFastTable.Row RequireRow(uint row) => GetRow(row) ?? throw new InvalidOperationException("The table has no such row.");
 
     public UIFastTable.Row? GetRow(uint row)
     {
@@ -377,7 +322,7 @@ public class UIFastTable : BaseRichTextWindow
         if (state.Columns.Length != Columns.Length || state.Rows.Length != Rows.Length ||
             (Columns.Length != 0 && state.Columns[0] != Columns[0]) || (Rows.Length != 0 && state.Rows[0] != Rows[0]))
         {
-            GameLog.Notice("Table state does not match table.");
+            Log.Notice("Table state does not match table.");
             return;
         }
 
@@ -387,10 +332,7 @@ public class UIFastTable : BaseRichTextWindow
             Invalidate(true, true);
     }
 
-    public void ClearSelection()
-    {
-        Selected = false;
-    }
+    public void ClearSelection() => Selected = false;
 
     public bool Select(uint row)
     {
@@ -422,20 +364,10 @@ public class UIFastTable : BaseRichTextWindow
         LineColor[3] = color.A;
     }
 
-    public void SetResizable(bool columns)
-    {
-        ResizeColumns = columns;
-    }
-
     public void SetMargins(int marginX, int marginY)
     {
         MarginX = marginX;
         MarginY = marginY;
-    }
-
-    public void SetSingleLine(bool value)
-    {
-        SingleLine = value;
     }
 
     public void SetTipMode(TableToolTipMode mode)
@@ -493,15 +425,13 @@ public class UIFastTable : BaseRichTextWindow
         int[] columnPixels = new int[columnEdges];
         int[] rowPixels = new int[rowEdges];
 
-        Matrix4 projection;
-        global::Liberty.Rendering.PipelineExtensions.GetProjection(RenderHost.Pipeline, out projection);
         int viewportX, viewportY, viewportWidth, viewportHeight;
         RenderHost.Pipeline.GetViewport(out viewportX, out viewportY, out viewportWidth, out viewportHeight);
 
         for (int columnIndex = 0; columnIndex < columnEdges - 1; columnIndex++)
         {
             Vector columnPoint = Transform * new Vector(Columns[columnIndex], 0.0f, 0.0f);
-            Vector4 columnClip = projection * new Vector4(columnPoint.X, columnPoint.Y, columnPoint.Z, 1.0f);
+            global::System.Numerics.Vector4 columnClip = PipelineExtensions.Project(RenderHost.Pipeline, columnPoint);
             if (columnClip.W == 0.0f)
             {
                 columnPixels[columnIndex] = columnIndex > 0 ? columnPixels[columnIndex - 1] : 0;
@@ -519,7 +449,7 @@ public class UIFastTable : BaseRichTextWindow
         for (int rowIndex = 0; rowIndex < rowEdges - 1; rowIndex++)
         {
             Vector rowPoint = Transform * new Vector(0.0f, Rows[rowIndex], 0.0f);
-            Vector4 rowClip = projection * new Vector4(rowPoint.X, rowPoint.Y, rowPoint.Z, 1.0f);
+            global::System.Numerics.Vector4 rowClip = PipelineExtensions.Project(RenderHost.Pipeline, rowPoint);
             if (rowClip.W == 0.0f)
             {
                 rowPixels[rowIndex] = rowIndex > 0 ? rowPixels[rowIndex - 1] : 0;
@@ -542,7 +472,7 @@ public class UIFastTable : BaseRichTextWindow
                 UIFastTable.Cell cell = Cells[index++];
                 cell.Layout.Nodes.Clear();
 
-                global::Liberty.Platform.Interop.Rect cellRectangle = default;
+                Rect cellRectangle = default;
                 cellRectangle.Top = rowPixels[row] + MarginY;
                 cellRectangle.Bottom = rowPixels[row + 1] - MarginY;
                 cellRectangle.Left = columnPixels[column] + MarginX;
@@ -560,8 +490,7 @@ public class UIFastTable : BaseRichTextWindow
     {
         bool result = base.Setup(parent, null);
 
-        UIPage.TableParameters? create = (UIPage.TableParameters?)setup;
-        if (create != null)
+        if ((UIPage.TableParameters?)setup is { } create)
         {
             TableWidth = create.Width;
             TableHeight = create.Height;
@@ -607,10 +536,10 @@ public class UIFastTable : BaseRichTextWindow
     {
         base.Update();
 
-        Window3D? capture = WindowManager.GetCapture();
+        Window3D? capture = WindowManager.Capture;
         if (capture == this && Dragging)
         {
-            Vector mouse = WindowManager.GetMousePosition();
+            Vector mouse = WindowManager.MousePosition;
             mouse *= Transform.Translation.Z / mouse.Z;
             Vector local = Inverse.RotateTranslate(mouse);
             SetColumnPosition(DragIndex, local.X + DragOffset);
@@ -620,7 +549,7 @@ public class UIFastTable : BaseRichTextWindow
         if (capture != null)
             return;
 
-        Vector mouseAtTable = WindowManager.GetMousePosition();
+        Vector mouseAtTable = WindowManager.MousePosition;
         mouseAtTable *= Transform.Translation.Z / mouseAtTable.Z;
         Vector localMouse = Inverse.RotateTranslate(mouseAtTable);
 
@@ -661,18 +590,12 @@ public class UIFastTable : BaseRichTextWindow
         if (HasTip)
         {
             ToolTipInfo? tip;
-            switch (TipMode)
+            tip = TipMode switch
             {
-                case TableToolTipMode.Row:
-                    tip = FindTip(MouseRow);
-                    break;
-                case TableToolTipMode.Cell:
-                    tip = FindTip(CellIndex(MouseRow, MouseColumn));
-                    break;
-                default:
-                    tip = GetToolTip();
-                    break;
-            }
+                TableToolTipMode.Row => FindTip(MouseRow),
+                TableToolTipMode.Cell => FindTip(CellIndex(MouseRow, MouseColumn)),
+                _ => GetToolTip(),
+            };
             if (tip != null && tip.TextId != StringId.None)
                 Liberty.Client.Screens.ToolTip.RequestTip(tip);
         }
@@ -793,7 +716,7 @@ public class UIFastTable : BaseRichTextWindow
             }
 
             Rgba color = InterfaceColors.Blink(InterfaceColors.Yellow);
-            global::System.Span<byte> colorBytes = stackalloc byte[] { color.R, color.G, color.B, color.A };
+            Span<byte> colorBytes = stackalloc byte[] { color.R, color.G, color.B, color.A };
             OpenGl.Color4ubv(colorBytes);
             OpenGl.Begin(PrimitiveMode.LineLoop);
             RowsVertices(this, first, last);
@@ -801,10 +724,7 @@ public class UIFastTable : BaseRichTextWindow
         }
     }
 
-    public override void OnMouseLeave(in Vector mouse)
-    {
-        Mouse.SetCursor("Arrow", false);
-    }
+    public override void OnMouseLeave(in Vector mouse) => Mouse.SetCursor("Arrow", false);
 
     public override bool OnMouseButton(WindowEvent mouseEvent)
     {
@@ -833,11 +753,10 @@ public class UIFastTable : BaseRichTextWindow
                     Dragging = true;
                     return true;
                 }
-                if (Parent != null)
-                    Parent.HandleCommand(WindowCommand.ItemClicked, this, (int)((MouseRow << 16) | MouseColumn));
+                Parent?.HandleCommand(WindowCommand.ItemClicked, this, (int)((MouseRow << 16) | MouseColumn));
                 return true;
             }
-            if (WindowManager.GetCapture() == this && Dragging)
+            if (WindowManager.Capture == this && Dragging)
             {
                 Dragging = false;
                 WindowManager.ReleaseCapture(this);
@@ -865,21 +784,21 @@ public class UIFastTable : BaseRichTextWindow
 
     internal static int GetBinarySize(RegistryKeyStack key, string? name)
     {
-        global::Microsoft.Win32.RegistryKey? top = key.Top();
-        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
+        RegistryKey? top = key.Top();
+        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != RegistryValueKind.Binary)
             return -1;
         return ((byte[])value).Length;
     }
 
-    internal static int GetBinary(RegistryKeyStack key, string? name, global::System.Span<byte> buffer, uint size)
+    internal static int GetBinary(RegistryKeyStack key, string? name, Span<byte> buffer, uint size)
     {
-        global::Microsoft.Win32.RegistryKey? top = key.Top();
-        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != global::Microsoft.Win32.RegistryValueKind.Binary)
+        RegistryKey? top = key.Top();
+        if (top?.GetValue(name) is not { } value || top.GetValueKind(name) != RegistryValueKind.Binary)
             return -1;
         byte[] bytes = (byte[])value;
         if ((uint)bytes.Length > size)
             return -1;
-        new global::System.ReadOnlySpan<byte>(bytes).CopyTo(buffer);
+        new ReadOnlySpan<byte>(bytes).CopyTo(buffer);
         return bytes.Length;
     }
 

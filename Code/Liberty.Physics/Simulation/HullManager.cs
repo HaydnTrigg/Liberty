@@ -7,7 +7,7 @@ internal class HullManager : HullManagerBase
 {
 	public bool AreEventsInHull()
 	{
-		if (_sortedSynapses.FindMinValue() - HullValueNextPsi < 0.0f)
+		if (SortedSynapses.FindMinValue() - HullValueNextPsi < 0.0f)
 		{
 			return true;
 		}
@@ -21,9 +21,9 @@ internal class HullManager : HullManagerBase
 	{
 		float excessValue;
 		int remainingEvents = 100;
-		while ((excessValue = _sortedSynapses.FindMinValue() - HullValueNextPsi) < 0.0f)
+		while ((excessValue = SortedSynapses.FindMinValue() - HullValueNextPsi) < 0.0f)
 		{
-			HullListener listener = (HullListener)_sortedSynapses.FindMinElement();
+			HullListener listener = (HullListener)SortedSynapses.FindMinElement();
 			listener.HullLimitExceededEvent(excessValue);
 			if (remainingEvents-- < 0) break;
 		}
@@ -45,14 +45,12 @@ internal class HullManager : HullManagerBase
 	public const float MaxTimeWithoutReset = 10.0f;
 	public const float GradientFactor = 1.00001f;
 
-	public MinList GetSortedSynapses() { return _sortedSynapses; }
-
 	public void CheckForReset()
 	{
-		if (LastUpdateTime.GetSeconds() > TimeOfNextReset)
+		if (LastUpdateTime.Seconds > TimeOfNextReset)
 		{
 			ResetTimes();
-			TimeOfNextReset = FloatConversion.FloatToInt(LastUpdateTime.GetSeconds() + MaxTimeWithoutReset);
+			TimeOfNextReset = FloatConversion.FloatToInt(LastUpdateTime.Seconds + MaxTimeWithoutReset);
 		}
 	}
 
@@ -60,34 +58,29 @@ internal class HullManager : HullManagerBase
 	{
 		float timeSinceLastUpdate = currentTime - LastUpdateTime;
 		float hullValue = HullValueAtLastUpdate + Gradient * timeSinceLastUpdate;
-		synapse._minListIndex = _sortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
+		synapse._minListIndex = SortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
 		return (HullValueAtLastUpdate - HullCenterValueAtLastUpdate) + (Gradient - CenterGradient) * timeSinceLastUpdate;
 	}
 
 	public float InsertLazySynapse(HullListener synapse, float deltaValidHullTime)
 	{
 		float hullValue = HullValueNextPsi;
-		synapse._minListIndex = _sortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
+		synapse._minListIndex = SortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
 		return HullCenterValueAtLastUpdate;
 	}
 
-	public void RemoveSynapse(HullListener synapse)
-	{
-		_sortedSynapses.RemoveElement(synapse._minListIndex);
-	}
+	public void RemoveSynapse(HullListener synapse) => SortedSynapses.RemoveElement(synapse._minListIndex);
 
 	public void UpdateSynapse(HullListener synapse, PhysicsTime currentTime, float deltaValidHullTime)
 	{
-		_sortedSynapses.RemoveElement(synapse._minListIndex);
+		SortedSynapses.RemoveElement(synapse._minListIndex);
 		float timeSinceLastUpdate = currentTime - this.LastUpdateTime;
 		float hullValue = HullValueAtLastUpdate + Gradient * timeSinceLastUpdate;
-		synapse._minListIndex = _sortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
+		synapse._minListIndex = SortedSynapses.Add(synapse, hullValue + deltaValidHullTime);
 	}
 
-	public float GetAngularHullTime(PhysicsTime currentTime)
-	{
-		return (currentTime - LastUpdateTime) * (Gradient - CenterGradient) + (HullValueAtLastUpdate - HullCenterValueAtLastUpdate);
-	}
+	public float GetAngularHullTime(PhysicsTime currentTime) =>
+		(currentTime - LastUpdateTime) * (Gradient - CenterGradient) + (HullValueAtLastUpdate - HullCenterValueAtLastUpdate);
 
 	public void InitializeHullForSimulation()
 	{
@@ -114,9 +107,9 @@ internal class HullManager : HullManagerBase
 
 	public void DeleteHullManager()
 	{
-		while (_sortedSynapses.HasElements())
+		while (SortedSynapses.HasElements())
 		{
-			HullListener listener = (HullListener)_sortedSynapses.FindMinElement();
+			HullListener listener = (HullListener)SortedSynapses.FindMinElement();
 			listener.HullManagerIsGoingToBeDeletedEvent();
 		}
 	}
@@ -125,7 +118,7 @@ internal class HullManager : HullManagerBase
 	{
 		float valueShift = -HullValueAtLastUpdate;
 		float centerValueShift = -HullCenterValueAtLastUpdate;
-		MinListEnumerator listenerEnumerator = new MinListEnumerator(_sortedSynapses);
+		MinListEnumerator listenerEnumerator = new MinListEnumerator(SortedSynapses);
 
 		while (listenerEnumerator.HasNextElement())
 		{
@@ -134,7 +127,7 @@ internal class HullManager : HullManagerBase
 			listElement.Value += valueShift;
 			listener.HullManagerIsReset(valueShift, centerValueShift);
 		}
-		_sortedSynapses.MinValue += valueShift;
+		SortedSynapses.MinValue += valueShift;
 		HullValueAtLastUpdate = 0.0f;
 		HullCenterValueAtLastUpdate = 0.0f;
 		HullValueNextPsi += valueShift;

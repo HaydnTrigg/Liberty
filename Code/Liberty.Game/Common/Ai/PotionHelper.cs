@@ -4,13 +4,10 @@ public abstract class PotionHelper
 {
     public PotionHelper()
     {
-        Stage = PotionStage.Waiting;
         CargoId = SubObjectIds.None;
-        Count = 0;
         PreDelay = 2.0f;
         PostDelay = 5.0f;
         AtDamagePercent = 0.35f;
-        StageTime = 0.0f;
     }
 
     public abstract float GetLevel(ReadOnlySpaceObject ship);

@@ -1,3 +1,5 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Game.Common;
 
 public class FlashLightSetInfo
@@ -59,8 +61,8 @@ public class FlashLightSetInfo
     {
         for (int pointIndex = 0; pointIndex < MaxPoints; pointIndex++)
         {
-            HeapStrings.Free(ref Hardpoints[pointIndex]);
-            HeapStrings.Free(ref Setpoints[pointIndex]);
+            Hardpoints[pointIndex] = null;
+            Setpoints[pointIndex] = null;
         }
         Clear();
     }
@@ -78,15 +80,15 @@ public class FlashLightSetInfo
         {
             if (Hardpoints[pointIndex] != null)
             {
-                global::Liberty.Engine.Scene.HardpointInfo? hardpointInfo = summary.GetInfoByName(Hardpoints[pointIndex]);
+                HardpointInfo? hardpointInfo = summary.GetInfoByName(Hardpoints[pointIndex]);
                 if (hardpointInfo != null)
                 {
-                    int instance = summary.FindNameInstance(Hardpoints[pointIndex]);
-                    Points[pointIndex].SetTransform(EngineHost.Engine.GetTransform(instance) * new Transform(hardpointInfo.Value.Orientation, hardpointInfo.Value.Point));
+                    EngineInstance? instance = summary.FindNameInstance(Hardpoints[pointIndex]);
+                    Points[pointIndex].SetTransform((instance?.Transform ?? Transform.Identity) * new Transform(hardpointInfo.Value.Orientation, hardpointInfo.Value.Point));
                 }
                 else
                 {
-                    GameLog.Error($"Cannot find hardpoint {Hardpoints[pointIndex]} in the ONE room object");
+                    Log.Error($"Cannot find hardpoint {Hardpoints[pointIndex]} in the ONE room object");
                 }
             }
             if (Setpoints[pointIndex] != null)
@@ -98,7 +100,7 @@ public class FlashLightSetInfo
                 }
                 else
                 {
-                    GameLog.Error($"Cannot find setpoint {Setpoints[pointIndex]}");
+                    Log.Error($"Cannot find setpoint {Setpoints[pointIndex]}");
                 }
             }
         }

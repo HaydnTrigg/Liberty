@@ -8,10 +8,10 @@ public class ClientCloakingDevice : ClientEquip
     {
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
-        InstanceAppearance.Restore(Owner.GetIndex());
-        base.Destruct();
+        InstanceAppearance.Restore(Owner.GetInstance());
+        base.Delete();
     }
 
     private CloakingDeviceEquip RequiredCloak => (CloakingDeviceEquip)RequiredEquipment;
@@ -21,13 +21,13 @@ public class ClientCloakingDevice : ClientEquip
         switch (notification)
         {
             case EquipDeactivatedNotification:
-                InstanceAppearance.Restore(Owner.GetIndex());
+                InstanceAppearance.Restore(Owner.GetInstance());
                 CreateEffectFactory.Basic.Create(RequiredCloak.CloakingDeviceArchetype().CloakinFx, Owner.GetTransform(), Owner.GetVelocity(),
                     null);
                 break;
 
             case EquipActivatedNotification:
-                CreateEffectFactory.Basic.Create(RequiredCloak.CloakingDeviceArchetype().CloakoutFx, Owner, RequiredCloak.GetRootIndex(), Transform.Identity, null);
+                CreateEffectFactory.Basic.Create(RequiredCloak.CloakingDeviceArchetype().CloakoutFx, Owner, RequiredCloak.GetRootInstance(), Transform.Identity, null);
                 break;
 
             default:

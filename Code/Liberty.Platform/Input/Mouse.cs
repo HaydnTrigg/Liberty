@@ -67,8 +67,8 @@ public static class Mouse
     {
         s_window = gameWindow;
         s_doubleClickTime = User32.GetDoubleClickTime();
-        RawInputDevice device = new() { UsagePage = GenericDesktopUsagePage, Usage = MouseUsage, Flags = 0, Target = gameWindow.Handle };
-        if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<RawInputDevice>()))
+        User32.RawInputDevice device = new() { UsagePage = GenericDesktopUsagePage, Usage = MouseUsage, Flags = 0, Target = gameWindow.Handle };
+        if (!User32.RegisterRawInputDevices(device, 1, (uint)Marshal.SizeOf<User32.RawInputDevice>()))
         {
             Log.Error("The mouse's raw input could not be registered");
         }
@@ -196,14 +196,14 @@ public static class Mouse
         {
             return;
         }
-        uint size = (uint)Marshal.SizeOf<RawMouseInput>();
-        if (User32.GetRawInputData(handle, RawInputCommand, out RawMouseInput input, ref size, (uint)Marshal.SizeOf<RawInputHeader>()) == unchecked((uint)-1) ||
+        uint size = (uint)Marshal.SizeOf<User32.RawMouseInput>();
+        if (User32.GetRawInputData(handle, RawInputCommand, out User32.RawMouseInput input, ref size, (uint)Marshal.SizeOf<User32.RawInputHeader>()) == unchecked((uint)-1) ||
             input.Header.Type != RawInputTypeMouse || !s_hasMouse)
         {
             return;
         }
 
-        RawMouse mouse = input.Mouse;
+        User32.RawMouse mouse = input.Mouse;
         if ((mouse.Flags & MoveAbsolute) != 0)
         {
             bool desktop = (mouse.Flags & VirtualDesktop) != 0;
@@ -341,54 +341,23 @@ public static class Mouse
 
     private static bool Clip(int movedX, int movedY)
     {
-        bool leaves = !s_fullscreen;
-        bool exited = false;
+        bool outside = (movedX != 0 && (s_x < 0 || s_x >= s_screenWidth)) || (movedY != 0 && (s_y < 0 || s_y >= s_screenHeight));
+        if (!s_fullscreen)
+        {
+            return outside;
+        }
         if (movedX != 0)
         {
-            if (s_x < 0)
-            {
-                if (leaves)
-                {
-                    exited = true;
-                }
-                else
-                {
-                    s_x = 0;
-                }
-            }
-            else if (s_x >= s_screenWidth)
-            {
-                if (leaves)
-                {
-                    exited = true;
-                }
-                else
-                {
-                    s_x = s_screenWidth - 1;
-                }
-            }
+            s_x = Clamp(s_x, s_screenWidth);
         }
         if (movedY != 0)
         {
-            if (s_y < 0)
-            {
-                if (leaves)
-                {
-                    return true;
-                }
-                s_y = 0;
-            }
-            else if (s_y >= s_screenHeight)
-            {
-                if (leaves)
-                {
-                    return true;
-                }
-                s_y = s_screenHeight - 1;
-            }
+            s_y = Clamp(s_y, s_screenHeight);
         }
-        return exited;
+        return false;
     }
+
+    private static int Clamp(int position, int size) => position < 0 ? 0 : position >= size ? size - 1 : position;
 
     private static bool IsDoubleClick(int button, uint time)
     {

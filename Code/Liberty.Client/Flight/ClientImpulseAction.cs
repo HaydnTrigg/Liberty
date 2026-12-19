@@ -1,3 +1,5 @@
+using Liberty.Engine.Scene;
+
 namespace Liberty.Client.Flight;
 
 public class ClientImpulseAction : ClientFuseAction
@@ -62,11 +64,11 @@ public class ClientImpulseAction : ClientFuseAction
     {
         if (!IsTriggered())
         {
-            int parent = -1;
-            global::Liberty.Engine.Scene.HardpointInfo placement = default;
-            if (Hierarchy.FindHardpointInParentSpace(Owner.GetIndex(), Hardpoint, ref parent, ref placement))
+            EngineInstance? parent = null;
+            HardpointInfo placement = default;
+            if (Hierarchy.FindHardpointInParentSpace(Owner.GetInstance(), Hardpoint, ref parent, ref placement))
             {
-                Hierarchy.HardpointToWorld(Owner.GetIndex(), ref placement);
+                Hierarchy.HardpointToWorld(Owner.GetInstance(), ref placement);
                 Vector point = Matrix3.TransposeMultiply(placement.Orientation, PositionOffset) + placement.Point;
 
                 if (Radius > 0.0001 && Force > 0.0001)

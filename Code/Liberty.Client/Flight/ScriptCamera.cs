@@ -1,16 +1,19 @@
 using System;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Engine.Thorn;
+using Liberty.Files;
 
 namespace Liberty.Client.Flight;
 
 public class ScriptCamera : GameCamera
 {
-    public global::Liberty.Engine.Thorn.ThornPlayer? ScriptPlayer;
+    public ThornPlayer? ScriptPlayer;
     public readonly CameraTransformControl CameraControl;
     public readonly GameObjectGeoTransformControl ObjectControl;
-    public int CameraEntity;
-    public int ObjectEntity;
+    public ThornEntity? CameraEntity;
+    public ThornEntity? ObjectEntity;
     public string ScriptFile = "";
     public Transform Frame = Transform.Identity;
 
@@ -19,14 +22,12 @@ public class ScriptCamera : GameCamera
         ScriptPlayer = null;
         CameraControl = new CameraTransformControl();
         ObjectControl = new GameObjectGeoTransformControl();
-        CameraEntity = -1;
-        ObjectEntity = -1;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         ObjectControl.Delete();
-        base.Destruct();
+        base.Delete();
     }
 
     public void ReleaseScript()
@@ -36,16 +37,10 @@ public class ScriptCamera : GameCamera
             return;
         }
 
-        if (CameraEntity != -1)
-        {
-            ScriptPlayer.Release(CameraEntity);
-            CameraEntity = -1;
-        }
-        if (ObjectEntity != -1)
-        {
-            ScriptPlayer.Release(ObjectEntity);
-            ObjectEntity = -1;
-        }
+        CameraEntity?.Release();
+        CameraEntity = null;
+        ObjectEntity?.Release();
+        ObjectEntity = null;
         ScriptPlayer = null;
         ScriptFile = "";
         ObjectControl.Object.Clear();
@@ -62,38 +57,36 @@ public class ScriptCamera : GameCamera
         }
     }
 
-    public override bool Activate(global::Liberty.Engine.Cameras.ViewPane pane)
+    public override bool Activate(ViewPane pane)
     {
-        ScriptPlayer = new global::Liberty.Engine.Thorn.ThornPlayer();
+        ScriptPlayer = new ThornPlayer();
 
         ObjectControl.Frame = Frame;
-        string? file = GamePaths.GetFullFileName(ScriptFile);
-        if (ScriptPlayer.LoadScript(file) != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+        string? file = DataFolder.FullPath(ScriptFile);
+        if (!ScriptPlayer.LoadScript(file))
         {
-            GameLog.Warning($"ScriptCamera load failed: {file}");
+            Log.Warning($"ScriptCamera load failed: {file}");
             return false;
         }
 
-        int entityCount = ScriptPlayer.EntityCount;
-        for (int entityIndex = 0; entityIndex < entityCount; entityIndex++)
+        foreach (ThornEntity entity in ScriptPlayer.Entities)
         {
-            if (Require(ScriptPlayer.GetEntityDataByIndex(entityIndex)).EntityType == global::Liberty.Engine.Thorn.ThornEntityType.Monitor)
+            if (entity.EntityType == ThornEntityType.Monitor)
             {
-                ScriptPlayer.Bind(entityIndex, CameraControl);
-                CameraEntity = entityIndex;
+                entity.Bind(CameraControl);
+                CameraEntity = entity;
             }
-            if (ThornScripts.GetUserString(ScriptPlayer, entityIndex, "main_object") != null)
+            if (entity.UserString("main_object") != null)
             {
-                ScriptPlayer.Bind(entityIndex, ObjectControl);
-                ObjectEntity = entityIndex;
+                entity.Bind(ObjectControl);
+                ObjectEntity = entity;
             }
         }
         ScriptPlayer.Start(0);
 
         bool result = base.Activate(pane);
         Letterbox.Set(1.0f, 3.0f);
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
         {
             ClientMain.Server.RequestInvincibility(player.GetId(), true, InvincibilityReason.CutScene, Player.ClientId);
         }
@@ -104,8 +97,7 @@ public class ScriptCamera : GameCamera
     {
         ReleaseScript();
         base.Deactivate();
-        ClientGameObject? player = Space.GetPlayer();
-        if (player != null)
+        if (Space.GetPlayer() is { } player)
         {
             ClientMain.Server.RequestInvincibility(player.GetId(), false, InvincibilityReason.CutScene, Player.ClientId);
         }
@@ -120,11 +112,7 @@ public class ScriptCamera : GameCamera
         }
 
         ScriptPlayer.Update(DoubleToInt(delta * 1000.0));
-        Vector position = default;
-        CameraControl.GetPosition(ref position);
-        Matrix3 orientation = new Matrix3();
-        CameraControl.GetOrientation(ref orientation);
-        SetTransform(Frame * new Transform(orientation, position));
+        SetTransform(Frame * new Transform(CameraControl.Orientation, CameraControl.Position));
     }
 
     public override bool IsFinished()
@@ -133,6 +121,6 @@ public class ScriptCamera : GameCamera
         {
             return true;
         }
-        return ScriptPlayer.State == global::Liberty.Engine.Thorn.ThornState.Complete;
+        return ScriptPlayer.State == ThornState.Complete;
     }
 }

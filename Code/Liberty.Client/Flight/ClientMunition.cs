@@ -1,3 +1,4 @@
+using System;
 using Liberty.Client.Screens;
 
 namespace Liberty.Client.Flight;
@@ -8,8 +9,13 @@ public abstract class ClientMunition : ClientProjectile
     {
     }
 
+    internal static event Action<ClientMunition, ClientGameObject, ushort>? Collided;
+
+    protected void RaiseCollided(ClientGameObject other, ushort otherSubObject) => Collided?.Invoke(this, other, otherSubObject);
+
     public override void Collide(CollisionContact collision, ClientGameObject other, ushort otherSubObject)
     {
+        RaiseCollided(other, otherSubObject);
         other.HitByMunition(collision, otherSubObject, this);
         HitObject(other, otherSubObject);
     }

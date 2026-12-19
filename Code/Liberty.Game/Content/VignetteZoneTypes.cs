@@ -1,6 +1,8 @@
+using System;
+
 namespace Liberty.Game.Content;
 
-[global::System.Flags]
+[Flags]
 public enum VignetteZoneTypes : uint
 {
     None = 0,

@@ -51,8 +51,8 @@ public class GcsPlayerHailSequence : GcsSequence
             return;
         }
 
-        if (Player == speaker.GetHailedBy() &&
-            GameSupport.GetTimeDifference(speaker.GetHailTime(), GameSupport.GetGameTime()) < GcsSequence.HailRepeatTime)
+        if (Player == speaker.HailedBy &&
+            GameSupport.GetTimeDifference(speaker.HailTime, GameSupport.GetGameTime()) < GcsSequence.HailRepeatTime)
         {
             speaker.SetHailedBy(Player);
             GcsSequence.AddSequenceLine(this, ref System, new GcsHailBlowoff(system, speaker.GetId(), ship));

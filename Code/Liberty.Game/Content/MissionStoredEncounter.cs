@@ -8,8 +8,6 @@ public class MissionStoredEncounter
     public MissionStoredEncounter()
     {
         Leader = -1;
-        ShipCount = 0;
-        Behavior = null;
     }
 
     public IdString Owner = new();

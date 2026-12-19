@@ -6,7 +6,8 @@ namespace Liberty.Graphics.Resources;
 internal static class Dds
 {
     private const uint Magic = 0x20534444;
-    private const int HeaderSize = 4 + 124;
+    public const int HeaderSize = 4 + 124;
+    private const uint FlagsPitch = 0x8;
     private const uint FlagsMipMap = 0x20000;
     private const uint PixelFourCC = 0x4;
     private const uint PixelRgb = 0x40;
@@ -14,36 +15,16 @@ internal static class Dds
     private const uint PixelAlpha = 0x2;
     private const uint PixelLuminance = 0x20000;
     private const uint Caps2CubeMap = 0x200;
-    private const uint ImageFileDds = 4;
-
-    private readonly record struct Header(uint Flags, uint Width, uint Height, uint Depth, uint MipMapCount, SurfaceFormat Format, bool Cube)
+    private const uint DxtFourCC = 0x545844;
+    public readonly record struct Header(uint Flags, uint Width, uint Height, uint Pitch, uint MipMapCount, uint FourCC, uint BitCount, PixelFormat Format,
+        bool Cube)
     {
         public uint FileLevels => (Flags & FlagsMipMap) != 0 ? Math.Max(1, MipMapCount) : 1;
+
+        public bool Compressed => (Flags & FlagsPitch) == 0;
     }
 
-    public static GraphicsResult GetInfo(ReadOnlySpan<byte> file, out DdsInfo info)
-    {
-        info = default;
-        if (file.Length < HeaderSize)
-        {
-            return GraphicsResult.FileError;
-        }
-        if (!TryReadHeader(file, out Header header))
-        {
-            return GraphicsResult.Failed;
-        }
-        info = new DdsInfo
-        {
-            Width = header.Width,
-            Height = header.Height,
-            MipLevels = header.FileLevels,
-            Format = header.Format,
-            ImageFileFormat = ImageFileDds,
-        };
-        return GraphicsResult.Ok;
-    }
-
-    private static bool TryReadHeader(ReadOnlySpan<byte> file, out Header header)
+    public static bool TryReadHeader(ReadOnlySpan<byte> file, out Header header)
     {
         header = default;
         if (file.Length < HeaderSize || BinaryPrimitives.ReadUInt32LittleEndian(file) != Magic)
@@ -51,61 +32,68 @@ internal static class Dds
             return false;
         }
         ReadOnlySpan<byte> headerBytes = file[4..];
-        header = new Header(Read(headerBytes, 4), Read(headerBytes, 12), Read(headerBytes, 8), Read(headerBytes, 20), Read(headerBytes, 24),
-            FormatOf(Read(headerBytes, 76), Read(headerBytes, 80), Read(headerBytes, 84), Read(headerBytes, 88), Read(headerBytes, 92), Read(headerBytes, 96), Read(headerBytes, 100)), (Read(headerBytes, 108) & Caps2CubeMap) != 0);
+        header = new Header(Read(headerBytes, 4), Read(headerBytes, 12), Read(headerBytes, 8), Read(headerBytes, 16), Read(headerBytes, 24), Read(headerBytes, 80),
+            Read(headerBytes, 84), FormatOf(Read(headerBytes, 76), Read(headerBytes, 80), Read(headerBytes, 84), Read(headerBytes, 88), Read(headerBytes, 92),
+                Read(headerBytes, 96), Read(headerBytes, 100)), (Read(headerBytes, 108) & Caps2CubeMap) != 0);
         return true;
     }
 
     private static uint Read(ReadOnlySpan<byte> header, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(header[offset..]);
 
-    private static SurfaceFormat FormatOf(uint flags, uint fourCC, uint bits, uint red, uint green, uint blue, uint alpha)
+    public static PixelFormat DxtFormat(uint fourCC) => (fourCC & 0xFFFFFF) != DxtFourCC ? PixelFormat.Unknown : (fourCC >> 24) switch
+    {
+        '1' => PixelFormat.Dxt1,
+        '2' => PixelFormat.Dxt2,
+        '3' => PixelFormat.Dxt3,
+        '4' => PixelFormat.Dxt4,
+        '5' => PixelFormat.Dxt5,
+        _ => PixelFormat.Unknown,
+    };
+
+    private static PixelFormat FormatOf(uint flags, uint fourCC, uint bits, uint red, uint green, uint blue, uint alpha)
     {
         if ((flags & PixelFourCC) != 0)
         {
-            return fourCC switch
-            {
-                (uint)SurfaceFormat.Dxt1 or (uint)SurfaceFormat.Dxt2 or (uint)SurfaceFormat.Dxt3 or (uint)SurfaceFormat.Dxt4 or (uint)SurfaceFormat.Dxt5 => (SurfaceFormat)fourCC,
-                _ => SurfaceFormat.Unknown,
-            };
+            return DxtFormat(fourCC);
         }
         bool hasAlpha = (flags & PixelAlphaPixels) != 0;
         if ((flags & PixelRgb) != 0)
         {
             return bits switch
             {
-                32 when red == 0xFF0000 && green == 0xFF00 && blue == 0xFF => hasAlpha && alpha == 0xFF000000 ? SurfaceFormat.A8R8G8B8 : SurfaceFormat.X8R8G8B8,
-                24 when red == 0xFF0000 && green == 0xFF00 && blue == 0xFF => SurfaceFormat.R8G8B8,
-                16 when red == 0xF800 && green == 0x7E0 && blue == 0x1F => SurfaceFormat.R5G6B5,
-                16 when red == 0x7C00 && green == 0x3E0 && blue == 0x1F => hasAlpha && alpha == 0x8000 ? SurfaceFormat.A1R5G5B5 : SurfaceFormat.X1R5G5B5,
-                16 when red == 0xF00 && green == 0xF0 && blue == 0xF => hasAlpha && alpha == 0xF000 ? SurfaceFormat.A4R4G4B4 : SurfaceFormat.X4R4G4B4,
-                _ => SurfaceFormat.Unknown,
+                32 when red == 0xFF0000 && green == 0xFF00 && blue == 0xFF => hasAlpha && alpha == 0xFF000000 ? PixelFormat.A8R8G8B8 : PixelFormat.X8R8G8B8,
+                24 when red == 0xFF0000 && green == 0xFF00 && blue == 0xFF => PixelFormat.R8G8B8,
+                16 when red == 0xF800 && green == 0x7E0 && blue == 0x1F => PixelFormat.R5G6B5,
+                16 when red == 0x7C00 && green == 0x3E0 && blue == 0x1F => hasAlpha && alpha == 0x8000 ? PixelFormat.A1R5G5B5 : PixelFormat.X1R5G5B5,
+                16 when red == 0xF00 && green == 0xF0 && blue == 0xF => hasAlpha && alpha == 0xF000 ? PixelFormat.A4R4G4B4 : PixelFormat.X4R4G4B4,
+                _ => PixelFormat.Unknown,
             };
         }
         if ((flags & PixelAlpha) != 0 && bits == 8)
         {
-            return SurfaceFormat.A8;
+            return PixelFormat.A8;
         }
         if ((flags & PixelLuminance) != 0)
         {
             return bits switch
             {
-                8 => SurfaceFormat.L8,
-                16 => SurfaceFormat.A8L8,
-                _ => SurfaceFormat.Unknown,
+                8 => PixelFormat.L8,
+                16 => PixelFormat.A8L8,
+                _ => PixelFormat.Unknown,
             };
         }
-        return SurfaceFormat.Unknown;
+        return PixelFormat.Unknown;
     }
 
     public static Texture? Load(GraphicsDevice device, ReadOnlySpan<byte> file, bool cube)
     {
-        if (!TryReadHeader(file, out Header header) || header.Format == SurfaceFormat.Unknown || header.Cube != cube)
+        if (!TryReadHeader(file, out Header header) || header.Format == PixelFormat.Unknown || header.Cube != cube)
         {
             return null;
         }
 
-        SurfaceFormat fileFormat = header.Format;
-        SurfaceFormat format = fileFormat == SurfaceFormat.R8G8B8 ? SurfaceFormat.X8R8G8B8 : fileFormat;
+        PixelFormat fileFormat = header.Format;
+        PixelFormat format = fileFormat == PixelFormat.R8G8B8 ? PixelFormat.X8R8G8B8 : fileFormat;
         int width = (int)header.Width;
         int height = cube ? width : (int)header.Height;
         int fileLevels = (int)header.FileLevels;
@@ -118,14 +106,14 @@ internal static class Dds
         long dataSize = 0;
         for (int level = 0; level < fileLevels; level++)
         {
-            dataSize += SurfaceFormats.LevelSize(fileFormat, Math.Max(1, width >> level), Math.Max(1, height >> level));
+            dataSize += fileFormat.LevelSize(Math.Max(1, width >> level), Math.Max(1, height >> level));
         }
         if (file.Length < HeaderSize + dataSize * faces)
         {
             return null;
         }
 
-        bool makeMips = fileLevels == 1 && cube && format is SurfaceFormat.A8R8G8B8 or SurfaceFormat.X8R8G8B8;
+        bool makeMips = fileLevels == 1 && cube && format is PixelFormat.A8R8G8B8 or PixelFormat.X8R8G8B8;
         Texture? texture = Texture.Create(device, format, width, height, makeMips ? 0 : fileLevels, cube);
         if (texture == null)
         {
@@ -140,7 +128,7 @@ internal static class Dds
             {
                 int levelWidth = Math.Max(1, width >> level);
                 int levelHeight = Math.Max(1, height >> level);
-                int levelSize = SurfaceFormats.LevelSize(fileFormat, levelWidth, levelHeight);
+                int levelSize = fileFormat.LevelSize(levelWidth, levelHeight);
                 ReadOnlySpan<byte> source = file.Slice(offset, levelSize);
                 offset += levelSize;
                 if (level >= texture.Levels)
@@ -148,8 +136,8 @@ internal static class Dds
                     continue;
                 }
 
-                byte[] pixels = fileFormat == SurfaceFormat.R8G8B8 ? WidenR8G8B8(source, levelWidth, levelHeight) : source.ToArray();
-                texture.Upload(face, level, pixels, SurfaceFormats.RowBytes(format, levelWidth));
+                byte[] pixels = fileFormat == PixelFormat.R8G8B8 ? WidenR8G8B8(source, levelWidth, levelHeight) : source.ToArray();
+                texture.Upload(face, level, pixels, format.RowBytes(levelWidth));
                 upper = pixels;
             }
 

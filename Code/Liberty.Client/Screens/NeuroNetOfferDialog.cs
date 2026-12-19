@@ -7,7 +7,7 @@ namespace Liberty.Client.Screens;
 
 public class NeuroNetOfferDialog : WindowControl, Event.IHandler
 {
-    public global::System.Action<OfferAnswer>? Callback;
+    public Action<OfferAnswer>? Callback;
 
     public bool AcceptOnly;
 
@@ -17,11 +17,11 @@ public class NeuroNetOfferDialog : WindowControl, Event.IHandler
         AcceptOnly = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         WindowManager.NeuroNetDialogOpen = false;
         Event.IHandler.Destruct(this);
-        base.Destruct();
+        base.Delete();
     }
 
     private ControlSet Controls { get => field ?? throw new InvalidOperationException("The offer dialog has no controls."); set; }
@@ -73,9 +73,9 @@ public class NeuroNetOfferDialog : WindowControl, Event.IHandler
         return false;
     }
 
-    private static StringId[] s_titlesByMode = [(StringId)0x546, (StringId)0x650, (StringId)0x547, (StringId)0x651, (StringId)0x651];
+    private static readonly StringId[] s_titlesByMode = [(StringId)0x546, (StringId)0x650, (StringId)0x547, (StringId)0x651, (StringId)0x651];
 
-    public void Open(OfferDialogMode mode, FormattedText text, bool acceptOnly, global::System.Action<OfferAnswer>? callback)
+    public void Open(OfferDialogMode mode, FormattedText text, bool acceptOnly, Action<OfferAnswer>? callback)
     {
         if (mode != OfferDialogMode.Bribe)
         {

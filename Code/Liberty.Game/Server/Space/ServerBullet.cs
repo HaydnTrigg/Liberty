@@ -23,7 +23,7 @@ public class ServerBullet : ServerMunition
     {
         Link.CommonObject = GameObject.Alloc(GameObject.Class.Beam);
         archetype.CreateInstance(CommonSimpleObject());
-        EngineHost.Engine.UpdateInstance(CommonSimpleObject().Index, 0.0f);
+        CommonSimpleObject().Instance?.UpdateJoints();
         CommonSimpleObject().Open(archetype);
     }
 

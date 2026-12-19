@@ -78,8 +78,8 @@ public class FormationBehavior : BaseFollowerBehavior
         if (Pilot.OwnShip.IsPlayer())
         {
             KeepThrottle = true;
-            Match.SetKeepThrottle(true);
-            Move.SetArrivalStyle(ArrivalStyle.KeepMoving);
+            Match.KeepThrottle = true;
+            Move.ArrivalStyle = ArrivalStyle.KeepMoving;
         }
         Turning = false;
     }

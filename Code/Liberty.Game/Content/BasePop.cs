@@ -19,7 +19,7 @@ public class BasePop : ContentObject
 
         if (ContentModule.Current._basePop != null)
         {
-            GameLog.Warning("BasePop: a second bar population");
+            Log.Warning("BasePop: a second bar population");
         }
         ContentModule.Current._basePop = this;
     }
@@ -86,7 +86,7 @@ public class BasePop : ContentObject
         CharacterInfo info = new();
         info.IndividualName = npc.IndividualName;
         info.Affiliation = npc.Affiliation;
-        info.Client = player.GetClient();
+        info.Client = player.Client;
         info.Location = location;
         info.Placement = placement;
         info.Costume = npc.Costume;
@@ -111,7 +111,7 @@ public class BasePop : ContentObject
         RoomInfo? room = @base.FindRoom(location);
         if (room != null)
         {
-            count = room.CountCharacters(player.GetClient());
+            count = room.CountCharacters(player.Client);
         }
 
         int needed = @base.GetRoomDensity(location) - count;
@@ -183,6 +183,6 @@ public class BasePop : ContentObject
         }
 
         placements.RemoveAll(placement =>
-            room.HasCharacter(player.GetClient(), placement) || room.HasUser(player.GetClient(), (uint)placement));
+            room.HasCharacter(player.Client, placement) || room.HasUser(player.Client, (uint)placement));
     }
 }

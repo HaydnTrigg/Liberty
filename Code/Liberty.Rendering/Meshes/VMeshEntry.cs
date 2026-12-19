@@ -15,14 +15,14 @@ public sealed class VMeshEntry
         _library = library;
         NameCrc = nameCrc;
         Data = data;
-        Materials = new IMaterial?[data.Groups.Length];
+        Materials = new MaterialBase?[data.Groups.Length];
     }
 
     public uint NameCrc { get; }
 
     public VMeshData Data { get; }
 
-    public IMaterial?[] Materials { get; }
+    public MaterialBase?[] Materials { get; }
 
     public MaterialVertexBuffer VertexBuffer { get; internal set; }
 

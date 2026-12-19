@@ -13,19 +13,11 @@ public static class ExplosionResources
 
         foreach (Archetype.Explosion.Effect effect in explosion.Effects)
         {
-            EffectArchetype? effectArchetype = EffectArchetype.Find(effect.EffectId.Id);
-            if (effectArchetype != null)
-            {
-                effectArchetype.AddRef();
-            }
+            EffectArchetype.Find(effect.EffectId.Id)?.AddRef();
         }
         foreach (IdString name in explosion.InnardsDebrisObjects)
         {
-            Archetype.Root? root = Archetype.GetSimple(new ArchetypeId(name.Id));
-            if (root != null)
-            {
-                root.Load();
-            }
+            Archetype.GetSimple(new ArchetypeId(name.Id))?.Load();
         }
     }
 
@@ -38,19 +30,11 @@ public static class ExplosionResources
 
         foreach (Archetype.Explosion.Effect effect in explosion.Effects)
         {
-            EffectArchetype? effectArchetype = EffectArchetype.Find(effect.EffectId.Id);
-            if (effectArchetype != null)
-            {
-                effectArchetype.Release();
-            }
+            EffectArchetype.Find(effect.EffectId.Id)?.Release();
         }
         foreach (IdString name in explosion.InnardsDebrisObjects)
         {
-            Archetype.Root? root = Archetype.GetSimple(new ArchetypeId(name.Id));
-            if (root != null)
-            {
-                root.Release();
-            }
+            Archetype.GetSimple(new ArchetypeId(name.Id))?.Release();
         }
     }
 }

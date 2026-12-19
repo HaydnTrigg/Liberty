@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Liberty.Game.Content.Bases;
 using Liberty.Game.Content.MetaBehaviors;
@@ -18,7 +19,7 @@ public static class GcsLineParts
     internal static int PickVariant(int count)
     {
         float max = (float)count;
-        return DoubleToInt(global::System.Math.Floor(max - global::System.Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0)) * (max - 1.0f) + 0.5));
+        return DoubleToInt(Math.Floor(max - Math.Cos(GameRandom.NextSingle() * (MathConstants.Pi / 2.0)) * (max - 1.0f) + 0.5));
     }
 
     internal static void AddLegality(ref string line, NpcShip npc)
@@ -326,7 +327,7 @@ public static class GcsLineParts
                     ContentPlayer? player = ContentPlayer.FindByShip(ship.GetId());
                     if (player != null)
                     {
-                        line = $"gcs_misc_number_{player.GetClient().Slot % 20 + 1}";
+                        line = $"gcs_misc_number_{player.Client.Slot % 20 + 1}";
                     }
                 }
                 break;

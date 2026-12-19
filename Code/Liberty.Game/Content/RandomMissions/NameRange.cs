@@ -4,11 +4,6 @@ namespace Liberty.Game.Content.RandomMissions;
 
 public class NameRange
 {
-    public NameRange()
-    {
-        Count = 0;
-    }
-
     public void Add(StringId first, StringId last)
     {
         Ranges.Add((first, last));

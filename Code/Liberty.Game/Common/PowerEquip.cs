@@ -37,14 +37,14 @@ public class PowerEquip : InternalEquip
     {
         if (IsFunctioning())
         {
-            float power = GetChargeRate() * delta + Owner.GetPower();
-            Owner.SetPower(power < Owner.GetMaxPower() ? power : Owner.GetMaxPower());
+            float power = GetChargeRate() * delta + Owner.Power;
+            Owner.Power = power < Owner.MaxPower ? power : Owner.MaxPower;
 
             Ship? ship = Ship.Cast(Owner);
             if (ship != null)
             {
-                float thrust = GetThrustChargeRate() * delta + ship.GetThrustPower();
-                ship.SetThrustPower(thrust < ship.GetMaxThrustPower() ? thrust : ship.GetMaxThrustPower());
+                float thrust = GetThrustChargeRate() * delta + ship.ThrustPower;
+                ship.ThrustPower = thrust < ship.MaxThrustPower ? thrust : ship.MaxThrustPower;
             }
         }
         return base.Update(delta, level);

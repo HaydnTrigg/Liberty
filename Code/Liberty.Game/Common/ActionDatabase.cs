@@ -1,17 +1,11 @@
 using System;
+using System.Collections.Generic;
 
 namespace Liberty.Game.Common;
 
 public class ActionDatabase
 {
-    public ActionDatabase()
-    {
-        Head = null;
-        Tail = null;
-    }
-
-    public ObjectAction? Head;
-    public ObjectAction? Tail;
+    private readonly List<ObjectAction> _actions = [];
 
     protected virtual void Destruct()
     {
@@ -22,92 +16,53 @@ public class ActionDatabase
 
     public void Add(ObjectAction? action)
     {
-        if (Tail != null)
+        if (action != null)
         {
-            Tail.Next = action;
+            _actions.Add(action);
         }
-        else
-        {
-            Head = action;
-        }
-        Tail = action;
     }
 
     public void Update(float delta)
     {
-        ObjectAction? action = Head;
-        while (action != null)
+        for (int index = 0; index < _actions.Count;)
         {
-            ObjectAction? following = action.Next;
+            ObjectAction action = _actions[index];
             if (!action.Update(delta))
             {
                 Remove(action);
             }
-            action = following;
+            if (index < _actions.Count && _actions[index] == action)
+            {
+                index++;
+            }
         }
     }
 
     public void Remove(ObjectAction? action)
     {
-        ObjectAction? previous = null;
-        ObjectAction? current;
-        for (current = Head; current != null; current = current.Next)
+        if (action != null)
         {
-            if (current == action)
-            {
-                if (previous != null)
-                {
-                    previous.Next = current.Next;
-                }
-                else
-                {
-                    Head = current.Next;
-                }
-                if (current == Tail)
-                {
-                    Tail = previous;
-                }
-                action.Next = null;
-                break;
-            }
-            previous = current;
+            _actions.Remove(action);
+            action.Delete();
         }
-
-        action?.Delete();
     }
 
     public ObjectAction? Find(string? id)
     {
-        for (ObjectAction? action = Head; action != null; action = action.Next)
-        {
-            if (string.Equals(id, action.GetId(), StringComparison.Ordinal))
-            {
-                return action;
-            }
-        }
-        return null;
+        return _actions.Find(action => string.Equals(id, action.GetId(), StringComparison.Ordinal));
     }
 
     public int GetActionCount()
     {
-        int count = 0;
-        for (ObjectAction? action = Head; action != null; action = action.Next)
-        {
-            count++;
-        }
-        return count;
+        return _actions.Count;
     }
 
     public void Free()
     {
-        ObjectAction? action = Head;
-        while (action != null)
+        for (int index = 0; index < _actions.Count; index++)
         {
-            ObjectAction? following = action.Next;
-            action.Delete();
-            action = following;
+            _actions[index].Delete();
         }
-        Head = null;
-        Tail = null;
+        _actions.Clear();
     }
 }

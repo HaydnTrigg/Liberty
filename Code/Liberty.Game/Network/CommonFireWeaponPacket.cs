@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Game.Network;
@@ -18,7 +19,7 @@ public class CommonFireWeaponPacket : Packet
         SetType(PacketType.FireWeapon);
     }
 
-    public override PacketResult Serialize(global::System.Memory<byte> buffer, uint maxSize, ref uint written)
+    public override PacketResult Serialize(Memory<byte> buffer, uint maxSize, ref uint written)
     {
         if (!BeginWrite(buffer, maxSize) ||
             !WriteId(Object))
@@ -27,7 +28,7 @@ public class CommonFireWeaponPacket : Packet
         }
 
         FireWeaponFlags flags = 0;
-        float absoluteX = (float)global::System.Math.Abs((double)Target.X);
+        float absoluteX = (float)Math.Abs((double)Target.X);
         if (absoluteX < ByteRange)
         {
             flags = FireWeaponFlags.XByte;
@@ -36,7 +37,7 @@ public class CommonFireWeaponPacket : Packet
         {
             flags = FireWeaponFlags.XShort;
         }
-        float absoluteY = (float)global::System.Math.Abs((double)Target.Y);
+        float absoluteY = (float)Math.Abs((double)Target.Y);
         if (absoluteY < ByteRange)
         {
             flags |= FireWeaponFlags.YByte;
@@ -45,7 +46,7 @@ public class CommonFireWeaponPacket : Packet
         {
             flags |= FireWeaponFlags.YShort;
         }
-        if (global::System.Math.Abs((double)Target.Z) < ByteRange)
+        if (Math.Abs((double)Target.Z) < ByteRange)
         {
             flags |= FireWeaponFlags.ZByte;
         }
@@ -91,7 +92,7 @@ public class CommonFireWeaponPacket : Packet
         return EndWrite(ref written);
     }
 
-    public override PacketResult Deserialize(global::System.Memory<byte> buffer, uint maxSize, ref uint read)
+    public override PacketResult Deserialize(Memory<byte> buffer, uint maxSize, ref uint read)
     {
         BeginRead(buffer, maxSize);
         if (!ReadId(ref Object))

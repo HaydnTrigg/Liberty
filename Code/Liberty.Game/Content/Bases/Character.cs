@@ -10,14 +10,8 @@ public class Character
     {
         References = 1;
         Behavior = NoBehavior;
-        Handle = 0;
-        Location = RoomId.None;
         Affiliation = ReputationGroupId.None;
         Placement = -1;
-        Client = ClientId.None;
-        Gender = Gender.None;
-        Voice = 0;
-        TalkCount = 0;
     }
 
     public int References;

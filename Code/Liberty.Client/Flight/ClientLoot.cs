@@ -4,10 +4,7 @@ public class ClientLoot : ClientSimple
 {
     public Archetype.Explosion? TractoredExplosion;
 
-    public ClientLoot() : base(ObjectKind.Loot)
-    {
-        TractoredExplosion = null;
-    }
+    public ClientLoot() : base(ObjectKind.Loot) => TractoredExplosion = null;
 
     protected override void Destruct()
     {
@@ -46,7 +43,7 @@ public class ClientLoot : ClientSimple
             }
             else
             {
-                GameLog.Warning($"Archtype({RequiredCommonObject.GetArchetype().Nickname.GetString()}) tractored_explosion({name.GetString()}) not found.");
+                Log.Warning($"Archtype({RequiredCommonObject.GetArchetype().Nickname.GetString()}) tractored_explosion({name.GetString()}) not found.");
             }
         }
 
@@ -83,12 +80,12 @@ public class ClientLoot : ClientSimple
             }
             else if (entry.Health > 0.0f)
             {
-                loot.SetContentsHitPoints(entry.Health);
+                loot.ContentsHitPoints = entry.Health;
             }
             else
             {
-                loot.SetUnits(loot.GetUnits() - 1);
-                loot.SetContentsHitPoints(loot.RequiredContents.HitPoints);
+                loot.Units = loot.Units - 1;
+                loot.ContentsHitPoints = loot.RequiredContents.HitPoints;
             }
         }
     }

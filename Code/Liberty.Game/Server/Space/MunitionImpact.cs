@@ -4,7 +4,6 @@ public class MunitionImpact
 {
     public MunitionImpact()
     {
-        AttackerId = ObjectId.None;
         SubObject = SubObjectIds.None;
     }
 

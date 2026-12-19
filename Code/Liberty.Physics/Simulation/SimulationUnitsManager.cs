@@ -1,5 +1,6 @@
 using Liberty.Physics.Controllers;
 using Liberty.Physics.Utility;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Simulation;
 
@@ -26,7 +27,7 @@ internal class SimulationUnitsManager
 
 	public void AddUnitToManager(SimulationUnit simulationUnit)
 	{
-		ref SimulationUnit? slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
+		ref SimulationUnit? slot = ref (simulationUnit.MovementType < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
 		AddUnitToSlot(simulationUnit, ref slot);
 	}
 
@@ -52,11 +53,11 @@ internal class SimulationUnitsManager
 
 	public void RemoveUnitFromManager(SimulationUnit simulationUnit)
 	{
-		ref SimulationUnit? slot = ref (simulationUnit.GetUnitMovementType() < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
+		ref SimulationUnit? slot = ref (simulationUnit.MovementType < MovementType.NotSimulated ? ref UnitSlots[0] : ref StillSlot);
 		RemoveUnitFromSlot(simulationUnit, ref slot);
 	}
 
-	public void SimulateUnitsPsi(PhysicsEnvironment environment, VectorList<Core> touchedCores)
+	public void SimulateUnitsPsi(PhysicsEnvironment environment, List<Core> touchedCores)
 	{
 		SimulationUnit? unit;
 		SimulationUnit? nextUnit;

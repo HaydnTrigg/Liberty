@@ -1,39 +1,31 @@
+using System;
 using System.Collections.Generic;
 
 namespace Liberty.Client.Bases;
 
 public class MirrorDatabase<TRecord> where TRecord : class
 {
-    private static uint GetKey(TRecord record)
+    private static uint GetKey(TRecord record) => record switch
     {
-        return record switch
-        {
-            MissionVendorProperties mission => mission.GetKey(),
-            NewsBroadcastProperties news => news.GetKey(),
-            CharacterProperties character => character.GetKey(),
-            ScriptBehavior behavior => behavior.GetKey(),
-            AmbientScriptProperties ambient => ambient.GetKey(),
-            _ => throw new global::System.InvalidOperationException("MirrorDatabase: no get_key for " + typeof(TRecord).Name),
-        };
-    }
+        MissionVendorProperties mission => mission.GetKey(),
+        NewsBroadcastProperties news => news.GetKey(),
+        CharacterProperties character => character.GetKey(),
+        ScriptBehavior behavior => behavior.GetKey(),
+        AmbientScriptProperties ambient => ambient.GetKey(),
+        _ => throw new InvalidOperationException("MirrorDatabase: no get_key for " + typeof(TRecord).Name),
+    };
 
-    private static TRecord CopyOf(TRecord record)
+    private static TRecord CopyOf(TRecord record) => record switch
     {
-        return record switch
-        {
-            MissionVendorProperties mission => (TRecord)(object)mission.Clone(),
-            NewsBroadcastProperties news => (TRecord)(object)news.Clone(),
-            CharacterProperties character => (TRecord)(object)character.Clone(),
-            ScriptBehavior behavior => (TRecord)(object)behavior.Clone(),
-            AmbientScriptProperties ambient => (TRecord)(object)ambient.Clone(),
-            _ => throw new global::System.InvalidOperationException("MirrorDatabase: no copy for " + typeof(TRecord).Name),
-        };
-    }
+        MissionVendorProperties mission => (TRecord)(object)mission.Clone(),
+        NewsBroadcastProperties news => (TRecord)(object)news.Clone(),
+        CharacterProperties character => (TRecord)(object)character.Clone(),
+        ScriptBehavior behavior => (TRecord)(object)behavior.Clone(),
+        AmbientScriptProperties ambient => (TRecord)(object)ambient.Clone(),
+        _ => throw new InvalidOperationException("MirrorDatabase: no copy for " + typeof(TRecord).Name),
+    };
 
-    public void Reset()
-    {
-        Synchronized = false;
-    }
+    public void Reset() => Synchronized = false;
 
     public TRecord? Find(uint key)
     {
@@ -47,10 +39,7 @@ public class MirrorDatabase<TRecord> where TRecord : class
         return null;
     }
 
-    public int Count()
-    {
-        return Records.Count;
-    }
+    public int Count() => Records.Count;
 
     public TRecord? RecordAt(int index)
     {
@@ -61,10 +50,7 @@ public class MirrorDatabase<TRecord> where TRecord : class
         return Records[index];
     }
 
-    public TRecord RequireRecordAt(int index)
-    {
-        return RecordAt(index) ?? throw new global::System.InvalidOperationException("MirrorDatabase: no record at the index");
-    }
+    public TRecord RequireRecordAt(int index) => RecordAt(index) ?? throw new InvalidOperationException("MirrorDatabase: no record at the index");
 
     public bool Remove(uint key)
     {
@@ -89,26 +75,23 @@ public class MirrorDatabase<TRecord> where TRecord : class
     {
         if (!Remove(key))
         {
-            GameLog.Warning("Cannot find record to remove");
+            Log.Warning("Cannot find record to remove");
         }
     }
 
-    public void Complete()
-    {
-        Synchronized = true;
-    }
+    public void Complete() => Synchronized = true;
 
     public bool Synchronize()
     {
         if (LoginManager.WaitForAnswer(ref Synchronized, 5.0f, 60.0f) != WaitResult.Received)
         {
-            GameLog.Warning("Synchronization failed");
+            Log.Warning("Synchronization failed");
             Synchronized = false;
         }
         return Synchronized;
     }
 
-    public List<TRecord> Records = [];
+    public readonly List<TRecord> Records = [];
 
-    public bool Synchronized = false;
+    public bool Synchronized;
 }

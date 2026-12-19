@@ -1,27 +1,23 @@
 using System.Collections.Generic;
 using Liberty.Client.Common;
+using Liberty.Engine.Cameras;
+using Liberty.Graphics;
+using Liberty.Rendering.Alchemy;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Flight;
 
 public static class EffectSystem
 {
-    public static float GetMinimumPriority()
-    {
-        return s_minimumPriority;
-    }
-
-    public static float GetGenericEffectPerformance()
-    {
-        return 1.0f - s_minimumPriority;
-    }
+    public static float GetGenericEffectPerformance() => 1.0f - MinimumPriority;
 
     public static void LoadShapes()
     {
         foreach (UniqueCacheString file in s_shapeFiles)
         {
-            ShapeMap.Effects.Load(file, null);
+            ShapeMap.Effects.Load(file);
         }
-        if (RenderHost.Alchemy != null && s_meshFactory == null && EffectMeshes.CreateFactory(ref s_meshFactory))
+        if (RenderHost.Started && s_meshFactory == null && EffectMeshes.CreateFactory(ref s_meshFactory))
         {
             RenderHost.Alchemy.Runtime.MeshFactory = s_meshFactory;
         }
@@ -32,18 +28,11 @@ public static class EffectSystem
         RemoveAll();
         s_meshFactory = null;
         ShapeMap.Effects.Unload();
-        ParticleHeap().Shrink();
     }
 
-    public static void AddShapeFile(string? file)
-    {
-        s_shapeFiles.Add(new UniqueCacheString(file));
-    }
+    public static void AddShapeFile(string? file) => s_shapeFiles.Add(new UniqueCacheString(file));
 
-    public static void ClearShapeFiles()
-    {
-        s_shapeFiles.Clear();
-    }
+    public static void ClearShapeFiles() => s_shapeFiles.Clear();
 
     public static void RemoveAll()
     {
@@ -58,7 +47,7 @@ public static class EffectSystem
         }
     }
 
-    public static void DrawList(global::Liberty.Engine.Cameras.IRenderCamera camera, float seconds, EffectType? kind)
+    public static void DrawList(IRenderCamera camera, float seconds, EffectType? kind)
     {
         if (!ClientConfig.IsOptionOn(ConfigOption.Effects))
         {
@@ -66,22 +55,22 @@ public static class EffectSystem
         }
 
         OpenGl.PerspectiveCamera(camera);
-        using global::Liberty.Graphics.ScopedRenderState depthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
-        using global::Liberty.Graphics.ScopedRenderState dither = global::Liberty.Graphics.ScopedRenderState.SetDitherEnable(RenderHost.Pipeline, false);
+        using ScopedState<CompareFunction> depthFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.LessEqual);
+        using ScopedState<bool> dither = new(ref RenderHost.Pipeline.States.DitherEnable, false);
         QuadCache.SetGroup(new QuadGroup("effects"));
 
-        if (RenderHost.Alchemy != null)
+        if (RenderHost.Started)
         {
             RenderHost.Alchemy.Batching = ClientConfig.IsOptionOn(ConfigOption.BatchParticles);
         }
-        RenderHost.Batcher.SetBinPriority(1, -1);
+        RenderHost.Batcher.Sorting = false;
 
         if (seconds > 0.1f)
         {
             seconds = 0.1f;
         }
 
-        if ((kind == null || kind < EffectType.CustomEffects) && ClientConfig.IsOptionOn(ConfigOption.Particles) && RenderHost.Alchemy != null && RenderHost.Alchemy.Begin())
+        if ((kind == null || kind < EffectType.CustomEffects) && ClientConfig.IsOptionOn(ConfigOption.Particles) && RenderHost.Started && RenderHost.Alchemy.Begin())
         {
             if (kind is EffectType only)
             {
@@ -115,14 +104,14 @@ public static class EffectSystem
         }
 
         {
-            using global::Liberty.Graphics.ScopedRenderState flushDepthFunction = global::Liberty.Graphics.ScopedRenderState.SetZFunction(RenderHost.Pipeline, global::Liberty.Graphics.CompareFunction.LessEqual);
-            using global::Liberty.Graphics.ScopedRenderState depthWrite = global::Liberty.Graphics.ScopedRenderState.SetZWriteEnable(RenderHost.Pipeline, false);
+            using ScopedState<CompareFunction> flushDepthFunction = new(ref RenderHost.Pipeline.States.ZFunction, CompareFunction.LessEqual);
+            using ScopedState<bool> depthWrite = new(ref RenderHost.Pipeline.States.ZWriteEnable, false);
             QuadCache.Flush(RenderHost.Pipeline, QuadCache.CurrentGroupKey);
         }
-        RenderHost.Batcher.SetBinSortOrder(1, global::Liberty.Rendering.Materials.BinSortOrder.DepthAscending);
+        RenderHost.Batcher.SortOrder = BinSortOrder.DepthAscending;
     }
 
-    public static void UpdateKind(global::Liberty.Engine.Cameras.IRenderCamera camera, float seconds, EffectType kind)
+    public static void UpdateKind(IRenderCamera camera, float seconds, EffectType kind)
     {
         EffectLink? next = s_lists[(int)kind].Tail;
         while (next != null)
@@ -131,7 +120,7 @@ public static class EffectSystem
             next = next.Previous;
             if (!effect.Stopped)
             {
-                if (effect.AttachedInstance == -1)
+                if (effect.AttachedInstance == null)
                 {
                     effect.Transform.Translation += effect.Velocity * seconds;
                 }
@@ -168,8 +157,8 @@ public static class EffectSystem
         ClientCensus.WriteShapeMap(census, "effect_shape", ShapeMap.Effects);
     }
 
-    internal static List<UniqueCacheString> s_shapeFiles = [];
-    internal static EffectKindList[] s_lists = Arrays.New<EffectKindList>((int)EffectType.Unknown + 1);
+    internal static readonly List<UniqueCacheString> s_shapeFiles = [];
+    internal static readonly EffectKindList[] s_lists = Arrays.New<EffectKindList>((int)EffectType.Unknown + 1);
 
     internal static void Unlist(Effect effect)
     {
@@ -181,17 +170,9 @@ public static class EffectSystem
         }
     }
 
-    internal static global::Liberty.Rendering.Alchemy.IFxMeshFactory? s_meshFactory;
+    internal static IFxMeshFactory? s_meshFactory;
 
-    internal static Heap? s_particleHeap;
-
-    internal static Heap ParticleHeap()
-    {
-        s_particleHeap ??= new Heap();
-        return s_particleHeap;
-    }
-
-    internal static float s_minimumPriority = 1.0f;
+    public static float MinimumPriority { get; internal set; } = 1.0f;
 
     public class GenericEffectPerformanceOption : PerformanceOptions.CallbackClass
     {
@@ -199,9 +180,6 @@ public static class EffectSystem
         {
         }
 
-        public override void Apply(float setting)
-        {
-            s_minimumPriority = 1.0f - setting;
-        }
+        public override void Apply(float setting) => MinimumPriority = 1.0f - setting;
     }
 }

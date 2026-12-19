@@ -16,9 +16,6 @@ public class GotoGuideDefinition : MetaBehaviorDefinition
     public GotoGuideDefinition() : base(MetaBehaviorType.GotoGuide, null)
     {
         Priority = ShipAi.DirectivePriority.HoldFire;
-        Offset = new Vector(0.0f, 0.0f, 0.0f);
-        Destination = new Vector(0.0f, 0.0f, 0.0f);
-        Radius = 0;
         Lead = true;
     }
 

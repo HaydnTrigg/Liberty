@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace Liberty.Platform;
@@ -25,6 +26,9 @@ public static class Settings
         }
         return null;
     }
+
+    public static double Number(string section, string key, double defaultValue) =>
+        double.TryParse(GetValue(section, key), NumberStyles.Float, CultureInfo.InvariantCulture, out double value) ? value : defaultValue;
 
     private static List<(string Section, string Key, string Value)> ReadValues()
     {

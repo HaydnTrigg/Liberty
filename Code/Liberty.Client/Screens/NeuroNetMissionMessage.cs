@@ -30,7 +30,7 @@ public class NeuroNetMissionMessage : WindowControl
         PausedGame = false;
     }
 
-    protected override void Destruct()
+    public override void Delete()
     {
         s_openWindow = null;
         if (PausedGame)
@@ -38,7 +38,7 @@ public class NeuroNetMissionMessage : WindowControl
             PausedGame = false;
             NeuroNetPause.Resume(MouseShownBeforePause);
         }
-        base.Destruct();
+        base.Delete();
     }
 
     public override bool Setup(Window3D? owner, IWindowSetup? setup)
@@ -55,7 +55,7 @@ public class NeuroNetMissionMessage : WindowControl
                 PausedGame = true;
             }
             WindowManager.NeuroNetDialogOpen = true;
-            Mouse.SetEnabled(true);
+            Mouse.IsEnabled = true;
             Mouse.SetCursor("Arrow", false);
         }
 
@@ -120,11 +120,9 @@ public class NeuroNetMissionMessage : WindowControl
             CreateText("DCCancelText", "ButtonText", new Vector(0.05f, -0.187f, 0.0f), null, 0.26f, 0.03f,
                 IdsCancel, TextAlignment.Center, StringId.None, true);
 
-            ClientGameObject? scanner = ObjectDatabase.FindById(s_scannerId, ObjectKind.Any);
-            if (scanner != null)
+            if (ObjectDatabase.FindById(s_scannerId, ObjectKind.Any) is { } scanner)
             {
-                SimpleObject? simple = SimpleObject.Cast(scanner);
-                if (simple != null)
+                if (SimpleObject.Cast(scanner) is { } simple)
                 {
                     WString name = new();
                     ObjectNames.GetPilotName(simple, name);
@@ -192,7 +190,7 @@ public class NeuroNetMissionMessage : WindowControl
 
     public override void Draw()
     {
-        if (Mouse.IsEnabled())
+        if (Mouse.IsEnabled)
         {
             base.Draw();
         }
@@ -263,7 +261,7 @@ public class NeuroNetMissionMessage : WindowControl
         s_scanGood = good;
 
         int count = 0;
-        foreach (EquipmentItem item in Player.GetEquipment().Equip)
+        foreach (EquipmentItem item in Player.Equipment.Equip)
         {
             if (GoodList.GetGoodId(item.GetArchetypeId()) == good)
             {
@@ -306,12 +304,12 @@ public class NeuroNetMissionMessage : WindowControl
 
     internal static ObjectId s_scannerId;
     internal const float ScanMessageTime = 20.0f;
-    internal static FormattedText s_missionText = new();
-    internal static FormattedText s_missionTitle = new();
+    internal static readonly FormattedText s_missionText = new();
+    internal static readonly FormattedText s_missionTitle = new();
     internal static DialogButtons s_missionButtons;
     internal static GoodId s_scanGood;
     internal static NeuroNetMissionMessage? s_openWindow;
-    internal static MissionMessageMode s_nextWindowMode = MissionMessageMode.None;
+    internal static MissionMessageMode s_nextWindowMode;
 
     internal static void OpenWindow(MissionMessageMode mode)
     {

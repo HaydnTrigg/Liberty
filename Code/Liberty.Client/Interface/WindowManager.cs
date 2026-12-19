@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Engine.Cameras;
+using Liberty.Files;
+using Liberty.Files.Utf;
 
 namespace Liberty.Client.Interface;
 
@@ -49,16 +53,13 @@ public static class WindowManager
         OpenGl.Disable(GlCapability.Fog);
         OpenGl.SetViewportToCamera(Camera);
         OpenGl.SetCamera(Camera);
-        RenderHost.Batcher.SetBinPriority(1, -1);
+        RenderHost.Batcher.Sorting = false;
         EngineLight.DisableAll();
-        RenderHost.Pipeline.SetAmbient(0xFFFFFFFF);
-        RenderHost.Pipeline.SetDitherEnable(false);
+        RenderHost.Pipeline.States.Ambient = 0xFFFFFFFF;
+        RenderHost.Pipeline.States.DitherEnable = false;
     }
 
-    public static void EndDraw()
-    {
-        RenderHost.Batcher.SetBinPriority(1, 1);
-    }
+    public static void EndDraw() => RenderHost.Batcher.Sorting = true;
 
     public static bool HasCapture()
     {
@@ -77,30 +78,19 @@ public static class WindowManager
         return false;
     }
 
-    public static void DrawChildren(Window3D window)
-    {
-        window.DrawOwn();
-    }
+    public static void DrawChildren(Window3D window) => window.DrawOwn();
 
-    public static bool GetBlink()
-    {
-        return s_blinkState;
-    }
-
-    public static float GetBlinkTime()
-    {
-        return s_blinkTime / BlinkPeriod;
-    }
+    public static float GetBlinkTime() => s_blinkTime / BlinkPeriod;
 
     public static void ResetBlink()
     {
-        s_blinkState = false;
+        Blink = false;
         s_blinkTime = BlinkPeriod * 0.5f;
     }
 
     public static void Initialize(int width, int height)
     {
-        global::Liberty.Engine.Cameras.ViewPane pane = default;
+        ViewPane pane = default;
         pane.Left = 0;
         pane.Right = width - 1;
         pane.Top = 0;
@@ -117,25 +107,18 @@ public static class WindowManager
         Mouse.LoadCursors();
         WireControls.Startup();
 
-        var description = new global::Liberty.Files.FileSystems.OpenDescription("interface\\interface.generic.vms");
-        global::Liberty.Files.FileSystems.FileSystem? fileSystem = null;
-        try
+        const string InterfaceMaterials = "interface\\interface.generic.vms";
+        using UtfArchive? archive = DataFolder.OpenArchive(InterfaceMaterials);
+        if (archive != null)
         {
-            if (global::Liberty.Files.FileSystems.DataFolder.RequiredFiles.CreateInstance(description, out fileSystem) >= global::Liberty.Files.FileSystems.GeneralResult.Ok)
-            {
-                s_interfaceMaterials = ModelLibraryRegister.LoadFrom(fileSystem, description.FileName, true, -1);
-            }
-        }
-        finally
-        {
-            fileSystem?.Release();
+            s_interfaceMaterials = ModelLibraryRegister.LoadFrom(archive.Root, InterfaceMaterials, true, -1);
         }
     }
 
     public static void Shutdown()
     {
         s_focusWindow = null;
-        s_captureWindow = null;
+        Capture = null;
         RemoveClosed();
 
         WindowNode? node = s_openHead;
@@ -165,22 +148,19 @@ public static class WindowManager
         s_windowEvents = null;
     }
 
-    public static void SetFocus(Window3D? window)
-    {
-        s_focusWindow = window;
-    }
+    public static void SetFocus(Window3D? window) => s_focusWindow = window;
 
     public static void SetCapture(Window3D window)
     {
         ReleaseCapture(window);
-        window.NextCapture = s_captureWindow;
-        s_captureWindow = window;
+        window.NextCapture = Capture;
+        Capture = window;
     }
 
     public static void ReleaseCapture(Window3D? window)
     {
         Window3D? last = null;
-        for (Window3D? node = s_captureWindow; node != null; node = node.NextCapture)
+        for (Window3D? node = Capture; node != null; node = node.NextCapture)
         {
             if (node == window)
             {
@@ -190,7 +170,7 @@ public static class WindowManager
                 }
                 else
                 {
-                    s_captureWindow = window.NextCapture;
+                    Capture = window.NextCapture;
                 }
                 window.NextCapture = null;
                 return;
@@ -199,17 +179,12 @@ public static class WindowManager
         }
     }
 
-    public static Window3D? GetCapture()
-    {
-        return s_captureWindow;
-    }
-
     public static Window3D? FindByType(string? type)
     {
         for (WindowNode? node = s_openHead; node != null; node = node._next)
         {
             Window3D? window = node.Window;
-            if (window != null && window.Type != null && string.Equals(window.Type, type, global::System.StringComparison.OrdinalIgnoreCase))
+            if (window != null && window.Type != null && string.Equals(window.Type, type, StringComparison.OrdinalIgnoreCase))
             {
                 return window;
             }
@@ -221,7 +196,7 @@ public static class WindowManager
     {
         for (WindowNode? node = s_openHead; node != null; node = node._next)
         {
-            if (node.Window != null && string.Equals(node.Window.Name, name, global::System.StringComparison.OrdinalIgnoreCase))
+            if (node.Window != null && string.Equals(node.Window.Name, name, StringComparison.OrdinalIgnoreCase))
             {
                 return node.Window;
             }
@@ -229,24 +204,11 @@ public static class WindowManager
         return null;
     }
 
-    public static global::Liberty.Engine.Cameras.IRenderCamera GetCamera()
-    {
-        return Camera;
-    }
-
-    public static Vector GetMousePosition()
-    {
-        return s_mousePosition;
-    }
-
-    public static Window3D? GetMouseOver()
-    {
-        return s_mouseOverWindow;
-    }
+    public static IRenderCamera GetCamera() => Camera;
 
     public static Window3D? CreateWindow(string? name, string? type, Window3D? parent, IWindowSetup? setup)
     {
-        if (type == null || !s_windowFactories.TryGetValue(type, out global::System.Func<Window3D>? factory))
+        if (type == null || !s_windowFactories.TryGetValue(type, out Func<Window3D>? factory))
         {
             return null;
         }
@@ -263,16 +225,11 @@ public static class WindowManager
     }
 
     public static T RequireNewWindow<T>(string? name, string type, Window3D? parent, IWindowSetup? setup = null)
-        where T : Window3D
-    {
-        return (T?)CreateWindow(name, type, parent, setup) ??
+        where T : Window3D =>
+        (T?)CreateWindow(name, type, parent, setup) ??
             throw new InvalidOperationException($"The {type} window could not be made.");
-    }
 
-    public static void Open(Window3D? window)
-    {
-        AppendNode(window);
-    }
+    public static void Open(Window3D? window) => AppendNode(window);
 
     public static void Close(Window3D window)
     {
@@ -286,17 +243,16 @@ public static class WindowManager
         {
             s_focusWindow = null;
         }
-        if (s_captureWindow == window)
+        if (Capture == window)
         {
-            s_captureWindow = null;
+            Capture = null;
         }
-        if (s_mouseOverWindow == window)
+        if (MouseOver == window)
         {
-            s_mouseOverWindow = null;
+            MouseOver = null;
         }
 
-        WindowNode? node = FindNode(window);
-        if (node == null)
+        if (FindNode(window) is not { } node)
         {
             return;
         }
@@ -309,7 +265,7 @@ public static class WindowManager
 
     public static void Resize(int width, int height)
     {
-        global::Liberty.Engine.Cameras.ViewPane pane = default;
+        ViewPane pane = default;
         pane.Left = 0;
         pane.Top = 0;
         pane.Right = width - 1;
@@ -321,15 +277,9 @@ public static class WindowManager
     {
         if (window != null && window.Parent != parent)
         {
-            if (window.Parent != null)
-            {
-                window.Parent.Unlink(window);
-            }
+            window.Parent?.Unlink(window);
             window.Parent = parent;
-            if (parent != null)
-            {
-                parent.Link(window);
-            }
+            parent?.Link(window);
         }
     }
 
@@ -339,28 +289,25 @@ public static class WindowManager
         while (s_blinkTime > BlinkPeriod)
         {
             s_blinkTime -= BlinkPeriod;
-            s_blinkState = !s_blinkState;
+            Blink = !Blink;
         }
 
         ToolTip.Update(deltaTime);
         Rollover.Update(deltaTime);
 
         Window3D? window = null;
-        if (Mouse.IsEnabled())
+        if (Mouse.IsEnabled)
         {
             window = FindMouseWindow();
         }
-        if (s_mouseOverWindow != window)
+        if (MouseOver != window)
         {
-            if (s_mouseOverWindow != null)
-            {
-                s_mouseOverWindow.OnMouseLeave(s_mousePosition);
-            }
-            s_mouseOverWindow = window;
+            MouseOver?.OnMouseLeave(MousePosition);
+            MouseOver = window;
             if (window != null)
             {
-                window.OnMouseEnter(s_mousePosition);
-                window.OnMouseOver(s_mousePosition);
+                window.OnMouseEnter(MousePosition);
+                window.OnMouseOver(MousePosition);
             }
         }
 
@@ -407,7 +354,7 @@ public static class WindowManager
         RemoveClosed();
     }
 
-    public static int ModalCount = 0;
+    public static int ModalCount;
 
     public static void Destroy(Window3D? window)
     {
@@ -425,9 +372,9 @@ public static class WindowManager
         }
     }
 
-    public static bool NeuroNetDialogOpen = false;
+    public static bool NeuroNetDialogOpen;
 
-    public static EngineCamera Camera = new();
+    public static readonly EngineCamera Camera = new();
 
     internal static Window3D? FindWindow(in Vector mouse)
     {
@@ -517,7 +464,7 @@ public static class WindowManager
         internal WindowNode? _nextClosed;
     }
 
-    internal static readonly global::System.Collections.Generic.Dictionary<string, global::System.Func<Window3D>> s_windowFactories = new(global::System.StringComparer.Ordinal)
+    internal static readonly Dictionary<string, Func<Window3D>> s_windowFactories = new(StringComparer.Ordinal)
     {
         { "ButtonControl", () => new ButtonControl() },
         { "ToggleButtonControl", () => new ToggleButtonControl() },
@@ -591,17 +538,17 @@ public static class WindowManager
 
     internal static WindowNode? s_closedHead;
 
-    internal static Window3D? s_mouseOverWindow;
+    public static Window3D? MouseOver { get; internal set; }
 
     internal static Window3D? s_focusWindow;
 
-    internal static Window3D? s_captureWindow;
+    public static Window3D? Capture { get; internal set; }
 
-    internal static bool s_blinkState = false;
+    public static bool Blink { get; internal set; }
 
-    internal static float s_blinkTime = 0.0f;
+    internal static float s_blinkTime;
 
-    internal static Vector s_mousePosition = new(0.0f, 0.0f, -1.0f);
+    public static Vector MousePosition { get; internal set; } = new(0.0f, 0.0f, -1.0f);
 
     internal static ModelLibraries? s_interfaceMaterials;
 
@@ -663,7 +610,7 @@ public static class WindowManager
         Vector point = Camera.ScreenToView((float)Mouse.Position.X, (float)Mouse.Position.Y);
         Vector direction = Camera.Transform.Orientation * point;
         direction.Normalize();
-        s_mousePosition = direction;
+        MousePosition = direction;
     }
 
     internal static bool IsShown(Window3D? window)
@@ -693,37 +640,28 @@ public static class WindowManager
 
     internal static Window3D? FindMouseWindow()
     {
-        if (s_captureWindow == null)
+        if (Capture == null)
         {
-            return FindWindow(s_mousePosition);
+            return FindWindow(MousePosition);
         }
 
-        Window3D? window = FindWindow(s_captureWindow, s_mousePosition);
+        Window3D? window = FindWindow(Capture, MousePosition);
         if (window == null)
         {
-            window = s_captureWindow;
+            window = Capture;
         }
         return window;
     }
 
     internal static void SetMouseOver(Window3D? window)
     {
-        if (s_mouseOverWindow != window)
+        if (MouseOver != window)
         {
-            if (s_mouseOverWindow != null)
-            {
-                s_mouseOverWindow.OnMouseLeave(s_mousePosition);
-            }
-            s_mouseOverWindow = window;
-            if (window != null)
-            {
-                window.OnMouseEnter(s_mousePosition);
-            }
+            MouseOver?.OnMouseLeave(MousePosition);
+            MouseOver = window;
+            window?.OnMouseEnter(MousePosition);
         }
-        if (window != null)
-        {
-            window.OnMouseOver(s_mousePosition);
-        }
+        window?.OnMouseOver(MousePosition);
     }
 
     internal static bool KeyEvent(KeyMapState state)
@@ -781,7 +719,7 @@ public static class WindowManager
                 }
                 if (Count > insertIndex)
                 {
-                    global::System.Array.Copy(Windows, insertIndex, Windows, insertIndex + 1, Count - insertIndex);
+                    Array.Copy(Windows, insertIndex, Windows, insertIndex + 1, Count - insertIndex);
                 }
                 Windows[insertIndex] = window;
             }
@@ -792,9 +730,9 @@ public static class WindowManager
             Count++;
         }
 
-        public int Count = 0;
+        public int Count;
 
-        public Window3D[] Windows = new Window3D[1024];
+        public readonly Window3D[] Windows = new Window3D[1024];
     }
 
     public class WindowEvents : Event.IHandler
@@ -813,13 +751,11 @@ public static class WindowManager
             }
         }
 
-        protected virtual void Destruct()
+        public virtual void Delete()
         {
             ((Event.IHandler)this).RemoveAll();
             Event.IHandler.Destruct(this);
         }
-
-        public void Delete() => Destruct();
 
         public virtual bool Handle(UserCommand @event)
         {
@@ -842,7 +778,7 @@ public static class WindowManager
                     return Wheel();
 
                 case UserCommand.Key:
-                    return KeyEvent(KeyMap.GetState());
+                    return KeyEvent(KeyMap.State);
 
                 case UserCommand.Character:
                     return Character();
@@ -854,9 +790,9 @@ public static class WindowManager
         {
             WindowEvent buttonEvent = new();
             buttonEvent.Key = KeyMap.KeyButton0 - (@event - UserCommand.Button0);
-            if (KeyMap.GetState().Down)
+            if (KeyMap.State.Down)
             {
-                buttonEvent.Type = KeyMap.GetState().DoubleClick ? WindowEventType.DoubleClicked : WindowEventType.Pressed;
+                buttonEvent.Type = KeyMap.State.DoubleClick ? WindowEventType.DoubleClicked : WindowEventType.Pressed;
             }
             else
             {
@@ -864,11 +800,11 @@ public static class WindowManager
             }
 
             bool handled = false;
-            Window3D? window = s_captureWindow;
+            Window3D? window = Capture;
             while (window != null && !handled)
             {
                 Window3D? next = window.NextCapture;
-                Window3D? target = FindWindow(window, s_mousePosition);
+                Window3D? target = FindWindow(window, MousePosition);
                 if (target != null)
                 {
                     handled = target.OnMouseButton(buttonEvent);
@@ -881,8 +817,7 @@ public static class WindowManager
             }
             if (!handled)
             {
-                Window3D? target = FindWindow(s_mousePosition);
-                if (target != null)
+                if (FindWindow(MousePosition) is { } target)
                 {
                     handled = target.OnMouseButton(buttonEvent);
                 }
@@ -900,13 +835,12 @@ public static class WindowManager
 
         public bool Wheel()
         {
-            if (s_captureWindow != null)
+            if (Capture != null)
             {
-                return s_captureWindow.OnMouseWheel();
+                return Capture.OnMouseWheel();
             }
 
-            Window3D? window = FindWindow(s_mousePosition);
-            if (window != null)
+            if (FindWindow(MousePosition) is { } window)
             {
                 return window.OnMouseWheel();
             }

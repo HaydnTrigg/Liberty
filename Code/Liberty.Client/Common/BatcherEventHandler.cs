@@ -1,12 +1,13 @@
 using Liberty.Client.Bases;
+using Liberty.Rendering.Materials;
 
 namespace Liberty.Client.Common;
 
-public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterialBatcherCallback
+public class BatcherEventHandler : IMaterialBatcherCallback
 {
-    public virtual void BeginPrimitive(global::Liberty.Rendering.Materials.IBatchClient? client)
+    public virtual void BeginPrimitive(IBatchClient? client)
     {
-        RenderHost.Pipeline.SetFogEnable(false);
+        RenderHost.Pipeline.States.FogEnable = false;
         client?.Light();
     }
 
@@ -14,7 +15,7 @@ public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterial
     {
         if (RenderHost.Started)
         {
-            RenderHost.Batcher.SetBinPriority(1, 1);
+            RenderHost.Batcher.Sorting = true;
             RenderHost.Batcher.Callback = s_instance;
         }
     }
@@ -25,7 +26,7 @@ public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterial
         {
             RenderHost.Batcher.Flush(true);
             RenderHost.Batcher.Callback = null;
-            RenderHost.Batcher.SetBinPriority(1, -1);
+            RenderHost.Batcher.Sorting = false;
         }
     }
 
@@ -45,5 +46,5 @@ public class BatcherEventHandler : global::Liberty.Rendering.Materials.IMaterial
         }
     }
 
-    internal static BatcherEventHandler s_instance = new();
+    internal static readonly BatcherEventHandler s_instance = new();
 }

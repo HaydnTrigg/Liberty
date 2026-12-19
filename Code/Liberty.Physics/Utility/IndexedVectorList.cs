@@ -1,73 +1,51 @@
+using System.Collections.Generic;
+
 namespace Liberty.Physics.Utility;
 
-internal class IndexedVectorList<T> : VectorListBase<T> where T : class, IIndexedVectorListElement
+internal sealed class IndexedVectorList<T>(int capacity = 0) where T : class, IIndexedVectorListElement
 {
-	private void EnsureCapacity()
-	{
-		if (ElementCount >= Capacity)
-		{
-			this.Grow();
-		}
-	}
+	private readonly List<T> _elements = new(capacity);
 
-	public IndexedVectorList(int size = 0) : base(size, false) { }
+	public int Count => _elements.Count;
 
-	public void Clear()
-	{
-		if (!ElementsPreallocated)
-		{
-			Elements = [];
-			Capacity = 0;
-		}
-		ElementCount = 0;
-	}
+	public T this[int index] => _elements[index];
 
-	public int Count()
-	{
-		return ElementCount;
-	}
+	public void Clear() => _elements.Clear();
 
 	public int IndexOf(T element)
 	{
 		int firstListIndex = element.GetIndexInList(0);
-		if (firstListIndex >= 0 && firstListIndex < ElementCount && ElementAt(firstListIndex) == element) return firstListIndex;
+		if (firstListIndex >= 0 && firstListIndex < Count && _elements[firstListIndex] == element) return firstListIndex;
 		return element.GetIndexInList(1);
 	}
 
-	public int Add(T element)
+	public void Add(T element)
 	{
-		EnsureCapacity();
-		Elements[ElementCount] = element;
-		element.SetIndexInList(-1, ElementCount);
-		return ElementCount++;
+		element.SetIndexInList(-1, Count);
+		_elements.Add(element);
 	}
 
 	public void SwapElements(int firstIndex, int secondIndex)
 	{
-		T first = Elements[firstIndex];
-		T second = Elements[secondIndex];
-		Elements[firstIndex] = second;
-		Elements[secondIndex] = first;
+		T first = _elements[firstIndex];
+		T second = _elements[secondIndex];
+		_elements[firstIndex] = second;
+		_elements[secondIndex] = first;
 		first.SetIndexInList(firstIndex, secondIndex);
 		second.SetIndexInList(secondIndex, firstIndex);
-		return;
 	}
 
 	public void RemoveAndAllowResort(T element)
 	{
-		int index = this.IndexOf(element);
-		ElementCount--;
-		if (ElementCount > index)
+		int index = IndexOf(element);
+		int lastIndex = Count - 1;
+		if (lastIndex > index)
 		{
-			T last = Elements[ElementCount];
-			Elements[index] = last;
-			last.SetIndexInList(ElementCount, index);
+			T last = _elements[lastIndex];
+			_elements[index] = last;
+			last.SetIndexInList(lastIndex, index);
 		}
+		_elements.RemoveAt(lastIndex);
 		element.SetIndexInList(index, -1);
-	}
-
-	public T ElementAt(int index)
-	{
-		return Elements[index];
 	}
 }

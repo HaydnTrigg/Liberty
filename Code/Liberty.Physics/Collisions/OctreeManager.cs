@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System;
 using Liberty.Physics.Utility;
 using Liberty.Platform;
+using System.Collections.Generic;
 
 namespace Liberty.Physics.Collisions;
 
@@ -11,25 +12,16 @@ internal class OctreeManager
 
 	internal float[] _powersOfTwo = new float[2 * MaxExponent + 1];
 	internal OctreeNode _searchNode = new OctreeNode();
-	internal VectorList<OctreeElement>? _collisionPartners;
+	internal List<OctreeElement>? _collisionPartners;
 	internal OctreeHash _hashTable;
 	internal OctreeNode? _root;
 	internal OctreeNode Root => _root ?? throw new InvalidOperationException("The octree is empty.");
 
-	internal float Power2(int exponent)
-	{
-		return _powersOfTwo[exponent + MaxExponent];
-	}
+	internal float Power2(int exponent) => _powersOfTwo[exponent + MaxExponent];
 
-	internal static int FloorToInt(float value)
-	{
-		return FloatConversion.FloatToInt(MathF.Floor(value));
-	}
+	internal static int FloorToInt(float value) => FloatConversion.FloatToInt(MathF.Floor(value));
 
-	internal static int CeilToInt(float value)
-	{
-		return FloatConversion.FloatToInt(MathF.Ceiling(value));
-	}
+	internal static int CeilToInt(float value) => FloatConversion.FloatToInt(MathF.Ceiling(value));
 
 	public OctreeManager()
 	{
@@ -50,10 +42,7 @@ internal class OctreeManager
 		return;
 	}
 
-	internal int LogBase2(float value)
-	{
-		return FloatMath.GetExponent(value);
-	}
+	internal int LogBase2(float value) => FloatMath.GetExponent(value);
 
 	internal bool BoxContainsBox(in OctreeNodeData masterData, OctreeNode subNode, int rasterLevelDifference)
 	{
@@ -175,9 +164,9 @@ internal class OctreeManager
 	{
 		int childIndex;
 		int rasterLevelDifference = (masterNode.Data.RasterLevel - 1) - subNode.Data.RasterLevel;
-		for (childIndex = 0; childIndex < masterNode.Children.Count(); childIndex++)
+		for (childIndex = 0; childIndex < masterNode.Children.Count; childIndex++)
 		{
-			OctreeNode child = masterNode.Children.ElementAt(childIndex);
+			OctreeNode child = masterNode.Children[childIndex];
 			if (BoxContainsBox(in child.Data, subNode, rasterLevelDifference))
 			{
 				return (FindSmallestBox(child, subNode));
@@ -195,7 +184,7 @@ internal class OctreeManager
 		{
 			newNode.Parent = node;
 			node.Children.Add(newNode);
-			if (node.Children.ElementCount > 27) PhysicsLog.Error($"*** ERROR *** Excessive amount of children: {node.Children.ElementCount}\n");
+			if (node.Children.Count > 27) Log.Error($"*** ERROR *** Excessive amount of children: {node.Children.Count}");
 
 			return;
 		}
@@ -248,7 +237,7 @@ internal class OctreeManager
 		node.Children.Add(newSubNode);
 		_hashTable.AddNode(newSubNode);
 
-		if (node.Children.ElementCount > 27) PhysicsLog.Error($"*** ERROR *** Excessive amount of children: {node.Children.ElementCount}\n");
+		if (node.Children.Count > 27) Log.Error($"*** ERROR *** Excessive amount of children: {node.Children.Count}");
 
 		ConnectBoxes(newSubNode, newNode);
 
@@ -258,7 +247,7 @@ internal class OctreeManager
 	internal void ExpandTree(OctreeNode newNode)
 	{
 		Debug.Assert(_root != null);
-		if (_root.Data.SizeLevel > MaxExponent) PhysicsLog.Error($"*** ERROR *** Excessive sizelevel ({_root.Data.SizeLevel}) for element\n");
+		if (_root.Data.SizeLevel > MaxExponent) Log.Error($"*** ERROR *** Excessive sizelevel ({_root.Data.SizeLevel}) for element");
 
 		OctreeNode oldRoot = _root;
 
@@ -321,47 +310,41 @@ internal class OctreeManager
 
 	internal void CollectSubBoxCollisionPartners(OctreeElement element, OctreeNode node)
 	{
+		for (int elementIndex = node.Elements.Count - 1; elementIndex >= 0; elementIndex--)
 		{
-			for (int elementIndex = node.Elements.Count() - 1; elementIndex >= 0; elementIndex--)
-			{
-				OctreeElement otherElement = node.Elements.ElementAt(elementIndex);
-				float squaredDistance = otherElement.Center.SquaredDistanceTo(in element.Center);
+			OctreeElement otherElement = node.Elements[elementIndex];
+			float squaredDistance = otherElement.Center.SquaredDistanceTo(in element.Center);
 
-				float minimalDistance = element.Radius + otherElement.Radius;
-				if (squaredDistance > minimalDistance * minimalDistance) continue;
-				Debug.Assert(_collisionPartners != null);
-				_collisionPartners.Add(otherElement);
-			}
+			float minimalDistance = element.Radius + otherElement.Radius;
+			if (squaredDistance > minimalDistance * minimalDistance) continue;
+			Debug.Assert(_collisionPartners != null);
+			_collisionPartners.Add(otherElement);
 		}
+		for (int childIndex = node.Children.Count - 1; childIndex >= 0; childIndex--)
 		{
-			for (int childIndex = node.Children.Count() - 1; childIndex >= 0; childIndex--)
-			{
-				CollectSubBoxCollisionPartners(element, node.Children.ElementAt(childIndex));
-			}
+			CollectSubBoxCollisionPartners(element, node.Children[childIndex]);
 		}
 		return;
 	}
 
 	internal void CollectCollisionPartners(OctreeElement element, OctreeNode masterNode, OctreeNode newNode)
 	{
+		for (int elementIndex = masterNode.Elements.Count - 1; elementIndex >= 0; elementIndex--)
 		{
-			for (int elementIndex = masterNode.Elements.Count() - 1; elementIndex >= 0; elementIndex--)
-			{
-				OctreeElement otherElement = masterNode.Elements.ElementAt(elementIndex);
-				float squaredDistance = otherElement.Center.SquaredDistanceTo(in element.Center);
+			OctreeElement otherElement = masterNode.Elements[elementIndex];
+			float squaredDistance = otherElement.Center.SquaredDistanceTo(in element.Center);
 
-				float minimalDistance = element.Radius + otherElement.Radius;
-				if (squaredDistance > minimalDistance * minimalDistance) continue;
-				Debug.Assert(_collisionPartners != null);
-				_collisionPartners.Add(otherElement);
-			}
+			float minimalDistance = element.Radius + otherElement.Radius;
+			if (squaredDistance > minimalDistance * minimalDistance) continue;
+			Debug.Assert(_collisionPartners != null);
+			_collisionPartners.Add(otherElement);
 		}
 		if ((masterNode.Data.SizeLevel - 1) > newNode.Data.SizeLevel)
 		{
 			int rasterLevelDifference = (masterNode.Data.RasterLevel - 1) - newNode.Data.RasterLevel;
-			for (int childIndex = 0; childIndex < masterNode.Children.Count(); childIndex++)
+			for (int childIndex = 0; childIndex < masterNode.Children.Count; childIndex++)
 			{
-				OctreeNode child = masterNode.Children.ElementAt(childIndex);
+				OctreeNode child = masterNode.Children[childIndex];
 				if (child == newNode)
 				{
 					CollectSubBoxCollisionPartners(element, child);
@@ -378,9 +361,9 @@ internal class OctreeManager
 		else
 		{
 			int rasterLevelDifference = newNode.Data.RasterLevel - (masterNode.Data.RasterLevel - 1);
-			for (int childIndex = 0; childIndex < masterNode.Children.Count(); childIndex++)
+			for (int childIndex = 0; childIndex < masterNode.Children.Count; childIndex++)
 			{
-				OctreeNode child = masterNode.Children.ElementAt(childIndex);
+				OctreeNode child = masterNode.Children[childIndex];
 				if (child == newNode)
 				{
 					CollectSubBoxCollisionPartners(element, child);
@@ -399,7 +382,7 @@ internal class OctreeManager
 	}
 
 	public float InsertOctreeElement(OctreeElement? element, float minRadius, float maxRadius,
-		VectorList<OctreeElement> collidingBalls)
+		List<OctreeElement> collidingBalls)
 	{
 		if (element == null)
 		{
@@ -487,8 +470,8 @@ internal class OctreeManager
 
 	internal OctreeNode? CleanupNode(OctreeNode node)
 	{
-		if (node.Elements.ElementCount != 0) return (null);
-		if (node.Children.ElementCount != 0) return (null);
+		if (node.Elements.Count != 0) return (null);
+		if (node.Children.Count != 0) return (null);
 
 		if (node.Parent == null)
 		{
@@ -509,7 +492,7 @@ internal class OctreeManager
 		if (node == null) return;
 
 		element.Node = null;
-		node.Elements.Remove(element);
+		node.Elements.RemoveLast(element);
 
 		while ((node = CleanupNode(node)) != null) {; }
 

@@ -9,17 +9,17 @@ using Liberty.Rendering.Materials;
 
 namespace Liberty.Rendering.Meshes;
 
-public sealed class TriangleMeshInstance : IMeshEdges, IMaterialHookUp
+public sealed class TriangleMeshInstance
 {
-    private readonly nint _instance;
+    private readonly EngineInstance _instance;
 
     private readonly VertexItem? _uv0;
     private readonly byte[]? _uv0Data;
     private float _uv0Time;
 
-    internal TriangleMeshInstance(TriangleMeshArchetype archetype, nint instance)
+    internal TriangleMeshInstance(TriangleMeshArchetype archetype, EngineInstance instance)
     {
-        Archetype = LoadedArchetype = archetype;
+        Archetype = archetype;
         _instance = instance;
         if (archetype.Data.Animation != null)
         {
@@ -30,39 +30,6 @@ public sealed class TriangleMeshInstance : IMeshEdges, IMaterialHookUp
     }
 
     public TriangleMeshArchetype Archetype { get; internal set; }
-
-    internal TriangleMeshArchetype LoadedArchetype { get; set; }
-
-    public bool HookUp() => Archetype.HookUp();
-
-    void IMaterialHookUp.HookUp()
-    {
-        HookUp();
-    }
-
-    public bool TryGetEdges(int faceGroup, out MeshEdges? edges)
-    {
-        edges = null;
-        TriangleMeshArchetype mesh = Archetype;
-        if (!mesh.LockFaceGroup(faceGroup))
-        {
-            return false;
-        }
-        if (mesh.LockFaceGroupData(angles: true) != GraphicsResult.NotFound)
-        {
-            mesh.LockFaceGroupIndices();
-            mesh.GetFaceGroupData(MeshElement.EdgeAngles, out Array? angles, out int angleCount);
-            mesh.GetFaceGroupIndices(MeshElement.EdgeAngles, out ushort[]? angleIndices, out int angleIndexCount);
-            mesh.GetFaceGroupIndices(MeshElement.Edges, out ushort[]? pointIndices, out int pointIndexCount);
-            edges = new MeshEdges(
-                ((float[]?)angles).AsMemory(0, angleCount),
-                angleIndices.AsMemory(0, angleIndexCount),
-                mesh.EdgePoints,
-                pointIndices.AsMemory(0, pointIndexCount));
-        }
-        mesh.UnlockFaceGroup();
-        return true;
-    }
 
     internal void Update(float seconds)
     {
@@ -110,19 +77,12 @@ public sealed class TriangleMeshInstance : IMeshEdges, IMaterialHookUp
         }
     }
 
-    internal bool Render(RenderPipeline pipeline, IEngineServices engine, IRenderCamera camera, DrawOptions drawOptions, Transform? modifier, IMaterial? material)
+    internal void Render(RenderPipeline pipeline, IRenderCamera camera, DrawOptions drawOptions, Transform? modifier, MaterialBase? material)
     {
         TriangleMeshArchetype archetype = Archetype;
         Transform worldToView = camera.InverseTransform;
-        Transform objectToWorld = engine.GetTransform(_instance);
-        if (MaterialStates.ViewSpaceLights(pipeline))
-        {
-            pipeline.SetModelView(modifier is Transform modifierTransform ? worldToView * (modifierTransform * objectToWorld) : worldToView * objectToWorld);
-        }
-        else
-        {
-            pipeline.SetWorld(objectToWorld);
-        }
+        Transform objectToWorld = _instance.Transform;
+        pipeline.SetObjectTransform(worldToView, objectToWorld, false, modifier);
 
         DrawOptions options = drawOptions with { PersistentVertices = _uv0 == null, PersistentIndices = true };
         VertexBufferDescription vertices = archetype.Vertices;
@@ -132,24 +92,17 @@ public sealed class TriangleMeshInstance : IMeshEdges, IMaterialHookUp
             vertices.MapCoordinates[0] = animated;
         }
 
-        VertexAcquire acquired = default;
-        if ((vertices.IsArrayOfStructures || vertices.IsIndexed) && !options.NoVertexBuffer)
-        {
-            pipeline.AcquireVertices(vertices, 0, vertices.VertexCount, out acquired);
-        }
-
         MaterialContext context = new()
         {
             Instance = _instance,
             ObjectToWorld = objectToWorld,
             WorldToView = worldToView,
             Vertices = vertices,
-            VertexBuffer = new MaterialVertexBuffer(acquired.VertexBuffer, acquired.Offset),
         };
         foreach (TriangleMeshFaceGroup group in archetype.FaceGroups)
         {
             context.Indices = group.FaceIndices;
-            IMaterial? drawn = group.Material;
+            MaterialBase? drawn = group.Material;
             context.Material = null;
             if (material != null)
             {
@@ -158,17 +111,10 @@ public sealed class TriangleMeshInstance : IMeshEdges, IMaterialHookUp
             }
             if (group.FaceIndices.Length > 0 && drawn != null)
             {
-                drawn.Apply(context);
-                drawn.Render(context, group.PrimitiveType, group.Data.MinVertex, group.Data.MaxVertex - group.Data.MinVertex + 1, 0, group.FaceIndices.Length, options);
-                drawn.Unapply(context);
-                if (group.RenderOrder >= FaceGroupPass.TwoSided)
-                {
-                    context.VertexBuffer = null;
-                }
+                drawn.Submit(context, group.PrimitiveType, group.Data.MinVertex, group.Data.MaxVertex - group.Data.MinVertex + 1, 0, group.FaceIndices.Length, options);
             }
         }
 
         vertices.MapCoordinates[0] = saved;
-        return true;
     }
 }

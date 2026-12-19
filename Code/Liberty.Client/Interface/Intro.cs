@@ -1,7 +1,10 @@
 using Liberty.Client.Bases;
 using Liberty.Client.Common;
 using Liberty.Client.Screens;
+using Liberty.Files;
 using Liberty.Game.Common;
+using Liberty.Platform.Interop;
+using Microsoft.Win32;
 
 namespace Liberty.Client.Interface;
 
@@ -72,8 +75,7 @@ public static class Intro
 
     internal static void ReadIni(string? file)
     {
-        string path = "";
-        GamePaths.GetFileSystemPath(ref path, file, global::Liberty.Files.FileSystems.DataFolder.Files);
+        string path = DataFolder.Path(file);
 
         IniFileReader ini = new();
         if (!ini.Open(path))
@@ -116,7 +118,7 @@ public static class Intro
     {
         bool result = false;
         using RegistryKeyStack keys = new();
-        keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
+        keys.SetRoot(Registry.CurrentUser);
         if (keys.Open(ClientConfig.RegistryKey) != null && keys.Open(name) != null)
         {
             result = state.Load(keys);
@@ -137,7 +139,7 @@ public static class Intro
     internal static void SaveTableState(UITableState state, string? name)
     {
         using RegistryKeyStack keys = new();
-        keys.SetRoot(global::Microsoft.Win32.Registry.CurrentUser);
+        keys.SetRoot(Registry.CurrentUser);
         if (keys.Create(ClientConfig.RegistryKey) != null && keys.Create(name) != null)
         {
             state.Save(keys);
@@ -145,10 +147,7 @@ public static class Intro
         }
     }
 
-    internal static void SetOffset(WindowControl control, in Vector offset)
-    {
-        control.SetModelOffset(offset);
-    }
+    internal static void SetOffset(WindowControl control, in Vector offset) => control.SetModelOffset(offset);
 
     internal static void SetTableCell(UIFastTable table, uint row, uint column, RenderDisplayList list, bool active, bool selected, uint sortColumn, bool ascending, TextRenderContext.Image? sortImage, TextRenderContext.Image? sortImageAscending)
     {
@@ -247,7 +246,7 @@ public static class Intro
 
     internal static string s_screenLogo = "";
 
-    internal static bool s_serverSelectOpen;
+    public static bool InServerSelect { get; internal set; }
 
     public static void WriteCensus(CensusWriter census)
     {
@@ -268,15 +267,9 @@ public static class Intro
         Chat.CreateMessageWindow();
     }
 
-    public static void ChooseMenuButton(IntroState state)
-    {
-        GetTypeSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)state);
-    }
+    public static void ChooseMenuButton(IntroState state) => GetTypeSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)state);
 
-    public static void ChooseScene(int scene)
-    {
-        s_chosenScene = scene;
-    }
+    public static void ChooseScene(int scene) => s_chosenScene = scene;
 
     public static void ClearScreen(in Rgba color)
     {
@@ -284,15 +277,11 @@ public static class Intro
         OpenGl.Clear(color: true, depth: true);
     }
 
-    public static void ClickCharacterSelect(CharacterPageButton button)
-    {
+    public static void ClickCharacterSelect(CharacterPageButton button) =>
         GetPageCharacterSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)button);
-    }
 
-    public static void ClickPilotSelect(PilotPageButton button)
-    {
+    public static void ClickPilotSelect(PilotPageButton button) =>
         GetPagePilotSelect().HandleCommand(WindowCommand.TextMessageButtonClicked, null, (int)button);
-    }
 
     public static void ClosePage()
     {
@@ -301,17 +290,11 @@ public static class Intro
         intro.State = IntroState.CharacterMade;
     }
 
-    public static ImageBase? CreateImage()
-    {
-        return new Image();
-    }
+    public static ImageBase? CreateImage() => new Image();
 
-    public static GameEnvironment Get()
-    {
-        return GetIntroFocus();
-    }
+    public static GameEnvironment Get() => GetIntroFocus();
 
-    public static bool GetMenuButtonCenter(IntroState state, ref global::Liberty.Platform.Interop.Point center)
+    public static bool GetMenuButtonCenter(IntroState state, ref Point center)
     {
         TypeSelect menu = GetTypeSelect();
         foreach (TextMessageButton button in menu.Buttons)
@@ -319,17 +302,14 @@ public static class Intro
             if (button.Message == (int)state)
             {
                 ref readonly Vector corner = ref button.Transform.Translation;
-                return MouseRay.WorldToPixel(new Vector(corner.X + button.GetWidth() * 0.5f, corner.Y - button.GetHeight() * 0.5f, corner.Z),
+                return MouseRay.WorldToPixel(new Vector(corner.X + button.Width * 0.5f, corner.Y - button.Height * 0.5f, corner.Z),
                     ref center);
             }
         }
         return false;
     }
 
-    public static NeuroNetPreferences? GetOptions()
-    {
-        return GetPageOptions().Preferences;
-    }
+    public static NeuroNetPreferences? GetOptions() => GetPageOptions().Preferences;
 
     public static PagePilotSelect? GetPilotSelect()
     {
@@ -338,11 +318,6 @@ public static class Intro
         bool shown = intro.State == IntroState.NewCharacter && intro.PreviousState == IntroState.NewCharacter && intro.OpenPage == page &&
             !page.Closing && page.Time >= 2.0;
         return shown ? page : null;
-    }
-
-    public static bool InServerSelect()
-    {
-        return s_serverSelectOpen;
     }
 
     public static bool IsCharacterSelectIdle()
@@ -361,15 +336,9 @@ public static class Intro
             menu.Selection == IntroState.None && !menu.Closing && menu.Time > 1.0;
     }
 
-    public static bool IsReturnPending()
-    {
-        return s_returnMode != IntroReturnMode.None;
-    }
+    public static bool IsReturnPending() => s_returnMode != IntroReturnMode.None;
 
-    public static void LoadIni(string? file)
-    {
-        ReadIni(file);
-    }
+    public static void LoadIni(string? file) => ReadIni(file);
 
     public static UIPage.MasterWindow? OpenPage(string file)
     {
@@ -378,22 +347,16 @@ public static class Intro
         {
             return null;
         }
-        UIPage.MasterWindow page = new(loader.GetPage());
+        UIPage.MasterWindow page = new(loader.Page);
         IntroFocus intro = GetIntroFocus();
         intro.CloseWindow();
         intro.OpenWindow(page);
         return page;
     }
 
-    public static void SetReturnMode(IntroReturnMode mode)
-    {
-        s_returnMode = mode;
-    }
+    public static void SetReturnMode(IntroReturnMode mode) => s_returnMode = mode;
 
-    public static void ShowCharacters()
-    {
-        GetIntroFocus().State = IntroState.Characters;
-    }
+    public static void ShowCharacters() => GetIntroFocus().State = IntroState.Characters;
 
     public static void StartGame(in CharacterId id)
     {

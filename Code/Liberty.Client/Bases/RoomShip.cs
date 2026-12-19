@@ -18,15 +18,13 @@ public class RoomShip
 
     public DealerShipObject? DealerShip;
 
-    protected virtual void Destruct()
+    public virtual void Delete()
     {
         Ship?.Delete();
         Ship = null;
         DealerShip?.Delete();
         DealerShip = null;
     }
-
-    public void Delete() => Destruct();
 
     public void CreateDealerShip(GoodId good)
     {
@@ -47,14 +45,14 @@ public class RoomShip
     {
         ShipDescription description = new()
         {
-            Ship = Archetype.RequireShip(Player.GetShipArchetype()),
-            Equipment = Player.GetEquipment(),
+            Ship = Archetype.RequireShip(Player.ShipArchetype),
+            Equipment = Player.Equipment,
             Position = Place.Csys.Position,
             Orientation = Place.Csys.Orientation,
             CastsShadow = true,
             FloorHeight = Place.Csys.Position.Y,
         };
-        HeapStrings.Copy(ref description.LaunchScript, Place.LaunchingScript);
+        description.LaunchScript = Place.LaunchingScript;
         Ship = new ShipObject(Room, description);
     }
 

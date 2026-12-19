@@ -414,7 +414,7 @@ public static class CharacterScripts
         behavior.OfferKind = BehaviorOfferKind.Mission;
         AddScript(behavior, ScriptSegment.F01jG, character, posture);
 
-        if (!NicknameId.IsNull(player.GetMission()))
+        if (!NicknameId.IsNull(player.Mission))
         {
             AddScript(behavior, ScriptSegment.F04fG, character, posture);
             return;

@@ -2,82 +2,17 @@ using Liberty.Graphics;
 
 namespace Liberty.Rendering.Materials.Shading;
 
-public abstract class TwoPassDetailMapMaterial : MaterialBase
+public abstract class TwoPassDetailMapMaterial() : MaterialBase(MaterialTexture.Clamped(), new MaterialTexture(), new MaterialTexture())
 {
-    protected enum Option
-    {
-        AmbientColor,
+    protected const int Diffuse = 0;
 
-        DiffuseColor,
+    protected const int Detail0 = 1;
 
-        DiffuseTextureName,
+    protected const int Detail1 = 2;
 
-        DiffuseTextureWrapMode,
+    protected float TileRate0 = TileRateDefault;
 
-        DiffuseTextureAddressU,
-
-        DiffuseTextureAddressV,
-
-        FlipU,
-
-        FlipV,
-
-        Detail0TextureName,
-
-        Detail0TextureWrapMode,
-
-        Detail0TextureAddressU,
-
-        Detail0TextureAddressV,
-
-        TileRate0,
-
-        Detail1TextureName,
-
-        Detail1TextureWrapMode,
-
-        Detail1TextureAddressU,
-
-        Detail1TextureAddressV,
-
-        TileRate1,
-    }
-
-    protected const int DiffuseTexture = 0;
-
-    protected const int Detail0Texture = 1;
-
-    protected const int Detail1Texture = 2;
-
-    private static readonly MaterialOption[] s_optionTable =
-    [
-        FloatOption(MaterialOptionType.Float3, "Ac", "Ambient Color", 1.0f, 0.0f, 1.0f),
-        FloatOption(MaterialOptionType.Float3, "Dc", "Diffuse Color", 1.0f, 0.0f, 1.0f),
-        TextureNameOption("Dt_name", "Diffuse Texture Name"),
-        WrapModeOption("Dt_flags", "Diffuse Texture Wrap Mode"),
-        AddressUOption("Dt_flags", "Diffuse Texture U Address Mode", TextureAddress.Clamp),
-        AddressVOption("Dt_flags", "Diffuse Texture V Address Mode", TextureAddress.Clamp),
-        UIntOption(MaterialOptionType.UInt32, "flip u", "Flip U ", 0, 0, 1),
-        UIntOption(MaterialOptionType.UInt32, "flip v", "Flip V ", 0, 0, 1),
-        TextureNameOption("Dm0_name", "Detail Texture Alpha0 Name"),
-        WrapModeOption("Dm0_flags", "Detail Texture Alpha0 Wrap Mode"),
-        AddressUOption("Dm0_flags", "Detail Texture Alpha0 U Address Mode"),
-        AddressVOption("Dm0_flags", "Detail Texture Alpha0 V Address Mode"),
-        FloatOption(MaterialOptionType.Float, "TileRate0", "Tile Rate Alpha0", TileRateDefault, float.MinValue, float.MaxValue),
-        TextureNameOption("Dm1_name", "Detail Texture Alpha1 Name"),
-        WrapModeOption("Dm1_flags", "Detail Texture Alpha1 Wrap Mode"),
-        AddressUOption("Dm1_flags", "Detail Texture Alpha1 U Address Mode"),
-        AddressVOption("Dm1_flags", "Detail Texture Alpha1 V Address Mode"),
-        FloatOption(MaterialOptionType.Float, "TileRate1", "Tile Rate Alpha1", TileRateDefault, float.MinValue, float.MaxValue),
-    ];
-
-    protected float TileRate0;
-
-    protected float TileRate1;
-
-    protected uint FlipU;
-
-    protected uint FlipV;
+    protected float TileRate1 = TileRateDefault;
 
     protected uint CurrentPassCount = 2;
 
@@ -89,52 +24,27 @@ public abstract class TwoPassDetailMapMaterial : MaterialBase
 
     public override bool IsTranslucent => false;
 
-    protected override MaterialOption[] Options => s_optionTable;
+    public override MaterialTexture? DiffuseTexture => Textures[Diffuse];
 
-    protected override OptionSlot GetOptionSlot(int index) => (Option)index switch
+    protected override void Load(MaterialReader reader)
     {
-        Option.AmbientColor => new(ref Material.Ambient),
-        Option.DiffuseColor => new(ref Material.Diffuse),
-        Option.DiffuseTextureName => new(ref Textures[DiffuseTexture].Name),
-        Option.DiffuseTextureWrapMode => new(ref Textures[DiffuseTexture].WrapMode),
-        Option.DiffuseTextureAddressU => new(ref Textures[DiffuseTexture].AddressU),
-        Option.DiffuseTextureAddressV => new(ref Textures[DiffuseTexture].AddressV),
-        Option.FlipU => new(ref FlipU),
-        Option.FlipV => new(ref FlipV),
-        Option.Detail0TextureName => new(ref Textures[Detail0Texture].Name),
-        Option.Detail0TextureWrapMode => new(ref Textures[Detail0Texture].WrapMode),
-        Option.Detail0TextureAddressU => new(ref Textures[Detail0Texture].AddressU),
-        Option.Detail0TextureAddressV => new(ref Textures[Detail0Texture].AddressV),
-        Option.TileRate0 => new(ref TileRate0),
-        Option.Detail1TextureName => new(ref Textures[Detail1Texture].Name),
-        Option.Detail1TextureWrapMode => new(ref Textures[Detail1Texture].WrapMode),
-        Option.Detail1TextureAddressU => new(ref Textures[Detail1Texture].AddressU),
-        Option.Detail1TextureAddressV => new(ref Textures[Detail1Texture].AddressV),
-        Option.TileRate1 => new(ref TileRate1),
-        _ => default,
-    };
-
-    protected override bool SetMaterialOption(int index, in MaterialOption option, in MaterialOptionValue value)
-    {
-        bool result = base.SetMaterialOption(index, option, value);
-        if (index == (int)Option.FlipU)
-        {
-            FlipU = (int)FlipU > 0 ? 1u : 0u;
-        }
-        else if (index == (int)Option.FlipV)
-        {
-            FlipV = (int)FlipV > 0 ? 1u : 0u;
-        }
-        return result;
+        reader.Color("Ac", ref Material.Ambient);
+        LoadDiffuse(reader);
+        reader.Texture("Dt", Textures[Diffuse]);
+        reader.Texture("Dm0", Textures[Detail0]);
+        reader.Float("TileRate0", ref TileRate0);
+        reader.Texture("Dm1", Textures[Detail1]);
+        reader.Float("TileRate1", ref TileRate1);
     }
 
-    public override bool Apply(MaterialContext? context) => true;
+    public override void Apply(MaterialContext? context)
+    {
+    }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
         ResetDetailStage();
-        return true;
     }
 
-    protected void UpdateUseDetailMaps() => UseDetailMaps = Services.Library.IsGlobalOptionSet(GlobalMaterialOption.DetailTexture);
+    protected void UpdateUseDetailMaps() => UseDetailMaps = Services.Library.DetailTexture;
 }

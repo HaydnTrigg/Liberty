@@ -8,6 +8,7 @@ public abstract class SpaceObjectDatabase
     {
         public object? Node;
         public object? List;
+        public int Index;
         public ObjectTypeSet Types;
     }
 

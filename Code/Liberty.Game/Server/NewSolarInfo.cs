@@ -5,7 +5,6 @@ public class NewSolarInfo
     public NewSolarInfo()
     {
         Visit = VisitState.Seen;
-        FlaggedClient = ClientId.None;
     }
 
     public SolarCreateInfo Info = new();

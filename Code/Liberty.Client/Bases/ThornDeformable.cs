@@ -1,11 +1,16 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using Liberty.Engine.Scene;
+using Liberty.Engine.Scene.Animation;
+using Liberty.Engine.Thorn;
+using Liberty.Files.FileSystems;
+using Liberty.Rendering.Characters;
 
 namespace Liberty.Client.Bases;
 
 public class ThornDeformable : ThornComponent
 {
-    public int AllocateAim(uint ikId, Vector position, Matrix3 orientation)
+    public int AllocateAim(ThornIKEvent ikEvent, Vector position, Matrix3 orientation)
     {
         int slot = -1;
         for (int aimIndex = 0; aimIndex < MaxAims; aimIndex++)
@@ -18,7 +23,7 @@ public class ThornDeformable : ThornComponent
         }
         if (slot != -1)
         {
-            Aims[slot].IkId = ikId;
+            Aims[slot].Event = ikEvent;
             Aims[slot].Target.Position = position;
             Aims[slot].Active = true;
             Aims[slot].Target.Orientation = orientation;
@@ -26,10 +31,7 @@ public class ThornDeformable : ThornComponent
         return slot;
     }
 
-    public override int GetInstance()
-    {
-        return Character.GetInstance();
-    }
+    public override EngineInstance? GetInstance() => Character.GetInstance();
 
     public readonly CharacterObject Character;
 
@@ -37,11 +39,11 @@ public class ThornDeformable : ThornComponent
 
     public float FloorHeight;
 
-    public DeformMotion[] Motions = Arrays.New<DeformMotion>(MaxMotions);
+    public readonly DeformMotion[] Motions = Arrays.New<DeformMotion>(MaxMotions);
 
-    public DeformAim[] Aims = Arrays.New<DeformAim>(MaxAims);
+    public readonly DeformAim[] Aims = Arrays.New<DeformAim>(MaxAims);
 
-    public ThornDeformable(Csys csys, ThornScript script, global::Liberty.Engine.Thorn.ThornEntity entity, CharacterObject character) : base(csys, script, entity)
+    public ThornDeformable(Csys csys, ThornScript script, ThornEntity entity, CharacterObject character) : base(csys, script, entity)
     {
         Character = character;
         SpeakerName = null;
@@ -50,7 +52,7 @@ public class ThornDeformable : ThornComponent
 
     public override void Stop()
     {
-        HeapStrings.Free(ref SpeakerName);
+        SpeakerName = null;
 
         foreach (DeformMotion motion in Motions)
         {
@@ -58,9 +60,9 @@ public class ThornDeformable : ThornComponent
             {
                 GetDeformable()?.StopSingleMotion(motion.Instance);
                 CharacterScripts.Get().ReleaseScripts(motion.Id);
-                motion.Instance = -1;
+                motion.Instance = null;
                 motion.Id = 0;
-                motion.EventId = -1;
+                motion.Event = null;
                 motion.Active = false;
             }
         }
@@ -83,12 +85,9 @@ public class ThornDeformable : ThornComponent
         Character.EndScripted(Script.KeepScript);
     }
 
-    public override void Update(uint deltaTime)
-    {
-        Character.Update((int)deltaTime * 0.001);
-    }
+    public override void Update(uint deltaTime) => Character.Update((int)deltaTime * 0.001);
 
-    public override bool StartMotion(global::Liberty.Engine.Thorn.ThornMotionEvent motion)
+    public override bool StartMotion(ThornMotionEvent motion)
     {
         uint id = NicknameId.Create(motion.ScriptName);
 
@@ -98,7 +97,7 @@ public class ThornDeformable : ThornComponent
             if (!Motions[motionIndex].Active)
             {
                 slot = motionIndex;
-                Motions[motionIndex].EventId = motion.EventId;
+                Motions[motionIndex].Event = motion;
                 Motions[motionIndex].Id = id;
                 Motions[motionIndex].Active = true;
                 break;
@@ -109,39 +108,37 @@ public class ThornDeformable : ThornComponent
             return false;
         }
 
-        global::Liberty.Engine.Scene.Animation.ScriptSet? scripts = CharacterScripts.Get().LoadScripts(id);
-        if (scripts == null)
+        if (CharacterScripts.Get().LoadScripts(id) is not { } scripts)
         {
-            GameLog.Warning($"Animation ({motion.ScriptName}) does not exist, skipping");
+            Log.Warning($"Animation ({motion.ScriptName}) does not exist, skipping");
             return true;
         }
 
         Motions[slot].Instance = GetDeformable()?.StartMotion(scripts, motion.ScriptName ?? "",
-            motion.StartTime, motion.TransitionDuration, motion.TimeScale, motion.Weight, global::Liberty.Engine.Scene.Animation.AnimationOptions.FromEventFlags(motion.EventFlags), motion.Heading) ?? -1;
-        global::Liberty.Files.FileSystems.GeneralResult result = Motions[slot].Instance != -1 ? global::Liberty.Files.FileSystems.GeneralResult.Ok : global::Liberty.Files.FileSystems.GeneralResult.Generic;
+            motion.StartTime, motion.TransitionDuration, motion.TimeScale, motion.Weight, AnimationOptions.FromEventFlags(motion.EventFlags), motion.Heading);
+        bool result = Motions[slot].Instance != null;
         Character.AddMotion(Motions[slot].Instance);
 
         if (motion.LockedBone != null)
         {
-            int bone = Character.FindPart(motion.LockedBone);
-            if (bone != -1)
+            if (Character.FindPart(motion.LockedBone) is { } bone)
             {
-                result = EngineHost.Animation.ExcludeInstance(bone);
-                if (result != global::Liberty.Files.FileSystems.GeneralResult.Ok)
+                result = EngineHost.Engine.Animation.ExcludeInstance(bone);
+                if (!result)
                 {
-                    GameLog.Warning($"Failed to block bone {motion.LockedBone} for animation {motion.ScriptName}, bone may already be locked");
+                    Log.Warning($"Failed to block bone {motion.LockedBone} for animation {motion.ScriptName}, bone may already be locked");
                 }
             }
         }
-        return result == global::Liberty.Files.FileSystems.GeneralResult.Ok;
+        return result;
     }
 
-    public override void StopMotion(global::Liberty.Engine.Thorn.ThornMotionEvent motion)
+    public override void StopMotion(ThornMotionEvent motion)
     {
         int slot = -1;
         for (int motionIndex = 0; motionIndex < MaxMotions; motionIndex++)
         {
-            if (Motions[motionIndex].Active && Motions[motionIndex].EventId == motion.EventId)
+            if (Motions[motionIndex].Active && Motions[motionIndex].Event == motion)
             {
                 slot = motionIndex;
                 break;
@@ -150,10 +147,9 @@ public class ThornDeformable : ThornComponent
 
         if (motion.LockedBone != null)
         {
-            int bone = Character.FindPart(motion.LockedBone);
-            if (bone != -1)
+            if (Character.FindPart(motion.LockedBone) is { } bone)
             {
-                EngineHost.Animation.IncludeInstance(bone);
+                EngineHost.Engine.Animation.IncludeInstance(bone);
             }
         }
 
@@ -167,60 +163,60 @@ public class ThornDeformable : ThornComponent
         {
             GetDeformable()?.StopSingleMotion(deformMotion.Instance);
             CharacterScripts.Get().ReleaseScripts(deformMotion.Id);
-            deformMotion.Instance = -1;
+            deformMotion.Instance = null;
             deformMotion.Id = 0;
-            deformMotion.EventId = -1;
+            deformMotion.Event = null;
             deformMotion.Active = false;
         }
     }
 
-    public override bool StartIK(global::Liberty.Engine.Thorn.ThornIKEvent ikEvent, Vector position, Matrix3 orientation)
+    public override bool StartIK(ThornIKEvent ikEvent, Vector position, Matrix3 orientation)
     {
-        int endEffector = Character.FindPart(ikEvent.EndEffector);
-        int root = GetAncestor(endEffector, (int)ikEvent.CountToRoot);
-        if (endEffector == -1 || root == -1)
+        EngineInstance? endEffector = Character.FindPart(ikEvent.EndEffector);
+        EngineInstance? root = GetAncestor(endEffector, (int)ikEvent.CountToRoot);
+        if (endEffector == null || root == null)
         {
             return false;
         }
 
-        int slot = AllocateAim(ikEvent.IKId, SceneFrame.TransformFromFrame(position), SceneFrame.TransformFromFrame(orientation));
+        int slot = AllocateAim(ikEvent, SceneFrame.TransformFromFrame(position), SceneFrame.TransformFromFrame(orientation));
         if (slot == -1)
         {
             return false;
         }
 
         DeformAim aim = Aims[slot];
-        global::Liberty.Engine.Thorn.ThornIKFlags flags = ikEvent.Flags;
-        global::Liberty.Rendering.Characters.AimDescription description = new global::Liberty.Rendering.Characters.AimDescription
+        ThornIKFlags flags = ikEvent.Flags;
+        AimDescription description = new AimDescription
         {
             Root = root,
             EndEffector = endEffector,
             Target = () => Aims[slot].Target.Position,
             Orientation = () => Aims[slot].Target.Orientation,
-            AimsAtPoint = flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.AimsAtPoint),
-            Axis = flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.AimsI) ? global::Liberty.Rendering.Characters.AimAxis.I :
-                flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.AimsJ) ? global::Liberty.Rendering.Characters.AimAxis.J :
-                flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.AimsK) ? global::Liberty.Rendering.Characters.AimAxis.K : null,
-            PlacesEndEffector = ikEvent.MoveTo || flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.PlacesEndEffector),
-            OrientsEndEffector = ikEvent.PointAt || flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.OrientsEndEffector),
-            IgnoresLimits = (ikEvent.PointAt && ikEvent.CountToRoot == 1) || flags.HasFlag(global::Liberty.Engine.Thorn.ThornIKFlags.IgnoresLimits),
-            Overlay = (flags & (global::Liberty.Engine.Thorn.ThornIKFlags.IgnoresLimits | global::Liberty.Engine.Thorn.ThornIKFlags.Overlays)) != 0,
+            AimsAtPoint = flags.HasFlag(ThornIKFlags.AimsAtPoint),
+            Axis = flags.HasFlag(ThornIKFlags.AimsI) ? AimAxis.I :
+                flags.HasFlag(ThornIKFlags.AimsJ) ? AimAxis.J :
+                flags.HasFlag(ThornIKFlags.AimsK) ? AimAxis.K : null,
+            PlacesEndEffector = ikEvent.MoveTo || flags.HasFlag(ThornIKFlags.PlacesEndEffector),
+            OrientsEndEffector = ikEvent.PointAt || flags.HasFlag(ThornIKFlags.OrientsEndEffector),
+            IgnoresLimits = (ikEvent.PointAt && ikEvent.CountToRoot == 1) || flags.HasFlag(ThornIKFlags.IgnoresLimits),
+            Overlay = (flags & (ThornIKFlags.IgnoresLimits | ThornIKFlags.Overlays)) != 0,
             DampingFactor = ikEvent.DampingFactor,
         };
 
         aim.Handle = GetDeformable()?.StartAim(description, ikEvent.TransitionDuration);
-        global::Liberty.Files.FileSystems.GeneralResult result = aim.Handle != null ? global::Liberty.Files.FileSystems.GeneralResult.Ok : global::Liberty.Files.FileSystems.GeneralResult.Generic;
+        GeneralResult result = aim.Handle != null ? GeneralResult.Ok : GeneralResult.Generic;
         Character.AddAim(aim.Handle);
-        aim.Started = result == global::Liberty.Files.FileSystems.GeneralResult.Ok;
+        aim.Started = result == GeneralResult.Ok;
         return aim.Started;
     }
 
-    public override void UpdateIK(global::Liberty.Engine.Thorn.ThornIKEvent ikEvent, Vector position, Matrix3 orientation)
+    public override void UpdateIK(ThornIKEvent ikEvent, Vector position, Matrix3 orientation)
     {
         int slot = -1;
         for (int aimIndex = 0; aimIndex < MaxAims; aimIndex++)
         {
-            if (Aims[aimIndex].Active && Aims[aimIndex].IkId == ikEvent.IKId)
+            if (Aims[aimIndex].Active && Aims[aimIndex].Event == ikEvent)
             {
                 slot = aimIndex;
                 break;
@@ -235,12 +231,12 @@ public class ThornDeformable : ThornComponent
         Aims[slot].Target.Orientation = SceneFrame.TransformFromFrame(orientation);
     }
 
-    public override void StopIK(global::Liberty.Engine.Thorn.ThornIKEvent ikEvent)
+    public override void StopIK(ThornIKEvent ikEvent)
     {
         int slot = -1;
         for (int aimIndex = 0; aimIndex < MaxAims; aimIndex++)
         {
-            if (Aims[aimIndex].Active && Aims[aimIndex].IkId == ikEvent.IKId)
+            if (Aims[aimIndex].Active && Aims[aimIndex].Event == ikEvent)
             {
                 slot = aimIndex;
                 break;
@@ -263,73 +259,60 @@ public class ThornDeformable : ThornComponent
         }
     }
 
-    public override void GetPartTransform(global::Liberty.Engine.Thorn.ThornTargetType targetType, string? targetPart, ref Transform transform)
+    public override Transform GetPartTransform(ThornTargetType targetType, string? targetPart, Transform transform)
     {
         Vector position = new Vector(0.0f, 0.0f, 0.0f);
         Matrix3 orientation = Matrix3.Identity;
 
-        if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Root)
+        if (targetType == ThornTargetType.Root)
         {
-            int instance = Character.GetInstance();
-            if (instance == -1)
+            if (Character.GetInstance() is not { } instance)
             {
-                return;
+                return transform;
             }
-            position = EngineHost.Engine.GetPosition(instance);
-            orientation = EngineHost.Engine.GetOrientation(instance);
+            position = instance.Position;
+            orientation = instance.Orientation;
         }
-        else if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Part)
+        else if (targetType == ThornTargetType.Part)
         {
-            int instance = Character.FindPart(targetPart);
-            if (instance == -1)
+            if (Character.FindPart(targetPart) is not { } instance)
             {
-                GameLog.Warning($"Invalid part name {targetPart} in GetPartTransform");
-                return;
+                Log.Warning($"Invalid part name {targetPart} in GetPartTransform");
+                return transform;
             }
-            position = EngineHost.Engine.GetPosition(instance);
-            orientation = EngineHost.Engine.GetOrientation(instance);
+            position = instance.Position;
+            orientation = instance.Orientation;
         }
-        else if (targetType == global::Liberty.Engine.Thorn.ThornTargetType.Hardpoint)
+        else if (targetType == ThornTargetType.Hardpoint)
         {
             HardpointSummary hardpoints = Character.Hardpoints;
             int hardpoint = hardpoints.FindName(targetPart);
             if (hardpoint == -1)
             {
-                GameLog.Error($"Invalid hardpoint name {targetPart} in GetPartTransform");
-                return;
+                Log.Error($"Invalid hardpoint name {targetPart} in GetPartTransform");
+                return transform;
             }
-            int instance = hardpoints.GetInstance(hardpoint);
-            global::Liberty.Engine.Scene.HardpointInfo placement = hardpoints.GetInfo(hardpoint);
+            EngineInstance? instance = hardpoints.GetInstance(hardpoint);
+            HardpointInfo placement = hardpoints.GetInfo(hardpoint);
             Csys part = new Csys();
-            part.Position = EngineHost.Engine.GetPosition(instance);
-            part.Orientation = EngineHost.Engine.GetOrientation(instance);
+            part.Position = instance?.Position ?? default;
+            part.Orientation = instance?.Orientation ?? Matrix3.Identity;
             position = part.TransformFromFrame(placement.Point);
             orientation = part.TransformFromFrame(placement.Orientation);
         }
 
         transform.Translation = SceneFrame.TransformToFrame(position);
         transform.Orientation = SceneFrame.TransformToFrame(orientation);
+        return transform;
     }
 
-    public override void SetPosition(Vector position)
-    {
-        GetDeformable()?.SetPosition(SceneFrame.TransformFromFrame(position));
-    }
+    public override void SetPosition(Vector position) => GetDeformable()?.SetPosition(SceneFrame.TransformFromFrame(position));
 
-    public override void SetOrientation(Matrix3 orientation)
-    {
-        GetDeformable()?.SetOrientation(SceneFrame.TransformFromFrame(orientation));
-    }
+    public override void SetOrientation(Matrix3 orientation) => GetDeformable()?.SetOrientation(SceneFrame.TransformFromFrame(orientation));
 
-    public override void GetPosition(ref Vector position)
-    {
-        position = SceneFrame.TransformToFrame(EngineHost.Engine.GetPosition(Character.GetInstance()));
-    }
+    public override Vector GetPosition(Vector position) => SceneFrame.TransformToFrame(Character.GetInstance()?.Position ?? default);
 
-    public override void GetOrientation(ref Matrix3 orientation)
-    {
-        orientation = SceneFrame.TransformToFrame(EngineHost.Engine.GetOrientation(Character.GetInstance()));
-    }
+    public override Matrix3 GetOrientation(Matrix3 orientation) => SceneFrame.TransformToFrame(Character.GetInstance()?.Orientation ?? Matrix3.Identity);
 
     public override void SetFloorHeight(float height)
     {
@@ -338,19 +321,16 @@ public class ThornDeformable : ThornComponent
         Character.SetFloorHeight(floor.Y);
     }
 
-    public override void GetFloorHeight(ref float height)
-    {
-        height = FloorHeight;
-    }
+    public override float GetFloorHeight() => FloorHeight;
 
-    public override bool ConnectHardpoints(global::Liberty.Engine.Thorn.ThornConnectHardpointsEvent connect)
+    public override bool ConnectHardpoints(ThornConnectHardpointsEvent connect)
     {
         this.Connect(connect.TargetEntityIndex, connect.ParentHardpoint, connect.EntityIndex, connect.Hardpoint);
         Script.SetConnected(connect.EntityIndex, true);
         return true;
     }
 
-    public override void DisconnectHardpoints(global::Liberty.Engine.Thorn.ThornConnectHardpointsEvent connect)
+    public override void DisconnectHardpoints(ThornConnectHardpointsEvent connect)
     {
         Disconnect(connect.TargetEntityIndex, connect.ParentHardpoint, connect.EntityIndex, connect.Hardpoint);
         Script.SetConnected(connect.EntityIndex, false);
@@ -369,22 +349,16 @@ public class ThornDeformable : ThornComponent
 
     public Csys GetFrame()
     {
-        int instance = Character.GetInstance();
+        EngineInstance? instance = Character.GetInstance();
         Csys frame = new Csys();
-        frame.Position = EngineHost.Engine.GetPosition(instance);
-        frame.Orientation = EngineHost.Engine.GetOrientation(instance);
+        frame.Position = instance?.Position ?? default;
+        frame.Orientation = instance?.Orientation ?? Matrix3.Identity;
         return frame;
     }
 
-    public global::Liberty.Rendering.Characters.DeformableObject? GetDeformable()
-    {
-        return Character.Model.Deformable;
-    }
+    public DeformableObject? GetDeformable() => Character.Model.Deformable;
 
-    public override void SetScene(ThornScene? scene)
-    {
-        Character.Scene = scene;
-    }
+    public override void SetScene(ThornScene? scene) => Character.Scene = scene;
 
     public override void SetLighting(bool litAmbient, bool litDynamic, bool fog, bool runningLights)
     {
@@ -394,11 +368,11 @@ public class ThornDeformable : ThornComponent
         Character.RunningLights = runningLights;
     }
 
-    public static int GetAncestor(int instance, int levels)
+    public static EngineInstance? GetAncestor(EngineInstance? instance, int levels)
     {
         for (; levels > 0; levels--)
         {
-            instance = EngineHost.Engine.GetInstanceParent(instance);
+            instance = instance?.Parent;
         }
         return instance;
     }

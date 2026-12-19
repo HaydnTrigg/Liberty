@@ -266,10 +266,7 @@ internal class LinearConstraintSolver
 		}
 	}
 
-	private void IncreaseStepCount(ref int stepCount)
-	{
-		(stepCount)++;
-	}
+	private void IncreaseStepCount(ref int stepCount) => (stepCount)++;
 
 	private enum SolverStep
 	{
@@ -698,11 +695,9 @@ internal class LinearConstraintSolver
 		_fullSolverMatrix.DesiredVector = _deltaResult;
 
 		int variableIndex;
+		for (variableIndex = 0; variableIndex < _variableCount; variableIndex++)
 		{
-			for (variableIndex = 0; variableIndex < _variableCount; variableIndex++)
-			{
-				_resetAcceleration[variableIndex] -= _fullDesiredVector[variableIndex];
-			}
+			_resetAcceleration[variableIndex] -= _fullDesiredVector[variableIndex];
 		}
 
 		for (variableIndex = 0; variableIndex < _activeCount; variableIndex++)

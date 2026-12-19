@@ -8,7 +8,7 @@ internal static class NetworkTrace
 {
     public static bool Enabled { get; } = IsOn(Settings.GetValue("Network", "Trace"));
 
-    public static void Message(string direction, uint connection, byte[] message)
+    public static void Message(string direction, uint connection, ReadOnlySpan<byte> message)
     {
         ushort type = message.Length >= sizeof(ushort) ? BinaryPrimitives.ReadUInt16LittleEndian(message) : (ushort)0;
         Log.Write(LogSeverity.Notice, $"NETWORK {direction} {connection} {type:X4} {message.Length}");

@@ -43,14 +43,10 @@ internal class RangeManager
 		LookAheadMinSecondsIntra = 0.1f;
 	}
 
-	public virtual void EnvironmentWillBeDeleted()
-	{
-	}
-
 	public virtual void GetCollisionRangeBetweenObjects(RealObject firstObject, RealObject secondObject, ref float firstRange, ref float secondRange)
 	{
-		Core firstCore = firstObject.GetCore();
-		Core secondCore = secondObject.GetCore();
+		Core firstCore = firstObject.PhysicalCore;
+		Core secondCore = secondObject.PhysicalCore;
 
 		float firstSpeed = firstCore.CurrentSpeed + firstCore.MaxSurfaceRotationSpeed + NumericLimits.DoubleEpsilon;
 		float secondSpeed = secondCore.CurrentSpeed + secondCore.MaxSurfaceRotationSpeed + NumericLimits.DoubleEpsilon;
@@ -82,7 +78,7 @@ internal class RangeManager
 			maxDistance = LookAheadMaxDistanceIntra;
 		}
 
-		maxDistance -= sumSpeed * Environment.GetDeltaPsiTime();
+		maxDistance -= sumSpeed * Environment.DeltaPsiTime;
 
 		if (maxDistance < LookAheadMinSecondsIntra * sumSpeed)
 		{
@@ -101,7 +97,7 @@ internal class RangeManager
 
 	public virtual float GetCollisionRangeInWorld(RealObject realObject)
 	{
-		Core core = realObject.GetCore();
+		Core core = realObject.PhysicalCore;
 
 		float speed = core.CurrentSpeed + core.MaxSurfaceRotationSpeed + NumericLimits.DoubleEpsilon;
 
@@ -123,7 +119,7 @@ internal class RangeManager
 			maxDistance = LookAheadMaxDistanceWorld;
 		}
 
-		maxDistance -= speed * Environment.GetDeltaPsiTime();
+		maxDistance -= speed * Environment.DeltaPsiTime;
 
 		if (maxDistance < core.UpperLimitRadius + LookAheadMinSecondsWorld * speed)
 		{

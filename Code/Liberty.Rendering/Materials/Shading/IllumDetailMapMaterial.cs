@@ -1,5 +1,5 @@
-using Liberty.Files;
 using Liberty.Graphics;
+using Liberty.Platform;
 
 namespace Liberty.Rendering.Materials.Shading;
 
@@ -7,9 +7,9 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
 {
     public override string TypeName => "IllumDetailMapMaterial";
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel)
+    protected override bool VerifyStates()
     {
-        GraphicsResult result = GraphicsResult.Ok;
+        bool result = true;
         CurrentPassCount = 2;
         UpdateUseDetailMaps();
         VerifyTextures();
@@ -19,9 +19,9 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
         if (UseDetailMaps)
         {
             ApplyPass(0);
-            pass0Verified = Pipeline.VerifyState() >= GraphicsResult.Ok;
+            pass0Verified = Pipeline.VerifyState();
             ApplyPass(1);
-            pass1Verified = Pipeline.VerifyState() >= GraphicsResult.Ok;
+            pass1Verified = Pipeline.VerifyState();
         }
         UseDetailStage = pass0Verified && pass1Verified;
         if (!pass0Verified || !pass1Verified || !UseDetailMaps)
@@ -30,7 +30,7 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
             UseDetailStage = pass0Verified;
             if (!pass0Verified || !UseDetailMaps)
             {
-                DisconnectTexture(Textures[Detail0Texture]);
+                DisconnectTexture(Textures[Detail0]);
                 UseDetailStage = false;
                 UseDetailMaps = false;
                 ApplyPass(0);
@@ -38,32 +38,31 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
             }
         }
         Unapply(null);
-        return result >= GraphicsResult.Ok;
+        return result;
     }
 
-    public override bool Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
+    public override void Render(MaterialContext context, PrimitiveType primitiveType, int startVertex, int vertexCount, int startIndex, int indexCount, DrawOptions options)
     {
         if (CurrentPassCount == 1)
         {
-            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
+            using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, false);
             ApplyPass(0);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         else
         {
-            using ScopedRenderState alphaTest = ScopedRenderState.SetAlphaTestEnable(Pipeline, false);
+            using ScopedState<bool> alphaTest = new(ref Pipeline.States.AlphaTestEnable, false);
             ApplyPass(0);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
-            Pipeline.SetAlphaTestEnable(true);
-            using ScopedRenderState alphaReference = ScopedRenderState.SetAlphaReference(Pipeline, 1);
-            using ScopedRenderState alphaFunction = ScopedRenderState.SetAlphaFunction(Pipeline, CompareFunction.Greater);
-            using ScopedRenderState zFunction = ScopedRenderState.SetZFunction(Pipeline, CompareFunction.LessEqual);
-            using ScopedRenderState zWrite = ScopedRenderState.SetZWriteEnable(Pipeline, false);
+            Pipeline.States.AlphaTestEnable = true;
+            using ScopedState<uint> alphaReference = new(ref Pipeline.States.AlphaReference, 1);
+            using ScopedState<CompareFunction> alphaFunction = new(ref Pipeline.States.AlphaFunction, CompareFunction.Greater);
+            using ScopedState<CompareFunction> zFunction = new(ref Pipeline.States.ZFunction, CompareFunction.LessEqual);
+            using ScopedState<bool> zWrite = new(ref Pipeline.States.ZWriteEnable, false);
             ApplyPass(1);
             Draw(context, primitiveType, startVertex, vertexCount, startIndex, indexCount, options);
         }
         Unapply(null);
-        return true;
     }
 
     private void ApplyPass(uint pass)
@@ -73,27 +72,27 @@ public sealed class IllumDetailMapMaterial : TwoPassDetailMapMaterial
             case 0:
             {
                 Pipeline.SetMaterial(Material);
-                SetStageTexture(0, Textures[DiffuseTexture]);
-                SetStageStates(0, MaterialStates.StageModulate);
+                SetStageTexture(0, Textures[Diffuse]);
+                MaterialStates.Modulate(ref Pipeline.Stage(0));
                 uint nextStage = 1;
                 if (UseDetailStage)
                 {
-                    SetStageTexture(1, Textures[Detail0Texture]);
-                    SetStageStates(1, MaterialStates.StageDetail);
-                    Pipeline.SetTextureCoordinateIndex(1, 0);
+                    SetStageTexture(1, Textures[Detail0]);
+                    MaterialStates.Detail(ref Pipeline.Stage(1));
+                    Pipeline.Stage(1).TextureCoordinateIndex = 0;
                     SetStageTileRate(1, TileRate0);
                     nextStage = 2;
                 }
-                SetStageStates(nextStage, MaterialStates.StageDisable);
-                SetRenderStates(MaterialStates.RenderOpaque);
+                MaterialStates.Disable(ref Pipeline.Stage(nextStage));
+                MaterialStates.Lit(ref Pipeline.States, false);
                 break;
             }
             case 1:
-                SetStageStates(0, MaterialStates.StageSelectTexture);
-                SetStageStates(1, MaterialStates.StageDetail);
-                SetStageStates(2, MaterialStates.StageDisable);
-                SetRenderStates(MaterialStates.RenderUnlitAlphaBlend);
-                SetStageTexture(1, Textures[Detail1Texture]);
+                MaterialStates.SelectTexture(ref Pipeline.Stage(0));
+                MaterialStates.Detail(ref Pipeline.Stage(1));
+                MaterialStates.Disable(ref Pipeline.Stage(2));
+                MaterialStates.Unlit(ref Pipeline.States, true);
+                SetStageTexture(1, Textures[Detail1]);
                 SetStageTileRate(1, TileRate1);
                 break;
         }

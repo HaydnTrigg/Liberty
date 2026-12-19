@@ -1,45 +1,39 @@
-using System;
 using System.Numerics;
 
 namespace Liberty.Rendering.Materials.Freelancer;
 
 public sealed class ColorizeMaterial : StandardMaterial
 {
-    private const int ColorizeOptionsIndex = (int)StandardOption.Count;
+    private float _alpha = 1.0f;
 
-    private static readonly MaterialOption[] s_optionTable =
-        StandardOptions(MaterialOptionType.Float4, UIntOption(MaterialOptionType.UInt32, "flcopt", "Colorize Options", 0, 0, 0));
+    public bool UsesOwnTexture { get; set; }
 
-    private float _alpha;
-
-    private uint _colorizeOptions;
-
-    private bool UsesOwnTexture => (_colorizeOptions & 1) != 0;
+    public Vector4 Color
+    {
+        set
+        {
+            Material.Ambient = new Vector4(value.X, value.Y, value.Z, 1.0f);
+            _alpha = value.W;
+        }
+    }
 
     public override string TypeName => "ColorizeMaterial";
 
     public override bool IsTranslucent => AlphaBlend || _alpha < 1.0f;
 
-    protected override MaterialOption[] Options => s_optionTable;
+    protected override bool VerifyStates() => true;
 
-    public override bool Verify(uint maxPasses, float maxDetailLevel) => true;
-
-    public override bool Apply(MaterialContext? context)
+    public override void Apply(MaterialContext? context)
     {
         float opacity = _alpha;
         if (!UsesOwnTexture)
         {
-            if (context?.Material is not IMaterial group)
+            if (context?.Material is not MaterialBase group)
             {
-                return false;
+                return;
             }
-            GroupMaterial.Apply(context);
-            const int GroupOpacity = (int)StandardOption.Opacity;
-            if (group.GetOption(GroupOpacity, out MaterialOption option) && option.Name.StartsWith("Oc", StringComparison.Ordinal))
-            {
-                group.GetOptionValue(GroupOpacity, out MaterialOptionValue value);
-                opacity *= value.Floats.X;
-            }
+            group.Apply(context);
+            opacity *= group.Opacity;
         }
         else
         {
@@ -48,36 +42,33 @@ public sealed class ColorizeMaterial : StandardMaterial
 
         Material.Diffuse.W = opacity;
         Pipeline.SetMaterial(Material);
-        SetRenderStates(Material.Diffuse.W < 1.0f ? MaterialStates.RenderAlphaBlend : MaterialStates.RenderOpaque);
-        return true;
+        MaterialStates.Lit(ref Pipeline.States, Material.Diffuse.W < 1.0f);
     }
 
-    public override bool Unapply(MaterialContext? context)
+    public override void Unapply(MaterialContext? context)
     {
         if (context?.Material != null)
         {
-            GroupMaterial.Unapply(context);
+            context.RequiredMaterial.Unapply(context);
         }
-        return true;
     }
 
-    protected override OptionSlot GetOptionSlot(int index) => index == ColorizeOptionsIndex ? new(ref _colorizeOptions) : base.GetOptionSlot(index);
-
-    protected override bool SetMaterialOption(int index, in MaterialOption option, in MaterialOptionValue value)
+    protected override void LoadAmbient(MaterialReader reader)
     {
-        switch (index)
+        Vector4 color = default;
+        if (reader.Color4("Ac", ref color))
         {
-            case (int)StandardOption.AmbientColor:
-                Material.Ambient = new Vector4(value.Floats.X, value.Floats.Y, value.Floats.Z, 1.0f);
-                if (value.Type == MaterialOptionType.Float4)
-                {
-                    _alpha = value.Floats.W;
-                }
-                return true;
-            case ColorizeOptionsIndex:
-                _colorizeOptions = value.UInt;
-                return true;
+            Color = color;
         }
-        return base.SetMaterialOption(index, option, value);
+    }
+
+    protected override void Load(MaterialReader reader)
+    {
+        base.Load(reader);
+        uint options = 0;
+        if (reader.UInt("flcopt", ref options))
+        {
+            UsesOwnTexture = (options & 1) != 0;
+        }
     }
 }
